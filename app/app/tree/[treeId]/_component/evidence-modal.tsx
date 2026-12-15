@@ -46,7 +46,6 @@ export function EvidenceModal({
   ...props
 }: EvidenceModalProps) {
   const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
 
   const { session } = useCurrentSession();
 
@@ -57,6 +56,8 @@ export function EvidenceModal({
 
   const alertPlanter = evidences?.length < 1 && isAuthorized;
 
+  const [isOpen, setIsOpen] = useState(alertPlanter);
+
   useEffect(() => {
     let toastId: string | number;
     if (alertPlanter) {
@@ -64,7 +65,6 @@ export function EvidenceModal({
         icon: <ImageIcon />,
         position: "top-right",
       });
-      setIsOpen(true);
     }
 
     return () => {
