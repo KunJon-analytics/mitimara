@@ -261,5 +261,12 @@ I will write findings into a `docs/DB_STATS.md` or similar, and we will turn the
 - **Workflow sequence owner:** Superpowers (`obra/superpowers`) — installed into `.agents/skills/`: `brainstorming`, `writing-plans`, `using-git-worktrees`, `executing-plans`, `subagent-driven-development`, `test-driven-development`, `requesting-code-review`, `receiving-code-review`, `finishing-a-development-branch`, `systematic-debugging`, `verification-before-completion`, `dispatching-parallel-agents`, `using-superpowers`, `diagnosing-superpowers`, `writing-skills`.
 - **Tools used inside Superpowers steps:** Matt Pocock skills (`mattpocock/skills`) — installed into `.agents/skills/`: `grill-with-docs`, `domain-modeling`, `codebase-design`, `to-tickets`, `prototype`, `research`, `improve-codebase-architecture`, `triage`, `wayfinder`, `handoff`.
 - Both are pinned in `skills-lock.json` and installed at project scope for OpenCode (source: `https://skills.sh/`).
+- **Migration / upgrade skills (dependency overhaul):** installed into `.agents/skills/` and pinned in `skills-lock.json`:
+  - `prisma-upgrade-v7` (`prisma/skills`) — Prisma ORM v6 → v7 migration guide (Prisma stays on v7; v8 is RC and out of scope).
+  - `ai-sdk` (`vercel/ai`) — AI SDK usage guide for the latest `ai` package.
+  - `vercel-react-best-practices` (`vercel-labs/agent-skills`) — React / Next.js performance guidelines.
+  - `next-dev-loop`, `next-bundle-optimizer`, `next-cache-components-adoption`, `next-performance` (`vercel/next.js`) — intentional 4-skill migration subset of the 8 skills in that repo.
+  - `shadcn` (`shadcn/ui`) — shadcn/ui component management (`shadcn diff` / `shadcn add`).
+  - `impeccable` (`pbakaus/impeccable`) — UI design review/polish. Installed at the owner's explicit request without mitigations despite Socket (low) / Snyk (medium W011/W013) warnings in `scripts/modern-screenshot.umd.js`.
 - **MCPs:** `.mcp.json` defines `neon`, `vercel`, `pi-developers`, and local `inngest-dev`. Connecting `neon` to the production database remains ask-first (read-only first).
 - **Package manager:** pnpm (`pnpm-lock.yaml`, `packageManager: pnpm@10.1.0`). Branch layout: `develop` = testnet, `main` = mainnet/production.

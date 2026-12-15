@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "ai-sdk": {
+      "source": "vercel/ai",
+      "sourceType": "github",
+      "skillPath": "skills/ai-sdk/SKILL.md",
+      "computedHash": "863af9bdef29d216498f3a03ae8a38dca4c331632f57e6296cc2ebc852313341"
+    },
     "brainstorming": {
       "source": "obra/superpowers",
       "sourceType": "github",
@@ -55,11 +61,47 @@
       "skillPath": "skills/productivity/handoff/SKILL.md",
       "computedHash": "5183ef87546d71aea97779473afa275869b384cc718042a68629d1a9d3851a8d"
     },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "7779f1ecad9ecfbad47dcea77526216e20a5feb0b929bdd7234d0b783857d92d"
+    },
     "improve-codebase-architecture": {
       "source": "mattpocock/skills",
       "sourceType": "github",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
       "computedHash": "76184f917fe607bcde0d80f5f2761a1551e5ed10d766ee57841ac86fd8d7207d"
+    },
+    "next-bundle-optimizer": {
+      "source": "vercel/next.js",
+      "sourceType": "github",
+      "skillPath": "skills/next-bundle-optimizer/SKILL.md",
+      "computedHash": "443d5bd9c73f95ff21df1ecd519c3dc7c3440c02e6d7822620040e0e618968dd"
+    },
+    "next-cache-components-adoption": {
+      "source": "vercel/next.js",
+      "sourceType": "github",
+      "skillPath": "skills/next-cache-components-adoption/SKILL.md",
+      "computedHash": "7db12a1004471bd760fd907dee2d91fc9a8c9e01e57e3c58bd510c7a93afa118"
+    },
+    "next-dev-loop": {
+      "source": "vercel/next.js",
+      "sourceType": "github",
+      "skillPath": "skills/next-dev-loop/SKILL.md",
+      "computedHash": "b79b6739d6f9dd99b7dfed1f8b10d5036868e0f49b69c0d4531d3be4152ea330"
+    },
+    "next-performance": {
+      "source": "vercel/next.js",
+      "sourceType": "github",
+      "skillPath": "skills/next-performance/SKILL.md",
+      "computedHash": "fc8d90e3880f130af65f341c05abfc43995ec285bcf51e01449200c22de42787"
+    },
+    "prisma-upgrade-v7": {
+      "source": "prisma/skills",
+      "sourceType": "github",
+      "skillPath": "prisma-upgrade-v7/SKILL.md",
+      "computedHash": "882f95947fc950b0b09c5ee65040adaba8e77d3780a04ab4a02358310abca201"
     },
     "prototype": {
       "source": "mattpocock/skills",
@@ -84,6 +126,12 @@
       "sourceType": "github",
       "skillPath": "skills/engineering/research/SKILL.md",
       "computedHash": "c219850f3a5effcdf4180ca550e92a375fbc8b5b1ec999f68804c37351363018"
+    },
+    "shadcn": {
+      "source": "shadcn/ui",
+      "sourceType": "github",
+      "skillPath": "skills/shadcn/SKILL.md",
+      "computedHash": "742481d62381890735c6bd59b144bc14c265ed8245f23a6ce84d990fb367087c"
     },
     "subagent-driven-development": {
       "source": "obra/superpowers",
@@ -126,6 +174,12 @@
       "sourceType": "github",
       "skillPath": "skills/using-superpowers/SKILL.md",
       "computedHash": "2b282a5e8de82b4097317968ae3d8b3a655882201c1a7dcc4808b5304eb058a3"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "computedHash": "1adb1d6c8adffc5714bdc5a41c9bb9f3a8c5e2b561667f41f3f1325f01d7845b"
     },
     "verification-before-completion": {
       "source": "obra/superpowers",
