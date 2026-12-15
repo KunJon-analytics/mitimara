@@ -5,7 +5,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnimatePresence, motion } from "framer-motion";
-import { useChat } from "ai/react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart } from "ai";
 import { toast } from "sonner";
 
 import {
@@ -26,27 +27,22 @@ import ChatInputForm from "./chat-input-form";
 import useCurrentSession from "../providers/session-provider";
 
 export default function ChatSupport() {
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [input, setInput] = useState("");
   const { session, accessToken } = useCurrentSession();
 
-  const { messages, input, handleInputChange, handleSubmit, isLoading } =
-    useChat({
-      // experimental_throttle: 50,
+  const { messages, sendMessage, status } = useChat({
+    transport: new DefaultChatTransport({
       api: "/api/ai-chat",
-      onResponse(response) {
-        if (response) {
-          console.log(response);
-          setIsGenerating(false);
-        }
-      },
-      onError(error) {
-        toast.error(`Error while processing your request`, {
-          description: "please come back later or chat us up on telegram",
-        });
-        console.log({ error: error });
-        setIsGenerating(false);
-      },
-    });
+    }),
+    onError(error) {
+      toast.error(`Error while processing your request`, {
+        description: "please come back later or chat us up on telegram",
+      });
+      console.log({ error });
+    },
+  });
+
+  const isLoading = status === "submitted" || status === "streaming";
 
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -57,18 +53,31 @@ export default function ChatSupport() {
     }
   }, [messages]);
 
+  const handleInputChange = (
+    e:
+      | React.ChangeEvent<HTMLInputElement>
+      | React.ChangeEvent<HTMLTextAreaElement>
+  ) => {
+    setInput(e.target.value);
+  };
+
+  const submitMessage = () => {
+    const text = input.trim();
+    if (!text || isLoading) return;
+
+    sendMessage({ text }, { body: { accessToken } });
+    setInput("");
+  };
+
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setIsGenerating(true);
-    handleSubmit(e, { body: { accessToken } });
+    submitMessage();
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (isGenerating || isLoading || !input) return;
-      setIsGenerating(true);
-      onSubmit(e as unknown as React.FormEvent<HTMLFormElement>);
+      submitMessage();
     }
   };
 
@@ -100,68 +109,73 @@ export default function ChatSupport() {
           className="dark:bg-muted/40"
         >
           <AnimatePresence>
-            {messages &&
-              messages.map((message, index) => {
-                return (
-                  <motion.div
-                    key={`motion-div-${index}`}
-                    layout
-                    initial={{ opacity: 0, scale: 1, y: 10, x: 0 }}
-                    animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-                    exit={{ opacity: 0, scale: 1, y: 1, x: 0 }}
-                    transition={{
-                      opacity: { duration: 0.1 },
-                      layout: {
-                        type: "spring",
-                        bounce: 0.3,
-                        duration: index * 0.05 + 0.2,
-                      },
-                    }}
-                    style={{ originX: 0.5, originY: 0.5 }}
-                    className="flex flex-col"
+            {messages.map((message, index) => {
+              const textContent = message.parts
+                .filter(isTextUIPart)
+                .map((part) => part.text)
+                .join("");
+
+              const toolPart = message.parts.find(isToolUIPart);
+
+              return (
+                <motion.div
+                  key={`motion-div-${index}`}
+                  layout
+                  initial={{ opacity: 0, scale: 1, y: 10, x: 0 }}
+                  animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
+                  exit={{ opacity: 0, scale: 1, y: 1, x: 0 }}
+                  transition={{
+                    opacity: { duration: 0.1 },
+                    layout: {
+                      type: "spring",
+                      bounce: 0.3,
+                      duration: index * 0.05 + 0.2,
+                    },
+                  }}
+                  style={{ originX: 0.5, originY: 0.5 }}
+                  className="flex flex-col"
+                >
+                  <ChatBubble
+                    key={message.id}
+                    variant={message.role === "user" ? "sent" : "received"}
                   >
-                    <ChatBubble
-                      key={message.id}
-                      variant={message.role === "user" ? "sent" : "received"}
-                    >
-                      <ChatBubbleAvatar
-                        fallback={message.role === "user" ? "👨🏽" : "🤖"}
-                      />
-                      <ChatBubbleMessage>
-                        {message.content ? (
-                          message.content
-                            .split("```")
-                            .map((part: string, index: number) => {
-                              if (index % 2 === 0) {
-                                return (
-                                  <MemoizedMarkdown
-                                    id={`${message.id}-index_${index}`}
-                                    key={`${message.id}-index_${index}`}
-                                    content={part}
-                                  />
-                                );
-                              } else {
-                                return (
-                                  <pre
-                                    className="whitespace-pre-wrap pt-2"
-                                    key={index}
-                                  >
-                                    <CodeDisplayBlock code={part} />
-                                  </pre>
-                                );
-                              }
-                            })
-                        ) : (
-                          <span className="italic font-light">
-                            {"calling tool: " +
-                              message?.toolInvocations?.[0].toolName}
-                          </span>
-                        )}
-                      </ChatBubbleMessage>
-                    </ChatBubble>
-                  </motion.div>
-                );
-              })}
+                    <ChatBubbleAvatar
+                      fallback={message.role === "user" ? "👨🏽" : "🤖"}
+                    />
+                    <ChatBubbleMessage>
+                      {textContent ? (
+                        textContent
+                          .split("```")
+                          .map((part: string, index: number) => {
+                            if (index % 2 === 0) {
+                              return (
+                                <MemoizedMarkdown
+                                  id={`${message.id}-index_${index}`}
+                                  key={`${message.id}-index_${index}`}
+                                  content={part}
+                                />
+                              );
+                            } else {
+                              return (
+                                <pre
+                                  className="whitespace-pre-wrap pt-2"
+                                  key={index}
+                                >
+                                  <CodeDisplayBlock code={part} />
+                                </pre>
+                              );
+                            }
+                          })
+                      ) : toolPart ? (
+                        <span className="italic font-light">
+                          {"calling tool: " + getToolName(toolPart)}
+                        </span>
+                      ) : null}
+                    </ChatBubbleMessage>
+                  </ChatBubble>
+                </motion.div>
+              );
+            })}
           </AnimatePresence>
         </ChatMessageList>
       </ExpandableChatBody>

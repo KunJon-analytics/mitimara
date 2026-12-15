@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
-import { LangChainAdapter, Message as VercelChatMessage } from "ai";
+import { createUIMessageStreamResponse, UIMessage } from "ai";
+import { toUIMessageStream } from "@ai-sdk/langchain";
 import { RunnableSequence } from "@langchain/core/runnables";
 import { StringOutputParser } from "@langchain/core/output_parsers";
 
 import { openrouterChatModel as model } from "@/ai/utils/llm";
 import { vectorStore } from "@/ai/utils/vectore-store";
 import { answerPrompt, condenseQuestionPrompt } from "./_utils/prompts";
-import { combineDocumentsFn, formatVercelMessages } from "./_utils/helpers";
+import {
+  combineDocumentsFn,
+  formatVercelMessages,
+  getMessageText,
+} from "./_utils/helpers";
 
 // Allow streaming responses up to 30 seconds
 export const maxDuration = 30;
@@ -20,9 +25,11 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
 
-    const messages: VercelChatMessage[] = body.messages ?? [];
+    const messages: UIMessage[] = body.messages ?? [];
     const previousMessages = messages.slice(0, -1);
-    const currentMessageContent = messages[messages.length - 1].content;
+    const currentMessageContent = getMessageText(
+      messages[messages.length - 1]
+    );
 
     /**
      * We use LangChain Expression Language to compose two chains.
@@ -70,7 +77,9 @@ export async function POST(req: Request) {
       chat_history: formatVercelMessages(previousMessages),
     });
 
-    return LangChainAdapter.toDataStreamResponse(stream);
+    return createUIMessageStreamResponse({
+      stream: toUIMessageStream(stream),
+    });
   } catch (e) {
     console.error({ e });
     if (e instanceof Error) {

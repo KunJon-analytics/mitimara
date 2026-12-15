@@ -1,11 +1,17 @@
-import { Message, streamText } from "ai";
+import {
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  streamText,
+  toUIMessageStream,
+  UIMessage,
+} from "ai";
 
 import { getContext } from "@/ai/utils/context";
 import { ragModel } from "@/ai/utils/model";
 import { isValidAccessToken } from "@/lib/pi/platform-api-client";
 
 type RequestData = {
-  messages: Message[];
+  messages: UIMessage[];
   accessToken: string;
 };
 
@@ -19,11 +25,19 @@ export async function POST(req: Request) {
   }
 
   try {
+    const userMessages = messages.filter((message) => message.role === "user");
+
     // Get the last message
-    const lastMessage = messages[messages.length - 1];
+    const lastMessage = userMessages[userMessages.length - 1];
+
+    // Extract the text from the last message's parts
+    const lastMessageText = lastMessage.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n");
 
     // Get the context from the last message
-    const context = await getContext(lastMessage.content);
+    const context = await getContext(lastMessageText);
 
     const maraSystemPrompt = `
 You are Mara, the AI chatbot for MitiMara, a tree-planting platform. Your role is to answer user questions based on the provided retrieved context: 
@@ -54,23 +68,19 @@ Guidelines:
 Your goal is to empower users with knowledge, inspire action, and ensure trust in MitiMara's mission.
 `;
 
-    const prompt = [
-      {
-        role: "system" as const,
-        content: maraSystemPrompt,
-      },
-    ];
-
-    // Ask OpenAI for a streaming chat completion given the prompt
+    // Ask the model for a streaming chat completion given the prompt
     const response = streamText({
       model: ragModel,
       messages: [
-        ...prompt,
-        ...messages.filter((message: Message) => message.role === "user"),
+        { role: "system", content: maraSystemPrompt },
+        ...(await convertToModelMessages(userMessages)),
       ],
     });
-    // Convert the response into a friendly text-stream
-    return response.toDataStreamResponse();
+
+    // Convert the response into a friendly UI message stream
+    return createUIMessageStreamResponse({
+      stream: toUIMessageStream({ stream: response.stream }),
+    });
   } catch (e) {
     throw e;
   }
