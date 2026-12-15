@@ -30,21 +30,23 @@
   // Project-scoped remote MCP servers (run `/mcps` once to sign in via OAuth)
   "mcp": {
     "servers": {
+      // Monitor deployments, inspect env vars; pair with Vercel project mitimara
       "vercel": {
         "type": "remote",
-        "url": "https://vercel.com",
+        "url": "https://mcp.vercel.com",
       },
       "neon": {
         "type": "remote",
-        "url": "https://neon.tech",
+        "url": "https://mcp.neon.tech/mcp",
       },
-      "inngest-cloud": {
+      // Local Inngest dev server (start with `npx inngest-cli@latest dev`)
+      "inngest-dev": {
         "type": "remote",
-        "url": "https://inngest.com",
+        "url": "http://127.0.0.1:8288/mcp",
       },
       "pi-developers": {
         "type": "remote",
-        "url": "https://minepi.com",
+        "url": "https://developers.minepi.com/mcp",
       },
     },
   },
