@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { PointsForPiExchange } from "@prisma/client";
+import type { PointsForPiExchange } from "@/generated/prisma/client";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { Eye } from "lucide-react";

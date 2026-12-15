@@ -1,6 +1,6 @@
 import type { AxiosResponse } from "axios";
 
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 export type AuthResult = {
   accessToken: string;

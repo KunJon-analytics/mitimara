@@ -1,6 +1,6 @@
 import React from "react";
 
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import {
   Dialog,
   DialogContent,

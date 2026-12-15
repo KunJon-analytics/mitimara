@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { localBountyLogicConfig, subscriptionConfig } from "@/config/site";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 type CompleteTasksParams = {
   paymentId: string;

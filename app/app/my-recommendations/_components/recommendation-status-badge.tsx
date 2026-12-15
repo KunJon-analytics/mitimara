@@ -1,7 +1,7 @@
 import { AlertCircle, Clock, Leaf } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 function RecommendationStatusBadge({
   status,

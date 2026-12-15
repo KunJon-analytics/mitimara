@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import { findNearbyTree, getTreesAwaitingVerification } from "../tree/services";
 
 export function validateYouTubeUrl(url: string) {

@@ -2,7 +2,7 @@ import { Inngest, EventSchemas } from "inngest";
 
 import { TelegramEventType } from "@/lib/notifications/telegram";
 import { siteConfig } from "@/config/site";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 type UserCreated = {
   data: {

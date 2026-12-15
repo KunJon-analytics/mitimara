@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import useCurrentSession from "@/components/providers/session-provider";
 
 type Params = {
