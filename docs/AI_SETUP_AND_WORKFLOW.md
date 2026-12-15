@@ -253,3 +253,13 @@ Once Neon MCP is connected (with your approval), I can help you:
 | Are there failed payments/attempts? | Failed status counts by table                       | Where to add error handling or recovery UX       |
 
 I will write findings into a `docs/DB_STATS.md` or similar, and we will turn the top 3–5 findings into tickets before writing code.
+
+---
+
+## 9. Installed in greenpi (this repo)
+
+- **Workflow sequence owner:** Superpowers (`obra/superpowers`) — installed into `.agents/skills/`: `brainstorming`, `writing-plans`, `using-git-worktrees`, `executing-plans`, `subagent-driven-development`, `test-driven-development`, `requesting-code-review`, `receiving-code-review`, `finishing-a-development-branch`, `systematic-debugging`, `verification-before-completion`, `dispatching-parallel-agents`, `using-superpowers`, `diagnosing-superpowers`, `writing-skills`.
+- **Tools used inside Superpowers steps:** Matt Pocock skills (`mattpocock/skills`) — installed into `.agents/skills/`: `grill-with-docs`, `domain-modeling`, `codebase-design`, `to-tickets`, `prototype`, `research`, `improve-codebase-architecture`, `triage`, `wayfinder`, `handoff`.
+- Both are pinned in `skills-lock.json` and installed at project scope for OpenCode (source: `https://skills.sh/`).
+- **MCPs:** `.mcp.json` defines `neon`, `vercel`, `pi-developers`, and local `inngest-dev`. Connecting `neon` to the production database remains ask-first (read-only first).
+- **Package manager:** pnpm (`pnpm-lock.yaml`, `packageManager: pnpm@10.1.0`). Branch layout: `develop` = testnet, `main` = mainnet/production.
