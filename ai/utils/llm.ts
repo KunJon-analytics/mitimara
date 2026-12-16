@@ -41,21 +41,19 @@ export const ragModelName = cheapModels.deepseekchat;
  */
 export const recommendationModel = cheapModels.gemini2;
 
-export const openrouterChatModel = new ChatOpenAI(
-  {
-    modelName: ragModelName,
-    temperature: 0.6,
-    streaming: true,
-    openAIApiKey: env.OPENROUTER_API_KEY,
-  },
-  {
+export const openrouterChatModel = new ChatOpenAI({
+  modelName: ragModelName,
+  temperature: 0.6,
+  streaming: true,
+  apiKey: env.OPENROUTER_API_KEY,
+  configuration: {
     baseURL: "https://openrouter.ai/api/v1",
     defaultHeaders: {
       "HTTP-Referer": env.NEXT_PUBLIC_APP_URL, // Optional. Site URL for rankings on openrouter.ai.
       "X-Title": "MitiMara Testing",
     }, // Optional. Site title for rankings on openrouter.ai.}
-  }
-);
+  },
+});
 
 const sambanovaApiKey = process.env.SAMBANOVA_API_KEY;
 
