@@ -139,7 +139,7 @@ export type TreeReportFormSchema = z.infer<typeof treeReportFormSchema>;
 
 export const resolutionFormSchema = z.object({
   resolution: z.enum(["AGREED", "DECLINED"], {
-    required_error: "You must select a resolution",
+    error: "You must select a resolution",
   }),
   notes: z
     .string()

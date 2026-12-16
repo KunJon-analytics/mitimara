@@ -10,8 +10,7 @@ import prisma from "@/lib/prisma";
 import { recAgentModel } from "@/ai/utils/model";
 
 export const treeRecommendationRequested = inngest.createFunction(
-  { id: "process-tree-recommendation" },
-  { event: "tree.recommendation.requested" },
+  { id: "process-tree-recommendation", triggers: [{ event: "tree.recommendation.requested" }] },
   async ({ event, step }) => {
     const { latitude, longitude, requestId } = event.data;
 

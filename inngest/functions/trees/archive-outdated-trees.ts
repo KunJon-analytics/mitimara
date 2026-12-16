@@ -7,8 +7,7 @@ import { MONTHS_BEFORE_TREES_ARCHIVE } from "@/config/site";
 
 // Some function we'll call
 export const archiveOutdatedTrees = inngest.createFunction(
-  { id: "trees/outdated.archive" },
-  { cron: "5 1 * * *" },
+  { id: "trees/outdated.archive", triggers: [{ cron: "5 1 * * *" }] },
   async ({ step }) => {
     const lt = subMonths(new Date(), MONTHS_BEFORE_TREES_ARCHIVE);
 

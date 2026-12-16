@@ -4,8 +4,7 @@ import { getTGPaymentType } from "@/lib/pots/utils";
 import prisma from "@/lib/prisma";
 
 export const completePayment = inngest.createFunction(
-  { id: "complete-payment" },
-  { event: "payments/payment-completed" },
+  { id: "complete-payment", triggers: [{ event: "payments/payment-completed" }] },
   async ({ event, step }) => {
     const { paymentId } = event.data;
 

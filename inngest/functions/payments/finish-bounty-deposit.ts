@@ -6,8 +6,7 @@ import prisma from "@/lib/prisma";
 import { localBountyLogicConfig } from "@/config/site";
 
 export const finishBountyDeposit = inngest.createFunction(
-  { id: "finish-hunt-deposit" },
-  { event: "payments/bounty-deposited" },
+  { id: "finish-hunt-deposit", triggers: [{ event: "payments/bounty-deposited" }] },
   async ({ event, step }) => {
     const { localHuntId, paymentId } = event.data;
 

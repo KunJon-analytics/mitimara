@@ -3,7 +3,6 @@
 import React, { ReactNode, useState, useTransition } from "react";
 import { HandCoins } from "lucide-react";
 import { toast } from "sonner";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { siteConfig, subscriptionConfig } from "@/config/site";
@@ -33,6 +32,7 @@ import { PaymentDTOMemo } from "@/types/pi";
 import { donationSchema, DonationSchema } from "@/lib/validations/payments";
 import { piPaymentCallbacks } from "@/lib/pi/callbacks";
 import { cn } from "@/lib/utils";
+import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { Button, ButtonProps } from "../ui/button";
 import useCurrentSession from "../providers/session-provider";
 
@@ -64,7 +64,7 @@ const Donate = ({
 
   // 1. Define your form.
   const form = useForm<DonationSchema>({
-    resolver: zodResolver(donationSchema),
+    resolver: zodFormResolver(donationSchema),
     defaultValues: {
       amount: defaultAmount ?? subscriptionConfig.fee,
     },

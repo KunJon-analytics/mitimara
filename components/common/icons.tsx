@@ -31,7 +31,6 @@ import {
   Library,
   LineChart,
   Link,
-  Linkedin,
   Megaphone,
   MessageCircle,
   Minus,
@@ -64,11 +63,9 @@ import {
   Timer,
   ToyBrick,
   Trash,
-  TwitterIcon,
   UserCircle,
   Users,
   Webhook,
-  Youtube,
   Zap,
   Pi,
   Trees,
@@ -79,6 +76,34 @@ import type { LucideIcon, LucideProps } from "lucide-react";
 export type Icon = LucideIcon;
 export type IconProps = LucideProps;
 export type ValidIcon = keyof typeof Icons;
+
+// Brand icons were removed from lucide-react v1, so we inline the ones we use.
+const Linkedin = (props: LucideProps) => (
+  <svg viewBox="0 0 448 512" {...props}>
+    <path
+      fill="currentColor"
+      d="M100.28 448H7.4V148.9h92.88zM53.79 108.1C24.09 108.1 0 83.5 0 53.8a53.79 53.79 0 0 1 107.58 0c0 29.7-24.1 54.3-53.79 54.3zM447.9 448h-92.68V302.4c0-34.7-.7-79.2-48.29-79.2-48.29 0-55.69 37.7-55.69 76.7V448h-92.78V148.9h89.08v40.8h1.3c12.4-23.5 42.69-48.3 87.88-48.3 94 0 111.28 61.9 111.28 142.3V448z"
+    />
+  </svg>
+);
+
+const Twitter = (props: LucideProps) => (
+  <svg viewBox="0 0 24 24" {...props}>
+    <path
+      fill="currentColor"
+      d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"
+    />
+  </svg>
+);
+
+const Youtube = (props: LucideProps) => (
+  <svg viewBox="0 0 24 24" {...props}>
+    <path
+      fill="currentColor"
+      d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"
+    />
+  </svg>
+);
 
 export const Icons = {
   activity: Activity,
@@ -109,7 +134,7 @@ export const Icons = {
   calendar: Calendar,
   tag: Tag,
   trash: Trash,
-  twitter: TwitterIcon,
+  twitter: Twitter,
   terminal: Terminal,
   globe: Globe,
   plug: Plug,

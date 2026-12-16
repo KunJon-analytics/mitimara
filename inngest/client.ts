@@ -1,4 +1,4 @@
-import { Inngest, EventSchemas } from "inngest";
+import { Inngest } from "inngest";
 
 import { TelegramEventType } from "@/lib/notifications/telegram";
 import { siteConfig } from "@/config/site";
@@ -118,7 +118,7 @@ type TreeRecommendationRequested = {
 //   };
 // };
 
-type Events = {
+export type Events = {
   "notifications/telegram.post": TelegramEvent;
   "auth/user.created": UserCreated;
   "tree/evidence.added": EvidenceAdded;
@@ -144,5 +144,4 @@ type Events = {
 // Create a client to send and receive events
 export const inngest = new Inngest({
   id: siteConfig.name,
-  schemas: new EventSchemas().fromRecord<Events>(),
 });

@@ -2,7 +2,6 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Terminal } from "lucide-react";
@@ -27,6 +26,7 @@ import {
 import { rewardUser } from "@/actions/admin/reward-user";
 import useCurrentSession from "@/components/providers/session-provider";
 import { isAdmin } from "@/lib/validations/admin/is-admin";
+import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -37,7 +37,7 @@ export function RewardUserForm({ userId }: { userId: string }) {
   const isAdminUser = isAdmin(session.username);
 
   const form = useForm<RewardUserValues>({
-    resolver: zodResolver(rewardUserSchema),
+    resolver: zodFormResolver(rewardUserSchema),
     defaultValues: {
       pointType: "ecosystem",
       action: "reward",

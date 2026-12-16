@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useEffect, useTransition } from "react";
 import { toast } from "sonner";
@@ -26,6 +25,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { CardFooter } from "@/components/ui/card";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { updateBountyHunt } from "@/actions/local-bounty/update-bounty";
+import { zodFormResolver } from "@/lib/zod-form-resolver";
 
 type EditGeneralInfoProps = {
   defaultValues: UpdateBountySchema;
@@ -56,7 +56,7 @@ export function EditGeneralInfo({ defaultValues }: EditGeneralInfoProps) {
 
   // 1. Define your form.
   const form = useForm<UpdateBountySchema>({
-    resolver: zodResolver(updateBountySchema),
+    resolver: zodFormResolver(updateBountySchema),
     defaultValues,
   });
 

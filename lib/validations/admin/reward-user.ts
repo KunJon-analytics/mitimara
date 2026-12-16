@@ -2,15 +2,14 @@ import * as z from "zod";
 
 export const rewardUserSchema = z.object({
   pointType: z.enum(["ecosystem", "policing"], {
-    required_error: "You must select a point type",
+    error: "You must select a point type",
   }),
   action: z.enum(["reward", "penalize"], {
-    required_error: "You must select an action",
+    error: "You must select an action",
   }),
   amount: z.coerce
     .number({
-      required_error: "Amount is required",
-      invalid_type_error: "Amount must be a number",
+      error: "Amount must be a number",
     })
     .int({
       message: "Amount must be interger",

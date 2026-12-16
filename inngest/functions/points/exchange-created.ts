@@ -5,8 +5,7 @@ import { treeRewardPot } from "@/lib/pots/constants";
 import prisma from "@/lib/prisma";
 
 export const exchangeCreated = inngest.createFunction(
-  { id: "exchange-created" },
-  { event: "points/exchange.added" },
+  { id: "exchange-created", triggers: [{ event: "points/exchange.added" }] },
   async ({ event, step }) => {
     const { id } = event.data;
 

@@ -2,8 +2,7 @@ import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
 
 export const testnetReward = inngest.createFunction(
-  { id: "testnet-reward" },
-  { event: "payments/reward-testnet" },
+  { id: "testnet-reward", triggers: [{ event: "payments/reward-testnet" }] },
   async ({ event, step }) => {
     const { uid, purpose } = event.data;
 
