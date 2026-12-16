@@ -2,8 +2,7 @@ import { inngest } from "@/inngest/client";
 import { utapi } from "@/lib/uploadthing/server";
 
 export const deleteUploadThingFile = inngest.createFunction(
-  { id: "delete-uploadthing-file" },
-  { event: "uploadthing/file.delete" },
+  { id: "delete-uploadthing-file", triggers: [{ event: "uploadthing/file.delete" }] },
   async ({ event, step }) => {
     const { fileHandle } = event.data;
 

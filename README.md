@@ -28,7 +28,8 @@ MitiMara aims to drive global tree-planting efforts by rewarding users for plant
 
 ### Prerequisites
 
-- Node.js
+- Node.js (v22 LTS recommended)
+- pnpm (v10+)
 - Pi Browser Wallet
 
 ### Installation
@@ -43,14 +44,15 @@ MitiMara aims to drive global tree-planting efforts by rewarding users for plant
    ```
 3. Install dependencies:
    ```bash
-   npm install
+   pnpm install
    ```
+4. Copy `.env.example` to `.env` and fill in the required values.
 
 ## Usage
 
 1. Start the development server:
    ```bash
-   npm run dev
+   pnpm dev
    ```
 2. Open your browser and navigate to `http://localhost:3000`.
 

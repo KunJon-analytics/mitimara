@@ -1,3 +1,5 @@
 {
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "installCommand": "pnpm install",
+  "buildCommand": "pnpm vercel-build"
 }

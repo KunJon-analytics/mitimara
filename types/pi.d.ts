@@ -1,6 +1,4 @@
-import type { AxiosResponse } from "axios";
-
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 export type AuthResult = {
   accessToken: string;
@@ -10,17 +8,11 @@ export type AuthResult = {
   };
 };
 
-declare global {
-  interface Window {
-    Pi: any;
-  }
-}
-
 type Direction = "user_to_app" | "app_to_user";
 
 type AppNetwork = "Pi Network" | "Pi Testnet";
 
-type Scope = "username" | "payments" | "wallet_address";
+export type Scope = "username" | "payments" | "wallet_address";
 
 export type PaymentDTO<T> = {
   // Payment data:
@@ -74,7 +66,7 @@ export type UserDTO = {
 export type PiCallbacks<T> = {
   onReadyForServerApproval: (paymentId: string) => void;
   onReadyForServerCompletion: (paymentId: string, txid: string) => void;
-  onCancel: (paymentId: string) => Promise<AxiosResponse<any, any>>;
+  onCancel: (paymentId: string) => Promise<unknown>;
   onError: (error: Error, payment?: PaymentDTO<T>) => void;
 };
 
@@ -87,11 +79,23 @@ export type OnIncompletePaymentFound = (
   payment: PaymentDTO<PaymentDTOMemo>
 ) => Promise<void>;
 
-export interface PiCallbacks<T> {
-  onReadyForServerApproval: (paymentId: string) => void;
-  onReadyForServerCompletion: (paymentId: string, txid: string) => void;
-  onCancel: (paymentId: string) => Promise<AxiosResponse<any, any>>;
-  onError: (error: Error, payment?: PaymentDTO<T>) => void;
+export type PiSDK = {
+  init: (config: { version: string; sandbox?: boolean }) => void;
+  authenticate: (
+    scopes: Scope[],
+    onIncompletePaymentFound?: OnIncompletePaymentFound
+  ) => Promise<AuthResult>;
+  createPayment: <T>(
+    paymentData: PaymentData<T>,
+    callbacks: PiCallbacks<T>
+  ) => Promise<string>;
+  openShareDialog: (title: string, url?: string) => Promise<void>;
+};
+
+declare global {
+  interface Window {
+    Pi: PiSDK;
+  }
 }
 
 export type LocalNursery = { address: string; name: string; distance: string };

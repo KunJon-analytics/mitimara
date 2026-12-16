@@ -1,4 +1,4 @@
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 export const getTreeStageColor = (treeStatus: $Enums.TreeStatus) => {
   switch (treeStatus) {

@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { formBSchema } from "@/lib/validations/local-bounty/create";
+import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { CardFooter } from "@/components/ui/card";
@@ -27,7 +27,7 @@ export function FormB() {
 
   // 1. Define your form.
   const form = useForm<z.infer<typeof formBSchema>>({
-    resolver: zodResolver(formBSchema),
+    resolver: zodFormResolver(formBSchema),
     defaultValues: { description, endDate, startDate, title, totalBounty },
   });
 

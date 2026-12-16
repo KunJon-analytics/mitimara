@@ -5,8 +5,7 @@ import { resolveUserPoints } from "@/inngest/utils/update-verfier-points";
 import prisma from "@/lib/prisma";
 
 export const reportResolvedEvent = inngest.createFunction(
-  { id: "report-resolved" },
-  { event: "tree/report.resolved" },
+  { id: "report-resolved", triggers: [{ event: "tree/report.resolved" }] },
   async ({ event, step }) => {
     const { reportId, notes } = event.data;
 

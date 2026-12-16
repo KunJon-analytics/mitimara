@@ -14,7 +14,7 @@ import {
   getUIStatus,
   isTreeVerficationEnded,
 } from "@/lib/tree/utils";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import {
   treeVerifications,
   verificationNotStartedStatus,

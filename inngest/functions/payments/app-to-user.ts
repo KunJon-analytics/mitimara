@@ -6,8 +6,7 @@ import prisma from "@/lib/prisma";
 import { PaymentData, PaymentDTO, PaymentDTOMemo } from "@/types/pi";
 
 export const appToUserPayment = inngest.createFunction(
-  { id: "app-to-user-payment", retries: 1 },
-  { event: "payments/app-to-user" },
+  { id: "app-to-user-payment", retries: 1, triggers: [{ event: "payments/app-to-user" }] },
   async ({ event, step }) => {
     const { amount, memo, purpose, type, uid } = event.data;
 

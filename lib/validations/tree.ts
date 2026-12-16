@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import { findNearbyTree, getTreesAwaitingVerification } from "../tree/services";
 
 export function validateYouTubeUrl(url: string) {
@@ -139,7 +139,7 @@ export type TreeReportFormSchema = z.infer<typeof treeReportFormSchema>;
 
 export const resolutionFormSchema = z.object({
   resolution: z.enum(["AGREED", "DECLINED"], {
-    required_error: "You must select a resolution",
+    error: "You must select a resolution",
   }),
   notes: z
     .string()

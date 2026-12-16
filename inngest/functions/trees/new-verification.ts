@@ -4,8 +4,7 @@ import prisma from "@/lib/prisma";
 import { isTreeVerficationEnded } from "@/lib/tree/utils";
 
 export const treeVerificationAddedEvent = inngest.createFunction(
-  { id: "tree-verification-added" },
-  { event: "tree/verification.added" },
+  { id: "tree-verification-added", triggers: [{ event: "tree/verification.added" }] },
   async ({ event, step }) => {
     const { verificationId } = event.data;
 

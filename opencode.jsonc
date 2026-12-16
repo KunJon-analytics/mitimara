@@ -1,0 +1,53 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Primary workhorse: #1 free coding model on OpenCode with zero data retention
+  "model": "opencode/deepseek-v4.1-flash-free",
+
+  // Automatically merges your existing Claude Code project rules
+  "instructions": ["CLAUDE.md", "~/.claude/CLAUDE.md"],
+
+  "agents": {
+    // Default Build Agent: Executes docs/plans tasks with Superpowers & TS skills
+    "build": {
+      "model": "opencode/deepseek-v4.1-flash-free",
+    },
+
+    // Plan Agent (Shift+Tab to switch): 1M context window to study the whole repo & plan
+    "plan": {
+      "model": "opencode/nemotron-3.5-super-vl-free",
+    },
+
+    // Frontend & Game-Feel Subagent: Dedicated to Shadcn + Impeccable UI/motion polish
+    "frontend": {
+      "description": "Implements and polishes Next.js, Tailwind, Shadcn UI, and game-feel animations using Impeccable skills",
+      "mode": "all",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "color": "accent",
+    },
+  },
+
+  // Project-scoped remote MCP servers (run `/mcps` once to sign in via OAuth)
+  "mcp": {
+    "servers": {
+      // Monitor deployments, inspect env vars; pair with Vercel project mitimara
+      "vercel": {
+        "type": "remote",
+        "url": "https://mcp.vercel.com",
+      },
+      "neon": {
+        "type": "remote",
+        "url": "https://mcp.neon.tech/mcp",
+      },
+      // Local Inngest dev server (start with `npx inngest-cli@latest dev`)
+      "inngest-dev": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8288/mcp",
+      },
+      "pi-developers": {
+        "type": "remote",
+        "url": "https://developers.minepi.com/mcp",
+      },
+    },
+  },
+}

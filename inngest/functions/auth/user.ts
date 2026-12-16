@@ -3,8 +3,7 @@ import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
 
 export const userCreatedEvent = inngest.createFunction(
-  { id: "new-user-created" },
-  { event: "auth/user.created" },
+  { id: "new-user-created", triggers: [{ event: "auth/user.created" }] },
   async ({ event, step }) => {
     const { userId } = event.data;
 

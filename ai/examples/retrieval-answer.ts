@@ -59,7 +59,7 @@ const graph = new StateGraph(StateAnnotation)
   .compile();
 
 export async function retrieveAnswer(question: string) {
-  let inputs = { question };
+  const inputs = { question };
 
   const result = await graph.invoke(inputs);
   console.log(result.context.slice(0, 2));

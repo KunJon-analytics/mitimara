@@ -10,8 +10,7 @@ cloudinary.config({
 });
 
 export const deleteCloudinaryFile = inngest.createFunction(
-  { id: "delete-cloudinary-file" },
-  { event: "cloudinary/file.delete" },
+  { id: "delete-cloudinary-file", triggers: [{ event: "cloudinary/file.delete" }] },
   async ({ event, step }) => {
     const { fileHandle } = event.data;
 

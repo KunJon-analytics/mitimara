@@ -3,8 +3,7 @@ import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
 
 export const newEvidenceEvent = inngest.createFunction(
-  { id: "new-tree-evidence-added" },
-  { event: "tree/evidence.added" },
+  { id: "new-tree-evidence-added", triggers: [{ event: "tree/evidence.added" }] },
   async ({ event, step }) => {
     const { evidenceId } = event.data;
 

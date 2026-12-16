@@ -14,7 +14,7 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import { treeLogicConfig } from "@/config/site";
 import VideoPlayer from "@/components/common/video-player";
 import useCurrentSession from "@/components/providers/session-provider";
@@ -46,7 +46,6 @@ export function EvidenceModal({
   ...props
 }: EvidenceModalProps) {
   const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
 
   const { session } = useCurrentSession();
 
@@ -57,6 +56,8 @@ export function EvidenceModal({
 
   const alertPlanter = evidences?.length < 1 && isAuthorized;
 
+  const [isOpen, setIsOpen] = useState(alertPlanter);
+
   useEffect(() => {
     let toastId: string | number;
     if (alertPlanter) {
@@ -64,7 +65,6 @@ export function EvidenceModal({
         icon: <ImageIcon />,
         position: "top-right",
       });
-      setIsOpen(true);
     }
 
     return () => {

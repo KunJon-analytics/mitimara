@@ -2,7 +2,7 @@
 
 import { MapPin, Filter, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";

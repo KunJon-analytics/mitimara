@@ -7,8 +7,7 @@ import {
 
 // Some function we'll call
 export const telegramMessage = inngest.createFunction(
-  { id: `send-mitimara-telegram-notification` },
-  { event: "notifications/telegram.post" },
+  { id: `send-mitimara-telegram-notification`, triggers: [{ event: "notifications/telegram.post" }] },
   async ({ event, step }) => {
     const { message, type } = event.data;
     const token = env.TELEGRAM_BOT_TOKEN;

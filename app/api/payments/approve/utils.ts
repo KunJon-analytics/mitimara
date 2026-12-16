@@ -1,6 +1,6 @@
 import { subscriptionConfig } from "@/config/site";
 import prisma from "@/lib/prisma";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 type ApprovalParams = {
   type: $Enums.PiTransactionType;

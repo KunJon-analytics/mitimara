@@ -2,8 +2,7 @@ import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
 
 export const updatePots = inngest.createFunction(
-  { id: "update-pots" },
-  { event: "pots/balance-updated" },
+  { id: "update-pots", triggers: [{ event: "pots/balance-updated" }] },
   async ({ event, step }) => {
     const { amount } = event.data;
 

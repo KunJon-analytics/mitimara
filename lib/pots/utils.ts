@@ -1,4 +1,4 @@
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 export const getTGPaymentType = (type: $Enums.PiTransactionType) => {
   switch (type) {

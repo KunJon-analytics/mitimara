@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 
 export const treeRewardPot: Prisma.PotCreateInput = {
   isPublic: true,

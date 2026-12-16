@@ -1,5 +1,5 @@
 import { ValidIcon } from "@/components/common/icons";
-import { $Enums } from "@prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 
 export const verificationNotStartedStatus: $Enums.TreeStatus[] = [
   "PLANTED",

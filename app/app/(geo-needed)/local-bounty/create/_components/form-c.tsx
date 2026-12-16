@@ -3,7 +3,6 @@
 import { Calendar, Coins, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,6 +13,7 @@ import {
   createBountySchema,
   CreateBountySchema,
 } from "@/lib/validations/local-bounty/create";
+import { zodFormResolver } from "@/lib/zod-form-resolver";
 import {
   Card,
   CardFooter,
@@ -37,7 +37,7 @@ export function FormC() {
 
   // 1. Define your form.
   const form = useForm<CreateBountySchema>({
-    resolver: zodResolver(createBountySchema),
+    resolver: zodFormResolver(createBountySchema),
     defaultValues: formState,
   });
 

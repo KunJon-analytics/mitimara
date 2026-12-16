@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { PointsForPiExchange } from "@prisma/client";
+import type { PointsForPiExchange } from "@/generated/prisma/client";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { Eye } from "lucide-react";
@@ -10,13 +10,17 @@ import {
   getExchangeStatusBadge,
 } from "@/lib/exchanges/utils";
 import { Button } from "@/components/ui/button";
+import { exchangeTableFeatures } from "./exchange-table-features";
 
 export type ExchangeData = Pick<
   PointsForPiExchange,
   "updatedAt" | "amount" | "id" | "status"
 >;
 
-export const columns: ColumnDef<ExchangeData>[] = [
+export const columns: ColumnDef<
+  typeof exchangeTableFeatures,
+  ExchangeData
+>[] = [
   {
     accessorKey: "updatedAt",
     enableHiding: false,

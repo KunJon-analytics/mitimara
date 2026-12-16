@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useEffect } from "react";
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { formASchema } from "@/lib/validations/local-bounty/create";
+import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { CardFooter } from "@/components/ui/card";
 import useBountyForm from "./bounty-form-context";
 import { MapWithRadius } from "../../_components/map-with-radius";
@@ -40,7 +40,7 @@ export function FormA() {
 
   // 1. Define your form.
   const form = useForm<z.infer<typeof formASchema>>({
-    resolver: zodResolver(formASchema),
+    resolver: zodFormResolver(formASchema),
     defaultValues: {
       accessToken,
       centerLatitude,

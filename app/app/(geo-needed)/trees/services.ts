@@ -1,4 +1,5 @@
-import { Prisma, $Enums } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
+import * as $Enums from "@/generated/prisma/enums";
 import prisma from "@/lib/prisma";
 import { calculateDistance } from "@/lib/utils";
 import { defaultRadius } from "./searchParams";

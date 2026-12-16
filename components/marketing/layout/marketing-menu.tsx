@@ -28,10 +28,6 @@ import { SocialIconButton } from "./social-icon-button";
 export function MarketingMenu() {
   const [open, setOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    setOpen(false);
-  }, []); // remove searchParams if not needed
-
   return (
     <Sheet open={open} onOpenChange={(value) => setOpen(value)}>
       <SheetTrigger asChild>
