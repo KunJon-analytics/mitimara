@@ -10,13 +10,17 @@ import {
   getExchangeStatusBadge,
 } from "@/lib/exchanges/utils";
 import { Button } from "@/components/ui/button";
+import { exchangeTableFeatures } from "./exchange-table-features";
 
 export type ExchangeData = Pick<
   PointsForPiExchange,
   "updatedAt" | "amount" | "id" | "status"
 >;
 
-export const columns: ColumnDef<ExchangeData>[] = [
+export const columns: ColumnDef<
+  typeof exchangeTableFeatures,
+  ExchangeData
+>[] = [
   {
     accessorKey: "updatedAt",
     enableHiding: false,
