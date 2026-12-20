@@ -30,7 +30,7 @@ Operational guide for running the live hybrid **Antigravity (Google AI Pro) + Op
 - **Native Antigravity (`invoke_subagent`)**: Use for default Antigravity children (`self` or read-only `research`) when no custom `thought_level`, cross-provider model, or worktree isolation is needed.
 - **T3 cross-provider (`delegate_task`)**: Use whenever dispatching:
   - OpenCode Go models (`providerInstanceId: "opencode"`, e.g. `opencode-go/deepseek-v4.1-flash`, `opencode-go/kimi-k3.1-pro`, `opencode-go/glm-5.4`)
-  - Custom `thought_level` or `variant` options (per [AGENTS.md](../AGENTS.md))
+  - Custom `thought_level` or `variant` options (per this routing table)
   - Opt-in parallel write isolation (`isolation: "worktree"`)
 - **Cross-family final review**: Never let the same model family that implemented a branch perform its final merge review. Pass the review diff file, spec path, plan path, Review Focus items, and any ledger `Ruling:` lines.
 
@@ -44,19 +44,21 @@ Operational guide for running the live hybrid **Antigravity (Google AI Pro) + Op
 
 ### Verified Role → Provider / Model Routing
 
-| Role | Primary | Fallback / Alt | Key Rule |
+| Role | Primary | Fallback / Alt | Key Routing Rule |
 | --- | --- | --- | --- |
-| **Architect / Planner / Final Reviewer** | `antigravity`: `gemini-4-neon` (`thought_level: "high"` / `"xhigh"`) or `gemini-pro-orchestrator-neon` | `antigravity`: `claude-opus-5-5` (`thought_level: "high"`); `opencode`: `opencode-go/kimi-k3.1-pro` (`variant: "high"`), `opencode-go/glm-5.4` | Start new Next.js features in Plan Mode; switch to `claude-opus-5-5` if Neon over-engineers. |
-| **Standard Implementer** (multi-file, API/DB) | `antigravity`: `gemini-helium` (`thought_level: "high"`) | `opencode`: `opencode-go/deepseek-v4.1-flash` (`variant: "max"`), then `kimi-k3.1-pro`, `glm-5.4`, `minimax-m4`, `qwen4-max` | Use `deepseek-v4.1-flash` first on OpenCode Go to preserve smaller pools on `qwen4-max` / `minimax-m4`. |
-| **Fast / Mechanical Implementer** (1–2 files, schemas, tests) | `opencode`: `opencode-go/deepseek-v4.1-flash` or `opencode-go/hy4-flash` | `opencode`: `opencode-go/mimo-v2.6-flash`, `opencode-go/glm-5.3-flash`, `opencode-go/gpt-6-luna` | Both primaries sit in Go's highest-allowance tier. |
-| **Task / Diff Reviewer** | `opencode`: `opencode-go/kimi-k3.1-pro` or `opencode-go/glm-5.4` | Small diffs: `gpt-6-luna` / `glm-5.3-flash`; Whole-branch: `antigravity` `claude-opus-5-5` / `gemini-4-neon` | Cross-family final merge review mandatory. |
-| **Explorer / Researcher** (read-only) | `antigravity`: `gemini-helium` (`thought_level: "medium"`) | `opencode`: `opencode-go/deepseek-v4.1-flash` or `opencode-go/kimi-k3.1-pro` | Exact `file:line` citations required. |
-| **Frontend / UI & Styling** | `antigravity`: `gemini-4-neon` (layout/design) → `gemini-helium` (variants) | `opencode`: `opencode-go/deepseek-v4.1-flash`, `mimo-v2.6-pro`, `kimi-k3.1-pro` | Always pair with an `impeccable` UI pass. |
-| **Subtle Debugger** (races, caching, TS generics) | `antigravity`: `claude-opus-5-5` (`thought_level: "high"`) or `gemini-4-neon` (`thought_level: "xhigh"`) | `opencode`: `opencode-go/kimi-k3.1-pro` or `opencode-go/deepseek-v4.1-flash` (`variant: "max"`) | Alternate Opus 5.5 and Neon `xhigh` when stuck. |
+| **Architect / Planner / Final Reviewer** | `antigravity`: `gemini-4-neon` (`thought_level: "high"` / `"xhigh"`) or `gemini-pro-orchestrator-neon` (Orchestrator: Neon + Helium) | `antigravity`: `claude-opus-5-5` (`thought_level: "high"`, separate quota); `opencode`: `opencode-go/kimi-k3.1-pro` (`variant: "high"`), `opencode-go/glm-5.4` | Always start new Next.js features in Plan Mode; switch to `claude-opus-5-5` if Neon over-engineers. |
+| **Standard Implementer** (multi-file, API/DB) | `antigravity`: `gemini-helium` (`thought_level: "high"`) | `opencode`: `opencode-go/deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214, `variant: "max"`), then `kimi-k3.1-pro`, `glm-5.4`, `minimax-m4`, `qwen4-max` | Use `deepseek-v4.1-flash` first on OpenCode Go to preserve the smaller `$15` pools on `qwen4-max` / `minimax-m4`. |
+| **Fast / Mechanical Implementer** (1–2 files, schemas, tests) | `opencode`: `opencode-go/deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214) or `opencode-go/hy4-flash` | `opencode`: `opencode-go/mimo-v2.6-flash`, `opencode-go/glm-5.3-flash`, `opencode-go/gpt-6-luna` (OpenCode Free only for non-sensitive/public code) | Prefer OpenCode Go here; both primaries sit in Go's highest-allowance tier (`~43K–60K req/5h` on the `$100/mo` tier). |
+| **Task / Diff Reviewer** | `opencode`: `opencode-go/kimi-k3.1-pro` or `opencode-go/glm-5.4` | Small diffs: `opencode-go/gpt-6-luna` / `opencode-go/glm-5.3-flash`; whole-branch: `antigravity` `claude-opus-5-5` / `gemini-4-neon` | Never let the same model family that wrote a feature perform its final merge review. |
+| **Explorer / Researcher** (read-only) | `antigravity`: `gemini-helium` (`thought_level: "medium"`, 1M ctx) | `opencode`: `opencode-go/deepseek-v4.1-flash` or `opencode-go/kimi-k3.1-pro` (OpenCode Free only for OSS/public code) | Require exact `file:line` citations in every prompt. |
+| **Frontend / UI & Styling** | `antigravity`: `gemini-4-neon` (layout/design) → `gemini-helium` (variants) | `opencode`: `opencode-go/deepseek-v4.1-flash` (multimodal), `opencode-go/kimi-k3.1-pro`, or `opencode-go/mimo-v2.6-pro` | Use Neon/Helium for screenshot-to-JSX and Tailwind polish; always pair with an `impeccable` UI pass. |
+| **Subtle Debugger** (races, caching, TS generics) | `antigravity`: `claude-opus-5-5` (`thought_level: "high"`, separate pool) or `gemini-4-neon` (`thought_level: "xhigh"`) | `opencode`: `opencode-go/kimi-k3.1-pro` or `opencode-go/deepseek-v4.1-flash` (`variant: "max"`) | Alternate between Opus 5.5 and Neon `xhigh` when stuck — different model families catch each other's blind spots. |
 
 *Option bounds:* `claude-opus-5-5` caps `thought_level` at `"high"`. `deepseek-v4.1-flash`, `kimi-k3.1-pro`, `glm-5.4`, `glm-5.3-flash` accept `variant`: `low`/`high`/`max`. `hy4-flash`: `none`/`high`. `gpt-6-luna`, `minimax-m4`: up to `max`. `qwen4-max`: up to `xhigh`. `mimo-v2.6-flash`/`mimo-v2.6-pro`: no variant.
 
-*Privacy blocklist:* Never route proprietary MitiMara code to `opencode/*-free` or `opencode-go/beam-contributor`.
+*Quota strategy:* Default fast/mechanical implementation and per-task/diff review to OpenCode Go (`deepseek-v4.1-flash` first) so Google AI Pro quota subsidizes planning, architecture, UI layout/design, subtle debugging, and the mandatory cross-family whole-branch review on Antigravity. When Antigravity quota is tight, push Standard Implementer and Explorer work down to OpenCode Go instead.
+
+*Privacy blocklist:* Never route proprietary MitiMara code to `opencode/*-free` or `opencode-go/beam-contributor`. OpenCode Free models are allowed only for OSS/public, non-sensitive code.
 
 ### Skill Routing & Tracker Conventions
 

@@ -11,6 +11,7 @@ Pi Network app (Next.js App Router, Prisma/Neon, Tailwind, Inngest, AI SDK, Vite
 ## Workflow & Delegation
 - **Delegation & model routing:** Before dispatching subagents or `delegate_task`, read [docs/AI_SETUP_AND_WORKFLOW.md](docs/AI_SETUP_AND_WORKFLOW.md) for the exact Role → Provider/Model/Option table and T3 dispatch rules.
 - **Reviews & scans:** Cross-family final merge review is mandatory (never same family as implementer). Every Explorer/Researcher prompt must require exact `file:line` citations.
+- **Quota policy:** Prefer OpenCode Go for fast/mechanical implementation and per-task/diff review (`deepseek-v4.1-flash` first to preserve smaller pools); reserve Antigravity (`gemini-4-neon`, `claude-opus-5-5`) for planning/architecture, subtle debugging, UI layout/design, and cross-family final review.
 - **Skill overrides:** Ignore `prisma-upgrade-v7` (already on Prisma 7); `next-dev-loop` is optional. Local ticket tracker for `to-tickets`/`wayfinder`/`triage`: `.scratch/<feature-slug>/issues/<NN>-<slug>.md`.
 - **Windows shell:** PowerShell 5.1; run bash helper scripts with `C:\Program Files\Git\bin\bash.exe` (not WSL `C:\windows\system32\bash.exe`).
 
