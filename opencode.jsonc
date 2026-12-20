@@ -1,29 +1,26 @@
 {
   "$schema": "https://opencode.ai/config.json",
 
-  // Primary workhorse: #1 free coding model on OpenCode with zero data retention
-  "model": "opencode/deepseek-v4.1-flash-free",
+  // Primary workhorse: OpenCode Go highest-allowance coding model
+  "model": "opencode-go/deepseek-v4.1-flash",
 
-  // Automatically merges your existing Claude Code project rules
-  "instructions": ["CLAUDE.md", "~/.claude/CLAUDE.md"],
+  // Canonical project rules shared by Antigravity and OpenCode
+  "instructions": ["AGENTS.md", "~/.claude/CLAUDE.md"],
 
   "agents": {
-    // Default Build Agent: Executes docs/plans tasks with Superpowers & TS skills
+    // Built-in Build Agent: Executes implementation tasks
     "build": {
-      "model": "opencode/deepseek-v4.1-flash-free",
+      "model": "opencode-go/deepseek-v4.1-flash#max",
     },
 
-    // Plan Agent (Shift+Tab to switch): 1M context window to study the whole repo & plan
+    // Built-in Plan Agent: preserves v2.6.6 read-only plan hooks
     "plan": {
-      "model": "opencode/nemotron-3.5-super-vl-free",
+      "model": "opencode-go/kimi-k3.1-pro#high",
     },
 
-    // Frontend & Game-Feel Subagent: Dedicated to Shadcn + Impeccable UI/motion polish
-    "frontend": {
-      "description": "Implements and polishes Next.js, Tailwind, Shadcn UI, and game-feel animations using Impeccable skills",
-      "mode": "all",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "color": "accent",
+    // Built-in Explore Agent: preserves v2.6.6 read-only search rules
+    "explore": {
+      "model": "opencode-go/deepseek-v4.1-flash#high",
     },
   },
 
