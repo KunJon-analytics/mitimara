@@ -10,7 +10,9 @@
     "start": "next start",
     "ai": "tsx --env-file=.env ai/examples/index.ts",
     "migrate-file": "tsx --env-file=.env task/migrate-files.ts",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@ai-sdk/langchain": "3.0.198",
@@ -110,7 +112,8 @@
     "tailwindcss": "^4.3.5",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
