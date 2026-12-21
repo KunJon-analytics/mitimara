@@ -1566,18 +1566,22 @@ describe("createPrismaPaymentStores — payments", () => {
         txUrl: "https://api.testnet.minepi.com/transactions/tx-pi",
       },
     });
-    prisma.payment.findUnique.mockResolvedValueOnce({ txId: "tx-existing" });
-    prisma.payment.upsert.mockResolvedValueOnce({ paymentId: "pay-2" });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      status: "INITIALIZED",
+      txId: "tx-existing",
+    });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     await stores.payments.syncFromPi(snapshot, "INITIALIZED");
-    expect(prisma.payment.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { paymentId: "pay-2" },
-        update: expect.objectContaining({
-          status: "INITIALIZED",
-          txId: "tx-existing",
-        }),
-      }),
-    );
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-2", status: { not: "COMPLETED" } },
+      data: {
+        amount: snapshot.amount,
+        type: snapshot.type,
+        purposeId: snapshot.purposeId,
+        status: "INITIALIZED",
+        txId: "tx-existing",
+      },
+    });
 
     prisma.payment.findUnique.mockResolvedValueOnce({ status: "INITIALIZED" });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
@@ -1603,6 +1607,73 @@ describe("createPrismaPaymentStores — payments", () => {
     await expect(
       stores.payments.markCompleted("missing", "tx-done"),
     ).rejects.toMatchObject({ port: "store", reason: "not_found" });
+  });
+
+  it.each(["INITIALIZED", "CANCELLED"] as const)(
+    "syncFromPi leaves an existing COMPLETED row untouched when called with %s",
+    async (status) => {
+      const { stores, prisma } = setupStores();
+      prisma.payment.findUnique.mockResolvedValueOnce({
+        status: "COMPLETED",
+        txId: "tx-done",
+      });
+
+      await stores.payments.syncFromPi(
+        makeSnapshot({ paymentId: "pay-done", transaction: null }),
+        status,
+      );
+
+      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+      expect(prisma.payment.create).not.toHaveBeenCalled();
+      expect(prisma.payment.upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it("syncFromPi creates a missing row and handles a racing insert with a guarded update", async () => {
+    const { stores, prisma } = setupStores();
+    const snapshot = makeSnapshot({
+      paymentId: "pay-new",
+      transaction: {
+        txid: "tx-new",
+        verified: true,
+        txUrl: "https://api.testnet.minepi.com/transactions/tx-new",
+      },
+    });
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-new" });
+    await stores.payments.syncFromPi(snapshot, "INITIALIZED");
+    expect(prisma.payment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          paymentId: "pay-new",
+          amount: snapshot.amount,
+          type: snapshot.type,
+          purposeId: snapshot.purposeId,
+          status: "INITIALIZED",
+          txId: "tx-new",
+        },
+      }),
+    );
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.payment.create.mockRejectedValueOnce({ code: "P2002" });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      status: "INITIALIZED",
+      txId: "tx-raced",
+    });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    await stores.payments.syncFromPi(snapshot, "CANCELLED");
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-new", status: { not: "COMPLETED" } },
+      data: {
+        amount: snapshot.amount,
+        type: snapshot.type,
+        purposeId: snapshot.purposeId,
+        status: "CANCELLED",
+        txId: "tx-raced",
+      },
+    });
   });
 });
 

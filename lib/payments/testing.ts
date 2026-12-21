@@ -1058,6 +1058,9 @@ export function createInMemoryPaymentStores(
       },
       async syncFromPi(payment, status, txid) {
         const existing = payments.get(payment.paymentId);
+        if (existing?.status === "COMPLETED") {
+          return;
+        }
         payments.set(payment.paymentId, {
           paymentId: payment.paymentId,
           amount: payment.amount,

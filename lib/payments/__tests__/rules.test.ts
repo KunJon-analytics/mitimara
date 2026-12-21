@@ -531,6 +531,27 @@ describe("verifyU2AApproval", () => {
       status: 400,
     });
   });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects LOCAL_BOUNTY with invalid amount %p",
+    (amount) => {
+      const bounty = makeBounty({ id: "bounty-1", totalBounty: 10 });
+      const result = verifyU2AApproval({
+        piPayment: makePiPayment({
+          type: "LOCAL_BOUNTY",
+          amount,
+          purposeId: bounty.id,
+        }),
+        caller: CALLER,
+        bounty,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: "invalid_amount",
+        status: 400,
+      });
+    },
+  );
 });
 
 describe("verifyHorizonTransaction", () => {
@@ -1074,6 +1095,20 @@ describe("decideExchangeSettle", () => {
     expect(decideExchangeSettle({ exchange: null })).toEqual({
       action: "ignore",
     });
+  });
+
+  it.each([
+    ["amount 0", { amount: 0 }],
+    ["negative amount", { amount: -20 }],
+    ["NaN amount", { amount: Number.NaN }],
+    ["infinite amount", { amount: Number.POSITIVE_INFINITY }],
+    ["pointsTraded 0", { pointsTraded: 0 }],
+    ["negative pointsTraded", { pointsTraded: -100 }],
+    ["NaN pointsTraded", { pointsTraded: Number.NaN }],
+  ])("ignores an exchange with %s", (_label, overrides) => {
+    const snapshot = makeExchangeSettleSnapshot();
+    Object.assign(snapshot.exchange as object, overrides);
+    expect(decideExchangeSettle(snapshot)).toEqual({ action: "ignore" });
   });
 });
 

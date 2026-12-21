@@ -979,32 +979,71 @@ export function createPrismaPaymentStores(
     },
 
     async syncFromPi(payment, status, txid): Promise<void> {
+      const select = { status: true, txId: true } as const;
       const existing = await prisma.payment.findUnique({
         where: { paymentId: payment.paymentId },
-        select: { txId: true },
+        select,
       });
-      const resolvedTxId =
-        txid ?? existing?.txId ?? payment.transaction?.txid ?? null;
 
-      await prisma.payment.upsert({
-        where: { paymentId: payment.paymentId },
-        create: {
-          paymentId: payment.paymentId,
-          amount: payment.amount,
-          type: payment.type as PiTransactionType,
-          purposeId: payment.purposeId,
-          status,
-          txId: resolvedTxId,
-        },
-        update: {
-          amount: payment.amount,
-          type: payment.type as PiTransactionType,
-          purposeId: payment.purposeId,
-          status,
-          txId: resolvedTxId,
-        },
-        select: { paymentId: true },
-      });
+      if (existing) {
+        // Never downgrade a completed row; leave it entirely untouched.
+        if (existing.status === "COMPLETED") {
+          return;
+        }
+        await prisma.payment.updateMany({
+          where: {
+            paymentId: payment.paymentId,
+            status: { not: "COMPLETED" },
+          },
+          data: {
+            amount: payment.amount,
+            type: payment.type as PiTransactionType,
+            purposeId: payment.purposeId,
+            status,
+            txId: txid ?? existing.txId ?? payment.transaction?.txid ?? null,
+          },
+        });
+        return;
+      }
+
+      try {
+        await prisma.payment.create({
+          data: {
+            paymentId: payment.paymentId,
+            amount: payment.amount,
+            type: payment.type as PiTransactionType,
+            purposeId: payment.purposeId,
+            status,
+            txId: txid ?? payment.transaction?.txid ?? null,
+          },
+          select: { paymentId: true },
+        });
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) {
+          throw error;
+        }
+        // A concurrent writer inserted the row between findUnique and create.
+        const raced = await prisma.payment.findUnique({
+          where: { paymentId: payment.paymentId },
+          select,
+        });
+        if (!raced || raced.status === "COMPLETED") {
+          return;
+        }
+        await prisma.payment.updateMany({
+          where: {
+            paymentId: payment.paymentId,
+            status: { not: "COMPLETED" },
+          },
+          data: {
+            amount: payment.amount,
+            type: payment.type as PiTransactionType,
+            purposeId: payment.purposeId,
+            status,
+            txId: txid ?? raced.txId ?? payment.transaction?.txid ?? null,
+          },
+        });
+      }
     },
 
     async markSubmitted(paymentId: string, txid: string): Promise<void> {

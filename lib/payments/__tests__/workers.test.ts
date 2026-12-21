@@ -581,16 +581,14 @@ describe("PaymentWorkers.payout", () => {
         paymentIds: ["payout-new"],
       });
       const workers = createPaymentWorkers(harness.deps);
+      const steps = createSimulatedStepPort({ events: harness.events });
       harness.piPayouts.failNext("submitPayment", new Error("Pi submit exploded"));
 
-      await expect(workers.payout(CLAIM_REQUEST, createSimulatedStepPort({ events: harness.events }))).resolves.toMatchObject({
+      await expect(workers.payout(CLAIM_REQUEST, steps)).resolves.toMatchObject({
         outcome: "paid",
         paymentId: "payout-new",
       });
-      await workers.payout(
-        CLAIM_REQUEST,
-        createSimulatedStepPort({ events: harness.events }),
-      );
+      await workers.payout(CLAIM_REQUEST, steps);
 
       expect(payoutCalls(harness, "submitPayment")).toHaveLength(2);
       expect(payoutCalls(harness, "submitPayment").map((call) => (call as { paymentId: string }).paymentId)).toEqual([
@@ -598,6 +596,141 @@ describe("PaymentWorkers.payout", () => {
         "payout-new",
       ]);
       expect(payoutCalls(harness, "cancelPayment")).toHaveLength(1);
+    });
+
+    it("fresh payout: reconciles a linked-txid submit failure via completion without cancelling", async () => {
+      const txid = "a".repeat(64);
+      const { harness } = setup({
+        paymentIds: ["payout-new"],
+        txids: [txid],
+      });
+      harness.piPayouts.failNext(
+        "submitPayment",
+        new Error("This payment already has a linked txid"),
+      );
+      const workers = withPayoutPort(harness, {
+        async getPayment(paymentId) {
+          const snapshot = await harness.piPayouts.getPayment(paymentId);
+          return {
+            ...snapshot,
+            status: { ...snapshot.status, transactionVerified: true },
+            transaction: {
+              txid,
+              verified: true,
+              txUrl: `${EXPLORER}/tx/${txid}`,
+            },
+          };
+        },
+      });
+      const steps = createSimulatedStepPort({ events: harness.events });
+
+      await expect(workers.payout(CLAIM_REQUEST, steps)).resolves.toEqual({
+        outcome: "paid",
+        paymentId: "payout-new",
+        txid,
+      });
+
+      expect(payoutCalls(harness, "cancelPayment")).toEqual([]);
+      expect(payoutCalls(harness, "completePayment")).toEqual([
+        { method: "completePayment", paymentId: "payout-new", txid },
+      ]);
+      expect(harness.stores.payments.get("payout-new")).toMatchObject({
+        status: "COMPLETED",
+        txId: txid,
+      });
+      expect(steps.emitted.map((event) => event.id)).toEqual([
+        buildEventId.tgPayoutSent("payout-new"),
+      ]);
+    });
+
+    it("drain loop: reconciles a linked-txid submit failure via completion without cancelling", async () => {
+      const txid = "b".repeat(64);
+      const newTxid = "c".repeat(64);
+      const { harness } = setup({
+        incomplete: [
+          makePayoutPayment({ paymentId: "payout-1", purposeId: "reward-x" }),
+        ],
+        paymentIds: ["payout-new"],
+        txids: [newTxid],
+      });
+      harness.piPayouts.failNext(
+        "submitPayment",
+        new Error("This payment already has a linked txid"),
+      );
+      const workers = withPayoutPort(harness, {
+        async getPayment(paymentId) {
+          const snapshot = await harness.piPayouts.getPayment(paymentId);
+          if (paymentId === "payout-1") {
+            return {
+              ...snapshot,
+              status: { ...snapshot.status, transactionVerified: true },
+              transaction: {
+                txid,
+                verified: true,
+                txUrl: `${EXPLORER}/tx/${txid}`,
+              },
+            };
+          }
+          return snapshot;
+        },
+      });
+      const steps = createSimulatedStepPort({ events: harness.events });
+
+      await expect(workers.payout(CLAIM_REQUEST, steps)).resolves.toEqual({
+        outcome: "paid",
+        paymentId: "payout-new",
+        txid: newTxid,
+      });
+
+      expect(payoutCalls(harness, "cancelPayment")).toEqual([]);
+      expect(payoutCalls(harness, "submitPayment").map((call) => (call as { paymentId: string }).paymentId)).toEqual([
+        "payout-1",
+        "payout-new",
+      ]);
+      expect(payoutCalls(harness, "completePayment")).toEqual([
+        { method: "completePayment", paymentId: "payout-1", txid },
+        { method: "completePayment", paymentId: "payout-new", txid: newTxid },
+      ]);
+      expect(harness.stores.payments.get("payout-1")).toMatchObject({
+        status: "COMPLETED",
+        txId: txid,
+      });
+      expect(harness.stores.payments.get("payout-new")).toMatchObject({
+        status: "COMPLETED",
+        txId: newTxid,
+      });
+      expect(steps.emitted.map((event) => event.id)).toEqual([
+        buildEventId.tgPayoutSent("payout-new"),
+      ]);
+    });
+
+    it("submit failure reconciles to transaction: null and still runs the top-level awaited cancel step", async () => {
+      const { harness } = setup({ paymentIds: ["payout-new"] });
+      harness.piPayouts.failNext("submitPayment", new Error("Pi submit exploded"));
+      let getPaymentCalls = 0;
+      const workers = withPayoutPort(harness, {
+        async getPayment(paymentId) {
+          getPaymentCalls += 1;
+          return harness.piPayouts.getPayment(paymentId);
+        },
+      });
+      const steps = createSimulatedStepPort({ events: harness.events });
+
+      await expect(workers.payout(CLAIM_REQUEST, steps)).rejects.toThrow(
+        /Pi submit exploded/,
+      );
+
+      expect(getPaymentCalls).toBe(1);
+      expect(
+        steps.runCounts[paymentStepId.payout.reconcileSubmit("payout-new")],
+      ).toBe(1);
+      expect(steps.runCounts[paymentStepId.payout.cancel("payout-new")]).toBe(1);
+      expect(payoutCalls(harness, "cancelPayment")).toEqual([
+        { method: "cancelPayment", paymentId: "payout-new" },
+      ]);
+      expect(harness.stores.payments.get("payout-new")).toMatchObject({
+        status: "CANCELLED",
+      });
     });
     it("drain loop: returns failure as data, cancels in a top-level step, syncs CANCELLED, and continues", async () => {
       const { harness, workers } = setup({
@@ -786,6 +919,43 @@ describe("PaymentWorkers.payout", () => {
       status: "INITIALIZED",
     });
     expect(steps.emitted).toEqual([]);
+  });
+
+  it("retries a null completion txid on replay with the same step port instead of memoizing it", async () => {
+    const txid = "9".repeat(64);
+    const { harness } = setup({
+      paymentIds: ["payout-new"],
+      txids: [txid],
+    });
+    let completeAttempts = 0;
+    const workers = withPayoutPort(harness, {
+      async completePayment(paymentId, completeTxid) {
+        completeAttempts += 1;
+        if (completeAttempts === 1) {
+          return { txid: null };
+        }
+        return harness.piPayouts.completePayment(paymentId, completeTxid);
+      },
+    });
+    const steps = createSimulatedStepPort({ events: harness.events });
+
+    await expect(workers.payout(CLAIM_REQUEST, steps)).rejects.toThrow(/not completed/i);
+    expect(completeAttempts).toBe(1);
+
+    await expect(workers.payout(CLAIM_REQUEST, steps)).resolves.toEqual({
+      outcome: "paid",
+      paymentId: "payout-new",
+      txid,
+    });
+
+    expect(completeAttempts).toBe(2);
+    expect(payoutCalls(harness, "completePayment")).toEqual([
+      { method: "completePayment", paymentId: "payout-new", txid },
+    ]);
+    expect(harness.stores.payments.get("payout-new")).toMatchObject({
+      status: "COMPLETED",
+      txId: txid,
+    });
   });
 
   describe("crash-replay", () => {

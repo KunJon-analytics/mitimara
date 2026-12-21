@@ -201,6 +201,16 @@ export function verifyU2AApproval(input: {
     return { ok: true, type, amount: piPayment.amount, purposeId };
   }
 
+  if (type === "LOCAL_BOUNTY") {
+    if (!Number.isFinite(piPayment.amount) || piPayment.amount <= 0) {
+      return failure(
+        "invalid_amount",
+        400,
+        "Local bounty amount must be greater than zero",
+      );
+    }
+  }
+
   if (!bounty) {
     return failure("not_found", 404, "Local bounty not found");
   }
@@ -549,6 +559,15 @@ export function decideExchangeSettle(
   const exchange = snapshot.exchange;
 
   if (!exchange || exchange.status !== "INITIATED") {
+    return { action: "ignore" };
+  }
+
+  if (
+    !Number.isFinite(exchange.amount) ||
+    exchange.amount <= 0 ||
+    !Number.isFinite(exchange.pointsTraded) ||
+    exchange.pointsTraded <= 0
+  ) {
     return { action: "ignore" };
   }
 

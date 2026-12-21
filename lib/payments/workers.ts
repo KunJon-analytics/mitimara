@@ -44,6 +44,9 @@ export const paymentStepId = {
     create: (type: string, purpose: string) => `payout.create:${type}:${purpose}`,
     insert: (paymentId: string) => `payout.insert:${paymentId}`,
     submit: (paymentId: string) => `payout.submit:${paymentId}`,
+    reconcileSubmit: (paymentId: string) =>
+      `payout.reconcile-submit:${paymentId}`,
+    syncCompleted: (paymentId: string) => `payout.sync-completed:${paymentId}`,
     persistSubmitted: (paymentId: string) =>
       `payout.persist-submitted:${paymentId}`,
     complete: (paymentId: string) => `payout.complete:${paymentId}`,
@@ -143,8 +146,9 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
    * the memoized step itself resolves to `{ ok: false, error }` — a replay
    * reads that result instead of calling Pi again — while failures of the
    * step machinery itself (`steps.run` / Inngest) still propagate. The caller
-   * then runs the cancel step as its own top-level awaited `steps.run`; a
-   * `step.run` inside a `.catch` is not awaited by Inngest and may never run.
+   * then reconciles the payment against Pi as its own top-level awaited
+   * `steps.run` before deciding whether cancellation is safe; a `step.run`
+   * inside a `.catch` is not awaited by Inngest and may never run.
    */
   async function submitPayment(
     paymentId: string,
@@ -173,31 +177,76 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
 
   /**
    * Completes a submitted payment on Pi and only then marks it `COMPLETED`.
-   * Throws a retryable error when Pi does not confirm a transaction id, so the
-   * row stays `INITIALIZED` and the next run reconciles it.
+   * Throws a retryable error inside the step when Pi does not confirm a
+   * transaction id, so the step is not memoized with a null txid and the next
+   * run retries it while the row stays `INITIALIZED`.
    */
   async function completeSubmittedPayment(
     paymentId: string,
     txid: string,
     steps: StepPort,
   ): Promise<string> {
-    const completion = await steps.run(
+    const completion = await steps.run<{ txid: string }>(
       paymentStepId.payout.complete(paymentId),
-      () => piPayouts.completePayment(paymentId, txid),
+      async () => {
+        const result = await piPayouts.completePayment(paymentId, txid);
+        if (!result.txid) {
+          throw new Error(
+            `Payout payment ${paymentId} was not completed on Pi (no transaction id)`,
+          );
+        }
+        return { txid: result.txid };
+      },
     );
 
-    const completedTxid = completion.txid;
-    if (!completedTxid) {
+    await steps.run(paymentStepId.payout.markCompleted(paymentId), () =>
+      stores.payments.markCompleted(paymentId, completion.txid),
+    );
+
+    return completion.txid;
+  }
+
+  /**
+   * Reconciles a failed submit against Pi before any cancellation. A failed
+   * submit can still have broadcast the transaction (for example a network
+   * timeout or a "payment already has a linked txid" error), so completion is
+   * persisted/completed when Pi reports a txid, and only a confirmed
+   * `transaction === null` returns `NOT_SUBMITTED`.
+   */
+  async function reconcileSubmitFailure(
+    paymentId: string,
+    steps: StepPort,
+  ): Promise<
+    { status: "COMPLETED"; txid: string } | { status: "NOT_SUBMITTED" }
+  > {
+    const reconciled = await steps.run(
+      paymentStepId.payout.reconcileSubmit(paymentId),
+      () => piPayouts.getPayment(paymentId),
+    );
+
+    const txid = reconciled.transaction?.txid;
+    if (!txid) {
+      if (reconciled.transaction === null) {
+        return { status: "NOT_SUBMITTED" };
+      }
       throw new Error(
-        `Payout payment ${paymentId} was not completed on Pi (no transaction id)`,
+        `Payout payment ${paymentId} has a Pi transaction without a transaction id`,
       );
     }
 
-    await steps.run(paymentStepId.payout.markCompleted(paymentId), () =>
-      stores.payments.markCompleted(paymentId, completedTxid),
+    if (reconciled.status.developerCompleted) {
+      await steps.run(paymentStepId.payout.syncCompleted(paymentId), () =>
+        stores.payments.syncFromPi(reconciled, "COMPLETED", txid),
+      );
+      return { status: "COMPLETED", txid };
+    }
+
+    await steps.run(paymentStepId.payout.persistSubmitted(paymentId), () =>
+      stores.payments.markSubmitted(paymentId, txid),
     );
 
-    return completedTxid;
+    const completedTxid = await completeSubmittedPayment(paymentId, txid, steps);
+    return { status: "COMPLETED", txid: completedTxid };
   }
 
   /**
@@ -231,6 +280,10 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
 
     const submission = await submitPayment(paymentId, steps);
     if (!submission.ok) {
+      const reconciled = await reconcileSubmitFailure(paymentId, steps);
+      if (reconciled.status === "COMPLETED") {
+        return { status: "COMPLETED", txid: reconciled.txid };
+      }
       await cancelIncompletePayment(paymentId, payment, steps);
       return { status: "CANCELLED", txid: null };
     }
@@ -349,6 +402,11 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
 
     const submission = await submitPayment(paymentId, steps);
     if (!submission.ok) {
+      const reconciled = await reconcileSubmitFailure(paymentId, steps);
+      if (reconciled.status === "COMPLETED") {
+        await emitPayoutNotice(paymentId, amount, reconciled.txid, steps);
+        return { outcome: "paid", paymentId, txid: reconciled.txid };
+      }
       await steps.run(paymentStepId.payout.cancel(paymentId), async () => {
         await piPayouts.cancelPayment(paymentId);
         await stores.payments.cancelU2A(paymentId);
