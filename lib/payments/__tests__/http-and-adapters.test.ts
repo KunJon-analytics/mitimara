@@ -1397,6 +1397,63 @@ describe("createPrismaPaymentStores — payments", () => {
     });
   });
 
+  it("rolls back when a SUBSCRIBE user row is missing", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "SUBSCRIBE",
+      purposeId: "missing-user",
+      amount: 1,
+    });
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "missing-user" },
+      data: {
+        points: { increment: subscriptionConfig.userPointsPerPi },
+      },
+    });
+  });
+
+  it("rolls back when a LOCAL_BOUNTY creator row is missing", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 10,
+      creatorId: "missing-creator",
+    });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "missing-creator" },
+      data: {
+        points: {
+          increment: localBountyLogicConfig.minCreatorPoints * 3,
+        },
+      },
+    });
+  });
+
   it("rolls back when the bounty was already deposited", async () => {
     const { stores, prisma } = setupStores();
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });

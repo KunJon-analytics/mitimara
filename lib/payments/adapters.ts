@@ -868,10 +868,17 @@ export function createPrismaPaymentStores(
         }
 
         if (payment.type === "SUBSCRIBE") {
-          await tx.user.updateMany({
+          const userUpdated = await tx.user.updateMany({
             where: { id: payment.purposeId },
             data: { points: { increment: subscriptionPoints } },
           });
+          if (userUpdated.count !== 1) {
+            throw new PaymentPortError(
+              "store",
+              "conflict",
+              "Subscribed user not found",
+            );
+          }
         } else if (payment.type === "LOCAL_BOUNTY") {
           const bounty = await tx.localBounty.findUnique({
             where: { id: payment.purposeId },
@@ -901,10 +908,17 @@ export function createPrismaPaymentStores(
             );
           }
 
-          await tx.user.updateMany({
+          const creatorUpdated = await tx.user.updateMany({
             where: { id: bounty.creatorId },
             data: { points: { increment: minCreatorPoints * 3 } },
           });
+          if (creatorUpdated.count !== 1) {
+            throw new PaymentPortError(
+              "store",
+              "conflict",
+              "Local bounty creator not found",
+            );
+          }
         }
 
         return {
