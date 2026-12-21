@@ -1,27 +1,17 @@
 import { treeLogicConfig } from "@/config/site";
 import { withCaller } from "@/lib/auth";
 import { findNearbyTree } from "@/lib/tree/services";
-import { createTreeSchema } from "@/lib/validations/tree";
-
-const coordinatesSchema = createTreeSchema.pick({
-  latitude: true,
-  longitude: true,
-});
+import { parseCoordinates } from "@/lib/validations/location";
 
 export const GET = withCaller(async (request, caller) => {
   const sp = request.nextUrl.searchParams;
-  const latString = sp.get("lat");
-  const lngString = sp.get("lng");
-  const validatedFields = coordinatesSchema.safeParse({
-    latitude: latString !== null ? parseFloat(latString) : null,
-    longitude: lngString !== null ? parseFloat(lngString) : null,
-  });
+  const coordinates = parseCoordinates(sp.get("lat"), sp.get("lng"));
 
-  if (!validatedFields.success) {
+  if (!coordinates) {
     return Response.json({ error: "Invalid coordinates" }, { status: 400 });
   }
 
-  const { latitude, longitude } = validatedFields.data;
+  const { latitude, longitude } = coordinates;
 
   if (caller.points < treeLogicConfig.minVerifierPoints) {
     return Response.json(null);
