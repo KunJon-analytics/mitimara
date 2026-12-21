@@ -61,6 +61,14 @@ function mapPortError(
   });
 }
 
+function postCommitPiFailure(error: unknown): PaymentFailure {
+  const message = error instanceof Error ? error.message : String(error);
+  return paymentFailure("provider_unavailable", 503, message, {
+    retryable: true,
+    committed: true,
+  });
+}
+
 export function createPaymentSettlement(
   deps: PaymentSettlementDeps,
 ): PaymentSettlement {
@@ -278,7 +286,7 @@ export function createPaymentSettlement(
           try {
             await piPlatform.complete(paymentId, txid);
           } catch (error) {
-            return mapPortError(error, { committed: true });
+            return postCommitPiFailure(error);
           }
         }
         return { ok: true, paymentId, outcome: "already_completed" };
@@ -321,10 +329,11 @@ export function createPaymentSettlement(
       if (!completion.transitioned) {
         if (completion.status === "COMPLETED") {
           if (!piPayment.status.developerCompleted) {
+            const latest = await stores.payments.findById(paymentId);
             try {
-              await piPlatform.complete(paymentId, dbPayment.txId ?? txid);
+              await piPlatform.complete(paymentId, latest?.txId ?? txid);
             } catch (error) {
-              return mapPortError(error, { committed: true });
+              return postCommitPiFailure(error);
             }
           }
           return { ok: true, paymentId, outcome: "already_completed" };
@@ -333,18 +342,18 @@ export function createPaymentSettlement(
         return paymentFailure("wrong_status", 409, "Payment is cancelled");
       }
 
-      try {
-        await piPlatform.complete(paymentId, txid);
-      } catch (error) {
-        return mapPortError(error, { committed: true });
-      }
-
       await emitSafely({
         id: buildEventId.paymentCompleted(paymentId),
         name: "payments/payment-completed",
         data: { paymentId },
       });
       await revalidateAppSafely();
+
+      try {
+        await piPlatform.complete(paymentId, txid);
+      } catch (error) {
+        return postCommitPiFailure(error);
+      }
 
       return { ok: true, paymentId, outcome: "completed" };
     } catch (error) {

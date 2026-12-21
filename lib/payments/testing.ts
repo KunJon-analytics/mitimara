@@ -344,7 +344,8 @@ export function createFakePiPayouts(
       calls.push({ method: "submitPayment", paymentId });
       throwIfFailure("submitPayment");
       txSequence += 1;
-      const txid = txidQueue.shift() ?? `tx-${paymentId}-${txSequence}`;
+      const txid =
+        txidQueue.shift() ?? txSequence.toString(16).padStart(64, "0");
       const payment = findPayment(paymentId);
       if (payment) {
         const updated: PiPaymentSnapshot = {

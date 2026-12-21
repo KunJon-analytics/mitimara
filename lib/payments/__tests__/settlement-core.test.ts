@@ -712,6 +712,51 @@ describe("PaymentSettlement.completeU2A and recoverIncomplete", () => {
     expect(harness.stores.snapshot()).toEqual(before);
   });
 
+  it("rejects a completeU2A call whose expected txid does not match the Pi transaction", async () => {
+    const { harness } = completionHarness({
+      payment: { paymentId: "pay-1", amount: 10, type: "DONATE" },
+    });
+    const before = harness.stores.snapshot();
+
+    const result = await harness.settlement.completeU2A(CALLER, {
+      paymentId: "pay-1",
+      txid: "different-txid",
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "unverified_transaction",
+      status: 400,
+    });
+    expect(harness.stores.snapshot()).toEqual(before);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "complete"),
+    ).toHaveLength(0);
+    expect(harness.events.sent).toHaveLength(0);
+  });
+
+  it("rejects a Pi payment whose toAddress is not the expected app wallet", async () => {
+    const { harness } = completionHarness({
+      payment: { paymentId: "pay-1", amount: 10, type: "DONATE" },
+      pi: { toAddress: "GOTHERWALLET" },
+    });
+    const before = harness.stores.snapshot();
+
+    const result = await harness.settlement.completeU2A(CALLER, {
+      paymentId: "pay-1",
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "unverified_transaction",
+      status: 400,
+    });
+    expect(harness.stores.snapshot()).toEqual(before);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "complete"),
+    ).toHaveLength(0);
+  });
+
   it("rejects a transaction with no DB row with 404 and does not touch Horizon or Pi /complete", async () => {
     const harness = createTestPaymentHarness();
     harness.piPlatform.setPayment(
@@ -790,7 +835,14 @@ describe("PaymentSettlement.completeU2A and recoverIncomplete", () => {
     expect(harness.stores.users.get(CALLER.id)?.points).toBe(
       10 + subscriptionConfig.userPointsPerPi,
     );
-    expect(harness.events.sent).toHaveLength(0);
+    expect(harness.events.sent).toEqual([
+      {
+        id: buildEventId.paymentCompleted("pay-1"),
+        name: "payments/payment-completed",
+        data: { paymentId: "pay-1" },
+      },
+    ]);
+    expect(harness.revalidatedCount).toBe(1);
 
     const retry = await harness.settlement.completeU2A(CALLER, {
       paymentId: "pay-1",
@@ -813,8 +865,37 @@ describe("PaymentSettlement.completeU2A and recoverIncomplete", () => {
       "abc123",
       "abc123",
     ]);
-    expect(harness.events.sent).toHaveLength(0);
+    expect(harness.events.sent).toHaveLength(1);
+    expect(harness.revalidatedCount).toBe(1);
   });
+
+  it.each(["conflict", "not_found"] as const)(
+    "normalizes post-commit Pi /complete %s errors to retryable 503 with committed:true",
+    async (reason) => {
+      const { harness } = completionHarness({
+        payment: {
+          paymentId: "pay-1",
+          type: "DONATE",
+          amount: 10,
+        },
+      });
+      harness.piPlatform.failNext("complete", reason);
+
+      const result = await harness.settlement.completeU2A(CALLER, {
+        paymentId: "pay-1",
+      });
+
+      expect(result).toMatchObject({
+        ok: false,
+        failure: "provider_unavailable",
+        status: 503,
+        retryable: true,
+        committed: true,
+      });
+      expect(harness.stores.payments.get("pay-1")?.status).toBe("COMPLETED");
+      expect(harness.events.sent).toHaveLength(1);
+    },
+  );
 
   it("recovers a DB-COMPLETED payment by reconciling Pi /complete without re-fulfilling or re-emitting", async () => {
     const { harness } = completionHarness({
@@ -892,6 +973,46 @@ describe("PaymentSettlement.completeU2A and recoverIncomplete", () => {
     expect(
       harness.piPlatform.calls.filter((call) => call.method === "complete"),
     ).toHaveLength(0);
+  });
+
+  it("recoverIncomplete freshly completes a verified transaction, runs critical fulfillment, and emits the completion event", async () => {
+    const { harness } = completionHarness({
+      payment: {
+        paymentId: "pay-1",
+        type: "SUBSCRIBE",
+        amount: subscriptionConfig.fee,
+        purposeId: CALLER.id,
+      },
+      seed: { users: [makeUser({ points: 10 })] },
+    });
+
+    const result = await harness.settlement.recoverIncomplete("pay-1");
+
+    expect(result).toEqual({
+      ok: true,
+      paymentId: "pay-1",
+      outcome: "completed",
+    });
+    expect(harness.stores.payments.get("pay-1")).toMatchObject({
+      status: "COMPLETED",
+      txId: "abc123",
+    });
+    expect(harness.stores.users.get(CALLER.id)?.points).toBe(
+      10 + subscriptionConfig.userPointsPerPi,
+    );
+    expect(harness.piPlatform.calls).toContainEqual({
+      method: "complete",
+      paymentId: "pay-1",
+      txid: "abc123",
+    });
+    expect(harness.events.sent).toEqual([
+      {
+        id: buildEventId.paymentCompleted("pay-1"),
+        name: "payments/payment-completed",
+        data: { paymentId: "pay-1" },
+      },
+    ]);
+    expect(harness.revalidatedCount).toBe(1);
   });
 
   it("recoverIncomplete with transaction === null cancels on Pi and soft-transitions INITIALIZED to CANCELLED", async () => {
