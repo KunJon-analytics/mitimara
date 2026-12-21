@@ -10,6 +10,8 @@ const PURE_SEAM_FILES = [
   "inngest/client.ts",
   "lib/tree/is-verification-complete.ts",
   "lib/local-bounty/utils.ts",
+  "lib/payments/types.ts",
+  "lib/payments/rules.ts",
   "app/app/tree/[treeId]/report/authorization.ts",
 ];
 
