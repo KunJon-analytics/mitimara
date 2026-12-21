@@ -751,7 +751,7 @@ describe("validateTreeEvidenceMedia", () => {
     });
   });
 
-  it("validates IMAGE evidence against the cloudinary URL and handle", () => {
+  it("validates IMAGE evidence against the cloudinary URL and handle (including .webp)", () => {
     expect(
       validateTreeEvidenceMedia(
         { type: "IMAGE", url: validCloudinaryUrl, handle: "my.photo.v1" },
@@ -761,10 +761,42 @@ describe("validateTreeEvidenceMedia", () => {
 
     expect(
       validateTreeEvidenceMedia(
-        { type: "IMAGE", url: validCloudinaryUrl, handle: "  my.photo.v1  " },
+        {
+          type: "IMAGE",
+          url: "https://res.cloudinary.com/demo-cloud/image/upload/v1/my.photo.v1.webp",
+          handle: "my.photo.v1",
+        },
         CLOUD_NAME,
       ),
     ).toEqual({ ok: true });
+  });
+
+  it("rejects whitespace-padded IMAGE handles to preserve exact DB handle matching", () => {
+    expect(
+      validateTreeEvidenceMedia(
+        { type: "IMAGE", url: validCloudinaryUrl, handle: "  my.photo.v1  " },
+        CLOUD_NAME,
+      ),
+    ).toEqual({
+      ok: false,
+      message: "Invalid image evidence URL or handle",
+    });
+  });
+
+  it("rejects unsupported media types symmetrically", () => {
+    expect(
+      validateTreeEvidenceMedia(
+        {
+          type: "AUDIO" as TreeEvidenceMediaInput["type"],
+          url: validCloudinaryUrl,
+          handle: "my.photo.v1",
+        },
+        CLOUD_NAME,
+      ),
+    ).toEqual({
+      ok: false,
+      message: "Invalid image evidence URL or handle",
+    });
   });
 
   it("accepts Dynamic Folder public_ids without an asset_folder prefix", () => {
@@ -979,23 +1011,12 @@ describe("planTreeEvidenceDeletion", () => {
     }
   });
 
-  it("trims handles before matching and planning deletion", () => {
+  it("ignores whitespace-padded handles as missing_handle to preserve exact DB handle matching", () => {
     const plan = planTreeEvidenceDeletion(
       { type: "IMAGE", url: validCloudinaryUrl, handle: "  my.photo.v1  " },
       CLOUD_NAME,
     );
-    expect(plan).toEqual({
-      action: "delete",
-      event: {
-        id: "media/file.delete:cloudinary:my.photo.v1",
-        name: "media/file.delete",
-        data: {
-          provider: "cloudinary",
-          handle: "my.photo.v1",
-          resourceType: "image",
-        },
-      },
-    });
+    expect(plan).toEqual({ action: "ignore", reason: "missing_handle" });
   });
 });
 

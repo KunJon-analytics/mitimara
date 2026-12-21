@@ -445,7 +445,14 @@ export function validateTreeEvidenceMedia(
       : { ok: false, message: "Invalid YouTube URL" };
   }
 
-  const handle = typeof input.handle === "string" ? input.handle.trim() : "";
+  if (input.type !== "IMAGE") {
+    return {
+      ok: false,
+      message: "Invalid image evidence URL or handle",
+    };
+  }
+
+  const handle = typeof input.handle === "string" ? input.handle : "";
   if (
     handle.length === 0 ||
     !isSafeMediaHandle(handle) ||
@@ -474,7 +481,7 @@ export function planTreeEvidenceDeletion(
     return { action: "ignore", reason: "not_image" };
   }
 
-  const handle = typeof input.handle === "string" ? input.handle.trim() : "";
+  const handle = typeof input.handle === "string" ? input.handle : "";
   if (handle.length === 0 || !isSafeMediaHandle(handle)) {
     return { action: "ignore", reason: "missing_handle" };
   }
