@@ -16,6 +16,9 @@ export const env = createEnv({
     PI_SECRET_KEY: z.string().min(1),
     PI_VALIDATION_KEY: z.string().min(1),
 
+    // AUTH
+    ADMIN_USERNAMES: z.string().optional(),
+
     // TELEGRAM
     TELEGRAM_BOT_TOKEN: z.string().min(1),
     TELEGRAM_PUBLIC_CHANNEL: z.string().min(1),
@@ -103,6 +106,9 @@ export const env = createEnv({
     PI_SECRET_KEY: process.env.PI_SECRET_KEY,
     PI_VALIDATION_KEY: process.env.PI_VALIDATION_KEY,
     NEXT_PUBLIC_WALLET_ADDRESS: process.env.NEXT_PUBLIC_WALLET_ADDRESS,
+
+    // AUTH
+    ADMIN_USERNAMES: process.env.ADMIN_USERNAMES,
 
     // FILESTACK
     NEXT_PUBLIC_FILESTACK_API_KEY: process.env.NEXT_PUBLIC_FILESTACK_API_KEY,
