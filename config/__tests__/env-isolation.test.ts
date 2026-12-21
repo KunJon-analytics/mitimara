@@ -24,6 +24,18 @@ const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^@\/lib\/notifications\/telegram$/,
 ];
 
+const AI_PURE_SEAM_FILES = ["lib/ai/types.ts", "lib/ai/rules.ts"];
+
+const AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
+  /^@\/env\.mjs$/,
+  /^@\/lib\/prisma$/,
+  /^@\/inngest\/client$/,
+  /^inngest(?:\/|$)/,
+  /^@pinecone-database\/pinecone(?:\/|$)/,
+  /^@openrouter\/ai-sdk-provider(?:\/|$)/,
+  /^next(?:\/|$)/,
+];
+
 const DOMAIN_RULE_SYMBOLS = new Set([
   "subscriptionConfig",
   "treeLogicConfig",
@@ -155,6 +167,23 @@ describe("pure seam runtime import isolation", () => {
       const runtimeImports = collectRuntimeImports(source);
       const forbidden = runtimeImports.filter((moduleSource) =>
         FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
+          pattern.test(moduleSource),
+        ),
+      );
+
+      expect(forbidden).toEqual([]);
+    },
+  );
+});
+
+describe("lib/ai zero-env seam isolation", () => {
+  it.each(AI_PURE_SEAM_FILES)(
+    "%s has zero runtime imports of env, prisma, inngest, pinecone, openrouter, or next",
+    (file) => {
+      const source = readFileSync(join(ROOT, file), "utf8");
+      const runtimeImports = collectRuntimeImports(source);
+      const forbidden = runtimeImports.filter((moduleSource) =>
+        AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
           pattern.test(moduleSource),
         ),
       );
