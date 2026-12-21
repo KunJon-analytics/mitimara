@@ -19,3 +19,19 @@ _Avoid_: Login state, token state
 **Admin**:
 A **User** authorized to resolve tree reports and adjust participant points.
 _Avoid_: Moderator, staff, operator
+
+**Verification Quorum**:
+The strict majority of verifier assessments required to resolve a tree's authenticity (more than half of the maximum verifications), keeping ties unresolved until additional assessments break the tie.
+_Avoid_: Cutoff half, verification threshold, simple tie
+
+**Ecosystem Points**:
+The primary participation balance a **User** spends to plant trees, verify trees, request tree recommendations, or launch a **Local Bounty**, and earns back from verified contributions or Pi subscriptions.
+_Avoid_: Credits, coins, score
+
+**Policing Points**:
+A separate reputation balance a **User** spends to report an authentic tree as fake or contest a fake verdict, earned through honest verification and successful reports.
+_Avoid_: Moderation points, report tokens
+
+**Local Bounty**:
+A geographically bounded, time-limited Pi reward pool created by a **User** whose unclaimed Pi is distributed proportionally to participants' weighted planting and verification shares after the event ends.
+_Avoid_: Hunt, contest pool, campaign

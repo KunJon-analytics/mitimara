@@ -1,14 +1,25 @@
-import { MIN_POLICING_POINTS } from "@/config/site";
+import { MIN_POLICING_POINTS } from "@/config/rules";
 
-import type { TreeForReport } from "./service";
+export type ReportableTree = {
+  isAuthentic: boolean;
+  planter: { id: string };
+  verifications: readonly { verifierId: string }[];
+  report: { id: string } | null;
+} | null;
+
+export type Reporter = {
+  id: string;
+  policingPoints: number;
+} | null;
+
+export type TreeReportAuthorization =
+  | { canReport: true; reason: null }
+  | { canReport: false; reason: string };
 
 export const getTreeReportAuthorization = (
-  tree: TreeForReport,
-  user: {
-    id: string;
-    policingPoints: number;
-  } | null
-) => {
+  tree: ReportableTree,
+  user: Reporter,
+): TreeReportAuthorization => {
   if (!tree) {
     return { canReport: false, reason: "Tree not found" };
   }

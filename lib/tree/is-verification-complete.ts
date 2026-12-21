@@ -1,46 +1,37 @@
-import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/site";
+import { getVerificationQuorum, treeLogicConfig } from "@/config/rules";
 
-type Submission = boolean;
+export type VerificationResult =
+  | { status: "complete"; result: boolean }
+  | { status: "incomplete" };
 
-interface VerificationResult {
-  status: "complete" | "incomplete";
-  result?: boolean;
-}
+export type VerificationPolicy = {
+  maxVerifications?: number;
+};
 
 export function checkVerificationComplete(
-  submissions: Submission[],
-  newSubmission: Submission
+  submissions: readonly boolean[],
+  newSubmission: boolean,
+  policy?: VerificationPolicy,
 ): VerificationResult {
-  // Add the new submission to the existing submissions
-  submissions.push(newSubmission);
+  const maxVerifications =
+    policy?.maxVerifications ?? treeLogicConfig.maxNoOfTreeVerifications;
+  const cutoff = getVerificationQuorum(maxVerifications);
 
-  // Count the number of 'real' and 'fake' submissions
-  const realCount = submissions.filter(
-    (submission) => submission === true
+  const allSubmissions = [...submissions, newSubmission];
+  const realCount = allSubmissions.filter(
+    (submission) => submission === true,
   ).length;
-  const fakeCount = submissions.filter(
-    (submission) => submission === false
+  const fakeCount = allSubmissions.filter(
+    (submission) => submission === false,
   ).length;
 
-  // Check if the cutoff is reached and majority is determined
-  if (submissions.length >= CUTOFF_VERIFICATIONS) {
-    if (realCount >= Math.ceil(CUTOFF_VERIFICATIONS / 2)) {
-      return { status: "complete", result: true };
-    } else if (fakeCount >= Math.ceil(CUTOFF_VERIFICATIONS / 2)) {
-      return { status: "complete", result: false };
-    }
+  if (realCount >= cutoff && realCount > fakeCount) {
+    return { status: "complete", result: true };
   }
 
-  // Check if the total verifiers is reached and majority is determined
-  if (submissions.length >= treeLogicConfig.maxNoOfTreeVerifications) {
-    if (realCount > fakeCount) {
-      return { status: "complete", result: true };
-    } else if (fakeCount > realCount) {
-      return { status: "complete", result: false };
-    } else {
-      return { status: "incomplete", result: undefined };
-    }
+  if (fakeCount >= cutoff && fakeCount > realCount) {
+    return { status: "complete", result: false };
   }
 
-  return { status: "incomplete", result: undefined };
+  return { status: "incomplete" };
 }
