@@ -197,6 +197,29 @@ describe("tree recommendation Inngest wiring", () => {
     expect(source).toMatch(/treeRecommendationWorkers\.fail\s*\(\s*requestId\b/);
   });
 
+  it("guards requestId as a non-empty string in both onFailure and the main handler", () => {
+    const source = readSource(functionPath);
+
+    expect(source).toMatch(/function\s+readRequestId\s*\(/);
+    expect(source).toMatch(/typeof\s+requestId\s*!==\s*["']string["']/);
+    expect(source).toMatch(/requestId\s*\.\s*trim\(\)\s*\.\s*length\s*===\s*0/);
+    expect(source).not.toMatch(/as\s+string/);
+    expect(source).not.toMatch(
+      /event\s*\.data\s+as\s+TreeRecommendationRequestedEventData/,
+    );
+    expect(source).toMatch(
+      /isRecord\(\s*event\.data\s*\)\s*&&\s*isRecord\(\s*event\.data\.event\s*\)\s*&&\s*isRecord\(\s*event\.data\.event\.data\s*\)/,
+    );
+    expect(source).not.toMatch(/latitude\s*:\s*number/);
+    expect(source).not.toMatch(/longitude\s*:\s*number/);
+    expect(source).toMatch(
+      /onFailure\s*:[\s\S]*?readRequestId\([\s\S]*?if\s*\(\s*requestId\s*===\s*null\s*\)\s*\{[\s\S]*?console\.warn\([\s\S]*?return\s*;[\s\S]*?treeRecommendationWorkers\.fail\s*\(/,
+    );
+    expect(source).toMatch(
+      /readRequestId\(\s*event\.data\s*\)[\s\S]*?if\s*\(\s*requestId\s*===\s*null\s*\)\s*\{[\s\S]*?console\.warn\([\s\S]*?outcome\s*:\s*["']skipped["'](?:\s+as\s+const)?\s*,[\s\S]*?reason\s*:\s*["']invalid_request_id["'](?:\s+as\s+const)?[\s\S]*?treeRecommendationWorkers\.process\s*\(/,
+    );
+  });
+
   it("has no direct Prisma, model, or legacy AI util imports", () => {
     const source = readSource(functionPath);
     const imports = importSources(source);
@@ -336,12 +359,27 @@ describe("CLI re-indexer script wiring", () => {
     expect(source).toContain("--dry-run");
     expect(source).toMatch(/--site=/);
     expect(source).toMatch(/https?:\/\//);
-    expect(source).toContain("https://mitimara.com");
+    expect(source).toContain("https://mitimara.com/sitemap.xml");
     expect(source).toMatch(/knowledgeIndexer\.reindex\s*\(/);
     expect(source).toMatch(/dryRun/);
     expect(source).toMatch(/JSON\.stringify\(\s*report/);
     expect(source).toMatch(/outcome\s*===\s*["']no_chunks["']/);
     expect(source).toMatch(/catch\s*\(/);
     expect(source).toMatch(/process\.exitCode\s*=\s*1/);
+  });
+
+  it("fails before reindexing on blank --site= and logs unexpected outer errors", () => {
+    const source = readSource("scripts/reindex-ai.ts");
+
+    expect(source).toMatch(/console\.error\([^)]*--site=[^)]*\)/);
+    expect(source).toMatch(
+      /if\s*\(\s*options\s*===\s*null\s*\)\s*\{\s*return\s+1\s*;?\s*\}/,
+    );
+    expect(source.indexOf("options === null")).toBeLessThan(
+      source.indexOf("knowledgeIndexer.reindex"),
+    );
+    expect(source).toMatch(
+      /\.catch\(\s*\(\s*error\s*\)\s*=>\s*\{[\s\S]*?console\.error\([^)]*error[^)]*\)[\s\S]*?process\.exitCode\s*=\s*1/,
+    );
   });
 });

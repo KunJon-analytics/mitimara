@@ -382,6 +382,18 @@ function parseTreeRecommendationRow(
   return { requestId, status, latitude, longitude, error };
 }
 
+function assertNonEmptyRequestId(
+  requestId: unknown,
+): asserts requestId is string {
+  if (typeof requestId !== "string" || requestId.trim().length === 0) {
+    throw new AiPortError(
+      "store",
+      "rejected",
+      "requestId must be a non-empty string",
+    );
+  }
+}
+
 export function createPrismaTreeRecommendationStore(
   prisma: PrismaTreeRecommendationStoreClientLike,
 ): TreeRecommendationStore {
@@ -389,6 +401,7 @@ export function createPrismaTreeRecommendationStore(
     async getByRequestId(
       requestId: string,
     ): Promise<TreeRecommendationRow | null> {
+      assertNonEmptyRequestId(requestId);
       const row = await prisma.treeRecommendation.findUnique({
         where: { requestId },
         select: {
@@ -403,6 +416,7 @@ export function createPrismaTreeRecommendationStore(
     },
 
     async createPendingWithDebit(input): Promise<TreeRecommendationCreateResult> {
+      assertNonEmptyRequestId(input.requestId);
       try {
         await prisma.$transaction(async (tx) => {
           await tx.user.update({
@@ -429,6 +443,7 @@ export function createPrismaTreeRecommendationStore(
     },
 
     async complete(input): Promise<TreeRecommendationCompleteResult> {
+      assertNonEmptyRequestId(input.requestId);
       return prisma.$transaction(async (tx) => {
         const updated = await tx.treeRecommendation.updateMany({
           where: { requestId: input.requestId, status: "PENDING" },
@@ -453,6 +468,7 @@ export function createPrismaTreeRecommendationStore(
     },
 
     async failAndRefund(input): Promise<TreeRecommendationFailResult> {
+      assertNonEmptyRequestId(input.requestId);
       return prisma.$transaction(async (tx) => {
         const updated = await tx.treeRecommendation.updateMany({
           where: { requestId: input.requestId, status: "PENDING" },

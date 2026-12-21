@@ -15,10 +15,11 @@ import {
   createUnsplashSpeciesImageFinder,
 } from "@/lib/ai/adapters";
 import { DEFAULT_TEST_RECOMMENDATION } from "@/lib/ai/testing";
-import type {
-  KnowledgeRecord,
-  TreeRecommendationEvent,
-  TreeRecommendationFields,
+import {
+  AiPortError,
+  type KnowledgeRecord,
+  type TreeRecommendationEvent,
+  type TreeRecommendationFields,
 } from "@/lib/ai/types";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -697,6 +698,77 @@ describe("createPrismaTreeRecommendationStore", () => {
     expect(findUnique).not.toHaveBeenCalled();
     expect(userUpdate).not.toHaveBeenCalled();
   });
+
+  const invalidRequestIds: ReadonlyArray<readonly [string, string | undefined]> =
+    [
+      ["empty", ""],
+      ["whitespace", "   "],
+      ["undefined", undefined],
+    ];
+
+  async function expectRejectedRequestId(
+    promise: Promise<unknown>,
+  ): Promise<void> {
+    const error = await promise.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AiPortError);
+    expect(error).toMatchObject({
+      port: "store",
+      reason: "rejected",
+      message: "requestId must be a non-empty string",
+    });
+  }
+
+  it.each(invalidRequestIds)(
+    "rejects %s requestId in all four methods before touching Prisma",
+    async (_label, invalidRequestId) => {
+      const update = vi.fn(async () => ({ id: "user-1" }));
+      const create = vi.fn(async () => ({ id: "row-1" }));
+      const updateMany = vi.fn(async () => ({ count: 1 }));
+      const txFindUnique = vi.fn(async () => ({ id: "row-1" }));
+      const tx = createTx({
+        update,
+        create,
+        updateMany,
+        findUnique: txFindUnique,
+      });
+      const rootFindUnique = vi.fn(async () => null);
+      const { prisma, $transaction } = createStorePrisma(tx, rootFindUnique);
+      const store = createPrismaTreeRecommendationStore(prisma);
+      const requestId = invalidRequestId as string;
+
+      await expectRejectedRequestId(store.getByRequestId(requestId));
+      await expectRejectedRequestId(
+        store.createPendingWithDebit({
+          userId: "user-1",
+          requestId,
+          latitude: 6.5,
+          longitude: 3.4,
+          cost: 2,
+        }),
+      );
+      await expectRejectedRequestId(
+        store.complete({
+          requestId,
+          fields: DEFAULT_TEST_RECOMMENDATION,
+          imageUrl: null,
+        }),
+      );
+      await expectRejectedRequestId(
+        store.failAndRefund({
+          requestId,
+          error: "safe message",
+          refund: 2,
+        }),
+      );
+
+      expect($transaction).not.toHaveBeenCalled();
+      expect(rootFindUnique).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(txFindUnique).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("createInngestTreeRecommendationEvents", () => {
