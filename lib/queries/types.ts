@@ -1,0 +1,266 @@
+import type * as $Enums from "@/generated/prisma/enums";
+
+export type GeoBoundingBox = {
+  minLat: number;
+  maxLat: number;
+  minLng: number | null;
+  maxLng: number | null;
+};
+
+export type TreeMapItem = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  status: $Enums.TreeStatus;
+  isAuthentic: boolean;
+  createdAt: Date;
+  planter: {
+    username: string;
+  };
+};
+
+export type TreeData = TreeMapItem;
+
+export type TreeMapItemWithDistance = TreeMapItem & {
+  distance?: number;
+};
+
+export type TreeMapQueryParams = {
+  latitude?: number | null;
+  longitude?: number | null;
+  status?: $Enums.TreeStatus | null;
+  sortBy?: "distance" | "newest" | "oldest";
+  radius?: number;
+};
+
+export type LocalBountySummary = {
+  id: string;
+  title: string;
+  description: string | null;
+  totalBounty: number;
+  radius: number;
+  centerLatitude: number;
+  centerLongitude: number;
+  location: string | null;
+  startDate: Date;
+  endDate: Date;
+};
+
+export type BountyCardItem = {
+  id: string;
+  title: string;
+  centerLatitude: number;
+  centerLongitude: number;
+  radius: number;
+  startDate: Date;
+  endDate: Date;
+  totalBounty: number;
+};
+
+export type BountyHuntDetail = LocalBountySummary & {
+  paymentId: string | null;
+  creator: {
+    username: string;
+    id: string;
+  };
+  trees: { isAuthentic: boolean }[];
+  _count: { participantRewards: number };
+};
+
+export type NearbyTree = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  additionalInfo: string | null;
+  planter: { username: string };
+  localBounty: LocalBountySummary | null;
+  mediaEvidence: { id: string; type: $Enums.MediaType; url: string }[];
+  verifications: { treeIsAuthentic: boolean }[];
+};
+
+export type TreeDetail = {
+  id: string;
+  status: $Enums.TreeStatus;
+  isAuthentic: boolean;
+  rewardClaimed: boolean;
+  additionalInfo: string | null;
+  latitude: number;
+  longitude: number;
+  createdAt: Date;
+  localBounty: LocalBountySummary | null;
+  planter: { id: string; username: string };
+  mediaEvidence: { id: string; type: $Enums.MediaType; url: string }[];
+  report: { id: string } | null;
+  verifications: {
+    id: string;
+    createdAt: Date;
+    rewardClaimed: boolean;
+    verifier: { username: string };
+  }[];
+};
+
+export type UnverifiedTreeSummary = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  createdAt: Date;
+  status: $Enums.TreeStatus;
+};
+
+export type TreeForReportRecord = {
+  id: string;
+  isAuthentic: boolean;
+  createdAt: Date;
+  latitude: number;
+  longitude: number;
+  planter: { id: string; username: string };
+  verifications: { verifierId: string }[];
+  report: { id: string } | null;
+};
+
+export type TreeForReport = TreeForReportRecord | null;
+
+export type TreeCodeResult = { code: string } | null;
+
+export type UserProfile = {
+  noOfReferrals: number;
+  points: number;
+  policingPoints: number;
+  _count: { plantedTrees: number; treeVerifications: number };
+  bountyRewards: {
+    id: string;
+    treesPlanted: number;
+    treesVerified: number;
+    localBounty: { title: string };
+  }[];
+  treeRecommendations: {
+    id: string;
+    commonName: string | null;
+    scientificName: string | null;
+    description: string | null;
+    error: string | null;
+    latitude: number;
+    longitude: number;
+    status: $Enums.TreeRecommendationStatus;
+  }[];
+};
+
+export type UserExchangeHistoryItem = {
+  id: string;
+  amount: number;
+  updatedAt: Date;
+  status: $Enums.PointsExchangeStatus;
+};
+
+export type UserRewardsSummary = {
+  points: number;
+  nextClaimDate: Date;
+  verifiedOrPlantedAuthTrees: boolean;
+  hasPendingExchange: boolean;
+  exchangeHistory: UserExchangeHistoryItem[];
+};
+
+export type ReferrerSummary = {
+  username: string;
+};
+
+export type ReferralLeaderboardEntry = {
+  username: string;
+  noOfReferrals: number;
+};
+
+export type PublicPot = {
+  balance: number;
+  name: string;
+  revenueFraction: number;
+};
+
+export type SiteStats = {
+  users: number;
+  trees: number;
+  treeVerifications: number;
+  totalBalance: number;
+  pots: PublicPot[];
+};
+
+export type ExchangeDetails = {
+  id: string;
+  amount: number;
+  pointsTraded: number;
+  status: $Enums.PointsExchangeStatus;
+  type: $Enums.PointsExchangeType;
+  lastExchange: Date;
+  createdAt: Date;
+  piTransactionLink: string | null;
+};
+
+export type ParticipantRewardDetail = {
+  localBounty: {
+    title: string;
+    id: string;
+    endDate: Date;
+    startDate: Date;
+    bountyClaimed: number;
+    totalBounty: number;
+    participantRewards: {
+      treesVerified: number;
+      treesPlanted: number;
+    }[];
+  };
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+  userId: string;
+};
+
+export type CompletedTreeRecommendation = {
+  id: string;
+  status: $Enums.TreeRecommendationStatus;
+  commonName: string | null;
+  scientificName: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  plantingSeason: string | null;
+  plantingDepth: string | null;
+  spacing: string | null;
+  wateringNeeds: string | null;
+  sunlightNeeds: string | null;
+  soilRequirements: string | null;
+  growthRate: string | null;
+  matureHeight: string | null;
+  matureWidth: string | null;
+  nativeToRegion: boolean;
+  indigenousUses: string | null;
+  carbonSequestration: string | null;
+  wildlifeValue: string | null;
+  otherBenefits: string | null;
+  localNurseries: unknown;
+  recommendationReason: string | null;
+};
+
+export type ReportDetails = {
+  id: string;
+  status: $Enums.TreeReportStatus;
+  resolver: string | null;
+  report: string;
+  createdAt: Date;
+  updatedAt: Date;
+  tree: {
+    id: string;
+    isAuthentic: boolean;
+    createdAt: Date;
+    planter: { id: string; username: string };
+    verifications: {
+      verifier: { id: string; username: string };
+    }[];
+  };
+  reporter: { id: string; username: string };
+};
+
+export type AdminUserSummary = {
+  id: string;
+  username: string;
+  points: number;
+  policingPoints: number;
+  isActive: boolean;
+};
