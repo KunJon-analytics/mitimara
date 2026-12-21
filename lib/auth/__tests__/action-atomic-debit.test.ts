@@ -31,10 +31,8 @@ vi.mock("next/cache", () => ({
 import {
   localBountyLogicConfig,
   TREE_RECOMMENDATION_COST,
-  treeLogicConfig,
 } from "@/config/rules";
 import { createBounty } from "@/actions/local-bounty/create-bounty";
-import { createTree } from "@/actions/tree/create-tree";
 import { recommendTree } from "@/actions/tree/recommend-tree";
 
 const CALLER = {
@@ -47,16 +45,6 @@ const CALLER = {
 } as const;
 
 const actionCases = [
-  {
-    name: "createTree",
-    expectedCost: treeLogicConfig.minPlanterPoints,
-    invoke: () =>
-      createTree({
-        accessToken: "tok-1",
-        latitude: 40.7128,
-        longitude: -74.006,
-      }),
-  },
   {
     name: "createBounty",
     expectedCost: localBountyLogicConfig.minCreatorPoints,

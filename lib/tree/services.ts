@@ -12,6 +12,7 @@ export const findNearbyTree = async (
     const trees = await prisma.tree.findMany({
       where: {
         dateVerified: null,
+        archivedAt: null,
         planterId: { not: userId },
         verifications: { none: { verifierId: userId } },
         status: { in: ["LISTED", "VERIFYING"] },

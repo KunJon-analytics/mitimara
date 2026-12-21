@@ -1,7 +1,7 @@
 import * as z from "zod";
 
 import * as $Enums from "@/generated/prisma/enums";
-import { findNearbyTree, getTreesAwaitingVerification } from "../tree/services";
+import type { findNearbyTree, getTreesAwaitingVerification } from "../tree/services";
 
 export function validateYouTubeUrl(url: string) {
   if (url != undefined || url != "") {

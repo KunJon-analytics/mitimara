@@ -1,53 +1,24 @@
-import { siteConfig } from "@/config/site";
 import { inngest } from "@/inngest/client";
-import prisma from "@/lib/prisma";
+import {
+  createInngestTreeStepPort,
+  treeWorkers,
+} from "@/lib/trees";
 
 export const treeInfoUpdatedEvent = inngest.createFunction(
   { id: "tree-info-updated", triggers: [{ event: "tree/info.updated" }] },
   async ({ event, step }) => {
-    const { treeId: id } = event.data;
+    const { treeId } = event.data;
+    const result = await treeWorkers.notifyTreeInfoUpdated(
+      treeId,
+      createInngestTreeStepPort(
+        step as unknown as Parameters<typeof createInngestTreeStepPort>[0],
+      ),
+    );
 
-    // get updated tree
-    const updatedTree = await step.run("get-updated-tree", async () => {
-      return prisma.tree.findUnique({
-        where: {
-          id,
-        },
-        select: {
-          planter: { select: { username: true } },
-          updatedAt: true,
-          additionalInfo: true,
-        },
-      });
-    });
-
-    // return if no tree
-    if (!updatedTree) {
+    if (!result.sent) {
       return { message: "Invalid Tree" };
     }
 
-    // use AI to check for NSFW
-
-    // send TG Admin message for updated tree info
-    const message = `<b>Tree Information Updated!</b>
-    
-🌳 Tree updated by <b>${updatedTree.planter.username}</b>.
-
-New Information: <b>${updatedTree.additionalInfo || ""}</b>
-
-Thank you for keeping our records accurate and contributing to a greener planet with ${
-      siteConfig.name
-    }!
-
-`;
-
-    await step.sendEvent("send-updated-tree-info-notification", {
-      name: "notifications/telegram.post",
-      data: { message, type: "BROADCAST" },
-    });
-
-    // return
-
-    return { message: `Tree: ${id} info updated!!!` };
-  }
+    return { message: `Tree: ${treeId} info updated!!!` };
+  },
 );

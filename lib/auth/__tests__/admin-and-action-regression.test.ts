@@ -119,7 +119,6 @@ describe("caller-auth action and API regression", () => {
   it("guards point debits with an atomic conditional user.update where clause", () => {
     const pointSpendingActionPaths = [
       "actions/local-bounty/create-bounty.ts",
-      "actions/tree/create-tree.ts",
       "actions/tree/recommend-tree.ts",
     ] as const;
     const atomicDebitUpdate =

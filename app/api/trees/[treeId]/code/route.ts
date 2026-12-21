@@ -14,6 +14,7 @@ export const GET = withCaller<{ params: Promise<{ treeId: string }> }>(
         where: {
           id: treeId,
           planterId: caller.id,
+          archivedAt: null,
         },
         select: { code: true },
       });

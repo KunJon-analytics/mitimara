@@ -47,8 +47,7 @@ const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
                     <li>
                       If <strong>AGREED</strong>: Reporter gets 2 policing
                       points, planter loses points, verifiers with {`"real"`}{" "}
-                      lose points + penalty, verifiers with {`"fake"`} gain
-                      points
+                      lose points, verifiers with {`"fake"`} gain points
                     </li>
                     <li>
                       If <strong>DECLINED</strong>: No further action
@@ -63,7 +62,7 @@ const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
                     <li>
                       If <strong>AGREED</strong>: Planter gains points,
                       verifiers with {`"real"`} gain points, verifiers with
-                      {`"fake"`} lose points + penalty
+                      {`"fake"`} lose points
                     </li>
                     <li>
                       If <strong>DECLINED</strong>: Tree will be archived

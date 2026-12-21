@@ -1,10 +1,8 @@
 import { v2 as cloudinary } from "cloudinary";
 
-import { treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { withCaller } from "@/lib/auth";
-import prisma from "@/lib/prisma";
-import { verificationNotStartedStatus } from "@/lib/tree/constants";
+import { treeLifecycle } from "@/lib/trees";
 
 cloudinary.config({
   cloud_name: env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -41,24 +39,9 @@ export const POST = withCaller(async (request, caller) => {
     );
   }
 
-  const tree = await prisma.tree.findUnique({
-    where: {
-      id: treeId,
-      status: { in: verificationNotStartedStatus },
-      planterId: caller.id,
-    },
-    select: { _count: { select: { mediaEvidence: true } } },
-  });
-
-  if (!tree) {
-    return Response.json({ error: "Tree not editable" }, { status: 403 });
-  }
-
-  if (tree._count.mediaEvidence >= treeLogicConfig.maxNoOfTreeEvidences) {
-    return Response.json(
-      { error: "Maximum evidence reached" },
-      { status: 403 },
-    );
+  const gate = await treeLifecycle.authorizeEvidenceUpload(caller, treeId);
+  if (!gate.ok) {
+    return Response.json({ error: gate.message }, { status: 403 });
   }
 
   const signature = cloudinary.utils.api_sign_request(
