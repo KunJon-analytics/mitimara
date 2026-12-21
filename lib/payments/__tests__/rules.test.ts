@@ -551,6 +551,15 @@ describe("verifyHorizonTransaction", () => {
     });
   });
 
+  it("rejects an app_to_user Pi payment snapshot", () => {
+    const input = validInput();
+    input.piPayment = makePiPayment({
+      direction: "app_to_user",
+      transaction: { txid: "abc123", verified: true, txUrl: "" },
+    });
+    expect(verifyHorizonTransaction(input).ok).toBe(false);
+  });
+
   it("rejects an underpayment (inverted-check regression)", () => {
     const input = validInput();
     input.horizonTx = makeHorizonTx({

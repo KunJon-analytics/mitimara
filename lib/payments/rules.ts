@@ -250,6 +250,10 @@ export function verifyHorizonTransaction(input: {
   const { piPayment, dbPayment, horizonTx, expectedAppWallet, expectedTxid } =
     input;
 
+  if (piPayment.direction !== "user_to_app") {
+    return { ok: false, reason: "Pi payment is not a user-to-app payment" };
+  }
+
   if (piPayment.transaction === null) {
     return { ok: false, reason: "Pi payment has no blockchain transaction" };
   }
