@@ -157,13 +157,9 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
 
   async function maybeEmitRejectedImageCleanup(
     caller: TreeCaller,
-    input: { treeId: string; type: MediaType; handle?: string },
+    input: { treeId: string; url: string; type: MediaType; handle?: string },
     failure: TreeFailure,
   ): Promise<void> {
-    const handle = input.handle?.trim();
-    if (input.type !== "IMAGE" || !handle) {
-      return;
-    }
     if (
       failure.failure !== "max_evidence_reached" &&
       failure.failure !== "tree_not_editable"
@@ -181,11 +177,14 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
       return;
     }
 
-    await emitSafely(deps, {
-      id: buildTreeEventId.deleteCloudinary(handle),
-      name: "cloudinary/file.delete",
-      data: { fileHandle: handle },
+    const plan = deps.media.planEvidenceDeletion({
+      type: input.type,
+      url: input.url,
+      handle: input.handle,
     });
+    if (plan.action === "delete") {
+      await emitSafely(deps, plan.event);
+    }
   }
 
   async function addTreeEvidence(
@@ -198,6 +197,20 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     },
   ): Promise<TreeResult<{ treeId: string; evidenceId: string }>> {
     try {
+      const validation = deps.media.validateTreeEvidence({
+        type: input.type,
+        url: input.url,
+        handle: input.handle,
+      });
+      if (!validation.ok) {
+        return {
+          ok: false,
+          failure: "invalid_media",
+          status: 400,
+          message: validation.message,
+        };
+      }
+
       const result = await stores.lifecycle.addEvidence(
         {
           callerId: caller.id,
@@ -244,31 +257,16 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
         return result;
       }
 
-      const handle = result.handle?.trim();
-      const isUploadthing = result.url.includes("ufs.sh/f");
-      let deleteEventName: TreeEvent["name"] = isUploadthing
-        ? "uploadthing/file.delete"
-        : "cloudinary/file.delete";
-
-      if (handle) {
-        if (isUploadthing) {
-          deleteEventName = "uploadthing/file.delete";
-          await emitSafely(deps, {
-            id: buildTreeEventId.deleteUploadthing(handle),
-            name: "uploadthing/file.delete",
-            data: { fileHandle: handle },
-          });
-        } else {
-          deleteEventName = "cloudinary/file.delete";
-          await emitSafely(deps, {
-            id: buildTreeEventId.deleteCloudinary(handle),
-            name: "cloudinary/file.delete",
-            data: { fileHandle: handle },
-          });
-        }
+      const plan = deps.media.planEvidenceDeletion({
+        type: result.type,
+        url: result.url,
+        handle: result.handle,
+      });
+      if (plan.action === "delete") {
+        await emitSafely(deps, plan.event);
       }
 
-      await revalidateSafely(deps, deleteEventName);
+      await revalidateSafely(deps, "media/file.delete");
 
       return { ok: true, evidenceId: result.evidenceId };
     } catch (error) {

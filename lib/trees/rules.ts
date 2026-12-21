@@ -566,10 +566,6 @@ export const buildTreeEventId = {
   treeReported: (reportId: string) => `tree/tree.reported:${reportId}`,
   reportResolved: (reportId: string) =>
     `tree/report.resolved:${reportId}`,
-  deleteCloudinary: (handle: string) =>
-    `cloudinary/file.delete:${handle}`,
-  deleteUploadthing: (handle: string) =>
-    `uploadthing/file.delete:${handle}`,
   tgTreePlanted: (treeId: string) =>
     `notifications/telegram.post:tree-planted:${treeId}`,
   tgTreeInfoUpdated: (treeId: string, updatedAt: Date | string) =>

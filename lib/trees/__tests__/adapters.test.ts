@@ -391,6 +391,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     mock.on("media.findUnique", () => ({
       id: "media-1",
       url: "https://cdn.example.com/evidence.jpg",
+      type: "IMAGE",
       handle: "handle-1",
       treeId: "tree-1",
       tree: {
@@ -414,11 +415,19 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       ok: true,
       evidenceId: "media-1",
       url: "https://cdn.example.com/evidence.jpg",
+      type: "IMAGE",
       handle: "handle-1",
     });
 
     const mediaLookup = argsAt(mock, "media.findUnique");
     expect(mediaLookup.where).toEqual({ id: "media-1" });
+    expect(mediaLookup.select).toMatchObject({
+      id: true,
+      url: true,
+      type: true,
+      handle: true,
+      treeId: true,
+    });
 
     const mediaDelete = argsAt(mock, "media.deleteMany");
     expect(mediaDelete.where).toMatchObject({
@@ -443,6 +452,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     mock.on("media.findUnique", () => ({
       id: "media-1",
       url: "https://cdn.example.com/evidence.jpg",
+      type: "IMAGE",
       handle: null,
       treeId: "tree-1",
       tree: {
@@ -465,6 +475,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       ok: true,
       evidenceId: "media-1",
       url: "https://cdn.example.com/evidence.jpg",
+      type: "IMAGE",
       handle: null,
     });
     expect(mock.callsFor("tree.updateMany")).toHaveLength(0);

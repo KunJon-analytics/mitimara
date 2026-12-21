@@ -1153,8 +1153,6 @@ describe("buildTreeEventId", () => {
         buildTreeEventId.verificationCompleted("tree-1"),
       treeReported: () => buildTreeEventId.treeReported("report-1"),
       reportResolved: () => buildTreeEventId.reportResolved("report-1"),
-      deleteCloudinary: () => buildTreeEventId.deleteCloudinary("handle-1"),
-      deleteUploadthing: () => buildTreeEventId.deleteUploadthing("handle-2"),
       tgTreePlanted: () => buildTreeEventId.tgTreePlanted("tree-1"),
       tgTreeInfoUpdated: () => buildTreeEventId.tgTreeInfoUpdated("tree-1", t1),
       tgEvidenceAdded: () => buildTreeEventId.tgEvidenceAdded("evidence-1"),

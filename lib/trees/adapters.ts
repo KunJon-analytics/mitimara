@@ -593,6 +593,7 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
     TreeResult<{
       evidenceId: string;
       url: string;
+      type: MediaType;
       handle: string | null;
     }>
   > {
@@ -600,6 +601,7 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
       TreeResult<{
         evidenceId: string;
         url: string;
+        type: MediaType;
         handle: string | null;
       }>
     >(async (tx) => {
@@ -608,6 +610,7 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
         select: {
           id: true,
           url: true,
+          type: true,
           handle: true,
           treeId: true,
           tree: {
@@ -664,6 +667,7 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
         ok: true as const,
         evidenceId: item.id,
         url: item.url,
+        type: item.type,
         handle: item.handle,
       };
     });

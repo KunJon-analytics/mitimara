@@ -6,6 +6,7 @@ import {
   treeLogicConfig,
 } from "@/config/rules";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
+import { createTestMediaHarness } from "@/lib/media/testing";
 
 import { createTreeLifecycle, createTreePolicing } from "./core";
 import { createTreeWorkers } from "./workers";
@@ -873,10 +874,20 @@ export function createInMemoryTreeStores(
     input: { callerId: string; evidenceId: string },
     now: Date,
   ): Promise<
-    TreeResult<{ evidenceId: string; url: string; handle: string | null }>
+    TreeResult<{
+      evidenceId: string;
+      url: string;
+      type: MediaType;
+      handle: string | null;
+    }>
   > {
     return runSerializable<
-      TreeResult<{ evidenceId: string; url: string; handle: string | null }>
+      TreeResult<{
+        evidenceId: string;
+        url: string;
+        type: MediaType;
+        handle: string | null;
+      }>
     >(
       () => {
         const item = media.get(input.evidenceId);
@@ -911,6 +922,7 @@ export function createInMemoryTreeStores(
           ok: true,
           evidenceId: item.id,
           url: item.url,
+          type: item.type,
           handle: item.handle,
         };
       },
@@ -1875,6 +1887,7 @@ export type TestTreeHarnessOverrides = {
   stores?: InMemoryTreeStores;
   events?: RecordingTreeEvents;
   config?: Partial<TreeConfig>;
+  media?: TreeDeps["media"];
   now?: Date;
   revalidateApp?: () => void | Promise<void>;
   onEventError?: TreeDeps["onEventError"];
@@ -1914,10 +1927,16 @@ export function createTestTreeHarness(
     customOnEventError?.(error, eventName);
   };
 
+  const media =
+    overrides.media ??
+    createTestMediaHarness({ config: { cloudinaryCloudName: "demo" } })
+      .storage;
+
   const deps: TreeDeps = {
     stores: stores.ports,
     events,
     config,
+    media,
     now,
     revalidateApp,
     onEventError,

@@ -6,6 +6,8 @@ import {
   POLICING_REWARDS,
   VERIFIER_ECOSYSTEM_REWARD,
 } from "@/config/rules";
+import { buildMediaDeleteEventId } from "@/lib/media/rules";
+import { createTestMediaHarness } from "@/lib/media/testing";
 import { createTreeLifecycle, createTreePolicing } from "@/lib/trees/core";
 import { buildTreeEventId } from "@/lib/trees/rules";
 import {
@@ -514,7 +516,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
 
     const result = await harness.lifecycle.addTreeEvidence(PLANTER, {
       treeId: "tree-1",
-      url: "https://cdn.example.com/new.jpg",
+      url: "https://res.cloudinary.com/demo/image/upload/new-handle.jpg",
       type: "IMAGE",
       handle: "new-handle",
     });
@@ -525,7 +527,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
     expect(harness.stores.trees.get("tree-1")?.status).toBe("LISTED");
     expect(harness.stores.media.get(result.evidenceId)).toMatchObject({
       treeId: "tree-1",
-      url: "https://cdn.example.com/new.jpg",
+      url: "https://res.cloudinary.com/demo/image/upload/new-handle.jpg",
       type: "IMAGE",
       handle: "new-handle",
     });
@@ -550,7 +552,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
     expect(
       await archivedHarness.lifecycle.addTreeEvidence(PLANTER, {
         treeId: "tree-1",
-        url: "https://cdn.example.com/new.jpg",
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         type: "VIDEO",
       }),
     ).toMatchObject({ ok: false, failure: "tree_not_editable", status: 409 });
@@ -571,7 +573,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
     expect(
       await cappedHarness.lifecycle.addTreeEvidence(PLANTER, {
         treeId: "tree-1",
-        url: "https://cdn.example.com/3.jpg",
+        url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
         type: "VIDEO",
       }),
     ).toMatchObject({
@@ -582,8 +584,93 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
     expect(cappedHarness.stores.media.size).toBe(2);
   });
 
+  it("rejects invalid media with invalid_media before any DB write or delete event", async () => {
+    const cases: Array<{
+      label: string;
+      input: {
+        treeId: string;
+        url: string;
+        type: "IMAGE" | "VIDEO";
+        handle?: string;
+      };
+    }> = [
+      {
+        label: "non-Cloudinary IMAGE",
+        input: {
+          treeId: "tree-1",
+          url: "https://cdn.example.com/evidence.jpg",
+          type: "IMAGE",
+          handle: "evidence",
+        },
+      },
+      {
+        label: "wrong cloud name",
+        input: {
+          treeId: "tree-1",
+          url: "https://res.cloudinary.com/other-cloud/image/upload/photo.jpg",
+          type: "IMAGE",
+          handle: "photo",
+        },
+      },
+      {
+        label: "mismatched handle",
+        input: {
+          treeId: "tree-1",
+          url: "https://res.cloudinary.com/demo/image/upload/photo.jpg",
+          type: "IMAGE",
+          handle: "different",
+        },
+      },
+      {
+        label: "whitespace-padded handle",
+        input: {
+          treeId: "tree-1",
+          url: "https://res.cloudinary.com/demo/image/upload/photo.jpg",
+          type: "IMAGE",
+          handle: " photo ",
+        },
+      },
+      {
+        label: "non-YouTube VIDEO",
+        input: {
+          treeId: "tree-1",
+          url: "https://vimeo.com/123456",
+          type: "VIDEO",
+          handle: "video",
+        },
+      },
+    ];
+
+    for (const testCase of cases) {
+      const harness = createTestTreeHarness({
+        now: NOW,
+        seed: {
+          users: [makeUser()],
+          trees: [makeTree({ status: "PLANTED" })],
+        },
+      });
+
+      const result = await harness.lifecycle.addTreeEvidence(
+        PLANTER,
+        testCase.input,
+      );
+
+      expect(result, testCase.label).toMatchObject({
+        ok: false,
+        failure: "invalid_media",
+        status: 400,
+      });
+      expect(harness.stores.media.size, testCase.label).toBe(0);
+      expect(harness.stores.trees.get("tree-1")?.status, testCase.label).toBe(
+        "PLANTED",
+      );
+      expect(harness.events.sent, testCase.label).toEqual([]);
+      expect(harness.revalidatedPaths, testCase.label).toEqual([]);
+    }
+  });
+
   describe("review focus #1: orphan Cloudinary deletion", () => {
-    it("emits cloudinary/file.delete when a verified planter's IMAGE with handle hits max_evidence_reached", async () => {
+    it("emits media/file.delete when a verified planter's IMAGE with handle hits max_evidence_reached", async () => {
       const harness = createTestTreeHarness({
         now: NOW,
         seed: {
@@ -598,7 +685,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
 
       const result = await harness.lifecycle.addTreeEvidence(PLANTER, {
         treeId: "tree-1",
-        url: "https://res.cloudinary.com/demo/image/upload/third.jpg",
+        url: "https://res.cloudinary.com/demo/image/upload/orphan-handle.jpg",
         type: "IMAGE",
         handle: "orphan-handle",
       });
@@ -610,9 +697,13 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
       });
       expect(harness.events.sent).toEqual([
         {
-          id: buildTreeEventId.deleteCloudinary("orphan-handle"),
-          name: "cloudinary/file.delete",
-          data: { fileHandle: "orphan-handle" },
+          id: buildMediaDeleteEventId("cloudinary", "orphan-handle"),
+          name: "media/file.delete",
+          data: {
+            provider: "cloudinary",
+            handle: "orphan-handle",
+            resourceType: "image",
+          },
         },
       ]);
       expect(
@@ -620,7 +711,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
       ).toEqual([]);
     });
 
-    it("emits cloudinary/file.delete when a verified planter's IMAGE with handle hits tree_not_editable", async () => {
+    it("emits media/file.delete when a verified planter's IMAGE with handle hits tree_not_editable", async () => {
       for (const treeOverrides of [
         { archivedAt: NOW, status: "LISTED" as const },
         { status: "VERIFYING" as const, archivedAt: null },
@@ -635,7 +726,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
 
         const result = await harness.lifecycle.addTreeEvidence(PLANTER, {
           treeId: "tree-1",
-          url: "https://res.cloudinary.com/demo/image/upload/rejected.jpg",
+          url: "https://res.cloudinary.com/demo/image/upload/not-editable-handle.jpg",
           type: "IMAGE",
           handle: "not-editable-handle",
         });
@@ -647,15 +738,19 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
         });
         expect(harness.events.sent).toEqual([
           {
-            id: buildTreeEventId.deleteCloudinary("not-editable-handle"),
-            name: "cloudinary/file.delete",
-            data: { fileHandle: "not-editable-handle" },
+            id: buildMediaDeleteEventId("cloudinary", "not-editable-handle"),
+            name: "media/file.delete",
+            data: {
+              provider: "cloudinary",
+              handle: "not-editable-handle",
+              resourceType: "image",
+            },
           },
         ]);
       }
     });
 
-    it("never emits cloudinary/file.delete for duplicate_evidence, forbidden, not_found, VIDEO, or missing handle", async () => {
+    it("never emits media/file.delete for duplicate_evidence, forbidden, not_found, VIDEO, or missing handle", async () => {
       const cases: Array<{
         label: string;
         caller: TreeCaller;
@@ -685,7 +780,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
             treeId: "tree-1",
             url: "https://res.cloudinary.com/demo/image/upload/duplicate.jpg",
             type: "IMAGE",
-            handle: "dup-handle",
+            handle: "duplicate",
           },
           expectedFailure: "duplicate_evidence",
         },
@@ -703,7 +798,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
             treeId: "tree-1",
             url: "https://res.cloudinary.com/demo/image/upload/forbidden.jpg",
             type: "IMAGE",
-            handle: "forbidden-handle",
+            handle: "forbidden",
           },
           expectedFailure: "forbidden",
         },
@@ -715,7 +810,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
             treeId: "missing-tree",
             url: "https://res.cloudinary.com/demo/image/upload/missing.jpg",
             type: "IMAGE",
-            handle: "missing-handle",
+            handle: "missing",
           },
           expectedFailure: "not_found",
         },
@@ -732,7 +827,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
           },
           input: {
             treeId: "tree-1",
-            url: "https://res.cloudinary.com/demo/video/upload/v.mp4",
+            url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             type: "VIDEO",
             handle: "video-handle",
           },
@@ -754,7 +849,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
             url: "https://res.cloudinary.com/demo/image/upload/no-handle.jpg",
             type: "IMAGE",
           },
-          expectedFailure: "max_evidence_reached",
+          expectedFailure: "invalid_media",
         },
         {
           label: "IMAGE at cap with blank handle",
@@ -773,7 +868,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
             type: "IMAGE",
             handle: "   ",
           },
-          expectedFailure: "max_evidence_reached",
+          expectedFailure: "invalid_media",
         },
       ];
 
@@ -791,7 +886,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
           failure: testCase.expectedFailure,
         });
         expect(
-          eventsNamed(harness.events.sent, "cloudinary/file.delete"),
+          eventsNamed(harness.events.sent, "media/file.delete"),
           testCase.label,
         ).toEqual([]);
       }
@@ -800,7 +895,7 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
 });
 
 describe("TreeLifecycle.deleteTreeEvidence", () => {
-  it("deletes media, transitions LISTED -> PLANTED when the last item is removed, and emits uploadthing deletion for ufs.sh/f URLs", async () => {
+  it("deletes media, transitions LISTED -> PLANTED when the last item is removed, and emits uploadthing media/file.delete for ufs.sh/f URLs", async () => {
     const harness = createTestTreeHarness({
       now: NOW,
       seed: {
@@ -810,7 +905,7 @@ describe("TreeLifecycle.deleteTreeEvidence", () => {
           makeMedia({
             id: "media-ufs",
             url: "https://ufs.sh/f/abc123",
-            handle: "ufs-handle",
+            handle: "abc123",
             treeId: "tree-1",
           }),
         ],
@@ -826,9 +921,13 @@ describe("TreeLifecycle.deleteTreeEvidence", () => {
     expect(harness.stores.trees.get("tree-1")?.status).toBe("PLANTED");
     expect(harness.events.sent).toEqual([
       {
-        id: buildTreeEventId.deleteUploadthing("ufs-handle"),
-        name: "uploadthing/file.delete",
-        data: { fileHandle: "ufs-handle" },
+        id: buildMediaDeleteEventId("uploadthing", "abc123"),
+        name: "media/file.delete",
+        data: {
+          provider: "uploadthing",
+          handle: "abc123",
+          resourceType: "image",
+        },
       },
     ]);
     expect(harness.revalidatedPaths).toEqual(["/app"]);
@@ -843,7 +942,7 @@ describe("TreeLifecycle.deleteTreeEvidence", () => {
         media: [
           makeMedia({
             id: "media-cloud",
-            url: "https://res.cloudinary.com/demo/image/upload/a.jpg",
+            url: "https://res.cloudinary.com/demo/image/upload/cloud-handle.jpg",
             handle: "cloud-handle",
             treeId: "tree-1",
           }),
@@ -865,11 +964,42 @@ describe("TreeLifecycle.deleteTreeEvidence", () => {
     expect(harness.stores.trees.get("tree-1")?.status).toBe("LISTED");
     expect(harness.events.sent).toEqual([
       {
-        id: buildTreeEventId.deleteCloudinary("cloud-handle"),
-        name: "cloudinary/file.delete",
-        data: { fileHandle: "cloud-handle" },
+        id: buildMediaDeleteEventId("cloudinary", "cloud-handle"),
+        name: "media/file.delete",
+        data: {
+          provider: "cloudinary",
+          handle: "cloud-handle",
+          resourceType: "image",
+        },
       },
     ]);
+  });
+
+  it("emits no deletion event for a spoofed ufs.sh substring in an unrelated URL", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [makeUser()],
+        trees: [makeTree({ status: "LISTED" })],
+        media: [
+          makeMedia({
+            id: "media-spoof",
+            url: "https://evil.com/?ufs.sh/f/abc",
+            handle: "abc",
+            treeId: "tree-1",
+          }),
+        ],
+      },
+    });
+
+    const result = await harness.lifecycle.deleteTreeEvidence(PLANTER, {
+      evidenceId: "media-spoof",
+    });
+
+    expect(result).toEqual({ ok: true, evidenceId: "media-spoof" });
+    expect(harness.stores.media.has("media-spoof")).toBe(false);
+    expect(harness.events.sent).toEqual([]);
+    expect(harness.revalidatedPaths).toEqual(["/app"]);
   });
 
   it("does not emit file deletion when handle is null and still revalidates", async () => {
@@ -2506,6 +2636,8 @@ describe("error handling", () => {
       },
       events,
       config,
+      media: createTestMediaHarness({ config: { cloudinaryCloudName: "demo" } })
+        .storage,
       now: () => NOW,
     };
 

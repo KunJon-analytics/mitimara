@@ -4,6 +4,7 @@ import type {
   TreeStatus,
 } from "@/generated/prisma/enums";
 import type { Caller } from "@/lib/auth/core";
+import type { MediaDeleteEvent, MediaStorage } from "@/lib/media/types";
 
 export type { MediaType, TreeReportStatus, TreeStatus };
 
@@ -30,6 +31,7 @@ export type TreeFailureCode =
   | "insufficient_policing_points"
   | "already_reported"
   | "report_not_pending"
+  | "invalid_media"
   | "provider_unavailable";
 
 export type TreeFailure = Readonly<{
@@ -109,10 +111,6 @@ export type ReportResolvedEventData = Readonly<{
   treeWasAuthentic?: boolean;
 }>;
 
-export type TreeFileDeleteEventData = Readonly<{
-  fileHandle: string;
-}>;
-
 export type TreeTelegramEventData = Readonly<{
   message: string;
   type: TreeTelegramEventType;
@@ -154,16 +152,7 @@ export type TreeEvent =
       name: "tree/report.resolved";
       data: ReportResolvedEventData;
     }>
-  | Readonly<{
-      id: string;
-      name: "cloudinary/file.delete";
-      data: TreeFileDeleteEventData;
-    }>
-  | Readonly<{
-      id: string;
-      name: "uploadthing/file.delete";
-      data: TreeFileDeleteEventData;
-    }>
+  | MediaDeleteEvent
   | Readonly<{
       id: string;
       name: "notifications/telegram.post";
@@ -372,6 +361,7 @@ export type TreeLifecycleStorePort = Readonly<{
     TreeResult<{
       evidenceId: string;
       url: string;
+      type: MediaType;
       handle: string | null;
     }>
   >;
@@ -605,6 +595,7 @@ export type TreeDeps = Readonly<{
   stores: TreeStores;
   events: TreeEventPort;
   config: TreeConfig;
+  media: Pick<MediaStorage, "validateTreeEvidence" | "planEvidenceDeletion">;
   now?: () => Date;
   revalidateApp?: () => void | Promise<void>;
   onEventError?: (error: unknown, eventName: TreeEvent["name"]) => void;

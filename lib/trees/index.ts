@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { siteConfig } from "@/config/site";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
+import { mediaStorage } from "@/lib/media";
 import { prisma } from "@/lib/prisma";
 
 import {
@@ -33,6 +34,7 @@ function getTreeDeps(): TreeDeps {
         appUrl: env.NEXT_PUBLIC_PINET_URL,
         siteName: siteConfig.name,
       },
+      media: mediaStorage,
       revalidateApp: () => {
         revalidatePath("/app");
       },
