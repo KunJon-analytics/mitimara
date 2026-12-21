@@ -46,7 +46,7 @@ function getAuth(): CallerAuth {
       onEventError: (error, context) => {
         console.error(
           `[auth] Failed to emit ${context.event} for user ${context.userId}`,
-          error instanceof Error ? error.name : "Unknown error",
+          error,
         );
       },
     });

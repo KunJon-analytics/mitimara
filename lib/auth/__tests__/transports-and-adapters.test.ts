@@ -144,6 +144,24 @@ function assertActionFailure(
   expect(result.result.error.length).toBeGreaterThan(0);
 }
 
+function describeLoggedValue(value: unknown): string {
+  if (value instanceof Error) {
+    return `${value.name}: ${value.message}`;
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function loggedConsoleText(calls: readonly (readonly unknown[])[]): string {
+  return calls.flat().map(describeLoggedValue).join(" ");
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -287,12 +305,15 @@ describe("withCaller", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it("returns 500 when the handler throws", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("returns 500 when the handler throws and logs the error without the token", async () => {
+    const failure = new Error("handler exploded");
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     const { auth } = setupAuth({ users: [storedUser()] });
     const { withCaller } = createHttpAuth(auth);
     const wrapped = withCaller(async () => {
-      throw new Error("handler exploded");
+      throw failure;
     });
 
     const response = await wrapped(
@@ -301,14 +322,25 @@ describe("withCaller", () => {
     );
 
     expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      error: "Internal server error",
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      "[auth/http] Unexpected error while handling request",
+      failure,
+    );
+    const logged = loggedConsoleText(consoleError.mock.calls);
+    expect(logged).toContain("handler exploded");
+    expect(logged).not.toContain("tok-1");
   });
 
-  it("returns 500 when the user store throws", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("returns 500 when the user store throws and logs the error without the token", async () => {
+    const failure = new Error("store offline");
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     const { auth, userStore } = setupAuth({ users: [storedUser()] });
-    vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(
-      new Error("store offline"),
-    );
+    vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(failure);
     const { withCaller } = createHttpAuth(auth);
     const handler = vi.fn(async () => Response.json({ ok: true }));
     const wrapped = withCaller(handler);
@@ -320,6 +352,13 @@ describe("withCaller", () => {
 
     expect(response.status).toBe(500);
     expect(handler).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledWith(
+      "[auth/http] Unexpected error while handling request",
+      failure,
+    );
+    const logged = loggedConsoleText(consoleError.mock.calls);
+    expect(logged).toContain("store offline");
+    expect(logged).not.toContain("tok-1");
   });
 
   it("forwards route context params to the handler", async () => {
@@ -470,6 +509,32 @@ describe("createSessionHandlers GET", () => {
     );
 
     expect(response.status).toBe(503);
+  });
+
+  it("returns 500 when the user store throws and logs the error without the token", async () => {
+    const failure = new Error("store offline");
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const { auth, userStore } = setupAuth({ users: [storedUser()] });
+    vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(failure);
+    const handlers = createHttpAuth(auth).createSessionHandlers();
+
+    const response = await handlers.GET(
+      makeRequest({ header: "Bearer tok-1" }),
+    );
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      error: "Internal server error",
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      "[auth/http] Unexpected error while loading session",
+      failure,
+    );
+    const logged = loggedConsoleText(consoleError.mock.calls);
+    expect(logged).toContain("store offline");
+    expect(logged).not.toContain("tok-1");
   });
 });
 
@@ -650,27 +715,56 @@ describe("createSessionHandlers POST", () => {
     expect(afterLogin).toHaveBeenCalledTimes(1);
   });
 
+  it("returns 500 when the user store throws during sign-in and logs the error without the token", async () => {
+    const failure = new Error("store offline");
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const { auth, userStore } = setupAuth({ users: [storedUser()] });
+    vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(failure);
+    const handlers = createHttpAuth(auth).createSessionHandlers();
+
+    const response = await handlers.POST(
+      sessionPost({ accessToken: "tok-1" }),
+    );
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      error: "Internal server error",
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      "[auth/http] Unexpected error while signing in",
+      failure,
+    );
+    const logged = loggedConsoleText(consoleError.mock.calls);
+    expect(logged).toContain("store offline");
+    expect(logged).not.toContain("tok-1");
+  });
+
+  const afterLoginFailure = new Error("afterLogin failed");
   const throwingAfterLoginCallbacks: Array<
     [string, () => void | Promise<void>]
   > = [
     [
       "synchronously",
       () => {
-        throw new Error("afterLogin failed");
+        throw afterLoginFailure;
       },
     ],
     [
       "asynchronously",
       async () => {
-        throw new Error("afterLogin failed");
+        throw afterLoginFailure;
       },
     ],
   ];
 
   it.each(throwingAfterLoginCallbacks)(
-    "still returns 200 Session when afterLogin throws %s",
+    "still returns 200 Session when afterLogin throws %s and logs the error without the token",
     async (_label, afterLogin) => {
-      vi.spyOn(console, "error").mockImplementation(() => {});
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const { auth } = setupAuth({ users: [storedUser()] });
       const handlers = createHttpAuth(auth).createSessionHandlers({
         afterLogin,
@@ -687,6 +781,13 @@ describe("createSessionHandlers POST", () => {
         isLoggedIn: true,
         isAdmin: false,
       });
+      expect(consoleError).toHaveBeenCalledWith(
+        "[auth/http] afterLogin callback failed",
+        afterLoginFailure,
+      );
+      const logged = loggedConsoleText(consoleError.mock.calls);
+      expect(logged).toContain("afterLogin failed");
+      expect(logged).not.toContain("tok-1");
     },
   );
 });
@@ -763,15 +864,30 @@ describe("requireCaller", () => {
     assertActionFailure(await requireCaller("tok-outage"));
   });
 
-  it("returns a failure result instead of throwing when the user store throws", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("returns a failure result instead of throwing when the user store throws and logs the error without the token", async () => {
+    const failure = new Error("store offline");
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     const { auth, userStore } = setupAuth({ users: [storedUser()] });
-    vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(
-      new Error("store offline"),
-    );
+    vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(failure);
     const { requireCaller } = createActionAuth(auth);
 
-    assertActionFailure(await requireCaller("tok-1"));
+    const result = await requireCaller("tok-1");
+
+    assertActionFailure(result);
+    if (result.ok) throw new Error("expected failure");
+    expect(result.result).toEqual({
+      success: false,
+      error: "Internal server error",
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      "[auth/action] Unexpected error while verifying caller",
+      failure,
+    );
+    const logged = loggedConsoleText(consoleError.mock.calls);
+    expect(logged).toContain("store offline");
+    expect(logged).not.toContain("tok-1");
   });
 });
 

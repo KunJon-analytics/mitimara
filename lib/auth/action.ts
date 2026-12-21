@@ -56,8 +56,11 @@ export function createActionAuth(auth: CallerAuth): ActionAuth {
         return failureResult(result);
       }
       return { ok: true, caller: result.caller };
-    } catch {
-      console.error("[auth/action] Unexpected error while verifying caller");
+    } catch (error) {
+      console.error(
+        "[auth/action] Unexpected error while verifying caller",
+        error,
+      );
       return failureResult({ message: "Internal server error" });
     }
   }

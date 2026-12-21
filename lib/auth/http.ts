@@ -93,8 +93,11 @@ export function createHttpAuth(auth: CallerAuth): HttpAuth {
           return failureResponse(result);
         }
         return await invoke(request, result.caller, context);
-      } catch {
-        console.error("[auth/http] Unexpected error while handling request");
+      } catch (error) {
+        console.error(
+          "[auth/http] Unexpected error while handling request",
+          error,
+        );
         return internalErrorResponse();
       }
     };
@@ -118,8 +121,11 @@ export function createHttpAuth(auth: CallerAuth): HttpAuth {
           return Response.json(EMPTY_SESSION);
         }
         return Response.json(result.session);
-      } catch {
-        console.error("[auth/http] Unexpected error while loading session");
+      } catch (error) {
+        console.error(
+          "[auth/http] Unexpected error while loading session",
+          error,
+        );
         return internalErrorResponse();
       }
     }
@@ -162,14 +168,14 @@ export function createHttpAuth(auth: CallerAuth): HttpAuth {
         if (options?.afterLogin) {
           try {
             await options.afterLogin();
-          } catch {
-            console.error("[auth/http] afterLogin callback failed");
+          } catch (error) {
+            console.error("[auth/http] afterLogin callback failed", error);
           }
         }
 
         return Response.json(result.session);
-      } catch {
-        console.error("[auth/http] Unexpected error while signing in");
+      } catch (error) {
+        console.error("[auth/http] Unexpected error while signing in", error);
         return internalErrorResponse();
       }
     }
