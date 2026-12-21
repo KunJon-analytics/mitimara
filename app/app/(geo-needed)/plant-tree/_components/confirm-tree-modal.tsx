@@ -13,7 +13,8 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import { siteConfig, treeLogicConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import { cn } from "@/lib/utils";
 
 type ConfirmTreeModalProps = ButtonProps & {

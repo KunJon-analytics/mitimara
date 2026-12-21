@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { endOfDay, startOfDay } from "date-fns";
 
-import { localBountyLogicConfig } from "@/config/site";
+import { localBountyLogicConfig } from "@/config/rules";
 import { requireCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import {

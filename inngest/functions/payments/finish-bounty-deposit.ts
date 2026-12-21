@@ -3,7 +3,7 @@ import axios from "axios";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
-import { localBountyLogicConfig } from "@/config/site";
+import { localBountyLogicConfig } from "@/config/rules";
 
 export const finishBountyDeposit = inngest.createFunction(
   { id: "finish-hunt-deposit", triggers: [{ event: "payments/bounty-deposited" }] },

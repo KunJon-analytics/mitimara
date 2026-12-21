@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 
-import { localBountyLogicConfig, subscriptionConfig } from "@/config/site";
+import { localBountyLogicConfig, subscriptionConfig } from "@/config/rules";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
 import * as $Enums from "@/generated/prisma/enums";

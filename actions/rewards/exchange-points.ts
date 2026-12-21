@@ -7,7 +7,7 @@ import {
   MIN_EXCHANGE_POINTS,
   STARTER_POINTS,
   REWARD_COOLDOWN_DAYS,
-} from "@/config/site";
+} from "@/config/rules";
 import { requireCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getPointCoefficient } from "@/lib/services/stats";

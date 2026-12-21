@@ -19,7 +19,7 @@ import {
 import useCurrentSession from "@/components/providers/session-provider";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import useProfile from "@/hooks/queries/use-profile";
-import { TREE_RECOMMENDATION_COST } from "@/config/site";
+import { TREE_RECOMMENDATION_COST } from "@/config/rules";
 import useCurrentLocation from "@/components/providers/location-provider";
 import { recommendTree } from "@/actions/tree/recommend-tree";
 import { useQueryClient } from "@tanstack/react-query";

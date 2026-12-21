@@ -1,6 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { withCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";

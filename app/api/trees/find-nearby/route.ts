@@ -1,4 +1,4 @@
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import { withCaller } from "@/lib/auth";
 import { findNearbyTree } from "@/lib/tree/services";
 import { parseCoordinates } from "@/lib/validations/location";

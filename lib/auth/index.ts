@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-import { STARTER_POINTS } from "@/config/site";
+import { STARTER_POINTS } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
 import { prisma } from "@/lib/prisma";

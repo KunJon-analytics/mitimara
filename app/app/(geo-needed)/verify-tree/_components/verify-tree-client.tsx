@@ -8,7 +8,7 @@ import { submitVerification } from "@/actions/tree/submit-verification";
 import useCurrentSession from "@/components/providers/session-provider";
 import useCurrentLocation from "@/components/providers/location-provider";
 import useFindNearbyTree from "@/hooks/queries/use-find-nearby-tree";
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
 import {
   treeVerificationSchema,

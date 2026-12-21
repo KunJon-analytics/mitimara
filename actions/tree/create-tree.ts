@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import { createTreeSchema } from "@/lib/validations/tree";
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import { inngest } from "@/inngest/client";
 import { requireCaller } from "@/lib/auth";
 import { isWithinEvent } from "@/lib/local-bounty/utils";

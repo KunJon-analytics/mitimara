@@ -1,4 +1,8 @@
-import { siteConfig, treeLogicConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import {
+  PLANTER_ECOSYSTEM_REWARD,
+  VERIFIER_ECOSYSTEM_REWARD,
+} from "@/config/rules";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
@@ -77,9 +81,7 @@ export const treeVerificationCompleted = inngest.createFunction(
           select: { id: true },
           data: {
             points: {
-              increment:
-                treeLogicConfig.minPlanterPoints *
-                treeLogicConfig.planterRewardFactor,
+              increment: PLANTER_ECOSYSTEM_REWARD,
             },
             bountyRewards,
           },
@@ -121,9 +123,7 @@ export const treeVerificationCompleted = inngest.createFunction(
           },
           data: {
             points: {
-              increment:
-                treeLogicConfig.minVerifierPoints *
-                treeLogicConfig.verifierRewardFactor,
+              increment: VERIFIER_ECOSYSTEM_REWARD,
             },
           },
           select: { id: true },

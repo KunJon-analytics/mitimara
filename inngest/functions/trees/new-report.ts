@@ -1,4 +1,4 @@
-import { MIN_POLICING_POINTS } from "@/config/site";
+import { MIN_POLICING_POINTS } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";

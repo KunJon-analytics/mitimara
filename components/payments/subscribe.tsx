@@ -5,7 +5,8 @@ import { Pi } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { siteConfig, subscriptionConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { subscriptionConfig } from "@/config/rules";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import {
   Credenza,

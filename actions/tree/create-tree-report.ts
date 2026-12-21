@@ -9,7 +9,7 @@ import {
 } from "@/lib/validations/tree";
 import { requireCaller } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
-import { MIN_POLICING_POINTS } from "@/config/site";
+import { MIN_POLICING_POINTS } from "@/config/rules";
 
 export async function createTreeReport(params: TreeReportFormSchema) {
   const validatedFields = treeReportFormSchema.safeParse(params);

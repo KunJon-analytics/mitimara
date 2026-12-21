@@ -20,12 +20,6 @@ vi.mock("@/lib/prisma", () => ({
   prisma: mocks.prisma,
 }));
 
-vi.mock("@/config/site", () => ({
-  localBountyLogicConfig: { minCreatorPoints: 5 },
-  treeLogicConfig: { minPlanterPoints: 10 },
-  TREE_RECOMMENDATION_COST: 2,
-}));
-
 vi.mock("@/inngest/client", () => ({
   inngest: { send: mocks.inngestSend },
 }));
@@ -34,6 +28,11 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+import {
+  localBountyLogicConfig,
+  TREE_RECOMMENDATION_COST,
+  treeLogicConfig,
+} from "@/config/rules";
 import { createBounty } from "@/actions/local-bounty/create-bounty";
 import { createTree } from "@/actions/tree/create-tree";
 import { recommendTree } from "@/actions/tree/recommend-tree";
@@ -50,6 +49,7 @@ const CALLER = {
 const actionCases = [
   {
     name: "createTree",
+    expectedCost: treeLogicConfig.minPlanterPoints,
     invoke: () =>
       createTree({
         accessToken: "tok-1",
@@ -59,6 +59,7 @@ const actionCases = [
   },
   {
     name: "createBounty",
+    expectedCost: localBountyLogicConfig.minCreatorPoints,
     invoke: () =>
       createBounty({
         accessToken: "tok-1",
@@ -74,6 +75,7 @@ const actionCases = [
   },
   {
     name: "recommendTree",
+    expectedCost: TREE_RECOMMENDATION_COST,
     invoke: () =>
       recommendTree({
         accessToken: "tok-1",
@@ -91,7 +93,7 @@ describe("atomic point debits and P2025 handling", () => {
 
   it.each(actionCases)(
     "$name debits atomically with a conditional where clause and maps P2025 to Insufficient points without events",
-    async ({ invoke }) => {
+    async ({ invoke, expectedCost }) => {
       mocks.userUpdate.mockRejectedValueOnce({ code: "P2025" });
 
       const result = await invoke();
@@ -102,7 +104,7 @@ describe("atomic point debits and P2025 handling", () => {
         expect.objectContaining({
           where: {
             id: CALLER.id,
-            points: { gte: expect.any(Number) },
+            points: { gte: expectedCost },
           },
         }),
       );

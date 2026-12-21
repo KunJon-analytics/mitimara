@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from "uuid";
 import { prisma } from "@/lib/prisma";
 import { createTreeSchema, CreateTreeSchema } from "@/lib/validations/tree";
 import { requireCaller } from "@/lib/auth";
-import { TREE_RECOMMENDATION_COST } from "@/config/site";
+import { TREE_RECOMMENDATION_COST } from "@/config/rules";
 import { inngest } from "@/inngest/client";
 
 function isPrismaNotFoundError(error: unknown): boolean {

@@ -3,7 +3,7 @@ import { subMonths } from "date-fns";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
-import { MONTHS_BEFORE_TREES_ARCHIVE } from "@/config/site";
+import { MONTHS_BEFORE_TREES_ARCHIVE } from "@/config/rules";
 
 // Some function we'll call
 export const archiveOutdatedTrees = inngest.createFunction(

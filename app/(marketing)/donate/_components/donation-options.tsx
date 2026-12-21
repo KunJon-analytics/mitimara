@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 // import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { subscriptionConfig } from "@/config/site";
+import { subscriptionConfig } from "@/config/rules";
 import PaymentButton from "@/components/payments/payment-button";
 
 export function DonationOptions() {

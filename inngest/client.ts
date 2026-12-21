@@ -1,6 +1,6 @@
 import { Inngest } from "inngest";
 
-import { TelegramEventType } from "@/lib/notifications/telegram";
+import type { TelegramEventType } from "@/lib/notifications/telegram";
 import { siteConfig } from "@/config/site";
 import * as $Enums from "@/generated/prisma/enums";
 

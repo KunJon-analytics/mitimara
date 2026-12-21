@@ -1,4 +1,8 @@
-import { MIN_POLICING_POINTS, treeLogicConfig } from "@/config/site";
+import {
+  MIN_POLICING_POINTS,
+  PLANTER_ECOSYSTEM_REWARD,
+  VERIFIER_ECOSYSTEM_REWARD,
+} from "@/config/rules";
 import prisma from "@/lib/prisma";
 
 type ResolveUserPointsParams = {
@@ -14,8 +18,8 @@ export const resolveUserPoints = async (params: ResolveUserPointsParams) => {
   const bountyPointsKey = userIsPlanter ? "treesPlanted" : "treesVerified";
 
   const ecosystemRewards = userIsPlanter
-    ? treeLogicConfig.minPlanterPoints * treeLogicConfig.planterRewardFactor
-    : treeLogicConfig.minVerifierPoints * treeLogicConfig.verifierRewardFactor;
+    ? PLANTER_ECOSYSTEM_REWARD
+    : VERIFIER_ECOSYSTEM_REWARD;
 
   const policingPoints =
     userIsPlanter && action === "increment"

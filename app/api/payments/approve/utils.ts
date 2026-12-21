@@ -1,4 +1,4 @@
-import { subscriptionConfig } from "@/config/site";
+import { subscriptionConfig } from "@/config/rules";
 import prisma from "@/lib/prisma";
 import * as $Enums from "@/generated/prisma/enums";
 

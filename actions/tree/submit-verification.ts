@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import { prisma } from "@/lib/prisma";
 import { treeVerificationSchema } from "@/lib/validations/tree";
 import { inngest } from "@/inngest/client";

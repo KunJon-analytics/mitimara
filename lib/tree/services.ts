@@ -1,4 +1,4 @@
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import prisma from "../prisma";
 import { calculateDistance } from "../utils";
 import { verificationNotStartedStatus } from "./constants";

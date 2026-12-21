@@ -1,4 +1,4 @@
-import { POLICING_REWARDS, treeLogicConfig } from "@/config/site";
+import { PLANTER_ECOSYSTEM_REWARD, POLICING_REWARDS } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
 import { resolveUserPoints } from "@/inngest/utils/update-verfier-points";
@@ -45,8 +45,7 @@ export const reportResolvedEvent = inngest.createFunction(
     const tree = resolvedReport.tree;
     const isTreeReal = tree.isAuthentic;
     const isDeclined = resolvedReport.status === "DECLINED";
-    const planterRewards =
-      treeLogicConfig.minPlanterPoints * treeLogicConfig.planterRewardFactor;
+    const planterRewards = PLANTER_ECOSYSTEM_REWARD;
 
     // DECLINED report of FAKE tree - archive tree
     if (isDeclined && !isTreeReal) {

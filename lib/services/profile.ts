@@ -1,6 +1,6 @@
 import { addDays, isAfter } from "date-fns";
 
-import { REWARD_COOLDOWN_DAYS } from "@/config/site";
+import { REWARD_COOLDOWN_DAYS } from "@/config/rules";
 import prisma from "../prisma";
 
 export const getUserprofile = async (userId: string) => {
