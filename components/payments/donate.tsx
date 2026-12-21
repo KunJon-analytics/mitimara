@@ -31,7 +31,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { PaymentDTOMemo } from "@/types/pi";
 import { donationSchema, DonationSchema } from "@/lib/validations/payments";
-import { piPaymentCallbacks } from "@/lib/pi/callbacks";
+import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import { cn } from "@/lib/utils";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { Button, ButtonProps } from "../ui/button";
@@ -49,7 +49,7 @@ const Donate = ({
   ...props
 }: DonateProps) => {
   const [open, setOpen] = useState(false);
-  const { session, logout, status } = useCurrentSession();
+  const { session, logout, status, accessToken } = useCurrentSession();
   const [isPending, startTransition] = useTransition();
 
   const renderedText =
@@ -74,6 +74,11 @@ const Donate = ({
   function onSubmit(values: DonationSchema) {
     startTransition(async () => {
       try {
+        if (!accessToken) {
+          toast.error("Session expired, please sign in again.");
+          return;
+        }
+
         const paymentData: {
           amount: number;
           memo: string;
@@ -86,7 +91,7 @@ const Donate = ({
 
         const payment = await window.Pi.createPayment(
           paymentData,
-          piPaymentCallbacks
+          createPiPaymentCallbacks(accessToken)
         );
         console.log({ payment });
       } catch (error) {

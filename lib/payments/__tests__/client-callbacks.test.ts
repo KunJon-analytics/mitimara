@@ -1,0 +1,233 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { PaymentDTO, PaymentDTOMemo } from "@/types/pi";
+
+const mocks = vi.hoisted(() => ({
+  post: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+}));
+
+vi.mock("@/lib/axios-client", () => ({
+  default: {
+    post: mocks.post,
+  },
+  axiosConfig: {
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+    },
+  },
+}));
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: mocks.toastSuccess,
+    error: mocks.toastError,
+  },
+}));
+
+const projectRoot = process.cwd();
+
+type CallbackModule = typeof import("@/lib/pi/callbacks");
+
+async function loadCallbacks(): Promise<CallbackModule> {
+  return import("@/lib/pi/callbacks");
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function collectSourceFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    if (entry === "node_modules" || entry === ".next") continue;
+    const fullPath = join(dir, entry);
+    const stats = statSync(fullPath);
+    if (stats.isDirectory()) {
+      results.push(...collectSourceFiles(fullPath));
+    } else if (/\.(ts|tsx|js|jsx)$/.test(entry)) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+describe("Pi client payment callbacks", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.post.mockResolvedValue({ data: { ok: true } });
+  });
+
+  it("approves with POST /payments/approve, { paymentId }, and Bearer header", async () => {
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-abc");
+
+    const result = piCallbacks.onReadyForServerApproval("pay-1");
+
+    expect(result).toBeInstanceOf(Promise);
+    await result;
+
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/payments/approve",
+      { paymentId: "pay-1" },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+          Authorization: "Bearer token-abc",
+        },
+      }
+    );
+  });
+
+  it("completes with Bearer header and awaits /payments/complete before success toast", async () => {
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-xyz");
+    const pending = deferred<{ data: { ok: boolean } }>();
+    mocks.post.mockReturnValueOnce(pending.promise);
+
+    const completion = piCallbacks.onReadyForServerCompletion(
+      "pay-2",
+      "tx-2"
+    ) as unknown as Promise<void>;
+
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/payments/complete",
+      { paymentId: "pay-2", txid: "tx-2" },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+          Authorization: "Bearer token-xyz",
+        },
+      }
+    );
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+
+    pending.resolve({ data: { ok: true } });
+    await completion;
+
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "Payment successfully completed"
+    );
+  });
+
+  it("toasts an error and never success when /payments/complete rejects", async () => {
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
+    mocks.post.mockRejectedValueOnce(new Error("complete failed"));
+
+    await expect(
+      piCallbacks.onReadyForServerCompletion("pay-3", "tx-3")
+    ).resolves.toBeUndefined();
+
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not emit an unhandled rejection when /payments/approve rejects", async () => {
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
+    mocks.post.mockRejectedValueOnce(new Error("approve failed"));
+
+    await expect(
+      piCallbacks.onReadyForServerApproval("pay-4")
+    ).resolves.toBeUndefined();
+
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels with Bearer header, toasts cancellation, and returns the promise", async () => {
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-cancel");
+
+    const result = piCallbacks.onCancel("pay-5");
+
+    expect(result).toBeInstanceOf(Promise);
+    await result;
+
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/payments/cancel",
+      { paymentId: "pay-5" },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+          Authorization: "Bearer token-cancel",
+        },
+      }
+    );
+    expect(mocks.toastError).toHaveBeenCalledWith("Payment was cancelled");
+  });
+
+  it("posts bearer-free { paymentId } only for incomplete payments", async () => {
+    const callbacks = await loadCallbacks();
+    const payment: PaymentDTO<PaymentDTOMemo> = {
+      identifier: "pay-6",
+      user_uid: "uid-1",
+      amount: 1,
+      memo: "memo",
+      metadata: { type: "DONATE", purpose: "p" } as PaymentDTOMemo,
+      from_address: "from",
+      to_address: "to",
+      direction: "user_to_app",
+      created_at: "2026-01-01T00:00:00Z",
+      network: "Pi Testnet",
+      status: {
+        developer_approved: false,
+        transaction_verified: false,
+        developer_completed: false,
+        cancelled: false,
+        user_cancelled: false,
+      },
+      transaction: {
+        txid: "tx-6",
+        verified: true,
+        _link: "https://horizon.example/secret",
+      },
+    };
+
+    await callbacks.onIncompletePaymentFound(payment);
+
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    expect(mocks.post).toHaveBeenCalledWith("/payments/incomplete", {
+      paymentId: "pay-6",
+    });
+    const [, body, config] = mocks.post.mock.calls[0];
+    expect(body).not.toHaveProperty("payment");
+    expect(body).not.toHaveProperty("transaction");
+    expect(JSON.stringify(body)).not.toContain("horizon.example");
+    const headers = (config as { headers?: Record<string, string> } | undefined)
+      ?.headers;
+    expect(headers?.Authorization).toBeUndefined();
+  });
+
+  it("has zero remaining legacy singleton callback references under app, components, hooks, and lib", () => {
+    const token = ["piPayment", "Callbacks"].join("");
+    const roots = ["app", "components", "hooks", "lib"];
+    const offenders: string[] = [];
+
+    for (const root of roots) {
+      for (const file of collectSourceFiles(join(projectRoot, root))) {
+        if (readFileSync(file, "utf8").includes(token)) {
+          offenders.push(file.replace(projectRoot, ""));
+        }
+      }
+    }
+
+    expect(offenders).toEqual([]);
+  });
+});

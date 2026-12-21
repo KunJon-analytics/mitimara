@@ -11,39 +11,73 @@ import axiosClient, { axiosConfig } from "../axios-client";
 export const onIncompletePaymentFound: OnIncompletePaymentFound = async (
   payment
 ) => {
-  console.log("onIncompletePaymentFound", payment);
-  return axiosClient.post("/payments/incomplete", { payment });
+  await axiosClient.post("/payments/incomplete", {
+    paymentId: payment.identifier,
+  });
 };
 
-const onReadyForServerApproval = (paymentId: string) => {
-  console.log("onReadyForServerApproval", paymentId);
-  axiosClient.post(`/payments/approve`, { paymentId }, axiosConfig);
-};
+export function createPiPaymentCallbacks(
+  accessToken: string
+): PiCallbacks<PaymentDTOMemo> {
+  const authConfig = {
+    headers: {
+      ...axiosConfig.headers,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  };
 
-const onReadyForServerCompletion = (paymentId: string, txid: string) => {
-  console.log("onReadyForServerCompletion", paymentId, txid);
-  axiosClient.post(`/payments/complete`, { paymentId, txid }, axiosConfig);
-  toast.success("Payment successfully completed");
-};
+  const onReadyForServerApproval = async (paymentId: string) => {
+    try {
+      await axiosClient.post(
+        "/payments/approve",
+        { paymentId },
+        authConfig
+      );
+    } catch (error) {
+      console.error("onReadyForServerApproval", error);
+      toast.error(
+        error instanceof Error ? error.message : "Failed to approve payment"
+      );
+    }
+  };
 
-const onCancel = (paymentId: string) => {
-  console.log("onCancel", paymentId);
-  toast.error("Payment was cancelled");
-  return axiosClient.post("/payments/cancel", { paymentId });
-};
+  const onReadyForServerCompletion = async (
+    paymentId: string,
+    txid: string
+  ) => {
+    try {
+      await axiosClient.post(
+        "/payments/complete",
+        { paymentId, txid },
+        authConfig
+      );
+      toast.success("Payment successfully completed");
+    } catch (error) {
+      console.error("onReadyForServerCompletion", error);
+      toast.error(
+        error instanceof Error ? error.message : "Failed to complete payment"
+      );
+    }
+  };
 
-const onError = (error: Error, payment?: PaymentDTO<PaymentDTOMemo>) => {
-  console.error("onError", error);
-  toast.error(error.message);
-  if (payment) {
-    console.log(payment);
-    // handle the error accordingly send notification to admin
-  }
-};
+  const onCancel = (paymentId: string) => {
+    toast.error("Payment was cancelled");
+    return axiosClient.post("/payments/cancel", { paymentId }, authConfig);
+  };
 
-export const piPaymentCallbacks: PiCallbacks<PaymentDTOMemo> = {
-  onCancel,
-  onError,
-  onReadyForServerApproval,
-  onReadyForServerCompletion,
-};
+  const onError = (error: Error, payment?: PaymentDTO<PaymentDTOMemo>) => {
+    console.error("onError", error);
+    toast.error(error.message);
+    if (payment) {
+      console.log(payment);
+      // handle the error accordingly send notification to admin
+    }
+  };
+
+  return {
+    onCancel,
+    onError,
+    onReadyForServerApproval,
+    onReadyForServerCompletion,
+  };
+}
