@@ -12,7 +12,7 @@ import {
 import {
   getTreeStageColor,
   getUIStatus,
-  isTreeVerficationEnded,
+  isTreeVerificationEnded,
 } from "@/lib/tree/utils";
 import * as $Enums from "@/generated/prisma/enums";
 import {
@@ -56,7 +56,7 @@ export default function TreeInfoCard({
   report,
 }: TreeInfoCardProps) {
   const verifStarted = !verificationNotStartedStatus.includes(treeStatus);
-  const verifEnded = isTreeVerficationEnded(treeStatus);
+  const verifEnded = isTreeVerificationEnded(treeStatus);
   const treeVerification = !verifEnded
     ? "N/A"
     : treeIsAuthentic

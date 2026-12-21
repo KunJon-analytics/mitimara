@@ -1,7 +1,7 @@
 import { siteConfig } from "@/config/site";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/prisma";
-import { isTreeVerficationEnded } from "@/lib/tree/utils";
+import { isTreeVerificationEnded } from "@/lib/tree/utils";
 
 export const treeVerificationAddedEvent = inngest.createFunction(
   { id: "tree-verification-added", triggers: [{ event: "tree/verification.added" }] },
@@ -53,7 +53,7 @@ export const treeVerificationAddedEvent = inngest.createFunction(
     // send TG Channel for new verification and let it show if tree was verified
     // show authenticity of tree
 
-    const verifEnded = isTreeVerficationEnded(newVerification.tree.status);
+    const verifEnded = isTreeVerificationEnded(newVerification.tree.status);
     const finalAuthenticity = !verifEnded
       ? "N/A"
       : newVerification.tree.isAuthentic

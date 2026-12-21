@@ -8,11 +8,11 @@ const PURE_SEAM_FILES = [
   "config/rules.ts",
   "config/site.ts",
   "inngest/client.ts",
-  "lib/tree/is-verification-complete.ts",
   "lib/local-bounty/utils.ts",
   "lib/payments/types.ts",
   "lib/payments/rules.ts",
-  "app/app/tree/[treeId]/report/authorization.ts",
+  "lib/trees/types.ts",
+  "lib/trees/rules.ts",
 ];
 
 const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [

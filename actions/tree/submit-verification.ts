@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { treeVerificationSchema } from "@/lib/validations/tree";
 import { inngest } from "@/inngest/client";
 import { requireCaller } from "@/lib/auth";
-import { checkVerificationComplete } from "@/lib/tree/is-verification-complete";
+import { checkVerificationComplete } from "@/lib/trees/rules";
 
 export async function submitVerification(params: unknown) {
   const validatedFields = treeVerificationSchema.safeParse(params);

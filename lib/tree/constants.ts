@@ -1,9 +1,9 @@
 import { ValidIcon } from "@/components/common/icons";
 import * as $Enums from "@/generated/prisma/enums";
+import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 
 export const verificationNotStartedStatus: $Enums.TreeStatus[] = [
-  "PLANTED",
-  "LISTED",
+  ...EDITABLE_TREE_STATUSES,
 ];
 
 export type TreeStageValues = {

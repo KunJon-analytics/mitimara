@@ -5,7 +5,7 @@ import { AlertCircle } from "lucide-react";
 import useProfile from "@/hooks/queries/use-profile";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getTreeReportAuthorization } from "../authorization";
+import { getTreeReportAuthorization } from "@/lib/trees/rules";
 import type { TreeForReport } from "../service";
 import { TreeReportForm } from "./tree-report-form";
 
