@@ -8,21 +8,14 @@ import {
 
 import { getContext } from "@/ai/utils/context";
 import { ragModel } from "@/ai/utils/model";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { withCaller } from "@/lib/auth";
 
 type RequestData = {
   messages: UIMessage[];
-  accessToken: string;
 };
 
-export async function POST(req: Request) {
-  const { messages, accessToken }: RequestData = await req.json();
-
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Error ai assistant:", "Invalid Access Token");
-    throw new Error("Unauthorized");
-  }
+export const POST = withCaller(async (req) => {
+  const { messages }: RequestData = await req.json();
 
   try {
     const userMessages = messages.filter((message) => message.role === "user");
@@ -84,4 +77,4 @@ Your goal is to empower users with knowledge, inspire action, and ensure trust i
   } catch (e) {
     throw e;
   }
-}
+});

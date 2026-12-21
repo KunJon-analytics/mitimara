@@ -1,13 +1,10 @@
 import { v2 as cloudinary } from "cloudinary";
-import { NextRequest } from "next/server";
 
+import { treeLogicConfig } from "@/config/site";
 import { env } from "@/env.mjs";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { withCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
-import { treeLogicConfig } from "@/config/site";
-
-const invalidSignature = { signature: "invalid" };
 
 cloudinary.config({
   cloud_name: env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -15,50 +12,59 @@ cloudinary.config({
   api_secret: env.CLOUDINARY_API_SECRET,
 });
 
-export async function POST(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const accessToken = searchParams.get("accessToken");
-  const treeId = searchParams.get("treeId");
-
-  if (!accessToken || !treeId) {
-    console.error(
-      "[GENERATE_CLOUDINARY_SIGNATURE]",
-      "Invalid authentication params"
-    );
-    return Response.json(invalidSignature);
+export const POST = withCaller(async (request, caller) => {
+  const treeId = request.nextUrl.searchParams.get("treeId");
+  if (!treeId) {
+    return Response.json({ error: "Tree id is required" }, { status: 400 });
   }
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("[GENERATE_CLOUDINARY_SIGNATURE]", "Invalid Access Token");
-    return Response.json(invalidSignature);
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return Response.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const { paramsToSign } = body as Record<string, unknown>;
+  if (
+    typeof paramsToSign !== "object" ||
+    paramsToSign === null ||
+    Array.isArray(paramsToSign)
+  ) {
+    return Response.json(
+      { error: "paramsToSign is required" },
+      { status: 400 },
+    );
   }
 
   const tree = await prisma.tree.findUnique({
     where: {
       id: treeId,
       status: { in: verificationNotStartedStatus },
-      planter: { accessToken },
+      planterId: caller.id,
     },
     select: { _count: { select: { mediaEvidence: true } } },
   });
 
   if (!tree) {
-    return Response.json(invalidSignature);
+    return Response.json({ error: "Tree not editable" }, { status: 403 });
   }
 
   if (tree._count.mediaEvidence >= treeLogicConfig.maxNoOfTreeEvidences) {
-    // if evidence type is image send delete image from uploadthing
-    return Response.json(invalidSignature);
+    return Response.json(
+      { error: "Maximum evidence reached" },
+      { status: 403 },
+    );
   }
 
-  const body = await request.json();
-  const { paramsToSign } = body;
-
   const signature = cloudinary.utils.api_sign_request(
-    paramsToSign,
-    env.CLOUDINARY_API_SECRET
+    paramsToSign as Record<string, unknown>,
+    env.CLOUDINARY_API_SECRET,
   );
 
   return Response.json({ signature });
-}
+});
