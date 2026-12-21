@@ -1,0 +1,100 @@
+import { env } from "@/env.mjs";
+import { prisma } from "@/lib/prisma";
+
+import {
+  queryActiveBountyContests,
+  queryActiveContest,
+  queryBountiesByCreator,
+  queryBountyHuntById,
+  queryOpenBountyContests,
+} from "./bounties";
+import {
+  queryReferralLeaderboard,
+  queryReferrer,
+  queryUserProfile,
+  queryUserRewardsSummary,
+} from "./profile";
+import { queryReportDetails, queryUserForAdmin } from "./reports";
+import {
+  queryCompletedTreeRecommendation,
+  queryExchangeDetails,
+  queryParticipantRewardDetail,
+} from "./rewards";
+import { queryPublicOpenPots, querySiteStats } from "./stats";
+import type { TreeMapQueryParams } from "./types";
+import {
+  queryNearbyTree,
+  queryTreeById,
+  queryTreeCode,
+  queryTreeForReport,
+  queryTrees,
+  queryTreesAwaitingVerification,
+} from "./trees";
+
+export type * from "./types";
+
+export const getTrees = (params?: TreeMapQueryParams) =>
+  queryTrees(prisma, params);
+
+export const findNearbyTree = (
+  userId: string,
+  latitude: number,
+  longitude: number,
+) => queryNearbyTree(prisma, userId, latitude, longitude);
+
+export const getTree = (id: string) => queryTreeById(prisma, id);
+
+export const getTreesAwaitingVerification = (userId: string) =>
+  queryTreesAwaitingVerification(prisma, userId);
+
+export const getTreeForReport = (treeId: string) =>
+  queryTreeForReport(prisma, treeId);
+
+export const getTreeCode = (treeId: string, planterId: string) =>
+  queryTreeCode(prisma, treeId, planterId);
+
+export const getBountyHuntById = (id: string) =>
+  queryBountyHuntById(prisma, id);
+
+export const getActiveContest = (bountyId: string, now?: Date) =>
+  queryActiveContest(prisma, bountyId, now);
+
+export const getActiveBountyContests = (now?: Date) =>
+  queryActiveBountyContests(prisma, now);
+
+export const getOpenBountyContests = (now?: Date) =>
+  queryOpenBountyContests(prisma, now);
+
+export const getBountiesByCreator = (creatorId: string) =>
+  queryBountiesByCreator(prisma, creatorId);
+
+export const getUserProfile = (userId: string) =>
+  queryUserProfile(prisma, userId);
+
+export const getUserRewardsSummary = (userId: string) =>
+  queryUserRewardsSummary(prisma, userId);
+
+export const getReferrer = (username: string) =>
+  queryReferrer(prisma, username);
+
+export const getReferralLeaderboard = (limit?: number) =>
+  queryReferralLeaderboard(prisma, limit);
+
+export const getPublicOpenPots = () => queryPublicOpenPots(prisma);
+
+export const getSiteStats = () => querySiteStats(prisma);
+
+export const getExchangeDetails = (id: string) =>
+  queryExchangeDetails(prisma, id, env.PI_EXPLORER_LINK);
+
+export const getParticipantRewardDetail = (rewardId: string) =>
+  queryParticipantRewardDetail(prisma, rewardId);
+
+export const getCompletedTreeRecommendation = (id: string) =>
+  queryCompletedTreeRecommendation(prisma, id);
+
+export const getReportDetails = (reportId: string) =>
+  queryReportDetails(prisma, reportId);
+
+export const getUserForAdmin = (userId: string) =>
+  queryUserForAdmin(prisma, userId);

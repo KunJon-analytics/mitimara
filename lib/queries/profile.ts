@@ -1,0 +1,141 @@
+import { summarizeUserRewards } from "./rules";
+import type {
+  ReferralLeaderboardEntry,
+  ReferrerSummary,
+  UserExchangeHistoryItem,
+  UserProfile,
+  UserRewardsSummary,
+} from "./types";
+
+type ProfileQueryDb = {
+  user: {
+    findUnique(args: unknown): Promise<unknown>;
+    findFirst(args: unknown): Promise<unknown>;
+    findMany(args: unknown): Promise<unknown>;
+  };
+  tree: {
+    findFirst(args: unknown): Promise<unknown>;
+  };
+  treeVerification: {
+    findFirst(args: unknown): Promise<unknown>;
+  };
+};
+
+type RewardsUserRecord = {
+  points: number;
+  createdAt: Date;
+  pointsExchanges: UserExchangeHistoryItem[];
+};
+
+export async function queryUserProfile(
+  db: ProfileQueryDb,
+  userId: string,
+): Promise<UserProfile | null> {
+  const user = (await db.user.findUnique({
+    where: { id: userId },
+    select: {
+      _count: { select: { plantedTrees: true, treeVerifications: true } },
+      noOfReferrals: true,
+      points: true,
+      policingPoints: true,
+      bountyRewards: {
+        where: { isClaimed: false },
+        select: {
+          id: true,
+          treesPlanted: true,
+          treesVerified: true,
+          localBounty: { select: { title: true } },
+        },
+      },
+      treeRecommendations: {
+        select: {
+          commonName: true,
+          status: true,
+          id: true,
+          scientificName: true,
+          latitude: true,
+          longitude: true,
+          description: true,
+          error: true,
+        },
+        orderBy: { updatedAt: "desc" },
+      },
+    },
+  })) as UserProfile | null;
+
+  return user ?? null;
+}
+
+export async function queryUserRewardsSummary(
+  db: ProfileQueryDb,
+  userId: string,
+): Promise<UserRewardsSummary | null> {
+  const user = (await db.user.findFirst({
+    where: { id: userId },
+    select: {
+      points: true,
+      pointsExchanges: {
+        select: { status: true, updatedAt: true, id: true, amount: true },
+        orderBy: { createdAt: "desc" },
+      },
+      createdAt: true,
+    },
+  })) as RewardsUserRecord | null;
+
+  if (!user) {
+    return null;
+  }
+
+  const lastExchange =
+    user.pointsExchanges.length > 0
+      ? user.pointsExchanges[0].updatedAt
+      : user.createdAt;
+
+  const [eligibleTree, eligibleVerification] = await Promise.all([
+    db.tree.findFirst({
+      where: {
+        planterId: userId,
+        isAuthentic: true,
+        updatedAt: { gt: lastExchange },
+      },
+      select: { id: true },
+    }),
+    db.treeVerification.findFirst({
+      where: {
+        verifierId: userId,
+        tree: { isAuthentic: true },
+        updatedAt: { gt: lastExchange },
+      },
+      select: { id: true },
+    }),
+  ]);
+
+  return summarizeUserRewards({
+    points: user.points,
+    createdAt: user.createdAt,
+    exchangeHistory: user.pointsExchanges,
+    hasEligibleActivity:
+      eligibleTree !== null || eligibleVerification !== null,
+  });
+}
+
+export async function queryReferrer(
+  db: ProfileQueryDb,
+  username: string,
+): Promise<ReferrerSummary | null> {
+  return (await db.user.findFirst({
+    where: { username },
+    select: { username: true },
+  })) as ReferrerSummary | null;
+}
+
+export async function queryReferralLeaderboard(
+  db: ProfileQueryDb,
+  limit = 10,
+): Promise<ReferralLeaderboardEntry[]> {
+  return (await db.user.findMany({
+    orderBy: { noOfReferrals: "desc" },
+    take: limit,
+    select: { username: true, noOfReferrals: true },
+  })) as ReferralLeaderboardEntry[];
+}

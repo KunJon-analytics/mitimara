@@ -1,0 +1,277 @@
+import { treeLogicConfig } from "@/config/rules";
+import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
+import {
+  DEFAULT_TREES_RADIUS_KM,
+  buildGeoWhereFilter,
+  computeGeoBoundingBox,
+  filterAndSortTreesByDistance,
+  isValidCoordinate,
+  pickNearestTreeWithinDistance,
+} from "./rules";
+import type {
+  NearbyTree,
+  TreeCodeResult,
+  TreeDetail,
+  TreeForReportRecord,
+  TreeMapItem,
+  TreeMapItemWithDistance,
+  TreeMapQueryParams,
+  UnverifiedTreeSummary,
+} from "./types";
+
+type TreeQueryDb = {
+  tree: {
+    findMany(args: unknown): Promise<unknown>;
+    findUnique(args: unknown): Promise<unknown>;
+    findFirst(args: unknown): Promise<unknown>;
+  };
+};
+
+const TREE_MAP_SELECT = {
+  id: true,
+  latitude: true,
+  longitude: true,
+  status: true,
+  isAuthentic: true,
+  createdAt: true,
+  planter: { select: { username: true } },
+} as const;
+
+export async function queryTrees(
+  db: TreeQueryDb,
+  params: TreeMapQueryParams = {},
+): Promise<TreeMapItemWithDistance[]> {
+  const {
+    latitude,
+    longitude,
+    status,
+    sortBy = "newest",
+    radius = DEFAULT_TREES_RADIUS_KM,
+  } = params;
+
+  const where: Record<string, unknown> = { archivedAt: null };
+
+  if (status) {
+    if (status === "VERIFYING") {
+      where.status = { in: ["LISTED", "VERIFYING"] };
+    } else if (status === "MATURED") {
+      where.status = "MATURED";
+      where.isAuthentic = true;
+    }
+  }
+
+  if (isValidCoordinate(latitude, longitude)) {
+    const box = computeGeoBoundingBox(
+      latitude as number,
+      longitude as number,
+      radius,
+    );
+    Object.assign(where, buildGeoWhereFilter(box));
+  }
+
+  const orderBy =
+    sortBy === "newest"
+      ? { createdAt: "desc" }
+      : sortBy === "oldest"
+        ? { createdAt: "asc" }
+        : undefined;
+
+  const trees = (await db.tree.findMany({
+    where,
+    select: TREE_MAP_SELECT,
+    orderBy,
+  })) as TreeMapItem[];
+
+  return filterAndSortTreesByDistance(trees, {
+    latitude,
+    longitude,
+    radius,
+    sortBy,
+  });
+}
+
+export async function queryNearbyTree(
+  db: TreeQueryDb,
+  userId: string,
+  latitude: number,
+  longitude: number,
+): Promise<NearbyTree | null> {
+  if (!isValidCoordinate(latitude, longitude)) {
+    return null;
+  }
+
+  try {
+    const maxDistanceKm = treeLogicConfig.maxVerifierDistance;
+    const box = computeGeoBoundingBox(latitude, longitude, maxDistanceKm);
+
+    const trees = (await db.tree.findMany({
+      where: {
+        dateVerified: null,
+        archivedAt: null,
+        planterId: { not: userId },
+        verifications: { none: { verifierId: userId } },
+        status: { in: ["LISTED", "VERIFYING"] },
+        ...buildGeoWhereFilter(box),
+      },
+      select: {
+        planter: { select: { username: true } },
+        localBounty: {
+          select: {
+            centerLatitude: true,
+            centerLongitude: true,
+            totalBounty: true,
+            radius: true,
+            title: true,
+            id: true,
+            startDate: true,
+            endDate: true,
+            description: true,
+            location: true,
+          },
+        },
+        latitude: true,
+        longitude: true,
+        additionalInfo: true,
+        id: true,
+        mediaEvidence: { select: { type: true, url: true, id: true } },
+        verifications: { select: { treeIsAuthentic: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    })) as NearbyTree[];
+
+    return pickNearestTreeWithinDistance(
+      trees,
+      latitude,
+      longitude,
+      maxDistanceKm,
+    );
+  } catch (error) {
+    console.error("FIND_NEARBY_TREE", error);
+    return null;
+  }
+}
+
+export async function queryTreeById(
+  db: TreeQueryDb,
+  id: string,
+): Promise<TreeDetail | null> {
+  return (await db.tree.findUnique({
+    where: { id, archivedAt: null },
+    select: {
+      localBounty: {
+        select: {
+          centerLatitude: true,
+          centerLongitude: true,
+          totalBounty: true,
+          radius: true,
+          title: true,
+          id: true,
+          startDate: true,
+          endDate: true,
+          description: true,
+          location: true,
+        },
+      },
+      planter: { select: { id: true, username: true } },
+      createdAt: true,
+      id: true,
+      status: true,
+      isAuthentic: true,
+      rewardClaimed: true,
+      additionalInfo: true,
+      mediaEvidence: { select: { id: true, type: true, url: true } },
+      latitude: true,
+      longitude: true,
+      report: { select: { id: true } },
+      verifications: {
+        select: {
+          id: true,
+          createdAt: true,
+          rewardClaimed: true,
+          verifier: { select: { username: true } },
+        },
+      },
+    },
+  })) as TreeDetail | null;
+}
+
+export async function queryTreesAwaitingVerification(
+  db: TreeQueryDb,
+  userId: string,
+): Promise<UnverifiedTreeSummary[]> {
+  return (await db.tree.findMany({
+    where: {
+      planterId: userId,
+      archivedAt: null,
+      OR: [
+        { status: { in: [...EDITABLE_TREE_STATUSES] } },
+        { status: "MATURED", isAuthentic: false },
+      ],
+    },
+    select: {
+      id: true,
+      latitude: true,
+      longitude: true,
+      createdAt: true,
+      status: true,
+    },
+    orderBy: { updatedAt: "desc" },
+  })) as UnverifiedTreeSummary[];
+}
+
+export async function queryTreeForReport(
+  db: TreeQueryDb,
+  treeId: string,
+): Promise<TreeForReportRecord | null> {
+  try {
+    return (await db.tree.findUnique({
+      where: { id: treeId, status: "MATURED", archivedAt: null },
+      select: {
+        id: true,
+        isAuthentic: true,
+        createdAt: true,
+        latitude: true,
+        longitude: true,
+        planter: {
+          select: {
+            id: true,
+            username: true,
+          },
+        },
+        verifications: {
+          select: {
+            verifierId: true,
+          },
+        },
+        report: { select: { id: true } },
+      },
+    })) as TreeForReportRecord | null;
+  } catch (error) {
+    console.error("Error fetching tree for report:", error);
+    return null;
+  }
+}
+
+export async function queryTreeCode(
+  db: TreeQueryDb,
+  treeId: string,
+  planterId: string,
+): Promise<TreeCodeResult> {
+  if (!treeId) {
+    return null;
+  }
+
+  try {
+    return (await db.tree.findFirst({
+      where: {
+        id: treeId,
+        planterId,
+        archivedAt: null,
+      },
+      select: { code: true },
+    })) as TreeCodeResult;
+  } catch (error) {
+    console.error("Failed to get tree code:", error);
+    return null;
+  }
+}

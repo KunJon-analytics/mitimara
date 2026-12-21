@@ -15,6 +15,14 @@ const PURE_SEAM_FILES = [
   "lib/trees/rules.ts",
   "lib/ai/types.ts",
   "lib/ai/rules.ts",
+  "lib/queries/types.ts",
+  "lib/queries/rules.ts",
+  "lib/queries/trees.ts",
+  "lib/queries/bounties.ts",
+  "lib/queries/profile.ts",
+  "lib/queries/stats.ts",
+  "lib/queries/rewards.ts",
+  "lib/queries/reports.ts",
 ];
 
 const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
