@@ -24,12 +24,28 @@ _Avoid_: Moderator, staff, operator
 The strict majority of verifier assessments required to resolve a tree's authenticity (more than half of the maximum verifications), keeping ties unresolved until additional assessments break the tie.
 _Avoid_: Cutoff half, verification threshold, simple tie
 
+**Tree**:
+A geolocated planting recorded by a **User** that progresses from planted through evidence listing, verification, reward settlement, and maturation (or archival).
+_Avoid_: Planting, sapling, submission
+
+**Tree Evidence**:
+A photo or YouTube video attached by a **Tree**'s planter before verification begins to demonstrate the planting and its unique code.
+_Avoid_: Media item, attachment, upload
+
+**Tree Verification**:
+An authenticity assessment submitted by a non-planter **User** against a listed or verifying **Tree** using its code, contributing toward **Verification Quorum**.
+_Avoid_: Review, vote, check
+
+**Tree Report**:
+A dispute filed against a matured **Tree**—either by a non-participating **User** challenging an authentic verdict or by the planter contesting a fake verdict—awaiting **Admin** resolution.
+_Avoid_: Flag, appeal, ticket
+
 **Ecosystem Points**:
 The primary participation balance a **User** spends to plant trees, verify trees, request tree recommendations, or launch a **Local Bounty**, and earns back from verified contributions or Pi subscriptions.
 _Avoid_: Credits, coins, score
 
 **Policing Points**:
-A separate reputation balance a **User** spends to report an authentic tree as fake or contest a fake verdict, earned through honest verification and successful reports.
+A separate reputation balance a **User** spends to file a **Tree Report**, refunded on a successful planter contest and earned through successful outsider reports or **Admin** adjustments.
 _Avoid_: Moderation points, report tokens
 
 **Local Bounty**:
