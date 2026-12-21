@@ -7,7 +7,7 @@ import {
   treeReportFormSchema,
   TreeReportFormSchema,
 } from "@/lib/validations/tree";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
 import { MIN_POLICING_POINTS } from "@/config/site";
 
@@ -20,23 +20,12 @@ export async function createTreeReport(params: TreeReportFormSchema) {
 
   const { accessToken, ...input } = validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to add tree evidence:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
   }
+  const { caller } = auth;
   try {
-    const currentUser = await prisma.user.findFirst({
-      where: { accessToken },
-      select: { id: true, policingPoints: true, username: true },
-    });
-    if (!currentUser) {
-      return {
-        success: false,
-        error: "You must be logged in to report a tree",
-      };
-    }
-
     // Get the tree
     const tree = await prisma.tree.findUnique({
       where: { id: input.treeId, status: "MATURED" },
@@ -70,16 +59,16 @@ export async function createTreeReport(params: TreeReportFormSchema) {
     }
 
     // Check if the user has enough policing points
-    if (currentUser.policingPoints < MIN_POLICING_POINTS) {
+    if (caller.policingPoints < MIN_POLICING_POINTS) {
       return { success: false, error: "You don't have enough policing points" };
     }
 
     // For real trees (user wants to report as fake)
     if (tree.isAuthentic) {
       // Check if the user is the planter or a verifier
-      const isPlanter = tree.planter.id === currentUser.id;
+      const isPlanter = tree.planter.id === caller.id;
       const isVerifier = tree.verifications.some(
-        (v) => v.verifierId === currentUser.id
+        (v) => v.verifierId === caller.id
       );
 
       if (isPlanter || isVerifier) {
@@ -92,7 +81,7 @@ export async function createTreeReport(params: TreeReportFormSchema) {
     // For fake trees (planter wants to contest)
     else {
       // Only the planter can contest a fake tree
-      const isPlanter = tree.planter.id === currentUser.id;
+      const isPlanter = tree.planter.id === caller.id;
 
       if (!isPlanter) {
         return {
@@ -108,7 +97,7 @@ export async function createTreeReport(params: TreeReportFormSchema) {
       name: "tree/tree.reported",
       data: {
         ...input,
-        reporterId: currentUser.id,
+        reporterId: caller.id,
       },
     });
 

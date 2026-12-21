@@ -5,9 +5,18 @@ import { v4 as uuidv4 } from "uuid";
 
 import { prisma } from "@/lib/prisma";
 import { createTreeSchema, CreateTreeSchema } from "@/lib/validations/tree";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import { TREE_RECOMMENDATION_COST } from "@/config/site";
 import { inngest } from "@/inngest/client";
+
+function isPrismaNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { readonly code?: unknown }).code === "P2025"
+  );
+}
 
 export async function recommendTree(params: CreateTreeSchema) {
   const validatedFields = createTreeSchema.safeParse(params);
@@ -18,35 +27,23 @@ export async function recommendTree(params: CreateTreeSchema) {
 
   const { accessToken, latitude, longitude } = validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to recommend tree:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+  const { caller } = auth;
+
+  if (caller.points < TREE_RECOMMENDATION_COST) {
+    return { success: false, error: "Insufficient points" };
   }
 
   try {
-    const currentUser = await prisma.user.findFirst({
-      where: { accessToken },
-      select: { id: true, points: true },
-    });
-
-    if (!currentUser) {
-      return {
-        success: false,
-        error: "You must be logged in to get tree recommendations",
-      };
-    }
-
-    if (currentUser.points < TREE_RECOMMENDATION_COST) {
-      return {
-        success: false,
-        error: `You need ${TREE_RECOMMENDATION_COST} points for a recommendation. You currently have ${currentUser.points} points.`,
-      };
-    }
-
     // reduce user points
     await prisma.user.update({
-      where: { id: currentUser.id },
+      where: {
+        id: caller.id,
+        points: { gte: TREE_RECOMMENDATION_COST },
+      },
       data: { points: { decrement: TREE_RECOMMENDATION_COST } },
     });
 
@@ -56,7 +53,7 @@ export async function recommendTree(params: CreateTreeSchema) {
     // Create a pending recommendation record
     const recommendation = await prisma.treeRecommendation.create({
       data: {
-        userId: currentUser.id,
+        userId: caller.id,
         requestId,
         status: "PENDING",
         latitude,
@@ -68,7 +65,7 @@ export async function recommendTree(params: CreateTreeSchema) {
     // Create a user activity log entry
     // await prisma.userActivity.create({
     //   data: {
-    //     userId: currentUser.id,
+    //     userId: caller.id,
     //     type: "TREE_RECOMMENDATION_REQUESTED",
     //     details: `Used ${SITE_CONSTANTS.TREE_RECOMMENDATION_COST} points for a tree recommendation`,
     //     date: new Date(),
@@ -89,6 +86,9 @@ export async function recommendTree(params: CreateTreeSchema) {
       requestId,
     };
   } catch (error) {
+    if (isPrismaNotFoundError(error)) {
+      return { success: false, error: "Insufficient points" };
+    }
     console.error("Error recommending tree:", error);
     return {
       success: false,

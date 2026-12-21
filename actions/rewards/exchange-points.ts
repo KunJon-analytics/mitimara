@@ -8,26 +8,22 @@ import {
   STARTER_POINTS,
   REWARD_COOLDOWN_DAYS,
 } from "@/config/site";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { getPointCoefficient } from "@/lib/services/stats";
 import { inngest } from "@/inngest/client";
 import { getUserRewards } from "@/lib/services/profile";
 
 export async function exchangePoints(accessToken: string) {
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to exchange points:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
   }
+  const { caller } = auth;
 
   try {
     // get user with points, trees, verifications and exchanges
-    const { id: userId } = await prisma.user.findFirstOrThrow({
-      where: { accessToken },
-      select: { id: true },
-    });
-
+    const userId = caller.id;
     const user = await getUserRewards(userId);
 
     if (!user) {

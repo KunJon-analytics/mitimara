@@ -6,7 +6,7 @@ import { treeLogicConfig } from "@/config/site";
 import { prisma } from "@/lib/prisma";
 import { treeVerificationSchema } from "@/lib/validations/tree";
 import { inngest } from "@/inngest/client";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import { checkVerificationComplete } from "@/lib/tree/is-verification-complete";
 
 export async function submitVerification(params: unknown) {
@@ -19,31 +19,23 @@ export async function submitVerification(params: unknown) {
   const { accessToken, isAuthentic, treeId, type, url, additionalInfo, code } =
     validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to submit verification:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+  const { caller } = auth;
+
+  if (caller.points < treeLogicConfig.minVerifierPoints) {
+    return { success: false, error: "Unauthorized" };
   }
 
   try {
-    const user = await prisma.user.findFirst({
-      where: {
-        accessToken,
-        points: { gte: treeLogicConfig.minVerifierPoints },
-      },
-      select: { id: true },
-    });
-
-    if (!user) {
-      return { success: false, error: "Unauthorized" };
-    }
-
     const correctTree = await prisma.tree.findUnique({
       where: {
         id: treeId,
         status: { in: ["LISTED", "VERIFYING"] },
-        planterId: { not: user.id },
-        verifications: { none: { verifierId: user.id } },
+        planterId: { not: caller.id },
+        verifications: { none: { verifierId: caller.id } },
       },
       select: { code: true, id: true },
     });
@@ -96,7 +88,7 @@ export async function submitVerification(params: unknown) {
     const verification = await prisma.treeVerification.create({
       data: {
         treeId,
-        verifierId: user.id,
+        verifierId: caller.id,
         mediaEvidence,
         treeIsAuthentic: isAuthentic,
         additionalInfo,

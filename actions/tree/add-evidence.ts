@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { treeEvidenceSchema } from "@/lib/validations/tree";
 import { treeLogicConfig } from "@/config/site";
 import { inngest } from "@/inngest/client";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 
 export async function addTreeEvidence(params: unknown) {
@@ -18,11 +18,11 @@ export async function addTreeEvidence(params: unknown) {
 
   const { accessToken, url, treeId, type, handle } = validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to add tree evidence:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
   }
+  const { caller } = auth;
 
   try {
     // ensure tree is planted by user, is LISTED or PLANTED
@@ -31,7 +31,7 @@ export async function addTreeEvidence(params: unknown) {
       where: {
         id: treeId,
         status: { in: verificationNotStartedStatus },
-        planter: { accessToken },
+        planterId: caller.id,
       },
       select: { _count: { select: { mediaEvidence: true } } },
     });

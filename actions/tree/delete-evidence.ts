@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { deleteEvidenceSchema } from "@/lib/validations/tree";
 import { inngest } from "@/inngest/client";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 
 export async function deleteTreeEvidence(params: unknown) {
@@ -17,11 +17,11 @@ export async function deleteTreeEvidence(params: unknown) {
 
   const { accessToken, evidenceId } = validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to delete tree evidence:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
   }
+  const { caller } = auth;
 
   try {
     // ensure media evidence belongs to a LISTED or  tree
@@ -30,7 +30,7 @@ export async function deleteTreeEvidence(params: unknown) {
       where: {
         id: evidenceId,
         tree: {
-          planter: { accessToken },
+          planterId: caller.id,
           status: { in: verificationNotStartedStatus },
         },
       },

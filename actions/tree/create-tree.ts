@@ -6,8 +6,17 @@ import { prisma } from "@/lib/prisma";
 import { createTreeSchema } from "@/lib/validations/tree";
 import { treeLogicConfig } from "@/config/site";
 import { inngest } from "@/inngest/client";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
+
+function isPrismaNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { readonly code?: unknown }).code === "P2025"
+  );
+}
 
 export async function createTree(params: unknown) {
   const validatedFields = createTreeSchema.safeParse(params);
@@ -19,21 +28,17 @@ export async function createTree(params: unknown) {
   const { accessToken, latitude, longitude, localBountyId } =
     validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to create tree:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+  const { caller } = auth;
+
+  if (caller.points < treeLogicConfig.minPlanterPoints) {
+    return { success: false, error: "Insufficient points" };
   }
 
   try {
-    const user = await prisma.user.findFirst({
-      where: { accessToken, points: { gte: treeLogicConfig.minPlanterPoints } },
-      select: { id: true },
-    });
-    if (!user) {
-      return { error: "Unauthorized!", success: false };
-    }
-
     if (!!localBountyId) {
       const now = new Date();
       const localBounty = await prisma.localBounty.findUnique({
@@ -60,7 +65,10 @@ export async function createTree(params: unknown) {
     }
 
     const treePlanter = await prisma.user.update({
-      where: { id: user.id },
+      where: {
+        id: caller.id,
+        points: { gte: treeLogicConfig.minPlanterPoints },
+      },
       data: {
         points: { decrement: treeLogicConfig.minPlanterPoints },
         plantedTrees: {
@@ -94,6 +102,9 @@ export async function createTree(params: unknown) {
     revalidatePath("/app");
     return { success: true, treeId: createdTree.id };
   } catch (error) {
+    if (isPrismaNotFoundError(error)) {
+      return { success: false, error: "Insufficient points" };
+    }
     console.error("Failed to create tree:", error);
     return { success: false, error: "Failed to create tree" };
   }

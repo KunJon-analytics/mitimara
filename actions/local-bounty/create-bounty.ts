@@ -4,14 +4,23 @@ import { revalidatePath } from "next/cache";
 import { endOfDay, startOfDay } from "date-fns";
 
 import { localBountyLogicConfig } from "@/config/site";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import {
   CreateBountySchema,
   createBountySchema,
 } from "@/lib/validations/local-bounty/create";
 
-export const createBounty = async (params: CreateBountySchema) => {
+function isPrismaNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { readonly code?: unknown }).code === "P2025"
+  );
+}
+
+export async function createBounty(params: CreateBountySchema) {
   const validatedFields = createBountySchema.safeParse(params);
 
   if (!validatedFields.success) {
@@ -20,26 +29,22 @@ export const createBounty = async (params: CreateBountySchema) => {
 
   const { accessToken, ...rest } = validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to create local bounty:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+  const { caller } = auth;
+
+  if (caller.points < localBountyLogicConfig.minCreatorPoints) {
+    return { success: false, error: "Insufficient points" };
   }
 
   try {
-    const user = await prisma.user.findFirst({
+    const localbountyCreator = await prisma.user.update({
       where: {
-        accessToken,
+        id: caller.id,
         points: { gte: localBountyLogicConfig.minCreatorPoints },
       },
-      select: { id: true },
-    });
-    if (!user) {
-      return { error: "Unauthorized!", success: false };
-    }
-
-    const localbountyCreator = await prisma.user.update({
-      where: { id: user.id },
       data: {
         points: { decrement: localBountyLogicConfig.minCreatorPoints },
         createdBounties: {
@@ -64,7 +69,10 @@ export const createBounty = async (params: CreateBountySchema) => {
     revalidatePath("/app");
     return { success: true, localBountyId: createdLocalBounty.id };
   } catch (error) {
+    if (isPrismaNotFoundError(error)) {
+      return { success: false, error: "Insufficient points" };
+    }
     console.error("Failed to create local bounty:", error);
     return { success: false, error: "Failed to create local bounty" };
   }
-};
+}
