@@ -2,13 +2,11 @@
 import { TreesIcon as Tree, CheckSquare, Users } from "lucide-react";
 
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import useCurrentSession from "@/components/providers/session-provider";
 import useProfile from "@/hooks/queries/use-profile";
 import { siteConfig } from "@/config/site";
 
 const ProfileStats = () => {
-  const { session } = useCurrentSession();
-  const { data: stats } = useProfile(session.id);
+  const { data: stats } = useProfile();
 
   return (
     <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">

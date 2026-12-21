@@ -43,7 +43,7 @@ export default function VerifyTreeClient() {
     latitude,
     longitude,
   });
-  const { data: profile } = useProfile(session.id);
+  const { data: profile } = useProfile();
 
   const userLocated = latitude !== null && longitude !== null;
 

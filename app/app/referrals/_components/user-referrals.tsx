@@ -12,7 +12,7 @@ import { env } from "@/env.mjs";
 
 export default function UserReferrals() {
   const { session, logout } = useCurrentSession();
-  const { data } = useProfile(session.id);
+  const { data } = useProfile();
 
   const referralLink = session.isLoggedIn
     ? `${env.NEXT_PUBLIC_PINET_URL}/app/invite?ref=${session.username}`

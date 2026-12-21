@@ -12,9 +12,9 @@ function useTreeCode({ accessToken, treeId }: Params) {
     queryFn:
       accessToken && accessToken.length > 0
         ? async () => {
-            const response = await fetch(
-              `/api/trees/${treeId}/code?token=${accessToken}`
-            );
+            const response = await fetch(`/api/trees/${treeId}/code`, {
+              headers: { Authorization: `Bearer ${accessToken}` },
+            });
             if (!response.ok) {
               throw new Error("Network response was not ok");
             }

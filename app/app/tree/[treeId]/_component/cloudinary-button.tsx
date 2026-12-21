@@ -3,7 +3,7 @@
 import { CldUploadWidget } from "next-cloudinary";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import useCurrentSession from "@/components/providers/session-provider";
@@ -14,12 +14,16 @@ type CloudinaryButtonProps = { treeId: string };
 const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
   const router = useRouter();
   const { accessToken, session } = useCurrentSession();
+  const accessTokenRef = useRef(accessToken);
   const [savingImage, setSavingImage] = useState(false);
+
+  useEffect(() => {
+    accessTokenRef.current = accessToken;
+  }, [accessToken]);
 
   return (
     <CldUploadWidget
       uploadPreset="mitimara"
-      signatureEndpoint={`/api/sign-cloudinary-params?accessToken=${accessToken}&treeId=${treeId}`}
       options={{
         sources: ["local", "camera"],
         multiple: false,
@@ -28,6 +32,33 @@ const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
         clientAllowedFormats: ["image"],
         maxFileSize: 1000000,
         singleUploadAutoClose: true,
+        uploadSignature: async (
+          callback: (signature: string | null, error?: unknown) => void,
+          paramsToSign: Record<string, unknown>
+        ) => {
+          try {
+            const response = await fetch(
+              `/api/sign-cloudinary-params?treeId=${encodeURIComponent(
+                treeId
+              )}`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${accessTokenRef.current}`,
+                },
+                body: JSON.stringify({ paramsToSign }),
+              }
+            );
+            if (!response.ok) {
+              throw new Error("Failed to sign upload parameters");
+            }
+            const result = await response.json();
+            callback(result.signature);
+          } catch (error) {
+            callback(null, error);
+          }
+        },
       }}
       onSuccess={async (results) => {
         try {

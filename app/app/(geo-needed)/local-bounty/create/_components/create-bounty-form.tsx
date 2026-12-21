@@ -20,7 +20,7 @@ import { localBountyLogicConfig } from "@/config/site";
 
 export function CreateBountyForm() {
   const { session } = useCurrentSession();
-  const { data: profile } = useProfile(session.id);
+  const { data: profile } = useProfile();
   const {
     state: { latitude, longitude, loading, error },
   } = useCurrentLocation();

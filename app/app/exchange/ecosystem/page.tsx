@@ -23,7 +23,7 @@ import { ExchangePointsModal } from "./_components/exchange-points-modal";
 function PointExchangeContent() {
   const { session, isPending } = useCurrentSession();
 
-  const { data, isLoading } = useProfileRewards(session.id);
+  const { data, isLoading } = useProfileRewards();
 
   if (!session.isLoggedIn) {
     return (

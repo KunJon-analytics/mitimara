@@ -30,7 +30,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
   const [isPending, startTransition] = useTransition();
 
   const { session, accessToken } = useCurrentSession();
-  const { data: profile } = useProfile(session.id);
+  const { data: profile } = useProfile();
   const {
     state: { latitude, longitude, error, loading },
   } = useCurrentLocation();

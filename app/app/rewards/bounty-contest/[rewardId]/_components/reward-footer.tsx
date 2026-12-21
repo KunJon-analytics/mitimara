@@ -32,8 +32,11 @@ const RewardFooter = ({
       try {
         const response = await axios.post(
           `/api/payments/reward/${rewardId}/claim`,
-          { accessToken },
-          { timeout: 60000 }
+          {},
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            timeout: 60000,
+          }
         );
 
         if (response.data.success) {

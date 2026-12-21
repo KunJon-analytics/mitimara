@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,6 +37,15 @@ function readSource(filePath: string): string {
 const actionFiles = listFiles(join(projectRoot, "actions"), ".ts");
 const apiRouteFiles = listFiles(join(projectRoot, "app", "api"), "route.ts");
 const actionAndApiFiles = [...actionFiles, ...apiRouteFiles];
+
+const clientSourceFiles = [
+  ...listFiles(join(projectRoot, "app"), ".ts"),
+  ...listFiles(join(projectRoot, "app"), ".tsx"),
+  ...listFiles(join(projectRoot, "components"), ".ts"),
+  ...listFiles(join(projectRoot, "components"), ".tsx"),
+  ...listFiles(join(projectRoot, "hooks"), ".ts"),
+  ...listFiles(join(projectRoot, "hooks"), ".tsx"),
+];
 
 describe("caller-auth action and API regression", () => {
   it("discovers action and API route files before asserting on them", () => {
@@ -121,5 +130,64 @@ describe("caller-auth action and API regression", () => {
     );
 
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("client-auth hygiene regression", () => {
+  it("discovers client source files before asserting on them", () => {
+    expect(
+      listFiles(join(projectRoot, "app"), ".tsx").length,
+    ).toBeGreaterThan(0);
+    expect(
+      listFiles(join(projectRoot, "components"), ".tsx").length,
+    ).toBeGreaterThan(0);
+    expect(listFiles(join(projectRoot, "hooks"), ".ts").length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("has no query-string tokens or legacy /api/profile/ fetches under app/, components/, or hooks/", () => {
+    const legacyClientPattern =
+      /\?token=|\?accessToken=|\?userid=|\/api\/profile\//;
+    const offenders = clientSourceFiles.filter((filePath) =>
+      legacyClientPattern.test(readSource(filePath)),
+    );
+
+    expect(offenders.map(toRelativePath)).toEqual([]);
+  });
+
+  it("removes the hardcoded client admin allowlist helper", () => {
+    const offenders = clientSourceFiles.filter((filePath) =>
+      readSource(filePath).includes("lib/validations/admin/is-admin"),
+    );
+
+    expect(offenders.map(toRelativePath)).toEqual([]);
+    expect(
+      existsSync(
+        join(projectRoot, "lib", "validations", "admin", "is-admin.ts"),
+      ),
+    ).toBe(false);
+  });
+
+  it("signs Cloudinary uploads with a bearer Authorization header instead of signatureEndpoint", () => {
+    const source = readSource(
+      join(
+        projectRoot,
+        "app",
+        "app",
+        "tree",
+        "[treeId]",
+        "_component",
+        "cloudinary-button.tsx",
+      ),
+    );
+
+    expect(source).not.toMatch(/signatureEndpoint\s*=/);
+    expect(source).toContain("uploadSignature");
+    const uploadSignatureSource = source.slice(
+      source.indexOf("uploadSignature"),
+    );
+    expect(uploadSignatureSource).toContain("Authorization");
+    expect(uploadSignatureSource).toMatch(/Bearer\s+\$\{/);
   });
 });

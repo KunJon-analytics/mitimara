@@ -13,7 +13,7 @@ type Props = { tree: TreeForReport };
 
 const ReportFormContainer = ({ tree }: Props) => {
   const { session, accessToken } = useCurrentSession();
-  const { data } = useProfile(session.id);
+  const { data } = useProfile();
 
   const user = data
     ? { id: session.id, policingPoints: data.policingPoints }

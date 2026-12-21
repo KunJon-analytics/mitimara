@@ -6,7 +6,6 @@ import { formatDistanceToNow } from "date-fns";
 import { Terminal } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -21,8 +20,7 @@ import useMyTrees from "@/hooks/queries/use-my-trees";
 type MyTreesProps = { filter: "unverified" | "fake" };
 
 const MyTrees = ({ filter }: MyTreesProps) => {
-  const { session } = useCurrentSession();
-  const { data: trees } = useMyTrees(session.id);
+  const { data: trees } = useMyTrees();
 
   if (!trees || trees.length === 0) {
     return <NoTrees filter={filter} />;

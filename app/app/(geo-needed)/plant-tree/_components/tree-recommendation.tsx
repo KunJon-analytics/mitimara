@@ -26,7 +26,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 export function TreeRecommendation() {
   const { session, accessToken } = useCurrentSession();
-  const { data } = useProfile(session.id);
+  const { data } = useProfile();
   const {
     state: { latitude, longitude },
   } = useCurrentLocation();

@@ -12,13 +12,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import useCurrentSession from "@/components/providers/session-provider";
-import { isAdmin } from "@/lib/validations/admin/is-admin";
 
 type Props = { reportId: string; treeIsAuthentic: boolean };
 
 const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
   const { session } = useCurrentSession();
-  const isAdminUser = isAdmin(session.username);
+  const isAdminUser = session.isAdmin;
 
   if (!isAdminUser) {
     return null;

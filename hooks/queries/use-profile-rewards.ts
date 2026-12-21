@@ -1,14 +1,19 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 
+import useCurrentSession from "@/components/providers/session-provider";
 import { profileRewardsSchema } from "@/lib/validations/profile";
 
-function useProfileRewards(userId: string) {
+function useProfileRewards() {
+  const { accessToken, session } = useCurrentSession();
+
   const { status, data, isLoading } = useQuery({
-    queryKey: ["profile-rewards", userId],
+    queryKey: ["profile-rewards", session.id],
     refetchInterval: 1000 * 60 * 10,
-    queryFn: userId
+    queryFn: Boolean(accessToken && session.isLoggedIn)
       ? async () => {
-          const response = await fetch(`/api/profile/${userId}/rewards`);
+          const response = await fetch("/api/me/rewards", {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
           if (!response.ok) {
             throw new Error("Network response was not ok");
           }
