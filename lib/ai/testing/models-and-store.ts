@@ -1,0 +1,324 @@
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+
+import type {
+  TreeRecommendationFields,
+  TreeRecommendationRow,
+  TreeRecommendationStatus,
+  TreeRecommendationStore,
+} from "../types";
+
+export const DEFAULT_TEST_RECOMMENDATION: TreeRecommendationFields = {
+  commonName: "Mango",
+  scientificName: "Mangifera indica",
+  description: "A tropical fruit tree.",
+  plantingSeason: "Rainy season",
+  plantingDepth: "50 cm",
+  spacing: "8 meters",
+  wateringNeeds: "Regular watering while young",
+  sunlightNeeds: "Full sun",
+  soilRequirements: "Well-drained loam",
+  growthRate: "Fast",
+  matureHeight: "20 meters",
+  matureWidth: "15 meters",
+  recommendedClimate: "Tropical",
+  nativeToRegion: true,
+  indigenousUses: "Fruit and shade",
+  carbonSequestration: "High",
+  wildlifeValue: "Birds and insects",
+  otherBenefits: "Food security",
+  recommendationReason: "Thrives in the local climate.",
+};
+
+const MOCK_USAGE = {
+  inputTokens: {
+    total: 10,
+    noCache: 10,
+    cacheRead: undefined,
+    cacheWrite: undefined,
+  },
+  outputTokens: {
+    total: 20,
+    text: 20,
+    reasoning: undefined,
+  },
+};
+
+const TEXT_PART_ID = "text-1";
+
+export function createMockStreamingTextModel(
+  text: string | readonly string[],
+): MockLanguageModelV4 {
+  const deltas = typeof text === "string" ? [text] : [...text];
+
+  return new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: [
+          { type: "text-start", id: TEXT_PART_ID },
+          ...deltas.map((delta) => ({
+            type: "text-delta" as const,
+            id: TEXT_PART_ID,
+            delta,
+          })),
+          { type: "text-end", id: TEXT_PART_ID },
+          {
+            type: "finish",
+            finishReason: { unified: "stop", raw: undefined },
+            logprobs: undefined,
+            usage: MOCK_USAGE,
+          },
+        ],
+      }),
+    }),
+  });
+}
+
+export function createMockStructuredOutputModel(
+  output: unknown,
+): MockLanguageModelV4 {
+  const text =
+    typeof output === "string" ? output : JSON.stringify(output);
+
+  return new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "text", text }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: MOCK_USAGE,
+      warnings: [],
+    }),
+  });
+}
+
+export function createMockFailingModel(
+  error: unknown = new Error("Mock model failure"),
+): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw error;
+    },
+    doStream: async () => {
+      throw error;
+    },
+  });
+}
+
+export type InMemoryTreeRecommendationRow = {
+  id: string;
+  requestId: string;
+  userId: string;
+  status: TreeRecommendationStatus;
+  latitude: number;
+  longitude: number;
+  error: string | null;
+  fields: TreeRecommendationFields | null;
+  imageUrl: string | null;
+};
+
+export type InMemoryTreeStoreMethod =
+  | "getByRequestId"
+  | "createPendingWithDebit"
+  | "complete"
+  | "failAndRefund";
+
+type FailNextFn = {
+  (method: InMemoryTreeStoreMethod, error?: unknown): void;
+  (error?: unknown): void;
+};
+
+export type InMemoryTreeRecommendationStore = TreeRecommendationStore & {
+  readonly balances: Map<string, number>;
+  readonly rows: Map<string, InMemoryTreeRecommendationRow>;
+  debitCount: number;
+  insufficientDebitCount: number;
+  completeCount: number;
+  failRefundCount: number;
+  refundedTotal: number;
+  failNext: FailNextFn;
+  setBalance(userId: string, points: number): void;
+  getBalance(userId: string): number;
+  seedRow(
+    input: Readonly<{
+      requestId: string;
+      status: TreeRecommendationStatus;
+      latitude: number;
+      longitude: number;
+      userId?: string;
+      error?: string | null;
+      id?: string;
+      fields?: TreeRecommendationFields | null;
+      imageUrl?: string | null;
+    }>,
+  ): InMemoryTreeRecommendationRow;
+  seedPending(
+    input: Readonly<{
+      requestId: string;
+      userId: string;
+      latitude: number;
+      longitude: number;
+    }>,
+  ): InMemoryTreeRecommendationRow;
+};
+
+const TREE_STORE_METHODS = new Set<string>([
+  "getByRequestId",
+  "createPendingWithDebit",
+  "complete",
+  "failAndRefund",
+]);
+
+function isTreeStoreMethod(value: unknown): value is InMemoryTreeStoreMethod {
+  return typeof value === "string" && TREE_STORE_METHODS.has(value);
+}
+
+export function createInMemoryTreeRecommendationStore(
+  options: Readonly<{ timeline?: string[] }> = {},
+): InMemoryTreeRecommendationStore {
+  const timeline = options.timeline;
+  const balances = new Map<string, number>();
+  const rows = new Map<string, InMemoryTreeRecommendationRow>();
+  const failuresByMethod = new Map<InMemoryTreeStoreMethod, unknown[]>();
+  const anyFailures: unknown[] = [];
+  let rowSequence = 0;
+
+  function pushFailure(method: InMemoryTreeStoreMethod, error: unknown) {
+    const queue = failuresByMethod.get(method) ?? [];
+    queue.push(error ?? new Error(`Tree recommendation store ${method} failed`));
+    failuresByMethod.set(method, queue);
+  }
+
+  function maybeThrow(method: InMemoryTreeStoreMethod): void {
+    const queue = failuresByMethod.get(method);
+    if (queue && queue.length > 0) {
+      throw queue.shift();
+    }
+    if (anyFailures.length > 0) {
+      throw anyFailures.shift();
+    }
+  }
+
+  function nextRowId(requestId: string): string {
+    rowSequence += 1;
+    return `tree-recommendation-${rowSequence}-${requestId}`;
+  }
+
+  const failNext: FailNextFn = ((
+    methodOrError?: unknown,
+    maybeError?: unknown,
+  ) => {
+    if (isTreeStoreMethod(methodOrError)) {
+      pushFailure(methodOrError, maybeError);
+      return;
+    }
+    anyFailures.push(
+      methodOrError ?? maybeError ?? new Error("Tree recommendation store failed"),
+    );
+  }) as FailNextFn;
+
+  const store: InMemoryTreeRecommendationStore = {
+    balances,
+    rows,
+    debitCount: 0,
+    insufficientDebitCount: 0,
+    completeCount: 0,
+    failRefundCount: 0,
+    refundedTotal: 0,
+    failNext,
+    setBalance(userId, points) {
+      balances.set(userId, points);
+    },
+    getBalance(userId) {
+      return balances.get(userId) ?? 0;
+    },
+    seedRow(input) {
+      const row: InMemoryTreeRecommendationRow = {
+        id: input.id ?? nextRowId(input.requestId),
+        requestId: input.requestId,
+        userId: input.userId ?? "user-1",
+        status: input.status,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        error: input.error ?? null,
+        fields: input.fields ?? null,
+        imageUrl: input.imageUrl ?? null,
+      };
+      rows.set(input.requestId, row);
+      return row;
+    },
+    seedPending(input) {
+      return store.seedRow({
+        requestId: input.requestId,
+        userId: input.userId,
+        status: "PENDING",
+        latitude: input.latitude,
+        longitude: input.longitude,
+      });
+    },
+    async getByRequestId(requestId) {
+      timeline?.push("store:getByRequestId");
+      maybeThrow("getByRequestId");
+      const row = rows.get(requestId);
+      if (!row) return null;
+      const snapshot: TreeRecommendationRow = {
+        requestId: row.requestId,
+        status: row.status,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        error: row.error,
+      };
+      return snapshot;
+    },
+    async createPendingWithDebit(input) {
+      timeline?.push("store:createPendingWithDebit");
+      maybeThrow("createPendingWithDebit");
+      const balance = balances.get(input.userId) ?? 0;
+      if (balance < input.cost) {
+        store.insufficientDebitCount += 1;
+        return { outcome: "insufficient_points" };
+      }
+      balances.set(input.userId, balance - input.cost);
+      store.debitCount += 1;
+      rows.set(input.requestId, {
+        id: nextRowId(input.requestId),
+        requestId: input.requestId,
+        userId: input.userId,
+        status: "PENDING",
+        latitude: input.latitude,
+        longitude: input.longitude,
+        error: null,
+        fields: null,
+        imageUrl: null,
+      });
+      return { outcome: "created", requestId: input.requestId };
+    },
+    async complete(input) {
+      timeline?.push("store:complete");
+      maybeThrow("complete");
+      const row = rows.get(input.requestId);
+      if (!row || row.status !== "PENDING") {
+        return { outcome: "not_pending" };
+      }
+      row.status = "COMPLETED";
+      row.fields = input.fields;
+      row.imageUrl = input.imageUrl;
+      store.completeCount += 1;
+      return { outcome: "completed", id: row.id };
+    },
+    async failAndRefund(input) {
+      timeline?.push("store:failAndRefund");
+      maybeThrow("failAndRefund");
+      const row = rows.get(input.requestId);
+      if (!row || row.status !== "PENDING") {
+        return { outcome: "not_pending" };
+      }
+      row.status = "FAILED";
+      row.error = input.error;
+      balances.set(row.userId, (balances.get(row.userId) ?? 0) + input.refund);
+      store.failRefundCount += 1;
+      store.refundedTotal += input.refund;
+      return { outcome: "failed", refunded: input.refund };
+    },
+  };
+
+  return store;
+}

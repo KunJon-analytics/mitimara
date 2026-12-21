@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildChunkId,
+  buildRecommendationPrompt,
+  buildTreeRecommendationEventId,
+  chunkText,
+  climateZoneFallback,
+  httpsUrlOrNull,
+  parseSitemapUrls,
+  recommendationSchema,
+  stripHtmlToText,
+  DEFAULT_REINDEX_CHUNK_OVERLAP,
+  DEFAULT_REINDEX_CHUNK_SIZE,
+} from "@/lib/ai/rules";
+import type { TreeRecommendationFields } from "@/lib/ai/types";
+
+const validRecommendation: TreeRecommendationFields = {
+  commonName: "Mango",
+  scientificName: "Mangifera indica",
+  description: "A tropical fruit tree.",
+  plantingSeason: "Rainy season",
+  plantingDepth: "50 cm",
+  spacing: "8 meters",
+  wateringNeeds: "Regular watering while young",
+  sunlightNeeds: "Full sun",
+  soilRequirements: "Well-drained loam",
+  growthRate: "Fast",
+  matureHeight: "20 meters",
+  matureWidth: "15 meters",
+  recommendedClimate: "Tropical",
+  nativeToRegion: true,
+  indigenousUses: "Fruit and shade",
+  carbonSequestration: "High",
+  wildlifeValue: "Birds and insects",
+  otherBenefits: "Food security",
+  recommendationReason: "Thrives in the local climate.",
+};
+
+describe("recommendation rules", () => {
+  it("validates all 19 fields with recommendationSchema", () => {
+    const shape = (
+      recommendationSchema as unknown as {
+        shape: Record<string, unknown>;
+      }
+    ).shape;
+    expect(Object.keys(shape)).toHaveLength(19);
+    expect(Object.keys(shape).sort()).toEqual(
+      Object.keys(validRecommendation).sort(),
+    );
+
+    const parsed = recommendationSchema.safeParse(validRecommendation);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toEqual(validRecommendation);
+    }
+
+    expect(
+      recommendationSchema.safeParse({
+        ...validRecommendation,
+        nativeToRegion: "yes",
+      }).success,
+    ).toBe(false);
+    const missing = { ...validRecommendation } as Record<string, unknown>;
+    delete missing.commonName;
+    expect(recommendationSchema.safeParse(missing).success).toBe(false);
+  });
+
+  it("builds a recommendation prompt containing only location and climate values", () => {
+    const prompt = buildRecommendationPrompt({
+      latitude: 12.34,
+      longitude: -56.78,
+      climateZone: "Tropical",
+    });
+    expect(prompt).toContain("12.34");
+    expect(prompt).toContain("-56.78");
+    expect(prompt).toContain("Tropical");
+    expect(prompt).not.toMatch(/soil/i);
+    expect(prompt).not.toContain("undefined");
+  });
+
+  it("covers every latitude band in climateZoneFallback", () => {
+    expect(climateZoneFallback(66.6)).toBe("Arctic");
+    expect(climateZoneFallback(66.5)).toBe("Boreal");
+    expect(climateZoneFallback(50.1)).toBe("Boreal");
+    expect(climateZoneFallback(50)).toBe("Temperate");
+    expect(climateZoneFallback(40.1)).toBe("Temperate");
+    expect(climateZoneFallback(40)).toBe("Subtropical");
+    expect(climateZoneFallback(23.6)).toBe("Subtropical");
+    expect(climateZoneFallback(23.5)).toBe("Tropical");
+    expect(climateZoneFallback(0)).toBe("Tropical");
+    expect(climateZoneFallback(-23.5)).toBe("Subtropical");
+    expect(climateZoneFallback(-39.9)).toBe("Subtropical");
+    expect(climateZoneFallback(-40)).toBe("Temperate");
+    expect(climateZoneFallback(-49.9)).toBe("Temperate");
+    expect(climateZoneFallback(-50)).toBe("Subpolar");
+    expect(climateZoneFallback(-80)).toBe("Subpolar");
+  });
+});
+
+describe("httpsUrlOrNull", () => {
+  it("accepts https image URLs and rejects insecure, credentialed, malformed, and blank values", () => {
+    expect(
+      httpsUrlOrNull("https://images.unsplash.com/photo-123?ixid=abc&w=800"),
+    ).toBe("https://images.unsplash.com/photo-123?ixid=abc&w=800");
+    expect(httpsUrlOrNull("http://images.unsplash.com/photo-123")).toBeNull();
+    expect(httpsUrlOrNull("javascript:alert(1)")).toBeNull();
+    expect(
+      httpsUrlOrNull("https://user:pass@images.unsplash.com/photo-123"),
+    ).toBeNull();
+    expect(
+      httpsUrlOrNull("https://user@images.unsplash.com/photo-123"),
+    ).toBeNull();
+    expect(httpsUrlOrNull("not a url")).toBeNull();
+    expect(httpsUrlOrNull("https://")).toBeNull();
+    expect(httpsUrlOrNull("")).toBeNull();
+    expect(httpsUrlOrNull("   ")).toBeNull();
+  });
+});
+
+describe("event IDs", () => {
+  it("builds the deterministic tree recommendation event ID", () => {
+    expect(buildTreeRecommendationEventId("req-1")).toBe(
+      "ai:tree-recommendation:req-1",
+    );
+  });
+});
+
+describe("parseSitemapUrls", () => {
+  it("extracts and deduplicates same-origin URLs while dropping cross-origin and non-http(s) entries", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+        <url><loc>https://example.com/a</loc></url>
+        <url><loc><![CDATA[https://example.com/b]]></loc></url>
+        <url><loc>https://example.com/a</loc></url>
+        <url><loc>https://other.example.com/x</loc></url>
+        <url><loc>http://example.com/old</loc></url>
+        <url><loc>ftp://example.com/file</loc></url>
+        <url><loc>javascript:alert(1)</loc></url>
+      </urlset>`;
+
+    expect(parseSitemapUrls(xml, "https://example.com/sitemap.xml")).toEqual([
+      "https://example.com/a",
+      "https://example.com/b",
+    ]);
+  });
+});
+
+describe("stripHtmlToText", () => {
+  it("removes script/style/noscript and tags, decodes entities, and normalizes whitespace", () => {
+    const html = `<!DOCTYPE html>
+      <html>
+        <head>
+          <style>.hidden { color: red; }</style>
+          <script>alert("danger")</script>
+          <noscript>Enable JavaScript</noscript>
+        </head>
+        <body>
+          <h1>Hello&nbsp;&amp; Welcome</h1>
+          <p>Line &lt;one&gt; &quot;quoted&quot; &#39;single&#39;</p>
+        </body>
+      </html>`;
+
+    const text = stripHtmlToText(html);
+    expect(text).toBe(
+      `Hello & Welcome Line <one> "quoted" 'single'`,
+    );
+    expect(text).not.toContain("alert");
+    expect(text).not.toContain(".hidden");
+    expect(text).not.toContain("Enable JavaScript");
+  });
+});
+
+describe("chunkText", () => {
+  it("returns no chunks for blank text and rejects invalid overlap", () => {
+    expect(chunkText("")).toEqual([]);
+    expect(chunkText("   \n\t ")).toEqual([]);
+    expect(() => chunkText("abcdef", 10, 10)).toThrow();
+    expect(() => chunkText("abcdef", 10, 12)).toThrow();
+    expect(() => chunkText("abcdef", 0, 0)).toThrow();
+  });
+
+  it("produces 600/20 overlapping chunks advancing by 580", () => {
+    const text = "abcdefghij".repeat(130);
+    const chunks = chunkText(text);
+    expect(chunks).toHaveLength(3);
+    expect(chunks[0]).toBe(text.slice(0, 600));
+    expect(chunks[1]).toBe(text.slice(580, 1_180));
+    expect(chunks[2]).toBe(text.slice(1_160));
+    expect(chunks[0]?.slice(-20)).toBe(chunks[1]?.slice(0, 20));
+    expect(chunks).toHaveLength(
+      chunkText(text, DEFAULT_REINDEX_CHUNK_SIZE, DEFAULT_REINDEX_CHUNK_OVERLAP)
+        .length,
+    );
+    expect(chunkText("short text")).toEqual(["short text"]);
+  });
+});
+
+describe("buildChunkId", () => {
+  it("returns a deterministic SHA-256-based ID for identical source, index, and text", () => {
+    const id = buildChunkId("https://example.com/a", 0, "some chunk text");
+    expect(id).toMatch(/^[0-9a-f]{64}$/);
+    expect(buildChunkId("https://example.com/a", 0, "some chunk text")).toBe(
+      id,
+    );
+    expect(buildChunkId("https://example.com/b", 0, "some chunk text")).not.toBe(
+      id,
+    );
+    expect(buildChunkId("https://example.com/a", 1, "some chunk text")).not.toBe(
+      id,
+    );
+    expect(buildChunkId("https://example.com/a", 0, "other text")).not.toBe(id);
+  });
+});

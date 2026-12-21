@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -51,16 +51,46 @@ function collectRuntimeImports(source: string): string[] {
   return imports;
 }
 
-const ZERO_ENV_AI_FILES = [
-  "lib/ai/types.ts",
-  "lib/ai/rules.ts",
-  "lib/ai/mara.ts",
-  "lib/ai/recommender.ts",
-  "lib/ai/workers.ts",
-  "lib/ai/reindex.ts",
-  "lib/ai/adapters.ts",
-  "lib/ai/testing.ts",
-] as const;
+function listAiSeamFiles(relativeDir = "lib/ai"): string[] {
+  const entries = readdirSync(join(projectRoot, relativeDir), {
+    withFileTypes: true,
+  });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const relativePath = `${relativeDir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (relativePath === "lib/ai/__tests__") continue;
+      files.push(...listAiSeamFiles(relativePath));
+    } else if (
+      entry.isFile() &&
+      entry.name.endsWith(".ts") &&
+      relativePath !== "lib/ai/index.ts"
+    ) {
+      files.push(relativePath);
+    }
+  }
+  return files.sort();
+}
+
+function aiSeamModuleName(file: string): string {
+  const relativePath = file.slice("lib/ai/".length);
+  const firstSegment = relativePath.split("/")[0] ?? relativePath;
+  return firstSegment.endsWith(".ts")
+    ? firstSegment.slice(0, -3)
+    : firstSegment;
+}
+
+const ZERO_ENV_AI_FILES = listAiSeamFiles();
+const ZERO_ENV_AI_MODULES = [
+  ...new Set(ZERO_ENV_AI_FILES.map(aiSeamModuleName)),
+].sort();
+const ZERO_ENV_AI_TEST_CASES = ZERO_ENV_AI_MODULES.map(
+  (moduleName) =>
+    [
+      `lib/ai/${moduleName}.ts`,
+      ZERO_ENV_AI_FILES.filter((file) => aiSeamModuleName(file) === moduleName),
+    ] as const,
+);
 
 const FORBIDDEN_AI_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^@\/env\.mjs$/,
@@ -237,21 +267,26 @@ describe("tree recommendation Inngest wiring", () => {
 
 describe("lib/ai zero-env seam source guard", () => {
   it("lists all eight non-index lib/ai modules", () => {
-    expect(ZERO_ENV_AI_FILES).toHaveLength(8);
+    expect(ZERO_ENV_AI_MODULES).toHaveLength(8);
+    expect(ZERO_ENV_AI_FILES).toContain("lib/ai/adapters/index.ts");
+    expect(ZERO_ENV_AI_FILES).toContain("lib/ai/testing/index.ts");
+    expect(ZERO_ENV_AI_FILES).not.toContain("lib/ai/index.ts");
   });
 
-  it.each(ZERO_ENV_AI_FILES)(
+  it.each(ZERO_ENV_AI_TEST_CASES)(
     "%s has zero forbidden runtime imports",
-    (file) => {
-      const source = readSource(file);
-      const imports = collectRuntimeImports(source);
-      const forbidden = imports.filter((moduleSource) =>
-        FORBIDDEN_AI_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
-          pattern.test(moduleSource),
-        ),
-      );
+    (_label, files) => {
+      for (const file of files) {
+        const source = readSource(file);
+        const imports = collectRuntimeImports(source);
+        const forbidden = imports.filter((moduleSource) =>
+          FORBIDDEN_AI_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
+            pattern.test(moduleSource),
+          ),
+        );
 
-      expect(forbidden).toEqual([]);
+        expect(forbidden, file).toEqual([]);
+      }
     },
   );
 });

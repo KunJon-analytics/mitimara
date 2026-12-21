@@ -136,7 +136,9 @@ describe("caller-auth action and API regression", () => {
   });
 
   it("guards transactional point debits in lib/ai/adapters.ts with a conditional tx.user.update where clause", () => {
-    const source = readSource(join(projectRoot, "lib", "ai", "adapters.ts"));
+    const source = readSource(
+      join(projectRoot, "lib", "ai", "adapters", "persistence.ts"),
+    );
     const atomicDebitUpdate =
       /tx\.user\.update\(\{\s*where:\s*\{(?=[^}]*\bid:\s*input\.userId)(?=[^}]*\bpoints:\s*\{\s*gte:)[^}]*\}/;
 
