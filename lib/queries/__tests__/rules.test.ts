@@ -2,6 +2,7 @@ import { addDays } from "date-fns";
 import { describe, expect, it } from "vitest";
 
 import { REWARD_COOLDOWN_DAYS } from "@/config/rules";
+import { calculateDistance } from "@/lib/utils";
 import {
   DEFAULT_TREES_RADIUS_KM,
   buildGeoWhereFilter,
@@ -10,7 +11,7 @@ import {
   filterAndSortTreesByDistance,
   formatPiExplorerTxLink,
   isValidCoordinate,
-  pickNearestTreeWithinDistance,
+  pickFirstTreeWithinDistance,
   summarizeUserRewards,
 } from "@/lib/queries/rules";
 import type { UserExchangeHistoryItem } from "@/lib/queries/types";
@@ -59,6 +60,34 @@ describe("computeGeoBoundingBox and buildGeoWhereFilter", () => {
     expect(buildGeoWhereFilter(box)).toEqual({
       latitude: { gte: box!.minLat, lte: box!.maxLat },
     });
+  });
+
+  it("uses the poleward latitude bound in the Southern Hemisphere", () => {
+    const capeTown = computeGeoBoundingBox(-33.9, 18.4, 6000);
+    expect(capeTown).toEqual({
+      minLat: expect.any(Number),
+      maxLat: expect.any(Number),
+      minLng: null,
+      maxLng: null,
+    });
+
+    const highSouth = computeGeoBoundingBox(-85, 0, 500);
+    expect(highSouth).toEqual({
+      minLat: expect.any(Number),
+      maxLat: expect.any(Number),
+      minLng: null,
+      maxLng: null,
+    });
+
+    const midSouth = computeGeoBoundingBox(-60, 0, 500);
+    expect(midSouth).not.toBeNull();
+    expect(midSouth!.minLng).not.toBeNull();
+    expect(midSouth!.maxLng).not.toBeNull();
+    expect(calculateDistance(-60, 0, -63, 6)).toBeLessThanOrEqual(500);
+    expect(-63).toBeGreaterThanOrEqual(midSouth!.minLat);
+    expect(-63).toBeLessThanOrEqual(midSouth!.maxLat);
+    expect(6).toBeGreaterThanOrEqual(midSouth!.minLng!);
+    expect(6).toBeLessThanOrEqual(midSouth!.maxLng!);
   });
 
   it("omits longitude bounds when crossing the antimeridian", () => {
@@ -146,7 +175,7 @@ describe("filterAndSortTreesByDistance", () => {
   });
 });
 
-describe("pickNearestTreeWithinDistance", () => {
+describe("pickFirstTreeWithinDistance", () => {
   const trees = [
     { id: "first-far", latitude: 0.5, longitude: 0 },
     { id: "second-near", latitude: 0.001, longitude: 0 },
@@ -154,13 +183,13 @@ describe("pickNearestTreeWithinDistance", () => {
   ];
 
   it("preserves input FIFO order and returns the first within distance", () => {
-    expect(pickNearestTreeWithinDistance(trees, 0, 0, 2)?.id).toBe(
+    expect(pickFirstTreeWithinDistance(trees, 0, 0, 2)?.id).toBe(
       "second-near",
     );
   });
 
   it("returns null when none are within distance", () => {
-    expect(pickNearestTreeWithinDistance(trees, 0, 0, 0.01)).toBeNull();
+    expect(pickFirstTreeWithinDistance(trees, 0, 0, 0.01)).toBeNull();
   });
 });
 

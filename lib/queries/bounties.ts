@@ -103,6 +103,7 @@ export async function queryOpenBountyContests(
       paymentId: { not: null },
       endDate: { gte: now },
     },
+    orderBy: { endDate: "asc" },
     select: BOUNTY_CARD_SELECT,
   })) as BountyCardItem[];
 }
@@ -113,6 +114,7 @@ export async function queryBountiesByCreator(
 ): Promise<BountyCardItem[]> {
   return (await db.localBounty.findMany({
     where: { creatorId },
+    orderBy: { createdAt: "desc" },
     select: BOUNTY_CARD_SELECT,
   })) as BountyCardItem[];
 }

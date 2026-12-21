@@ -52,7 +52,8 @@ export function computeGeoBoundingBox(
   const minLat = Math.max(-90, rawMinLat);
   const maxLat = Math.min(90, rawMaxLat);
 
-  const cosMaxLat = Math.cos((maxLat * Math.PI) / 180);
+  const maxAbsLat = Math.max(Math.abs(minLat), Math.abs(maxLat));
+  const cosMaxLat = Math.cos((maxAbsLat * Math.PI) / 180);
   const lngDeltaDeg = Math.max(latDeltaDeg / cosMaxLat, BOX_DEG_EPSILON);
 
   if (
@@ -134,7 +135,8 @@ export function filterAndSortTreesByDistance<
   return filtered;
 }
 
-export function pickNearestTreeWithinDistance<
+// Preserves caller-supplied FIFO order (e.g., createdAt: "asc").
+export function pickFirstTreeWithinDistance<
   T extends { latitude: number; longitude: number },
 >(
   trees: readonly T[],

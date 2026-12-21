@@ -54,7 +54,18 @@ export async function queryExchangeDetails(
   explorerBaseUrl: string,
 ): Promise<ExchangeDetails | null> {
   const [exchange, payment] = await Promise.all([
-    db.pointsForPiExchange.findUnique({ where: { id } }),
+    db.pointsForPiExchange.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        amount: true,
+        pointsTraded: true,
+        status: true,
+        type: true,
+        lastExchange: true,
+        createdAt: true,
+      },
+    }),
     db.payment.findFirst({
       where: {
         purposeId: id,
@@ -62,6 +73,7 @@ export async function queryExchangeDetails(
         txId: { not: null },
       },
       orderBy: { createdAt: "desc" },
+      select: { txId: true },
     }),
   ]);
 

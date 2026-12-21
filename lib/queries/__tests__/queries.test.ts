@@ -134,6 +134,18 @@ describe("queryTrees", () => {
     expect(result.map((tree) => tree.id)).toEqual(["near"]);
     expect(result[0].distance).toEqual(expect.any(Number));
   });
+
+  it("returns [] without querying when valid coordinates have negative or NaN radius", async () => {
+    const db = createFakeDb();
+
+    await expect(
+      queryTrees(db, { latitude: 0, longitude: 0, radius: -1 }),
+    ).resolves.toEqual([]);
+    await expect(
+      queryTrees(db, { latitude: 0, longitude: 0, radius: NaN }),
+    ).resolves.toEqual([]);
+    expect(db.tree.findMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("queryNearbyTree", () => {
@@ -285,11 +297,13 @@ describe("bounty queries", () => {
       paymentId: { not: null },
       endDate: { gte: now },
     });
+    expect(args.orderBy).toEqual({ endDate: "asc" });
     expect(args.select).toEqual(BOUNTY_CARD_SELECT);
 
     await queryBountiesByCreator(db, "c1");
     args = lastArgs(db.localBounty.findMany);
     expect(args.where).toEqual({ creatorId: "c1" });
+    expect(args.orderBy).toEqual({ createdAt: "desc" });
     expect(args.select).toEqual(BOUNTY_CARD_SELECT);
   });
 
@@ -454,6 +468,18 @@ describe("rewards queries", () => {
       "https://explorer.example/",
     );
 
+    expect(lastArgs(db.pointsForPiExchange.findUnique)).toEqual({
+      where: { id: "ex1" },
+      select: {
+        id: true,
+        amount: true,
+        pointsTraded: true,
+        status: true,
+        type: true,
+        lastExchange: true,
+        createdAt: true,
+      },
+    });
     expect(lastArgs(db.payment.findFirst)).toEqual({
       where: {
         purposeId: "ex1",
@@ -461,6 +487,7 @@ describe("rewards queries", () => {
         txId: { not: null },
       },
       orderBy: { createdAt: "desc" },
+      select: { txId: true },
     });
     expect(result?.piTransactionLink).toBe("https://explorer.example/tx/tx-1");
   });

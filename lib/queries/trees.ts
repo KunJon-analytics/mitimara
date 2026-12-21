@@ -6,7 +6,7 @@ import {
   computeGeoBoundingBox,
   filterAndSortTreesByDistance,
   isValidCoordinate,
-  pickNearestTreeWithinDistance,
+  pickFirstTreeWithinDistance,
 } from "./rules";
 import type {
   NearbyTree,
@@ -61,6 +61,10 @@ export async function queryTrees(
   }
 
   if (isValidCoordinate(latitude, longitude)) {
+    if (!Number.isFinite(radius) || radius < 0) {
+      return [];
+    }
+
     const box = computeGeoBoundingBox(
       latitude as number,
       longitude as number,
@@ -139,7 +143,7 @@ export async function queryNearbyTree(
       orderBy: { createdAt: "asc" },
     })) as NearbyTree[];
 
-    return pickNearestTreeWithinDistance(
+    return pickFirstTreeWithinDistance(
       trees,
       latitude,
       longitude,

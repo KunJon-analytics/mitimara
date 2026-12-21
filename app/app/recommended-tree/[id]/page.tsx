@@ -183,7 +183,8 @@ export default async function RecommendedTreePage({
             </CardContent>
           </Card>
 
-          {tree.localNurseries ? (
+          {Array.isArray(tree.localNurseries) &&
+          tree.localNurseries.length > 0 ? (
             <Card>
               <CardHeader>
                 <CardTitle>Where to Find This Tree</CardTitle>
