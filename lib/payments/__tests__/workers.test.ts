@@ -531,6 +531,74 @@ describe("PaymentWorkers.payout", () => {
   });
 
   describe("submit-failure cancel safety", () => {
+    /** Records what each `run` step actually resolved to. */
+    function recordingStepPort(inner: SimulatedStepPort) {
+      const resolved: Record<string, unknown> = {};
+      const steps: StepPort & { resolved: Record<string, unknown> } = {
+        resolved,
+        async run(id, fn) {
+          const result = await inner.run(id, fn);
+          resolved[id] = result;
+          return result;
+        },
+        emit: (id, event) => inner.emit(id, event),
+      };
+      return { steps, inner };
+    }
+
+    it("a piPayouts.submitPayment failure resolves INSIDE the step as { ok: false, error }", async () => {
+      const { harness } = setup({ paymentIds: ["payout-new"] });
+      const workers = createPaymentWorkers(harness.deps);
+      const { steps, inner } = recordingStepPort(
+        createSimulatedStepPort({ events: harness.events }),
+      );
+      harness.piPayouts.failNext("submitPayment", new Error("Pi submit exploded"));
+
+      await expect(workers.payout(CLAIM_REQUEST, steps)).rejects.toThrow(/Pi submit exploded/);
+
+      const submitId = paymentStepId.payout.submit("payout-new");
+      const cancelId = paymentStepId.payout.cancel("payout-new");
+      expect(steps.resolved[submitId]).toEqual({ ok: false, error: "Pi submit exploded" });
+      expect(inner.runCounts[submitId]).toBe(1);
+      expect(inner.runCounts[cancelId]).toBe(1);
+      expect(payoutCalls(harness, "cancelPayment")).toEqual([
+        { method: "cancelPayment", paymentId: "payout-new" },
+      ]);
+      expect(harness.stores.payments.get("payout-new")).toMatchObject({ status: "CANCELLED" });
+
+      // Replay: the failed submit and the cancel are both memoized, so Pi is
+      // neither re-submitted nor re-cancelled, and the run still fails cleanly.
+      await expect(workers.payout(CLAIM_REQUEST, steps)).rejects.toThrow(/Pi submit exploded/);
+      expect(payoutCalls(harness, "submitPayment")).toHaveLength(1);
+      expect(payoutCalls(harness, "cancelPayment")).toHaveLength(1);
+      expect(inner.runCounts[submitId]).toBe(1);
+      expect(inner.runCounts[cancelId]).toBe(1);
+    });
+
+    it("drain loop: a piPayouts.submitPayment failure resolves inside the step and is not re-called on replay", async () => {
+      const { harness } = setup({
+        incomplete: [makePayoutPayment({ paymentId: "payout-1", purposeId: "reward-x" })],
+        paymentIds: ["payout-new"],
+      });
+      const workers = createPaymentWorkers(harness.deps);
+      harness.piPayouts.failNext("submitPayment", new Error("Pi submit exploded"));
+
+      await expect(workers.payout(CLAIM_REQUEST, createSimulatedStepPort({ events: harness.events }))).resolves.toMatchObject({
+        outcome: "paid",
+        paymentId: "payout-new",
+      });
+      await workers.payout(
+        CLAIM_REQUEST,
+        createSimulatedStepPort({ events: harness.events }),
+      );
+
+      expect(payoutCalls(harness, "submitPayment")).toHaveLength(2);
+      expect(payoutCalls(harness, "submitPayment").map((call) => (call as { paymentId: string }).paymentId)).toEqual([
+        "payout-1",
+        "payout-new",
+      ]);
+      expect(payoutCalls(harness, "cancelPayment")).toHaveLength(1);
+    });
     it("drain loop: returns failure as data, cancels in a top-level step, syncs CANCELLED, and continues", async () => {
       const { harness, workers } = setup({
         incomplete: [makePayoutPayment({ paymentId: "payout-1", purposeId: "reward-x" })],
@@ -750,62 +818,22 @@ describe("PaymentWorkers.payout", () => {
       }
     }
 
-    /**
-     * `failAt` throws the simulated crash out of `steps.run` *after* memoizing
-     * the result. That is indistinguishable from the step function itself
-     * failing — which the submit step must treat as a submit failure. A real
-     * crash *after* a step means the process died before the next step began,
-     * so this wrapper kills the next step call instead.
-     */
-    function crashAfterStep(
-      inner: SimulatedStepPort,
-      stepId: string,
-    ): StepPort {
-      let armed = false;
-      let fired = false;
-      const guard = () => {
-        if (armed && !fired) {
-          fired = true;
-          throw new SimulatedStepCrash(stepId, "run");
-        }
-      };
-      return {
-        async run(id, fn) {
-          if (id === stepId) {
-            const result = await inner.run(id, fn);
-            armed = true;
-            return result;
-          }
-          guard();
-          return inner.run(id, fn);
-        },
-        async emit(id, event) {
-          guard();
-          await inner.emit(id, event);
-        },
-      };
-    }
-
     function crashingPort(point: (typeof CRASH_POINTS)[number], events: PaymentEventPort) {
-      const inner = createSimulatedStepPort({ events });
-      const stepId = crashStepId(point);
-      const port: StepPort =
-        point === "payout.submit"
-          ? crashAfterStep(inner, stepId)
-          : (inner.setFailAt(stepId), inner);
-      return { inner, port };
+      const steps = createSimulatedStepPort({ events });
+      steps.setFailAt(crashStepId(point));
+      return steps;
     }
 
     it.each(CRASH_POINTS)("resumes cleanly after a crash at %s", async (point) => {
       const { harness, workers } = crashSetup();
-      const { inner: steps, port } = crashingPort(point, harness.events);
+      const steps = crashingPort(point, harness.events);
 
-      await expect(workers.payout(CLAIM_REQUEST, port)).rejects.toBeInstanceOf(
+      await expect(workers.payout(CLAIM_REQUEST, steps)).rejects.toBeInstanceOf(
         SimulatedStepCrash,
       );
       steps.resetFailures();
 
-      await expect(workers.payout(CLAIM_REQUEST, port)).resolves.toEqual({
+      await expect(workers.payout(CLAIM_REQUEST, steps)).resolves.toEqual({
         outcome: "paid",
         paymentId: "payout-new",
         txid: "9".repeat(64),
@@ -827,29 +855,41 @@ describe("PaymentWorkers.payout", () => {
 
     it("crash after submit: the persisted txid is reused and submit is never retried", async () => {
       const { harness, workers } = crashSetup();
-      const { inner: steps, port } = crashingPort("payout.submit", harness.events);
+      const steps = createSimulatedStepPort({
+        failAt: paymentStepId.payout.submit("payout-new"),
+        events: harness.events,
+      });
 
-      await expect(workers.payout(CLAIM_REQUEST, port)).rejects.toBeInstanceOf(SimulatedStepCrash);
+      await expect(workers.payout(CLAIM_REQUEST, steps)).rejects.toBeInstanceOf(SimulatedStepCrash);
       expect(payoutCalls(harness, "submitPayment")).toHaveLength(1);
+      // A StepPort crash right after the submit step memoized must not be
+      // mistaken for a submit failure: nothing is cancelled.
+      expect(payoutCalls(harness, "cancelPayment")).toEqual([]);
+      expect(harness.stores.payments.get("payout-new")).toMatchObject({ status: "INITIALIZED" });
       steps.resetFailures();
 
-      await workers.payout(CLAIM_REQUEST, port);
+      await workers.payout(CLAIM_REQUEST, steps);
 
       expect(payoutCalls(harness, "submitPayment")).toHaveLength(1);
+      expect(payoutCalls(harness, "cancelPayment")).toEqual([]);
       expect(steps.runCounts[paymentStepId.payout.persistSubmitted("payout-new")]).toBe(1);
       expect(steps.runCounts[paymentStepId.payout.complete("payout-new")]).toBe(1);
+      expect(harness.stores.payments.get("payout-new")).toMatchObject({
+        status: "COMPLETED",
+        txId: "9".repeat(64),
+      });
     });
 
     it("crash after complete: replay marks COMPLETED and emits the notice once", async () => {
       const { harness, workers } = crashSetup();
-      const { inner: steps, port } = crashingPort("payout.complete", harness.events);
+      const steps = crashingPort("payout.complete", harness.events);
 
-      await expect(workers.payout(CLAIM_REQUEST, port)).rejects.toBeInstanceOf(SimulatedStepCrash);
+      await expect(workers.payout(CLAIM_REQUEST, steps)).rejects.toBeInstanceOf(SimulatedStepCrash);
       expect(harness.stores.payments.get("payout-new")).toMatchObject({ status: "INITIALIZED" });
       steps.resetFailures();
 
-      await workers.payout(CLAIM_REQUEST, port);
-      await workers.payout(CLAIM_REQUEST, port);
+      await workers.payout(CLAIM_REQUEST, steps);
+      await workers.payout(CLAIM_REQUEST, steps);
 
       expect(harness.stores.payments.get("payout-new")).toMatchObject({
         status: "COMPLETED",

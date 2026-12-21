@@ -139,23 +139,24 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
   }
 
   /**
-   * Submits an incomplete Pi payment. Failure is returned as data (never
-   * thrown from the step) so the caller can run the cancel step as its own
-   * top-level awaited `steps.run` — a `step.run` inside a `.catch` is not
-   * awaited by Inngest and may never execute.
+   * Submits a Pi payment. Pi submit failures are caught *inside* the step so
+   * the memoized step itself resolves to `{ ok: false, error }` — a replay
+   * reads that result instead of calling Pi again — while failures of the
+   * step machinery itself (`steps.run` / Inngest) still propagate. The caller
+   * then runs the cancel step as its own top-level awaited `steps.run`; a
+   * `step.run` inside a `.catch` is not awaited by Inngest and may never run.
    */
   async function submitPayment(
     paymentId: string,
     steps: StepPort,
   ): Promise<SubmitResult> {
-    try {
-      const txid = await steps.run(paymentStepId.payout.submit(paymentId), () =>
-        piPayouts.submitPayment(paymentId),
-      );
-      return { ok: true, txid };
-    } catch (error) {
-      return { ok: false, error: errorMessage(error) };
-    }
+    return steps.run<SubmitResult>(paymentStepId.payout.submit(paymentId), async () => {
+      try {
+        return { ok: true, txid: await piPayouts.submitPayment(paymentId) };
+      } catch (error) {
+        return { ok: false, error: errorMessage(error) };
+      }
+    });
   }
 
   /** Cancels a payment on Pi and records `CANCELLED` in the store. */
@@ -456,7 +457,7 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
       },
     );
 
-    if (location) {
+    if (location !== null) {
       await steps.run(paymentStepId.finishDeposit.setLocation(localBountyId), () =>
         stores.bounties.setLocation(localBountyId, location),
       );
