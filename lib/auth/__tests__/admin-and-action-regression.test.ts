@@ -39,6 +39,17 @@ const apiRouteFiles = listFiles(join(projectRoot, "app", "api"), "route.ts");
 const actionAndApiFiles = [...actionFiles, ...apiRouteFiles];
 
 describe("caller-auth action and API regression", () => {
+  it("discovers action and API route files before asserting on them", () => {
+    const adminActionFiles = listFiles(
+      join(projectRoot, "actions", "admin"),
+      ".ts",
+    );
+
+    expect(actionFiles.length).toBeGreaterThan(0);
+    expect(adminActionFiles.length).toBeGreaterThan(0);
+    expect(apiRouteFiles.length).toBeGreaterThan(0);
+  });
+
   it("has no isValidAccessToken imports or calls under actions/ or app/api/", () => {
     const offenders = actionAndApiFiles.filter((filePath) =>
       /\bisValidAccessToken\b/.test(readSource(filePath)),
@@ -76,5 +87,39 @@ describe("caller-auth action and API regression", () => {
     );
 
     expect(offenders.map(toRelativePath)).toEqual([]);
+  });
+
+  it("wires both admin actions through requireCaller with requireAdmin true", () => {
+    const adminActionPaths = [
+      "actions/admin/resolve-report.ts",
+      "actions/admin/reward-user.ts",
+    ] as const;
+    const requireAdminCall =
+      /requireCaller\(\s*accessToken\s*,\s*\{\s*requireAdmin:\s*true\s*\}\s*\)/;
+    const offenders = adminActionPaths.filter((relativePath) => {
+      const source = readSource(join(projectRoot, relativePath));
+      return (
+        !requireAdminCall.test(source) ||
+        !source.includes('from "@/lib/auth"')
+      );
+    });
+
+    expect(offenders).toEqual([]);
+  });
+
+  it("guards point debits with an atomic conditional user.update where clause", () => {
+    const pointSpendingActionPaths = [
+      "actions/local-bounty/create-bounty.ts",
+      "actions/tree/create-tree.ts",
+      "actions/tree/recommend-tree.ts",
+    ] as const;
+    const atomicDebitUpdate =
+      /prisma\.user\.update\(\{\s*where:\s*\{(?=[^}]*\bid:\s*caller\.id)(?=[^}]*\bpoints:\s*\{\s*gte:)[^}]*\}/;
+    const offenders = pointSpendingActionPaths.filter(
+      (relativePath) =>
+        !atomicDebitUpdate.test(readSource(join(projectRoot, relativePath))),
+    );
+
+    expect(offenders).toEqual([]);
   });
 });
