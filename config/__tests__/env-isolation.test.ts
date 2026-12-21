@@ -4,26 +4,31 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 
-const PURE_SEAM_FILES = [
+const BASE_PURE_SEAM_FILES = [
   "config/rules.ts",
   "config/site.ts",
   "inngest/client.ts",
   "lib/local-bounty/utils.ts",
-  "lib/payments/types.ts",
-  "lib/payments/rules.ts",
-  "lib/trees/types.ts",
-  "lib/trees/rules.ts",
-  "lib/ai/types.ts",
-  "lib/ai/rules.ts",
-  "lib/queries/types.ts",
-  "lib/queries/rules.ts",
-  "lib/queries/trees.ts",
-  "lib/queries/bounties.ts",
-  "lib/queries/profile.ts",
-  "lib/queries/stats.ts",
-  "lib/queries/rewards.ts",
-  "lib/queries/reports.ts",
 ];
+
+const DOMAIN_LIB_DIRS = [
+  "shared",
+  "auth",
+  "payments",
+  "trees",
+  "media",
+  "ai",
+  "queries",
+] as const;
+
+const COMPOSITION_ROOTS = new Set([
+  "lib/auth/index.ts",
+  "lib/payments/index.ts",
+  "lib/trees/index.ts",
+  "lib/media/index.ts",
+  "lib/ai/index.ts",
+  "lib/queries/index.ts",
+]);
 
 const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^@\/env\.mjs$/,
@@ -31,8 +36,6 @@ const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^next(?:\/|$)/,
   /^@\/lib\/notifications\/telegram$/,
 ];
-
-const AI_PURE_SEAM_FILES = ["lib/ai/types.ts", "lib/ai/rules.ts"];
 
 const AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^@\/env\.mjs$/,
@@ -42,6 +45,17 @@ const AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^@pinecone-database\/pinecone(?:\/|$)/,
   /^@openrouter\/ai-sdk-provider(?:\/|$)/,
   /^next(?:\/|$)/,
+  /^\.\/index$/,
+];
+
+const MEDIA_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
+  /^cloudinary(?:\/|$)/,
+  /^uploadthing(?:\/|$)/,
+  /^@\/lib\/prisma$/,
+  /^@\/env\.mjs$/,
+  /^@\/inngest\/client$/,
+  /^next(?:\/|$)/,
+  /^\.\/index$/,
 ];
 
 const DOMAIN_RULE_SYMBOLS = new Set([
@@ -137,6 +151,41 @@ function walkFiles(dir: string): string[] {
   return results;
 }
 
+function walkTsFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "__tests__") continue;
+      results.push(...walkTsFiles(fullPath));
+    } else if (entry.isFile() && entry.name.endsWith(".ts")) {
+      results.push(fullPath);
+    }
+  }
+
+  return results;
+}
+
+function discoverDomainRuntimeFiles(): string[] {
+  return DOMAIN_LIB_DIRS.flatMap((dir) =>
+    walkTsFiles(resolve(ROOT, "lib", dir)),
+  )
+    .map((file) => relative(ROOT, file).replace(/\\/g, "/"))
+    .filter((file) => !COMPOSITION_ROOTS.has(file))
+    .sort();
+}
+
+const DOMAIN_RUNTIME_FILES = discoverDomainRuntimeFiles();
+const PURE_SEAM_FILES = [...BASE_PURE_SEAM_FILES, ...DOMAIN_RUNTIME_FILES];
+const AI_PURE_SEAM_FILES = DOMAIN_RUNTIME_FILES.filter((file) =>
+  file.startsWith("lib/ai/"),
+);
+const MEDIA_PURE_SEAM_FILES = DOMAIN_RUNTIME_FILES.filter((file) =>
+  file.startsWith("lib/media/"),
+);
+
 function findConfigSiteImportedNames(source: string): string[] {
   const names: string[] = [];
   const importRe =
@@ -167,6 +216,21 @@ function findConfigSiteImportedNames(source: string): string[] {
   return names;
 }
 
+describe("domain runtime file discovery", () => {
+  it("scans all non-test .ts files under lib domains except the six composition roots", () => {
+    expect(DOMAIN_RUNTIME_FILES.length).toBeGreaterThan(0);
+    expect(DOMAIN_RUNTIME_FILES).toContain("lib/shared/prisma-errors.ts");
+    expect(DOMAIN_RUNTIME_FILES).toContain("lib/shared/guards.ts");
+    expect(DOMAIN_RUNTIME_FILES).toContain("lib/auth/adapters.ts");
+    expect(
+      DOMAIN_RUNTIME_FILES.some((file) => file.includes("/__tests__/")),
+    ).toBe(false);
+    for (const root of COMPOSITION_ROOTS) {
+      expect(DOMAIN_RUNTIME_FILES).not.toContain(root);
+    }
+  });
+});
+
 describe("pure seam runtime import isolation", () => {
   it.each(PURE_SEAM_FILES)(
     "%s has zero runtime imports of env, prisma, next, or telegram",
@@ -192,6 +256,23 @@ describe("lib/ai zero-env seam isolation", () => {
       const runtimeImports = collectRuntimeImports(source);
       const forbidden = runtimeImports.filter((moduleSource) =>
         AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
+          pattern.test(moduleSource),
+        ),
+      );
+
+      expect(forbidden).toEqual([]);
+    },
+  );
+});
+
+describe("lib/media zero-env seam isolation", () => {
+  it.each(MEDIA_PURE_SEAM_FILES)(
+    "%s has zero runtime imports of cloudinary, uploadthing, env, prisma, inngest, or next",
+    (file) => {
+      const source = readFileSync(join(ROOT, file), "utf8");
+      const runtimeImports = collectRuntimeImports(source);
+      const forbidden = runtimeImports.filter((moduleSource) =>
+        MEDIA_FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
           pattern.test(moduleSource),
         ),
       );

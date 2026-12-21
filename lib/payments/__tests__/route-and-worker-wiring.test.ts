@@ -192,12 +192,9 @@ describe("payment route, action, and worker wiring", () => {
     expectSourceToMatch(source, /paymentWorkers\.settleExchange\s*\(/);
   });
 
-  it("keeps the untouched platform API client default export", () => {
-    const clientPath = join(projectRoot, "lib/pi/platform-api-client.ts");
-
-    expect(existsSync(clientPath)).toBe(true);
-    expect(readSource("lib/pi/platform-api-client.ts")).toMatch(
-      /export\s+default\s+platformAPIClient\b/,
-    );
+  it("removes the obsolete platform API client shim", () => {
+    expect(
+      existsSync(join(projectRoot, "lib/pi/platform-api-client.ts")),
+    ).toBe(false);
   });
 });

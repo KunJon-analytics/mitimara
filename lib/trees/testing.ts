@@ -7,6 +7,12 @@ import {
 } from "@/config/rules";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import { createTestMediaHarness } from "@/lib/media/testing";
+import {
+  createPrismaCodeError,
+  isP2002Error,
+  isP2034Error,
+  MAX_SERIALIZABLE_RETRIES,
+} from "@/lib/shared/prisma-errors";
 
 import { createTreeLifecycle, createTreePolicing } from "./core";
 import { createTreeWorkers } from "./workers";
@@ -176,8 +182,6 @@ export type InMemoryTreeStores = {
   snapshot(): InMemoryTreeStoresSnapshot;
 };
 
-const MAX_SERIALIZABLE_RETRIES = 3;
-
 function failure(
   code: TreeFailureCode,
   status: TreeFailure["status"],
@@ -263,38 +267,6 @@ function isEditableStatus(status: TreeStatus): boolean {
 
 function isVerifiableStatus(status: TreeStatus): boolean {
   return (VERIFIABLE_TREE_STATUSES as readonly TreeStatus[]).includes(status);
-}
-
-type P2034Error = Error & { code: "P2034" };
-
-function createP2034Error(): P2034Error {
-  const error = new Error(
-    "Transaction failed due to a write conflict or a deadlock",
-  ) as P2034Error;
-  error.code = "P2034";
-  return error;
-}
-
-function isP2034Error(error: unknown): error is P2034Error {
-  return (
-    error instanceof Error &&
-    (error as Partial<P2034Error>).code === "P2034"
-  );
-}
-
-type P2002Error = Error & { code: "P2002" };
-
-function createP2002Error(message: string): P2002Error {
-  const error = new Error(message) as P2002Error;
-  error.code = "P2002";
-  return error;
-}
-
-function isP2002Error(error: unknown): error is P2002Error {
-  return (
-    error instanceof Error &&
-    (error as Partial<P2002Error>).code === "P2002"
-  );
 }
 
 type TreeStateBackup = {
@@ -443,7 +415,7 @@ export function createInMemoryTreeStores(
     }
     pendingP2034 -= 1;
     stats.p2034Injected += 1;
-    throw createP2034Error();
+    throw createPrismaCodeError("P2034");
   }
 
   async function runSerializable<T>(
@@ -831,7 +803,8 @@ export function createInMemoryTreeStores(
 
           for (const item of media.values()) {
             if (item.url === input.url) {
-              throw createP2002Error(
+              throw createPrismaCodeError(
+                "P2002",
                 "Unique constraint failed on the fields: (`url`)",
               );
             }
@@ -1040,7 +1013,8 @@ export function createInMemoryTreeStores(
           if (input.type && input.url) {
             for (const item of media.values()) {
               if (item.url === input.url) {
-                throw createP2002Error(
+                throw createPrismaCodeError(
+                  "P2002",
                   "Unique constraint failed on the fields: (`url`)",
                 );
               }

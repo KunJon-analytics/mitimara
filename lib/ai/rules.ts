@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { UIMessage } from "ai";
 import { z } from "zod";
+import { isPlainRecord } from "@/lib/shared/guards";
 
 import type {
   MaraFailureCode,
@@ -60,14 +61,6 @@ export const recommendationSchema: z.ZodType<TreeRecommendationFields> =
   });
 
 const UTF8_ENCODER = new TextEncoder();
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
 
 function maraFailure(
   code: MaraFailureCode,

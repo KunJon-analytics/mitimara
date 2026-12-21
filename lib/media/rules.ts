@@ -1,3 +1,5 @@
+import { isPlainRecord } from "@/lib/shared/guards";
+
 import type {
   CloudinarySignParams,
   EvidenceDeletionPlan,
@@ -67,14 +69,6 @@ export function isSafeMediaHandle(handle: string): boolean {
   return segments.every(
     (segment) => segment !== "" && segment !== "." && segment !== "..",
   );
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }
 
 function parseTimestampSeconds(value: unknown): number | null {

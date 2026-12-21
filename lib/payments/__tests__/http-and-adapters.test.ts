@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it, vi } from "vitest";
 
 import type { Caller } from "@/lib/auth/core";
@@ -18,7 +16,6 @@ import {
   createPiPlatformAdapter,
   createPrismaPaymentStores,
   createHorizonAdapter,
-  withSerializableRetry,
   type PiBackendLike,
 } from "@/lib/payments/adapters";
 import {
@@ -1016,45 +1013,6 @@ describe("createLocationIqGeocoder", () => {
 function p2034Error(): Error & { code: "P2034" } {
   return Object.assign(new Error("write conflict"), { code: "P2034" as const });
 }
-
-describe("withSerializableRetry", () => {
-  it("retries P2034 up to max retries and can succeed", async () => {
-    const fn = vi
-      .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(p2034Error())
-      .mockRejectedValueOnce(p2034Error())
-      .mockResolvedValueOnce("ok");
-
-    await expect(withSerializableRetry(fn)).resolves.toBe("ok");
-    expect(fn).toHaveBeenCalledTimes(3);
-  });
-
-  it("stops after max retries and rethrows the P2034 error", async () => {
-    const error = p2034Error();
-    const fn = vi.fn(async () => {
-      throw error;
-    });
-
-    await expect(withSerializableRetry(fn, 2)).rejects.toBe(error);
-    expect(fn).toHaveBeenCalledTimes(3);
-
-    const singleRetryFn = vi.fn(async () => {
-      throw error;
-    });
-    await expect(withSerializableRetry(singleRetryFn, 1)).rejects.toBe(error);
-    expect(singleRetryFn).toHaveBeenCalledTimes(2);
-  });
-
-  it("rethrows non-P2034 errors immediately", async () => {
-    const error = new Error("not a conflict");
-    const fn = vi.fn(async () => {
-      throw error;
-    });
-
-    await expect(withSerializableRetry(fn)).rejects.toBe(error);
-    expect(fn).toHaveBeenCalledTimes(1);
-  });
-});
 
 describe("createInngestStepPort and createInngestPaymentEvents", () => {
   it("passes two arguments to step.sendEvent and delegates step.run", async () => {
@@ -2164,61 +2122,4 @@ describe("createPrismaPaymentStores — exchanges", () => {
   });
 });
 
-describe("payments module runtime import isolation", () => {
-  const files = [
-    "lib/payments/types.ts",
-    "lib/payments/rules.ts",
-    "lib/payments/core.ts",
-    "lib/payments/workers.ts",
-    "lib/payments/http.ts",
-    "lib/payments/adapters.ts",
-  ];
 
-  function collectRuntimeImports(source: string): string[] {
-    const imports: string[] = [];
-    const staticImportRe =
-      /(?:^|\n)[ \t]*(?:import|export)\s+(type\s+)?(?:([^;]*?)\s+from\s+)?["']([^"']+)["']/g;
-    let match: RegExpExecArray | null;
-    while ((match = staticImportRe.exec(source)) !== null) {
-      const [, typeKeyword, clause, moduleSource] = match;
-      if (typeKeyword) continue;
-      if (clause && clause.trim().startsWith("type ")) continue;
-      if (
-        clause &&
-        clause.trim().startsWith("{") &&
-        clause
-          .replace(/[{}\s]/g, "")
-          .split(",")
-          .filter(Boolean)
-          .every((specifier) => specifier.startsWith("type "))
-      ) {
-        continue;
-      }
-      imports.push(moduleSource);
-    }
-    const dynamicImportRe = /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
-    while ((match = dynamicImportRe.exec(source)) !== null) {
-      imports.push(match[1]);
-    }
-    return imports;
-  }
-
-  it.each(files)(
-    "%s has zero runtime imports of env, prisma, inngest client, auth index, pi-backend, or next",
-    (file) => {
-      const source = readFileSync(file, "utf8");
-      const runtimeImports = collectRuntimeImports(source);
-      const forbidden = runtimeImports.filter((moduleSource) =>
-        [
-          /^@\/env\.mjs$/,
-          /^@\/lib\/prisma$/,
-          /^@\/inngest\/client$/,
-          /^@\/lib\/auth(\/index)?$/,
-          /^pi-backend$/,
-          /^next(\/|$)/,
-        ].some((pattern) => pattern.test(moduleSource)),
-      );
-      expect(forbidden).toEqual([]);
-    },
-  );
-});

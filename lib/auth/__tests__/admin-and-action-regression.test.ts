@@ -77,13 +77,10 @@ describe("caller-auth action and API regression", () => {
     expect(offenders.map(toRelativePath)).toEqual([]);
   });
 
-  it("removes isValidAccessToken from platform-api-client while preserving the default export", () => {
-    const source = readSource(
-      join(projectRoot, "lib", "pi", "platform-api-client.ts"),
-    );
-
-    expect(source).not.toMatch(/\bisValidAccessToken\b/);
-    expect(source).toMatch(/export\s+default\s+platformAPIClient\b/);
+  it("removes the obsolete platform-api-client shim", () => {
+    expect(
+      existsSync(join(projectRoot, "lib/pi/platform-api-client.ts")),
+    ).toBe(false);
   });
 
   it("does not import the client-side is-admin helper under actions/admin/", () => {

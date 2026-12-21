@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { subMonths } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
 
@@ -15,7 +12,6 @@ import {
   createInngestTreeEvents,
   createInngestTreeStepPort,
   createPrismaTreeStores,
-  withSerializableRetry,
   type InngestStepLike,
 } from "@/lib/trees/adapters";
 
@@ -139,42 +135,6 @@ function argsAt(mock: PrismaMock, path: string, index = 0): Record<string, unkno
 
 const P2002 = () =>
   prismaError("P2002", "Unique constraint failed on the fields: (`url`)");
-
-describe("withSerializableRetry", () => {
-  it("retries P2034 up to 3 times and succeeds on the fourth attempt", async () => {
-    let attempts = 0;
-    const run = vi.fn(async () => {
-      attempts += 1;
-      if (attempts <= 3) {
-        throw prismaError("P2034", "write conflict");
-      }
-      return "ok";
-    });
-
-    await expect(withSerializableRetry(run)).resolves.toBe("ok");
-    expect(run).toHaveBeenCalledTimes(4);
-  });
-
-  it("rethrows non-P2034 errors immediately", async () => {
-    const error = new Error("boom");
-    const run = vi.fn(async () => {
-      throw error;
-    });
-
-    await expect(withSerializableRetry(run)).rejects.toBe(error);
-    expect(run).toHaveBeenCalledTimes(1);
-  });
-
-  it("rethrows P2034 after retry exhaustion", async () => {
-    const error = prismaError("P2034", "still conflicting");
-    const run = vi.fn(async () => {
-      throw error;
-    });
-
-    await expect(withSerializableRetry(run)).rejects.toBe(error);
-    expect(run).toHaveBeenCalledTimes(4);
-  });
-});
 
 describe("createPrismaTreeStores — TreeLifecycle", () => {
   it("createTree debits points conditionally and returns the tree.create id", async () => {
@@ -1572,73 +1532,6 @@ describe("Inngest tree adapters", () => {
 });
 
 describe("zero-env isolation for lib/trees seam", () => {
-  const ROOT = process.cwd();
-  const ZERO_ENV_FILES = [
-    "lib/trees/types.ts",
-    "lib/trees/rules.ts",
-    "lib/trees/core.ts",
-    "lib/trees/workers.ts",
-    "lib/trees/adapters.ts",
-    "lib/trees/testing.ts",
-  ];
-  const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
-    /^@\/env\.mjs$/,
-    /^@\/lib\/prisma$/,
-    /^@\/inngest\/client$/,
-    /^next(?:\/|$)/,
-    /^@\/components(?:\/|$)/,
-    /^@\/lib\/tree\/constants$/,
-    /^@\/config\/site$/,
-  ];
-
-  function isClauseTypeOnly(clause: string): boolean {
-    const match = clause.match(/^\{\s*([\s\S]*)\s*\}$/);
-    if (!match) return false;
-    const specifiers = match[1]
-      .split(",")
-      .map((specifier) => specifier.trim())
-      .filter(Boolean);
-    return (
-      specifiers.length > 0 &&
-      specifiers.every((specifier) => /^type\s+/.test(specifier))
-    );
-  }
-
-  function collectRuntimeImports(source: string): string[] {
-    const imports: string[] = [];
-
-    const staticImportRe =
-      /(?:^|\n)[ \t]*(?:import|export)\s+(type\s+)?(?:([^;]*?)\s+from\s+)?["']([^"']+)["']/g;
-    let match: RegExpExecArray | null;
-    while ((match = staticImportRe.exec(source)) !== null) {
-      const [, typeKeyword, clause, moduleSource] = match;
-      if (typeKeyword) continue;
-      if (clause && isClauseTypeOnly(clause)) continue;
-      imports.push(moduleSource);
-    }
-
-    const dynamicImportRe = /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
-    while ((match = dynamicImportRe.exec(source)) !== null) {
-      imports.push(match[1]);
-    }
-
-    return imports;
-  }
-
-  it.each(ZERO_ENV_FILES)(
-    "%s has zero forbidden runtime imports",
-    (file) => {
-      const source = readFileSync(join(ROOT, file), "utf8");
-      const runtimeImports = collectRuntimeImports(source);
-      const forbidden = runtimeImports.filter((moduleSource) =>
-        FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
-          pattern.test(moduleSource),
-        ),
-      );
-      expect(forbidden).toEqual([]);
-    },
-  );
-
   it("dynamically imports all six env-free tree modules without .env", async () => {
     const modules = await Promise.all([
       import("@/lib/trees/types"),

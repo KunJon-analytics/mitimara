@@ -38,7 +38,6 @@ import type {
   PiPaymentSnapshot,
   StoredPayment,
 } from "@/lib/payments/types";
-import { getTGPaymentType } from "@/lib/pots/utils";
 
 const NOW = new Date("2026-12-21T12:00:00.000Z");
 const CALLER: PaymentCaller = { id: "user-1", uid: "uid-1" };
@@ -1159,16 +1158,6 @@ describe("payment display labels and notices", () => {
     expect(getPaymentDisplayLabel("CLAIM_REWARD")).toBe("Reward Claim");
     expect(getPaymentDisplayLabel("POINTS_EXCHANGE")).toBe("Points Exchange");
     expect(getPaymentDisplayLabel("UNKNOWN")).toBe("Payment");
-  });
-
-  it("delegates getTGPaymentType to getPaymentDisplayLabel including POINTS_EXCHANGE", () => {
-    expect(getTGPaymentType("DONATE")).toBe("Donation");
-    expect(getTGPaymentType("SUBSCRIBE")).toBe("Subscription");
-    expect(getTGPaymentType("LOCAL_BOUNTY")).toBe(
-      "Local Bounty Hunt Deposit",
-    );
-    expect(getTGPaymentType("CLAIM_REWARD")).toBe("Reward Claim");
-    expect(getTGPaymentType("POINTS_EXCHANGE")).toBe("Points Exchange");
   });
 
   it("formats the completed payment notice with type, amount, and explorer link", () => {

@@ -1,6 +1,7 @@
 import { addDays } from "date-fns";
 
 import { REWARD_COOLDOWN_DAYS } from "@/config/rules";
+import { trimTrailingSlashes } from "@/lib/shared/guards";
 import { calculateDistance } from "@/lib/utils";
 import type {
   GeoBoundingBox,
@@ -205,7 +206,7 @@ export function formatPiExplorerTxLink(
   explorerBaseUrl: string,
   txId: string | null | undefined,
 ): string | null {
-  const base = explorerBaseUrl.trim().replace(/\/+$/, "");
+  const base = trimTrailingSlashes(explorerBaseUrl.trim());
   const id = txId?.trim();
 
   if (!base || !id) {

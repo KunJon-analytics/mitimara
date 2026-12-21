@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { isP2002Error } from "@/lib/shared/prisma-errors";
 
 import type {
   AuthEventPort,
@@ -114,15 +115,6 @@ function toStoredUser(user: StoredUserRecord): StoredUser {
   };
 }
 
-function isUniqueConstraintError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { readonly code?: unknown }).code === "P2002"
-  );
-}
-
 export function createPrismaUserStore(
   userDelegate: Pick<PrismaClient["user"], "findUnique" | "create" | "update">,
 ): UserStorePort {
@@ -157,7 +149,7 @@ export function createPrismaUserStore(
         });
         return { status: "created", user: toStoredUser(user) };
       } catch (error) {
-        if (isUniqueConstraintError(error)) {
+        if (isP2002Error(error)) {
           return { status: "conflict" };
         }
         throw error;

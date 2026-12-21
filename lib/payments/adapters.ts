@@ -1,5 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { PiTransactionType } from "@/generated/prisma/enums";
+import { getErrorMessage } from "@/lib/shared/guards";
+import {
+  isP2002Error,
+  withSerializableRetry,
+} from "@/lib/shared/prisma-errors";
 
 import {
   AMOUNT_TOLERANCE,
@@ -33,6 +38,8 @@ import {
   type PointsExchangeStorePort,
 } from "./types";
 
+export { withSerializableRetry };
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 const TIMEOUT_SENTINEL = Symbol("payments-fetch-timeout");
 
@@ -40,10 +47,6 @@ export type FetchLike = (
   input: string,
   init?: RequestInit,
 ) => Promise<Response>;
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -106,15 +109,15 @@ function mapPiBackendError(error: unknown): PaymentPortError {
   }
   const status = statusFromError(error);
   if (status === 404) {
-    return new PaymentPortError("pi_payouts", "not_found", errorMessage(error));
+    return new PaymentPortError("pi_payouts", "not_found", getErrorMessage(error));
   }
   if (status === 409) {
-    return new PaymentPortError("pi_payouts", "conflict", errorMessage(error));
+    return new PaymentPortError("pi_payouts", "conflict", getErrorMessage(error));
   }
   return new PaymentPortError(
     "pi_payouts",
     "unavailable",
-    errorMessage(error),
+    getErrorMessage(error),
   );
 }
 
@@ -253,7 +256,7 @@ export function createPiPlatformAdapter(
       throw new PaymentPortError(
         "pi_platform",
         "unavailable",
-        errorMessage(error),
+        getErrorMessage(error),
       );
     }
 
@@ -331,7 +334,7 @@ export function createHorizonAdapter(
       throw new PaymentPortError(
         "horizon",
         "unavailable",
-        errorMessage(error),
+        getErrorMessage(error),
       );
     }
 
@@ -659,38 +662,6 @@ export function createLocationIqGeocoder(
   };
 }
 
-function isP2034Error(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { readonly code?: unknown }).code === "P2034"
-  );
-}
-
-export async function withSerializableRetry<T>(
-  fn: () => Promise<T>,
-  maxRetries = 3,
-): Promise<T> {
-  const retries =
-    Number.isFinite(maxRetries) && maxRetries > 0
-      ? Math.floor(maxRetries)
-      : 0;
-  let attempt = 0;
-
-  for (;;) {
-    try {
-      return await fn();
-    } catch (error) {
-      if (isP2034Error(error) && attempt < retries) {
-        attempt += 1;
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
 export type PrismaPaymentStoreOptions = Readonly<{
   treeRewardPotName: string;
   starterPoints: number;
@@ -729,15 +700,6 @@ function toStoredPayment(row: PaymentRow): StoredPayment {
     txId: row.txId,
     isRefunded: row.isRefunded,
   };
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { readonly code?: unknown }).code === "P2002"
-  );
 }
 
 export function createPrismaPaymentStores(
@@ -819,7 +781,7 @@ export function createPrismaPaymentStores(
         });
         return "reserved";
       } catch (error) {
-        if (isUniqueConstraintError(error)) {
+        if (isP2002Error(error)) {
           const raced = await prisma.payment.findUnique({
             where: { paymentId: input.paymentId },
             select: PAYMENT_SELECT,
@@ -967,7 +929,7 @@ export function createPrismaPaymentStores(
           select: { paymentId: true },
         });
       } catch (error) {
-        if (isUniqueConstraintError(error)) {
+        if (isP2002Error(error)) {
           throw new PaymentPortError(
             "store",
             "conflict",
@@ -1019,7 +981,7 @@ export function createPrismaPaymentStores(
           select: { paymentId: true },
         });
       } catch (error) {
-        if (!isUniqueConstraintError(error)) {
+        if (!isP2002Error(error)) {
           throw error;
         }
         // A concurrent writer inserted the row between findUnique and create.

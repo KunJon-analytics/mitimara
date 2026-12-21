@@ -1,3 +1,5 @@
+import { getErrorMessage } from "@/lib/shared/guards";
+
 import {
   buildEventId,
   decideExchangeSettle,
@@ -78,10 +80,6 @@ type SubmitResult =
   | { ok: true; txid: string }
   | { ok: false; error: string };
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function compareById(
   a: Pick<PiPaymentSnapshot, "paymentId">,
   b: Pick<PiPaymentSnapshot, "paymentId">,
@@ -158,7 +156,7 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
       try {
         return { ok: true, txid: await piPayouts.submitPayment(paymentId) };
       } catch (error) {
-        return { ok: false, error: errorMessage(error) };
+        return { ok: false, error: getErrorMessage(error) };
       }
     });
   }

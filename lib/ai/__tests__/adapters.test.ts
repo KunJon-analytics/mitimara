@@ -817,16 +817,6 @@ describe("createInngestAiStepPort", () => {
 
 describe("zero-env isolation for lib/ai seam", () => {
   const ROOT = process.cwd();
-  const ZERO_ENV_FILES = [
-    "lib/ai/types.ts",
-    "lib/ai/rules.ts",
-    "lib/ai/mara.ts",
-    "lib/ai/recommender.ts",
-    "lib/ai/workers.ts",
-    "lib/ai/reindex.ts",
-    "lib/ai/adapters.ts",
-    "lib/ai/testing.ts",
-  ];
   const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
     /^@\/env\.mjs$/,
     /^@\/lib\/prisma$/,
@@ -864,30 +854,6 @@ describe("zero-env isolation for lib/ai seam", () => {
     }
     return imports;
   }
-
-  function collectRuntimeImports(source: string): string[] {
-    const imports = collectStaticRuntimeImports(source);
-    const dynamicImportRe = /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
-    let match: RegExpExecArray | null;
-    while ((match = dynamicImportRe.exec(source)) !== null) {
-      imports.push(match[1]);
-    }
-    return imports;
-  }
-
-  it.each(ZERO_ENV_FILES)(
-    "%s has zero forbidden runtime imports",
-    (file) => {
-      const source = readFileSync(join(ROOT, file), "utf8");
-      const runtimeImports = collectRuntimeImports(source);
-      const forbidden = runtimeImports.filter((moduleSource) =>
-        FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
-          pattern.test(moduleSource),
-        ),
-      );
-      expect(forbidden).toEqual([]);
-    },
-  );
 
   it("dynamically imports all eight env-free AI modules without .env", async () => {
     const modules = await Promise.all([

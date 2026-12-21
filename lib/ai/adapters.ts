@@ -1,3 +1,6 @@
+import { isPlainRecord } from "@/lib/shared/guards";
+import { isP2025Error } from "@/lib/shared/prisma-errors";
+
 import { assembleRetrievedContext, DEFAULT_MARA_POLICY } from "./rules";
 import {
   AiPortError,
@@ -27,12 +30,8 @@ const DEFAULT_HTTP_TIMEOUT_MS = 8_000;
 
 type FetchLike = typeof fetch;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function extractNumericValues(value: unknown): number[] | null {
-  if (!isRecord(value)) return null;
+  if (!isPlainRecord(value)) return null;
   const values = value.values;
   if (!Array.isArray(values) || values.length === 0) return null;
   const numbers: number[] = [];
@@ -250,11 +249,11 @@ export function createClimateZoneResolver(
         if (!response.ok) return null;
 
         const payload: unknown = await response.json();
-        if (!isRecord(payload) || !Array.isArray(payload.return_values)) {
+        if (!isPlainRecord(payload) || !Array.isArray(payload.return_values)) {
           return null;
         }
         const first = payload.return_values[0];
-        if (!isRecord(first)) return null;
+        if (!isPlainRecord(first)) return null;
         const zone = first.zone_description;
         return typeof zone === "string" && zone.trim().length > 0
           ? zone
@@ -290,11 +289,11 @@ export function createUnsplashSpeciesImageFinder(
         if (!response.ok) return null;
 
         const payload: unknown = await response.json();
-        if (!isRecord(payload) || !Array.isArray(payload.results)) {
+        if (!isPlainRecord(payload) || !Array.isArray(payload.results)) {
           return null;
         }
         const first = payload.results[0];
-        if (!isRecord(first) || !isRecord(first.urls)) return null;
+        if (!isPlainRecord(first) || !isPlainRecord(first.urls)) return null;
         const regular = first.urls.regular;
         return typeof regular === "string" && regular.length > 0
           ? regular
@@ -355,10 +354,6 @@ type PrismaTreeRecommendationStoreClientLike = Readonly<{
   ): Promise<T>;
 }>;
 
-function isPrismaNotFoundError(error: unknown): boolean {
-  return isRecord(error) && error.code === "P2025";
-}
-
 function isTreeRecommendationStatus(
   value: unknown,
 ): value is TreeRecommendationStatus {
@@ -368,7 +363,7 @@ function isTreeRecommendationStatus(
 function parseTreeRecommendationRow(
   value: unknown,
 ): TreeRecommendationRow | null {
-  if (!isRecord(value)) return null;
+  if (!isPlainRecord(value)) return null;
   const { requestId, status, latitude, longitude, error } = value;
   if (
     typeof requestId !== "string" ||
@@ -435,7 +430,7 @@ export function createPrismaTreeRecommendationStore(
         });
         return { outcome: "created", requestId: input.requestId };
       } catch (error) {
-        if (isPrismaNotFoundError(error)) {
+        if (isP2025Error(error)) {
           return { outcome: "insufficient_points" };
         }
         throw error;
@@ -453,14 +448,14 @@ export function createPrismaTreeRecommendationStore(
             imageUrl: input.imageUrl,
           },
         });
-        if (!isRecord(updated) || updated.count !== 1) {
+        if (!isPlainRecord(updated) || updated.count !== 1) {
           return { outcome: "not_pending" as const };
         }
         const row = await tx.treeRecommendation.findUnique({
           where: { requestId: input.requestId },
           select: { id: true },
         });
-        if (!isRecord(row) || typeof row.id !== "string") {
+        if (!isPlainRecord(row) || typeof row.id !== "string") {
           return { outcome: "not_pending" as const };
         }
         return { outcome: "completed" as const, id: row.id };
@@ -474,14 +469,14 @@ export function createPrismaTreeRecommendationStore(
           where: { requestId: input.requestId, status: "PENDING" },
           data: { status: "FAILED", error: input.error },
         });
-        if (!isRecord(updated) || updated.count !== 1) {
+        if (!isPlainRecord(updated) || updated.count !== 1) {
           return { outcome: "not_pending" as const };
         }
         const row = await tx.treeRecommendation.findUnique({
           where: { requestId: input.requestId },
           select: { userId: true },
         });
-        if (!isRecord(row) || typeof row.userId !== "string") {
+        if (!isPlainRecord(row) || typeof row.userId !== "string") {
           return { outcome: "not_pending" as const };
         }
         await tx.user.update({

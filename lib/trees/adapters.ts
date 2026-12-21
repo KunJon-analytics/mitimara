@@ -7,6 +7,10 @@ import {
 } from "@/config/rules";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
+import {
+  isP2002Error,
+  withSerializableRetry,
+} from "@/lib/shared/prisma-errors";
 
 import {
   EDITABLE_TREE_STATUSES,
@@ -41,7 +45,7 @@ import type {
   VerifierClaimUpdate,
 } from "./types";
 
-const MAX_SERIALIZABLE_RETRIES = 3;
+export { withSerializableRetry };
 
 function failure(
   code: TreeFailureCode,
@@ -54,52 +58,12 @@ function failure(
     : { ok: false, failure: code, status, message, retryable };
 }
 
-function isPrismaErrorCode(error: unknown, code: string): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { readonly code?: unknown }).code === code
-  );
-}
-
-function isP2034Error(error: unknown): boolean {
-  return isPrismaErrorCode(error, "P2034");
-}
-
-function isP2002Error(error: unknown): boolean {
-  return isPrismaErrorCode(error, "P2002");
-}
-
 function isEditableStatus(status: TreeStatus): boolean {
   return (EDITABLE_TREE_STATUSES as readonly TreeStatus[]).includes(status);
 }
 
 function isVerifiableStatus(status: TreeStatus): boolean {
   return (VERIFIABLE_TREE_STATUSES as readonly TreeStatus[]).includes(status);
-}
-
-export async function withSerializableRetry<T>(
-  run: () => Promise<T>,
-  maxRetries = MAX_SERIALIZABLE_RETRIES,
-): Promise<T> {
-  const retries =
-    Number.isFinite(maxRetries) && maxRetries > 0
-      ? Math.floor(maxRetries)
-      : 0;
-  let attempt = 0;
-
-  for (;;) {
-    try {
-      return await run();
-    } catch (error) {
-      if (isP2034Error(error) && attempt < retries) {
-        attempt += 1;
-        continue;
-      }
-      throw error;
-    }
-  }
 }
 
 type BountyRewardSnapshot = Readonly<{

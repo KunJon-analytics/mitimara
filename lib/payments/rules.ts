@@ -7,6 +7,7 @@ import {
   subscriptionConfig,
 } from "@/config/rules";
 import { getUserRewards } from "@/lib/local-bounty/utils";
+import { trimTrailingSlashes } from "@/lib/shared/guards";
 
 import type {
   BountyClaimDecision,
@@ -636,10 +637,6 @@ export function getPaymentDisplayLabel(type: string): string {
     default:
       return "Payment";
   }
-}
-
-function trimTrailingSlashes(value: string): string {
-  return value.replace(/\/+$/, "");
 }
 
 export function formatCompletedPaymentNotice(

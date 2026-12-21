@@ -149,73 +149,6 @@ describe("createInngestMediaStepPort", () => {
 });
 
 describe("zero-env isolation for lib/media seam", () => {
-  const ROOT = process.cwd();
-  const ZERO_ENV_FILES = [
-    "lib/media/types.ts",
-    "lib/media/rules.ts",
-    "lib/media/core.ts",
-    "lib/media/workers.ts",
-    "lib/media/adapters.ts",
-    "lib/media/testing.ts",
-  ];
-  const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
-    /^@\/env\.mjs$/,
-    /^cloudinary(?:\/|$)/,
-    /^uploadthing(?:\/|$)/,
-    /^@\/lib\/prisma$/,
-    /^@\/inngest\/client$/,
-    /^next(?:\/|$)/,
-    /^\.\/index$/,
-  ];
-
-  function isClauseTypeOnly(clause: string): boolean {
-    const match = clause.match(/^\{\s*([\s\S]*)\s*\}$/);
-    if (!match) return false;
-    const specifiers = match[1]
-      .split(",")
-      .map((specifier) => specifier.trim())
-      .filter(Boolean);
-    return (
-      specifiers.length > 0 &&
-      specifiers.every((specifier) => /^type\s+/.test(specifier))
-    );
-  }
-
-  function collectRuntimeImports(source: string): string[] {
-    const imports: string[] = [];
-
-    const staticImportRe =
-      /(?:^|\n)[ \t]*(?:import|export)\s+(type\s+)?(?:([^;]*?)\s+from\s+)?["']([^"']+)["']/g;
-    let match: RegExpExecArray | null;
-    while ((match = staticImportRe.exec(source)) !== null) {
-      const [, typeKeyword, clause, moduleSource] = match;
-      if (typeKeyword) continue;
-      if (clause && isClauseTypeOnly(clause)) continue;
-      imports.push(moduleSource);
-    }
-
-    const dynamicImportRe = /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
-    while ((match = dynamicImportRe.exec(source)) !== null) {
-      imports.push(match[1]);
-    }
-
-    return imports;
-  }
-
-  it.each(ZERO_ENV_FILES)(
-    "%s has zero forbidden runtime imports",
-    (file) => {
-      const source = readFileSync(join(ROOT, file), "utf8");
-      const runtimeImports = collectRuntimeImports(source);
-      const forbidden = runtimeImports.filter((moduleSource) =>
-        FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
-          pattern.test(moduleSource),
-        ),
-      );
-      expect(forbidden).toEqual([]);
-    },
-  );
-
   it("dynamically imports all six env-free media modules without .env", async () => {
     const modules = await Promise.all([
       import("@/lib/media/types"),
@@ -238,7 +171,7 @@ describe("zero-env isolation for lib/media seam", () => {
   });
 
   it("keeps the composition root lazy with no module-level SDK initialization", () => {
-    const source = readFileSync(join(ROOT, "lib/media/index.ts"), "utf8");
+    const source = readFileSync(join(process.cwd(), "lib/media/index.ts"), "utf8");
     const getDepsIndex = source.indexOf("function getMediaDeps");
     expect(getDepsIndex).toBeGreaterThan(-1);
 

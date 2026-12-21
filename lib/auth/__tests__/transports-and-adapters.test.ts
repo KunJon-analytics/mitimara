@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import type { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -1243,26 +1241,4 @@ describe("createInngestAuthEvents", () => {
   });
 });
 
-describe("zero-env transport modules", () => {
-  it.each(["http.ts", "action.ts", "adapters.ts"])(
-    "%s imports no runtime env, site, prisma, or inngest modules",
-    (file) => {
-      const source = readFileSync(
-        new URL(`../${file}`, import.meta.url),
-        "utf8",
-      );
-      const forbiddenRuntimeImports = source
-        .split(/\r?\n/)
-        .filter(
-          (line) =>
-            /^import\s/.test(line) &&
-            /@\/(env\.mjs|config\/site|lib\/prisma|inngest\/client)/.test(
-              line,
-            ) &&
-            !/^import\s+type\b/.test(line),
-        );
 
-      expect(forbiddenRuntimeImports).toEqual([]);
-    },
-  );
-});

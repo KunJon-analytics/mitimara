@@ -6,6 +6,7 @@ import {
   treeLogicConfig,
   VERIFIER_ECOSYSTEM_REWARD,
 } from "@/config/rules";
+import { trimTrailingSlashes } from "@/lib/shared/guards";
 
 import type {
   AdminLogEntry,
@@ -581,10 +582,6 @@ export const buildTreeEventId = {
   tgReportResolved: (reportId: string) =>
     `notifications/telegram.post:report-resolved:${reportId}`,
 } as const;
-
-function trimTrailingSlashes(value: string): string {
-  return value.replace(/\/+$/, "");
-}
 
 export function formatTreePlantedNotice(
   tree: Readonly<{

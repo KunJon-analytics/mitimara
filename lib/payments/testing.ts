@@ -2,6 +2,11 @@ import {
   localBountyLogicConfig,
   subscriptionConfig,
 } from "@/config/rules";
+import {
+  createPrismaCodeError,
+  isP2034Error,
+  MAX_SERIALIZABLE_RETRIES,
+} from "@/lib/shared/prisma-errors";
 
 import { createPaymentSettlement } from "./core";
 import {
@@ -38,8 +43,6 @@ import {
 } from "./types";
 
 export const DEFAULT_TREE_REWARD_POT_NAME = "Planter / Verifier Rewards Pot";
-
-const MAX_SERIALIZABLE_RETRIES = 3;
 
 function clonePiPayment(payment: PiPaymentSnapshot): PiPaymentSnapshot {
   return {
@@ -725,23 +728,6 @@ export type InMemoryPaymentStores = {
   setPotBalance(balance: number): void;
 };
 
-type P2034Error = Error & { code: "P2034" };
-
-function createP2034Error(): P2034Error {
-  const error = new Error(
-    "Transaction failed due to a write conflict or a deadlock",
-  ) as P2034Error;
-  error.code = "P2034";
-  return error;
-}
-
-function isP2034Error(error: unknown): error is P2034Error {
-  return (
-    error instanceof Error &&
-    (error as Partial<P2034Error>).code === "P2034"
-  );
-}
-
 export function createInMemoryPaymentStores(
   seed: InMemoryPaymentStoreSeed = {},
   options: InMemoryPaymentStoresOptions = {},
@@ -793,7 +779,7 @@ export function createInMemoryPaymentStores(
     if (pendingP2034 <= 0) return;
     pendingP2034 -= 1;
     stats.p2034Injected += 1;
-    throw createP2034Error();
+    throw createPrismaCodeError("P2034");
   }
 
   async function withSerializableRetry<T>(
