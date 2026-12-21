@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -19,89 +19,6 @@ function importSources(source: string): string[] {
   }
   return sources;
 }
-
-function isClauseTypeOnly(clause: string): boolean {
-  const match = clause.match(/^\{\s*([\s\S]*)\s*\}$/);
-  if (!match) return false;
-  const specifiers = match[1]
-    .split(",")
-    .map((specifier) => specifier.trim())
-    .filter(Boolean);
-  return (
-    specifiers.length > 0 &&
-    specifiers.every((specifier) => /^type\s+/.test(specifier))
-  );
-}
-
-function collectRuntimeImports(source: string): string[] {
-  const imports: string[] = [];
-  const staticImportRe =
-    /(?:^|\n)[ \t]*(?:import|export)\s+(type\s+)?(?:([^;]*?)\s+from\s+)?["']([^"']+)["']/g;
-  let match: RegExpExecArray | null;
-  while ((match = staticImportRe.exec(source)) !== null) {
-    const [, typeKeyword, clause, moduleSource] = match;
-    if (typeKeyword) continue;
-    if (clause && isClauseTypeOnly(clause)) continue;
-    imports.push(moduleSource);
-  }
-  const dynamicImportRe = /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
-  while ((match = dynamicImportRe.exec(source)) !== null) {
-    imports.push(match[1]);
-  }
-  return imports;
-}
-
-function listAiSeamFiles(relativeDir = "lib/ai"): string[] {
-  const entries = readdirSync(join(projectRoot, relativeDir), {
-    withFileTypes: true,
-  });
-  const files: string[] = [];
-  for (const entry of entries) {
-    const relativePath = `${relativeDir}/${entry.name}`;
-    if (entry.isDirectory()) {
-      if (relativePath === "lib/ai/__tests__") continue;
-      files.push(...listAiSeamFiles(relativePath));
-    } else if (
-      entry.isFile() &&
-      entry.name.endsWith(".ts") &&
-      relativePath !== "lib/ai/index.ts"
-    ) {
-      files.push(relativePath);
-    }
-  }
-  return files.sort();
-}
-
-function aiSeamModuleName(file: string): string {
-  const relativePath = file.slice("lib/ai/".length);
-  const firstSegment = relativePath.split("/")[0] ?? relativePath;
-  return firstSegment.endsWith(".ts")
-    ? firstSegment.slice(0, -3)
-    : firstSegment;
-}
-
-const ZERO_ENV_AI_FILES = listAiSeamFiles();
-const ZERO_ENV_AI_MODULES = [
-  ...new Set(ZERO_ENV_AI_FILES.map(aiSeamModuleName)),
-].sort();
-const ZERO_ENV_AI_TEST_CASES = ZERO_ENV_AI_MODULES.map(
-  (moduleName) =>
-    [
-      `lib/ai/${moduleName}.ts`,
-      ZERO_ENV_AI_FILES.filter((file) => aiSeamModuleName(file) === moduleName),
-    ] as const,
-);
-
-const FORBIDDEN_AI_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
-  /^@\/env\.mjs$/,
-  /^@\/lib\/prisma$/,
-  /^@\/inngest\/client$/,
-  /^inngest(?:\/|$)/,
-  /^@pinecone-database\/pinecone(?:\/|$)/,
-  /^@openrouter\/ai-sdk-provider(?:\/|$)/,
-  /^next(?:\/|$)/,
-  /^\.\/index$/,
-];
 
 const OPTIONAL_AI_ENV_VARS = [
   "OPENROUTER_CHAT_MODEL",
@@ -263,32 +180,6 @@ describe("tree recommendation Inngest wiring", () => {
     ).toEqual([]);
     expect(source).not.toMatch(/prisma\.|generateObject|recAgentModel/);
   });
-});
-
-describe("lib/ai zero-env seam source guard", () => {
-  it("lists all eight non-index lib/ai modules", () => {
-    expect(ZERO_ENV_AI_MODULES).toHaveLength(8);
-    expect(ZERO_ENV_AI_FILES).toContain("lib/ai/adapters/index.ts");
-    expect(ZERO_ENV_AI_FILES).toContain("lib/ai/testing/index.ts");
-    expect(ZERO_ENV_AI_FILES).not.toContain("lib/ai/index.ts");
-  });
-
-  it.each(ZERO_ENV_AI_TEST_CASES)(
-    "%s has zero forbidden runtime imports",
-    (_label, files) => {
-      for (const file of files) {
-        const source = readSource(file);
-        const imports = collectRuntimeImports(source);
-        const forbidden = imports.filter((moduleSource) =>
-          FORBIDDEN_AI_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
-            pattern.test(moduleSource),
-          ),
-        );
-
-        expect(forbidden, file).toEqual([]);
-      }
-    },
-  );
 });
 
 describe("AI env override configuration", () => {

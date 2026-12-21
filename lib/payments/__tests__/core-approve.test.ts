@@ -300,4 +300,21 @@ describe("PaymentSettlement.approveU2A", () => {
       status: 404,
     });
   });
+
+  it("maps an unavailable Pi approve failure to provider_unavailable 503", async () => {
+    const harness = createTestPaymentHarness();
+    harness.piPlatform.setPayment(
+      makePiPayment({ paymentId: "pay-1", type: "DONATE", amount: 10 }),
+    );
+    harness.piPlatform.failNext("approve", "unavailable");
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "provider_unavailable",
+      status: 503,
+      retryable: true,
+    });
+  });
 });

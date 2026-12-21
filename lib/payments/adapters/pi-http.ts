@@ -1,4 +1,4 @@
-import { getErrorMessage } from "@/lib/shared/guards";
+import { getErrorMessage, trimTrailingSlashes } from "@/lib/shared/guards";
 
 import {
   PaymentPortError,
@@ -204,7 +204,7 @@ export function createPiPlatformAdapter(
 ): PiPlatformPort {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const baseUrl = opts.baseUrl.replace(/\/+$/, "");
+  const baseUrl = trimTrailingSlashes(opts.baseUrl);
   const authorization = `Key ${opts.apiKey}`;
 
   async function request(path: string, init: RequestInit): Promise<Response> {

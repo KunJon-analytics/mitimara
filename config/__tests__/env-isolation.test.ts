@@ -45,7 +45,8 @@ const AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^@pinecone-database\/pinecone(?:\/|$)/,
   /^@openrouter\/ai-sdk-provider(?:\/|$)/,
   /^next(?:\/|$)/,
-  /^\.\/index$/,
+  /^(?:\.\.?\/)+index$/,
+  /^@\/lib\/ai$/,
 ];
 
 const MEDIA_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
@@ -55,7 +56,8 @@ const MEDIA_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^@\/env\.mjs$/,
   /^@\/inngest\/client$/,
   /^next(?:\/|$)/,
-  /^\.\/index$/,
+  /^(?:\.\.?\/)+index$/,
+  /^@\/lib\/media$/,
 ];
 
 const DOMAIN_RULE_SYMBOLS = new Set([
