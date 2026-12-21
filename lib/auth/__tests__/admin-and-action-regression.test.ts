@@ -190,4 +190,35 @@ describe("client-auth hygiene regression", () => {
     expect(uploadSignatureSource).toContain("Authorization");
     expect(uploadSignatureSource).toMatch(/Bearer\s+\$\{/);
   });
+
+  it("reads the live access token via ref in both Cloudinary uploadSignature and addTreeEvidence callbacks", () => {
+    const source = readSource(
+      join(
+        projectRoot,
+        "app",
+        "app",
+        "tree",
+        "[treeId]",
+        "_component",
+        "cloudinary-button.tsx",
+      ),
+    );
+
+    const uploadSignatureStart = source.indexOf("uploadSignature");
+    const uploadSignatureBlock = source.slice(
+      uploadSignatureStart,
+      source.indexOf("onSuccess", uploadSignatureStart),
+    );
+    const addTreeEvidenceStart = source.indexOf("addTreeEvidence(");
+    const addTreeEvidenceBlock = source.slice(
+      addTreeEvidenceStart,
+      source.indexOf(")", addTreeEvidenceStart),
+    );
+
+    expect(uploadSignatureBlock).toContain("accessTokenRef.current");
+    expect(addTreeEvidenceBlock).toContain(
+      "accessToken: accessTokenRef.current",
+    );
+    expect(addTreeEvidenceBlock).not.toMatch(/\baccessToken\s*,/);
+  });
 });

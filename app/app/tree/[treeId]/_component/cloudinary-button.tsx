@@ -70,7 +70,7 @@ const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
             setSavingImage(true);
             const toastId = toast.loading("Saving tree evidence");
             const result = await addTreeEvidence({
-              accessToken,
+              accessToken: accessTokenRef.current,
               treeId,
               type: "IMAGE",
               url: results.info.secure_url,
