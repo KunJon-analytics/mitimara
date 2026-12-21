@@ -4,12 +4,10 @@ import {
   buildEventId,
   decideExchangeSettle,
   floorToStroops,
-  formatBountyDepositNotice,
-  formatCompletedPaymentNotice,
   formatExchangeCreatedNotice,
   formatPayoutSentNotice,
   isA2UPaymentType,
-} from "./rules";
+} from "../rules";
 import type {
   PaymentEvent,
   PaymentSettlementDeps,
@@ -17,64 +15,8 @@ import type {
   PiPaymentSnapshot,
   PayoutRequest,
   StepPort,
-} from "./types";
-
-/**
- * Inngest concurrency for the app-to-user payout function. Payouts mutate the
- * shared "incomplete server payments" queue on Pi, so only one may drain it.
- */
-export const PAYOUT_CONCURRENCY = { limit: 1 } as const;
-
-/**
- * Deterministic step ids. Every id is keyed by a stable entity id (paymentId,
- * exchangeId, localBountyId) or by the request's `(type, purpose)` — never by
- * list index — so a replayed run memoizes onto the same steps.
- */
-export const paymentStepId = {
-  exchange: {
-    settle: (exchangeId: string) => `exchange.settle:${exchangeId}`,
-    payoutEvent: (exchangeId: string) => `exchange.emit-payout:${exchangeId}`,
-    notice: (exchangeId: string) => `exchange.emit-notice:${exchangeId}`,
-  },
-  payout: {
-    findExisting: (type: string, purpose: string) =>
-      `payout.find-existing:${type}:${purpose}`,
-    listIncomplete: "payout.list-incomplete",
-    reconcile: (paymentId: string) => `payout.reconcile:${paymentId}`,
-    sync: (paymentId: string) => `payout.sync:${paymentId}`,
-    dedupe: (paymentId: string) => `payout.dedupe:${paymentId}`,
-    create: (type: string, purpose: string) => `payout.create:${type}:${purpose}`,
-    insert: (paymentId: string) => `payout.insert:${paymentId}`,
-    submit: (paymentId: string) => `payout.submit:${paymentId}`,
-    reconcileSubmit: (paymentId: string) =>
-      `payout.reconcile-submit:${paymentId}`,
-    syncCompleted: (paymentId: string) => `payout.sync-completed:${paymentId}`,
-    persistSubmitted: (paymentId: string) =>
-      `payout.persist-submitted:${paymentId}`,
-    complete: (paymentId: string) => `payout.complete:${paymentId}`,
-    markCompleted: (paymentId: string) =>
-      `payout.mark-completed:${paymentId}`,
-    cancel: (paymentId: string) => `payout.cancel:${paymentId}`,
-    notice: (paymentId: string) => `payout.emit-notice:${paymentId}`,
-  },
-  afterCompletion: {
-    load: (paymentId: string) => `after-completion.load:${paymentId}`,
-    pots: (paymentId: string) => `after-completion.emit-pots:${paymentId}`,
-    bountyDeposited: (paymentId: string) =>
-      `after-completion.emit-bounty-deposited:${paymentId}`,
-    notice: (paymentId: string) =>
-      `after-completion.emit-notice:${paymentId}`,
-  },
-  finishDeposit: {
-    load: (localBountyId: string, paymentId: string) =>
-      `finish-deposit.load:${localBountyId}:${paymentId}`,
-    geocode: (localBountyId: string) => `finish-deposit.geocode:${localBountyId}`,
-    setLocation: (localBountyId: string) =>
-      `finish-deposit.set-location:${localBountyId}`,
-    pots: (paymentId: string) => `finish-deposit.emit-pots:${paymentId}`,
-    notice: (paymentId: string) => `finish-deposit.emit-notice:${paymentId}`,
-  },
-} as const;
+} from "../types";
+import type { PaymentStepIds } from "./index";
 
 type SubmitResult =
   | { ok: true; txid: string }
@@ -87,8 +29,16 @@ function compareById(
   return a.paymentId < b.paymentId ? -1 : a.paymentId > b.paymentId ? 1 : 0;
 }
 
-export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorkers {
-  const { piPayouts, geocoder, stores, config } = deps;
+export type PayoutWorkerMethods = Pick<
+  PaymentWorkers,
+  "settleExchange" | "payout"
+>;
+
+export function createPayoutWorkers(
+  deps: PaymentSettlementDeps,
+  paymentStepId: PaymentStepIds,
+): PayoutWorkerMethods {
+  const { piPayouts, stores, config } = deps;
 
   async function settleExchange(
     exchangeId: string,
@@ -441,105 +391,5 @@ export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorker
     });
   }
 
-  async function afterCompletion(
-    paymentId: string,
-    steps: StepPort,
-  ): Promise<{ handled: boolean }> {
-    const payment = await steps.run(
-      paymentStepId.afterCompletion.load(paymentId),
-      () => stores.payments.getCompleted(paymentId),
-    );
-
-    if (!payment || payment.status !== "COMPLETED" || payment.isRefunded) {
-      return { handled: false };
-    }
-
-    if (payment.type === "DONATE" || payment.type === "SUBSCRIBE") {
-      await steps.emit(paymentStepId.afterCompletion.pots(paymentId), {
-        id: buildEventId.potsUpdatedForPayment(paymentId),
-        name: "pots/balance-updated",
-        data: { amount: payment.amount },
-      });
-    }
-
-    if (payment.type === "LOCAL_BOUNTY") {
-      await steps.emit(paymentStepId.afterCompletion.bountyDeposited(paymentId), {
-        id: buildEventId.bountyDeposited(paymentId),
-        name: "payments/bounty-deposited",
-        data: { localHuntId: payment.purposeId, paymentId },
-      });
-    }
-
-    await steps.emit(paymentStepId.afterCompletion.notice(paymentId), {
-      id: buildEventId.tgPaymentCompleted(paymentId),
-      name: "notifications/telegram.post",
-      data: {
-        message: formatCompletedPaymentNotice(payment, config),
-        type: "BROADCAST",
-      },
-    });
-
-    return { handled: true };
-  }
-
-  async function finishDeposit(
-    input: { paymentId: string; localBountyId: string },
-    steps: StepPort,
-  ): Promise<{ handled: boolean; location: string | null }> {
-    const { paymentId, localBountyId } = input;
-
-    const bounty = await steps.run(
-      paymentStepId.finishDeposit.load(localBountyId, paymentId),
-      () => stores.bounties.getForDeposit(localBountyId, paymentId),
-    );
-
-    if (!bounty) {
-      return { handled: false, location: null };
-    }
-
-    // Reverse geocoding is best-effort: a failing geocoder must never block
-    // the tax accounting or the bounty broadcast.
-    const location = await steps.run(
-      paymentStepId.finishDeposit.geocode(localBountyId),
-      async () => {
-        try {
-          return await geocoder.reverse({
-            latitude: bounty.centerLatitude,
-            longitude: bounty.centerLongitude,
-          });
-        } catch {
-          return null;
-        }
-      },
-    );
-
-    if (location !== null) {
-      await steps.run(paymentStepId.finishDeposit.setLocation(localBountyId), () =>
-        stores.bounties.setLocation(localBountyId, location),
-      );
-    }
-
-    // The bounty tax was already booked when the deposit payment completed; it
-    // is only reported to the pots here. `bountyClaimed` is never touched.
-    const tax = floorToStroops(bounty.totalBounty * config.localBountyTax);
-
-    await steps.emit(paymentStepId.finishDeposit.pots(paymentId), {
-      id: buildEventId.potsUpdatedForBountyTax(paymentId),
-      name: "pots/balance-updated",
-      data: { amount: tax },
-    });
-
-    await steps.emit(paymentStepId.finishDeposit.notice(paymentId), {
-      id: buildEventId.tgBountyDeposited(paymentId),
-      name: "notifications/telegram.post",
-      data: {
-        message: formatBountyDepositNotice(bounty, location, config),
-        type: "BROADCAST",
-      },
-    });
-
-    return { handled: true, location };
-  }
-
-  return { settleExchange, payout, afterCompletion, finishDeposit };
+  return { settleExchange, payout };
 }

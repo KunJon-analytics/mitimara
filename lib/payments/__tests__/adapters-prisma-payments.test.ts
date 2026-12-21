@@ -1,0 +1,463 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  localBountyLogicConfig,
+  subscriptionConfig,
+} from "@/config/rules";
+import { floorToStroops } from "@/lib/payments/rules";
+import { makeSnapshot, setupStores } from "./fixtures";
+
+describe("createPrismaPaymentStores — payments", () => {
+  it("maps findById, findActiveByPurpose, and getCompleted", async () => {
+    const row = {
+      paymentId: "pay-1",
+      amount: 10,
+      type: "DONATE",
+      purposeId: "user-1",
+      status: "INITIALIZED",
+      txId: null,
+      isRefunded: false,
+    };
+    const { stores, prisma } = setupStores();
+    prisma.payment.findUnique.mockResolvedValueOnce(row);
+    await expect(stores.payments.findById("pay-1")).resolves.toEqual(row);
+    expect(prisma.payment.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { paymentId: "pay-1" } }),
+    );
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    await expect(stores.payments.findById("missing")).resolves.toBeNull();
+
+    const completed = { ...row, paymentId: "pay-done", status: "COMPLETED" };
+    prisma.payment.findMany.mockResolvedValueOnce([row, completed]);
+    await expect(
+      stores.payments.findActiveByPurpose("DONATE", "user-1"),
+    ).resolves.toEqual(completed);
+    expect(prisma.payment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          type: "DONATE",
+          purposeId: "user-1",
+          status: { not: "CANCELLED" },
+        },
+      }),
+    );
+
+    prisma.payment.findUnique.mockResolvedValueOnce(completed);
+    await expect(stores.payments.getCompleted("pay-done")).resolves.toEqual(
+      completed,
+    );
+    prisma.payment.findUnique.mockResolvedValueOnce(row);
+    await expect(stores.payments.getCompleted("pay-1")).resolves.toBeNull();
+  });
+
+  it("reserves U2A payments idempotently and handles unique races", async () => {
+    const { stores, prisma } = setupStores();
+    const input = {
+      paymentId: "pay-1",
+      type: "DONATE" as const,
+      purposeId: "user-1",
+      amount: 10,
+    };
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-1" });
+    await expect(stores.payments.reserveU2A(input)).resolves.toBe("reserved");
+    expect(prisma.payment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          paymentId: "pay-1",
+          amount: 10,
+          type: "DONATE",
+          purposeId: "user-1",
+          status: "INITIALIZED",
+        },
+      }),
+    );
+
+    const existing = {
+      paymentId: "pay-1",
+      amount: 10,
+      type: "DONATE",
+      purposeId: "user-1",
+      status: "INITIALIZED",
+      txId: null,
+      isRefunded: false,
+    };
+    prisma.payment.findUnique.mockResolvedValueOnce(existing);
+    await expect(stores.payments.reserveU2A(input)).resolves.toBe(
+      "already_reserved",
+    );
+
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      ...existing,
+      amount: 9,
+    });
+    await expect(stores.payments.reserveU2A(input)).resolves.toBe("conflict");
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.payment.create.mockRejectedValueOnce({ code: "P2002" });
+    prisma.payment.findUnique.mockResolvedValueOnce(existing);
+    await expect(stores.payments.reserveU2A(input)).resolves.toBe(
+      "already_reserved",
+    );
+  });
+
+  it("completes SUBSCRIBE payments in one interactive transaction", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "SUBSCRIBE",
+      purposeId: "user-1",
+      amount: 1,
+    });
+
+    const result = await stores.payments.completeU2A({
+      paymentId: "pay-1",
+      txid: "tx-1",
+    });
+
+    expect(result).toEqual({
+      transitioned: true,
+      type: "SUBSCRIBE",
+      purposeId: "user-1",
+      amount: 1,
+    });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.transactionCalls[0]).toBeUndefined();
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-1", status: "INITIALIZED" },
+      data: { status: "COMPLETED", txId: "tx-1" },
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        points: { increment: subscriptionConfig.userPointsPerPi },
+      },
+    });
+    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("completes LOCAL_BOUNTY payments and books the floored tax + creator bonus", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 29.99,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 29.99,
+      creatorId: "creator-1",
+    });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    const result = await stores.payments.completeU2A({
+      paymentId: "pay-1",
+      txid: "tx-1",
+    });
+
+    expect(result).toEqual({
+      transitioned: true,
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 29.99,
+    });
+    expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
+      where: { id: "bounty-1", paymentId: null },
+      data: {
+        paymentId: "pay-1",
+        bountyClaimed: {
+          increment: floorToStroops(29.99 * localBountyLogicConfig.tax),
+        },
+      },
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "creator-1" },
+      data: {
+        points: {
+          increment: localBountyLogicConfig.minCreatorPoints * 3,
+        },
+      },
+    });
+  });
+
+  it("rolls back when a SUBSCRIBE user row is missing", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "SUBSCRIBE",
+      purposeId: "missing-user",
+      amount: 1,
+    });
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "missing-user" },
+      data: {
+        points: { increment: subscriptionConfig.userPointsPerPi },
+      },
+    });
+  });
+
+  it("rolls back when a LOCAL_BOUNTY creator row is missing", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 10,
+      creatorId: "missing-creator",
+    });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "missing-creator" },
+      data: {
+        points: {
+          increment: localBountyLogicConfig.minCreatorPoints * 3,
+        },
+      },
+    });
+  });
+
+  it("rolls back when the bounty was already deposited", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 10,
+      creatorId: "creator-1",
+    });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+    });
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("reports non-transitioned completion states and missing payments", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.payment.findUnique.mockResolvedValueOnce({ status: "COMPLETED" });
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).resolves.toEqual({ transitioned: false, status: "COMPLETED" });
+
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.payment.findUnique.mockResolvedValueOnce({ status: "CANCELLED" });
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).resolves.toEqual({ transitioned: false, status: "CANCELLED" });
+
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      stores.payments.completeU2A({ paymentId: "missing", txid: "tx-1" }),
+    ).rejects.toMatchObject({ port: "store", reason: "not_found" });
+  });
+
+  it("soft-cancels only INITIALIZED payments and reports race outcomes", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    await expect(stores.payments.cancelU2A("pay-1")).resolves.toBe("cancelled");
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-1", status: "INITIALIZED" },
+      data: { status: "CANCELLED" },
+    });
+    expect("delete" in (prisma.payment as unknown as Record<string, unknown>)).toBe(
+      false,
+    );
+
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.payment.findUnique.mockResolvedValueOnce({ status: "COMPLETED" });
+    await expect(stores.payments.cancelU2A("pay-1")).resolves.toBe("completed");
+
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.payment.findUnique.mockResolvedValueOnce({ status: "CANCELLED" });
+    await expect(stores.payments.cancelU2A("pay-1")).resolves.toBe(
+      "already_cancelled",
+    );
+
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    await expect(stores.payments.cancelU2A("missing")).resolves.toBe("not_found");
+  });
+
+  it("inserts, syncs, marks submitted/completed payments", async () => {
+    const { stores, prisma } = setupStores();
+
+    prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-1" });
+    await stores.payments.insertA2U({
+      paymentId: "pay-1",
+      type: "CLAIM_REWARD",
+      purposeId: "reward-1",
+      amount: 2,
+    });
+    expect(prisma.payment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paymentId: "pay-1",
+          type: "CLAIM_REWARD",
+          purposeId: "reward-1",
+          amount: 2,
+          status: "INITIALIZED",
+        }),
+      }),
+    );
+
+    prisma.payment.create.mockRejectedValueOnce({ code: "P2002" });
+    await expect(
+      stores.payments.insertA2U({
+        paymentId: "pay-1",
+        type: "CLAIM_REWARD",
+        purposeId: "reward-1",
+        amount: 2,
+      }),
+    ).rejects.toMatchObject({ port: "store", reason: "conflict" });
+
+    const snapshot = makeSnapshot({
+      paymentId: "pay-2",
+      transaction: {
+        txid: "tx-pi",
+        verified: true,
+        txUrl: "https://api.testnet.minepi.com/transactions/tx-pi",
+      },
+    });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      status: "INITIALIZED",
+      txId: "tx-existing",
+    });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    await stores.payments.syncFromPi(snapshot, "INITIALIZED");
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-2", status: { not: "COMPLETED" } },
+      data: {
+        amount: snapshot.amount,
+        type: snapshot.type,
+        purposeId: snapshot.purposeId,
+        status: "INITIALIZED",
+        txId: "tx-existing",
+      },
+    });
+
+    prisma.payment.findUnique.mockResolvedValueOnce({ status: "INITIALIZED" });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    await stores.payments.markSubmitted("pay-2", "tx-submitted");
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-2", status: "INITIALIZED" },
+      data: { txId: "tx-submitted" },
+    });
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      stores.payments.markSubmitted("missing", "tx"),
+    ).rejects.toMatchObject({ port: "store", reason: "not_found" });
+
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    await stores.payments.markCompleted("pay-2", "tx-done");
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-2" },
+      data: { status: "COMPLETED", txId: "tx-done" },
+    });
+
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      stores.payments.markCompleted("missing", "tx-done"),
+    ).rejects.toMatchObject({ port: "store", reason: "not_found" });
+  });
+
+  it.each(["INITIALIZED", "CANCELLED"] as const)(
+    "syncFromPi leaves an existing COMPLETED row untouched when called with %s",
+    async (status) => {
+      const { stores, prisma } = setupStores();
+      prisma.payment.findUnique.mockResolvedValueOnce({
+        status: "COMPLETED",
+        txId: "tx-done",
+      });
+
+      await stores.payments.syncFromPi(
+        makeSnapshot({ paymentId: "pay-done", transaction: null }),
+        status,
+      );
+
+      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+      expect(prisma.payment.create).not.toHaveBeenCalled();
+      expect(prisma.payment.upsert).not.toHaveBeenCalled();
+    },
+  );
+
+  it("syncFromPi creates a missing row and handles a racing insert with a guarded update", async () => {
+    const { stores, prisma } = setupStores();
+    const snapshot = makeSnapshot({
+      paymentId: "pay-new",
+      transaction: {
+        txid: "tx-new",
+        verified: true,
+        txUrl: "https://api.testnet.minepi.com/transactions/tx-new",
+      },
+    });
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-new" });
+    await stores.payments.syncFromPi(snapshot, "INITIALIZED");
+    expect(prisma.payment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          paymentId: "pay-new",
+          amount: snapshot.amount,
+          type: snapshot.type,
+          purposeId: snapshot.purposeId,
+          status: "INITIALIZED",
+          txId: "tx-new",
+        },
+      }),
+    );
+
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.payment.create.mockRejectedValueOnce({ code: "P2002" });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      status: "INITIALIZED",
+      txId: "tx-raced",
+    });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    await stores.payments.syncFromPi(snapshot, "CANCELLED");
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { paymentId: "pay-new", status: { not: "COMPLETED" } },
+      data: {
+        amount: snapshot.amount,
+        type: snapshot.type,
+        purposeId: snapshot.purposeId,
+        status: "CANCELLED",
+        txId: "tx-raced",
+      },
+    });
+  });
+});

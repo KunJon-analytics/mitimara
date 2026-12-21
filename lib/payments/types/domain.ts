@@ -1,0 +1,231 @@
+import type { PiTransactionType } from "@/generated/prisma/enums";
+import type { Caller } from "@/lib/auth/core";
+
+export type U2APaymentType = "DONATE" | "SUBSCRIBE" | "LOCAL_BOUNTY";
+
+export type A2UPaymentType = "CLAIM_REWARD" | "POINTS_EXCHANGE";
+
+export type PaymentType = U2APaymentType | A2UPaymentType;
+
+export type PaymentStatus = "INITIALIZED" | "COMPLETED" | "CANCELLED";
+
+export type ExchangeStatus =
+  | "INITIATED"
+  | "VERIFIED"
+  | "PAYMENT_CREATED"
+  | "DENIED";
+
+export type PaymentCaller = Readonly<Pick<Caller, "id" | "uid">>;
+
+export type PiPaymentSnapshot = Readonly<{
+  paymentId: string;
+  uid: string;
+  amount: number;
+  direction: "user_to_app" | "app_to_user";
+  type: string;
+  purposeId: string;
+  toAddress: string;
+  status: Readonly<{
+    developerApproved: boolean;
+    transactionVerified: boolean;
+    developerCompleted: boolean;
+    cancelled: boolean;
+    userCancelled: boolean;
+  }>;
+  transaction: Readonly<{
+    txid: string;
+    verified: boolean;
+    txUrl: string;
+  }> | null;
+}>;
+
+export type HorizonOperation = Readonly<{
+  type: string;
+  assetType: string;
+  to: string;
+  amount: string;
+}>;
+
+export type HorizonTransaction = Readonly<{
+  hash: string;
+  successful: boolean;
+  memoType: string;
+  memo: string;
+  operations: readonly HorizonOperation[];
+}>;
+
+export type StoredPayment = Readonly<{
+  paymentId: string;
+  amount: number;
+  type: string;
+  purposeId: string;
+  status: PaymentStatus;
+  txId: string | null;
+  isRefunded: boolean;
+}>;
+
+export type LocalBountyDepositState = Readonly<{
+  id: string;
+  totalBounty: number;
+  paymentId: string | null;
+  creatorId: string;
+}>;
+
+export type DepositBountyRecord = Readonly<{
+  id: string;
+  title: string;
+  totalBounty: number;
+  centerLatitude: number;
+  centerLongitude: number;
+  radius: number;
+  location: string | null;
+  paymentId: string | null;
+}>;
+
+export type BountyClaimSnapshot = Readonly<{
+  reward: null | Readonly<{
+    id: string;
+    userId: string;
+    uid: string;
+    isClaimed: boolean;
+    treesPlanted: number;
+    treesVerified: number;
+    bounty: Readonly<{
+      id: string;
+      totalBounty: number;
+      bountyClaimed: number;
+      paymentId: string | null;
+      endDate: Date;
+      unclaimed: readonly Readonly<{
+        treesPlanted: number;
+        treesVerified: number;
+      }>[];
+    }>;
+  }>;
+}>;
+
+export type BountyClaimDecision =
+  | {
+      readonly action: "claim";
+      readonly amount: number;
+      readonly uid: string;
+    }
+  | {
+      readonly action: "reject";
+      readonly code: "not_found" | "forbidden" | "not_claimable" | "no_reward";
+      readonly status: 403 | 404 | 409;
+      readonly message: string;
+    };
+
+export type ExchangeReserveSnapshot = Readonly<{
+  user: null | Readonly<{
+    points: number;
+    createdAt: Date;
+    lastExchangeAt: Date | null;
+    eligibleAuthTrees: number;
+  }>;
+  pendingExchangeCount: number;
+  potBalance: number;
+  totalUserPoints: number;
+}>;
+
+export type ExchangeReserveDecision =
+  | {
+      readonly action: "reserve";
+      readonly amount: number;
+      readonly pointsTraded: number;
+      readonly lastExchange: Date;
+      readonly type: "PLANTER_VERIFIER";
+    }
+  | {
+      readonly action: "reject";
+      readonly code:
+        | "not_found"
+        | "insufficient_points"
+        | "pending_exchange"
+        | "cooldown"
+        | "no_eligible_trees"
+        | "invalid_amount";
+      readonly status: 400 | 404 | 409;
+      readonly message: string;
+    };
+
+export type ExchangeSettleSnapshot = Readonly<{
+  exchange: null | Readonly<{
+    id: string;
+    status: ExchangeStatus;
+    amount: number;
+    pointsTraded: number;
+    userId: string;
+    userPoints: number;
+    potBalance: number;
+    uid: string;
+    username: string;
+  }>;
+}>;
+
+export type ExchangeSettleDecision =
+  | {
+      readonly action: "debit";
+      readonly id: string;
+      readonly amount: number;
+      readonly pointsTraded: number;
+      readonly userId: string;
+      readonly uid: string;
+      readonly username: string;
+    }
+  | {
+      readonly action: "deny";
+      readonly id: string;
+      readonly reason: "insufficient_points" | "insufficient_pot";
+    }
+  | { readonly action: "ignore" };
+
+export type PayoutRequest = Readonly<{
+  amount: number;
+  memo: string;
+  purpose: string;
+  uid: string;
+  type: A2UPaymentType;
+}>;
+
+export type PaymentEvent =
+  | Readonly<{
+      id: string;
+      name: "payments/payment-completed";
+      data: Readonly<{ paymentId: string }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "payments/app-to-user";
+      data: Readonly<{
+        amount: number;
+        memo: string;
+        purpose: string;
+        uid: string;
+        type: PiTransactionType;
+      }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "payments/bounty-deposited";
+      data: Readonly<{ localHuntId: string; paymentId: string }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "pots/balance-updated";
+      data: Readonly<{ amount: number }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "points/exchange.added";
+      data: Readonly<{ id: string }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "notifications/telegram.post";
+      data: Readonly<{
+        message: string;
+        type: "BUG_REPORT" | "DEV_MODE" | "BROADCAST" | "ANNOUNCEMENT";
+      }>;
+    }>;

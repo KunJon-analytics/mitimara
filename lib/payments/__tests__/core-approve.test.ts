@@ -1,0 +1,303 @@
+import { describe, expect, it } from "vitest";
+
+import { subscriptionConfig } from "@/config/rules";
+import { createTestPaymentHarness } from "@/lib/payments/testing";
+import {
+  CALLER,
+  makeBounty,
+  makePiPayment,
+  makeStoredPayment,
+} from "./fixtures";
+
+describe("PaymentSettlement.approveU2A", () => {
+  it("approves a DONATE payment and reserves an INITIALIZED row", async () => {
+    const harness = createTestPaymentHarness();
+    harness.piPlatform.setPayment(
+      makePiPayment({ paymentId: "pay-1", type: "DONATE", amount: 10 }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toEqual({
+      ok: true,
+      paymentId: "pay-1",
+      alreadyApproved: false,
+    });
+    const stored = harness.stores.payments.get("pay-1");
+    expect(stored).toMatchObject({
+      paymentId: "pay-1",
+      type: "DONATE",
+      purposeId: CALLER.id,
+      amount: 10,
+      status: "INITIALIZED",
+      txId: null,
+      isRefunded: false,
+    });
+    expect(harness.piPlatform.calls).toEqual([
+      { method: "getPayment", paymentId: "pay-1" },
+      { method: "approve", paymentId: "pay-1" },
+    ]);
+    expect(harness.piPlatform.getPaymentSnapshot("pay-1")?.status.developerApproved).toBe(
+      true,
+    );
+  });
+
+  it("approves a SUBSCRIBE payment at the configured fee", async () => {
+    const harness = createTestPaymentHarness();
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-sub",
+        type: "SUBSCRIBE",
+        amount: subscriptionConfig.fee,
+        purposeId: CALLER.id,
+      }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-sub");
+
+    expect(result).toEqual({
+      ok: true,
+      paymentId: "pay-sub",
+      alreadyApproved: false,
+    });
+    expect(harness.stores.payments.get("pay-sub")).toMatchObject({
+      type: "SUBSCRIBE",
+      amount: subscriptionConfig.fee,
+      purposeId: CALLER.id,
+      status: "INITIALIZED",
+    });
+  });
+
+  it("approves a LOCAL_BOUNTY payment owned by the caller", async () => {
+    const harness = createTestPaymentHarness({
+      seed: { bounties: [makeBounty()] },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-bounty",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-bounty");
+
+    expect(result).toEqual({
+      ok: true,
+      paymentId: "pay-bounty",
+      alreadyApproved: false,
+    });
+    expect(harness.stores.payments.get("pay-bounty")).toMatchObject({
+      type: "LOCAL_BOUNTY",
+      amount: 10,
+      purposeId: "bounty-1",
+      status: "INITIALIZED",
+    });
+  });
+
+  it("is idempotent on re-approve and skips Pi approve when already developerApproved", async () => {
+    const harness = createTestPaymentHarness();
+    harness.piPlatform.setPayment(
+      makePiPayment({ paymentId: "pay-1", type: "DONATE", amount: 10 }),
+    );
+
+    const first = await harness.settlement.approveU2A(CALLER, "pay-1");
+    const second = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(first).toEqual({
+      ok: true,
+      paymentId: "pay-1",
+      alreadyApproved: false,
+    });
+    expect(second).toEqual({
+      ok: true,
+      paymentId: "pay-1",
+      alreadyApproved: true,
+    });
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "approve"),
+    ).toHaveLength(1);
+    expect(harness.stores.payments.size).toBe(1);
+  });
+
+  it("re-approves an existing INITIALIZED row against Pi when not yet developerApproved", async () => {
+    const harness = createTestPaymentHarness({
+      seed: { payments: [makeStoredPayment()] },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({ paymentId: "pay-1", type: "DONATE", amount: 10 }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toEqual({
+      ok: true,
+      paymentId: "pay-1",
+      alreadyApproved: true,
+    });
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "approve"),
+    ).toHaveLength(1);
+  });
+
+  it("rejects a mismatched caller uid", async () => {
+    const harness = createTestPaymentHarness();
+    harness.piPlatform.setPayment(
+      makePiPayment({ paymentId: "pay-1", uid: "other-uid" }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "forbidden",
+      status: 403,
+    });
+    expect(harness.stores.payments.size).toBe(0);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "approve"),
+    ).toHaveLength(0);
+  });
+
+  it.each(["CLAIM_REWARD", "POINTS_EXCHANGE", "UNKNOWN"])(
+    "rejects non-U2A type %s",
+    async (type) => {
+      const harness = createTestPaymentHarness();
+      harness.piPlatform.setPayment(
+        makePiPayment({ paymentId: "pay-1", type }),
+      );
+
+      const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+      expect(result).toMatchObject({
+        ok: false,
+        failure: "unsupported_type",
+        status: 400,
+      });
+      expect(harness.stores.payments.size).toBe(0);
+    },
+  );
+
+  it("rejects a SUBSCRIBE amount mismatch", async () => {
+    const harness = createTestPaymentHarness();
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-1",
+        type: "SUBSCRIBE",
+        amount: subscriptionConfig.fee + 0.5,
+        purposeId: CALLER.id,
+      }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "amount_mismatch",
+      status: 400,
+    });
+    expect(harness.stores.payments.size).toBe(0);
+  });
+
+  it("rejects a LOCAL_BOUNTY amount mismatch", async () => {
+    const harness = createTestPaymentHarness({
+      seed: { bounties: [makeBounty({ totalBounty: 10 })] },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-1",
+        type: "LOCAL_BOUNTY",
+        amount: 9.99,
+        purposeId: "bounty-1",
+      }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "amount_mismatch",
+      status: 400,
+    });
+  });
+
+  it("rejects an already-funded local bounty", async () => {
+    const harness = createTestPaymentHarness({
+      seed: {
+        bounties: [makeBounty({ paymentId: "pay-existing" })],
+      },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-1",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "bounty_already_deposited",
+      status: 409,
+    });
+    expect(harness.stores.payments.size).toBe(0);
+  });
+
+  it.each(["COMPLETED", "CANCELLED"] as const)(
+    "rejects %s existing payment rows with 409",
+    async (status) => {
+      const harness = createTestPaymentHarness({
+        seed: {
+          payments: [makeStoredPayment({ status })],
+        },
+      });
+      harness.piPlatform.setPayment(
+        makePiPayment({ paymentId: "pay-1", type: "DONATE", amount: 10 }),
+      );
+
+      const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+      expect(result).toMatchObject({ ok: false, status: 409 });
+      expect(
+        harness.piPlatform.calls.filter((call) => call.method === "approve"),
+      ).toHaveLength(0);
+    },
+  );
+
+  it("rejects a conflicting INITIALIZED row with 409", async () => {
+    const harness = createTestPaymentHarness({
+      seed: {
+        payments: [
+          makeStoredPayment({
+            type: "SUBSCRIBE",
+            amount: subscriptionConfig.fee,
+            purposeId: CALLER.id,
+          }),
+        ],
+      },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({ paymentId: "pay-1", type: "DONATE", amount: 10 }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-1");
+
+    expect(result).toMatchObject({ ok: false, status: 409 });
+  });
+
+  it("maps a missing Pi payment to 404 not_found", async () => {
+    const harness = createTestPaymentHarness();
+
+    const result = await harness.settlement.approveU2A(CALLER, "missing");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "not_found",
+      status: 404,
+    });
+  });
+});

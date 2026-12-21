@@ -1,105 +1,35 @@
 import {
   buildEventId,
-  decideBountyClaim,
-  decideExchangeReserve,
   validateHorizonTxUrl,
   verifyHorizonTransaction,
   verifyU2AApproval,
   withinStroopTolerance,
-} from "./rules";
-import {
-  PaymentPortError,
-  type PaymentCaller,
-  type PaymentEvent,
-  type PaymentFailure,
-  type PaymentSettlement,
-  type PaymentSettlementDeps,
-  type Settled,
-} from "./types";
+} from "../rules";
+import type {
+  PaymentCaller,
+  PaymentSettlement,
+  PaymentSettlementDeps,
+  Settled,
+} from "../types";
+import type { PaymentSettlementHelpers } from "./index";
 
-function paymentFailure(
-  code: PaymentFailure["failure"],
-  status: PaymentFailure["status"],
-  message: string,
-  extra?: { retryable?: boolean; committed?: boolean },
-): PaymentFailure {
-  return {
-    ok: false,
-    failure: code,
-    status,
-    message,
-    ...(extra?.retryable === undefined ? {} : { retryable: extra.retryable }),
-    ...(extra?.committed === undefined ? {} : { committed: extra.committed }),
-  };
-}
+export type U2APaymentMethods = Pick<
+  PaymentSettlement,
+  "approveU2A" | "completeU2A" | "cancelU2A" | "recoverIncomplete"
+>;
 
-function mapPortError(
-  error: unknown,
-  options: { committed?: boolean } = {},
-): PaymentFailure {
-  const committed =
-    options.committed === true ? { committed: true } : undefined;
-
-  if (error instanceof PaymentPortError) {
-    switch (error.reason) {
-      case "not_found":
-        return paymentFailure("not_found", 404, error.message, committed);
-      case "conflict":
-        return paymentFailure("payment_conflict", 409, error.message, committed);
-      case "unavailable":
-        return paymentFailure("provider_unavailable", 503, error.message, {
-          retryable: true,
-          committed: options.committed,
-        });
-    }
-  }
-
-  const message = error instanceof Error ? error.message : String(error);
-  return paymentFailure("provider_unavailable", 503, message, {
-    retryable: true,
-    committed: options.committed,
-  });
-}
-
-function postCommitPiFailure(error: unknown): PaymentFailure {
-  const message = error instanceof Error ? error.message : String(error);
-  return paymentFailure("provider_unavailable", 503, message, {
-    retryable: true,
-    committed: true,
-  });
-}
-
-export function createPaymentSettlement(
+export function createU2APaymentMethods(
   deps: PaymentSettlementDeps,
-): PaymentSettlement {
+  helpers: PaymentSettlementHelpers,
+): U2APaymentMethods {
+  const { piPlatform, horizon, stores, config } = deps;
   const {
-    piPlatform,
-    horizon,
-    stores,
-    events,
-    config,
-    now = () => new Date(),
-  } = deps;
-
-  async function emitSafely(event: PaymentEvent): Promise<void> {
-    try {
-      await events.send(event);
-    } catch (error) {
-      try {
-        deps.onEventError?.(error, event.name);
-      } catch {
-        // Event error reporting is best-effort.
-      }
-    }
-  }
-
-  async function revalidateAppSafely(): Promise<void> {
-    try {
-      await deps.revalidateApp?.();
-    } catch {
-      // Revalidation is best-effort after a committed payment transition.
-    }
-  }
+    paymentFailure,
+    mapPortError,
+    postCommitPiFailure,
+    emitSafely,
+    revalidateAppSafely,
+  } = helpers;
 
   async function approveU2A(
     caller: PaymentCaller,
@@ -464,93 +394,5 @@ export function createPaymentSettlement(
     }
   }
 
-  async function claimReward(
-    caller: PaymentCaller,
-    rewardId: string,
-  ): Promise<Settled<{ rewardId: string; amount: number }>> {
-    try {
-      const currentNow = now();
-      const decision = await stores.claims.claim(
-        rewardId,
-        caller.id,
-        currentNow,
-        (snapshot) => decideBountyClaim(snapshot, caller.id, currentNow),
-      );
-
-      if (decision.action === "reject") {
-        return paymentFailure(
-          decision.code,
-          decision.status,
-          decision.message,
-        );
-      }
-
-      await emitSafely({
-        id: buildEventId.appToUser("CLAIM_REWARD", rewardId),
-        name: "payments/app-to-user",
-        data: {
-          amount: decision.amount,
-          memo: `Reward Payment for ${config.siteName} Bounty Hunt Contest`,
-          purpose: rewardId,
-          type: "CLAIM_REWARD",
-          uid: decision.uid,
-        },
-      });
-
-      return { ok: true, rewardId, amount: decision.amount };
-    } catch (error) {
-      return mapPortError(error);
-    }
-  }
-
-  async function initiateExchange(
-    caller: PaymentCaller,
-  ): Promise<Settled<{ exchangeId: string }>> {
-    try {
-      const currentNow = now();
-      const decision = await stores.exchanges.reserve(
-        caller.id,
-        currentNow,
-        (snapshot) => decideExchangeReserve(snapshot, currentNow),
-      );
-
-      if (decision.action === "reject") {
-        return paymentFailure(
-          decision.code,
-          decision.status,
-          decision.message,
-        );
-      }
-
-      const exchangeId = decision.exchangeId;
-      if (!exchangeId) {
-        return paymentFailure(
-          "provider_unavailable",
-          503,
-          "Exchange was not created",
-          { retryable: true },
-        );
-      }
-
-      await emitSafely({
-        id: buildEventId.exchangeAdded(exchangeId),
-        name: "points/exchange.added",
-        data: { id: exchangeId },
-      });
-      await revalidateAppSafely();
-
-      return { ok: true, exchangeId };
-    } catch (error) {
-      return mapPortError(error);
-    }
-  }
-
-  return {
-    approveU2A,
-    completeU2A,
-    cancelU2A,
-    recoverIncomplete,
-    claimReward,
-    initiateExchange,
-  };
+  return { approveU2A, completeU2A, cancelU2A, recoverIncomplete };
 }
