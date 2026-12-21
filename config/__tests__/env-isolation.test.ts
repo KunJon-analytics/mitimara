@@ -13,6 +13,8 @@ const PURE_SEAM_FILES = [
   "lib/payments/rules.ts",
   "lib/trees/types.ts",
   "lib/trees/rules.ts",
+  "lib/ai/types.ts",
+  "lib/ai/rules.ts",
 ];
 
 const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [

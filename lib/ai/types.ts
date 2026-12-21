@@ -1,0 +1,289 @@
+import type { LanguageModel, UIMessage } from "ai";
+
+export type AiPortName =
+  | "retriever"
+  | "embedder"
+  | "writer"
+  | "store"
+  | "events"
+  | "climate"
+  | "images"
+  | "site"
+  | "model";
+
+export type AiPortErrorReason = "rejected" | "unavailable";
+
+export class AiPortError extends Error {
+  readonly port: AiPortName;
+  readonly reason: AiPortErrorReason;
+  readonly retryable = true as const;
+
+  constructor(
+    port: AiPortName,
+    reason: AiPortErrorReason,
+    message?: string,
+  ) {
+    super(message ?? `${port}: ${reason}`);
+    this.name = "AiPortError";
+    this.port = port;
+    this.reason = reason;
+  }
+}
+
+export type AiStepPort = Readonly<{
+  run<T>(id: string, fn: () => Promise<T>): Promise<T>;
+}>;
+
+export type VectorMatch = Readonly<{
+  score: number;
+  text: string;
+}>;
+
+export type KnowledgeRecord = Readonly<{
+  id: string;
+  values: readonly number[];
+  metadata: Readonly<{
+    text: string;
+    source: string;
+  }>;
+}>;
+
+export type KnowledgeRetriever = Readonly<{
+  retrieve(query: string): Promise<readonly VectorMatch[]>;
+}>;
+
+export type PassageEmbedder = Readonly<{
+  embedPassages(
+    texts: readonly string[],
+  ): Promise<readonly (readonly number[])[]>;
+}>;
+
+export type KnowledgeWriter = Readonly<{
+  deleteAll(): Promise<void>;
+  upsert(records: readonly KnowledgeRecord[]): Promise<void>;
+}>;
+
+export type MaraPolicy = Readonly<{
+  maxPayloadBytes: number;
+  maxMessages: number;
+  maxMessageChars: number;
+  maxTotalChars: number;
+  retrievalUserTurns: number;
+  retrievalQueryMaxChars: number;
+  retrievalTopK: number;
+  retrievalScoreThreshold: number;
+  maxContextChars: number;
+}>;
+
+export type MaraFailureCode =
+  | "payload_too_large"
+  | "invalid_json"
+  | "invalid_body"
+  | "invalid_messages"
+  | "too_many_messages"
+  | "message_too_long"
+  | "total_too_long"
+  | "invalid_role"
+  | "invalid_final_turn"
+  | "empty_final_turn";
+
+export type MaraParseResult =
+  | Readonly<{
+      ok: true;
+      messages: Array<Omit<UIMessage, "id">>;
+    }>
+  | Readonly<{
+      ok: false;
+      code: MaraFailureCode;
+      message: string;
+    }>;
+
+export type MaraAssistant = Readonly<{
+  respond(request: Request): Promise<Response>;
+}>;
+
+export type MaraDeps = Readonly<{
+  model: LanguageModel;
+  retriever: KnowledgeRetriever;
+  policy?: Partial<MaraPolicy>;
+}>;
+
+export type TreeRecommendationFields = {
+  commonName: string;
+  scientificName: string;
+  description: string;
+  plantingSeason: string;
+  plantingDepth: string;
+  spacing: string;
+  wateringNeeds: string;
+  sunlightNeeds: string;
+  soilRequirements: string;
+  growthRate: string;
+  matureHeight: string;
+  matureWidth: string;
+  recommendedClimate: string;
+  nativeToRegion: boolean;
+  indigenousUses: string;
+  carbonSequestration: string;
+  wildlifeValue: string;
+  otherBenefits: string;
+  recommendationReason: string;
+};
+
+export type TreeRecommendationStatus = "PENDING" | "COMPLETED" | "FAILED";
+
+export type TreeRecommendationRow = Readonly<{
+  requestId: string;
+  status: TreeRecommendationStatus;
+  latitude: number;
+  longitude: number;
+  error: string | null;
+}>;
+
+export type TreeRecommendationRequestInput = Readonly<{
+  userId: string;
+  latitude: number;
+  longitude: number;
+}>;
+
+export type TreeRecommendationRequestResult =
+  | Readonly<{
+      success: true;
+      message: string;
+      requestId: string;
+    }>
+  | Readonly<{
+      success: false;
+      error: string;
+    }>;
+
+export type TreeRecommendationFailResult =
+  | Readonly<{ outcome: "failed"; refunded: number }>
+  | Readonly<{ outcome: "not_pending" }>;
+
+export type TreeRecommendationCompleteResult =
+  | Readonly<{ outcome: "completed"; id: string }>
+  | Readonly<{ outcome: "not_pending" }>;
+
+export type TreeRecommendationCreateResult =
+  | Readonly<{ outcome: "created"; requestId: string }>
+  | Readonly<{ outcome: "insufficient_points" }>;
+
+export type TreeRecommendationStore = Readonly<{
+  getByRequestId(requestId: string): Promise<TreeRecommendationRow | null>;
+  createPendingWithDebit(
+    input: Readonly<{
+      userId: string;
+      requestId: string;
+      latitude: number;
+      longitude: number;
+      cost: number;
+    }>,
+  ): Promise<TreeRecommendationCreateResult>;
+  complete(
+    input: Readonly<{
+      requestId: string;
+      fields: TreeRecommendationFields;
+      imageUrl: string | null;
+    }>,
+  ): Promise<TreeRecommendationCompleteResult>;
+  failAndRefund(
+    input: Readonly<{
+      requestId: string;
+      error: string;
+      refund: number;
+    }>,
+  ): Promise<TreeRecommendationFailResult>;
+}>;
+
+export type TreeRecommendationEvent = Readonly<{
+  id: string;
+  name: "tree.recommendation.requested";
+  data: Readonly<{
+    requestId: string;
+    latitude: number;
+    longitude: number;
+  }>;
+}>;
+
+export type TreeRecommendationEvents = Readonly<{
+  send(event: TreeRecommendationEvent): Promise<void>;
+}>;
+
+export type ClimateResolver = Readonly<{
+  resolve(latitude: number, longitude: number): Promise<string | null>;
+}>;
+
+export type SpeciesImageFinder = Readonly<{
+  find(commonName: string): Promise<string | null>;
+}>;
+
+export type SiteFetcher = Readonly<{
+  fetchText(url: string): Promise<string>;
+}>;
+
+export type TreeRecommender = Readonly<{
+  request(
+    input: TreeRecommendationRequestInput,
+  ): Promise<TreeRecommendationRequestResult>;
+}>;
+
+export type TreeRecommenderDeps = Readonly<{
+  store: TreeRecommendationStore;
+  events: TreeRecommendationEvents;
+  cost: number;
+  newRequestId?: () => string;
+}>;
+
+export type TreeRecommendationProcessResult =
+  | Readonly<{
+      outcome: "completed";
+      id: string;
+      imageUrl: string | null;
+    }>
+  | Readonly<{
+      outcome: "skipped";
+      reason: "not_found" | "terminal";
+    }>;
+
+export type TreeRecommendationWorkers = Readonly<{
+  process(
+    requestId: string,
+    steps: AiStepPort,
+  ): Promise<TreeRecommendationProcessResult>;
+  fail(
+    requestId: string,
+    steps: AiStepPort,
+  ): Promise<TreeRecommendationFailResult>;
+}>;
+
+export type TreeRecommendationWorkerDeps = Readonly<{
+  store: TreeRecommendationStore;
+  model: LanguageModel;
+  climate: ClimateResolver;
+  images: SpeciesImageFinder;
+  cost: number;
+}>;
+
+export type ReindexReport = Readonly<{
+  outcome: "no_chunks" | "dry_run" | "reindexed";
+  pages: number;
+  chunks: number;
+  embedded: number;
+  upserted: number;
+}>;
+
+export type KnowledgeIndexer = Readonly<{
+  reindex(
+    input: Readonly<{ siteUrl: string; dryRun?: boolean }>,
+  ): Promise<ReindexReport>;
+}>;
+
+export type KnowledgeIndexerDeps = Readonly<{
+  fetcher: SiteFetcher;
+  embedder: PassageEmbedder;
+  writer: KnowledgeWriter;
+  chunkSize?: number;
+  chunkOverlap?: number;
+  batchSize?: number;
+}>;
