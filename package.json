@@ -8,7 +8,7 @@
     "vercel-build": "prisma generate && prisma migrate deploy && next build",
     "build": "next build",
     "start": "next start",
-    "ai": "tsx --env-file=.env ai/examples/index.ts",
+    "ai:reindex": "tsx --env-file=.env scripts/reindex-ai.ts",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest"

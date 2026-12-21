@@ -30,28 +30,21 @@ export const env = createEnv({
     // SENTRY
     SENTRY_AUTH_TOKEN: z.string().min(1),
 
-    //LANGSMITH
-    LANGSMITH_TRACING: z.coerce.boolean(),
-    LANGSMITH_ENDPOINT: z.string().url(),
-    LANGSMITH_API_KEY: z.string().min(1),
-    LANGSMITH_PROJECT: z.string().min(1),
-
-    // OPENAPI
-    OPENAI_API_KEY: z.string().min(1),
-
     // OPENROUTER
     OPENROUTER_API_KEY: z.string().min(1),
+    OPENROUTER_CHAT_MODEL: z.string().optional(),
+    OPENROUTER_RECOMMENDATION_MODEL: z.string().optional(),
 
     // PINECONE
     PINECONE_API_KEY: z.string().min(1),
     PINECONE_INDEX: z.string().min(1),
+    PINECONE_NAMESPACE: z.string().optional(),
 
     // LOCATIONIQ
     LOCATIONIQ_ACCESS_TOKEN: z.string().min(1),
 
     // UNSPLASH
     UNSPLASH_ACCESS_KEY: z.string().min(1),
-    UNSPLASH_SECRET_KEY: z.string().min(1),
 
     // CLOUDINARY
     CLOUDINARY_API_SECRET: z.string().min(1),
@@ -110,28 +103,22 @@ export const env = createEnv({
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
 
-    // LANGSMITH
-    LANGSMITH_TRACING: process.env.LANGSMITH_TRACING,
-    LANGSMITH_ENDPOINT: process.env.LANGSMITH_ENDPOINT,
-    LANGSMITH_API_KEY: process.env.LANGSMITH_API_KEY,
-    LANGSMITH_PROJECT: process.env.LANGSMITH_PROJECT,
-
-    // OPEN AI
-    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-
     // OPENROUTER
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+    OPENROUTER_CHAT_MODEL: process.env.OPENROUTER_CHAT_MODEL,
+    OPENROUTER_RECOMMENDATION_MODEL:
+      process.env.OPENROUTER_RECOMMENDATION_MODEL,
 
     // PINECONE
     PINECONE_API_KEY: process.env.PINECONE_API_KEY,
     PINECONE_INDEX: process.env.PINECONE_INDEX,
+    PINECONE_NAMESPACE: process.env.PINECONE_NAMESPACE,
 
     //LOCATIONIQ
     LOCATIONIQ_ACCESS_TOKEN: process.env.LOCATIONIQ_ACCESS_TOKEN,
 
     //UNSPLASH
     UNSPLASH_ACCESS_KEY: process.env.UNSPLASH_ACCESS_KEY,
-    UNSPLASH_SECRET_KEY: process.env.UNSPLASH_SECRET_KEY,
 
     //CLOUDINARY
     NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME:

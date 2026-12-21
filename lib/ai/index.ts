@@ -83,9 +83,15 @@ let pineconeNamespacePromise: Promise<string> | undefined;
 
 async function getPineconeNamespace(): Promise<string> {
   if (!pineconeNamespacePromise) {
-    pineconeNamespacePromise = Promise.resolve(
-      process.env.PINECONE_NAMESPACE?.trim() || DEFAULT_PINECONE_NAMESPACE,
-    );
+    pineconeNamespacePromise = getEnv()
+      .then(
+        (env) =>
+          env.PINECONE_NAMESPACE?.trim() || DEFAULT_PINECONE_NAMESPACE,
+      )
+      .catch((error: unknown) => {
+        pineconeNamespacePromise = undefined;
+        throw error;
+      });
   }
   return pineconeNamespacePromise;
 }
@@ -102,7 +108,7 @@ async function getMaraAssistant(): Promise<MaraAssistant> {
         getEnv(),
       ]);
       const model = openRouter.chat(
-        process.env.OPENROUTER_CHAT_MODEL?.trim() || DEFAULT_CHAT_MODEL,
+        env.OPENROUTER_CHAT_MODEL?.trim() || DEFAULT_CHAT_MODEL,
       );
       return createMaraAssistant({
         model,
@@ -165,7 +171,7 @@ async function getTreeRecommendationWorkers(): Promise<TreeRecommendationWorkers
         getEnv(),
       ]);
       const model = openRouter.chat(
-        process.env.OPENROUTER_RECOMMENDATION_MODEL?.trim() ||
+        env.OPENROUTER_RECOMMENDATION_MODEL?.trim() ||
           DEFAULT_RECOMMENDATION_MODEL,
       );
       return createTreeRecommendationWorkers({

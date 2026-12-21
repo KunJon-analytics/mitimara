@@ -116,19 +116,34 @@ describe("caller-auth action and API regression", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("guards point debits with an atomic conditional user.update where clause", () => {
-    const pointSpendingActionPaths = [
-      "actions/local-bounty/create-bounty.ts",
-      "actions/tree/recommend-tree.ts",
-    ] as const;
+  it("guards direct point debits with an atomic conditional user.update where clause", () => {
+    const source = readSource(
+      join(projectRoot, "actions/local-bounty/create-bounty.ts"),
+    );
     const atomicDebitUpdate =
       /prisma\.user\.update\(\{\s*where:\s*\{(?=[^}]*\bid:\s*caller\.id)(?=[^}]*\bpoints:\s*\{\s*gte:)[^}]*\}/;
-    const offenders = pointSpendingActionPaths.filter(
-      (relativePath) =>
-        !atomicDebitUpdate.test(readSource(join(projectRoot, relativePath))),
+
+    expect(source).toMatch(atomicDebitUpdate);
+  });
+
+  it("delegates tree recommendation requests to treeRecommender.request", () => {
+    const source = readSource(
+      join(projectRoot, "actions/tree/recommend-tree.ts"),
     );
 
-    expect(offenders).toEqual([]);
+    expect(source).toMatch(
+      /import\s*\{[^}]*\btreeRecommender\b[^}]*\}\s*from\s*["']@\/lib\/ai["']/,
+    );
+    expect(source).toMatch(/treeRecommender\.request\s*\(/);
+    expect(source).not.toMatch(/prisma\.user\.update/);
+  });
+
+  it("guards transactional point debits in lib/ai/adapters.ts with a conditional tx.user.update where clause", () => {
+    const source = readSource(join(projectRoot, "lib", "ai", "adapters.ts"));
+    const atomicDebitUpdate =
+      /tx\.user\.update\(\{\s*where:\s*\{(?=[^}]*\bid:\s*input\.userId)(?=[^}]*\bpoints:\s*\{\s*gte:)[^}]*\}/;
+
+    expect(source).toMatch(atomicDebitUpdate);
   });
 });
 
