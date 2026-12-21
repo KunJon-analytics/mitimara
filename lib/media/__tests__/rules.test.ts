@@ -650,6 +650,23 @@ describe("matchesCloudinaryUrlAndHandle", () => {
       ).toBe(false);
     }
   });
+
+  it("rejects bare query/hash suffixes, embedded control chars, and padded whitespace", () => {
+    for (const url of [
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/abc.jpg?",
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/abc.jpg#",
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/abc\n.jpg",
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/abc\r.jpg",
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/abc\t.jpg",
+      " https://res.cloudinary.com/demo-cloud/image/upload/v1/abc.jpg",
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/abc.jpg ",
+    ]) {
+      expect(
+        matchesCloudinaryUrlAndHandle(url, "abc", CLOUD_NAME),
+        JSON.stringify(url),
+      ).toBe(false);
+    }
+  });
 });
 
 describe("extractUploadThingFileKey", () => {
@@ -667,7 +684,14 @@ describe("extractUploadThingFileKey", () => {
   it("rejects wrong paths, query/hash, encoded separators, traversal, and bad hosts", () => {
     for (const url of [
       "https://ufs.sh/f/abc?x=1",
+      "https://ufs.sh/f/abc?",
       "https://ufs.sh/f/abc#frag",
+      "https://ufs.sh/f/abc#",
+      "https://ufs.sh/f/ab\nc",
+      "https://ufs.sh/f/ab\rc",
+      "https://ufs.sh/f/ab\tc",
+      " https://ufs.sh/f/abc",
+      "https://ufs.sh/f/abc ",
       "https://ufs.sh/f/a/b",
       "https://ufs.sh/f/abc/",
       "https://ufs.sh/f/",
@@ -860,6 +884,18 @@ describe("buildMediaDeleteEventId", () => {
     ).toBe("media/file.delete:cloudinary:mitimara/tree-evidence/tree-1/abc");
     expect(buildMediaDeleteEventId("uploadthing", "abc123")).toBe(
       "media/file.delete:uploadthing:abc123",
+    );
+  });
+
+  it("appends a trimmed dedupeKey so rejected and committed deletes do not collide", () => {
+    expect(
+      buildMediaDeleteEventId("cloudinary", "shared-handle", "rejected:tree-1"),
+    ).toBe("media/file.delete:cloudinary:shared-handle:rejected:tree-1");
+    expect(
+      buildMediaDeleteEventId("cloudinary", "shared-handle", "evidence:ev-1"),
+    ).toBe("media/file.delete:cloudinary:shared-handle:evidence:ev-1");
+    expect(buildMediaDeleteEventId("cloudinary", "shared-handle", "   ")).toBe(
+      "media/file.delete:cloudinary:shared-handle",
     );
   });
 });

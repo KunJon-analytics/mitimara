@@ -29,9 +29,13 @@ export function createMediaWorkers(deps: MediaDeps): MediaWorkers {
       job: MediaDeleteJob,
       steps: MediaStepPort,
     ): Promise<MediaDeleteOutcome> {
-      const handle = job.handle.trim();
+      const handle = typeof job.handle === "string" ? job.handle.trim() : "";
       if (!handle) {
         return { outcome: "skipped_blank_handle", provider: job.provider };
+      }
+
+      if (job.provider !== "cloudinary" && job.provider !== "uploadthing") {
+        throw new Error(`Unsupported media provider: ${String(job.provider)}`);
       }
 
       const resourceType = job.resourceType ?? "image";

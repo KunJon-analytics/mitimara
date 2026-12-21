@@ -333,9 +333,15 @@ describe("mediaWorkers.deleteFile", () => {
     );
   });
 
-  it("skips blank and whitespace handles with zero step, DB, or SDK calls", async () => {
+  it("skips blank, whitespace, and non-string legacy handles with zero step, DB, or SDK calls", async () => {
     for (const provider of ["cloudinary", "uploadthing"] as const) {
-      for (const handle of ["", "   ", "\t\n"]) {
+      for (const handle of [
+        "",
+        "   ",
+        "\t\n",
+        undefined as unknown as string,
+        null as unknown as string,
+      ]) {
         const harness = createHarness();
         const steps = createSimulatedMediaStepPort();
 
@@ -353,6 +359,25 @@ describe("mediaWorkers.deleteFile", () => {
         expect(harness.uploadThingDeleter.calls).toEqual([]);
       }
     }
+  });
+
+  it("rejects an unsupported runtime provider instead of falling through to UploadThing", async () => {
+    const harness = createHarness();
+    const steps = createSimulatedMediaStepPort();
+
+    await expect(
+      harness.workers.deleteFile(
+        {
+          provider: "filestack" as "cloudinary",
+          handle: HANDLE,
+        },
+        steps,
+      ),
+    ).rejects.toThrow("Unsupported media provider: filestack");
+    expect(steps.stepIds).toEqual([]);
+    expect(harness.references.calls).toEqual([]);
+    expect(harness.cloudinaryDeleter.calls).toEqual([]);
+    expect(harness.uploadThingDeleter.calls).toEqual([]);
   });
 
   it("blocks referenced handles for both providers before any provider call", async () => {

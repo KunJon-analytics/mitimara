@@ -21,6 +21,11 @@ export const ALLOWED_CLOUDINARY_SIGN_KEYS = [
 const TREE_ID_SEGMENT_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const FORBIDDEN_HANDLE_CHARACTERS_PATTERN = /[\\?#\u0000-\u001f\u007f]/;
 const FORBIDDEN_SEGMENT_CHARACTERS_PATTERN = /[\/\\?#\u0000-\u001f\u007f]/;
+const DISALLOWED_RAW_URL_CHARS_PATTERN = /[?#\u0000-\u001f\u007f]/;
+
+function hasDisallowedRawUrlChars(url: string): boolean {
+  return url !== url.trim() || DISALLOWED_RAW_URL_CHARS_PATTERN.test(url);
+}
 const SEGMENT_EXTENSION_PATTERN = /\.([A-Za-z0-9]{1,10})$/;
 const VERSION_SEGMENT_PATTERN = /^v\d+$/;
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
@@ -266,6 +271,9 @@ export function matchesCloudinaryUrlAndHandle(
   if (normalizedCloudName.length === 0) {
     return false;
   }
+  if (hasDisallowedRawUrlChars(url)) {
+    return false;
+  }
 
   let parsed: URL;
   try {
@@ -349,6 +357,10 @@ export function matchesCloudinaryUrlAndHandle(
 }
 
 export function extractUploadThingFileKey(url: string): string | null {
+  if (hasDisallowedRawUrlChars(url)) {
+    return null;
+  }
+
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -469,8 +481,12 @@ export function validateTreeEvidenceMedia(
 export function buildMediaDeleteEventId(
   provider: MediaProvider,
   handle: string,
+  dedupeKey?: string,
 ): string {
-  return `media/file.delete:${provider}:${handle}`;
+  const normalizedKey = dedupeKey?.trim();
+  return normalizedKey
+    ? `media/file.delete:${provider}:${handle}:${normalizedKey}`
+    : `media/file.delete:${provider}:${handle}`;
 }
 
 export function planTreeEvidenceDeletion(
@@ -510,7 +526,7 @@ export function planTreeEvidenceDeletion(
   return {
     action: "delete",
     event: {
-      id: buildMediaDeleteEventId(provider, handle),
+      id: buildMediaDeleteEventId(provider, handle, input.dedupeKey),
       name: "media/file.delete",
       data: {
         provider,

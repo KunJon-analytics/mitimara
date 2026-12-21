@@ -171,6 +171,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
       type: input.type,
       url: input.url,
       handle: input.handle,
+      dedupeKey: `rejected:${input.treeId}`,
     });
     if (plan.action !== "delete") {
       return;
@@ -263,6 +264,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
         type: result.type,
         url: result.url,
         handle: result.handle,
+        dedupeKey: `evidence:${result.evidenceId}`,
       });
       if (plan.action === "delete") {
         await emitSafely(deps, plan.event);

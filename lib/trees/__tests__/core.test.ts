@@ -697,7 +697,11 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
       });
       expect(harness.events.sent).toEqual([
         {
-          id: buildMediaDeleteEventId("cloudinary", "orphan-handle"),
+          id: buildMediaDeleteEventId(
+            "cloudinary",
+            "orphan-handle",
+            "rejected:tree-1",
+          ),
           name: "media/file.delete",
           data: {
             provider: "cloudinary",
@@ -738,7 +742,11 @@ describe("TreeLifecycle.authorizeEvidenceUpload and addTreeEvidence", () => {
         });
         expect(harness.events.sent).toEqual([
           {
-            id: buildMediaDeleteEventId("cloudinary", "not-editable-handle"),
+            id: buildMediaDeleteEventId(
+              "cloudinary",
+              "not-editable-handle",
+              "rejected:tree-1",
+            ),
             name: "media/file.delete",
             data: {
               provider: "cloudinary",
@@ -921,7 +929,7 @@ describe("TreeLifecycle.deleteTreeEvidence", () => {
     expect(harness.stores.trees.get("tree-1")?.status).toBe("PLANTED");
     expect(harness.events.sent).toEqual([
       {
-        id: buildMediaDeleteEventId("uploadthing", "abc123"),
+        id: buildMediaDeleteEventId("uploadthing", "abc123", "evidence:media-ufs"),
         name: "media/file.delete",
         data: {
           provider: "uploadthing",
@@ -964,7 +972,11 @@ describe("TreeLifecycle.deleteTreeEvidence", () => {
     expect(harness.stores.trees.get("tree-1")?.status).toBe("LISTED");
     expect(harness.events.sent).toEqual([
       {
-        id: buildMediaDeleteEventId("cloudinary", "cloud-handle"),
+        id: buildMediaDeleteEventId(
+          "cloudinary",
+          "cloud-handle",
+          "evidence:media-cloud",
+        ),
         name: "media/file.delete",
         data: {
           provider: "cloudinary",

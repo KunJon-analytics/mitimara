@@ -44,6 +44,7 @@ export type TreeEvidenceMediaInput = Readonly<{
   type: MediaType;
   url: string;
   handle?: string | null;
+  dedupeKey?: string;
 }>;
 
 export type EvidenceMediaValidationResult =
