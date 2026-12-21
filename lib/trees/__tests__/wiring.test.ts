@@ -148,25 +148,29 @@ describe("tree server actions wiring", () => {
 });
 
 describe("sign-cloudinary-params route wiring", () => {
-  it("delegates the evidence gate to treeLifecycle.authorizeEvidenceUpload before signing", () => {
+  it("delegates the evidence gate to treeLifecycle.authorizeEvidenceUpload before signing through mediaStorage", () => {
     const source = readSource("app/api/sign-cloudinary-params/route.ts");
 
     expect(source).toMatch(/from\s+["']@\/lib\/trees["']/);
+    expect(source).toMatch(/from\s+["']@\/lib\/media["']/);
     expect(source).toMatch(
       /treeLifecycle\.authorizeEvidenceUpload\s*\(\s*caller\s*,\s*treeId\s*\)/,
     );
+    expect(source).toMatch(/mediaStorage\.signTreeEvidenceUpload\s*\(/);
 
     const gateIndex = source.indexOf("authorizeEvidenceUpload");
-    const signIndex = source.indexOf("api_sign_request");
+    const signIndex = source.indexOf("signTreeEvidenceUpload");
     expect(gateIndex).toBeGreaterThan(-1);
     expect(signIndex).toBeGreaterThan(gateIndex);
 
+    expect(source).not.toMatch(/["']cloudinary["']/);
+    expect(source).not.toMatch(/@\/env\.mjs/);
     expect(source).not.toMatch(/@\/lib\/prisma/);
     expect(source).not.toMatch(/\bprisma\./);
     expect(source).not.toMatch(/verificationNotStartedStatus/);
   });
 
-  it("preserves 400 validation responses and 403 gate failure responses", () => {
+  it("preserves 400 validation responses and propagates gate/sign status codes", () => {
     const source = readSource("app/api/sign-cloudinary-params/route.ts");
 
     expect(source).toMatch(/Tree id is required/);
@@ -179,7 +183,11 @@ describe("sign-cloudinary-params route wiring", () => {
 
     expect(source).toMatch(/if\s*\(\s*!gate\.ok\s*\)/);
     expect(source).toMatch(/error:\s*gate\.message/);
-    expect(source).toMatch(/status:\s*403/);
+    expect(source).toMatch(/status:\s*gate\.status/);
+    expect(source).toMatch(/if\s*\(\s*!signed\.ok\s*\)/);
+    expect(source).toMatch(/error:\s*signed\.message/);
+    expect(source).toMatch(/status:\s*signed\.status/);
+    expect(source).not.toMatch(/status:\s*403/);
   });
 });
 

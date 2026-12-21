@@ -1,14 +1,6 @@
-import { v2 as cloudinary } from "cloudinary";
-
-import { env } from "@/env.mjs";
 import { withCaller } from "@/lib/auth";
+import { mediaStorage } from "@/lib/media";
 import { treeLifecycle } from "@/lib/trees";
-
-cloudinary.config({
-  cloud_name: env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
-  api_key: env.NEXT_PUBLIC_CLOUDINARY_API_KEY,
-  api_secret: env.CLOUDINARY_API_SECRET,
-});
 
 export const POST = withCaller(async (request, caller) => {
   const treeId = request.nextUrl.searchParams.get("treeId");
@@ -41,13 +33,16 @@ export const POST = withCaller(async (request, caller) => {
 
   const gate = await treeLifecycle.authorizeEvidenceUpload(caller, treeId);
   if (!gate.ok) {
-    return Response.json({ error: gate.message }, { status: 403 });
+    return Response.json({ error: gate.message }, { status: gate.status });
   }
 
-  const signature = cloudinary.utils.api_sign_request(
-    paramsToSign as Record<string, unknown>,
-    env.CLOUDINARY_API_SECRET,
-  );
+  const signed = await mediaStorage.signTreeEvidenceUpload({
+    treeId,
+    paramsToSign: paramsToSign as Record<string, unknown>,
+  });
+  if (!signed.ok) {
+    return Response.json({ error: signed.message }, { status: signed.status });
+  }
 
-  return Response.json({ signature });
+  return Response.json({ signature: signed.signature });
 });

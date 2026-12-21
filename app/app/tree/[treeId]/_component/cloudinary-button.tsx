@@ -3,13 +3,22 @@
 import { CldUploadWidget } from "next-cloudinary";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import useCurrentSession from "@/components/providers/session-provider";
 import { addTreeEvidence } from "@/actions/tree/add-evidence";
+import {
+  TREE_EVIDENCE_UPLOAD_PRESET,
+  buildTreeEvidenceAssetFolder,
+  isSafeTreeIdSegment,
+} from "@/lib/media/rules";
 
 type CloudinaryButtonProps = { treeId: string };
+
+type TreeUploadWidgetOptions = NonNullable<
+  ComponentProps<typeof CldUploadWidget>["options"]
+> & { asset_folder?: string };
 
 const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
   const router = useRouter();
@@ -21,45 +30,48 @@ const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
     accessTokenRef.current = accessToken;
   }, [accessToken]);
 
+  const options: TreeUploadWidgetOptions = {
+    sources: ["local", "camera"],
+    multiple: false,
+    maxFiles: 1,
+    resourceType: "image",
+    clientAllowedFormats: ["image"],
+    maxFileSize: 1000000,
+    singleUploadAutoClose: true,
+    ...(isSafeTreeIdSegment(treeId)
+      ? { asset_folder: buildTreeEvidenceAssetFolder(treeId) }
+      : {}),
+    uploadSignature: async (
+      callback: (signature: string | null, error?: unknown) => void,
+      paramsToSign: Record<string, unknown>
+    ) => {
+      try {
+        const response = await fetch(
+          `/api/sign-cloudinary-params?treeId=${encodeURIComponent(treeId)}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessTokenRef.current}`,
+            },
+            body: JSON.stringify({ paramsToSign }),
+          }
+        );
+        if (!response.ok) {
+          throw new Error("Failed to sign upload parameters");
+        }
+        const result = await response.json();
+        callback(result.signature);
+      } catch (error) {
+        callback(null, error);
+      }
+    },
+  };
+
   return (
     <CldUploadWidget
-      uploadPreset="mitimara"
-      options={{
-        sources: ["local", "camera"],
-        multiple: false,
-        maxFiles: 1,
-        resourceType: "image",
-        clientAllowedFormats: ["image"],
-        maxFileSize: 1000000,
-        singleUploadAutoClose: true,
-        uploadSignature: async (
-          callback: (signature: string | null, error?: unknown) => void,
-          paramsToSign: Record<string, unknown>
-        ) => {
-          try {
-            const response = await fetch(
-              `/api/sign-cloudinary-params?treeId=${encodeURIComponent(
-                treeId
-              )}`,
-              {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${accessTokenRef.current}`,
-                },
-                body: JSON.stringify({ paramsToSign }),
-              }
-            );
-            if (!response.ok) {
-              throw new Error("Failed to sign upload parameters");
-            }
-            const result = await response.json();
-            callback(result.signature);
-          } catch (error) {
-            callback(null, error);
-          }
-        },
-      }}
+      uploadPreset={TREE_EVIDENCE_UPLOAD_PRESET}
+      options={options}
       onSuccess={async (results) => {
         try {
           if (

@@ -24,12 +24,8 @@ export const env = createEnv({
     TELEGRAM_PUBLIC_CHANNEL: z.string().min(1),
     TELEGRAM_PRIVATE_CHANNEL: z.string().min(1),
 
-    // FILESTACK
-    FILESTACK_APP_SECRET: z.string().min(1),
-
     // UPLOADTHING
     UPLOADTHING_TOKEN: z.string().min(1),
-    UPLOADTHING_CALLBACK_URL: z.string().url(),
 
     // SENTRY
     SENTRY_AUTH_TOKEN: z.string().min(1),
@@ -73,9 +69,6 @@ export const env = createEnv({
     // TELEGRAM
     NEXT_PUBLIC_TELEGRAM_GROUP: z.string().min(1),
 
-    // FILESTACK
-    NEXT_PUBLIC_FILESTACK_API_KEY: z.string().min(1),
-
     // CLOUDINARY
     NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: z.string().min(1),
     NEXT_PUBLIC_CLOUDINARY_API_KEY: z.string().min(1),
@@ -110,13 +103,8 @@ export const env = createEnv({
     // AUTH
     ADMIN_USERNAMES: process.env.ADMIN_USERNAMES,
 
-    // FILESTACK
-    NEXT_PUBLIC_FILESTACK_API_KEY: process.env.NEXT_PUBLIC_FILESTACK_API_KEY,
-    FILESTACK_APP_SECRET: process.env.FILESTACK_APP_SECRET,
-
     // UPLOADTHING
     UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
-    UPLOADTHING_CALLBACK_URL: process.env.UPLOADTHING_CALLBACK_URL,
 
     // SENTRY
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,

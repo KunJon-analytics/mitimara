@@ -167,6 +167,15 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
       return;
     }
 
+    const plan = deps.media.planEvidenceDeletion({
+      type: input.type,
+      url: input.url,
+      handle: input.handle,
+    });
+    if (plan.action !== "delete") {
+      return;
+    }
+
     let snapshot: EvidenceAuthSnapshot | null;
     try {
       snapshot = await stores.lifecycle.getEvidenceAuthSnapshot(input.treeId);
@@ -177,14 +186,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
       return;
     }
 
-    const plan = deps.media.planEvidenceDeletion({
-      type: input.type,
-      url: input.url,
-      handle: input.handle,
-    });
-    if (plan.action === "delete") {
-      await emitSafely(deps, plan.event);
-    }
+    await emitSafely(deps, plan.event);
   }
 
   async function addTreeEvidence(
