@@ -88,6 +88,9 @@ type TreeReported = {
     treeId: string;
     report: string;
     reporterId: string;
+    reportId?: string;
+    reporterUsername?: string;
+    treeIsAuthentic?: boolean;
   };
 };
 
@@ -95,6 +98,10 @@ type ReportResolved = {
   data: {
     reportId: string;
     notes: string;
+    treeId?: string;
+    resolution?: "AGREED" | "DECLINED";
+    resolver?: string;
+    treeWasAuthentic?: boolean;
   };
 };
 

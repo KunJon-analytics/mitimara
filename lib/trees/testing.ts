@@ -8,6 +8,7 @@ import {
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 
 import { createTreeLifecycle, createTreePolicing } from "./core";
+import { createTreeWorkers } from "./workers";
 import {
   EDITABLE_TREE_STATUSES,
   VERIFIABLE_TREE_STATUSES,
@@ -1803,10 +1804,12 @@ export function createTestTreeHarness(
 
   const lifecycle = createTreeLifecycle(deps);
   const policing = createTreePolicing(deps);
+  const workers = createTreeWorkers(deps);
 
   return {
     lifecycle,
     policing,
+    workers,
     stores,
     events,
     config,
