@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -275,6 +275,47 @@ describe("AI env override configuration", () => {
       /env\.PINECONE_NAMESPACE\?\.\s*trim\(\)\s*\|\|\s*DEFAULT_PINECONE_NAMESPACE/,
     );
     expect(source).not.toMatch(/process\.env/);
+  });
+});
+
+describe("dead LangChain stack retirement", () => {
+  const DEAD_PATHS = [
+    "app/api/chat",
+    "ai",
+    "inngest/utils/recommend-tree.ts",
+  ] as const;
+
+  it.each(DEAD_PATHS)("%s no longer exists", (relativePath) => {
+    expect(existsSync(join(projectRoot, relativePath)), relativePath).toBe(false);
+  });
+
+  const REMOVED_PACKAGES = [
+    "@ai-sdk/langchain",
+    "@langchain/community",
+    "@langchain/core",
+    "@langchain/langgraph",
+    "@langchain/openai",
+    "@langchain/pinecone",
+    "@langchain/textsplitters",
+    "langchain",
+    "cheerio",
+    "html-to-text",
+  ] as const;
+
+  it("none of the 10 removed packages remain in package.json", () => {
+    const pkg = JSON.parse(readSource("package.json")) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+      optionalDependencies?: Record<string, string>;
+    };
+    const declared = new Set([
+      ...Object.keys(pkg.dependencies ?? {}),
+      ...Object.keys(pkg.devDependencies ?? {}),
+      ...Object.keys(pkg.optionalDependencies ?? {}),
+    ]);
+
+    const remaining = REMOVED_PACKAGES.filter((name) => declared.has(name));
+    expect(remaining).toEqual([]);
   });
 });
 
