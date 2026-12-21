@@ -425,7 +425,7 @@ export function planReportResolution(
           tree.localBountyId !== null &&
           verification.bountyReward !== null &&
           !verification.bountyReward.isClaimed &&
-          verification.bountyReward.treesVerified > 0
+          verification.bountyReward.treesVerified !== 0
         ) {
           bountyRewards.push({
             userId: verification.verifierId,
@@ -463,7 +463,7 @@ export function planReportResolution(
       tree.localBountyId !== null &&
       tree.planterBountyReward !== null &&
       !tree.planterBountyReward.isClaimed &&
-      tree.planterBountyReward.treesPlanted > 0
+      tree.planterBountyReward.treesPlanted !== 0
     ) {
       bountyRewards.push({
         userId: tree.planterId,
@@ -518,7 +518,7 @@ export function planReportResolution(
           tree.localBountyId !== null &&
           verification.bountyReward !== null &&
           !verification.bountyReward.isClaimed &&
-          verification.bountyReward.treesVerified > 0
+          verification.bountyReward.treesVerified !== 0
         ) {
           bountyRewards.push({
             userId: verification.verifierId,

@@ -23,6 +23,7 @@ import type {
   EvidenceAuthSnapshot,
   MediaType,
   ReportableTree,
+  ReportResolutionPlan,
   ReportResolutionSnapshot,
   Reporter,
   TreeEvent,
@@ -198,6 +199,41 @@ async function applyUserPoints(
   }
 }
 
+async function applyTreePatch(
+  tx: Prisma.TransactionClient,
+  treeId: string,
+  treePatch: ReportResolutionPlan["treePatch"],
+  now: Date,
+): Promise<void> {
+  const hasTreePatch =
+    treePatch.isAuthentic !== undefined ||
+    treePatch.archivedAt !== undefined ||
+    treePatch.rewardClaimed !== undefined;
+  if (!hasTreePatch) {
+    return;
+  }
+  const treeData: {
+    isAuthentic?: boolean;
+    archivedAt?: Date | null;
+    rewardClaimed?: boolean;
+    updatedAt: Date;
+  } = { updatedAt: now };
+  if (treePatch.isAuthentic !== undefined) {
+    treeData.isAuthentic = treePatch.isAuthentic;
+  }
+  if (treePatch.archivedAt !== undefined) {
+    treeData.archivedAt = treePatch.archivedAt;
+  }
+  if (treePatch.rewardClaimed !== undefined) {
+    treeData.rewardClaimed = treePatch.rewardClaimed;
+  }
+  await tx.tree.update({
+    where: { id: treeId },
+    data: treeData,
+    select: { id: true },
+  });
+}
+
 async function applyVerifierRewards(
   tx: Prisma.TransactionClient,
   rewards: readonly VerifierClaimUpdate[],
@@ -240,7 +276,10 @@ async function applyBountyRewards(
         if (existing.isClaimed) {
           continue;
         }
-        const next = existing[adjustment.field] + adjustment.delta;
+        const next = Math.max(
+          0,
+          existing[adjustment.field] + adjustment.delta,
+        );
         const data =
           adjustment.field === "treesPlanted"
             ? { treesPlanted: next, updatedAt: now }
@@ -1039,32 +1078,7 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
         );
       }
 
-      const hasTreePatch =
-        plan.treePatch.isAuthentic !== undefined ||
-        plan.treePatch.archivedAt !== undefined ||
-        plan.treePatch.rewardClaimed !== undefined;
-      if (hasTreePatch) {
-        const treeData: {
-          isAuthentic?: boolean;
-          archivedAt?: Date | null;
-          rewardClaimed?: boolean;
-          updatedAt: Date;
-        } = { updatedAt: now };
-        if (plan.treePatch.isAuthentic !== undefined) {
-          treeData.isAuthentic = plan.treePatch.isAuthentic;
-        }
-        if (plan.treePatch.archivedAt !== undefined) {
-          treeData.archivedAt = plan.treePatch.archivedAt;
-        }
-        if (plan.treePatch.rewardClaimed !== undefined) {
-          treeData.rewardClaimed = plan.treePatch.rewardClaimed;
-        }
-        await tx.tree.update({
-          where: { id: plan.treeId },
-          data: treeData,
-          select: { id: true },
-        });
-      }
+      await applyTreePatch(tx, plan.treeId, plan.treePatch, now);
 
       await applyUserPoints(tx, plan.userPoints);
       await applyVerifierRewards(tx, plan.verifierRewards, now);
@@ -1417,6 +1431,149 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
     };
   }
 
+  async function settleLegacyResolvedReport(
+    reportId: string,
+    notes: string,
+    now: Date,
+  ): Promise<Readonly<{
+    reportId: string;
+    resolution: "AGREED" | "DECLINED";
+    resolver: string;
+    notes: string;
+    treeId: string;
+    treeWasAuthentic: boolean;
+  }> | null> {
+    return runSerializable<Readonly<{
+      reportId: string;
+      resolution: "AGREED" | "DECLINED";
+      resolver: string;
+      notes: string;
+      treeId: string;
+      treeWasAuthentic: boolean;
+    }> | null>(async (tx) => {
+      const report = await tx.treeReport.findUnique({
+        where: { id: reportId },
+        select: {
+          id: true,
+          status: true,
+          resolver: true,
+          reporterId: true,
+          reporter: { select: { policingPoints: true } },
+          tree: {
+            select: {
+              id: true,
+              isAuthentic: true,
+              archivedAt: true,
+              planterId: true,
+              localBountyId: true,
+              rewardClaimed: true,
+              planter: { select: { points: true } },
+              verifications: {
+                select: {
+                  id: true,
+                  verifierId: true,
+                  treeIsAuthentic: true,
+                  rewardClaimed: true,
+                  verifier: { select: { points: true } },
+                },
+                orderBy: { id: "asc" },
+              },
+            },
+          },
+        },
+      });
+      if (
+        !report ||
+        report.status === "PENDING" ||
+        report.resolver === null
+      ) {
+        return null;
+      }
+      const tree = report.tree;
+      if (!tree) {
+        return null;
+      }
+
+      const existingLog = await tx.adminLogAction.findFirst({
+        where: { action: `REPORT_RESOLUTION_${reportId}` },
+        select: { reason: true },
+        orderBy: { createdAt: "asc" },
+      });
+      if (existingLog) {
+        return {
+          reportId: report.id,
+          resolution: report.status,
+          resolver: report.resolver,
+          notes: notes || existingLog.reason,
+          treeId: tree.id,
+          treeWasAuthentic:
+            report.status === "AGREED"
+              ? !tree.isAuthentic
+              : tree.isAuthentic,
+        };
+      }
+
+      const rewards = await loadBountyRewards(tx, tree.localBountyId);
+      const snapshot: ReportResolutionSnapshot = {
+        report: {
+          id: report.id,
+          status: report.status,
+          reporterId: report.reporterId,
+          reporterPolicingPoints: report.reporter.policingPoints,
+        },
+        tree: {
+          id: tree.id,
+          isAuthentic: tree.isAuthentic,
+          archivedAt: tree.archivedAt,
+          planterId: tree.planterId,
+          planterPoints: tree.planter.points,
+          localBountyId: tree.localBountyId,
+          rewardClaimed: tree.rewardClaimed,
+          planterBountyReward: rewards.get(tree.planterId) ?? null,
+        },
+        verifications: tree.verifications.map((verification) => ({
+          id: verification.id,
+          verifierId: verification.verifierId,
+          treeIsAuthentic: verification.treeIsAuthentic,
+          rewardClaimed: verification.rewardClaimed,
+          verifierPoints: verification.verifier.points,
+          bountyReward: rewards.get(verification.verifierId) ?? null,
+        })),
+      };
+      const plan = planReportResolution(
+        snapshot,
+        report.status,
+        report.resolver,
+        notes,
+        now,
+      );
+
+      await applyTreePatch(tx, plan.treeId, plan.treePatch, now);
+      await applyUserPoints(tx, plan.userPoints);
+      await applyVerifierRewards(tx, plan.verifierRewards, now);
+      await applyBountyRewards(tx, plan.bountyRewards, now);
+      await tx.adminLogAction.create({
+        data: {
+          action: plan.adminLog.action,
+          reason: plan.adminLog.reason,
+          admin: plan.adminLog.admin,
+          createdAt: now,
+          updatedAt: now,
+        },
+        select: { id: true },
+      });
+
+      return {
+        reportId: report.id,
+        resolution: report.status,
+        resolver: report.resolver,
+        notes,
+        treeId: tree.id,
+        treeWasAuthentic: tree.isAuthentic,
+      };
+    });
+  }
+
   return {
     lifecycle: {
       createTree,
@@ -1439,6 +1596,7 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
       getVerification,
       getReportContext,
       getReportResolutionContext,
+      settleLegacyResolvedReport,
     },
   };
 }

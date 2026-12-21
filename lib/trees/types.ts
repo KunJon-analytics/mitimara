@@ -490,6 +490,18 @@ export type TreeWorkerStorePort = Readonly<{
     treeIsAuthentic: boolean;
     treeArchivedAt: Date | null;
   }> | null>;
+  settleLegacyResolvedReport(
+    reportId: string,
+    notes: string,
+    now: Date,
+  ): Promise<Readonly<{
+    reportId: string;
+    resolution: "AGREED" | "DECLINED";
+    resolver: string;
+    notes: string;
+    treeId: string;
+    treeWasAuthentic: boolean;
+  }> | null>;
 }>;
 
 export type TreeStores = Readonly<{

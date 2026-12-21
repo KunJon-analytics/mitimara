@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   MONTHS_BEFORE_TREES_ARCHIVE,
   PLANTER_ECOSYSTEM_REWARD,
+  POLICING_REWARDS,
   VERIFIER_ECOSYSTEM_REWARD,
 } from "@/config/rules";
 import {
@@ -502,6 +503,40 @@ describe("TreeWorkers.archiveOutdated", () => {
       snapshot.trees.find((tree) => tree.id === "verifying-old")?.archivedAt,
     ).toBeNull();
   });
+
+  it("does not archive editable trees that have a PENDING report", async () => {
+    const cutoff = subMonths(NOW, MONTHS_BEFORE_TREES_ARCHIVE);
+    const old = new Date(cutoff.getTime() - 24 * 60 * 60 * 1000);
+
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        trees: [
+          makeTree({ id: "planted-pending", status: "PLANTED", updatedAt: old }),
+          makeTree({ id: "listed-pending", status: "LISTED", updatedAt: old }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-planted-pending",
+            treeId: "planted-pending",
+            status: "PENDING",
+          }),
+          makeReport({
+            id: "report-listed-pending",
+            treeId: "listed-pending",
+            status: "PENDING",
+          }),
+        ],
+      },
+    });
+    const steps = createSimulatedTreeStepPort({ events: harness.events });
+
+    const result = await harness.workers.archiveOutdated(steps);
+
+    expect(result).toEqual({ archivedCount: 0 });
+    expect(harness.stores.trees.get("planted-pending")?.archivedAt).toBeNull();
+    expect(harness.stores.trees.get("listed-pending")?.archivedAt).toBeNull();
+  });
 });
 
 describe("TreeWorkers simple notifications", () => {
@@ -925,6 +960,98 @@ describe("TreeWorkers.notifyTreeReported", () => {
     ]);
   });
 
+  it("persists a missing report row for a legacy payload, debits a policing point, emits Telegram, and is replay-safe", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ id: PLANTER_ID, username: "planter" }),
+          makeUser({
+            id: OUTSIDER_ID,
+            username: "outsider",
+            points: 10,
+            policingPoints: 2,
+          }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "MATURED",
+            isAuthentic: true,
+          }),
+        ],
+      },
+    });
+    const getReportContext = vi.spyOn(
+      harness.stores.ports.workers,
+      "getReportContext",
+    );
+    const steps = createSimulatedTreeStepPort({ events: harness.events });
+
+    const result = await harness.workers.notifyTreeReported(
+      {
+        treeId: "tree-1",
+        report: "Legacy queued report",
+        reporterId: OUTSIDER_ID,
+      },
+      steps,
+    );
+
+    expect(result).toEqual({ sent: true });
+    expect(getReportContext).toHaveBeenCalledTimes(1);
+    expect(
+      steps.runCounts[treeStepId.treeReported.load("tree-1")],
+    ).toBe(1);
+    const reports = harness.stores.snapshot().reports;
+    expect(reports).toHaveLength(1);
+    const created = reports[0]!;
+    expect(created).toMatchObject({
+      treeId: "tree-1",
+      reporterId: OUTSIDER_ID,
+      report: "Legacy queued report",
+      status: "PENDING",
+      resolver: null,
+    });
+    expect(harness.stores.users.get(OUTSIDER_ID)?.policingPoints).toBe(1);
+    expect(
+      steps.emitCounts[treeStepId.treeReported.notice(created.id)],
+    ).toBe(1);
+    expect(harness.events.sent).toEqual([
+      {
+        id: buildTreeEventId.tgTreeReported(created.id),
+        name: "notifications/telegram.post",
+        data: {
+          message: formatTreeReportedNotice(
+            {
+              reportId: created.id,
+              treeId: "tree-1",
+              report: "Legacy queued report",
+              reporterUsername: "outsider",
+              treeIsAuthentic: true,
+            },
+            harness.config,
+          ),
+          type: "BUG_REPORT",
+        },
+      },
+    ]);
+
+    const replaySteps = createSimulatedTreeStepPort({ events: harness.events });
+    const replay = await harness.workers.notifyTreeReported(
+      {
+        treeId: "tree-1",
+        report: "Legacy queued report",
+        reporterId: OUTSIDER_ID,
+      },
+      replaySteps,
+    );
+
+    expect(replay).toEqual({ sent: true });
+    expect(harness.stores.reports.size).toBe(1);
+    expect(harness.stores.users.get(OUTSIDER_ID)?.policingPoints).toBe(1);
+    expect(harness.events.sent).toHaveLength(1);
+  });
+
   it("returns sent false when a legacy payload cannot be resolved from the DB", async () => {
     const harness = createTestTreeHarness({ now: NOW });
     const steps = createSimulatedTreeStepPort({ events: harness.events });
@@ -950,6 +1077,10 @@ describe("TreeWorkers.notifyReportResolved", () => {
       harness.stores.ports.workers,
       "getReportResolutionContext",
     );
+    const settleLegacyResolvedReport = vi.spyOn(
+      harness.stores.ports.workers,
+      "settleLegacyResolvedReport",
+    );
     const steps = createSimulatedTreeStepPort({ events: harness.events });
     const payload = {
       reportId: "report-1",
@@ -964,6 +1095,7 @@ describe("TreeWorkers.notifyReportResolved", () => {
 
     expect(result).toEqual({ sent: true });
     expect(getReportResolutionContext).not.toHaveBeenCalled();
+    expect(settleLegacyResolvedReport).not.toHaveBeenCalled();
     expect(steps.runCounts).toEqual({});
     expect(harness.events.sent).toEqual([
       {
@@ -1009,9 +1141,9 @@ describe("TreeWorkers.notifyReportResolved", () => {
         ],
       },
     });
-    const getReportResolutionContext = vi.spyOn(
+    const settleLegacyResolvedReport = vi.spyOn(
       harness.stores.ports.workers,
-      "getReportResolutionContext",
+      "settleLegacyResolvedReport",
     );
     const steps = createSimulatedTreeStepPort({ events: harness.events });
 
@@ -1021,7 +1153,7 @@ describe("TreeWorkers.notifyReportResolved", () => {
     );
 
     expect(result).toEqual({ sent: true });
-    expect(getReportResolutionContext).toHaveBeenCalledTimes(1);
+    expect(settleLegacyResolvedReport).toHaveBeenCalledTimes(1);
     expect(
       steps.runCounts[treeStepId.reportResolved.load("report-1")],
     ).toBe(1);
@@ -1100,6 +1232,254 @@ describe("TreeWorkers.notifyReportResolved", () => {
               resolver: "admin",
               notes: "Legacy declined notes",
               treeWasAuthentic: false,
+            },
+            harness.config,
+          ),
+          type: "BUG_REPORT",
+        },
+      },
+    ]);
+  });
+
+  it("settles an unprocessed legacy AGREED resolution, emits non-inverted copy, and is idempotent once AdminLogAction exists", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ id: PLANTER_ID, username: "planter", points: 10, policingPoints: 1 }),
+          makeUser({
+            id: OUTSIDER_ID,
+            username: "outsider",
+            points: 10,
+            policingPoints: 1,
+          }),
+          makeUser({
+            id: VERIFIER_ID,
+            username: "verifier",
+            points: 10,
+            policingPoints: 1,
+          }),
+        ],
+        localBounties: [makeBounty()],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "MATURED",
+            isAuthentic: true,
+            localBountyId: "bounty-1",
+            rewardClaimed: true,
+          }),
+        ],
+        participantRewards: [
+          makeReward({
+            id: "reward-planter",
+            userId: PLANTER_ID,
+            treesPlanted: 2,
+            isClaimed: false,
+          }),
+          makeReward({
+            id: "reward-verifier",
+            userId: VERIFIER_ID,
+            treesVerified: 1,
+            isClaimed: false,
+          }),
+        ],
+        verifications: [
+          makeVerification({
+            id: "verification-1",
+            treeId: "tree-1",
+            verifierId: VERIFIER_ID,
+            treeIsAuthentic: true,
+            rewardClaimed: true,
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER_ID,
+            status: "AGREED",
+            resolver: "admin",
+          }),
+        ],
+      },
+    });
+    const steps = createSimulatedTreeStepPort({ events: harness.events });
+
+    const result = await harness.workers.notifyReportResolved(
+      { reportId: "report-1", notes: "Legacy resolution" },
+      steps,
+    );
+
+    expect(result).toEqual({ sent: true });
+    expect(
+      steps.runCounts[treeStepId.reportResolved.load("report-1")],
+    ).toBe(1);
+    const snapshot = harness.stores.snapshot();
+    expect(snapshot.trees[0]).toMatchObject({
+      id: "tree-1",
+      isAuthentic: false,
+      archivedAt: NOW,
+      rewardClaimed: false,
+    });
+    const usersById = Object.fromEntries(
+      snapshot.users.map((user) => [user.id, user]),
+    );
+    expect(usersById[PLANTER_ID]?.points).toBe(0);
+    expect(usersById[VERIFIER_ID]?.points).toBe(
+      10 - VERIFIER_ECOSYSTEM_REWARD,
+    );
+    expect(usersById[OUTSIDER_ID]?.policingPoints).toBe(1 + POLICING_REWARDS);
+    const rewardsById = Object.fromEntries(
+      snapshot.participantRewards.map((reward) => [reward.id, reward]),
+    );
+    expect(rewardsById["reward-planter"]?.treesPlanted).toBe(1);
+    expect(rewardsById["reward-verifier"]?.treesVerified).toBe(0);
+    expect(snapshot.adminLogs).toEqual([
+      expect.objectContaining({
+        action: "REPORT_RESOLUTION_report-1",
+        reason: "Legacy resolution",
+        admin: "admin",
+      }),
+    ]);
+    expect(harness.events.sent).toEqual([
+      {
+        id: buildTreeEventId.tgReportResolved("report-1"),
+        name: "notifications/telegram.post",
+        data: {
+          message: formatReportResolvedNotice(
+            {
+              reportId: "report-1",
+              treeId: "tree-1",
+              resolution: "AGREED",
+              resolver: "admin",
+              notes: "Legacy resolution",
+              treeWasAuthentic: true,
+            },
+            harness.config,
+          ),
+          type: "BUG_REPORT",
+        },
+      },
+    ]);
+
+    const replaySteps = createSimulatedTreeStepPort({ events: harness.events });
+    const replay = await harness.workers.notifyReportResolved(
+      { reportId: "report-1", notes: "Legacy resolution" },
+      replaySteps,
+    );
+
+    expect(replay).toEqual({ sent: true });
+    const afterReplay = harness.stores.snapshot();
+    expect(afterReplay.adminLogs).toHaveLength(1);
+    expect(afterReplay.trees[0]).toMatchObject({
+      isAuthentic: false,
+      archivedAt: NOW,
+      rewardClaimed: false,
+    });
+    expect(
+      afterReplay.users.find((user) => user.id === PLANTER_ID)?.points,
+    ).toBe(0);
+    expect(
+      afterReplay.users.find((user) => user.id === OUTSIDER_ID)
+        ?.policingPoints,
+    ).toBe(1 + POLICING_REWARDS);
+    expect(
+      afterReplay.participantRewards.find(
+        (reward) => reward.id === "reward-planter",
+      )?.treesPlanted,
+    ).toBe(1);
+    expect(harness.events.sent).toHaveLength(1);
+  });
+
+  it("uses an existing AdminLogAction without double settlement and inverts post-flip tree.isAuthentic for AGREED", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ id: PLANTER_ID, username: "planter", points: 0, policingPoints: 1 }),
+          makeUser({
+            id: OUTSIDER_ID,
+            username: "outsider",
+            points: 10,
+            policingPoints: 3,
+          }),
+        ],
+        localBounties: [makeBounty()],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "MATURED",
+            isAuthentic: false,
+            archivedAt: NOW,
+            localBountyId: "bounty-1",
+            rewardClaimed: false,
+          }),
+        ],
+        participantRewards: [
+          makeReward({
+            id: "reward-planter",
+            userId: PLANTER_ID,
+            treesPlanted: 1,
+            isClaimed: false,
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER_ID,
+            status: "AGREED",
+            resolver: "admin",
+          }),
+        ],
+        adminLogs: [
+          {
+            id: "admin-log-1",
+            admin: "admin",
+            reason: "Original notes",
+            action: "REPORT_RESOLUTION_report-1",
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+      },
+    });
+    const steps = createSimulatedTreeStepPort({ events: harness.events });
+
+    const result = await harness.workers.notifyReportResolved(
+      { reportId: "report-1", notes: "" },
+      steps,
+    );
+
+    expect(result).toEqual({ sent: true });
+    const snapshot = harness.stores.snapshot();
+    expect(snapshot.adminLogs).toHaveLength(1);
+    expect(snapshot.trees[0]).toMatchObject({
+      isAuthentic: false,
+      archivedAt: NOW,
+      rewardClaimed: false,
+    });
+    expect(
+      snapshot.users.find((user) => user.id === OUTSIDER_ID)?.policingPoints,
+    ).toBe(3);
+    expect(
+      snapshot.users.find((user) => user.id === PLANTER_ID)?.points,
+    ).toBe(0);
+    expect(snapshot.participantRewards[0]?.treesPlanted).toBe(1);
+    expect(harness.events.sent).toEqual([
+      {
+        id: buildTreeEventId.tgReportResolved("report-1"),
+        name: "notifications/telegram.post",
+        data: {
+          message: formatReportResolvedNotice(
+            {
+              reportId: "report-1",
+              treeId: "tree-1",
+              resolution: "AGREED",
+              resolver: "admin",
+              notes: "Original notes",
+              treeWasAuthentic: true,
             },
             harness.config,
           ),

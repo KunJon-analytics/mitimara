@@ -1027,6 +1027,106 @@ describe("planReportResolution", () => {
       policingDelta: 0,
     });
   });
+
+  it("emits bounty decrements for negative legacy counts on AGREED + REAL and keeps zero as a no-op", () => {
+    const plan = planReportResolution(
+      makeSnapshot(
+        {
+          isAuthentic: true,
+          planterBountyReward: { isClaimed: false, treesPlanted: -2 },
+        },
+        [
+          {
+            id: "verification-negative",
+            verifierId: "verifier-negative",
+            treeIsAuthentic: true,
+            rewardClaimed: true,
+            verifierPoints: 10,
+            bountyReward: { isClaimed: false, treesVerified: -1 },
+          },
+          {
+            id: "verification-zero",
+            verifierId: "verifier-zero",
+            treeIsAuthentic: true,
+            rewardClaimed: true,
+            verifierPoints: 10,
+            bountyReward: { isClaimed: false, treesVerified: 0 },
+          },
+        ],
+      ),
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+
+    expect(plan.bountyRewards).toEqual([
+      {
+        userId: "planter-1",
+        localBountyId: "bounty-1",
+        field: "treesPlanted",
+        delta: -1,
+        createIfMissing: false,
+      },
+      {
+        userId: "verifier-negative",
+        localBountyId: "bounty-1",
+        field: "treesVerified",
+        delta: -1,
+        createIfMissing: false,
+      },
+    ]);
+  });
+
+  it("emits a decrement for negative treesVerified on AGREED + FAKE and skips zero", () => {
+    const plan = planReportResolution(
+      makeSnapshot(
+        {
+          isAuthentic: false,
+          planterBountyReward: { isClaimed: false, treesPlanted: 1 },
+        },
+        [
+          {
+            id: "verification-negative",
+            verifierId: "verifier-negative",
+            treeIsAuthentic: false,
+            rewardClaimed: false,
+            verifierPoints: 5,
+            bountyReward: { isClaimed: false, treesVerified: -1 },
+          },
+          {
+            id: "verification-zero",
+            verifierId: "verifier-zero",
+            treeIsAuthentic: false,
+            rewardClaimed: false,
+            verifierPoints: 5,
+            bountyReward: { isClaimed: false, treesVerified: 0 },
+          },
+        ],
+      ),
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+
+    expect(plan.bountyRewards).toEqual([
+      {
+        userId: "planter-1",
+        localBountyId: "bounty-1",
+        field: "treesPlanted",
+        delta: 1,
+        createIfMissing: true,
+      },
+      {
+        userId: "verifier-negative",
+        localBountyId: "bounty-1",
+        field: "treesVerified",
+        delta: -1,
+        createIfMissing: false,
+      },
+    ]);
+  });
 });
 
 describe("buildTreeEventId", () => {

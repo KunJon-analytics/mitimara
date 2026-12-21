@@ -580,7 +580,10 @@ export function createInMemoryTreeStores(
           }
           participantRewards.set(existing.id, {
             ...existing,
-            [adjustment.field]: existing[adjustment.field] + adjustment.delta,
+            [adjustment.field]: Math.max(
+              0,
+              existing[adjustment.field] + adjustment.delta,
+            ),
             updatedAt: cloneDate(now),
           });
         } else if (adjustment.createIfMissing) {
@@ -1371,11 +1374,9 @@ export function createInMemoryTreeStores(
         if (!outdatedEditable && !outdatedFakeMatured) {
           continue;
         }
-        if (outdatedFakeMatured) {
-          const report = findReportByTreeId(tree.id);
-          if (report && report.status === "PENDING") {
-            continue;
-          }
+        const report = findReportByTreeId(tree.id);
+        if (report && report.status === "PENDING") {
+          continue;
         }
         trees.set(tree.id, {
           ...tree,
@@ -1542,6 +1543,125 @@ export function createInMemoryTreeStores(
     };
   }
 
+  async function settleLegacyResolvedReport(
+    reportId: string,
+    notes: string,
+    now: Date,
+  ): Promise<Readonly<{
+    reportId: string;
+    resolution: "AGREED" | "DECLINED";
+    resolver: string;
+    notes: string;
+    treeId: string;
+    treeWasAuthentic: boolean;
+  }> | null> {
+    return runSerializable<Readonly<{
+      reportId: string;
+      resolution: "AGREED" | "DECLINED";
+      resolver: string;
+      notes: string;
+      treeId: string;
+      treeWasAuthentic: boolean;
+    }> | null>(() => {
+      const report = reports.get(reportId);
+      if (
+        !report ||
+        report.status === "PENDING" ||
+        report.resolver === null
+      ) {
+        return null;
+      }
+      const tree = trees.get(report.treeId);
+      if (!tree) {
+        return null;
+      }
+      const existingLog = [...adminLogs.values()].find(
+        (log) => log.action === `REPORT_RESOLUTION_${report.id}`,
+      );
+      if (existingLog) {
+        return {
+          reportId: report.id,
+          resolution: report.status,
+          resolver: report.resolver,
+          notes: notes || existingLog.reason,
+          treeId: tree.id,
+          treeWasAuthentic:
+            report.status === "AGREED"
+              ? !tree.isAuthentic
+              : tree.isAuthentic,
+        };
+      }
+
+      const reporterUser = users.get(report.reporterId);
+      const planterUser = users.get(tree.planterId);
+      const planterReward =
+        tree.localBountyId !== null
+          ? findReward(tree.localBountyId, tree.planterId)
+          : undefined;
+      const snapshot: ReportResolutionSnapshot = {
+        report: {
+          id: report.id,
+          status: report.status,
+          reporterId: report.reporterId,
+          reporterPolicingPoints: reporterUser?.policingPoints ?? 0,
+        },
+        tree: {
+          id: tree.id,
+          isAuthentic: tree.isAuthentic,
+          archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+          planterId: tree.planterId,
+          planterPoints: planterUser?.points ?? 0,
+          localBountyId: tree.localBountyId,
+          rewardClaimed: tree.rewardClaimed,
+          planterBountyReward: planterReward
+            ? {
+                isClaimed: planterReward.isClaimed,
+                treesPlanted: planterReward.treesPlanted,
+              }
+            : null,
+        },
+        verifications: treeVerifications(tree.id).map((verification) => {
+          const reward =
+            tree.localBountyId !== null
+              ? findReward(tree.localBountyId, verification.verifierId)
+              : undefined;
+          return {
+            id: verification.id,
+            verifierId: verification.verifierId,
+            treeIsAuthentic: verification.treeIsAuthentic,
+            rewardClaimed: verification.rewardClaimed,
+            verifierPoints:
+              users.get(verification.verifierId)?.points ?? 0,
+            bountyReward: reward
+              ? {
+                  isClaimed: reward.isClaimed,
+                  treesVerified: reward.treesVerified,
+                }
+              : null,
+          };
+        }),
+      };
+      const plan = planReportResolution(
+        snapshot,
+        report.status,
+        report.resolver,
+        notes,
+        now,
+      );
+
+      applyReportResolutionPlan(plan, tree, now);
+
+      return {
+        reportId: report.id,
+        resolution: report.status,
+        resolver: report.resolver,
+        notes,
+        treeId: tree.id,
+        treeWasAuthentic: tree.isAuthentic,
+      };
+    });
+  }
+
   const ports: TreeStores = {
     lifecycle: {
       createTree,
@@ -1564,6 +1684,7 @@ export function createInMemoryTreeStores(
       getVerification,
       getReportContext,
       getReportResolutionContext,
+      settleLegacyResolvedReport,
     },
   };
 

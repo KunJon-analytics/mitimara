@@ -243,8 +243,37 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
       payload.treeIsAuthentic === undefined;
 
     const context = needsFallback
-      ? await steps.run(treeStepId.treeReported.load(payload.treeId), () =>
-          stores.workers.getReportContext(payload.treeId),
+      ? await steps.run(
+          treeStepId.treeReported.load(payload.treeId),
+          async () => {
+            const existing = await stores.workers.getReportContext(
+              payload.treeId,
+            );
+            if (existing) {
+              return existing;
+            }
+            if (payload.reportId !== undefined) {
+              return null;
+            }
+            const created = await stores.policing.createReport(
+              {
+                callerId: payload.reporterId,
+                treeId: payload.treeId,
+                report: payload.report,
+              },
+              now(),
+            );
+            if (!created.ok) {
+              return null;
+            }
+            return {
+              reportId: created.reportId,
+              treeId: payload.treeId,
+              report: payload.report,
+              reporterUsername: created.reporterUsername,
+              treeIsAuthentic: created.treeIsAuthentic,
+            };
+          },
         )
       : null;
 
@@ -301,8 +330,14 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
       payload.resolver === undefined;
 
     const context = needsFallback
-      ? await steps.run(treeStepId.reportResolved.load(payload.reportId), () =>
-          stores.workers.getReportResolutionContext(payload.reportId),
+      ? await steps.run(
+          treeStepId.reportResolved.load(payload.reportId),
+          () =>
+            stores.workers.settleLegacyResolvedReport(
+              payload.reportId,
+              payload.notes,
+              now(),
+            ),
         )
       : null;
 
@@ -318,11 +353,7 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     const treeWasAuthentic =
       payload.treeWasAuthentic !== undefined
         ? payload.treeWasAuthentic
-        : context !== null && resolution !== undefined
-          ? resolution === "AGREED"
-            ? !context.treeIsAuthentic
-            : context.treeIsAuthentic
-          : undefined;
+        : context?.treeWasAuthentic;
 
     if (
       treeId === undefined ||

@@ -18,7 +18,7 @@
 - **Next.js `"use server"` compatibility:** Every file in `actions/**` MUST keep static `export async function <name>(...)` declarations (never `export const`).
 - **Preserve Inngest function exports:** Keep exported names `treePlantedEvent`, `treeInfoUpdatedEvent`, `newEvidenceEvent`, `treeVerificationAddedEvent`, `treeVerificationCompleted`, `treeReportedEvent`, `reportResolvedEvent`, and `archiveOutdatedTrees` so `app/api/inngest/route.ts` continues serving them unchanged.
 - **Inngest v4 2-arg `step.sendEvent`:** Always call `step.sendEvent(stepId, { id, name, data })` with deterministic IDs from `buildTreeEventId`.
-- **Routing policy:** Never use `glm-*` models (per [AGENTS.md](../../../AGENTS.md)); use `opencode-go/deepseek-v4.1-flash` (`high`) for implementation, `opencode-go/kimi-k3.1-pro` (`high`) for per-task reviews, and `gemini-helium` (`high`) for final whole-branch review.
+- **Routing policy:** Follow [AGENTS.md](../../../AGENTS.md): `opencode-go/deepseek-v4.1-flash` (`high`) for implementation; `opencode-go/glm-5.3` (`high`) heavy and `opencode-go/kimi-k3.1-pro` (`high`) alternate reviews; `opencode-go/glm-5.3-flash` for targeted re-reviews; never use `glm-5.4`; escalate to Antigravity `gemini-helium` / `claude-sonnet-5-5` only on blockers.
 - **Windows PowerShell 5.1:** Use `;` and check `$LASTEXITCODE` (never `&&`/`||`).
 - **Verification before claiming any task done:** Run fresh `pnpm exec tsc --noEmit`, `pnpm lint`, and `pnpm test` (plus `pnpm build` on Task 5).
 - **Branch:** Execute on `refactor/tree-lifecycle-and-policing` off `develop`; never commit to `main`.
