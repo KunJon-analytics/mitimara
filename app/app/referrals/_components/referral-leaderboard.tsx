@@ -8,15 +8,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import prisma from "@/lib/prisma";
+import { getReferralLeaderboard } from "@/lib/queries";
 import { truncateText } from "@/lib/utils";
 
 export default async function ReferralLeaderboard() {
-  const leaderboardData = await prisma.user.findMany({
-    orderBy: { noOfReferrals: "desc" },
-    take: 10,
-    select: { username: true, noOfReferrals: true },
-  });
+  const leaderboardData = await getReferralLeaderboard();
 
   return (
     <Card className="mt-8 mb-16">

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getBountyHuntById } from "@/lib/services/bounty-hunt";
+import { getBountyHuntById } from "@/lib/queries";
 import { GeneralTab } from "./_components/general-tab";
 import { StatsTab } from "./_components/stats-tab";
 import { LocationTab } from "./_components/location-tab";

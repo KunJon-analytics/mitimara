@@ -235,29 +235,32 @@ describe("tree inngest workers wiring", () => {
 });
 
 describe("tree read guards and copy cleanup", () => {
-  it("filters archived trees in findNearbyTree", () => {
-    const source = readSource("lib/tree/services.ts");
-    const start = source.indexOf("export const findNearbyTree");
-    const end = source.indexOf("export async function getTree", start);
+  it("filters archived trees in queryNearbyTree", () => {
+    const source = readSource("lib/queries/trees.ts");
+    const start = source.indexOf("export async function queryNearbyTree");
+    const end = source.indexOf("export async function queryTreeById", start);
 
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     expect(source.slice(start, end)).toContain("archivedAt: null");
   });
 
-  it("filters archived trees in the tree code route", () => {
+  it("delegates the tree code route to getTreeCode without prisma", () => {
     const source = readSource("app/api/trees/[treeId]/code/route.ts");
 
-    expect(source).toMatch(/archivedAt:\s*null/);
+    expect(source).toMatch(/from\s+["']@\/lib\/queries["']/);
+    expect(source).toMatch(/getTreeCode\s*\(\s*treeId,\s*caller\.id\s*\)/);
+    expect(source).not.toMatch(/@\/lib\/prisma/);
+    expect(source).not.toMatch(/\bprisma\./);
   });
 
-  it("uses a type-only import for tree services in validations", () => {
+  it("uses type-only imports from lib/queries/types in validations", () => {
     const source = readSource("lib/validations/tree.ts");
 
     expect(source).toMatch(
-      /import\s+type\s*\{\s*findNearbyTree,\s*getTreesAwaitingVerification\s*\}\s*from\s*["']\.\.\/tree\/services["']/,
+      /import\s+type\s*\{[^}]*\}\s*from\s*["']@\/lib\/queries\/types["']/,
     );
-    expect(source).not.toMatch(/import\s*\{\s*findNearbyTree/);
+    expect(source).not.toMatch(/import\s*\{[^}]*findNearbyTree/);
   });
 
   it("removes the obsolete verifier points helper", () => {

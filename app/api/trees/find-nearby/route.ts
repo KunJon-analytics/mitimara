@@ -1,6 +1,6 @@
 import { treeLogicConfig } from "@/config/rules";
 import { withCaller } from "@/lib/auth";
-import { findNearbyTree } from "@/lib/tree/services";
+import { findNearbyTree } from "@/lib/queries";
 import { parseCoordinates } from "@/lib/validations/location";
 
 export const GET = withCaller(async (request, caller) => {

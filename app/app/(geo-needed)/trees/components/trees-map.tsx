@@ -5,7 +5,7 @@ import Map, { MapRef } from "react-map-gl/maplibre";
 
 import { env } from "@/env.mjs";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
-import { TreeData } from "../services";
+import type { TreeData } from "@/lib/queries/types";
 import { PopupInfo } from "../utils";
 import TreeMarkerWithPopup from "./tree-marker-with-popup";
 import TreePopup from "./tree-popup";

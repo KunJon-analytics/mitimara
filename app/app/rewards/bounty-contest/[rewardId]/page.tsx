@@ -11,8 +11,8 @@ import { isPast } from "date-fns";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import prisma from "@/lib/prisma";
 import { getUserRewards } from "@/lib/local-bounty/utils";
+import { getParticipantRewardDetail } from "@/lib/queries";
 import RewardFooter from "./_components/reward-footer";
 
 type RewardDetailPageProps = { params: Promise<{ rewardId: string }> };
@@ -22,29 +22,7 @@ export default async function RewardDetailPage({
 }: RewardDetailPageProps) {
   const rewardId = (await params).rewardId;
 
-  const reward = await prisma.participantReward.findUnique({
-    where: { id: rewardId },
-    select: {
-      localBounty: {
-        select: {
-          title: true,
-          id: true,
-          endDate: true,
-          startDate: true,
-          bountyClaimed: true,
-          totalBounty: true,
-          participantRewards: {
-            select: { treesVerified: true, treesPlanted: true },
-            where: { isClaimed: false },
-          },
-        },
-      },
-      treesPlanted: true,
-      treesVerified: true,
-      isClaimed: true,
-      userId: true,
-    },
-  });
+  const reward = await getParticipantRewardDetail(rewardId);
 
   if (!reward) {
     notFound();

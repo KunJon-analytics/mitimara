@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { getTreeForReport } from "../service";
+import { getTreeForReport } from "@/lib/queries";
 import ReportFormContainer from "./report-form-container";
 
 type Params = Promise<{ treeId: string }>;

@@ -1,7 +1,7 @@
 import * as z from "zod";
 
 import * as $Enums from "@/generated/prisma/enums";
-import type { findNearbyTree, getTreesAwaitingVerification } from "../tree/services";
+import type { NearbyTree, UnverifiedTreeSummary } from "@/lib/queries/types";
 
 export function validateYouTubeUrl(url: string) {
   if (url != undefined || url != "") {
@@ -105,11 +105,9 @@ export const treeVerificationSchema = z
 
 export type TreeVerificationSchema = z.infer<typeof treeVerificationSchema>;
 
-export type NearbyTreeReturnType = Awaited<ReturnType<typeof findNearbyTree>>;
+export type NearbyTreeReturnType = NearbyTree | null;
 
-export type UnverifiedTrees = Awaited<
-  ReturnType<typeof getTreesAwaitingVerification>
->;
+export type UnverifiedTrees = UnverifiedTreeSummary[];
 
 export type VerifyTreeFormState = {
   videoUrl: string;

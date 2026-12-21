@@ -6,7 +6,7 @@ import useProfile from "@/hooks/queries/use-profile";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getTreeReportAuthorization } from "@/lib/trees/rules";
-import type { TreeForReport } from "../service";
+import type { TreeForReport } from "@/lib/queries/types";
 import { TreeReportForm } from "./tree-report-form";
 
 type Props = { tree: TreeForReport };

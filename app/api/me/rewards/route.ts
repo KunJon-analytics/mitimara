@@ -1,7 +1,7 @@
 import { withCaller } from "@/lib/auth";
-import { getUserRewards } from "@/lib/services/profile";
+import { getUserRewardsSummary } from "@/lib/queries";
 
 export const GET = withCaller(async (_request, caller) => {
-  const user = await getUserRewards(caller.id);
+  const user = await getUserRewardsSummary(caller.id);
   return Response.json(user);
 });

@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { getSiteStats } from "@/lib/services/stats";
+import { getSiteStats } from "@/lib/queries";
 import { ACTIVE_COUNTRIES } from "@/config/site";
 import { numberFormatter } from "@/lib/utils";
 import { env } from "@/env.mjs";
@@ -84,8 +84,8 @@ export async function TransparencySection() {
                 ecosystem
               </p>
 
-              {pots
-                ?.sort((a, b) => b.revenueFraction - a.revenueFraction)
+              {[...(pots ?? [])]
+                .sort((a, b) => b.revenueFraction - a.revenueFraction)
                 .map((item, index) => (
                   <div key={index} className="space-y-2">
                     <div className="flex justify-between items-center">

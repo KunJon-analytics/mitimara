@@ -1,4 +1,4 @@
-import { TreeData } from "./services";
+import type { TreeData } from "@/lib/queries/types";
 
 export const treeMarkerStatus = [
   "planted", // alias for all

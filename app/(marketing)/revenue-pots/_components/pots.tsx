@@ -7,7 +7,8 @@ import {
   CardIcon,
   CardTitle,
 } from "@/components/marketing/card";
-import prisma from "@/lib/prisma";
+import { getPublicOpenPots } from "@/lib/queries";
+import { computePotProgressPercent } from "@/lib/queries/rules";
 import {
   Card as ShadCard,
   CardContent as ShadCardContent,
@@ -18,10 +19,7 @@ import { Progress } from "@/components/ui/progress";
 import { siteConfig } from "@/config/site";
 
 export default async function Pots() {
-  const pots = await prisma.pot.findMany({
-    where: { isPublic: true, isOpen: true },
-    select: { balance: true, name: true, revenueFraction: true },
-  });
+  const pots = await getPublicOpenPots();
 
   const totalBalance = pots.reduce((sum, pot) => sum + pot.balance, 0);
 
@@ -58,7 +56,7 @@ export default async function Pots() {
                   {(pot.revenueFraction * 100).toFixed(1)}% of revenue
                 </p>
                 <Progress
-                  value={(pot.balance / totalBalance) * 100}
+                  value={computePotProgressPercent(pot.balance, totalBalance)}
                   className="mt-2"
                 />
               </ShadCardContent>

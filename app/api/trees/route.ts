@@ -1,5 +1,5 @@
 import { withCaller } from "@/lib/auth";
-import { getTreesAwaitingVerification } from "@/lib/tree/services";
+import { getTreesAwaitingVerification } from "@/lib/queries";
 
 export const GET = withCaller(async (_request, caller) => {
   try {

@@ -10,7 +10,7 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { prisma } from "@/lib/prisma";
+import { getCompletedTreeRecommendation } from "@/lib/queries";
 import {
   Card,
   CardContent,
@@ -22,25 +22,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LocalNursery } from "@/types/pi";
 
-async function getRecommendedTree(id: string) {
-  const tree = await prisma.treeRecommendation.findUnique({
-    where: {
-      id,
-    },
-  });
-
-  return tree;
-}
-
 export default async function RecommendedTreePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const tree = await getRecommendedTree(id);
+  const tree = await getCompletedTreeRecommendation(id);
 
-  if (!tree || tree.status !== "COMPLETED") {
+  if (!tree) {
     notFound();
   }
 
@@ -193,7 +183,7 @@ export default async function RecommendedTreePage({
             </CardContent>
           </Card>
 
-          {tree.localNurseries && (
+          {tree.localNurseries ? (
             <Card>
               <CardHeader>
                 <CardTitle>Where to Find This Tree</CardTitle>
@@ -216,7 +206,7 @@ export default async function RecommendedTreePage({
                 </div>
               </CardContent>
             </Card>
-          )}
+          ) : null}
         </div>
       </div>
 

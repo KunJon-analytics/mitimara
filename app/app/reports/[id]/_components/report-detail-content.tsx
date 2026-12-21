@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getReportDetails } from "../service";
+import { getReportDetails } from "@/lib/queries";
 import ResolutionFormContainer from "./resolution-form-container";
 
 type Params = Promise<{ id: string }>;

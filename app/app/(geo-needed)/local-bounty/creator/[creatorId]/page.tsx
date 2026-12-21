@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import prisma from "@/lib/prisma";
+import { getBountiesByCreator } from "@/lib/queries";
 import { BountyHuntsSkeleton } from "../../_components/bounty-hunts-skeleton";
 import { BountyHuntList } from "../../_components/bounty-hunt-list";
 
@@ -14,21 +14,7 @@ export default async function CreatorHuntsPage({
 }: CreatorHuntsPageParams) {
   const creatorId = (await params).creatorId;
 
-  const bountyHuntsPromise = prisma.localBounty.findMany({
-    where: {
-      creatorId,
-    },
-    select: {
-      id: true,
-      title: true,
-      centerLatitude: true,
-      centerLongitude: true,
-      radius: true,
-      startDate: true,
-      endDate: true,
-      totalBounty: true,
-    },
-  });
+  const bountyHuntsPromise = getBountiesByCreator(creatorId);
 
   return (
     <div className="container mx-auto p-4 space-y-6">
