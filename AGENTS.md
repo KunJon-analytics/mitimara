@@ -19,4 +19,4 @@ Pi Network app (Next.js App Router, Prisma/Neon, Tailwind, Inngest, AI SDK, Vite
 Before claiming any code task done, run fresh:
 `pnpm exec tsc --noEmit` · `pnpm lint` · `pnpm test` (+ `pnpm build` if routes/config/rendering changed).
 
-*Testing gotcha:* Do not import `config/site.ts` (or modules importing it, like `lib/tree/is-verification-complete.ts`) in pure unit tests yet — it runs `@/env.mjs` validation at module load.
+*Testing note:* Pure domain rules (`config/rules.ts`), static site metadata (`config/site.ts`), and `inngest/client.ts` are env-free and safe to import in unit tests; only `config/site-url.ts` reads `@/env.mjs`.

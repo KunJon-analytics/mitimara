@@ -93,7 +93,7 @@ Operational guide for running the live hybrid **Antigravity (Google AI Pro) + Op
 
 - **Installed:** `vitest` (`"test": "vitest run"`, `"test:watch": "vitest"`), configured in `vitest.config.ts` with `@/*` aliased to repo root and excludes for `.superpowers/**`, `.scratch/**`, `.next/**`, and `node_modules/**`.
 - **Current smoke test:** `lib/__tests__/utils.test.ts` exercises pure helpers in `lib/utils.ts` (`calculateDistance`, `truncateText`) without requiring `.env`.
-- **Known refactor pitfall:** `config/site.ts` imports `@/env.mjs` at module load, which triggers `@t3-oss/env-nextjs` validation and throws when full env vars are absent. Do not import `config/site.ts` (or modules importing it like `lib/tree/is-verification-complete.ts`) in unit tests until domain constants are decoupled from `env.mjs`.
+- **Env-free imports:** Pure domain rules (`config/rules.ts`), static site metadata (`config/site.ts`), and `inngest/client.ts` are env-free and safe to import in unit tests; only `config/site-url.ts` reads `@/env.mjs`.
 
 ---
 
