@@ -1,0 +1,457 @@
+import { treeLogicConfig } from "@/config/rules";
+import { isWithinEvent } from "@/lib/local-bounty/utils";
+import {
+  createPrismaCodeError,
+  isP2002Error,
+} from "@/lib/shared/prisma-errors";
+
+import {
+  checkVerificationComplete,
+  getTreeEvidenceAuthorization,
+  matchesTreeCode,
+} from "../rules";
+import type {
+  EvidenceAuthSnapshot,
+  MediaType,
+  TreeLifecycleStorePort,
+  TreeResult,
+} from "../types";
+import {
+  cloneDate,
+  failure,
+  isEditableStatus,
+  isVerifiableStatus,
+  type InMemoryTree,
+  type InMemoryTreeState,
+} from "./state";
+import {
+  buildEvidenceSnapshot,
+  countTreeMedia,
+  treeVerifications,
+} from "./state-ops";
+
+export function createInMemoryLifecycleStore(
+  state: InMemoryTreeState,
+): TreeLifecycleStorePort {
+  async function createTree(
+    input: {
+      callerId: string;
+      latitude: number;
+      longitude: number;
+      localBountyId?: string;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string }>> {
+    return state.runSerializable<TreeResult<{ treeId: string }>>(
+      () => {
+        const user = state.users.get(input.callerId);
+        if (!user) {
+          return failure("not_found", 404, "User not found");
+        }
+        if (user.points < treeLogicConfig.minPlanterPoints) {
+          return failure("insufficient_points", 400, "Insufficient points");
+        }
+
+        const bountyId =
+          input.localBountyId && input.localBountyId.length > 0
+            ? input.localBountyId
+            : undefined;
+        if (bountyId !== undefined) {
+          const bounty = state.localBounties.get(bountyId);
+          if (!bounty || bounty.paymentId === null) {
+            return failure(
+              "bounty_not_eligible",
+              400,
+              "Local bounty is not eligible for this location",
+            );
+          }
+          if (
+            bounty.startDate.getTime() > now.getTime() ||
+            bounty.endDate.getTime() < now.getTime()
+          ) {
+            return failure(
+              "bounty_not_eligible",
+              400,
+              "Local bounty is not eligible for this location",
+            );
+          }
+          const geometry = isWithinEvent({
+            eventLat: bounty.centerLatitude,
+            eventLng: bounty.centerLongitude,
+            eventRadius: bounty.radius,
+            userLat: input.latitude,
+            userLng: input.longitude,
+          });
+          if (!geometry.withinEvent) {
+            return failure(
+              "bounty_not_eligible",
+              400,
+              "Local bounty is not eligible for this location",
+            );
+          }
+        }
+
+        state.users.set(user.id, {
+          ...user,
+          points: user.points - treeLogicConfig.minPlanterPoints,
+        });
+
+        const treeId = state.nextId("tree", (candidate) => state.trees.has(candidate));
+        const timestamp = cloneDate(now);
+        state.trees.set(treeId, {
+          id: treeId,
+          planterId: user.id,
+          code: state.nextTreeCode(),
+          latitude: input.latitude,
+          longitude: input.longitude,
+          status: "PLANTED",
+          additionalInfo: null,
+          isAuthentic: false,
+          rewardClaimed: false,
+          dateVerified: null,
+          localBountyId: bountyId ?? null,
+          createdAt: cloneDate(timestamp),
+          updatedAt: cloneDate(timestamp),
+          archivedAt: null,
+        });
+        return { ok: true, treeId };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function editTreeInfo(
+    input: {
+      callerId: string;
+      treeId: string;
+      additionalInfo?: string;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string; updatedAt: Date }>> {
+    return state.runSerializable<TreeResult<{ treeId: string; updatedAt: Date }>>(
+      () => {
+        const tree = state.trees.get(input.treeId);
+        if (!tree) {
+          return failure("not_found", 404, "Tree not found");
+        }
+        if (tree.planterId !== input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "You can only edit state.trees you planted",
+          );
+        }
+        if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+
+        const updatedAt = cloneDate(now);
+        state.trees.set(tree.id, {
+          ...tree,
+          additionalInfo:
+            input.additionalInfo === undefined
+              ? tree.additionalInfo
+              : input.additionalInfo,
+          updatedAt: cloneDate(updatedAt),
+        });
+        return { ok: true, treeId: tree.id, updatedAt };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function getEvidenceAuthSnapshot(
+    treeId: string,
+  ): Promise<EvidenceAuthSnapshot | null> {
+    const tree = state.trees.get(treeId);
+    return tree ? buildEvidenceSnapshot(state, tree) : null;
+  }
+
+  async function addEvidence(
+    input: {
+      callerId: string;
+      treeId: string;
+      url: string;
+      type: MediaType;
+      handle?: string;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string; evidenceId: string }>> {
+    try {
+      return await state.runSerializable<
+        TreeResult<{ treeId: string; evidenceId: string }>
+      >(
+        () => {
+          const tree = state.trees.get(input.treeId);
+          if (!tree) {
+            return failure("not_found", 404, "Tree not found");
+          }
+          const authorization = getTreeEvidenceAuthorization(
+            buildEvidenceSnapshot(state, tree),
+            input.callerId,
+          );
+          if (!authorization.ok) {
+            return authorization;
+          }
+
+          for (const item of state.media.values()) {
+            if (item.url === input.url) {
+              throw createPrismaCodeError(
+                "P2002",
+                "Unique constraint failed on the fields: (`url`)",
+              );
+            }
+          }
+
+          const evidenceId = state.nextId("media", (candidate) =>
+            state.media.has(candidate),
+          );
+          state.media.set(evidenceId, {
+            id: evidenceId,
+            url: input.url,
+            type: input.type,
+            handle: input.handle ?? null,
+            treeId: tree.id,
+            treeVerificationId: null,
+          });
+          state.trees.set(tree.id, {
+            ...tree,
+            status: "LISTED",
+            updatedAt: cloneDate(now),
+          });
+
+          return { ok: true, treeId: tree.id, evidenceId };
+        },
+        (result) => result.ok,
+      );
+    } catch (error) {
+      if (isP2002Error(error)) {
+        return failure(
+          "duplicate_evidence",
+          409,
+          "Media with this URL already exists",
+        );
+      }
+      throw error;
+    }
+  }
+
+  async function deleteEvidence(
+    input: { callerId: string; evidenceId: string },
+    now: Date,
+  ): Promise<
+    TreeResult<{
+      evidenceId: string;
+      url: string;
+      type: MediaType;
+      handle: string | null;
+    }>
+  > {
+    return state.runSerializable<
+      TreeResult<{
+        evidenceId: string;
+        url: string;
+        type: MediaType;
+        handle: string | null;
+      }>
+    >(
+      () => {
+        const item = state.media.get(input.evidenceId);
+        if (!item || item.treeId === null) {
+          return failure("not_found", 404, "Evidence not found");
+        }
+        const tree = state.trees.get(item.treeId);
+        if (!tree) {
+          return failure("not_found", 404, "Evidence not found");
+        }
+        if (tree.planterId !== input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "You can only manage evidence for state.trees you planted",
+          );
+        }
+        if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+
+        state.media.delete(item.id);
+        if (countTreeMedia(state, tree.id) === 0 && tree.status === "LISTED") {
+          state.trees.set(tree.id, {
+            ...tree,
+            status: "PLANTED",
+            updatedAt: cloneDate(now),
+          });
+        }
+
+        return {
+          ok: true,
+          evidenceId: item.id,
+          url: item.url,
+          type: item.type,
+          handle: item.handle,
+        };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function submitVerification(
+    input: {
+      callerId: string;
+      treeId: string;
+      code: string;
+      isAuthentic: boolean;
+      additionalInfo?: string;
+      type?: MediaType;
+      url?: string;
+    },
+    now: Date,
+  ): Promise<
+    TreeResult<{
+      verificationId: string;
+      treeId: string;
+      treeStatus: "VERIFYING" | "VERIFIED";
+    }>
+  > {
+    try {
+      return await state.runSerializable<
+        TreeResult<{
+          verificationId: string;
+          treeId: string;
+          treeStatus: "VERIFYING" | "VERIFIED";
+        }>
+      >(
+        () => {
+          const user = state.users.get(input.callerId);
+          if (!user) {
+            return failure("not_found", 404, "User not found");
+          }
+          const tree = state.trees.get(input.treeId);
+          if (!tree || tree.archivedAt !== null) {
+            return failure("not_found", 404, "Tree not found");
+          }
+          if (!isVerifiableStatus(tree.status)) {
+            return failure(
+              "verification_closed",
+              409,
+              "Tree verification is closed",
+            );
+          }
+          if (tree.planterId === input.callerId) {
+            return failure(
+              "self_verification",
+              403,
+              "You cannot verify your own tree",
+            );
+          }
+          const alreadyVerified = [...state.verifications.values()].some(
+            (verification) =>
+              verification.treeId === tree.id &&
+              verification.verifierId === input.callerId,
+          );
+          if (alreadyVerified) {
+            return failure(
+              "already_verified",
+              409,
+              "You have already verified this tree",
+            );
+          }
+          if (!matchesTreeCode(tree.code, input.code)) {
+            return failure("wrong_tree_code", 400, "Wrong Tree Code");
+          }
+          if (user.points < treeLogicConfig.minVerifierPoints) {
+            return failure("insufficient_points", 400, "Insufficient points");
+          }
+
+          state.users.set(user.id, {
+            ...user,
+            points: user.points - treeLogicConfig.minVerifierPoints,
+          });
+
+          const submissions = treeVerifications(state, tree.id).map(
+            (verification) => verification.treeIsAuthentic,
+          );
+          const completion = checkVerificationComplete(
+            submissions,
+            input.isAuthentic,
+          );
+          const treeStatus: "VERIFYING" | "VERIFIED" =
+            completion.status === "complete" ? "VERIFIED" : "VERIFYING";
+          const updatedTree: InMemoryTree = {
+            ...tree,
+            status: treeStatus,
+            updatedAt: cloneDate(now),
+          };
+          if (completion.status === "complete") {
+            updatedTree.isAuthentic = completion.result;
+            updatedTree.dateVerified = cloneDate(now);
+          }
+          state.trees.set(tree.id, updatedTree);
+
+          const verificationId = state.nextId("verification", (candidate) =>
+            state.verifications.has(candidate),
+          );
+          state.verifications.set(verificationId, {
+            id: verificationId,
+            treeId: tree.id,
+            verifierId: user.id,
+            treeIsAuthentic: input.isAuthentic,
+            additionalInfo: input.additionalInfo ?? null,
+            rewardClaimed: false,
+            createdAt: cloneDate(now),
+            updatedAt: cloneDate(now),
+          });
+
+          if (input.type && input.url) {
+            for (const item of state.media.values()) {
+              if (item.url === input.url) {
+                throw createPrismaCodeError(
+                  "P2002",
+                  "Unique constraint failed on the fields: (`url`)",
+                );
+              }
+            }
+            const mediaId = state.nextId("media", (candidate) =>
+              state.media.has(candidate),
+            );
+            state.media.set(mediaId, {
+              id: mediaId,
+              url: input.url,
+              type: input.type,
+              handle: null,
+              treeId: null,
+              treeVerificationId: verificationId,
+            });
+          }
+
+          return {
+            ok: true,
+            verificationId,
+            treeId: tree.id,
+            treeStatus,
+          };
+        },
+        (result) => result.ok,
+      );
+    } catch (error) {
+      if (isP2002Error(error)) {
+        return failure(
+          "duplicate_evidence",
+          409,
+          "Media with this URL already exists",
+        );
+      }
+      throw error;
+    }
+  }
+
+  return {
+    createTree,
+    editTreeInfo,
+    getEvidenceAuthSnapshot,
+    addEvidence,
+    deleteEvidence,
+    submitVerification,
+  };
+}

@@ -1,0 +1,231 @@
+import {
+  getVerificationQuorum,
+  MIN_POLICING_POINTS,
+  treeLogicConfig,
+} from "@/config/rules";
+
+import type {
+  EditableTreeStatus,
+  EvidenceAuthSnapshot,
+  ReportableTree,
+  Reporter,
+  TreeFailure,
+  TreeFailureCode,
+  TreeReportAuthorization,
+  TreeResult,
+  TreeStatus,
+} from "../types";
+
+export const EDITABLE_TREE_STATUSES = ["PLANTED", "LISTED"] as const;
+
+export const VERIFIABLE_TREE_STATUSES = ["LISTED", "VERIFYING"] as const;
+
+function isEditableTreeStatus(
+  status: TreeStatus,
+): status is EditableTreeStatus {
+  return (EDITABLE_TREE_STATUSES as readonly TreeStatus[]).includes(status);
+}
+
+function failure(
+  code: TreeFailureCode,
+  status: TreeFailure["status"],
+  message: string,
+  retryable?: boolean,
+): TreeFailure {
+  return retryable === undefined
+    ? { ok: false, failure: code, status, message }
+    : { ok: false, failure: code, status, message, retryable };
+}
+
+export function isTreeVerificationEnded(status: TreeStatus): boolean {
+  return (
+    status === "VERIFIED" ||
+    status === "PLANTERS_PAID" ||
+    status === "VERIFIERS_PAID" ||
+    status === "MATURED"
+  );
+}
+
+export function matchesTreeCode(
+  storedCode: string,
+  submittedCode: string,
+): boolean {
+  const stored = storedCode.trim().toLowerCase();
+  const submitted = submittedCode.trim().toLowerCase();
+
+  if (!stored || !submitted) {
+    return false;
+  }
+
+  if (submitted === stored) {
+    return true;
+  }
+
+  const suffix = stored.slice(-6);
+  return suffix.length === 6 && submitted === suffix;
+}
+
+export type VerificationResult =
+  | { status: "complete"; result: boolean }
+  | { status: "incomplete" };
+
+export type VerificationPolicy = {
+  maxVerifications?: number;
+};
+
+export function checkVerificationComplete(
+  submissions: readonly boolean[],
+  newSubmission: boolean,
+  policy?: VerificationPolicy,
+): VerificationResult {
+  const maxVerifications =
+    policy?.maxVerifications ?? treeLogicConfig.maxNoOfTreeVerifications;
+  const cutoff = getVerificationQuorum(maxVerifications);
+
+  const allSubmissions = [...submissions, newSubmission];
+  const realCount = allSubmissions.filter(
+    (submission) => submission === true,
+  ).length;
+  const fakeCount = allSubmissions.filter(
+    (submission) => submission === false,
+  ).length;
+
+  if (realCount >= cutoff && realCount > fakeCount) {
+    return { status: "complete", result: true };
+  }
+
+  if (fakeCount >= cutoff && fakeCount > realCount) {
+    return { status: "complete", result: false };
+  }
+
+  return { status: "incomplete" };
+}
+
+export function getTreeEvidenceAuthorization(
+  snapshot: EvidenceAuthSnapshot | null,
+  callerId: string,
+): TreeResult<{ treeId: string }> {
+  if (!snapshot) {
+    return failure("not_found", 404, "Tree not found");
+  }
+
+  if (snapshot.planterId !== callerId) {
+    return failure(
+      "forbidden",
+      403,
+      "You can only manage evidence for trees you planted",
+    );
+  }
+
+  if (snapshot.archivedAt !== null || !isEditableTreeStatus(snapshot.status)) {
+    return failure("tree_not_editable", 409, "Tree is not editable");
+  }
+
+  if (snapshot.mediaCount >= treeLogicConfig.maxNoOfTreeEvidences) {
+    return failure(
+      "max_evidence_reached",
+      409,
+      "Maximum number of tree evidence items reached",
+    );
+  }
+
+  return { ok: true, treeId: snapshot.treeId };
+}
+
+export function getTreeReportAuthorization(
+  tree: ReportableTree | null,
+  user: Reporter,
+): TreeReportAuthorization {
+  if (!tree) {
+    return { canReport: false, reason: "Tree not found" };
+  }
+
+  if (tree.report) {
+    return {
+      canReport: false,
+      reason: "This tree has already been reported",
+    };
+  }
+
+  if (!user) {
+    return { canReport: false, reason: "User not found" };
+  }
+
+  if (user.policingPoints < MIN_POLICING_POINTS) {
+    return {
+      canReport: false,
+      reason: `You don't have enough policing points (minimum ${MIN_POLICING_POINTS} required)`,
+    };
+  }
+
+  if (tree.isAuthentic) {
+    const isPlanter = tree.planter.id === user.id;
+    const isVerifier = tree.verifications.some(
+      (verification) => verification.verifierId === user.id,
+    );
+
+    if (isPlanter || isVerifier) {
+      return {
+        canReport: false,
+        reason: "You cannot report a tree you planted or verified",
+      };
+    }
+
+    return { canReport: true, reason: null };
+  }
+
+  const isPlanter = tree.planter.id === user.id;
+
+  if (!isPlanter) {
+    return {
+      canReport: false,
+      reason: "Only the tree planter can contest a tree marked as fake",
+    };
+  }
+
+  return { canReport: true, reason: null };
+}
+
+function reportDenialFailure(reason: string): TreeFailure {
+  if (reason === "Tree not found") {
+    return failure("not_found", 404, reason);
+  }
+  if (reason === "This tree has already been reported") {
+    return failure("already_reported", 409, reason);
+  }
+  if (reason.startsWith("You don't have enough policing points")) {
+    return failure("insufficient_policing_points", 400, reason);
+  }
+  return failure("forbidden", 403, reason);
+}
+
+export function evaluateTreeReportEligibility(
+  tree:
+    | (ReportableTree & { status?: TreeStatus; archivedAt?: Date | null })
+    | null,
+  user: Reporter,
+):
+  | { ok: true; kind: "outsider_report" | "planter_contest" }
+  | TreeFailure {
+  if (!tree) {
+    return failure("not_found", 404, "Tree not found");
+  }
+
+  if (tree.archivedAt !== null && tree.archivedAt !== undefined) {
+    return failure("not_found", 404, "Tree not found");
+  }
+
+  if (tree.status !== undefined && tree.status !== "MATURED") {
+    return failure("forbidden", 403, "Only matured trees can be reported");
+  }
+
+  const authorization = getTreeReportAuthorization(tree, user);
+  if (!authorization.canReport) {
+    return reportDenialFailure(authorization.reason);
+  }
+
+  return {
+    ok: true,
+    kind: tree.isAuthentic ? "outsider_report" : "planter_contest",
+  };
+}

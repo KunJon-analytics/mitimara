@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -7,6 +7,13 @@ const projectRoot = process.cwd();
 
 function readSource(relativePath: string): string {
   return readFileSync(join(projectRoot, relativePath), "utf8");
+}
+
+function readSourceDir(relativeDir: string): string {
+  return readdirSync(join(projectRoot, relativeDir))
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => readSource(`${relativeDir}/${name}`))
+    .join("\n");
 }
 
 function importSources(source: string): string[] {
@@ -148,15 +155,16 @@ describe("media inngest delete workers wiring", () => {
 });
 
 describe("lib/trees provider decoupling", () => {
-  it.each(["lib/trees/core.ts", "lib/trees/rules.ts", "lib/trees/types.ts"])(
-    "%s contains zero legacy provider strings",
-    (file) => {
-      const source = readSource(file);
-      expect(source).not.toContain("ufs.sh/f");
-      expect(source).not.toContain("cloudinary/file.delete");
-      expect(source).not.toContain("uploadthing/file.delete");
-    },
-  );
+  it.each([
+    ["lib/trees/core.ts", () => readSource("lib/trees/core.ts")],
+    ["lib/trees/rules", () => readSourceDir("lib/trees/rules")],
+    ["lib/trees/types", () => readSourceDir("lib/trees/types")],
+  ])("%s contains zero legacy provider strings", (_label, loadSource) => {
+    const source = loadSource();
+    expect(source).not.toContain("ufs.sh/f");
+    expect(source).not.toContain("cloudinary/file.delete");
+    expect(source).not.toContain("uploadthing/file.delete");
+  });
 });
 
 describe("cloudinary upload widget wiring", () => {
