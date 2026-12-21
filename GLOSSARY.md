@@ -71,3 +71,11 @@ _Avoid_: cashout, points redemption
 **Revenue Pot**:
 A named Pi accounting bucket that receives a configured share of inbound Pi inflows and funds outbound **Points Exchange** payouts.
 _Avoid_: fund, treasury bucket
+
+**Mara Assistant**:
+MitiMara's grounded support assistant that answers authenticated **User** questions using retrieved site documentation, declining to invent answers unsupported by retrieved context.
+_Avoid_: chatbot, Bamboo, RAG route
+
+**Tree Recommendation**:
+An asynchronous, location-based tree species and planting guide requested by a **User** for **Ecosystem Points**, enriched with regional climate classification and a reference species image.
+_Avoid_: rec agent, AI suggestion, recommended tree job
