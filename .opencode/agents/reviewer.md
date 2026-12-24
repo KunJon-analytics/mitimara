@@ -2,7 +2,7 @@
 name: reviewer
 description: Read-only diff reviewer for spec compliance, correctness, regressions, and security
 mode: subagent
-model: opencode-go/glm-5.3#high
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"

@@ -10,17 +10,17 @@
   "agents": {
     // Built-in Build Agent: Executes implementation tasks
     "build": {
-      "model": "opencode-go/deepseek-v4.1-flash#max",
+      "model": "opencode-go/deepseek-v4.1-flash#high",
     },
 
     // Built-in Plan Agent: preserves v2.6.6 read-only plan hooks
     "plan": {
-      "model": "opencode-go/kimi-k3.1-pro#high",
+      "model": "opencode-go/hy4#high",
     },
 
     // Built-in Explore Agent: preserves v2.6.6 read-only search rules
     "explore": {
-      "model": "opencode-go/deepseek-v4.1-flash#high",
+      "model": "opencode-go/hy4-flash#high",
     },
   },
 

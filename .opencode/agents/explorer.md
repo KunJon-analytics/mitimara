@@ -2,7 +2,7 @@
 name: explorer
 description: Read-only codebase explorer requiring exact file:line citations
 mode: subagent
-model: opencode-go/deepseek-v4.1-flash#high
+model: opencode-go/hy4-flash#high
 permissions:
   - action: edit
     resource: "*"
