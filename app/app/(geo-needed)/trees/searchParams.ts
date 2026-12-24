@@ -1,4 +1,5 @@
 import * as $Enums from "@/generated/prisma/enums";
+import { DEFAULT_TREES_RADIUS_KM } from "@/lib/queries/rules";
 import {
   createSearchParamsCache,
   parseAsInteger,
@@ -11,7 +12,7 @@ import {
 const sortBy = ["distance", "newest", "oldest"] as const;
 export type SortBy = (typeof sortBy)[number];
 
-export const defaultRadius = 6000;
+export const defaultRadius = DEFAULT_TREES_RADIUS_KM;
 
 export const searchParamsParsers = {
   // Use human-readable variable names throughout your codebase

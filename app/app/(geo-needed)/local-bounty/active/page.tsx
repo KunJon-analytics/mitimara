@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PlusCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { getActiveBountyContests } from "@/lib/services/bounty-hunt";
+import { getActiveBountyContests } from "@/lib/queries";
 import { BountyHuntsSkeleton } from "../_components/bounty-hunts-skeleton";
 import { BountyHuntList } from "../_components/bounty-hunt-list";
 

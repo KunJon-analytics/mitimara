@@ -1,15 +1,17 @@
 import RSS from "rss";
 
 import { siteConfig } from "@/config/site";
+import { getSiteUrl } from "@/config/site-url";
 import { getBlogPosts } from "@/lib/content/utils";
 
 export async function GET() {
+  const siteUrl = getSiteUrl();
   const feed = new RSS({
     title: siteConfig.name,
     description: `${siteConfig.name} blog feed"`,
     generator: "RSS for Node and Next.js",
-    feed_url: `${siteConfig.url}/blog/feed.xml`,
-    site_url: `${siteConfig.url}`,
+    feed_url: `${siteUrl}/blog/feed.xml`,
+    site_url: `${siteUrl}`,
     managingEditor: `${siteConfig.admin.email} (${siteConfig.name} Team)`,
     webMaster: `${siteConfig.admin.email} (${siteConfig.name} Team)`,
     copyright: `Copyright ${new Date().getFullYear().toString()}, ${
@@ -30,7 +32,7 @@ export async function GET() {
       feed.item({
         title: post.metadata.title,
         description: post.metadata.summary,
-        url: `${siteConfig.url}/blog/${post.slug}`,
+        url: `${siteUrl}/blog/${post.slug}`,
         author: siteConfig.admin.name,
         date: post.metadata.publishedAt,
       });

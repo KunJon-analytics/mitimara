@@ -16,11 +16,11 @@ import { FormC } from "./form-c";
 import FormStates from "./form-states";
 import { Stepper } from "./stepper";
 import useProfile from "@/hooks/queries/use-profile";
-import { localBountyLogicConfig } from "@/config/site";
+import { localBountyLogicConfig } from "@/config/rules";
 
 export function CreateBountyForm() {
   const { session } = useCurrentSession();
-  const { data: profile } = useProfile(session.id);
+  const { data: profile } = useProfile();
   const {
     state: { latitude, longitude, loading, error },
   } = useCurrentLocation();

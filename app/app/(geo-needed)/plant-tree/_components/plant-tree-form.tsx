@@ -10,7 +10,7 @@ import useCurrentSession from "@/components/providers/session-provider";
 import LoginModal from "@/components/auth/login-modal";
 import useCurrentLocation from "@/components/providers/location-provider";
 import useProfile from "@/hooks/queries/use-profile";
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import Subscribe from "@/components/payments/subscribe";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import ConfirmTreeModal from "./confirm-tree-modal";
@@ -30,7 +30,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
   const [isPending, startTransition] = useTransition();
 
   const { session, accessToken } = useCurrentSession();
-  const { data: profile } = useProfile(session.id);
+  const { data: profile } = useProfile();
   const {
     state: { latitude, longitude, error, loading },
   } = useCurrentLocation();

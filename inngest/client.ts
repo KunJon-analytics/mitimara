@@ -1,6 +1,7 @@
 import { Inngest } from "inngest";
 
-import { TelegramEventType } from "@/lib/notifications/telegram";
+import type { MediaDeleteEventData } from "@/lib/media/types";
+import type { TelegramEventType } from "@/lib/notifications/telegram";
 import { siteConfig } from "@/config/site";
 import * as $Enums from "@/generated/prisma/enums";
 
@@ -56,6 +57,10 @@ type DeleteCloudFile = {
   };
 };
 
+type DeleteMediaFile = {
+  data: MediaDeleteEventData;
+};
+
 type TelegramEvent = {
   data: {
     message: string;
@@ -88,6 +93,9 @@ type TreeReported = {
     treeId: string;
     report: string;
     reporterId: string;
+    reportId?: string;
+    reporterUsername?: string;
+    treeIsAuthentic?: boolean;
   };
 };
 
@@ -95,6 +103,10 @@ type ReportResolved = {
   data: {
     reportId: string;
     notes: string;
+    treeId?: string;
+    resolution?: "AGREED" | "DECLINED";
+    resolver?: string;
+    treeWasAuthentic?: boolean;
   };
 };
 
@@ -129,6 +141,7 @@ export type Events = {
   "tree/verification.completed": TreePlanted;
   "uploadthing/file.delete": DeleteCloudFile;
   "cloudinary/file.delete": DeleteCloudFile;
+  "media/file.delete": DeleteMediaFile;
   "payments/payment-completed": CompletedPayment;
   "pots/balance-updated": PaymentReceived;
   "payments/bounty-deposited": HuntBountyDeposited;

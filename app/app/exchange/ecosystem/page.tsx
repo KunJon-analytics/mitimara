@@ -15,7 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import useProfileRewards from "@/hooks/queries/use-profile-rewards";
-import { MIN_EXCHANGE_POINTS } from "@/config/site";
+import { MIN_EXCHANGE_POINTS } from "@/config/rules";
 import useCurrentSession from "@/components/providers/session-provider";
 import { ExchangeDataTable } from "./_components/exchange-data-table";
 import { ExchangePointsModal } from "./_components/exchange-points-modal";
@@ -23,7 +23,7 @@ import { ExchangePointsModal } from "./_components/exchange-points-modal";
 function PointExchangeContent() {
   const { session, isPending } = useCurrentSession();
 
-  const { data, isLoading } = useProfileRewards(session.id);
+  const { data, isLoading } = useProfileRewards();
 
   if (!session.isLoggedIn) {
     return (

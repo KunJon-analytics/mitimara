@@ -19,7 +19,7 @@ import RecommendationStatusBadge from "./recommendation-status-badge";
 
 function RecommendationsList() {
   const { session } = useCurrentSession();
-  const { data, isLoading } = useProfile(session.id);
+  const { data, isLoading } = useProfile();
 
   console.log({ data });
 

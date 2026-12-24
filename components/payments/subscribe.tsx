@@ -5,7 +5,8 @@ import { Pi } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { siteConfig, subscriptionConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { subscriptionConfig } from "@/config/rules";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import {
   Credenza,
@@ -18,7 +19,7 @@ import {
   CredenzaTrigger,
 } from "@/components/ui/credenza";
 import { PaymentDTOMemo } from "@/types/pi";
-import { piPaymentCallbacks } from "@/lib/pi/callbacks";
+import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import { cn } from "@/lib/utils";
 import { Button, ButtonProps } from "../ui/button";
 import useCurrentSession from "../providers/session-provider";
@@ -35,7 +36,7 @@ const Subscribe = ({
   ...props
 }: SubscribeProps) => {
   const [open, setOpen] = useState(false);
-  const { session, logout, status } = useCurrentSession();
+  const { session, logout, status, accessToken } = useCurrentSession();
   const [isPending, startTransition] = useTransition();
   const queryClient = useQueryClient();
 
@@ -57,6 +58,11 @@ const Subscribe = ({
   function subscribe() {
     startTransition(async () => {
       try {
+        if (!accessToken) {
+          toast.error("Session expired, please sign in again.");
+          return;
+        }
+
         const paymentData: {
           amount: number;
           memo: string;
@@ -69,7 +75,7 @@ const Subscribe = ({
 
         const payment = await window.Pi.createPayment(
           paymentData,
-          piPaymentCallbacks
+          createPiPaymentCallbacks(accessToken)
         );
         console.log({ payment });
       } catch (error) {

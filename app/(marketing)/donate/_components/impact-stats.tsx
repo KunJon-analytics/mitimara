@@ -1,7 +1,7 @@
 import { TreesIcon as Tree, Users, Globe, Coins } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { getSiteStats } from "@/lib/services/stats";
+import { getSiteStats } from "@/lib/queries";
 import { numberFormatter } from "@/lib/utils";
 import { ACTIVE_COUNTRIES } from "@/config/site";
 

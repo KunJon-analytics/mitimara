@@ -8,20 +8,14 @@
     "vercel-build": "prisma generate && prisma migrate deploy && next build",
     "build": "next build",
     "start": "next start",
-    "ai": "tsx --env-file=.env ai/examples/index.ts",
-    "migrate-file": "tsx --env-file=.env task/migrate-files.ts",
-    "lint": "eslint ."
+    "ai:reindex": "tsx --env-file=.env scripts/reindex-ai.ts",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "@ai-sdk/langchain": "3.0.198",
     "@ai-sdk/react": "4.0.203",
     "@hookform/resolvers": "^7.0.21",
-    "@langchain/community": "^1.1.29",
-    "@langchain/core": "^1.5.5",
-    "@langchain/langgraph": "^1.8.1",
-    "@langchain/openai": "^1.8.8",
-    "@langchain/pinecone": "^1.0.3",
-    "@langchain/textsplitters": "^1.0.2",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "^16.5.2",
@@ -56,17 +50,13 @@
     "ai": "^7.1.7",
     "axios": "^1.22.0",
     "boring-avatars": "^2.0.4",
-    "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "cloudinary": "^2.12.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "dotenv": "^18.0.10",
-    "filestack-js": "^4.3.10",
     "framer-motion": "^15.0.3",
-    "html-to-text": "^9.0.5",
     "inngest": "^4.28.0",
-    "langchain": "^1.6.12",
     "lucide-react": "^1.93.0",
     "maplibre-gl": "^6.22.0",
     "marked": "^18.4.2",
@@ -110,7 +100,8 @@
     "tailwindcss": "^4.3.5",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

@@ -1,0 +1,331 @@
+import { subscriptionConfig } from "@/config/rules";
+
+import type {
+  A2UPaymentType,
+  HorizonTransaction,
+  LocalBountyDepositState,
+  PaymentCaller,
+  PaymentFailure,
+  PiPaymentSnapshot,
+  StoredPayment,
+  U2APaymentType,
+} from "../types";
+
+export const STROOP_SCALE = 1e7;
+export const AMOUNT_TOLERANCE = 1e-7;
+export const ALLOWED_HORIZON_ORIGINS = [
+  "https://api.mainnet.minepi.com",
+  "https://api.testnet.minepi.com",
+] as const;
+
+const HORIZON_TX_PATH = /^\/transactions\/[a-f0-9]+$/i;
+
+export function floorToStroops(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return 0;
+  }
+
+  return Math.floor(amount * STROOP_SCALE + 1e-7) / STROOP_SCALE;
+}
+
+export function withinStroopTolerance(
+  a: number,
+  b: number,
+  tolerance: number = AMOUNT_TOLERANCE,
+): boolean {
+  return (
+    Number.isFinite(a) &&
+    Number.isFinite(b) &&
+    Math.abs(a - b) <= tolerance
+  );
+}
+
+export function isU2APaymentType(value: string): value is U2APaymentType {
+  return (
+    value === "DONATE" || value === "SUBSCRIBE" || value === "LOCAL_BOUNTY"
+  );
+}
+
+export function isA2UPaymentType(value: string): value is A2UPaymentType {
+  return value === "CLAIM_REWARD" || value === "POINTS_EXCHANGE";
+}
+
+export function validateHorizonTxUrl(
+  rawUrl: string,
+  allowedOrigins: readonly string[] = ALLOWED_HORIZON_ORIGINS,
+): { ok: true; url: string } | { ok: false; reason: string } {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return { ok: false, reason: "Malformed Horizon transaction URL" };
+  }
+
+  if (url.protocol !== "https:") {
+    return { ok: false, reason: "Horizon transaction URL must use HTTPS" };
+  }
+
+  if (url.username !== "" || url.password !== "") {
+    return {
+      ok: false,
+      reason: "Horizon transaction URL must not include credentials",
+    };
+  }
+
+  if (url.search !== "" || url.hash !== "" || /[?#]/.test(rawUrl)) {
+    return {
+      ok: false,
+      reason: "Horizon transaction URL must not include a query or hash",
+    };
+  }
+
+  if (!allowedOrigins.includes(url.origin)) {
+    return {
+      ok: false,
+      reason: "Horizon transaction origin is not allowlisted",
+    };
+  }
+
+  if (!HORIZON_TX_PATH.test(url.pathname)) {
+    return {
+      ok: false,
+      reason: "Horizon transaction path is invalid",
+    };
+  }
+
+  return { ok: true, url: url.toString() };
+}
+
+function failure(
+  code: PaymentFailure["failure"],
+  status: PaymentFailure["status"],
+  message: string,
+): PaymentFailure {
+  return { ok: false, failure: code, status, message };
+}
+
+export function verifyU2AApproval(input: {
+  piPayment: PiPaymentSnapshot;
+  caller: PaymentCaller;
+  bounty: LocalBountyDepositState | null;
+}):
+  | {
+      ok: true;
+      type: U2APaymentType;
+      amount: number;
+      purposeId: string;
+    }
+  | PaymentFailure {
+  const { piPayment, caller, bounty } = input;
+
+  if (piPayment.direction !== "user_to_app") {
+    return failure(
+      "invalid_request",
+      400,
+      "Payment must be a user-to-app payment",
+    );
+  }
+
+  if (piPayment.uid !== caller.uid) {
+    return failure(
+      "forbidden",
+      403,
+      "Payment does not belong to the authenticated user",
+    );
+  }
+
+  if (!isU2APaymentType(piPayment.type)) {
+    return failure("unsupported_type", 400, "Unsupported payment type");
+  }
+
+  const type = piPayment.type;
+  const purposeId = piPayment.purposeId;
+
+  if (!Number.isFinite(piPayment.amount)) {
+    return failure("invalid_amount", 400, "Payment amount must be finite");
+  }
+
+  if (type === "DONATE") {
+    if (piPayment.amount <= 0) {
+      return failure(
+        "invalid_amount",
+        400,
+        "Donation amount must be greater than zero",
+      );
+    }
+
+    if (purposeId !== caller.id) {
+      return failure(
+        "purpose_mismatch",
+        400,
+        "Donation purpose must be the caller's user id",
+      );
+    }
+
+    return { ok: true, type, amount: piPayment.amount, purposeId };
+  }
+
+  if (type === "SUBSCRIBE") {
+    if (purposeId !== caller.id) {
+      return failure(
+        "purpose_mismatch",
+        400,
+        "Subscription purpose must be the caller's user id",
+      );
+    }
+
+    if (!withinStroopTolerance(piPayment.amount, subscriptionConfig.fee)) {
+      return failure(
+        "amount_mismatch",
+        400,
+        "Subscription amount does not match the configured fee",
+      );
+    }
+
+    return { ok: true, type, amount: piPayment.amount, purposeId };
+  }
+
+  if (type === "LOCAL_BOUNTY") {
+    if (!Number.isFinite(piPayment.amount) || piPayment.amount <= 0) {
+      return failure(
+        "invalid_amount",
+        400,
+        "Local bounty amount must be greater than zero",
+      );
+    }
+  }
+
+  if (!bounty) {
+    return failure("not_found", 404, "Local bounty not found");
+  }
+
+  if (bounty.id !== purposeId) {
+    return failure(
+      "purpose_mismatch",
+      400,
+      "Payment purpose does not match the local bounty",
+    );
+  }
+
+  if (bounty.creatorId !== caller.id) {
+    return failure(
+      "forbidden",
+      403,
+      "Only the local bounty creator can fund this bounty",
+    );
+  }
+
+  if (bounty.paymentId !== null) {
+    return failure(
+      "bounty_already_deposited",
+      409,
+      "Local bounty already has a deposit",
+    );
+  }
+
+  if (!withinStroopTolerance(piPayment.amount, bounty.totalBounty)) {
+    return failure(
+      "amount_mismatch",
+      400,
+      "Payment amount does not match the local bounty total",
+    );
+  }
+
+  return { ok: true, type, amount: piPayment.amount, purposeId };
+}
+
+export function verifyHorizonTransaction(input: {
+  piPayment: PiPaymentSnapshot;
+  dbPayment: StoredPayment;
+  horizonTx: HorizonTransaction;
+  expectedAppWallet: string;
+  expectedTxid?: string;
+}): { ok: true; txid: string } | { ok: false; reason: string } {
+  const { piPayment, dbPayment, horizonTx, expectedAppWallet, expectedTxid } =
+    input;
+
+  if (piPayment.direction !== "user_to_app") {
+    return { ok: false, reason: "Pi payment is not a user-to-app payment" };
+  }
+
+  if (piPayment.transaction === null) {
+    return { ok: false, reason: "Pi payment has no blockchain transaction" };
+  }
+
+  if (piPayment.transaction.verified !== true) {
+    return { ok: false, reason: "Pi transaction is not verified" };
+  }
+
+  const txid = piPayment.transaction.txid;
+
+  if (expectedTxid !== undefined && expectedTxid !== txid) {
+    return { ok: false, reason: "Transaction id does not match expected txid" };
+  }
+
+  if (horizonTx.hash !== txid) {
+    return { ok: false, reason: "Horizon transaction hash does not match txid" };
+  }
+
+  if (horizonTx.successful !== true) {
+    return { ok: false, reason: "Horizon transaction was not successful" };
+  }
+
+  if (horizonTx.memoType !== "text") {
+    return { ok: false, reason: "Horizon transaction memo type is not text" };
+  }
+
+  if (horizonTx.memo !== dbPayment.paymentId) {
+    return { ok: false, reason: "Horizon memo does not match payment id" };
+  }
+
+  if (piPayment.paymentId !== dbPayment.paymentId) {
+    return { ok: false, reason: "Pi payment id does not match stored payment" };
+  }
+
+  if (piPayment.toAddress !== expectedAppWallet) {
+    return { ok: false, reason: "Pi payment recipient is not the app wallet" };
+  }
+
+  if (piPayment.type !== dbPayment.type) {
+    return { ok: false, reason: "Pi payment type does not match stored payment" };
+  }
+
+  if (piPayment.purposeId !== dbPayment.purposeId) {
+    return {
+      ok: false,
+      reason: "Pi payment purpose does not match stored payment",
+    };
+  }
+
+  if (!withinStroopTolerance(piPayment.amount, dbPayment.amount)) {
+    return {
+      ok: false,
+      reason: "Pi payment amount does not match stored payment",
+    };
+  }
+
+  const matchingOperation = horizonTx.operations.find((operation) => {
+    if (
+      operation.type !== "payment" ||
+      operation.assetType !== "native" ||
+      operation.to !== expectedAppWallet
+    ) {
+      return false;
+    }
+
+    const operationAmount = Number(operation.amount);
+    return (
+      Number.isFinite(operationAmount) &&
+      operationAmount >= dbPayment.amount - AMOUNT_TOLERANCE
+    );
+  });
+
+  if (!matchingOperation) {
+    return {
+      ok: false,
+      reason: "Horizon transaction has no matching native payment operation",
+    };
+  }
+
+  return { ok: true, txid };
+}

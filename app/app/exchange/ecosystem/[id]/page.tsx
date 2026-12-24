@@ -6,7 +6,7 @@ import { Calendar, Coins, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { getExchangeDetails } from "@/lib/services/exchange";
+import { getExchangeDetails } from "@/lib/queries";
 import {
   getExchangeStatus,
   getExchangeStatusBadge,

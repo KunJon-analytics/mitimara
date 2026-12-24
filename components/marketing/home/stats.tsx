@@ -1,5 +1,5 @@
 import { Shell } from "@/components/common/shell";
-import { getSiteStats } from "@/lib/services/stats";
+import { getSiteStats } from "@/lib/queries";
 import { numberFormatter } from "@/lib/utils";
 
 export async function Stats() {

@@ -1,6 +1,4 @@
-import { isFuture } from "date-fns";
-
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import { calculateDistance } from "../utils";
 
 export type WithinEventParams = {
@@ -11,18 +9,17 @@ export type WithinEventParams = {
   eventRadius: number;
 };
 
-export type UserRewardParam = {
-  userTreesPlanted: number;
-  userTreesVerified: number;
-  huntRate: number;
-};
-
-export type BountyRewardParam = {
-  totalTreesPlanted: number;
-  totalTreesVerified: number;
+export type GetUserRewardsParams = {
+  bountyRewards: {
+    treesPlanted: number;
+    treesVerified: number;
+  }[];
   totalBounty: number;
   bountyClaimed: number;
   endDate: Date;
+  userTreesPlanted: number;
+  userTreesVerified: number;
+  now?: Date;
 };
 
 export const isWithinEvent = (params: WithinEventParams) => {
@@ -30,7 +27,7 @@ export const isWithinEvent = (params: WithinEventParams) => {
     params.eventLat,
     params.eventLng,
     params.userLat,
-    params.userLng
+    params.userLng,
   );
 
   const distanceFromEvent =
@@ -44,71 +41,15 @@ export const isWithinEvent = (params: WithinEventParams) => {
   return data;
 };
 
-export const getHuntRewardRate = (param: BountyRewardParam): number => {
-  if (isFuture(param.endDate)) {
-    return 0;
-  }
-
-  const unclaimmedPi = param.totalBounty - param.bountyClaimed;
-  if (unclaimmedPi <= 0) {
-    return 0;
-  }
-
-  const plantersShare =
-    param.totalTreesPlanted === 0
-      ? 0
-      : param.totalTreesPlanted * treeLogicConfig.planterRewardFactor;
-  const verifiersShare =
-    param.totalTreesVerified === 0
-      ? 0
-      : param.totalTreesVerified * treeLogicConfig.verifierRewardFactor;
-  const totalShare = plantersShare + verifiersShare;
-  return totalShare === 0 ? 0 : unclaimmedPi / totalShare;
-};
-
-export const getUserClaimmableReward = (param: UserRewardParam): number => {
-  const plantingShare =
-    param.userTreesPlanted === 0
-      ? 0
-      : param.userTreesPlanted * treeLogicConfig.planterRewardFactor;
-  const verifyingShare =
-    param.userTreesVerified === 0
-      ? 0
-      : param.userTreesVerified * treeLogicConfig.verifierRewardFactor;
-  const totalShare = plantingShare + verifyingShare;
-  return totalShare === 0 ? 0 : param.huntRate * totalShare;
-};
-
-export const getBountyTotals = (
-  params: {
-    treesPlanted: number;
-    treesVerified: number;
-  }[]
-): { totalTreesPlanted: number; totalTreesVerified: number } => {
-  const result = params.reduce(
-    (total, current) => {
-      return {
-        ...total,
-        totalTreesPlanted: total.totalTreesPlanted + current.treesPlanted,
-        totalTreesVerified: total.totalTreesVerified + current.treesVerified,
-      };
-    },
-    { totalTreesPlanted: 0, totalTreesVerified: 0 }
-  );
-  return result;
-};
-
-type GetUserRewardsParams = {
-  bountyRewards: {
-    treesPlanted: number;
-    treesVerified: number;
-  }[];
-  totalBounty: number;
-  bountyClaimed: number;
-  endDate: Date;
-  userTreesPlanted: number;
-  userTreesVerified: number;
-};
+const getWeightedShares = ({
+  treesPlanted,
+  treesVerified,
+}: {
+  treesPlanted: number;
+  treesVerified: number;
+}): number =>
+  treesPlanted * treeLogicConfig.planterRewardFactor +
+  treesVerified * treeLogicConfig.verifierRewardFactor;
 
 export const getUserRewards = ({
   bountyClaimed,
@@ -117,26 +58,33 @@ export const getUserRewards = ({
   totalBounty,
   userTreesPlanted,
   userTreesVerified,
+  now = new Date(),
 }: GetUserRewardsParams): number => {
-  const { totalTreesPlanted, totalTreesVerified } =
-    getBountyTotals(bountyRewards);
-
-  const huntRate = getHuntRewardRate({
-    bountyClaimed,
-    endDate,
-    totalBounty,
-    totalTreesPlanted,
-    totalTreesVerified,
-  });
-
-  if (huntRate === 0) {
+  if (endDate.getTime() > now.getTime()) {
     return 0;
   }
 
-  const result = getUserClaimmableReward({
-    huntRate,
-    userTreesPlanted,
-    userTreesVerified,
+  const unclaimedPi = totalBounty - bountyClaimed;
+  if (unclaimedPi <= 0) {
+    return 0;
+  }
+
+  const totalShares = bountyRewards.reduce(
+    (total, current) => total + getWeightedShares(current),
+    0,
+  );
+  if (totalShares === 0) {
+    return 0;
+  }
+
+  const userShares = getWeightedShares({
+    treesPlanted: userTreesPlanted,
+    treesVerified: userTreesVerified,
   });
-  return result;
+  if (userShares === 0) {
+    return 0;
+  }
+
+  const huntRate = unclaimedPi / totalShares;
+  return huntRate * userShares;
 };

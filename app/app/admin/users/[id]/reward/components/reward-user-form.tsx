@@ -25,7 +25,6 @@ import {
 } from "@/lib/validations/admin/reward-user";
 import { rewardUser } from "@/actions/admin/reward-user";
 import useCurrentSession from "@/components/providers/session-provider";
-import { isAdmin } from "@/lib/validations/admin/is-admin";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -34,7 +33,7 @@ export function RewardUserForm({ userId }: { userId: string }) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const { accessToken, session } = useCurrentSession();
-  const isAdminUser = isAdmin(session.username);
+  const isAdminUser = session.isAdmin;
 
   const form = useForm<RewardUserValues>({
     resolver: zodFormResolver(rewardUserSchema),

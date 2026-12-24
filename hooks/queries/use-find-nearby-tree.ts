@@ -18,7 +18,10 @@ function useFindNearbyTree({ accessToken, latitude, longitude }: Params) {
       accessToken && userFound
         ? async () => {
             const response = await fetch(
-              `/api/trees/find-nearby?token=${accessToken}&lat=${latitude}&lng=${longitude}`
+              `/api/trees/find-nearby?lat=${latitude}&lng=${longitude}`,
+              {
+                headers: { Authorization: `Bearer ${accessToken}` },
+              }
             );
             if (!response.ok) {
               throw new Error("Network response was not ok");

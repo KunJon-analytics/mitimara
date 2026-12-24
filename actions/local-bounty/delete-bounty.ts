@@ -7,7 +7,7 @@ import {
   DeleteBountySchema,
   deleteBountySchema,
 } from "@/lib/validations/local-bounty/update";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
+import { requireCaller } from "@/lib/auth";
 
 export async function deleteBountyHunt(params: DeleteBountySchema) {
   const validatedFields = deleteBountySchema.safeParse(params);
@@ -18,17 +18,17 @@ export async function deleteBountyHunt(params: DeleteBountySchema) {
 
   const { id, accessToken } = validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to delete local bounty:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
   }
+  const { caller } = auth;
   try {
     await prisma.localBounty.delete({
       where: {
         id,
         paymentId: null,
-        creator: { accessToken },
+        creatorId: caller.id,
       },
       select: { id: true },
     });

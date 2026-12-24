@@ -1,0 +1,267 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
+import {
+  BOUNTY_CARD_SELECT,
+  queryActiveBountyContests,
+  queryActiveContest,
+  queryBountiesByCreator,
+  queryBountyHuntById,
+  queryOpenBountyContests,
+} from "@/lib/queries/bounties";
+import {
+  queryNearbyTree,
+  queryTreeById,
+  queryTreeCode,
+  queryTreeForReport,
+  queryTrees,
+  queryTreesAwaitingVerification,
+} from "@/lib/queries/trees";
+import { createFakeDb, lastArgs } from "./fixtures";
+
+describe("queryTrees", () => {
+  it("selects map fields without verifications and maps status filters", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([]);
+
+    await queryTrees(db, { status: "VERIFYING", sortBy: "newest" });
+    let args = lastArgs(db.tree.findMany);
+    expect(args.where).toEqual({
+      archivedAt: null,
+      status: { in: ["LISTED", "VERIFYING"] },
+    });
+    expect(args.select).toMatchObject({
+      id: true,
+      latitude: true,
+      longitude: true,
+      status: true,
+      isAuthentic: true,
+      createdAt: true,
+      planter: { select: { username: true } },
+    });
+    expect(args.select).not.toHaveProperty("verifications");
+    expect(args.orderBy).toEqual({ createdAt: "desc" });
+
+    await queryTrees(db, { status: "MATURED" });
+    args = lastArgs(db.tree.findMany);
+    expect(args.where).toEqual({
+      archivedAt: null,
+      status: "MATURED",
+      isAuthentic: true,
+    });
+  });
+
+  it("applies a bounding box at (0, 0) and sorts by distance", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([
+      { id: "far", latitude: 1, longitude: 0 },
+      { id: "near", latitude: 0.001, longitude: 0 },
+    ]);
+
+    const result = await queryTrees(db, {
+      latitude: 0,
+      longitude: 0,
+      radius: 10,
+      sortBy: "distance",
+    });
+    const args = lastArgs(db.tree.findMany);
+
+    expect(args.where.latitude).toEqual({
+      gte: expect.any(Number),
+      lte: expect.any(Number),
+    });
+    expect(args.where.longitude).toEqual({
+      gte: expect.any(Number),
+      lte: expect.any(Number),
+    });
+    expect(args.orderBy).toBeUndefined();
+    expect(result.map((tree) => tree.id)).toEqual(["near"]);
+    expect(result[0].distance).toEqual(expect.any(Number));
+  });
+
+  it("returns [] without querying when valid coordinates have negative or NaN radius", async () => {
+    const db = createFakeDb();
+
+    await expect(
+      queryTrees(db, { latitude: 0, longitude: 0, radius: -1 }),
+    ).resolves.toEqual([]);
+    await expect(
+      queryTrees(db, { latitude: 0, longitude: 0, radius: NaN }),
+    ).resolves.toEqual([]);
+    expect(db.tree.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("queryNearbyTree", () => {
+  it("returns null without querying for invalid coordinates", async () => {
+    const db = createFakeDb();
+
+    expect(await queryNearbyTree(db, "u1", NaN, 0)).toBeNull();
+    expect(db.tree.findMany).not.toHaveBeenCalled();
+  });
+
+  it("filters nearby candidates and returns the first FIFO match", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([
+      { id: "far", latitude: 1, longitude: 0 },
+      { id: "near", latitude: 0, longitude: 0 },
+    ]);
+
+    const result = await queryNearbyTree(db, "u1", 0, 0);
+    const args = lastArgs(db.tree.findMany);
+
+    expect(result?.id).toBe("near");
+    expect(args.where).toMatchObject({
+      archivedAt: null,
+      planterId: { not: "u1" },
+      verifications: { none: { verifierId: "u1" } },
+      status: { in: ["LISTED", "VERIFYING"] },
+    });
+    expect(args.where.latitude).toEqual({
+      gte: expect.any(Number),
+      lte: expect.any(Number),
+    });
+    expect(args.orderBy).toEqual({ createdAt: "asc" });
+  });
+
+  it("catches rejected queries and returns null", async () => {
+    const db = createFakeDb();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.tree.findMany.mockRejectedValue(new Error("boom"));
+
+    expect(await queryNearbyTree(db, "u1", 0, 0)).toBeNull();
+    errorSpy.mockRestore();
+  });
+});
+
+describe("tree single and list queries", () => {
+  it("queryTreeById filters by id and archivedAt", async () => {
+    const db = createFakeDb();
+    db.tree.findUnique.mockResolvedValue({ id: "t1" });
+
+    await expect(queryTreeById(db, "t1")).resolves.toEqual({ id: "t1" });
+    expect(lastArgs(db.tree.findUnique).where).toEqual({
+      id: "t1",
+      archivedAt: null,
+    });
+  });
+
+  it("queryTreesAwaitingVerification filters archived and editable statuses", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([]);
+
+    await queryTreesAwaitingVerification(db, "u1");
+    const args = lastArgs(db.tree.findMany);
+
+    expect(args.where).toMatchObject({
+      planterId: "u1",
+      archivedAt: null,
+    });
+    expect(args.where.OR).toEqual(
+      expect.arrayContaining([
+        { status: { in: [...EDITABLE_TREE_STATUSES] } },
+        { status: "MATURED", isAuthentic: false },
+      ]),
+    );
+    expect(args.orderBy).toEqual({ updatedAt: "desc" });
+  });
+
+  it("queryTreeForReport filters matured trees and catches rejections", async () => {
+    const db = createFakeDb();
+    db.tree.findUnique.mockResolvedValue({ id: "t1" });
+
+    await queryTreeForReport(db, "t1");
+    expect(lastArgs(db.tree.findUnique).where).toEqual({
+      id: "t1",
+      status: "MATURED",
+      archivedAt: null,
+    });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.tree.findUnique.mockRejectedValue(new Error("boom"));
+    expect(await queryTreeForReport(db, "t1")).toBeNull();
+    errorSpy.mockRestore();
+  });
+
+  it("queryTreeCode returns null on empty input and filters by planter/archive", async () => {
+    const db = createFakeDb();
+    db.tree.findFirst.mockResolvedValue({ code: "abc" });
+
+    expect(await queryTreeCode(db, "", "u1")).toBeNull();
+    expect(db.tree.findFirst).not.toHaveBeenCalled();
+
+    await expect(queryTreeCode(db, "t1", "u1")).resolves.toEqual({
+      code: "abc",
+    });
+    expect(lastArgs(db.tree.findFirst)).toMatchObject({
+      where: { id: "t1", planterId: "u1", archivedAt: null },
+      select: { code: true },
+    });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.tree.findFirst.mockRejectedValue(new Error("boom"));
+    expect(await queryTreeCode(db, "t1", "u1")).toBeNull();
+    errorSpy.mockRestore();
+  });
+});
+
+describe("bounty queries", () => {
+  it("queryActiveContest uses findFirst with the active window predicate", async () => {
+    const db = createFakeDb();
+    const now = new Date("2026-12-21T00:00:00.000Z");
+    db.localBounty.findFirst.mockResolvedValue({ id: "b1" });
+
+    await queryActiveContest(db, "b1", now);
+    expect(lastArgs(db.localBounty.findFirst).where).toEqual({
+      id: "b1",
+      startDate: { lte: now },
+      endDate: { gte: now },
+      paymentId: { not: null },
+    });
+  });
+
+  it("queryActiveBountyContests, queryOpenBountyContests, and queryBountiesByCreator share the card select", async () => {
+    const db = createFakeDb();
+    const now = new Date("2026-12-21T00:00:00.000Z");
+    db.localBounty.findMany.mockResolvedValue([]);
+
+    await queryActiveBountyContests(db, now);
+    let args = lastArgs(db.localBounty.findMany);
+    expect(args.where).toEqual({
+      startDate: { lte: now },
+      endDate: { gte: now },
+      paymentId: { not: null },
+    });
+    expect(args.orderBy).toEqual({ endDate: "asc" });
+    expect(args.select).toEqual(BOUNTY_CARD_SELECT);
+
+    await queryOpenBountyContests(db, now);
+    args = lastArgs(db.localBounty.findMany);
+    expect(args.where).toEqual({
+      paymentId: { not: null },
+      endDate: { gte: now },
+    });
+    expect(args.orderBy).toEqual({ endDate: "asc" });
+    expect(args.select).toEqual(BOUNTY_CARD_SELECT);
+
+    await queryBountiesByCreator(db, "c1");
+    args = lastArgs(db.localBounty.findMany);
+    expect(args.where).toEqual({ creatorId: "c1" });
+    expect(args.orderBy).toEqual({ createdAt: "desc" });
+    expect(args.select).toEqual(BOUNTY_CARD_SELECT);
+  });
+
+  it("queryBountyHuntById returns the detail projection", async () => {
+    const db = createFakeDb();
+    db.localBounty.findUnique.mockResolvedValue({ id: "b1" });
+
+    await queryBountyHuntById(db, "b1");
+    const args = lastArgs(db.localBounty.findUnique);
+    expect(args.where).toEqual({ id: "b1" });
+    expect(args.select).toMatchObject({
+      creator: { select: { username: true, id: true } },
+      trees: { select: { isAuthentic: true } },
+      _count: { select: { participantRewards: true } },
+    });
+  });
+});

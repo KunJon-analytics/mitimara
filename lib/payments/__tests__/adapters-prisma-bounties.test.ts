@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import { setupStores } from "./fixtures";
+
+describe("createPrismaPaymentStores — bounties", () => {
+  it("reads deposit state, reads matching deposit record, and sets location", async () => {
+    const { stores, prisma } = setupStores();
+
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      id: "bounty-1",
+      totalBounty: 10,
+      paymentId: "pay-1",
+      creatorId: "creator-1",
+    });
+    await expect(stores.bounties.getDepositState("bounty-1")).resolves.toEqual({
+      id: "bounty-1",
+      totalBounty: 10,
+      paymentId: "pay-1",
+      creatorId: "creator-1",
+    });
+
+    const record = {
+      id: "bounty-1",
+      title: "Trees",
+      totalBounty: 10,
+      centerLatitude: -1.2,
+      centerLongitude: 36.8,
+      radius: 5,
+      location: null,
+      paymentId: "pay-1",
+    };
+    prisma.localBounty.findUnique.mockResolvedValueOnce(record);
+    await expect(
+      stores.bounties.getForDeposit("bounty-1", "pay-1"),
+    ).resolves.toEqual(record);
+
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      ...record,
+      paymentId: "other-pay",
+    });
+    await expect(
+      stores.bounties.getForDeposit("bounty-1", "pay-1"),
+    ).resolves.toBeNull();
+
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      ...record,
+      paymentId: null,
+    });
+    await expect(
+      stores.bounties.getForDeposit("bounty-1", "pay-1"),
+    ).resolves.toBeNull();
+
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+    await stores.bounties.setLocation("bounty-1", "Nairobi");
+    expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      data: { location: "Nairobi" },
+    });
+
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      stores.bounties.setLocation("missing", "Nairobi"),
+    ).rejects.toMatchObject({ port: "store", reason: "not_found" });
+  });
+});

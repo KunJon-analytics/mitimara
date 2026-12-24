@@ -16,43 +16,35 @@ export const env = createEnv({
     PI_SECRET_KEY: z.string().min(1),
     PI_VALIDATION_KEY: z.string().min(1),
 
+    // AUTH
+    ADMIN_USERNAMES: z.string().optional(),
+
     // TELEGRAM
     TELEGRAM_BOT_TOKEN: z.string().min(1),
     TELEGRAM_PUBLIC_CHANNEL: z.string().min(1),
     TELEGRAM_PRIVATE_CHANNEL: z.string().min(1),
 
-    // FILESTACK
-    FILESTACK_APP_SECRET: z.string().min(1),
-
     // UPLOADTHING
     UPLOADTHING_TOKEN: z.string().min(1),
-    UPLOADTHING_CALLBACK_URL: z.string().url(),
 
     // SENTRY
     SENTRY_AUTH_TOKEN: z.string().min(1),
 
-    //LANGSMITH
-    LANGSMITH_TRACING: z.coerce.boolean(),
-    LANGSMITH_ENDPOINT: z.string().url(),
-    LANGSMITH_API_KEY: z.string().min(1),
-    LANGSMITH_PROJECT: z.string().min(1),
-
-    // OPENAPI
-    OPENAI_API_KEY: z.string().min(1),
-
     // OPENROUTER
     OPENROUTER_API_KEY: z.string().min(1),
+    OPENROUTER_CHAT_MODEL: z.string().optional(),
+    OPENROUTER_RECOMMENDATION_MODEL: z.string().optional(),
 
     // PINECONE
     PINECONE_API_KEY: z.string().min(1),
     PINECONE_INDEX: z.string().min(1),
+    PINECONE_NAMESPACE: z.string().optional(),
 
     // LOCATIONIQ
     LOCATIONIQ_ACCESS_TOKEN: z.string().min(1),
 
     // UNSPLASH
     UNSPLASH_ACCESS_KEY: z.string().min(1),
-    UNSPLASH_SECRET_KEY: z.string().min(1),
 
     // CLOUDINARY
     CLOUDINARY_API_SECRET: z.string().min(1),
@@ -69,9 +61,6 @@ export const env = createEnv({
 
     // TELEGRAM
     NEXT_PUBLIC_TELEGRAM_GROUP: z.string().min(1),
-
-    // FILESTACK
-    NEXT_PUBLIC_FILESTACK_API_KEY: z.string().min(1),
 
     // CLOUDINARY
     NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: z.string().min(1),
@@ -104,40 +93,32 @@ export const env = createEnv({
     PI_VALIDATION_KEY: process.env.PI_VALIDATION_KEY,
     NEXT_PUBLIC_WALLET_ADDRESS: process.env.NEXT_PUBLIC_WALLET_ADDRESS,
 
-    // FILESTACK
-    NEXT_PUBLIC_FILESTACK_API_KEY: process.env.NEXT_PUBLIC_FILESTACK_API_KEY,
-    FILESTACK_APP_SECRET: process.env.FILESTACK_APP_SECRET,
+    // AUTH
+    ADMIN_USERNAMES: process.env.ADMIN_USERNAMES,
 
     // UPLOADTHING
     UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
-    UPLOADTHING_CALLBACK_URL: process.env.UPLOADTHING_CALLBACK_URL,
 
     // SENTRY
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
 
-    // LANGSMITH
-    LANGSMITH_TRACING: process.env.LANGSMITH_TRACING,
-    LANGSMITH_ENDPOINT: process.env.LANGSMITH_ENDPOINT,
-    LANGSMITH_API_KEY: process.env.LANGSMITH_API_KEY,
-    LANGSMITH_PROJECT: process.env.LANGSMITH_PROJECT,
-
-    // OPEN AI
-    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-
     // OPENROUTER
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+    OPENROUTER_CHAT_MODEL: process.env.OPENROUTER_CHAT_MODEL,
+    OPENROUTER_RECOMMENDATION_MODEL:
+      process.env.OPENROUTER_RECOMMENDATION_MODEL,
 
     // PINECONE
     PINECONE_API_KEY: process.env.PINECONE_API_KEY,
     PINECONE_INDEX: process.env.PINECONE_INDEX,
+    PINECONE_NAMESPACE: process.env.PINECONE_NAMESPACE,
 
     //LOCATIONIQ
     LOCATIONIQ_ACCESS_TOKEN: process.env.LOCATIONIQ_ACCESS_TOKEN,
 
     //UNSPLASH
     UNSPLASH_ACCESS_KEY: process.env.UNSPLASH_ACCESS_KEY,
-    UNSPLASH_SECRET_KEY: process.env.UNSPLASH_SECRET_KEY,
 
     //CLOUDINARY
     NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME:

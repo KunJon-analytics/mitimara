@@ -4,7 +4,7 @@ import { Marker } from "react-map-gl/maplibre";
 import { Dispatch, SetStateAction } from "react";
 import { TreePalm } from "lucide-react";
 
-import { TreeData } from "../services";
+import type { TreeData } from "@/lib/queries/types";
 import { getTreeMarkerColor, getTreeMarkerStatus, PopupInfo } from "../utils";
 
 type TreeMarkerWithPopupProps = {

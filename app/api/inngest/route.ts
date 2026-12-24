@@ -18,6 +18,7 @@ import { archiveOutdatedTrees } from "@/inngest/functions/trees/archive-outdated
 import { treeReportedEvent } from "@/inngest/functions/trees/new-report";
 import { reportResolvedEvent } from "@/inngest/functions/trees/report-resolved";
 import { treeRecommendationRequested } from "@/inngest/functions/tree-recommendations/requested";
+import { deleteMediaFile } from "@/inngest/functions/media/delete-file";
 import { deleteUploadThingFile } from "@/inngest/functions/uploadthing/delete-file";
 import { deleteCloudinaryFile } from "@/inngest/functions/cloudinary/delete-file";
 
@@ -34,6 +35,7 @@ export const { GET, POST, PUT } = serve({
     treePlantedEvent,
     treeInfoUpdatedEvent,
     treeVerificationAddedEvent,
+    deleteMediaFile,
     deleteUploadThingFile,
     completePayment,
     updatePots,

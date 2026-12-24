@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
+import { getTrees } from "@/lib/queries";
 import { numberFormatter } from "@/lib/utils";
-import { getTrees } from "../services";
 import { TreesMap } from "../components/trees-map";
 import { TreesFilters } from "../components/trees-filters";
 import { searchParamsCache } from "../searchParams";

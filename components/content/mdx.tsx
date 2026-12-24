@@ -6,11 +6,8 @@ import { MDXRemote, MDXRemoteProps } from "next-mdx-remote/rsc";
 import { highlight } from "sugar-high";
 import React from "react";
 
-import {
-  siteConfig,
-  treeLogicConfig,
-  CUTOFF_VERIFICATIONS,
-} from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
 import ContactUs from "@/content/blog/snippets/contact-us.mdx";
 
 const data = {

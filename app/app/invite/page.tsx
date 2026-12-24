@@ -2,7 +2,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 
 import { Icons } from "@/components/common/icons";
-import { getReferrer } from "@/lib/services/referrer";
+import { getReferrer } from "@/lib/queries";
 import { LinkCards } from "./_components/link-cards";
 import { searchParamsCache } from "./search-params";
 

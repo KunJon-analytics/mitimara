@@ -1,272 +1,137 @@
-# AI Setup & Workflow — Maintenance / Overhaul of an Existing Project
+# AI Workflow Playbook — MitiMara (`greenpi`)
 
-**Purpose:** Bring AI-assisted development into a project that was not originally AI-built. Use DB stats (via Neon MCP) to drive business logic, UI, and UX improvements. Install only relevant libraries, skills, and MCPs. Every change is previewed and approved before implementation so the live site is never broken.
+Operational guide for running the live hybrid **Antigravity (Google AI Pro) + OpenCode Go** workflow inside **T3 Code**.
 
----
-
-## 0. Safety First — Do Not Break the Working Site
-
-Before any AI work begins:
-
-1. **Create a git checkpoint.** Commit the current working state so you can roll back anything.
-   ```bash
-   git add -A && git commit -m "chore: checkpoint before AI overhaul"
-   ```
-2. **Work on a branch, never directly on `main`.**
-   ```bash
-   git checkout -b ai-overhaul/planning
-   ```
-3. **Never touch `.env*` files.** Only `.env.example` may be committed. Secrets (DB credentials, API keys, Neon keys, Vercel tokens) stay out of git.
-4. **Use the project’s existing package manager.** If it uses pnpm, stay on pnpm. If npm/yarn, do not switch without a deliberate decision.
-5. **Ask-first rule:** I will show you the plan, diff, or command before running anything that:
-   - Changes dependency versions in `package.json` / `pnpm-lock.yaml`
-   - Installs a new skill, plugin, or MCP
-   - Connects Neon MCP to a production database
-   - Runs database migrations, schema changes, or data writes
-   - Pushes to `main` or deploys to production
+> **Progressive disclosure:** Always-on guardrails and invariants live in [AGENTS.md](../AGENTS.md) (with [CLAUDE.md](../CLAUDE.md) as a thin pointer). Read this guide on demand for the full **Role → Provider/Model/Option** routing table, **Skill Routing** table, T3 dispatch details, and DB-stats audit workflow.
 
 ---
 
-## 1. Environment Lock
+## 1. Environment & Branching Defaults
 
-Confirm these exist before proceeding:
-
-| File           | Purpose                                                               |
-| -------------- | --------------------------------------------------------------------- |
-| `.gitignore`   | Must exclude `.env*`, `node_modules/`, `.next/`, build outputs        |
-| `package.json` | Source of truth for dependencies and scripts                          |
-| Lockfile       | `pnpm-lock.yaml`, `package-lock.json`, or `yarn.lock` — do not delete |
-
-**Node / package manager:** Note what the project already uses. Do not force pnpm if the project runs on npm/yarn unless you decide to migrate.
-
-```bash
-# Examples — use whatever the project already uses
-node --version
-npm --version   # or pnpm --version / yarn --version
-```
+- **Package manager:** `pnpm 10.1.0` (`pnpm-lock.yaml`). Never switch package managers.
+- **Branches:** `develop` = testnet, `main` = mainnet/production. **Default to normal git branches off `develop`** (`git checkout -b <type>/<name>`); never commit directly to `main`. Skip `using-git-worktrees` unless running parallel write-capable agents or explicitly requested.
+- **Secrets:** Never read, edit, or commit `.env*` files (only `.env.example` may be committed).
+- **Windows shell:** Use PowerShell 5.1 for daily commands. Run Superpowers bash scripts (`scripts/sdd-workspace`, `scripts/task-brief`, `scripts/review-package`) through Git Bash:
+  ```powershell
+  & 'C:\Program Files\Git\bin\bash.exe' ".agents/skills/subagent-driven-development/scripts/sdd-workspace" "docs/superpowers/plans/<plan>.md"
+  ```
+  Avoid WSL `C:\windows\system32\bash.exe`.
+- **Scratch & SDD workspaces:** `.superpowers/` and `.scratch/` are ignored by git, ESLint, and `tsc`. Local tickets from `to-tickets`, `wayfinder`, and `triage` live under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`.
 
 ---
 
-## 2. Libraries — Audit, Install, Upgrade (ask before changing)
+## 2. Executing Plans in T3 Code (Hybrid Dispatch)
 
-Do not blanket-upgrade. Audit first, then adopt only what is relevant.
+### `subagent-driven-development` vs Single-Worker OpenCode Go
+- Use **`subagent-driven-development`** for medium/high-risk multi-task plans that benefit from fresh per-task implementers and per-task reviewers (OpenCode Go `deepseek-v4.1-flash#high` implementers + `hy4-flash#high` routine/scoped reviewers or `glm-5.3#high` heavy per-task reviewers).
+- Use **Single-Worker OpenCode Go execution** for small 1–3 task plans or low-risk refactors: when the orchestrator thread runs on Antigravity, delegate ONE `opencode-go/deepseek-v4.1-flash` (`high`; use `opencode-go/hy4-flash#high` for purely mechanical edits — never `deepseek-v4.1-flash#low`) worker to execute all tasks sequentially with TDD + atomic commits, followed by ONE cross-family final reviewer (`opencode-go/subq-savant-1.5#high` for standard/medium risk; `opencode-go/glm-5.3#high` or Antigravity `gemini-4-neon#medium`/`high` / `claude-sonnet-5-5#medium`/`high` for high complexity; Antigravity `claude-opus-5-5#medium`/`high` or `gemini-4-neon#high` for high-stakes Pi money/UID/auth/security/Prisma-write merges, with `glm-5.3#high` fallback only if Antigravity is unavailable).
+- **Fresh thread per major candidate:** Start each new architecture candidate in a fresh thread (on `gemini-helium` or OpenCode Go for routine work) to avoid re-sending 100+ turn context on `neon`.
 
-### Step A: Inventory current dependencies
+### Dispatching Subagents
+- **Native Antigravity (`invoke_subagent`)**: Use for default Antigravity children (`self` or read-only `research`) when no custom `thought_level`, cross-provider model, or worktree isolation is needed.
+- **T3 cross-provider (`delegate_task`)**: Use whenever dispatching:
+  - OpenCode Go models (`providerInstanceId: "opencode"`, e.g. `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/hy4`, `opencode-go/glm-5.3`, `opencode-go/subq-savant-1.5`; never `glm-5.4`)
+  - Custom `thought_level` or `variant` options (per this routing table)
+  - Opt-in parallel write isolation (`isolation: "worktree"`)
+- **Cross-family final review**: Never let the same model family that implemented a branch perform its final merge review. Pass the review diff file, spec path, plan path, Review Focus items, and any ledger `Ruling:` lines.
 
-I will read your `package.json` and lockfile and produce:
+### Standalone OpenCode V2 Setup
+- `opencode.jsonc` sets the default model to `opencode-go/deepseek-v4.1-flash`, loads `AGENTS.md`, preserves MCP servers (`vercel`, `neon`, `inngest-dev`, `pi-developers`), and pins built-in `build`, `plan` (retaining read-only plan hooks), and `explore` (retaining read-only permissions) to OpenCode Go.
+- Custom subagents under `.opencode/agents/` use V2 `permissions:` arrays:
+  - `reviewer.md` (`opencode-go/hy4-flash#high`) — denies `edit`, `shell`, `subagent`
+  - `explorer.md` (`opencode-go/hy4-flash#high`) — denies `edit`, `shell`, `subagent`; mandates exact `file:line` citations
+  - `frontend.md` (`opencode-go/deepseek-v4.1-flash#high`) — Next.js 16, Tailwind 4, shadcn/ui, Framer Motion + `impeccable`
+- Validate changes anytime with `opencode debug config` and `opencode debug agents`.
 
-- What is installed and outdated
-- What is unused or redundant
-- Security advisories (if any)
+### Verified Role → Provider / Model Routing
 
-### Step B: Propose only relevant additions
+| Role | Primary | Fallback / Escalation | Key Routing Rule |
+| --- | --- | --- | --- |
+| **Orchestrator / Planner** | `antigravity`: `gemini-helium` (`thought_level: "medium"`) or `opencode`: `opencode-go/hy4` (`variant: "high"`) / `opencode-go/deepseek-v4.1-flash` (`variant: "high"`) | `antigravity`: `gemini-4-neon` (`thought_level: "medium"` → `"high"`, avoid `"xhigh"`) | Use `gemini-4-neon` only for complex or high-risk architecture; start routine candidates on Helium or Go. |
+| **Standard Implementer** (multi-file, API/DB, TDD) | `opencode`: `opencode-go/deepseek-v4.1-flash` (`variant: "high"`) | `opencode-go/deepseek-v4.1-flash` (`max`) for subtle logic; `antigravity`: `gemini-helium` (`medium`) only if Go is stuck | Default `#high`, escalate to `#max` only when needed; avoid `#low` (`1214` `<bos>` routing glitches). |
+| **Mechanical / Small Implementer** (imports, schemas, docs, 1–2 file fixes) | `opencode`: `opencode-go/hy4-flash` (`variant: "high"`, or `"none"` for trivial prose/formatting) | `opencode`: `opencode-go/deepseek-v4.1-flash` (`high`), `opencode-go/glm-5.3-flash` (`low`), `opencode-go/mimo-v2.6-flash` | Offloads small/mechanical edits off DeepSeek (`hy4-flash` is ~2–4× cheaper on Go quota and avoids DeepSeek `#low` glitches & weekday peak multiplier). |
+| **Explorer / Researcher** (read-only) | `opencode`: `opencode-go/hy4-flash` (`high`) or `opencode-go/deepseek-v4.1-flash` (`high`) | `opencode`: `opencode-go/subq-savant-1.5` (`high`) when >1M whole-repo context is needed (4.19M ctx); `antigravity`: `gemini-helium` (`low`/`medium`) if Go is unavailable | Require exact `file:line` citations in every prompt; avoid `deepseek-v4.1-flash#low`. |
+| **Design-It-Twice** (3 families) | **All OpenCode Go (0-day ZDR):** `opencode-go/deepseek-v4.1-flash` (`high`) + `opencode-go/hy4` (`high`) + `opencode-go/glm-5.3` (`high`) | `antigravity`: `gemini-helium` (`medium`) only if Go is unavailable; **never `glm-5.4` or Opus** | Gate by genuine interface ambiguity (skip or run 2-way on straightforward splits). |
+| **Per-Task Reviewer & Scoped Re-Review** | Routine/scoped: `opencode-go/hy4-flash` (`high`, or `none` for tiny doc/typo diffs); Heavy per-task: `opencode-go/glm-5.3` (`high`) (alternate: `opencode-go/hy4` `high`) | `opencode-go/glm-5.3-flash` (`low`/`high`) or `opencode-go/gpt-6-luna` for tiny diffs | Always cross-family from implementer; never `glm-5.4`. (`glm-5.3`'s $200/mo Go cap burns less Go quota per turn than `hy4`'s $60/mo cap.) |
+| **Final Whole-Branch Review (Tiered)** | • Standard/medium risk: `opencode`: `opencode-go/subq-savant-1.5` (`high`, 4.19M ctx; non-secret diffs only)<br/>• High complexity: `opencode-go/glm-5.3` (`high`) or `antigravity`: `gemini-4-neon` (`medium`/`high`) / `claude-sonnet-5-5` (`medium`/`high`)<br/>• High-stakes Pi money / UID / auth / security / Prisma writes (`lib/payments/`, Pi SDK/settlement, auth/session/Pi UIDs, Inngest idempotency, Prisma schema/migrations, access control): `antigravity`: `claude-opus-5-5` (`medium`/`high`) or `gemini-4-neon` (`high`) | `opencode-go/glm-5.3` (`high`) **ONLY when Antigravity is unavailable** on high-stakes merges (or if `subq-savant-1.5` beta degrades on standard merges) | Never same family as implementer; never `glm-5.4`; never route secrets/credentials or high-stakes money/security audits to `subq-savant-1.5` (30-day retention, beta). |
+| **Frontend / UI & Styling** | `opencode`: `opencode-go/deepseek-v4.1-flash` (`high`) or `antigravity`: `gemini-helium` (`medium`) | `antigravity`: `gemini-4-neon` (`medium`/`high`) only for ambitious layout/design | Always pair with an `impeccable` UI pass. |
+| **Subtle Debugger** (races, caching, TS generics) | `opencode`: `opencode-go/glm-5.3` (`high`) or `opencode-go/deepseek-v4.1-flash` (`max`) (escalation: `opencode-go/kimi-k3.1-pro` `high`) | `antigravity`: `gemini-helium` (`high`) → `claude-opus-5-5` (`medium`/`high`) only after Go fails | Escalate to Antigravity only after OpenCode Go hits a wall. |
 
-Common categories you may need (choose what fits):
+*Option bounds:* `claude-sonnet-5-5` and `claude-opus-5-5` cap `thought_level` at `"high"`. `gemini-helium` and `gemini-4-neon` accept `thought_level`: `low`/`medium`/`high`/`xhigh`. `deepseek-v4.1-flash`, `glm-5.3`, `glm-5.3-flash`, `kimi-k3.1-pro`, and `subq-savant-1.5` accept `variant`: `low`/`high`/`max` (no `medium`; avoid `low` on `deepseek-v4.1-flash`; `glm-5.4` is blocked). `hy4-flash` (display: *Hy4.1 flash*) and `hy4` accept ONLY `none`/`high` (no `low`/`medium`). `gpt-6-luna`, `minimax-m4`: up to `max`. `qwen4-max`: up to `xhigh`. `mimo-v2.6-flash`/`mimo-v2.6-pro`: no variant.
 
-| Category     | Example libraries                           | When relevant                                              |
-| ------------ | ------------------------------------------- | ---------------------------------------------------------- |
-| Framework    | Next.js, Remix, SvelteKit, Astro            | If you are on React/Next and want App Router patterns      |
-| Data / ORM   | Prisma, Drizzle, `@neondatabase/serverless` | If you use Neon Postgres and want typed queries            |
-| Client data  | TanStack Query, SWRT, React Query           | If you fetch server data in the browser                    |
-| Validation   | zod, superstruct                            | If you want shared schemas between server and client       |
-| Forms        | react-hook-form, zod resolver               | If you have forms needing validation                       |
-| UI           | shadcn/ui, Radix UI, Tailwind               | If you want accessible, themed components                  |
-| Durable jobs | Inngest, Trigger.dev                        | If you need background jobs, retries, scheduled tasks      |
-| AI           | Vercel AI SDK, OpenAI, Anthropic            | If you want AI features (admin-only, not during user play) |
-| Testing      | Vitest, Jest, Playwright                    | If you want safety nets before refactoring                 |
+*Quota strategy:* Default ALL implementation, exploration, planning, Design-It-Twice, per-task reviews, and standard/medium whole-branch reviews to OpenCode Go (`deepseek-v4.1-flash` `high` default / `max` complex worker — avoid `low` due to `<bos>` routing glitches and watch its 2× weekday peak multiplier `Mon–Fri 01:00–04:00` & `06:00–10:00 UTC`; `hy4-flash` `high` mechanical/explorer/routine-review; `hy4` `high` planner & Design-It-Twice; `glm-5.3` `high` heavy per-task / fallback review & 3rd Design-It-Twice slot — its $200/mo Go cap burns less Go quota per turn than `hy4`'s $60/mo cap; `subq-savant-1.5` `high` standard/medium whole-branch review). Never use `glm-5.4` (too expensive on Go). Avoid `max`/`xhigh` on routine work unless debugging a subtle issue. Use **Single-Worker OpenCode Go execution** for 1–3 task plans instead of running inline inside an Antigravity thread. Reserve **Antigravity** (`gemini-4-neon` `medium`/`high`, `claude-sonnet-5-5` `medium`/`high`, or `claude-opus-5-5` `medium`/`high`) strictly for high-complexity architecture and high-stakes Pi money/UID/auth/security/Prisma-write merges (never Design-It-Twice; `glm-5.3` `high` fallback only if Antigravity is unavailable).
 
-> I will show you the exact version diff and `package.json` changes before running `npm install` / `pnpm add` / `yarn add`. Nothing is installed without your yes.
+*Privacy blocklist:* Never route proprietary MitiMara code to `opencode/*-free`, `opencode-go/*-free`, or `opencode-go/*-contributor*` (e.g., `opencode-go/beam-contributor`, `opencode-go/iceman-contributor-free`). OpenCode Free models are allowed only for OSS/public, non-sensitive code. `hy4-flash`, `hy4`, `glm-5.3`, and `deepseek-v4.1-flash` are 0-day ZDR (DeepSeek ZDR renews monthly and requires `Global` region); `subq-savant-1.5` does not train on data (`training: false`) but retains requests for 30 days (`zdr: false`), so restrict it to non-secret source diffs.
+
+### Skill Routing & Tracker Conventions
+
+| Task Type | Directing Skill | Supporting Skills |
+| --- | --- | --- |
+| New feature / idea | `brainstorming` → `writing-plans` | `grill-with-docs`\*, `domain-modeling`, `prototype`, `codebase-design`, `to-tickets`\* |
+| Multi-session overhaul | `wayfinder`\* → `to-tickets`\* → `writing-plans` | `domain-modeling`, `research` |
+| Architecture audit / refactor | `improve-codebase-architecture`\* | `codebase-design`, `domain-modeling` (lazy `GLOSSARY.md` & `docs/adr/`) |
+| Design stress-test | `grill-with-docs`\* | `grilling`, `domain-modeling` |
+| Medium/high-risk plan | `subagent-driven-development` | Normal branch off `develop`, `test-driven-development`, `verification-before-completion` → `finishing-a-development-branch` |
+| Small plan (1–3 tasks) | `executing-plans` | `test-driven-development`, `verification-before-completion`, cross-family review → `finishing-a-development-branch` |
+| Parallel scans/fixes | `dispatching-parallel-agents` | `verification-before-completion` |
+| Bug fix / regression | `systematic-debugging` | `test-driven-development`, `verification-before-completion` |
+| UI polish / redesign | `impeccable` | `shadcn`, `vercel-react-best-practices` (`next-dev-loop` optional) |
+| Next.js perf / bundle / caching | `next-performance` | `next-bundle-optimizer`, `next-cache-components-adoption`, `vercel-react-best-practices` (`next-dev-loop` optional) |
+| AI / LangChain / chat | `ai-sdk` | `test-driven-development`, `verification-before-completion` |
+| External docs / API lookup | `research` | Background explorer, Markdown notes |
+| Issue / PR triage | `triage`\* | `grilling`, `domain-modeling` |
+| Code review | `requesting-code-review` | `receiving-code-review`, `verification-before-completion` |
+| Session handoff | `handoff`\* | — |
+
+- **`*` User-invoked only** (`disable-model-invocation: true`): `grill-with-docs`, `improve-codebase-architecture`, `to-tickets`, `triage`, `wayfinder`, `handoff`.
+- **Retired:** `prisma-upgrade-v7` (repo is already on Prisma `7.10.1`). **Optional:** `next-dev-loop` (`agent-browser` not required globally).
+- **Local ticket tracker** (`to-tickets`, `wayfinder`, `triage`): `.scratch/<feature-slug>/issues/<NN>-<slug>.md` (git-ignored, numbered in dependency order).
 
 ---
 
-## 3. Skills — Install Only What You Need
+## 3. Testing Baseline (Vitest)
 
-Skills are agent capabilities, not npm packages. Install them at project scope with `npx skills add <source> -a claude-code` and pin them in `skills-lock.json` if your tooling supports it.
-
-### Recommended starter skills for a maintenance/overhaul project
-
-| Skill                                                 | What it does                                                                  | Relevant?                                            |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `mattpocock/codebase-design`                          | Design deep modules, decide seams, improve testability                        | **Yes** — for refactoring legacy code                |
-| `mattpocock/domain-modeling`                          | Sharpen business logic, terminology, domain model                             | **Yes** — to align code with actual business rules   |
-| `mattpocock/improve-codebase-architecture`            | Refactor, harden, simplify architecture                                       | **Yes** — core overhaul skill                        |
-| `mattpocock/triage`                                   | Sort and prioritize issues, bugs, tech debt                                   | **Yes** — decide what to fix first                   |
-| `mattpocock/wayfinder`                                | Navigate large unfamiliar codebases                                           | **Yes** — since you didn't build this originally     |
-| `mattpocock/prototype`                                | Throwaway prototypes to validate design questions                             | **Yes** — before changing live UI/UX                 |
-| `mattpocock/grill-with-docs`                          | Stress-test plans against documentation                                       | **Yes** — challenge assumptions before building      |
-| `mattpocock/to-tickets`                               | Break plans into trackable tickets                                            | **Yes** — organize the overhaul                      |
-| `mattpocock/handoff`                                  | Session handoffs between AI and human                                         | **Yes** — maintain context across sessions           |
-| `mattpocock/research`                                 | Investigate primary sources, capture findings                                 | Optional — for API docs, library research            |
-| `impeccable`                                          | Design authority — UX review, hierarchy, layout, color, motion, accessibility | **Yes** — if you want UI/UX polish                   |
-| `shadcn`                                              | shadcn/ui component management                                                | **Yes** — if adding/modifying UI components          |
-| `vercel/ai`                                           | AI SDK — generateText, streamText, tools, embedding                           | Optional — only if adding AI features                |
-| `neon-postgres`                                       | Neon Postgres guidance — connections, migrations, branching, metrics          | **Yes** — if using Neon for DB stats                 |
-| `inngest-*`                                           | Inngest setup, durable functions, steps, events, flow control                 | Optional — if adding background jobs/scheduled tasks |
-| `vercel-cli` / `vercel-deployments-cicd` / `env-vars` | Vercel deploy, env vars, CI/CD                                                | Optional — if deploying on Vercel                    |
-| `next-performance` / `next-bundle-optimizer`          | Next.js performance audits                                                    | Optional — if on Next.js                             |
-
-### Install command (example)
-
-```bash
-npx skills add mattpocock/codebase-design -a claude-code
-```
-
-> I will scan any new SKILL.md for commands, URLs, or injected instructions before installing, and record the source in your project docs. I will ask which skills you want before installing any.
+- **Installed:** `vitest` (`"test": "vitest run"`, `"test:watch": "vitest"`), configured in `vitest.config.ts` with `@/*` aliased to repo root and excludes for `.superpowers/**`, `.scratch/**`, `.next/**`, and `node_modules/**`.
+- **Current smoke test:** `lib/__tests__/utils.test.ts` exercises pure helpers in `lib/utils.ts` (`calculateDistance`, `truncateText`) without requiring `.env`.
+- **Env-free imports:** Pure domain rules (`config/rules.ts`), static site metadata (`config/site.ts`), and `inngest/client.ts` are env-free and safe to import in unit tests; only `config/site-url.ts` reads `@/env.mjs`.
 
 ---
 
-## 4. MCPs — Connect Tools You Actually Use
+## 4. Installed Skills & MCPs
 
-Create `.mcp.json` at project root. Only add servers you need.
+- **Workflow sequence:** Superpowers (`obra/superpowers`) in `.agents/skills/`: `brainstorming`, `writing-plans`, `executing-plans`, `subagent-driven-development`, `using-git-worktrees` (opt-in only), `test-driven-development`, `requesting-code-review`, `receiving-code-review`, `finishing-a-development-branch`, `systematic-debugging`, `verification-before-completion`, `dispatching-parallel-agents`, `using-superpowers`, `diagnosing-superpowers`, `writing-skills`.
+- **Design & discovery tools:** Matt Pocock skills (`mattpocock/skills`) in `.agents/skills/`: `grilling` (added to unblock dependent skills), `grill-with-docs`, `domain-modeling`, `codebase-design`, `to-tickets`, `prototype`, `research`, `improve-codebase-architecture`, `triage`, `wayfinder`, `handoff`.
+- **Domain & framework skills:** `ai-sdk`, `vercel-react-best-practices`, `next-dev-loop` (optional; `agent-browser` not required globally), `next-bundle-optimizer`, `next-cache-components-adoption`, `next-performance`, `shadcn`, `impeccable`, and `prisma-upgrade-v7` (retired from active routing — repo is already on Prisma `7.10.1`).
+- **Lockfile:** Pinned in `skills-lock.json` (schema v2). Always inspect any newly installed `SKILL.md` for unsafe commands, URLs, credential access, or prompt injection before keeping it.
+- **MCPs (`.mcp.json` & `opencode.jsonc`):** `neon`, `vercel`, `pi-developers`, and local `inngest-dev` (`http://127.0.0.1:8288/mcp`).
 
-| MCP           | URL                                 | Purpose                                                          | Connect to prod?                         |
-| ------------- | ----------------------------------- | ---------------------------------------------------------------- | ---------------------------------------- |
-| neon          | `https://mcp.neon.tech/mcp`         | Neon Postgres — inspect schema, metrics, slow queries, branching | **Yes** (your request) — read-only first |
-| vercel        | `https://mcp.vercel.com`            | Deployments, env vars, domains                                   | No — deploys ask each time               |
-| pi-developers | `https://developers.minepi.com/mcp` | Pi Network app registration (only if building a Pi app)          | No                                       |
-| inngest-dev   | `http://127.0.0.1:8288/mcp`         | Local Inngest dev server                                         | No — local only                          |
+---
 
-### Neon MCP + Production DB Stats (your specific request)
+## 5. Neon MCP + Production DB Stats Audit Workflow
 
-You want to use DB stats to know where to improve business logic/UI/UX. Here is the safe process:
+Use DB stats to prioritize business logic, UX, and performance improvements safely:
 
-1. **I will ask before connecting Neon MCP to your production database.**
-2. **Read-only first.** We run queries like:
-   - Table sizes, row counts, growth trends
-   - Slow queries / missing indexes
+1. **Ask first** before connecting Neon MCP to the production database (even read-only).
+2. **Read-only queries first:**
+   - Table sizes, row counts, and growth trends (where to archive, paginate, or index)
+   - Slow queries and missing indexes (which screens/queries to optimize)
    - Connection pool usage
-   - Write volume by table (payments, attempts, sign-ups, etc.)
-   - Feature usage (which screens/tables are hit most)
-3. **No writes to prod** unless you explicitly approve a migration or data fix.
-4. Findings get written to your project docs and tracked in a change log.
-
-Example `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "neon": {
-      "type": "http",
-      "url": "https://mcp.neon.tech/mcp"
-    }
-  }
-}
-```
+   - Write volume by table (payments, attempts, sign-ups — where to harden validation/idempotency)
+   - Funnel and failed-status counts (onboarding drop-offs, failed Pi exchanges/verifications)
+3. **No writes to production** without explicit approval for a specific migration or data fix.
+4. Capture findings in `docs/DB_STATS.md` (or `.scratch/` tickets) and prioritize the top 3–5 findings before planning code changes.
 
 ---
 
-## 5. Workflow — AI-Assisted Maintenance / Overhaul
+## 6. Ask-First Checklist
 
-Adapted from the superpowers sequence for an existing, non-AI-built project:
+Pause and obtain explicit user approval before:
 
-### Phase 1: Brainstorm & Discover
-
-- Read the codebase, docs, and existing tests (if any).
-- Connect Neon MCP (read-only) to gather DB stats: which tables are largest, which queries are slow, where users drop off.
-- Identify: business logic bugs, UI/UX pain points, dead code, missing validation, performance bottlenecks.
-
-### Phase 2: Plan (worktree + tickets)
-
-- Create a branch: `git checkout -b ai-overhaul/<area>`
-- Write a plan file (e.g. `docs/PLAN.md` or tickets via `to-tickets` skill).
-- **Show me the plan before any code changes.** I will not write implementation code until you approve the plan.
-- Prioritize using DB stats + business impact.
-
-### Phase 3: Execute with TDD
-
-- Write failing tests first (Vitest, Jest, Playwright — whatever fits the stack).
-- Implement the change.
-- Run tests, lint, typecheck.
-- Commit small, focused commits.
-
-### Phase 4: Review
-
-- Run `impeccable` for UI/UX review on changed screens.
-- Run `grill-with-docs` to stress-test the design against existing docs.
-- Run `codebase-design` to check module boundaries.
-
-### Phase 5: Finish
-
-- Merge to `main` only with your approval.
-- Deploy only with your approval.
-- Update docs and change log.
-
----
-
-## 6. Ask the User First — Checklist
-
-I will pause and ask you before:
-
-- [ ] Changing any dependency version or adding a new npm/pnpm/yarn package
-- [ ] Installing a new agent skill, plugin, or MCP
-- [ ] Connecting Neon MCP to production database (even read-only)
-- [ ] Running Prisma/Drizzle migrations or any schema change
-- [ ] Writing data to production database
-- [ ] Creating a worktree or branch off `main`
+- [ ] Changing dependency versions or adding a package in `package.json` / `pnpm-lock.yaml`
+- [ ] Installing a new agent skill, plugin, or MCP server
+- [ ] Connecting Neon MCP to the production database (even read-only)
+- [ ] Running Prisma migrations, schema changes, or data writes
+- [ ] Creating a branch off `main`
 - [ ] Pushing to `main` or any production branch
-- [ ] Deploying to Vercel, Netlify, or any hosting provider
-- [ ] Adding AI features that touch user data or Pi UIDs (if applicable)
-
----
-
-## 7. Quick Start Commands
-
-Run these in your project terminal when ready:
-
-```bash
-# 0. Checkpoint current state
-git add -A && git commit -m "chore: checkpoint before AI overhaul"
-
-# 1. Create working branch
-git checkout -b ai-overhaul/planning
-
-# 2. Audit dependencies (I will read package.json and propose changes)
-# No install yet — review first
-
-# 3. Install only agreed skills (example)
-npx skills add mattpocock/codebase-design -a claude-code
-npx skills add mattpocock/domain-modeling -a claude-code
-npx skills add impeccable -a claude-code
-
-# 4. Add MCPs you need (example — Neon only)
-# Create .mcp.json with the neon server URL; I will ask before connecting to prod
-
-# 5. Start local dev
-npm run dev   # or pnpm dev / yarn dev
-
-# 6. First AI task: inventory codebase + DB stats
-# I will propose what to inspect first based on your project
-```
-
----
-
-## 8. How We Use DB Stats to Drive Improvements
-
-Once Neon MCP is connected (with your approval), I can help you:
-
-| Question                            | DB stat to look at                                  | What it tells us                                 |
-| ----------------------------------- | --------------------------------------------------- | ------------------------------------------------ |
-| Which screens are slowest?          | Query duration by table/endpoint                    | Where to optimize queries or add caching         |
-| Where do users drop off?            | Funnel: sign-up → onboarding → first action         | Where to improve UI/UX copy or flow              |
-| What business logic runs most?      | Write volume by table (payments, attempts, updates) | Where to add validation, retries, or idempotency |
-| Which data is growing fastest?      | Row counts and table sizes over time                | Where to archive, paginate, or index             |
-| Are there failed payments/attempts? | Failed status counts by table                       | Where to add error handling or recovery UX       |
-
-I will write findings into a `docs/DB_STATS.md` or similar, and we will turn the top 3–5 findings into tickets before writing code.
-
----
-
-## 9. Installed in greenpi (this repo)
-
-- **Workflow sequence owner:** Superpowers (`obra/superpowers`) — installed into `.agents/skills/`: `brainstorming`, `writing-plans`, `using-git-worktrees`, `executing-plans`, `subagent-driven-development`, `test-driven-development`, `requesting-code-review`, `receiving-code-review`, `finishing-a-development-branch`, `systematic-debugging`, `verification-before-completion`, `dispatching-parallel-agents`, `using-superpowers`, `diagnosing-superpowers`, `writing-skills`.
-- **Tools used inside Superpowers steps:** Matt Pocock skills (`mattpocock/skills`) — installed into `.agents/skills/`: `grill-with-docs`, `domain-modeling`, `codebase-design`, `to-tickets`, `prototype`, `research`, `improve-codebase-architecture`, `triage`, `wayfinder`, `handoff`.
-- Both are pinned in `skills-lock.json` and installed at project scope for OpenCode (source: `https://skills.sh/`).
-- **Migration / upgrade skills (dependency overhaul):** installed into `.agents/skills/` and pinned in `skills-lock.json`:
-  - `prisma-upgrade-v7` (`prisma/skills`) — Prisma ORM v6 → v7 migration guide (Prisma stays on v7; v8 is RC and out of scope).
-  - `ai-sdk` (`vercel/ai`) — AI SDK usage guide for the latest `ai` package.
-  - `vercel-react-best-practices` (`vercel-labs/agent-skills`) — React / Next.js performance guidelines.
-  - `next-dev-loop`, `next-bundle-optimizer`, `next-cache-components-adoption`, `next-performance` (`vercel/next.js`) — intentional 4-skill migration subset of the 8 skills in that repo.
-  - `shadcn` (`shadcn/ui`) — shadcn/ui component management (`shadcn diff` / `shadcn add`).
-  - `impeccable` (`pbakaus/impeccable`) — UI design review/polish. Installed at the owner's explicit request without mitigations despite Socket (low) / Snyk (medium W011/W013) warnings in `scripts/modern-screenshot.umd.js`.
-- **MCPs:** `.mcp.json` defines `neon`, `vercel`, `pi-developers`, and local `inngest-dev`. Connecting `neon` to the production database remains ask-first (read-only first).
-- **Package manager:** pnpm (`pnpm-lock.yaml`, `packageManager: pnpm@10.1.0`). Branch layout: `develop` = testnet, `main` = mainnet/production.
+- [ ] Deploying to Vercel or any hosting provider
+- [ ] Adding AI features that touch user data or Pi UIDs

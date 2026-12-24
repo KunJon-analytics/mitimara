@@ -15,7 +15,7 @@ import {
   CredenzaTrigger,
 } from "@/components/ui/credenza";
 import * as $Enums from "@/generated/prisma/enums";
-import { treeLogicConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import VideoPlayer from "@/components/common/video-player";
 import useCurrentSession from "@/components/providers/session-provider";
 import { cn } from "@/lib/utils";

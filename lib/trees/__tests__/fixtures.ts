@@ -1,0 +1,382 @@
+import { expect, vi } from "vitest";
+
+import type { PrismaClient } from "@/generated/prisma/client";
+import type {
+  InMemoryLocalBounty,
+  InMemoryMedia,
+  InMemoryParticipantReward,
+  InMemoryTree,
+  InMemoryTreeReport,
+  InMemoryTreeUser,
+  InMemoryTreeVerification,
+} from "@/lib/trees/testing";
+import type {
+  ReportableTree,
+  ReportResolutionSnapshot,
+  Reporter,
+  TreeAdminCaller,
+  TreeCaller,
+  TreeEvent,
+} from "@/lib/trees/types";
+
+export const NOW = new Date("2026-12-21T12:00:00.000Z");
+export const CODE = "123e4567-e89b-12d3-a456-426614174abc";
+export const TREE_CODE = CODE;
+export const SUFFIX = "174abc";
+
+export const PLANTER: TreeCaller = { id: "planter-1", username: "planter" };
+export const VERIFIER: TreeCaller = {
+  id: "verifier-1",
+  username: "verifier",
+};
+export const OUTSIDER: TreeCaller = {
+  id: "outsider-1",
+  username: "outsider",
+};
+export const ADMIN: TreeAdminCaller = {
+  id: "admin-1",
+  username: "admin",
+  isAdmin: true,
+};
+
+export const PLANTER_ID = "planter-1";
+export const VERIFIER_ID = "verifier-1";
+export const VERIFIER_2_ID = "verifier-2";
+export const OUTSIDER_ID = "outsider-1";
+
+export function daysFromNow(days: number): Date {
+  return new Date(NOW.getTime() + days * 24 * 60 * 60 * 1000);
+}
+
+export function makeUser(
+  overrides: Partial<InMemoryTreeUser> = {},
+): InMemoryTreeUser {
+  return {
+    id: PLANTER.id,
+    username: PLANTER.username,
+    points: 10,
+    policingPoints: 5,
+    ...overrides,
+  };
+}
+
+export function makeTree(overrides: Partial<InMemoryTree> = {}): InMemoryTree {
+  return {
+    id: "tree-1",
+    planterId: PLANTER.id,
+    code: CODE,
+    latitude: 1.5,
+    longitude: 2.5,
+    status: "PLANTED",
+    additionalInfo: null,
+    isAuthentic: false,
+    rewardClaimed: false,
+    dateVerified: null,
+    localBountyId: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    archivedAt: null,
+    ...overrides,
+  };
+}
+
+export function makeMedia(
+  overrides: Partial<InMemoryMedia> = {},
+): InMemoryMedia {
+  return {
+    id: "media-1",
+    url: "https://cdn.example.com/evidence.jpg",
+    type: "IMAGE",
+    handle: "handle-1",
+    treeId: "tree-1",
+    treeVerificationId: null,
+    ...overrides,
+  };
+}
+
+export function makeVerification(
+  overrides: Partial<InMemoryTreeVerification> = {},
+): InMemoryTreeVerification {
+  return {
+    id: "verification-1",
+    treeId: "tree-1",
+    verifierId: VERIFIER.id,
+    treeIsAuthentic: true,
+    additionalInfo: null,
+    rewardClaimed: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+export function makeReport(
+  overrides: Partial<InMemoryTreeReport> = {},
+): InMemoryTreeReport {
+  return {
+    id: "report-1",
+    treeId: "tree-1",
+    reporterId: OUTSIDER.id,
+    report: "This tree looks fake",
+    status: "PENDING",
+    resolver: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+export function makeReward(
+  overrides: Partial<InMemoryParticipantReward> = {},
+): InMemoryParticipantReward {
+  return {
+    id: "reward-1",
+    localBountyId: "bounty-1",
+    userId: PLANTER.id,
+    treesPlanted: 0,
+    treesVerified: 0,
+    isClaimed: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+export function makeBounty(
+  overrides: Partial<InMemoryLocalBounty> = {},
+): InMemoryLocalBounty {
+  return {
+    id: "bounty-1",
+    title: "Bounty",
+    centerLatitude: 1.5,
+    centerLongitude: 2.5,
+    radius: 5,
+    startDate: daysFromNow(-1),
+    endDate: daysFromNow(1),
+    paymentId: "payment-1",
+    ...overrides,
+  };
+}
+
+export function eventsNamed(events: readonly TreeEvent[], name: string): TreeEvent[] {
+  return events.filter((event) => event.name === name);
+}
+
+export const PLANTER_REPORTER: Reporter = {
+  id: "planter-1",
+  policingPoints: 5,
+};
+export const VERIFIER_REPORTER: Reporter = {
+  id: "verifier-1",
+  policingPoints: 5,
+};
+export const OUTSIDER_REPORTER: Reporter = {
+  id: "outsider-1",
+  policingPoints: 5,
+};
+
+export function makeReportableTree(
+  overrides: Partial<ReportableTree> = {},
+): ReportableTree {
+  return {
+    isAuthentic: true,
+    planter: { id: "planter-1" },
+    verifications: [{ verifierId: "verifier-1" }],
+    report: null,
+    ...overrides,
+  };
+}
+
+export const RESOLUTION_NOW = new Date("2026-12-21T12:00:00.000Z");
+export const RESOLUTION_NOTES =
+  "Reviewed the evidence and community reports.";
+
+export function makeReportResolutionSnapshot(
+  treeOverrides: Partial<ReportResolutionSnapshot["tree"]> = {},
+  verifications: ReportResolutionSnapshot["verifications"] = [],
+): ReportResolutionSnapshot {
+  return {
+    report: {
+      id: "report-1",
+      status: "PENDING",
+      reporterId: "reporter-1",
+      reporterPolicingPoints: 1,
+    },
+    tree: {
+      id: "tree-1",
+      isAuthentic: true,
+      archivedAt: null,
+      planterId: "planter-1",
+      planterPoints: 10,
+      localBountyId: "bounty-1",
+      rewardClaimed: true,
+      planterBountyReward: { isClaimed: false, treesPlanted: 1 },
+      ...treeOverrides,
+    },
+    verifications,
+  };
+}
+
+export const REPORT_RESOLUTION_VERIFICATIONS: ReportResolutionSnapshot["verifications"] =
+  [
+    {
+      id: "verification-true",
+      verifierId: "verifier-true",
+      treeIsAuthentic: true,
+      rewardClaimed: true,
+      verifierPoints: 12,
+      bountyReward: { isClaimed: false, treesVerified: 1 },
+    },
+    {
+      id: "verification-false",
+      verifierId: "verifier-false",
+      treeIsAuthentic: false,
+      rewardClaimed: false,
+      verifierPoints: 2,
+      bountyReward: { isClaimed: false, treesVerified: 1 },
+    },
+    {
+      id: "verification-false-missing",
+      verifierId: "verifier-false-missing",
+      treeIsAuthentic: false,
+      rewardClaimed: false,
+      verifierPoints: 5,
+      bountyReward: null,
+    },
+    {
+      id: "verification-false-claimed",
+      verifierId: "verifier-false-claimed",
+      treeIsAuthentic: false,
+      rewardClaimed: false,
+      verifierPoints: 5,
+      bountyReward: { isClaimed: true, treesVerified: 2 },
+    },
+  ];
+
+export function byUser(
+  adjustments: readonly { userId: string }[],
+): Record<string, { userId: string }> {
+  return Object.fromEntries(adjustments.map((item) => [item.userId, item]));
+}
+
+export type RecordedCall = { path: string; args: unknown };
+export type Handler = (args: unknown) => unknown;
+
+export type PrismaMock = {
+  prisma: PrismaClient;
+  calls: RecordedCall[];
+  transactionOptions: unknown[];
+  on(path: string, handler: Handler): void;
+  callsFor(path: string): RecordedCall[];
+};
+
+export function createPrismaMock(): PrismaMock {
+  const calls: RecordedCall[] = [];
+  const handlers = new Map<string, Handler>();
+  const transactionOptions: unknown[] = [];
+
+  const modelOps: Record<string, readonly string[]> = {
+    tree: [
+      "findUnique",
+      "findFirst",
+      "create",
+      "update",
+      "updateMany",
+      "count",
+    ],
+    user: ["findUnique", "update", "updateMany"],
+    media: [
+      "findUnique",
+      "findFirst",
+      "create",
+      "delete",
+      "deleteMany",
+      "count",
+    ],
+    treeVerification: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+    ],
+    treeReport: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+    ],
+    participantReward: [
+      "findUnique",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+    ],
+    adminLogAction: ["findUnique", "findFirst", "create"],
+    localBounty: ["findUnique"],
+  };
+
+  const tx: Record<string, Record<string, ReturnType<typeof vi.fn>>> = {};
+  for (const [model, ops] of Object.entries(modelOps)) {
+    tx[model] = {};
+    for (const op of ops) {
+      const path = `${model}.${op}`;
+      tx[model][op] = vi.fn(async (args: unknown) => {
+        calls.push({ path, args });
+        const handler = handlers.get(path);
+        if (!handler) {
+          throw new Error(`Unhandled prisma call: ${path}`);
+        }
+        return handler(args);
+      });
+    }
+  }
+
+  const prismaClient = {
+    ...tx,
+    $transaction: vi.fn(
+      async (
+        fn: (client: typeof tx) => Promise<unknown>,
+        options?: unknown,
+      ) => {
+        transactionOptions.push(options);
+        return fn(tx);
+      },
+    ),
+  };
+
+  return {
+    prisma: prismaClient as unknown as PrismaClient,
+    calls,
+    transactionOptions,
+    on(path, handler) {
+      handlers.set(path, handler);
+    },
+    callsFor(path) {
+      return calls.filter((call) => call.path === path);
+    },
+  };
+}
+
+export function prismaError(code: string, message: string): Error {
+  const error = new Error(message) as Error & { code: string };
+  error.code = code;
+  return error;
+}
+
+export function argsAt(
+  mock: PrismaMock,
+  path: string,
+  index = 0,
+): Record<string, unknown> {
+  const call = mock.callsFor(path)[index];
+  expect(call, `expected a call to ${path}`).toBeDefined();
+  return call!.args as Record<string, unknown>;
+}
+
+export const P2002 = () =>
+  prismaError("P2002", "Unique constraint failed on the fields: (`url`)");

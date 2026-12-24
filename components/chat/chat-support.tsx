@@ -65,7 +65,10 @@ export default function ChatSupport() {
     const text = input.trim();
     if (!text || isLoading) return;
 
-    sendMessage({ text }, { body: { accessToken } });
+    sendMessage(
+      { text },
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
     setInput("");
   };
 

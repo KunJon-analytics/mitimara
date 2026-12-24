@@ -1,0 +1,236 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  queryReferralLeaderboard,
+  queryReferrer,
+  queryUserProfile,
+  queryUserRewardsSummary,
+} from "@/lib/queries/profile";
+import { queryParticipantRewardDetail, queryCompletedTreeRecommendation, queryExchangeDetails } from "@/lib/queries/rewards";
+import { queryReportDetails, queryUserForAdmin } from "@/lib/queries/reports";
+import { PUBLIC_OPEN_POT_WHERE, PUBLIC_POT_SELECT, queryPublicOpenPots, querySiteStats } from "@/lib/queries/stats";
+import { createFakeDb, lastArgs } from "./fixtures";
+
+describe("profile queries", () => {
+  it("queryUserRewardsSummary uses O(1) existence checks with strict updatedAt cutoff", async () => {
+    const db = createFakeDb();
+    const createdAt = new Date("2026-01-01T00:00:00.000Z");
+    const lastExchange = new Date("2026-02-01T00:00:00.000Z");
+    db.user.findFirst.mockResolvedValue({
+      points: 12,
+      createdAt,
+      pointsExchanges: [
+        { id: "e1", amount: 1, updatedAt: lastExchange, status: "INITIATED" },
+      ],
+    });
+    db.tree.findFirst.mockResolvedValue(null);
+    db.treeVerification.findFirst.mockResolvedValue({ id: "v1" });
+
+    const summary = await queryUserRewardsSummary(db, "u1");
+
+    expect(lastArgs(db.tree.findFirst)).toEqual({
+      where: {
+        planterId: "u1",
+        isAuthentic: true,
+        updatedAt: { gt: lastExchange },
+      },
+      select: { id: true },
+    });
+    expect(lastArgs(db.treeVerification.findFirst)).toEqual({
+      where: {
+        verifierId: "u1",
+        tree: { isAuthentic: true },
+        updatedAt: { gt: lastExchange },
+      },
+      select: { id: true },
+    });
+    expect(summary).toMatchObject({
+      points: 12,
+      verifiedOrPlantedAuthTrees: true,
+      hasPendingExchange: true,
+    });
+  });
+
+  it("queryUserRewardsSummary returns null when the user is missing", async () => {
+    const db = createFakeDb();
+    db.user.findFirst.mockResolvedValue(null);
+
+    expect(await queryUserRewardsSummary(db, "u1")).toBeNull();
+    expect(db.tree.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("queryUserProfile returns null when missing and queryReferrer/leaderboard use minimal projections", async () => {
+    const db = createFakeDb();
+    db.user.findUnique.mockResolvedValue(null);
+    db.user.findFirst.mockResolvedValue({ username: "alice" });
+    db.user.findMany.mockResolvedValue([]);
+
+    expect(await queryUserProfile(db, "u1")).toBeNull();
+    expect(await queryReferrer(db, "alice")).toEqual({ username: "alice" });
+    expect(lastArgs(db.user.findFirst)).toEqual({
+      where: { username: "alice" },
+      select: { username: true },
+    });
+
+    await queryReferralLeaderboard(db);
+    expect(lastArgs(db.user.findMany)).toEqual({
+      orderBy: { noOfReferrals: "desc" },
+      take: 10,
+      select: { username: true, noOfReferrals: true },
+    });
+  });
+});
+
+describe("stats queries", () => {
+  it("querySiteStats returns the consistent shape on success", async () => {
+    const db = createFakeDb();
+    const pots = [
+      { balance: 2, name: "A", revenueFraction: 0.5 },
+      { balance: 3, name: "B", revenueFraction: 0.5 },
+    ];
+    db.user.count.mockResolvedValue(5);
+    db.tree.count.mockResolvedValue(10);
+    db.treeVerification.count.mockResolvedValue(20);
+    db.pot.findMany.mockResolvedValue(pots);
+
+    await expect(querySiteStats(db)).resolves.toEqual({
+      users: 5,
+      trees: 10,
+      treeVerifications: 20,
+      totalBalance: 5,
+      pots,
+    });
+    expect(lastArgs(db.pot.findMany)).toEqual({
+      where: PUBLIC_OPEN_POT_WHERE,
+      select: PUBLIC_POT_SELECT,
+    });
+  });
+
+  it("querySiteStats returns a complete zero fallback on rejection", async () => {
+    const db = createFakeDb();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.user.count.mockRejectedValue(new Error("db down"));
+
+    await expect(querySiteStats(db)).resolves.toEqual({
+      users: 0,
+      trees: 0,
+      treeVerifications: 0,
+      totalBalance: 0,
+      pots: [],
+    });
+    expect(lastArgs(db.pot.findMany)).toEqual({
+      where: PUBLIC_OPEN_POT_WHERE,
+      select: PUBLIC_POT_SELECT,
+    });
+    errorSpy.mockRestore();
+  });
+
+  it("queryPublicOpenPots uses the shared where and select", async () => {
+    const db = createFakeDb();
+    db.pot.findMany.mockResolvedValue([]);
+
+    await queryPublicOpenPots(db);
+    expect(lastArgs(db.pot.findMany)).toEqual({
+      where: PUBLIC_OPEN_POT_WHERE,
+      select: PUBLIC_POT_SELECT,
+    });
+  });
+});
+
+describe("rewards queries", () => {
+  it("queryExchangeDetails filters POINTS_EXCHANGE payments and formats the explorer link", async () => {
+    const db = createFakeDb();
+    db.pointsForPiExchange.findUnique.mockResolvedValue({
+      id: "ex1",
+      amount: 2,
+      pointsTraded: 200,
+      status: "VERIFIED",
+      type: "PLANTER_VERIFIER",
+      lastExchange: new Date("2026-01-01T00:00:00.000Z"),
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    });
+    db.payment.findFirst.mockResolvedValue({ txId: "tx-1" });
+
+    const result = await queryExchangeDetails(
+      db,
+      "ex1",
+      "https://explorer.example/",
+    );
+
+    expect(lastArgs(db.pointsForPiExchange.findUnique)).toEqual({
+      where: { id: "ex1" },
+      select: {
+        id: true,
+        amount: true,
+        pointsTraded: true,
+        status: true,
+        type: true,
+        lastExchange: true,
+        createdAt: true,
+      },
+    });
+    expect(lastArgs(db.payment.findFirst)).toEqual({
+      where: {
+        purposeId: "ex1",
+        type: "POINTS_EXCHANGE",
+        txId: { not: null },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { txId: true },
+    });
+    expect(result?.piTransactionLink).toBe("https://explorer.example/tx/tx-1");
+  });
+
+  it("queryCompletedTreeRecommendation uses 22 explicit fields and requires COMPLETED", async () => {
+    const db = createFakeDb();
+    db.treeRecommendation.findUnique.mockResolvedValue({
+      id: "r1",
+      status: "COMPLETED",
+      localNurseries: [],
+    });
+
+    const result = await queryCompletedTreeRecommendation(db, "r1");
+    const args = lastArgs(db.treeRecommendation.findUnique);
+
+    expect(result?.id).toBe("r1");
+    expect(Object.keys(args.select)).toHaveLength(22);
+    expect(args.select).not.toHaveProperty("userId");
+    expect(args.select).not.toHaveProperty("error");
+    expect(args.select).not.toHaveProperty("requestId");
+    expect(args.select).not.toHaveProperty("latitude");
+    expect(args.select).not.toHaveProperty("longitude");
+
+    db.treeRecommendation.findUnique.mockResolvedValue({
+      id: "r2",
+      status: "PENDING",
+    });
+    expect(await queryCompletedTreeRecommendation(db, "r2")).toBeNull();
+    db.treeRecommendation.findUnique.mockResolvedValue(null);
+    expect(await queryCompletedTreeRecommendation(db, "r3")).toBeNull();
+  });
+
+  it("queryParticipantRewardDetail queries by id", async () => {
+    const db = createFakeDb();
+    db.participantReward.findUnique.mockResolvedValue({ userId: "u1" });
+
+    await expect(queryParticipantRewardDetail(db, "r1")).resolves.toEqual({
+      userId: "u1",
+    });
+    expect(lastArgs(db.participantReward.findUnique).where).toEqual({
+      id: "r1",
+    });
+  });
+});
+
+describe("report and admin queries", () => {
+  it("queryReportDetails and queryUserForAdmin catch rejected promises", async () => {
+    const db = createFakeDb();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.treeReport.findUnique.mockRejectedValue(new Error("boom"));
+    db.user.findUnique.mockRejectedValue(new Error("boom"));
+
+    expect(await queryReportDetails(db, "rep1")).toBeNull();
+    expect(await queryUserForAdmin(db, "u1")).toBeNull();
+    errorSpy.mockRestore();
+  });
+});

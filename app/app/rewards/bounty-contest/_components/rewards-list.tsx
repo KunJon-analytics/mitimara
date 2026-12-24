@@ -7,7 +7,7 @@ import { RewardsListSkeleton } from "./reward-list-skeleton";
 
 export function RewardsList() {
   const { session, isPending } = useCurrentSession();
-  const { data, isLoading } = useProfile(session.id);
+  const { data, isLoading } = useProfile();
 
   if (!session.isLoggedIn) {
     return (

@@ -1,6 +1,6 @@
-import { getBountyHuntById } from "@/lib/services/bounty-hunt";
+import type { BountyHuntDetail } from "@/lib/queries/types";
 
-export type GetBountyHuntDetail = Awaited<ReturnType<typeof getBountyHuntById>>;
+export type GetBountyHuntDetail = BountyHuntDetail | null;
 
 export type BountyHuntModalParam = {
   id: string;

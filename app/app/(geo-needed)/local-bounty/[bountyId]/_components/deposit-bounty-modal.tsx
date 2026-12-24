@@ -19,7 +19,7 @@ import {
   CredenzaTrigger,
 } from "@/components/ui/credenza";
 import { PaymentDTOMemo } from "@/types/pi";
-import { piPaymentCallbacks } from "@/lib/pi/callbacks";
+import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import { cn } from "@/lib/utils";
 import { ButtonProps, Button } from "@/components/ui/button";
 import useCurrentSession from "@/components/providers/session-provider";
@@ -38,7 +38,7 @@ const DepositBountyModal = ({
   ...props
 }: DepositBountyProps) => {
   const [open, setOpen] = useState(false);
-  const { logout, session } = useCurrentSession();
+  const { logout, session, accessToken } = useCurrentSession();
   const [isPending, startTransition] = useTransition();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -46,6 +46,11 @@ const DepositBountyModal = ({
   function depositBounty() {
     startTransition(async () => {
       try {
+        if (!accessToken) {
+          toast.error("Session expired, please sign in again.");
+          return;
+        }
+
         const paymentData: {
           amount: number;
           memo: string;
@@ -58,7 +63,7 @@ const DepositBountyModal = ({
 
         const payment = await window.Pi.createPayment(
           paymentData,
-          piPaymentCallbacks
+          createPiPaymentCallbacks(accessToken)
         );
         router.push(`/app/local-bounty/creator/${session.id}`);
         console.log({ payment });

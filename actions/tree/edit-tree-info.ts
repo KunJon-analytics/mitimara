@@ -1,12 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
-import { prisma } from "@/lib/prisma";
 import { editTreeInfoSchema } from "@/lib/validations/tree";
-import { inngest } from "@/inngest/client";
-import { isValidAccessToken } from "@/lib/pi/platform-api-client";
-import { verificationNotStartedStatus } from "@/lib/tree/constants";
+import { requireCaller } from "@/lib/auth";
+import { treeLifecycle } from "@/lib/trees";
 
 export async function editTreeInfo(params: unknown) {
   const validatedFields = editTreeInfoSchema.safeParse(params);
@@ -15,40 +11,21 @@ export async function editTreeInfo(params: unknown) {
     return { success: false, error: "Invalid Params" };
   }
 
-  const { accessToken, treeId: id, additionalInfo } = validatedFields.data;
+  const { accessToken, treeId, additionalInfo } = validatedFields.data;
 
-  const validToken = await isValidAccessToken(accessToken);
-  if (!validToken) {
-    console.error("Failed to update tree info:", "Invalid Access Token");
-    return { error: "Unauthorized!", success: false };
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
   }
 
-  try {
-    //only update LISTED/PUBLIC tree by planter
-    const updatedTree = await prisma.tree.update({
-      where: {
-        id,
-        planter: { accessToken },
-        status: { in: verificationNotStartedStatus },
-      },
-      data: { additionalInfo },
-      select: { id: true },
-    });
+  const result = await treeLifecycle.editTreeInfo(auth.caller, {
+    treeId,
+    additionalInfo,
+  });
 
-    // send updatedinfo event to send tg message
-    await inngest.send({
-      name: "tree/info.updated",
-      data: {
-        treeId: updatedTree.id,
-      },
-    });
-
-    // revalidate tree and users => planter (do it here)
-    revalidatePath("/app");
-
-    return { success: true, updatedTreeId: updatedTree.id };
-  } catch (error) {
-    console.error("Failed to update tree info:", error);
-    return { success: false, error: "Failed to update tree" };
+  if (!result.ok) {
+    return { success: false, error: result.message };
   }
+
+  return { success: true, updatedTreeId: result.treeId };
 }

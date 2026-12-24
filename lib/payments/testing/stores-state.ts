@@ -1,0 +1,218 @@
+import {
+  localBountyLogicConfig,
+  subscriptionConfig,
+} from "@/config/rules";
+
+import { AMOUNT_TOLERANCE } from "../rules";
+import type {
+  ExchangeStatus,
+  PaymentStores,
+  StoredPayment,
+} from "../types";
+import { DEFAULT_TREE_REWARD_POT_NAME } from "./fakes";
+
+export type InMemoryUser = {
+  id: string;
+  uid: string;
+  username: string;
+  points: number;
+  createdAt: Date;
+  lastExchangeAt: Date | null;
+  eligibleAuthTrees: number;
+};
+
+export type InMemoryBounty = {
+  id: string;
+  title: string;
+  totalBounty: number;
+  bountyClaimed: number;
+  paymentId: string | null;
+  creatorId: string;
+  endDate: Date;
+  centerLatitude: number;
+  centerLongitude: number;
+  radius: number;
+  location: string | null;
+};
+
+export type InMemoryClaim = {
+  id: string;
+  localBountyId: string;
+  userId: string;
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+};
+
+export type InMemoryExchange = {
+  id: string;
+  userId: string;
+  amount: number;
+  pointsTraded: number;
+  status: ExchangeStatus;
+  lastExchange: Date;
+  type: "PLANTER_VERIFIER";
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type InMemoryPot = {
+  name: string;
+  balance: number;
+};
+
+export type InMemoryPaymentStoreSeed = {
+  payments?: readonly StoredPayment[];
+  bounties?: readonly InMemoryBounty[];
+  claims?: readonly InMemoryClaim[];
+  exchanges?: readonly InMemoryExchange[];
+  users?: readonly InMemoryUser[];
+  pots?: readonly InMemoryPot[];
+};
+
+export type InMemoryPaymentStoresOptions = {
+  subscriptionPoints?: number;
+  minCreatorPoints?: number;
+  localBountyTax?: number;
+  treeRewardPotName?: string;
+  amountTolerance?: number;
+  now?: () => Date;
+};
+
+export type InMemoryPaymentStoresSnapshot = {
+  payments: StoredPayment[];
+  bounties: InMemoryBounty[];
+  claims: InMemoryClaim[];
+  exchanges: InMemoryExchange[];
+  users: InMemoryUser[];
+  pots: InMemoryPot[];
+};
+
+export type InMemoryPaymentStores = {
+  payments: Map<string, StoredPayment>;
+  bounties: Map<string, InMemoryBounty>;
+  claims: Map<string, InMemoryClaim>;
+  exchanges: Map<string, InMemoryExchange>;
+  users: Map<string, InMemoryUser>;
+  pots: Map<string, InMemoryPot>;
+  ports: PaymentStores;
+  stats: {
+    p2034Injected: number;
+    p2034Retries: number;
+  };
+  failNextWithP2034(count?: number): void;
+  snapshot(): InMemoryPaymentStoresSnapshot;
+  setPotBalance(balance: number): void;
+};
+
+export type InMemoryStoreState = {
+  subscriptionPoints: number;
+  minCreatorPoints: number;
+  localBountyTax: number;
+  treeRewardPotName: string;
+  amountTolerance: number;
+  clock: () => Date;
+  payments: Map<string, StoredPayment>;
+  bounties: Map<string, InMemoryBounty>;
+  claims: Map<string, InMemoryClaim>;
+  exchanges: Map<string, InMemoryExchange>;
+  users: Map<string, InMemoryUser>;
+  pots: Map<string, InMemoryPot>;
+  stats: { p2034Injected: number; p2034Retries: number };
+  pendingP2034: number;
+  exchangeSequence: number;
+};
+
+export function cloneStoredPayment(payment: StoredPayment): StoredPayment {
+  return { ...payment };
+}
+
+export function cloneUser(user: InMemoryUser): InMemoryUser {
+  return {
+    ...user,
+    createdAt: new Date(user.createdAt.getTime()),
+    lastExchangeAt: user.lastExchangeAt
+      ? new Date(user.lastExchangeAt.getTime())
+      : null,
+  };
+}
+
+export function cloneBounty(bounty: InMemoryBounty): InMemoryBounty {
+  return { ...bounty, endDate: new Date(bounty.endDate.getTime()) };
+}
+
+export function cloneClaim(claim: InMemoryClaim): InMemoryClaim {
+  return { ...claim };
+}
+
+export function cloneExchange(exchange: InMemoryExchange): InMemoryExchange {
+  return {
+    ...exchange,
+    lastExchange: new Date(exchange.lastExchange.getTime()),
+    createdAt: new Date(exchange.createdAt.getTime()),
+    updatedAt: new Date(exchange.updatedAt.getTime()),
+  };
+}
+
+export function createInMemoryStoreState(
+  seed: InMemoryPaymentStoreSeed = {},
+  options: InMemoryPaymentStoresOptions = {},
+): InMemoryStoreState {
+  const subscriptionPoints =
+    options.subscriptionPoints ?? subscriptionConfig.userPointsPerPi;
+  const minCreatorPoints =
+    options.minCreatorPoints ?? localBountyLogicConfig.minCreatorPoints;
+  const localBountyTax =
+    options.localBountyTax ?? localBountyLogicConfig.tax;
+  const treeRewardPotName =
+    options.treeRewardPotName ?? DEFAULT_TREE_REWARD_POT_NAME;
+  const amountTolerance = options.amountTolerance ?? AMOUNT_TOLERANCE;
+  const clock = options.now ?? (() => new Date());
+
+  const payments = new Map<string, StoredPayment>();
+  const bounties = new Map<string, InMemoryBounty>();
+  const claims = new Map<string, InMemoryClaim>();
+  const exchanges = new Map<string, InMemoryExchange>();
+  const users = new Map<string, InMemoryUser>();
+  const pots = new Map<string, InMemoryPot>();
+
+  for (const payment of seed.payments ?? []) {
+    payments.set(payment.paymentId, cloneStoredPayment(payment));
+  }
+  for (const bounty of seed.bounties ?? []) {
+    bounties.set(bounty.id, cloneBounty(bounty));
+  }
+  for (const claim of seed.claims ?? []) {
+    claims.set(claim.id, cloneClaim(claim));
+  }
+  for (const exchange of seed.exchanges ?? []) {
+    exchanges.set(exchange.id, cloneExchange(exchange));
+  }
+  for (const user of seed.users ?? []) {
+    users.set(user.id, cloneUser(user));
+  }
+  for (const pot of seed.pots ?? []) {
+    pots.set(pot.name, { ...pot });
+  }
+  if (!pots.has(treeRewardPotName)) {
+    pots.set(treeRewardPotName, { name: treeRewardPotName, balance: 0 });
+  }
+
+  return {
+    subscriptionPoints,
+    minCreatorPoints,
+    localBountyTax,
+    treeRewardPotName,
+    amountTolerance,
+    clock,
+    payments,
+    bounties,
+    claims,
+    exchanges,
+    users,
+    pots,
+    stats: { p2034Injected: 0, p2034Retries: 0 },
+    pendingP2034: 0,
+    exchangeSequence: 0,
+  };
+}

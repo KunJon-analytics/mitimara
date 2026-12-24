@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { getActiveContest } from "@/lib/services/bounty-hunt";
+import { getActiveContest } from "@/lib/queries";
 import PlantTreeForm from "../../../plant-tree/_components/plant-tree-form";
 import PlantTreeInfo from "../../../plant-tree/_components/plant-tree-info";
 import TreeLocationContainer from "../../../plant-tree/_components/tree-location-container";

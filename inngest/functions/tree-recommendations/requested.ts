@@ -1,138 +1,68 @@
-import { generateObject } from "ai";
-
 import { inngest } from "@/inngest/client";
 import {
-  getClimateZone,
-  getRecommendedTreeImage,
-  recommendationSchema,
-} from "@/inngest/utils/recommend-tree";
-import prisma from "@/lib/prisma";
-import { recAgentModel } from "@/ai/utils/model";
+  createInngestAiStepPort,
+  treeRecommendationWorkers,
+} from "@/lib/ai";
+
+type TreeRecommendationRequestedEventData = Readonly<{
+  requestId: string;
+}>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readRequestId(value: unknown): string | null {
+  if (!isRecord(value)) return null;
+  const record: Record<keyof TreeRecommendationRequestedEventData, unknown> =
+    value;
+  const requestId = record.requestId;
+  if (typeof requestId !== "string" || requestId.trim().length === 0) {
+    return null;
+  }
+  return requestId;
+}
 
 export const treeRecommendationRequested = inngest.createFunction(
-  { id: "process-tree-recommendation", triggers: [{ event: "tree.recommendation.requested" }] },
-  async ({ event, step }) => {
-    const { latitude, longitude, requestId } = event.data;
-
-    try {
-      // Get climate zone and soil information
-      const climateZone = await step.run("get-climate-zone", async () => {
-        return getClimateZone(latitude, longitude);
-      });
-
-      // Use AI to generate a tree recommendation
-      const prompt = `As a tree expert, I need a recommendation for a tree species to plant at the following location:
-        - Latitude: ${latitude}
-        - Longitude: ${longitude}
-        - Climate Zone: ${climateZone}
-        - Soil Type: Mixed soil types common in the region.
-
-        Please recommend a tree species that is:
-        1. Native or well-adapted to this region
-        2. Suitable for the soil type and climate
-        3. Beneficial for the local ecosystem
-        4. Relatively easy to grow and maintain`;
-
-      const { object: treeData } = await step.run(
-        "get-ai-generated-recommendation",
-        async () => {
-          return generateObject({
-            model: recAgentModel,
-            prompt,
-            schema: recommendationSchema,
-          });
-        }
-      );
-
-      // Save the recommendation to the database
-      const updatedRecommendation = await step.run(
-        "save-recommendation",
-        async () => {
-          const recommendedTree = await prisma.treeRecommendation.update({
-            where: { requestId },
-            data: {
-              status: "COMPLETED",
-              ...treeData,
-            },
-            select: { id: true, commonName: true },
-          });
-          return recommendedTree;
-        }
-      );
-
-      if (!!updatedRecommendation.commonName) {
-        // Try to find an image for this tree species
-        const imageUrl = await step.run("find-tree-species-image", async () => {
-          return getRecommendedTreeImage(updatedRecommendation.commonName!);
-        });
-
-        // Update image url for recommended tree if there is
-        if (imageUrl) {
-          await step.run("update-recommended-tree-image", async () => {
-            return prisma.treeRecommendation.update({
-              where: { requestId },
-              data: { imageUrl },
-              select: { id: true, imageUrl: true },
-            });
-          });
-        }
-
-        // Find local nurseries (this would ideally use a Maps API)
+  {
+    id: "process-tree-recommendation",
+    triggers: [{ event: "tree.recommendation.requested" }],
+    onFailure: async ({ event, step }) => {
+      const rawRequestId: unknown =
+        isRecord(event.data) &&
+        isRecord(event.data.event) &&
+        isRecord(event.data.event.data)
+          ? event.data.event.data.requestId
+          : undefined;
+      const requestId = readRequestId(rawRequestId);
+      if (requestId === null) {
+        console.warn(
+          "Skipping tree recommendation failure handling: invalid requestId",
+        );
+        return;
       }
-
-      // Send completion event
-      // await step.run("send-completion-event", () =>
-      //   inngest.send({
-      //     name: "tree.recommendation.completed",
-      //     data: {
-      //       requestId,
-      //       treeId: updatedRecommendation.id,
-      //     },
-      //   })
-      // );
-
-      // Create a user activity log entry
-      // await step.run("log-activity", () =>
-      //   prisma.userActivity.create({
-      //     data: {
-      //       userId,
-      //       type: "TREE_RECOMMENDATION_COMPLETED",
-      //       details: `Tree recommendation for ${recommendation.species} is ready`,
-      //       date: new Date(),
-      //     },
-      //   })
-      // );
-
-      return { success: true, treeId: updatedRecommendation.id };
-    } catch (error) {
-      console.error("Error processing tree recommendation:", error);
-
-      // Update the recommendation status to failed
-      await step.run("mark-as-failed", () =>
-        prisma.treeRecommendation.update({
-          where: { requestId },
-          data: {
-            status: "FAILED",
-            error: error instanceof Error ? error.message : "Unknown error",
-          },
-        })
+      await treeRecommendationWorkers.fail(
+        requestId,
+        createInngestAiStepPort(
+          step as unknown as Parameters<typeof createInngestAiStepPort>[0],
+        ),
       );
-
-      // Send failure event
-      // await step.run("send-failure-event", () =>
-      //   inngest.send({
-      //     name: "tree.recommendation.failed",
-      //     data: {
-      //       requestId,
-      //       error: error instanceof Error ? error.message : "Unknown error",
-      //     },
-      //   })
-      // );
-
+    },
+  },
+  async ({ event, step }) => {
+    const requestId = readRequestId(event.data);
+    if (requestId === null) {
+      console.warn("Skipping tree recommendation: invalid requestId");
       return {
-        success: false,
-        error: "Failed to generate tree recommendation",
+        outcome: "skipped" as const,
+        reason: "invalid_request_id" as const,
       };
     }
-  }
+    return treeRecommendationWorkers.process(
+      requestId,
+      createInngestAiStepPort(
+        step as unknown as Parameters<typeof createInngestAiStepPort>[0],
+      ),
+    );
+  },
 );

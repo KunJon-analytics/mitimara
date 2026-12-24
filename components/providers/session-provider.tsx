@@ -48,7 +48,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     setAccessToken("");
-    queryClient.removeQueries({ queryKey: ["session"] });
+    for (const queryKey of [
+      ["session"],
+      ["profile"],
+      ["profile-rewards"],
+      ["my-trees"],
+      ["nearby-tree"],
+      ["tree-code"],
+    ]) {
+      queryClient.removeQueries({ queryKey });
+    }
   };
 
   const login = async (params?: LoginParams) => {
@@ -58,7 +67,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         onIncompletePaymentFound
       );
       mutate(
-        { ...authResult, referral: params?.referral },
+        { accessToken: authResult.accessToken, referral: params?.referral },
         {
           onSuccess: (data, variables) => {
             setAccessToken(variables.accessToken);

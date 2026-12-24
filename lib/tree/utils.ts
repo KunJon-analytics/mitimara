@@ -14,11 +14,7 @@ export const getTreeStageColor = (treeStatus: $Enums.TreeStatus) => {
   }
 };
 
-export const isTreeVerficationEnded = (treeStatus: $Enums.TreeStatus) => {
-  return ["VERIFIED", "PLANTERS_PAID", "VERIFIERS_PAID", "MATURED"].includes(
-    treeStatus
-  );
-};
+export { isTreeVerificationEnded } from "@/lib/trees/rules";
 
 export const getUIStatus = (treeStatus: $Enums.TreeStatus) => {
   return treeStatus.split("_").join(" ");

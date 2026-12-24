@@ -8,7 +8,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getUserForAdmin } from "../../service";
+import { getUserForAdmin } from "@/lib/queries";
 import { RewardUserForm } from "./reward-user-form";
 
 export async function RewardUserContent({

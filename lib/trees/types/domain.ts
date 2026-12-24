@@ -1,0 +1,291 @@
+import type { MediaType, TreeReportStatus, TreeStatus } from "@/generated/prisma/enums";
+import type { Caller } from "@/lib/auth/core";
+import type { MediaDeleteEvent } from "@/lib/media/types";
+
+export type { MediaType, TreeReportStatus, TreeStatus };
+
+export type TreeCaller = Readonly<Pick<Caller, "id" | "username">>;
+
+export type TreeAdminCaller = TreeCaller & { readonly isAdmin: true };
+
+export type EditableTreeStatus = "PLANTED" | "LISTED";
+
+export type VerifiableTreeStatus = "LISTED" | "VERIFYING";
+
+export type TreeFailureCode =
+  | "not_found"
+  | "forbidden"
+  | "bounty_not_eligible"
+  | "tree_not_editable"
+  | "max_evidence_reached"
+  | "duplicate_evidence"
+  | "insufficient_points"
+  | "wrong_tree_code"
+  | "self_verification"
+  | "already_verified"
+  | "verification_closed"
+  | "insufficient_policing_points"
+  | "already_reported"
+  | "report_not_pending"
+  | "invalid_media"
+  | "provider_unavailable";
+
+export type TreeFailure = Readonly<{
+  ok: false;
+  failure: TreeFailureCode;
+  status: 400 | 403 | 404 | 409 | 503;
+  message: string;
+  retryable?: boolean;
+}>;
+
+export type TreeResult<T> = ({ readonly ok: true } & T) | TreeFailure;
+
+
+export type TreeConfig = Readonly<{
+  appUrl: string;
+  siteName: string;
+}>;
+
+export type TreeTelegramEventType =
+  | "BUG_REPORT"
+  | "DEV_MODE"
+  | "BROADCAST"
+  | "ANNOUNCEMENT";
+
+export type TreePlantedEventData = Readonly<{
+  treeId: string;
+}>;
+
+export type TreeInfoUpdatedEventData = Readonly<{
+  treeId: string;
+}>;
+
+export type TreeEvidenceAddedEventData = Readonly<{
+  evidenceId: string;
+}>;
+
+export type TreeVerificationAddedEventData = Readonly<{
+  verificationId: string;
+}>;
+
+export type TreeVerificationCompletedEventData = Readonly<{
+  treeId: string;
+}>;
+
+export type TreeReportedEventData = Readonly<{
+  treeId: string;
+  report: string;
+  reporterId: string;
+  reportId?: string;
+  reporterUsername?: string;
+  treeIsAuthentic?: boolean;
+}>;
+
+export type ReportResolvedEventData = Readonly<{
+  reportId: string;
+  notes: string;
+  treeId?: string;
+  resolution?: "AGREED" | "DECLINED";
+  resolver?: string;
+  treeWasAuthentic?: boolean;
+}>;
+
+export type TreeTelegramEventData = Readonly<{
+  message: string;
+  type: TreeTelegramEventType;
+}>;
+
+export type TreeEvent =
+  | Readonly<{
+      id: string;
+      name: "tree/tree.planted";
+      data: TreePlantedEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "tree/info.updated";
+      data: TreeInfoUpdatedEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "tree/evidence.added";
+      data: TreeEvidenceAddedEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "tree/verification.added";
+      data: TreeVerificationAddedEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "tree/verification.completed";
+      data: TreeVerificationCompletedEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "tree/tree.reported";
+      data: TreeReportedEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "tree/report.resolved";
+      data: ReportResolvedEventData;
+    }>
+  | MediaDeleteEvent
+  | Readonly<{
+      id: string;
+      name: "notifications/telegram.post";
+      data: TreeTelegramEventData;
+    }>;
+
+export type ReportableTree = Readonly<{
+  isAuthentic: boolean;
+  planter: Readonly<{ id: string }>;
+  verifications: readonly Readonly<{ verifierId: string }>[];
+  report: Readonly<{ id: string }> | null;
+}>;
+
+export type Reporter = Readonly<{
+  id: string;
+  policingPoints: number;
+}> | null;
+
+export type TreeReportAuthorization =
+  | Readonly<{ canReport: true; reason: null }>
+  | Readonly<{ canReport: false; reason: string }>;
+
+export type EvidenceAuthSnapshot = Readonly<{
+  treeId: string;
+  planterId: string;
+  status: TreeStatus;
+  archivedAt: Date | null;
+  mediaCount: number;
+}>;
+
+export type VerificationSubmissionSnapshot = Readonly<{
+  treeId: string;
+  planterId: string;
+  status: TreeStatus;
+  archivedAt: Date | null;
+  code: string;
+  callerId: string;
+  callerPoints: number;
+  submissions: readonly boolean[];
+  alreadyVerified: boolean;
+}>;
+
+export type UserPointAdjustment = Readonly<{
+  userId: string;
+  ecosystemDelta: number;
+  policingDelta: number;
+}>;
+
+export type BountyRewardAdjustment = Readonly<{
+  userId: string;
+  localBountyId: string;
+  field: "treesPlanted" | "treesVerified";
+  delta: 1 | -1;
+  createIfMissing: boolean;
+}>;
+
+export type VerifierClaimUpdate = Readonly<{
+  verificationId: string;
+  verifierId: string;
+  rewardClaimed: boolean;
+}>;
+
+export type AdminLogEntry = Readonly<{
+  action: string;
+  reason: string;
+  admin: string;
+}>;
+
+export type VerificationMaturitySnapshot = Readonly<{
+  tree: Readonly<{
+    id: string;
+    status: TreeStatus;
+    isAuthentic: boolean;
+    planterId: string;
+    localBountyId: string | null;
+    rewardClaimed: boolean;
+    mediaEvidence: readonly Readonly<{
+      url: string;
+      type: MediaType;
+    }>[];
+    planterBountyReward: Readonly<{
+      isClaimed: boolean;
+      treesPlanted: number;
+    }> | null;
+  }>;
+  verifications: readonly Readonly<{
+    id: string;
+    verifierId: string;
+    treeIsAuthentic: boolean;
+    rewardClaimed: boolean;
+    bountyReward: Readonly<{
+      isClaimed: boolean;
+      treesVerified: number;
+    }> | null;
+  }>[];
+}>;
+
+export type VerificationMaturityPlan = Readonly<{
+  treeId: string;
+  status: "MATURED";
+  treeIsAuthentic: boolean;
+  treeRewardClaimed: boolean;
+  userPoints: readonly UserPointAdjustment[];
+  verifierRewards: readonly VerifierClaimUpdate[];
+  bountyRewards: readonly BountyRewardAdjustment[];
+}>;
+
+export type ReportResolutionSnapshot = Readonly<{
+  report: Readonly<{
+    id: string;
+    status: TreeReportStatus;
+    reporterId: string;
+    reporterPolicingPoints: number;
+  }>;
+  tree: Readonly<{
+    id: string;
+    isAuthentic: boolean;
+    archivedAt: Date | null;
+    planterId: string;
+    planterPoints: number;
+    localBountyId: string | null;
+    rewardClaimed: boolean;
+    planterBountyReward: Readonly<{
+      isClaimed: boolean;
+      treesPlanted: number;
+    }> | null;
+  }>;
+  verifications: readonly Readonly<{
+    id: string;
+    verifierId: string;
+    treeIsAuthentic: boolean;
+    rewardClaimed: boolean;
+    verifierPoints: number;
+    bountyReward: Readonly<{
+      isClaimed: boolean;
+      treesVerified: number;
+    }> | null;
+  }>[];
+}>;
+
+export type ReportResolutionPlan = Readonly<{
+  resolution: "AGREED" | "DECLINED";
+  treeId: string;
+  reportPatch: Readonly<{
+    status: "AGREED" | "DECLINED";
+    resolver: string;
+  }>;
+  treePatch: Readonly<{
+    isAuthentic?: boolean;
+    archivedAt?: Date | null;
+    rewardClaimed?: boolean;
+  }>;
+  userPoints: readonly UserPointAdjustment[];
+  verifierRewards: readonly VerifierClaimUpdate[];
+  bountyRewards: readonly BountyRewardAdjustment[];
+  adminLog: AdminLogEntry;
+}>;
