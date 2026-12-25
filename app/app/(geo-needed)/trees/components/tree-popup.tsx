@@ -1,16 +1,12 @@
 "use client";
 
-import { Popup } from "react-map-gl/maplibre";
 import Link from "next/link";
+import { Popup } from "react-map-gl/maplibre";
 
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
-import {
-  canVerifyTree,
-  getStatusBadgeVariant,
-  getTreeMarkerStatus,
-  type PopupInfo,
-} from "../utils";
+import { formatDistanceKm, getTreeStageMeta } from "@/lib/app/status-mappers";
+import { canVerifyTree, PopupInfo } from "../utils";
 
 type TreePopupProps = {
   popupInfo: PopupInfo;
@@ -18,62 +14,66 @@ type TreePopupProps = {
 };
 
 const TreePopup = ({ popupInfo, onClose }: TreePopupProps) => {
-  const treeMarkerStatus = getTreeMarkerStatus(popupInfo.tree);
+  const stage = getTreeStageMeta(
+    popupInfo.tree.status,
+    popupInfo.tree.isAuthentic,
+  );
+  const distanceLabel = formatDistanceKm(popupInfo.tree.distance);
 
   return (
     <Popup
       latitude={popupInfo.latitude}
       longitude={popupInfo.longitude}
-      anchor="top"
       onClose={onClose}
       closeButton={true}
       closeOnClick={false}
     >
-      <div className="p-3 pr-7 space-y-3">
-        <div className="flex items-center gap-2 justify-between">
-          <h3 className="font-semibold">Tree #{popupInfo.tree.id.slice(-6)}</h3>
-          <Badge
-            variant={getStatusBadgeVariant(treeMarkerStatus)}
-            className="uppercase"
-          >
-            {treeMarkerStatus}
-          </Badge>
+      <div className="space-y-3 p-3 pr-8 text-card-foreground">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] tabular-nums text-foreground">
+            Tree #{popupInfo.tree.id.slice(-6)}
+          </h3>
+          <StatusBadge tone={stage.tone}>{stage.label}</StatusBadge>
         </div>
 
-        <div className="space-y-2 text-sm">
-          <p>
-            <strong>Planted by:</strong> {popupInfo.tree.planter.username}
-          </p>
-          <p>
-            <strong>Date:</strong>{" "}
-            {new Date(popupInfo.tree.createdAt).toLocaleDateString()}
-          </p>
-          {popupInfo.tree.distance !== undefined && (
-            <p>
-              <strong>Distance:</strong> {popupInfo.tree.distance.toFixed(2)} km
-              away
-            </p>
-          )}
-        </div>
+        <dl className="space-y-1.5 text-xs">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-muted-foreground">Planted by</dt>
+            <dd className="truncate font-medium text-foreground">
+              {popupInfo.tree.planter.username}
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-muted-foreground">Date</dt>
+            <dd className="font-medium tabular-nums text-foreground">
+              {new Date(popupInfo.tree.createdAt).toLocaleDateString()}
+            </dd>
+          </div>
+          {distanceLabel ? (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-muted-foreground">Distance</dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {distanceLabel}
+              </dd>
+            </div>
+          ) : null}
+        </dl>
 
         <div className="flex flex-col gap-2">
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="w-full bg-transparent"
-          >
+          <Button asChild size="sm" className="min-h-10 w-full">
             <Link href={`/app/tree/${popupInfo.tree.id}`}>View Details</Link>
           </Button>
 
-          {canVerifyTree({
-            status: treeMarkerStatus,
-            distance: popupInfo.tree.distance,
-          }) && (
-            <Button asChild size="sm" className="w-full">
-              <Link href="/app/verify-tree">Verify Tree</Link>
+          {canVerifyTree(popupInfo.tree) ? (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-h-10 w-full"
+            >
+              <Link href="/app/verify-tree">Verify Nearby</Link>
             </Button>
-          )}
+          ) : null}
         </div>
       </div>
     </Popup>

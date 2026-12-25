@@ -1,38 +1,49 @@
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function TreesPageSkeleton() {
+type TreesPageSkeletonProps = {
+  includeHeader?: boolean;
+};
+
+export default function TreesPageSkeleton({
+  includeHeader = true,
+}: TreesPageSkeletonProps) {
   return (
-    <div className="h-[75vh] flex flex-col">
-      {/* Header skeleton */}
-      <div className="flex-shrink-0 bg-background border-b p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <Skeleton className="h-6 w-32" />
-            <Skeleton className="h-4 w-24 mt-1" />
-          </div>
-          <Skeleton className="h-10 w-20" />
+    <div
+      role="status"
+      aria-label="Loading Trees Map"
+      className="space-y-6"
+    >
+      {includeHeader ? (
+        <div className="space-y-2 border-b border-border pb-5">
+          <Skeleton className="h-9 w-44 rounded-sm" />
+          <Skeleton className="h-4 w-full max-w-lg rounded-sm" />
         </div>
-      </div>
+      ) : null}
 
-      {/* Map skeleton - takes remaining space */}
-      <div className="flex-1 relative">
-        <Skeleton className="w-full h-full" />
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-card p-3">
+          <Skeleton className="h-4 w-20 rounded-sm" />
+          <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+            <Skeleton className="h-9 w-12 rounded-sm" />
+            <Skeleton className="h-9 w-32 rounded-sm" />
+            <Skeleton className="h-9 w-32 rounded-sm" />
+            <Skeleton className="h-9 w-24 rounded-sm" />
+            <Skeleton className="h-9 w-24 rounded-sm" />
+          </div>
+        </div>
 
-        {/* Legend skeleton */}
-        <div className="absolute bottom-4 left-4 right-4">
-          <Card className="bg-background/95 backdrop-blur-sm">
-            <CardContent className="p-3">
-              <div className="flex justify-between items-center">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="flex items-center gap-1">
-                    <Skeleton className="w-3 h-3 rounded-full" />
-                    <Skeleton className="h-3 w-12" />
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+        <div className="relative h-[calc(100dvh-16rem)] min-h-[420px] w-full overflow-hidden rounded-sm border border-border lg:h-[calc(100dvh-13rem)]">
+          <Skeleton className="h-full w-full rounded-none" />
+          <div className="absolute inset-x-3 bottom-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-sm border border-border bg-card px-3 py-2">
+              {[1, 2, 3, 4].map((item) => (
+                <div key={item} className="flex items-center gap-1.5">
+                  <Skeleton className="h-2.5 w-2.5 rounded-full" />
+                  <Skeleton className="h-3.5 w-24 rounded-sm" />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

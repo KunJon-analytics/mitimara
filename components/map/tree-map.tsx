@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 
 import {
@@ -27,8 +27,11 @@ export default function TreeMap({
 }: TreeMapProps) {
   const mapRef = useRef<MapRef>(null);
   const prevCoordsRef = useRef<MapCoordinate>({ latitude, longitude });
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   const handleLoad = useCallback(() => {
+    setIsMapLoaded(true);
+
     if (!userLocation) return;
 
     const bounds = getPointsBounds([{ latitude, longitude }, userLocation]);
@@ -42,6 +45,8 @@ export default function TreeMap({
   }, [latitude, longitude, userLocation]);
 
   useEffect(() => {
+    if (!isMapLoaded) return;
+
     const prev = prevCoordsRef.current;
     if (prev.latitude === latitude && prev.longitude === longitude) {
       return;
@@ -52,7 +57,7 @@ export default function TreeMap({
       center: [longitude, latitude],
       duration: getMapAnimationDuration(600),
     });
-  }, [latitude, longitude]);
+  }, [latitude, longitude, isMapLoaded]);
 
   return (
     <BaseMap

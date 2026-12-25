@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
+import { RotateCcw, TreePine } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 
 import { BaseMap } from "@/components/map/base-map";
 import { UserMarker } from "@/components/map/map-pin";
 import { getMapAnimationDuration } from "@/components/map/use-map-theme";
+import { Button } from "@/components/ui/button";
 import { getTreesInitialView } from "@/config/map";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
 import type { TreeData } from "@/lib/queries/types";
@@ -25,10 +28,11 @@ export function TreesMap({ trees }: TreesMapProps) {
   } | null>(null);
 
   const {
-    searchParams: { latitude, longitude, status, sortBy },
+    searchParams: { latitude, longitude, status, sortBy, radius },
+    updateSearchParams,
   } = useMapSearchParams();
 
-  const filterKey = `${latitude ?? ""},${longitude ?? ""},${status ?? ""},${sortBy ?? ""}`;
+  const filterKey = `${latitude ?? ""},${longitude ?? ""},${status ?? ""},${sortBy ?? ""},${radius ?? ""}`;
 
   const userLocation = useMemo(() => {
     return latitude !== null && longitude !== null
@@ -75,8 +79,13 @@ export function TreesMap({ trees }: TreesMapProps) {
     setSelectedPopup(null);
   }, []);
 
+  const handleResetFilters = useCallback(() => {
+    setSelectedPopup(null);
+    updateSearchParams(null);
+  }, [updateSearchParams]);
+
   return (
-    <div className="h-full w-full rounded-lg overflow-hidden border">
+    <div className="relative h-full w-full overflow-hidden">
       <BaseMap
         ref={mapRef}
         initialViewState={targetView}
@@ -98,6 +107,50 @@ export function TreesMap({ trees }: TreesMapProps) {
           <TreePopup popupInfo={activePopup} onClose={handleClosePopup} />
         ) : null}
       </BaseMap>
+
+      {trees.length === 0 ? (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+          <section
+            aria-labelledby="trees-empty-heading"
+            className="pointer-events-auto w-full max-w-sm rounded-sm border border-border bg-card p-5 text-center text-card-foreground"
+          >
+            <div
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground [&_svg]:size-5"
+              aria-hidden="true"
+            >
+              <TreePine />
+            </div>
+            <h2
+              id="trees-empty-heading"
+              className="mt-3 font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+            >
+              No Trees Found
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              No planted Trees match the current filters. Reset filters or plant
+              a Tree nearby.
+            </p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleResetFilters}
+                className="min-h-11"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Reset Filters
+              </Button>
+              <Button asChild size="sm" className="min-h-11">
+                <Link href="/app/plant-tree">
+                  <TreePine className="h-4 w-4" aria-hidden="true" />
+                  Plant a Tree
+                </Link>
+              </Button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

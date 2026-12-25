@@ -28,24 +28,25 @@ export function MapPin({
   children,
 }: MapPinProps) {
   const inner = (
-    <>
-      <div
+    <span className="flex flex-col items-center">
+      <span
         className={cn(
-          "p-2 rounded-full text-white ring-2 ring-background shadow-md",
+          "flex items-center justify-center rounded-full p-2 text-primary-foreground ring-2 ring-background",
           colorClassName,
         )}
         style={color ? { backgroundColor: color } : undefined}
       >
         {children}
-      </div>
-      <div
+      </span>
+      <span
+        aria-hidden="true"
         className={cn(
-          "w-0 h-0 border-l-2 border-r-2 border-t-4 border-transparent",
+          "h-0 w-0 border-l-2 border-r-2 border-t-4 border-transparent",
           tipClassName,
         )}
         style={color ? { borderTopColor: color } : undefined}
       />
-    </>
+    </span>
   );
 
   return (
@@ -56,7 +57,7 @@ export function MapPin({
       onClick={
         onClick
           ? (e) => {
-              e.originalEvent.stopPropagation();
+              e.originalEvent?.stopPropagation();
               onClick();
             }
           : undefined
@@ -66,7 +67,7 @@ export function MapPin({
         <button
           type="button"
           aria-label={label}
-          className="flex flex-col items-center cursor-pointer rounded-full motion-safe:transition-transform motion-safe:hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex min-h-11 min-w-11 cursor-pointer items-end justify-center rounded-full motion-safe:transition-transform motion-safe:hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {inner}
         </button>
@@ -74,7 +75,7 @@ export function MapPin({
         <div
           role="img"
           aria-label={label}
-          className="flex flex-col items-center"
+          className="flex min-h-11 min-w-11 items-end justify-center"
         >
           {inner}
         </div>
@@ -91,7 +92,7 @@ type TreeMarkerProps = {
 
 export function TreeMarker({
   tree,
-  color = "#22c55e",
+  color = "#15803d",
   label = "Tree location",
 }: TreeMarkerProps) {
   return (
@@ -113,7 +114,7 @@ type UserMarkerProps = {
 
 export function UserMarker({
   userLocation,
-  label = "Your location",
+  label = "Your Location",
 }: UserMarkerProps) {
   return (
     <MapPin

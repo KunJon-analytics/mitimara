@@ -13,10 +13,13 @@ const UserLocationLegend = () => {
   }
 
   return (
-    <div className="flex items-center gap-1">
-      <div className="w-3 h-3 bg-pi rounded-full"></div>
-      <span>You</span>
-    </div>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span
+        aria-hidden="true"
+        className="h-2.5 w-2.5 shrink-0 rounded-full bg-pi"
+      />
+      Your Location
+    </span>
   );
 };
 

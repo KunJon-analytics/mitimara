@@ -3,6 +3,7 @@
 import { TreePalm } from "lucide-react";
 
 import { MapPin } from "@/components/map/map-pin";
+import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import type { TreeData } from "@/lib/queries/types";
 import { getTreeMarkerColor, getTreeMarkerStatus, PopupInfo } from "../utils";
 
@@ -16,13 +17,14 @@ type TreeMarkerWithPopupProps = {
 const TreeMarkerWithPopup = ({ tree, onSelect }: TreeMarkerWithPopupProps) => {
   const status = getTreeMarkerStatus(tree);
   const markerColor = getTreeMarkerColor(status);
+  const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
 
   return (
     <MapPin
       latitude={tree.latitude}
       longitude={tree.longitude}
       color={markerColor}
-      label={`Tree #${tree.id.slice(-6)} (${status})`}
+      label={`Tree #${tree.id.slice(-6)} — ${stage.label}`}
       onClick={() =>
         onSelect({
           tree,

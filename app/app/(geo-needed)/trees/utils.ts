@@ -1,4 +1,5 @@
 import type { TreeData } from "@/lib/queries/types";
+import { treeLogicConfig } from "@/config/rules";
 
 export const treeMarkerStatus = [
   "planted", // alias for all
@@ -9,31 +10,34 @@ export const treeMarkerStatus = [
 
 export type TreeMarkerStatus = (typeof treeMarkerStatus)[number];
 
+export const TREE_MARKER_COLORS: Readonly<Record<TreeMarkerStatus, string>> =
+  Object.freeze({
+    planted: "#d97706",
+    verifying: "#d97706",
+    verified: "#15803d",
+    rejected: "#b42318",
+  });
+
 export const getTreeMarkerStatus = (tree: TreeData): TreeMarkerStatus => {
   switch (tree.status) {
     case "MATURED":
-      return tree.isAuthentic ? "verified" : "rejected"; // green
+      return tree.isAuthentic ? "verified" : "rejected";
+    case "VERIFIED":
+    case "PLANTERS_PAID":
+    case "VERIFIERS_PAID":
+      return "verified";
+    case "PLANTED":
+      return "planted";
     case "LISTED":
-      return "verifying"; // red
     case "VERIFYING":
-      return "verifying"; // amber
+      return "verifying";
     default:
-      return "planted"; // gray
+      return "planted";
   }
 };
 
 export const getTreeMarkerColor = (treeMarkerStatus: TreeMarkerStatus) => {
-  switch (treeMarkerStatus) {
-    case "verified":
-      return "#22c55e"; // green
-    case "rejected":
-      return "#ef4444"; // red
-    case "verifying":
-      return "#f59e0b"; // amber
-    default:
-      // return "#6b7280"; // gray
-      return "#f59e0b"; // gray
-  }
+  return TREE_MARKER_COLORS[treeMarkerStatus] ?? TREE_MARKER_COLORS.verifying;
 };
 
 export const getStatusBadgeVariant = (status: TreeMarkerStatus) => {
@@ -49,14 +53,20 @@ export const getStatusBadgeVariant = (status: TreeMarkerStatus) => {
   }
 };
 
-export const canVerifyTree = ({
-  status,
-  distance,
-}: {
-  distance?: number;
-  status: TreeMarkerStatus;
-}) => {
-  return status === "verifying" && distance !== undefined && distance <= 2;
+type CanVerifyTreeInput =
+  | (TreeData & { distance?: number })
+  | { status: TreeMarkerStatus; distance?: number };
+
+export const canVerifyTree = (input: CanVerifyTreeInput) => {
+  const markerStatus = "id" in input ? getTreeMarkerStatus(input) : input.status;
+  const distance = input.distance;
+
+  return (
+    markerStatus === "verifying" &&
+    typeof distance === "number" &&
+    Number.isFinite(distance) &&
+    distance <= treeLogicConfig.maxVerifierDistance
+  );
 };
 
 export type PopupInfo = {

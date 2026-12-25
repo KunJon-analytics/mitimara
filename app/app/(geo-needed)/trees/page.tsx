@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { SearchParams } from "nuqs/server";
 
-import TreesPageSkeleton from "./components/trees-page-skeleton";
+import { PageHeader } from "@/components/app/operate-primitives";
 import TreesContent from "./components/trees-content";
+import TreesPageSkeleton from "./components/trees-page-skeleton";
 import { searchParamsCache } from "./searchParams";
 
 type PageProps = {
@@ -13,8 +14,12 @@ export default async function TreesPage({ searchParams }: PageProps) {
   await searchParamsCache.parse(searchParams);
 
   return (
-    <div className="container mx-auto p-4 space-y-6 mb-16">
-      <Suspense fallback={<TreesPageSkeleton />}>
+    <div className="space-y-6">
+      <PageHeader
+        title="Trees Map"
+        description="Explore planted Trees, filter by verification stage, or locate nearby Trees to verify."
+      />
+      <Suspense fallback={<TreesPageSkeleton includeHeader={false} />}>
         <TreesContent />
       </Suspense>
     </div>

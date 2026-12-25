@@ -1,21 +1,18 @@
 "use client";
 
-import { MapPin, Filter, Loader2, X } from "lucide-react";
-import { toast } from "sonner";
-import * as $Enums from "@/generated/prisma/enums";
-import { useState } from "react";
-
-import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Filter,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  RotateCcw,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
 import useCurrentLocation from "@/components/providers/location-provider";
-import { useMapSearchParams } from "@/hooks/use-map-search-params";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Credenza,
   CredenzaBody,
@@ -27,9 +24,64 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import { SortBy } from "../searchParams";
+import type { TreeStatus } from "@/generated/prisma/enums";
+import { useMapSearchParams } from "@/hooks/use-map-search-params";
+import { cn } from "@/lib/utils";
+import { SortBy, defaultRadius } from "../searchParams";
 
-export function TreesFilters() {
+type TreesFiltersProps = {
+  treeCount?: number;
+};
+
+const STATUS_OPTIONS: { value: TreeStatus | null; label: string }[] = [
+  { value: null, label: "All statuses" },
+  { value: "VERIFYING", label: "Needs Verification" },
+  { value: "MATURED", label: "Verified Authentic" },
+];
+
+const QUICK_STATUS_OPTIONS: { value: TreeStatus | null; label: string }[] = [
+  { value: null, label: "All" },
+  { value: "VERIFYING", label: "Needs Verification" },
+  { value: "MATURED", label: "Verified Authentic" },
+];
+
+const SORT_OPTIONS: {
+  value: SortBy;
+  label: string;
+  badgeLabel: string;
+  requiresLocation?: boolean;
+}[] = [
+  { value: "newest", label: "Newest", badgeLabel: "" },
+  { value: "oldest", label: "Oldest", badgeLabel: "Oldest first" },
+  {
+    value: "distance",
+    label: "Nearest first",
+    badgeLabel: "Nearest first",
+    requiresLocation: true,
+  },
+];
+
+const RADIUS_OPTIONS = [
+  { value: 2, label: "2 km" },
+  { value: 10, label: "10 km" },
+  { value: 50, label: "50 km" },
+  { value: 500, label: "500 km" },
+  {
+    value: defaultRadius,
+    label: `Global (${defaultRadius.toLocaleString("en-US")} km)`,
+  },
+] as const;
+
+function optionButtonClass(selected: boolean) {
+  return cn(
+    "min-h-10 rounded-sm border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
+    selected
+      ? "border-primary bg-primary text-primary-foreground"
+      : "border-border bg-background text-foreground hover:bg-muted",
+  );
+}
+
+export function TreesFilters({ treeCount }: TreesFiltersProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   const {
@@ -38,233 +90,384 @@ export function TreesFilters() {
       longitude,
       status: currentStatus,
       sortBy: currentSort,
+      radius: currentRadius,
     },
     updateSearchParams,
     isLoading,
   } = useMapSearchParams();
 
   const {
-    state: { latitude: currentLat, longitude: currentLng },
+    state: {
+      latitude: deviceLat,
+      longitude: deviceLng,
+      loading: locationLoading,
+      error: locationError,
+    },
+    retry,
   } = useCurrentLocation();
 
   const hasLocation = latitude !== null && longitude !== null;
+  const currentRadiusValue = currentRadius ?? defaultRadius;
+  const normalizedStatus: TreeStatus | null =
+    currentStatus === "VERIFYING" || currentStatus === "MATURED"
+      ? currentStatus
+      : null;
 
-  const handleUseCurrentLocation = async () => {
-    if (currentLat === null || currentLng === null) {
-      toast.error("Location Error", {
-        description:
-          "Unable to access your location. Please enable location services.",
-      });
-      return;
-    }
-
-    updateSearchParams((prevParams) => {
-      return {
-        ...prevParams,
-        latitude: currentLat,
-        longitude: currentLng,
-        sortBy: "distance",
-      };
-    });
-
-    setIsOpen(false);
-
-    toast.success("Location Updated", {
-      description: "Map centered to the tree closest to you",
-    });
+  const handleStatusChange = (value: TreeStatus | null) => {
+    updateSearchParams((prevParams) => ({
+      ...prevParams,
+      status: value,
+    }));
   };
 
-  const clearLocation = () => {
-    updateSearchParams((prevParams) => {
-      return {
+  const handleSortChange = (value: SortBy) => {
+    if (value === "distance" && !hasLocation) return;
+    updateSearchParams((prevParams) => ({
+      ...prevParams,
+      sortBy: value,
+    }));
+  };
+
+  const handleRadiusChange = (value: number) => {
+    updateSearchParams((prevParams) => ({
+      ...prevParams,
+      radius: value,
+    }));
+  };
+
+  const handleUseNearMe = () => {
+    if (hasLocation) {
+      updateSearchParams((prevParams) => ({
         ...prevParams,
         latitude: null,
         longitude: null,
         sortBy: prevParams.sortBy === "distance" ? "newest" : prevParams.sortBy,
-      };
+      }));
+      return;
+    }
+
+    if (deviceLat !== null && deviceLng !== null) {
+      updateSearchParams((prevParams) => ({
+        ...prevParams,
+        latitude: deviceLat,
+        longitude: deviceLng,
+        sortBy: "distance",
+      }));
+      toast.success("Location applied — showing Trees near you");
+      return;
+    }
+
+    if (locationError) {
+      retry();
+      toast.error("Location unavailable", {
+        description:
+          "Enable location permissions and try Near Me again to see Trees near you.",
+      });
+      return;
+    }
+
+    toast.info("Locating you...", {
+      description:
+        "Waiting for GPS access to center the map on Trees near you.",
     });
-    setIsOpen(false);
+  };
+
+  const clearLocation = () => {
+    updateSearchParams((prevParams) => ({
+      ...prevParams,
+      latitude: null,
+      longitude: null,
+      sortBy: prevParams.sortBy === "distance" ? "newest" : prevParams.sortBy,
+    }));
   };
 
   const clearAllFilters = () => {
     updateSearchParams(null);
-    setIsOpen(false);
   };
 
-  const getActiveFiltersCount = () => {
-    let count = 0;
-    if (currentStatus && currentStatus !== "PLANTED") count++;
-    if (currentSort !== "newest") count++;
-    if (hasLocation) count++;
-    return count;
-  };
-
-  const activeFiltersCount = getActiveFiltersCount();
+  const activeFilterBadges: string[] = [];
+  if (normalizedStatus === "VERIFYING") {
+    activeFilterBadges.push("Needs Verification");
+  } else if (normalizedStatus === "MATURED") {
+    activeFilterBadges.push("Verified Authentic");
+  }
+  if (currentSort === "distance") {
+    activeFilterBadges.push("Nearest first");
+  } else if (currentSort === "oldest") {
+    activeFilterBadges.push("Oldest first");
+  }
+  if (hasLocation) {
+    activeFilterBadges.push("Near Me");
+  }
+  if (currentRadiusValue !== defaultRadius) {
+    activeFilterBadges.push(
+      `Radius: ${currentRadiusValue.toLocaleString("en-US")} km`,
+    );
+  }
+  const activeFiltersCount = activeFilterBadges.length;
+  const isLocating = locationLoading && !hasLocation;
 
   return (
-    <Credenza open={isOpen} onOpenChange={setIsOpen}>
-      <CredenzaTrigger asChild>
-        <Button variant="outline" size="sm" className="relative bg-transparent">
-          {isLoading ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2" />
-              Filtering...
-            </>
+    <div className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-card p-3 text-card-foreground">
+      {typeof treeCount === "number" ? (
+        <p className="mr-auto font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] tabular-nums text-foreground">
+          {treeCount} {treeCount === 1 ? "Tree" : "Trees"}
+        </p>
+      ) : null}
+
+      <div
+        role="group"
+        aria-label="Quick status filter"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {QUICK_STATUS_OPTIONS.map((option) => {
+          const selected = normalizedStatus === option.value;
+          return (
+            <button
+              key={option.label}
+              type="button"
+              aria-pressed={selected}
+              disabled={isLoading}
+              onClick={() => handleStatusChange(option.value)}
+              className={cn(
+                "min-h-9 rounded-sm border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
+                selected
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background text-foreground hover:bg-muted",
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant={hasLocation ? "default" : "outline"}
+          size="sm"
+          aria-pressed={hasLocation}
+          onClick={handleUseNearMe}
+          disabled={isLoading}
+          className="min-h-9"
+        >
+          {isLocating ? (
+            <Loader2
+              className="h-4 w-4 motion-safe:animate-spin"
+              aria-hidden="true"
+            />
           ) : (
-            <>
-              <Filter className="h-4 w-4 mr-2" />
-              Filters
-            </>
+            <LocateFixed className="h-4 w-4" aria-hidden="true" />
           )}
-          {activeFiltersCount > 0 && (
-            <Badge
-              variant="secondary"
-              className="ml-2 h-5 min-w-5 rounded-full font-mono tabular-nums"
-            >
-              {activeFiltersCount}
-            </Badge>
-          )}
+          Near Me
         </Button>
-      </CredenzaTrigger>
-      <CredenzaContent className="px-2">
-        <CredenzaHeader>
-          <CredenzaTitle>Filter & Sort Trees</CredenzaTitle>
-          <CredenzaDescription>
-            Customize how trees are displayed on the map
-          </CredenzaDescription>
-        </CredenzaHeader>
 
-        <CredenzaBody>
-          {/* Status Filter */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Tree Status</label>
-            <Select
-              value={currentStatus ?? undefined}
-              onValueChange={(value: $Enums.TreeStatus) => {
-                setIsOpen(false);
-                updateSearchParams((prevParams) => {
-                  return {
-                    ...prevParams,
-                    status: value,
-                  };
-                });
-              }}
-              disabled={isLoading}
+        <Credenza open={isOpen} onOpenChange={setIsOpen}>
+          <CredenzaTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9"
             >
-              <SelectTrigger>
-                <SelectValue placeholder="All statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PLANTED">All statuses</SelectItem>
-                <SelectItem value="VERIFYING">Needs Verification</SelectItem>
-                <SelectItem value="MATURED">Already Verified</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+              {isLoading ? (
+                <Loader2
+                  className="h-4 w-4 motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Filter className="h-4 w-4" aria-hidden="true" />
+              )}
+              Filters
+              {activeFiltersCount > 0 ? (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-primary px-1 font-mono text-[11px] font-bold tabular-nums text-primary-foreground">
+                  {activeFiltersCount}
+                </span>
+              ) : null}
+            </Button>
+          </CredenzaTrigger>
 
-          {/* Sort Options */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Sort By</label>
-            <Select
-              value={currentSort}
-              disabled={isLoading}
-              onValueChange={(value: SortBy) => {
-                setIsOpen(false);
-                updateSearchParams((prevParams) => {
-                  return {
-                    ...prevParams,
-                    sortBy: value,
-                  };
-                });
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="newest">Newest first</SelectItem>
-                <SelectItem value="oldest">Oldest first</SelectItem>
-                <SelectItem value="distance" disabled={!hasLocation}>
-                  Distance {!hasLocation && "(location required)"}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <CredenzaContent className="px-2">
+            <CredenzaHeader>
+              <CredenzaTitle>Filter &amp; Sort Trees</CredenzaTitle>
+              <CredenzaDescription>
+                Filter Trees by verification stage, sort order, location, and
+                search radius.
+              </CredenzaDescription>
+            </CredenzaHeader>
 
-          {/* Location Controls */}
-          <div className="space-y-3">
-            <label className="text-sm font-medium">Location</label>
+            <CredenzaBody className="space-y-5">
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Status</legend>
+                <div className="grid gap-2">
+                  {STATUS_OPTIONS.map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      aria-pressed={normalizedStatus === option.value}
+                      disabled={isLoading}
+                      onClick={() => handleStatusChange(option.value)}
+                      className={optionButtonClass(
+                        normalizedStatus === option.value,
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
 
-            {hasLocation ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950/20 rounded-md">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-green-600" />
-                    <span className="text-sm text-green-700 dark:text-green-400">
-                      Location enabled
-                    </span>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Sort By</legend>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {SORT_OPTIONS.map((option) => {
+                    const disabled = Boolean(
+                      option.requiresLocation && !hasLocation,
+                    );
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={currentSort === option.value}
+                        disabled={disabled || isLoading}
+                        onClick={() => handleSortChange(option.value)}
+                        className={optionButtonClass(
+                          currentSort === option.value,
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!hasLocation ? (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Turn on Near Me to sort by distance.
+                  </p>
+                ) : null}
+              </fieldset>
+
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Search Radius</legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {RADIUS_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={currentRadiusValue === option.value}
+                      disabled={isLoading}
+                      onClick={() => handleRadiusChange(option.value)}
+                      className={optionButtonClass(
+                        currentRadiusValue === option.value,
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Search Radius applies when your location is active.
+                </p>
+              </fieldset>
+
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Location</legend>
+                {hasLocation ? (
+                  <div className="space-y-2 rounded-sm border border-success/40 bg-success/10 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                        <MapPin
+                          className="h-4 w-4 text-success"
+                          aria-hidden="true"
+                        />
+                        Location enabled
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Clear location filter"
+                        onClick={clearLocation}
+                        disabled={isLoading}
+                        className="min-h-11 min-w-11"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Trees are sorted by distance and the map centers on your
+                      location.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleUseNearMe}
+                      disabled={isLoading}
+                      className="min-h-11 w-full justify-start"
+                    >
+                      <LocateFixed
+                        className="h-4 w-4"
+                        aria-hidden="true"
+                      />
+                      Use My Location
+                    </Button>
+                    {locationError ? (
+                      <p className="text-xs leading-relaxed text-destructive">
+                        Location access is blocked. Enable permissions in your
+                        browser, then try again.
+                      </p>
+                    ) : (
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Use device GPS to center the map and sort Trees by
+                        distance.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </fieldset>
+
+              {activeFilterBadges.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Active Filters</p>
+                  <div className="flex flex-wrap gap-2">
+                    {activeFilterBadges.map((label) => (
+                      <span
+                        key={label}
+                        className="inline-flex items-center rounded-sm border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
+                      >
+                        {label}
+                      </span>
+                    ))}
                   </div>
                   <Button
-                    variant="ghost"
+                    type="button"
+                    variant="outline"
                     size="sm"
-                    onClick={clearLocation}
+                    onClick={clearAllFilters}
                     disabled={isLoading}
+                    className="min-h-10 w-full"
                   >
-                    <X className="h-4 w-4" />
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    Clear all filters
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Trees are sorted by distance and map is centered on your
-                  location
-                </p>
-              </div>
-            ) : (
-              <Button
-                variant="outline"
-                onClick={handleUseCurrentLocation}
-                disabled={isLoading}
-                className="w-full bg-transparent"
-              >
-                <MapPin className="h-4 w-4 mr-2" />
-                Use My Location
-              </Button>
-            )}
-          </div>
+              ) : null}
+            </CredenzaBody>
 
-          {/* Active Filters Summary */}
-          {activeFiltersCount > 0 && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Active Filters</label>
-              <div className="flex flex-wrap gap-2">
-                {currentStatus && currentStatus !== "PLANTED" && (
-                  <Badge variant="secondary">Status: {currentStatus}</Badge>
-                )}
-                {currentSort !== "newest" && (
-                  <Badge variant="secondary">Sort: {currentSort}</Badge>
-                )}
-                {hasLocation && (
-                  <Badge variant="secondary">Location enabled</Badge>
-                )}
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearAllFilters}
-                className="w-full"
-              >
-                Clear all filters
-              </Button>
-            </div>
-          )}
-        </CredenzaBody>
-        <CredenzaFooter>
-          <CredenzaClose asChild>
-            <Button variant="outline" className="flex-1">
-              Close
-            </Button>
-          </CredenzaClose>
-        </CredenzaFooter>
-      </CredenzaContent>
-    </Credenza>
+            <CredenzaFooter>
+              <CredenzaClose asChild>
+                <Button type="button" variant="outline" className="flex-1">
+                  Close
+                </Button>
+              </CredenzaClose>
+            </CredenzaFooter>
+          </CredenzaContent>
+        </Credenza>
+      </div>
+    </div>
   );
 }

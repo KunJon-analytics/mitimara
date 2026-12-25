@@ -88,14 +88,34 @@ export function MapWithRadius({
   const handleSelectTarget = useCallback(
     (target: FocusTarget) => {
       if (!isLoadedRef.current || !mapRef.current) return;
-      const point = target === "user" && user ? user : center;
+
       setSelectedFocus({ targetKey, target });
+
+      if (target === "user" && user) {
+        mapRef.current.flyTo({
+          center: [user.lng, user.lat],
+          zoom: 14,
+          duration: getMapAnimationDuration(1000),
+        });
+        return;
+      }
+
+      if (circleBounds) {
+        mapRef.current.fitBounds(circleBounds, {
+          padding: 32,
+          maxZoom: 15,
+          duration: getMapAnimationDuration(1000),
+        });
+        return;
+      }
+
       mapRef.current.flyTo({
-        center: [point.lng, point.lat],
+        center: [centerLng, centerLat],
+        zoom: DEFAULT_MAP_ZOOM,
         duration: getMapAnimationDuration(1000),
       });
     },
-    [center, targetKey, user],
+    [centerLat, centerLng, circleBounds, targetKey, user],
   );
 
   const fillPaint = useMemo(
@@ -117,7 +137,7 @@ export function MapWithRadius({
   return (
     <div
       className={cn(
-        "relative w-full h-64 rounded-lg overflow-hidden border",
+        "relative h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80",
         className,
       )}
       {...props}
@@ -144,18 +164,18 @@ export function MapWithRadius({
         ) : null}
         <TreeMarker
           tree={{ latitude: centerLat, longitude: centerLng }}
-          label="Bounty hunt center"
+          label="Local Bounty center"
         />
       </BaseMap>
       {user ? (
         <div
           role="group"
           aria-label="Focus map position"
-          className="absolute top-2.5 right-2.5 z-10 inline-flex items-center rounded-md border bg-popover/90 p-0.5 text-xs shadow-sm backdrop-blur-sm"
+          className="absolute right-2.5 top-2.5 z-10 inline-flex items-center rounded-sm border border-border bg-popover p-0.5 text-xs"
         >
           {(
             [
-              { id: "hunt", label: "Hunt" },
+              { id: "hunt", label: "Bounty" },
               { id: "user", label: "You" },
             ] as const
           ).map((option) => {
@@ -167,9 +187,9 @@ export function MapWithRadius({
                 aria-pressed={isActive}
                 onClick={() => handleSelectTarget(option.id)}
                 className={cn(
-                  "rounded-sm px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-11 items-center rounded-sm px-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
-                    ? "bg-primary text-primary-foreground shadow-sm"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
