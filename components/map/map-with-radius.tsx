@@ -28,7 +28,6 @@ export function MapWithRadius({
   const mapRef = useRef<MapRef>(null);
   const isLoadedRef = useRef(false);
   const prevTargetKeyRef = useRef<string | null>(null);
-  const [activeTarget, setActiveTarget] = useState<FocusTarget>("hunt");
   const { overlayColors } = useMapTheme();
 
   const centerLat = center.lat;
@@ -52,6 +51,12 @@ export function MapWithRadius({
   );
 
   const targetKey = `${centerLat},${centerLng},${radius}`;
+  const [selectedFocus, setSelectedFocus] = useState<{
+    targetKey: string;
+    target: FocusTarget;
+  }>({ targetKey, target: "hunt" });
+  const activeTarget: FocusTarget =
+    selectedFocus.targetKey === targetKey ? selectedFocus.target : "hunt";
 
   const handleLoad = useCallback(() => {
     isLoadedRef.current = true;
@@ -82,14 +87,15 @@ export function MapWithRadius({
 
   const handleSelectTarget = useCallback(
     (target: FocusTarget) => {
+      if (!isLoadedRef.current || !mapRef.current) return;
       const point = target === "user" && user ? user : center;
-      setActiveTarget(target);
-      mapRef.current?.flyTo({
+      setSelectedFocus({ targetKey, target });
+      mapRef.current.flyTo({
         center: [point.lng, point.lat],
         duration: getMapAnimationDuration(1000),
       });
     },
-    [center, user],
+    [center, targetKey, user],
   );
 
   const fillPaint = useMemo(
@@ -143,7 +149,7 @@ export function MapWithRadius({
       </BaseMap>
       {user ? (
         <div
-          role="radiogroup"
+          role="group"
           aria-label="Focus map position"
           className="absolute top-2.5 right-2.5 z-10 inline-flex items-center rounded-md border bg-popover/90 p-0.5 text-xs shadow-sm backdrop-blur-sm"
         >
@@ -158,8 +164,7 @@ export function MapWithRadius({
               <button
                 key={option.id}
                 type="button"
-                role="radio"
-                aria-checked={isActive}
+                aria-pressed={isActive}
                 onClick={() => handleSelectTarget(option.id)}
                 className={cn(
                   "rounded-sm px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

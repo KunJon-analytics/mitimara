@@ -49,16 +49,24 @@ export function MapPin({
   );
 
   return (
-    <Marker latitude={latitude} longitude={longitude} anchor="bottom">
+    <Marker
+      latitude={latitude}
+      longitude={longitude}
+      anchor="bottom"
+      onClick={
+        onClick
+          ? (e) => {
+              e.originalEvent.stopPropagation();
+              onClick();
+            }
+          : undefined
+      }
+    >
       {onClick ? (
         <button
           type="button"
           aria-label={label}
-          onClick={(e) => {
-            e.stopPropagation();
-            onClick();
-          }}
-          className="flex flex-col items-center cursor-pointer rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex flex-col items-center cursor-pointer rounded-full motion-safe:transition-transform motion-safe:hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {inner}
         </button>

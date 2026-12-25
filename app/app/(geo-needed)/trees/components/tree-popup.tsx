@@ -1,6 +1,5 @@
 "use client";
 
-import { Dispatch, SetStateAction } from "react";
 import { Popup } from "react-map-gl/maplibre";
 import Link from "next/link";
 
@@ -15,10 +14,10 @@ import {
 
 type TreePopupProps = {
   popupInfo: PopupInfo;
-  setPopupInfo: Dispatch<SetStateAction<PopupInfo | null>>;
+  onClose: () => void;
 };
 
-const TreePopup = ({ popupInfo, setPopupInfo }: TreePopupProps) => {
+const TreePopup = ({ popupInfo, onClose }: TreePopupProps) => {
   const treeMarkerStatus = getTreeMarkerStatus(popupInfo.tree);
 
   return (
@@ -26,7 +25,7 @@ const TreePopup = ({ popupInfo, setPopupInfo }: TreePopupProps) => {
       latitude={popupInfo.latitude}
       longitude={popupInfo.longitude}
       anchor="top"
-      onClose={() => setPopupInfo(null)}
+      onClose={onClose}
       closeButton={true}
       closeOnClick={false}
     >

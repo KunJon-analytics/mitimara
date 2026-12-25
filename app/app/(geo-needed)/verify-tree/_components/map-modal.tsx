@@ -50,7 +50,7 @@ export function MapModal({ nearbyTree, userLocation }: MapModalProps) {
         </div>
         <p className="text-center text-sm mt-2">
           Your location is in{" "}
-          <span className="text-purple-700 dark:text-purple-500">purple</span>,
+          <span className="text-pi">pink</span>,
           tree location is in <span className="text-primary">green</span>.
         </p>
         <p className="text-center mt-2">

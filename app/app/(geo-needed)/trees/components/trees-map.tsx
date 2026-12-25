@@ -19,11 +19,16 @@ type TreesMapProps = {
 
 export function TreesMap({ trees }: TreesMapProps) {
   const mapRef = useRef<MapRef>(null);
-  const [popupInfo, setPopupInfo] = useState<PopupInfo | null>(null);
+  const [selectedPopup, setSelectedPopup] = useState<{
+    filterKey: string;
+    info: PopupInfo;
+  } | null>(null);
 
   const {
-    searchParams: { latitude, longitude },
+    searchParams: { latitude, longitude, status, sortBy },
   } = useMapSearchParams();
+
+  const filterKey = `${latitude ?? ""},${longitude ?? ""},${status ?? ""},${sortBy ?? ""}`;
 
   const userLocation = useMemo(() => {
     return latitude !== null && longitude !== null
@@ -53,12 +58,21 @@ export function TreesMap({ trees }: TreesMapProps) {
   }, [targetKey, targetView.latitude, targetView.longitude, targetView.zoom]);
 
   const activePopup =
-    popupInfo && trees.some((tree) => tree.id === popupInfo.tree.id)
-      ? popupInfo
+    selectedPopup &&
+    selectedPopup.filterKey === filterKey &&
+    trees.some((tree) => tree.id === selectedPopup.info.tree.id)
+      ? selectedPopup.info
       : null;
 
-  const handleSelectTree = useCallback((info: PopupInfo) => {
-    setPopupInfo(info);
+  const handleSelectTree = useCallback(
+    (info: PopupInfo) => {
+      setSelectedPopup({ filterKey, info });
+    },
+    [filterKey],
+  );
+
+  const handleClosePopup = useCallback(() => {
+    setSelectedPopup(null);
   }, []);
 
   return (
@@ -68,7 +82,7 @@ export function TreesMap({ trees }: TreesMapProps) {
         initialViewState={targetView}
         navigationPosition="top-left"
         attributionPosition="top-right"
-        onClick={() => setPopupInfo(null)}
+        onClick={handleClosePopup}
       >
         {userLocation ? <UserMarker userLocation={userLocation} /> : null}
 
@@ -81,7 +95,7 @@ export function TreesMap({ trees }: TreesMapProps) {
         ))}
 
         {activePopup ? (
-          <TreePopup popupInfo={activePopup} setPopupInfo={setPopupInfo} />
+          <TreePopup popupInfo={activePopup} onClose={handleClosePopup} />
         ) : null}
       </BaseMap>
     </div>

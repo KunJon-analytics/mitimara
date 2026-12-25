@@ -45,7 +45,10 @@ export function BaseMap({
   if (!isHydrated) {
     return (
       <div
-        className={cn("h-full w-full bg-muted animate-pulse", className)}
+        className={cn(
+          "h-full w-full bg-muted motion-safe:animate-pulse",
+          className,
+        )}
         role="status"
         aria-label="Loading map"
       />
@@ -53,21 +56,23 @@ export function BaseMap({
   }
 
   return (
-    <Map
-      ref={ref}
-      style={FULL_SIZE_STYLE}
-      mapStyle={mapStyle}
-      attributionControl={false}
-      {...rest}
-    >
-      <AttributionControl
-        compact={compactAttribution}
-        position={attributionPosition}
-      />
-      {showNavigation ? (
-        <NavigationControl position={navigationPosition} showCompass={false} />
-      ) : null}
-      {children}
-    </Map>
+    <div className={cn("h-full w-full", className)}>
+      <Map
+        ref={ref}
+        style={FULL_SIZE_STYLE}
+        mapStyle={mapStyle}
+        attributionControl={false}
+        {...rest}
+      >
+        <AttributionControl
+          compact={compactAttribution}
+          position={attributionPosition}
+        />
+        {showNavigation ? (
+          <NavigationControl position={navigationPosition} showCompass={false} />
+        ) : null}
+        {children}
+      </Map>
+    </div>
   );
 }

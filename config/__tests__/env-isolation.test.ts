@@ -313,7 +313,7 @@ describe("repo-wide config/site domain-rule isolation", () => {
 });
 
 describe("zero-env runtime imports in Vitest", () => {
-  it("imports config/site, config/rules, and inngest/client directly without .env", async () => {
+  it("imports config/map, config/site, config/rules, and inngest/client directly without .env", async () => {
     const mapModule = await import("@/config/map");
     const siteModule = await import("@/config/site");
     const rulesModule = await import("@/config/rules");
