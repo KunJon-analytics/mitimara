@@ -1,27 +1,21 @@
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardFooter,
-  CardTitle,
-} from "@/components/ui/card";
 import CloudinaryButton from "./cloudinary-button";
 
 type AddImageEvidenceFormProps = { treeId: string };
 
 const AddImageEvidenceForm = ({ treeId }: AddImageEvidenceFormProps) => {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Add Image Evidence</CardTitle>
-        <CardDescription>
-          Image should capture the tree, tree code and any other landmark.
-        </CardDescription>
-      </CardHeader>
-      <CardFooter>
-        <CloudinaryButton treeId={treeId} />
-      </CardFooter>
-    </Card>
+    <div className="space-y-3 rounded-sm border border-border bg-background p-4">
+      <div className="space-y-1">
+        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground">
+          Add Photo
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Capture the Tree, its Tree Code, and a nearby landmark. JPG, PNG, or
+          WebP up to 1 MB.
+        </p>
+      </div>
+      <CloudinaryButton treeId={treeId} />
+    </div>
   );
 };
 

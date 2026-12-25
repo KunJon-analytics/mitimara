@@ -2,44 +2,99 @@
 
 import { AlertCircle } from "lucide-react";
 
-import useProfile from "@/hooks/queries/use-profile";
+import {
+  AuthGateCard,
+  ErrorStateCard,
+} from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getTreeReportAuthorization } from "@/lib/trees/rules";
+import { Skeleton } from "@/components/ui/skeleton";
+import useProfile from "@/hooks/queries/use-profile";
 import type { TreeForReport } from "@/lib/queries/types";
+import { getTreeReportAuthorization } from "@/lib/trees/rules";
 import { TreeReportForm } from "./tree-report-form";
 
 type Props = { tree: TreeForReport };
 
+function FormSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading Tree Report form"
+      className="space-y-4 rounded-sm border border-border bg-card p-4"
+    >
+      <Skeleton className="h-5 w-48 rounded-sm" />
+      <Skeleton className="h-16 w-full rounded-sm" />
+      <Skeleton className="h-4 w-32 rounded-sm" />
+      <Skeleton className="h-36 w-full rounded-sm" />
+      <Skeleton className="h-11 w-full rounded-sm sm:w-44" />
+    </div>
+  );
+}
+
 const ReportFormContainer = ({ tree }: Props) => {
-  const { session, accessToken } = useCurrentSession();
-  const { data } = useProfile();
+  const { session, accessToken, isPending } = useCurrentSession();
+  const {
+    data: profile,
+    isLoading: isProfileLoading,
+    error: profileError,
+    refetch: refetchProfile,
+  } = useProfile();
 
-  const user = data
-    ? { id: session.id, policingPoints: data.policingPoints }
-    : null;
+  if (isPending) {
+    return <FormSkeleton />;
+  }
 
+  if (!session.isLoggedIn) {
+    return (
+      <AuthGateCard
+        title="Sign in to file a Tree Report"
+        description="Sign in with Pi Browser to file a Tree Report for Admin resolution. Filing a Tree Report uses 1 Policing Point."
+        redirect={`/app/tree/${tree?.id ?? ""}/report`}
+      />
+    );
+  }
+
+  if (!tree) {
+    return null;
+  }
+
+  if (isProfileLoading) {
+    return <FormSkeleton />;
+  }
+
+  if (profileError || !profile) {
+    return (
+      <ErrorStateCard
+        title="Unable to load your Policing Points"
+        description="We could not load your Policing Points balance. Try again before filing a Tree Report."
+        onRetry={() => {
+          void refetchProfile();
+        }}
+      />
+    );
+  }
+
+  const user = { id: session.id, policingPoints: profile.policingPoints };
   const { canReport, reason } = getTreeReportAuthorization(tree, user);
 
-  return (
-    <div>
-      {!canReport && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Cannot Report</AlertTitle>
-          <AlertDescription>{reason}</AlertDescription>
-        </Alert>
-      )}
+  if (!canReport) {
+    return (
+      <Alert variant="destructive">
+        <AlertCircle className="h-4 w-4" aria-hidden="true" />
+        <AlertTitle>Cannot File Tree Report</AlertTitle>
+        <AlertDescription>{reason}</AlertDescription>
+      </Alert>
+    );
+  }
 
-      {canReport && (
-        <TreeReportForm
-          treeId={tree!.id}
-          isAuthentic={tree!.isAuthentic}
-          userPolicingPoints={data!.policingPoints}
-          accessToken={accessToken}
-        />
-      )}
-    </div>
+  return (
+    <TreeReportForm
+      treeId={tree.id}
+      isAuthentic={tree.isAuthentic}
+      userPolicingPoints={profile.policingPoints}
+      accessToken={accessToken}
+    />
   );
 };
 

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import Link from "next/link";
 
+import { StatusBadge } from "@/components/app/operate-primitives";
 import {
   Card,
   CardContent,
@@ -9,76 +10,88 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTreeForReport } from "@/lib/queries";
 import ReportFormContainer from "./report-form-container";
 
-type Params = Promise<{ treeId: string }>;
-
-export async function TreeReportContent({ params }: { params: Params }) {
-  const treeId = (await params).treeId;
-
+export async function TreeReportContent({ treeId }: { treeId: string }) {
   const tree = await getTreeForReport(treeId);
 
   if (!tree) {
     notFound();
   }
 
+  const stageMeta = getTreeStageMeta("MATURED", tree.isAuthentic);
+
   return (
     <div className="space-y-6">
-      <Card className="mb-16">
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span>Tree #{tree.id.slice(-6)}</span>
-            <Badge variant={tree.isAuthentic ? "success" : "destructive"}>
-              {tree.isAuthentic ? "Verified Real" : "Marked Fake"}
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Planted by {tree.planter.username} on{" "}
-            {new Date(tree.createdAt).toLocaleDateString()}{" "}
-            <Link
-              href={`/app/tree/${tree.id}`}
-              className="ml-2 text-success underline"
-            >
-              View Tree Details
-            </Link>
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <p className="text-sm font-medium mb-1">Location</p>
-              <p>
-                {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
-              </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <CardTitle className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+                Tree #{tree.id.slice(-6)}
+              </CardTitle>
+              <CardDescription>
+                Planted by @{tree.planter.username} on{" "}
+                {new Date(tree.createdAt).toLocaleDateString()}
+              </CardDescription>
             </div>
-            <div>
-              <p className="text-sm font-medium mb-1">Verification Status</p>
-              <div className="flex items-center">
+            <StatusBadge tone={stageMeta.tone}>
+              {stageMeta.label}
+            </StatusBadge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-sm border border-border bg-background p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Location
+              </dt>
+              <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
+                {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
+              </dd>
+            </div>
+            <div className="rounded-sm border border-border bg-background p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Verification Status
+              </dt>
+              <dd className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
                 {tree.isAuthentic ? (
                   <>
-                    <CheckCircle className="h-4 w-4 text-success mr-2" />
-                    <span>Verified as authentic</span>
+                    <CheckCircle2
+                      className="h-4 w-4 text-success"
+                      aria-hidden="true"
+                    />
+                    Verified as authentic
                   </>
                 ) : (
                   <>
-                    <XCircle className="h-4 w-4 text-destructive mr-2" />
-                    <span>Marked as fake</span>
+                    <XCircle
+                      className="h-4 w-4 text-destructive"
+                      aria-hidden="true"
+                    />
+                    Marked as fake
                   </>
                 )}
-              </div>
+              </dd>
             </div>
-          </div>
+          </dl>
 
-          <div>
-            <p className="text-sm font-medium mb-1">Verifications</p>
-            <p>
-              {tree.verifications.length} verifier(s) have reviewed this tree
-            </p>
-          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {tree.verifications.length} Tree Verification
+            {tree.verifications.length === 1 ? "" : "s"} recorded.{" "}
+            <Link
+              href={`/app/tree/${tree.id}`}
+              className="font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              View Tree Details
+            </Link>
+          </p>
 
-          <ReportFormContainer tree={tree} />
+          <div className="border-t border-border pt-5">
+            <ReportFormContainer tree={tree} />
+          </div>
         </CardContent>
       </Card>
     </div>

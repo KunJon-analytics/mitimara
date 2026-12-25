@@ -1,39 +1,37 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { addTreeEvidence } from "@/actions/tree/add-evidence";
+import { LoadingAnimation } from "@/components/common/loading-animation";
+import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { treeEvidenceSchema, TreeEvidenceSchema } from "@/lib/validations/tree";
-import useCurrentSession from "@/components/providers/session-provider";
-import { LoadingAnimation } from "@/components/common/loading-animation";
-import { addTreeEvidence } from "@/actions/tree/add-evidence";
+import { Input } from "@/components/ui/input";
 import {
-  CardContent,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+  treeEvidenceSchema,
+  TreeEvidenceSchema,
+} from "@/lib/validations/tree";
 
 type AddVideoEvidenceFormProps = { treeId: string };
 
 const AddVideoEvidenceForm = ({ treeId }: AddVideoEvidenceFormProps) => {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const { accessToken } = useCurrentSession();
 
-  // 1. Define your form.
   const form = useForm<TreeEvidenceSchema>({
     resolver: zodResolver(treeEvidenceSchema),
     defaultValues: {
@@ -44,73 +42,92 @@ const AddVideoEvidenceForm = ({ treeId }: AddVideoEvidenceFormProps) => {
     },
   });
 
-  // 2. Define a submit handler.
+  useEffect(() => {
+    if (accessToken) {
+      form.setValue("accessToken", accessToken);
+    }
+  }, [accessToken, form]);
+
   function onSubmit(values: TreeEvidenceSchema) {
-    // Do something with the form values.
-    // Validated form values.
+    if (!accessToken) {
+      toast.error("Sign in as the planter to add Tree Evidence.");
+      return;
+    }
+
     startTransition(async () => {
       try {
-        const result = await addTreeEvidence(values);
+        const result = await addTreeEvidence({
+          ...values,
+          accessToken,
+        });
 
         if (result.success) {
-          toast.success("Evidence added successfully");
-
-          // revalidate tree
-
+          toast.success("Tree Evidence added");
           form.resetField("url");
+          router.refresh();
         } else {
-          // TODO: Handle error (e.g., show error message to user)
-          toast.error(result.error);
-          console.log(result.error);
+          toast.error(result.error || "Unable to add Tree Evidence");
         }
-      } catch (error) {
-        console.log(error);
-        toast.error("Network error");
+      } catch {
+        toast.error("Network error. Please try again.");
       }
     });
   }
 
   if (!accessToken) {
-    return null;
+    return (
+      <div className="space-y-2 rounded-sm border border-dashed border-border bg-muted/40 p-4">
+        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground">
+          Add YouTube Video
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Sign in as the planter to attach a YouTube video of this Tree.
+        </p>
+      </div>
+    );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Add Youtube Video Link</CardTitle>
-        <CardDescription>
-          Video should show the tree, tree code and any other landmark.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid gap-2">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-              <FormField
-                control={form.control}
-                name="url"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Video Link (New)</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="https://www.youtube.com/watch?v=LXb3EKWsInQ"
-                        {...field}
-                      />
-                    </FormControl>
-
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={isPending}>
-                {isPending ? <LoadingAnimation /> : "Add Video Evidence"}
-              </Button>
-            </form>
-          </Form>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="space-y-3 rounded-sm border border-border bg-background p-4">
+      <div className="space-y-1">
+        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground">
+          Add YouTube Video
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          The video should show the Tree, its Tree Code, and a nearby landmark.
+        </p>
+      </div>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <FormField
+            control={form.control}
+            name="url"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>YouTube Video URL</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="https://www.youtube.com/watch?v=LXb3EKWsInQ"
+                    {...field}
+                  />
+                </FormControl>
+                <FormDescription>
+                  Only YouTube links are supported.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button
+            type="submit"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={isPending}
+          >
+            {isPending ? <LoadingAnimation /> : "Add YouTube Video"}
+          </Button>
+        </form>
+      </Form>
+    </div>
   );
 };
 

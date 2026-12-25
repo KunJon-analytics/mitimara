@@ -2,10 +2,11 @@
 
 import { usePathname } from "next/navigation";
 import { Image as ImageIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 
-import { Button, ButtonProps } from "@/components/ui/button";
+import useCurrentSession from "@/components/providers/session-provider";
+import VideoPlayer from "@/components/common/video-player";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import {
   Credenza,
   CredenzaContent,
@@ -14,13 +15,11 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import * as $Enums from "@/generated/prisma/enums";
 import { treeLogicConfig } from "@/config/rules";
-import VideoPlayer from "@/components/common/video-player";
-import useCurrentSession from "@/components/providers/session-provider";
+import type * as $Enums from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
-import DeleteEvidenceForm from "./delete-evidence-form";
 import AddEvidenceTabs from "./add-evidence-tabs";
+import DeleteEvidenceForm from "./delete-evidence-form";
 import MediaModal from "./media-modal";
 import TreeCode from "./tree-code";
 
@@ -29,6 +28,114 @@ type Evidence = {
   type: $Enums.MediaType;
   url: string;
 };
+
+function EvidencePreview({
+  treeId,
+  evidence,
+}: {
+  treeId: string;
+  evidence: Evidence;
+}) {
+  return (
+    <div className="overflow-hidden rounded-sm border border-border bg-muted">
+      {evidence.type === "IMAGE" ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={evidence.url}
+          alt={`Tree Evidence for Tree #${treeId.slice(-6)}`}
+          className="aspect-video w-full object-cover"
+          loading="lazy"
+        />
+      ) : (
+        <VideoPlayer url={evidence.url} />
+      )}
+    </div>
+  );
+}
+
+type TreeEvidenceSectionProps = {
+  treeId: string;
+  evidences: Evidence[];
+  planterId: string;
+  verificationStarted: boolean;
+  className?: string;
+};
+
+export function TreeEvidenceSection({
+  treeId,
+  evidences,
+  planterId,
+  verificationStarted,
+  className,
+}: TreeEvidenceSectionProps) {
+  const { session } = useCurrentSession();
+  const isAuthorized =
+    session.isLoggedIn &&
+    session.id === planterId &&
+    !verificationStarted;
+  const canAddEvidence =
+    isAuthorized && evidences.length < treeLogicConfig.maxNoOfTreeEvidences;
+
+  return (
+    <section
+      aria-labelledby="tree-evidence-heading"
+      className={cn(
+        "space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5",
+        className,
+      )}
+    >
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="tree-evidence-heading"
+            className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+          >
+            Tree Evidence
+          </h2>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {evidences.length} of {treeLogicConfig.maxNoOfTreeEvidences} Tree
+            Evidence items
+          </p>
+        </div>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Photos and YouTube videos attached by the planter to show the Tree and
+          its Tree Code before Tree Verification begins.
+        </p>
+      </div>
+
+      {evidences.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {evidences.map((evidence) => (
+            <article
+              key={evidence.id}
+              className="flex flex-col gap-3 rounded-sm border border-border bg-background p-3"
+            >
+              <EvidencePreview treeId={treeId} evidence={evidence} />
+              <div className="flex flex-wrap items-center gap-2">
+                <MediaModal type={evidence.type} url={evidence.url} />
+                {isAuthorized ? (
+                  <DeleteEvidenceForm evidenceId={evidence.id} />
+                ) : null}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-sm border border-dashed border-border bg-muted/40 p-4 text-sm leading-relaxed text-muted-foreground">
+          No Tree Evidence has been added yet. Add a photo or YouTube video
+          showing the Tree, its Tree Code, and a nearby landmark.
+        </div>
+      )}
+
+      {canAddEvidence ? (
+        <div className="space-y-4 border-t border-border pt-4">
+          <TreeCode treeId={treeId} />
+          <AddEvidenceTabs treeId={treeId} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
 type EvidenceModalProps = ButtonProps & {
   treeId: string;
@@ -46,88 +153,61 @@ export function EvidenceModal({
   ...props
 }: EvidenceModalProps) {
   const pathname = usePathname();
-
   const { session } = useCurrentSession();
+  const [isOpen, setIsOpen] = useState(false);
 
-  const isPlanter = session.id === planterId;
-  const isAuthorized = isPlanter && !verificationStarted;
-
+  const isAuthorized =
+    session.isLoggedIn &&
+    session.id === planterId &&
+    !verificationStarted;
+  const canAddEvidence =
+    isAuthorized && evidences.length < treeLogicConfig.maxNoOfTreeEvidences;
   const isVerificationPage = pathname.includes("verify");
-
-  const alertPlanter = evidences?.length < 1 && isAuthorized;
-
-  const [isOpen, setIsOpen] = useState(alertPlanter);
-
-  useEffect(() => {
-    let toastId: string | number;
-    if (alertPlanter) {
-      toastId = toast.info("Add media evidence to list tree for verification", {
-        icon: <ImageIcon />,
-        position: "top-right",
-      });
-    }
-
-    return () => {
-      toast.dismiss(toastId);
-    };
-  }, [alertPlanter]);
 
   return (
     <Credenza open={isOpen} onOpenChange={setIsOpen} modal={false}>
       <CredenzaTrigger asChild>
         <Button
-          onClick={() => setIsOpen(true)}
+          type="button"
           variant={isVerificationPage ? "ghost" : "outline"}
           size={isVerificationPage ? "icon" : undefined}
           className={cn(className)}
+          aria-label={isVerificationPage ? "View Tree Evidence" : undefined}
           {...props}
         >
-          <ImageIcon className="h-4 w-4 animate-pulse text-primary" />{" "}
+          <ImageIcon className="h-4 w-4 text-primary" aria-hidden="true" />
           {isVerificationPage
             ? null
-            : alertPlanter
-            ? "Add Evidence"
-            : "View Evidence"}
+            : evidences.length > 0
+              ? "View Tree Evidence"
+              : "Add Tree Evidence"}
         </Button>
       </CredenzaTrigger>
-      <CredenzaContent className="sm:max-w-[425px]" noInteractOutside>
+      <CredenzaContent className="sm:max-w-lg" noInteractOutside>
         <CredenzaHeader>
           <CredenzaTitle>Tree Evidence</CredenzaTitle>
           <CredenzaDescription>
-            View and manage evidence for this tree.
+            View and manage Tree Evidence for this Tree.
           </CredenzaDescription>
         </CredenzaHeader>
         <div className="grid gap-4 py-4">
           {evidences.map((evidence) => (
-            <div
-              key={evidence.id}
-              className="flex items-center justify-center gap-4"
-            >
-              {evidence.type === "IMAGE" ? (
-                <img
-                  src={evidence.url}
-                  alt="Tree evidence"
-                  className="w-40 h-40 object-cover rounded"
-                />
-              ) : (
-                <VideoPlayer url={evidence.url} height={160} width={160} />
-              )}
-              <div className="flex gap-4 items-center justify-center mb-20">
+            <div key={evidence.id} className="space-y-3">
+              <EvidencePreview treeId={treeId} evidence={evidence} />
+              <div className="flex flex-wrap items-center gap-2">
                 <MediaModal type={evidence.type} url={evidence.url} />
-
-                {isAuthorized && (
+                {isAuthorized ? (
                   <DeleteEvidenceForm evidenceId={evidence.id} />
-                )}
+                ) : null}
               </div>
             </div>
           ))}
-          {isAuthorized &&
-            evidences.length < treeLogicConfig.maxNoOfTreeEvidences && (
-              <>
-                <TreeCode treeId={treeId} />
-                <AddEvidenceTabs treeId={treeId} />
-              </>
-            )}
+          {canAddEvidence ? (
+            <>
+              <TreeCode treeId={treeId} />
+              <AddEvidenceTabs treeId={treeId} />
+            </>
+          ) : null}
         </div>
       </CredenzaContent>
     </Credenza>

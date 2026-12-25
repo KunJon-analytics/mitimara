@@ -1,17 +1,24 @@
-import React from "react";
 import { notFound } from "next/navigation";
 
 import {
+  PageHeader,
+  StalledQuorumStrip,
+} from "@/components/app/operate-primitives";
+import TreeMap from "@/components/map/tree-map";
+import {
   Card,
   CardContent,
-  CardFooter,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
+import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
-import { VerificationTable } from "./_component/verification-table";
-import TreeMap from "@/components/map/tree-map";
+import { verificationNotStartedStatus } from "@/lib/tree/constants";
+import { TreeEvidenceSection } from "./_component/evidence-modal";
 import TreeInfoCard from "./_component/tree-info-card";
+import { VerificationTable } from "./_component/verification-table";
 
 type TreeDetailPageParams = {
   params: Promise<{ treeId: string }>;
@@ -24,47 +31,99 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
 
   if (!tree) notFound();
 
-  return (
-    <div className="container mx-auto p-4 space-y-6 mb-16">
-      <h1 className="text-3xl font-bold">Tree Details</h1>
+  const stageMeta = getTreeStageMeta(
+    tree.status,
+    tree.status === "MATURED" ? tree.isAuthentic : undefined,
+  );
+  const verificationStarted = !verificationNotStartedStatus.includes(
+    tree.status,
+  );
+  const verifierUsernames = tree.verifications.map(
+    (verification) => verification.verifier.username,
+  );
 
-      <div className="grid md:grid-cols-2 gap-6">
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={`Tree #${tree.id.slice(-6)}`}
+        backHref="/app/trees"
+        backLabel="Trees Map"
+        description={stageMeta.description}
+      />
+
+      <StalledQuorumStrip
+        currentCount={tree.verifications.length}
+        quorumCount={CUTOFF_VERIFICATIONS}
+        maxCount={treeLogicConfig.maxNoOfTreeVerifications}
+        statusLabel={stageMeta.label}
+        isAuthentic={
+          tree.status === "MATURED" ? tree.isAuthentic : undefined
+        }
+      />
+
+      <div className="grid gap-4 lg:grid-cols-2">
         <TreeInfoCard
           report={tree.report}
           additionalInfo={tree.additionalInfo ?? ""}
           datePlanted={tree.createdAt}
-          evidences={tree.mediaEvidence}
           planter={tree.planter}
           treeId={tree.id}
           treeStatus={tree.status}
           treeIsAuthentic={tree.isAuthentic}
           localBounty={tree.localBounty}
+          verifierUsernames={verifierUsernames}
         />
 
-        <Card>
+        <Card className="flex h-full flex-col">
           <CardHeader>
-            <CardTitle>Location</CardTitle>
+            <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+              Location
+            </CardTitle>
+            <CardDescription>Where this Tree was planted.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="h-[300px] rounded-md overflow-hidden">
-              <TreeMap latitude={tree.latitude} longitude={tree.longitude} />
+          <CardContent className="flex flex-1 flex-col gap-4">
+            <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
+              <TreeMap
+                latitude={tree.latitude}
+                longitude={tree.longitude}
+              />
             </div>
+            <dl className="rounded-sm border border-border bg-background px-3 py-2.5">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Coordinates
+              </dt>
+              <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
+                {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
+              </dd>
+            </dl>
           </CardContent>
-          <CardFooter className="text-sm">
-            <p className="mt-2 text-center">
-              <strong>Coordinates:</strong> {tree.latitude.toFixed(6)},{" "}
-              {tree.longitude.toFixed(6)}
-            </p>
-          </CardFooter>
         </Card>
       </div>
 
+      <TreeEvidenceSection
+        treeId={tree.id}
+        planterId={tree.planter.id}
+        verificationStarted={verificationStarted}
+        evidences={tree.mediaEvidence}
+      />
+
       <Card>
         <CardHeader>
-          <CardTitle>Verifications</CardTitle>
+          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+            Tree Verifications
+          </CardTitle>
+          <CardDescription>
+            Each nearby User assessment counts toward the{" "}
+            {CUTOFF_VERIFICATIONS}-of-{treeLogicConfig.maxNoOfTreeVerifications}{" "}
+            Verification Quorum.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <VerificationTable verifications={tree.verifications} />
+          <VerificationTable
+            verifications={tree.verifications}
+            maxVerifications={treeLogicConfig.maxNoOfTreeVerifications}
+            quorumCount={CUTOFF_VERIFICATIONS}
+          />
         </CardContent>
       </Card>
     </div>

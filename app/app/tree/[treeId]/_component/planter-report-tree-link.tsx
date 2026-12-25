@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
+import { FileText, Flag, ShieldAlert } from "lucide-react";
 
-import * as $Enums from "@/generated/prisma/enums";
 import useCurrentSession from "@/components/providers/session-provider";
+import { Button } from "@/components/ui/button";
+import type * as $Enums from "@/generated/prisma/enums";
 
 type Params = {
   treeId: string;
@@ -12,6 +13,7 @@ type Params = {
   treeStage: $Enums.TreeStatus;
   isAuthentic: boolean;
   report: { id: string } | null;
+  verifierUsernames?: string[];
 };
 
 const PlanterReportTreeLink = ({
@@ -20,36 +22,49 @@ const PlanterReportTreeLink = ({
   report,
   planterId,
   isAuthentic,
+  verifierUsernames = [],
 }: Params) => {
   const { session } = useCurrentSession();
 
-  // states
-  // 1: Tree is not matured
   if (treeStage !== "MATURED") {
     return null;
   }
 
-  // 2: There is report
   if (report) {
     return (
-      <Link
-        href={`/app/reports/${report.id}`}
-        className="underline text-warning"
-      >
-        View Tree Report
-      </Link>
+      <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
+        <Link href={`/app/reports/${report.id}`}>
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          View Tree Report
+        </Link>
+      </Button>
     );
   }
 
-  // 3: Tree is no report and is fake
-  if (!isAuthentic && session.id === planterId) {
+  if (!isAuthentic && session.isLoggedIn && session.id === planterId) {
     return (
-      <Link
-        href={`/app/tree/${treeId}/report`}
-        className="underline text-warning"
-      >
-        Contest Verification
-      </Link>
+      <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
+        <Link href={`/app/tree/${treeId}/report`}>
+          <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+          Contest Verdict
+        </Link>
+      </Button>
+    );
+  }
+
+  if (
+    isAuthentic &&
+    session.isLoggedIn &&
+    session.id !== planterId &&
+    !verifierUsernames.includes(session.username)
+  ) {
+    return (
+      <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
+        <Link href={`/app/tree/${treeId}/report`}>
+          <Flag className="h-4 w-4" aria-hidden="true" />
+          Report Tree
+        </Link>
+      </Button>
     );
   }
 

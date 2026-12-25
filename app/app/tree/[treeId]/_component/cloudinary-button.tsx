@@ -1,13 +1,14 @@
 "use client";
 
 import { CldUploadWidget } from "next-cloudinary";
+import { ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import useCurrentSession from "@/components/providers/session-provider";
 import { addTreeEvidence } from "@/actions/tree/add-evidence";
+import useCurrentSession from "@/components/providers/session-provider";
+import { Button } from "@/components/ui/button";
 import {
   TREE_EVIDENCE_UPLOAD_PRESET,
   buildTreeEvidenceAssetFolder,
@@ -72,15 +73,19 @@ const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
     <CldUploadWidget
       uploadPreset={TREE_EVIDENCE_UPLOAD_PRESET}
       options={options}
+      onError={() => {
+        toast.error(
+          "Could not add this image. Choose an image under 1 MB and try again."
+        );
+      }}
       onSuccess={async (results) => {
         try {
           if (
             typeof results?.info === "object" &&
             "secure_url" in results.info
           ) {
-            console.log("Public ID", results.info.public_id);
             setSavingImage(true);
-            const toastId = toast.loading("Saving tree evidence");
+            const toastId = toast.loading("Saving Tree Evidence");
             const result = await addTreeEvidence({
               accessToken: accessTokenRef.current,
               treeId,
@@ -89,19 +94,16 @@ const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
               handle: results.info.public_id,
             });
             if (result.success) {
-              toast.success("Evidence added successfully", { id: toastId });
-              // invalidate trees here too (probably nearby tree route too)
-
+              toast.success("Tree Evidence added", { id: toastId });
               router.refresh();
             } else {
-              // TODO: Handle error (e.g., show error message to user)
-              toast.error(result.error, { id: toastId });
-              console.log(result.error);
+              toast.error(result.error || "Unable to add Tree Evidence", {
+                id: toastId,
+              });
             }
           }
-        } catch (error) {
-          console.log(error);
-          toast.error("Network error");
+        } catch {
+          toast.error("Network error. Please try again.");
         } finally {
           setSavingImage(false);
         }
@@ -109,14 +111,21 @@ const CloudinaryButton = ({ treeId }: CloudinaryButtonProps) => {
     >
       {({ open }) => {
         return (
-          <Button
-            className="w-full"
-            type="button"
-            onClick={() => open()}
-            disabled={!session.isLoggedIn || savingImage}
-          >
-            {savingImage ? "Saving Image..." : "Upload an Image"}
-          </Button>
+          <div className="space-y-2">
+            <Button
+              className="min-h-11 w-full sm:w-auto"
+              type="button"
+              variant="outline"
+              onClick={() => open()}
+              disabled={!session.isLoggedIn || !accessToken || savingImage}
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              {savingImage ? "Saving Tree Evidence..." : "Add Photo"}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Maximum file size: 1 MB per image.
+            </p>
+          </div>
         );
       }}
     </CldUploadWidget>

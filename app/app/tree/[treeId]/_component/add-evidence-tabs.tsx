@@ -1,20 +1,24 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import AddVideoEvidenceForm from "./add-video-evidence-form";
 import AddImageEvidenceForm from "./add-image-evidence-form";
+import AddVideoEvidenceForm from "./add-video-evidence-form";
 
 type AddEvidenceTabsProps = { treeId: string };
 
 const AddEvidenceTabs = ({ treeId }: AddEvidenceTabsProps) => {
   return (
-    <Tabs defaultValue="add-image" className="p-4">
-      <TabsList className="grid w-full grid-cols-2">
-        <TabsTrigger value="add-image">Add Image</TabsTrigger>
-        <TabsTrigger value="add-video">Add Video</TabsTrigger>
+    <Tabs defaultValue="add-image" className="space-y-3">
+      <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1">
+        <TabsTrigger value="add-image" className="min-h-10 rounded-sm">
+          Add Photo
+        </TabsTrigger>
+        <TabsTrigger value="add-video" className="min-h-10 rounded-sm">
+          Add YouTube Video
+        </TabsTrigger>
       </TabsList>
-      <TabsContent value="add-image">
+      <TabsContent value="add-image" className="mt-0">
         <AddImageEvidenceForm treeId={treeId} />
       </TabsContent>
-      <TabsContent value="add-video">
+      <TabsContent value="add-video" className="mt-0">
         <AddVideoEvidenceForm treeId={treeId} />
       </TabsContent>
     </Tabs>

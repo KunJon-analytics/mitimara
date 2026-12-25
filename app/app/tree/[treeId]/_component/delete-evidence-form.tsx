@@ -1,65 +1,63 @@
 "use client";
 
-import { Trash } from "lucide-react";
-import { useTransition } from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useTransition, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import {
-  DeleteEvidenceSchema,
-  deleteEvidenceSchema,
-} from "@/lib/validations/tree";
-import useCurrentSession from "@/components/providers/session-provider";
-import { LoadingAnimation } from "@/components/common/loading-animation";
 import { deleteTreeEvidence } from "@/actions/tree/delete-evidence";
+import { LoadingAnimation } from "@/components/common/loading-animation";
+import useCurrentSession from "@/components/providers/session-provider";
+import { Button } from "@/components/ui/button";
 import {
   Credenza,
   CredenzaBody,
+  CredenzaClose,
   CredenzaContent,
   CredenzaDescription,
+  CredenzaFooter,
   CredenzaHeader,
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
+import { deleteEvidenceSchema } from "@/lib/validations/tree";
 
 type DeleteEvidenceFormProps = { evidenceId: string };
 
 const DeleteEvidenceForm = ({ evidenceId }: DeleteEvidenceFormProps) => {
+  const router = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const { accessToken } = useCurrentSession();
 
-  // 1. Define your form.
-  const form = useForm<DeleteEvidenceSchema>({
-    resolver: zodResolver(deleteEvidenceSchema),
-    defaultValues: {
+  function handleDelete() {
+    if (!accessToken) {
+      toast.error("Sign in as the planter to remove Tree Evidence.");
+      return;
+    }
+
+    const parsed = deleteEvidenceSchema.safeParse({
       accessToken,
       evidenceId,
-    },
-  });
+    });
+    if (!parsed.success) {
+      toast.error("Unable to remove Tree Evidence.");
+      return;
+    }
 
-  // 2. Define a submit handler.
-  function onSubmit(values: DeleteEvidenceSchema) {
-    // Do something with the form values.
-    // Validated form values.
     startTransition(async () => {
       try {
-        const result = await deleteTreeEvidence(values);
+        const result = await deleteTreeEvidence(parsed.data);
 
         if (result.success) {
-          toast.success("Evidence deleted successfully");
-
-          // invalidate tree && nearby tree
+          toast.success("Tree Evidence removed");
+          setIsOpen(false);
+          router.refresh();
         } else {
-          // TODO: Handle error (e.g., show error message to user)
-          toast.error(result.error);
-          console.log(result.error);
+          toast.error(result.error || "Unable to remove Tree Evidence");
         }
-      } catch (error) {
-        console.log(error);
-        toast.error("Network error");
+      } catch {
+        toast.error("Network error. Please try again.");
       }
     });
   }
@@ -69,33 +67,47 @@ const DeleteEvidenceForm = ({ evidenceId }: DeleteEvidenceFormProps) => {
   }
 
   return (
-    <Credenza>
+    <Credenza open={isOpen} onOpenChange={setIsOpen}>
       <CredenzaTrigger asChild>
-        <Button variant={"destructive"} size={"icon"}>
-          <Trash />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-9"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          Remove
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Delete Evidence?</CredenzaTitle>
+          <CredenzaTitle>Remove Tree Evidence?</CredenzaTitle>
           <CredenzaDescription>
-            This action is not reversible, continue?
+            This permanently removes this Tree Evidence item. This action cannot
+            be undone.
           </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
-              <Button
-                type="submit"
-                disabled={isPending}
-                variant={"destructive"}
-                className="w-full"
-              >
-                {isPending ? <LoadingAnimation /> : "Delete"}
-              </Button>
-            </form>
-          </Form>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            You can add another Tree Evidence item later while this Tree is
+            still editable.
+          </p>
         </CredenzaBody>
+        <CredenzaFooter>
+          <CredenzaClose asChild>
+            <Button type="button" variant="outline">
+              Cancel
+            </Button>
+          </CredenzaClose>
+          <Button
+            type="button"
+            disabled={isPending}
+            variant="destructive"
+            onClick={handleDelete}
+          >
+            {isPending ? <LoadingAnimation /> : "Remove Tree Evidence"}
+          </Button>
+        </CredenzaFooter>
       </CredenzaContent>
     </Credenza>
   );
