@@ -1,13 +1,22 @@
 "use client";
 
-import { createContext, ReactNode, useContext } from "react";
-import { type GeolocationState, useGeolocation } from "@uidotdev/usehooks";
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type { GeolocationState } from "@uidotdev/usehooks";
 
 // A "provider" is used to encapsulate only the
 // components that needs the state in this context
 
-type LocationContextType = {
+export type LocationContextType = {
   state: GeolocationState;
+  retry: () => void;
 };
 
 type LocationProviderProps = {
@@ -15,7 +24,27 @@ type LocationProviderProps = {
   locationTimeout?: number;
 };
 
-const defaultTimeout = 10 * 1000; // defaults to a 10s tiemout
+const defaultTimeout = 10 * 1000; // defaults to a 10s timeout
+
+const initialLocationState: GeolocationState = {
+  loading: true,
+  accuracy: null,
+  altitude: null,
+  altitudeAccuracy: null,
+  heading: null,
+  latitude: null,
+  longitude: null,
+  speed: null,
+  timestamp: null,
+  error: null,
+};
+
+function createUnsupportedError(): GeolocationPositionError {
+  return {
+    code: 0,
+    message: "Location is not supported in this browser.",
+  } as GeolocationPositionError;
+}
 
 export const LocationContext = createContext<LocationContextType | null>(null);
 
@@ -23,14 +52,89 @@ export function LocationProvider({
   children,
   locationTimeout,
 }: LocationProviderProps) {
-  const state = useGeolocation({
-    timeout: locationTimeout || defaultTimeout,
-    enableHighAccuracy: true,
-    maximumAge: 0,
-  });
+  const timeout = locationTimeout || defaultTimeout;
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<GeolocationState>(initialLocationState);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setState({
+          ...initialLocationState,
+          loading: false,
+          error: createUnsupportedError(),
+        });
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const options: PositionOptions = {
+      enableHighAccuracy: true,
+      timeout,
+      maximumAge: 0,
+    };
+
+    const onSuccess = (position: GeolocationPosition) => {
+      if (cancelled) return;
+
+      const { coords } = position;
+      setState({
+        loading: false,
+        accuracy: coords.accuracy,
+        altitude: coords.altitude,
+        altitudeAccuracy: coords.altitudeAccuracy,
+        heading: coords.heading,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        speed: coords.speed,
+        timestamp: position.timestamp,
+        error: null,
+      });
+    };
+
+    const onError = (error: GeolocationPositionError) => {
+      if (cancelled) return;
+
+      setState((previous) => {
+        const hasPosition =
+          previous.latitude !== null && previous.longitude !== null;
+
+        if (hasPosition) {
+          return { ...previous, loading: false };
+        }
+
+        return { ...previous, loading: false, error };
+      });
+    };
+
+    navigator.geolocation.getCurrentPosition(onSuccess, onError, options);
+    const watchId = navigator.geolocation.watchPosition(
+      onSuccess,
+      onError,
+      options,
+    );
+
+    return () => {
+      cancelled = true;
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [attempt, timeout]);
+
+  const retry = useCallback(() => {
+    setState({ ...initialLocationState });
+    setAttempt((current) => current + 1);
+  }, []);
+
+  const value = useMemo(() => ({ state, retry }), [state, retry]);
 
   return (
-    <LocationContext.Provider value={{ state }}>
+    <LocationContext.Provider value={value}>
       {children}
     </LocationContext.Provider>
   );
@@ -41,7 +145,7 @@ const useCurrentLocation = () => {
 
   if (!locationContext) {
     throw new Error(
-      "useClient has to be used within <LocationContext.Provider>"
+      "useClient has to be used within <LocationContext.Provider>",
     );
   }
 

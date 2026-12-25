@@ -2,13 +2,14 @@ import { cn } from "@/lib/utils";
 
 type ShellProps = React.HTMLAttributes<HTMLDivElement>;
 
-function Shell({ children, className }: ShellProps) {
+function Shell({ children, className, ...props }: ShellProps) {
   return (
     <div
       className={cn(
-        "w-full rounded-lg border border-border px-3 py-4 backdrop-blur-[2px] md:p-6",
+        "w-full rounded-sm border border-border bg-card px-3 py-4 md:p-6",
         className,
       )}
+      {...props}
     >
       {children}
     </div>

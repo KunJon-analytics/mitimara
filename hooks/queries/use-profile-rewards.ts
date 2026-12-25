@@ -6,7 +6,7 @@ import { profileRewardsSchema } from "@/lib/validations/profile";
 function useProfileRewards() {
   const { accessToken, session } = useCurrentSession();
 
-  const { status, data, isLoading } = useQuery({
+  const { status, data, isLoading, refetch, isFetching, error } = useQuery({
     queryKey: ["profile-rewards", session.id],
     refetchInterval: 1000 * 60 * 10,
     queryFn: Boolean(accessToken && session.isLoggedIn)
@@ -25,7 +25,7 @@ function useProfileRewards() {
       : skipToken,
   });
 
-  return { status, data, isLoading };
+  return { status, data, isLoading, refetch, isFetching, error };
 }
 
 export default useProfileRewards;
