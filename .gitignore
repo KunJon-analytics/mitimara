@@ -47,3 +47,5 @@ next-env.d.ts
 # local AI workflow scratch
 .superpowers/
 .scratch/
+.impeccable/review/
+.impeccable/reference/
