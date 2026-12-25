@@ -9,12 +9,16 @@ import Map, {
 } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import type { OpenFreeMapStyle } from "@/config/map";
+import { resolveMapWorkerUrl, type OpenFreeMapStyle } from "@/config/map";
 import { cn } from "@/lib/utils";
 import { useMapTheme } from "./use-map-theme";
 import "./maplibre-theme.css";
 
 const FULL_SIZE_STYLE = { width: "100%", height: "100%" } as const;
+const MAPLIBRE_WORKER_PATH = new URL(
+  "maplibre-gl/dist/maplibre-gl-worker.mjs",
+  import.meta.url,
+).toString();
 
 export type BaseMapProps = Omit<
   MapProps,
@@ -36,6 +40,7 @@ export function BaseMap({
   navigationPosition = "top-left",
   attributionPosition = "bottom-right",
   compactAttribution = true,
+  workerUrl,
   className,
   children,
   ...rest
@@ -55,6 +60,10 @@ export function BaseMap({
     );
   }
 
+  const resolvedWorkerUrl =
+    workerUrl ??
+    resolveMapWorkerUrl(MAPLIBRE_WORKER_PATH, window.location.origin);
+
   return (
     <div className={cn("h-full w-full", className)}>
       <Map
@@ -62,6 +71,7 @@ export function BaseMap({
         style={FULL_SIZE_STYLE}
         mapStyle={mapStyle}
         attributionControl={false}
+        workerUrl={resolvedWorkerUrl}
         {...rest}
       >
         <AttributionControl

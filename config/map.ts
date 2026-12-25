@@ -150,3 +150,16 @@ export function getPointsBounds(
     [maxLng, maxLat],
   ];
 }
+
+export function resolveMapWorkerUrl(
+  workerPath: string,
+  origin?: string | null,
+): string {
+  if (/^https?:\/\//.test(workerPath)) {
+    return workerPath;
+  }
+  if (origin && /^https?:\/\//.test(origin)) {
+    return new URL(workerPath, origin).href;
+  }
+  return workerPath;
+}

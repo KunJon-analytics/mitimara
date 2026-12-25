@@ -12,6 +12,7 @@ import {
   getPolygonBounds,
   getTreesInitialView,
   resolveMapTheme,
+  resolveMapWorkerUrl,
 } from "@/config/map";
 
 describe("OpenFreeMap style configuration", () => {
@@ -158,4 +159,33 @@ describe("getPointsBounds", () => {
       ]),
     ).toBeNull();
   });
+});
+
+describe("resolveMapWorkerUrl", () => {
+  it("resolves a root-relative worker path against an HTTP(S) origin", () => {
+    expect(
+      resolveMapWorkerUrl(
+        "/_next/static/media/maplibre-gl-worker.abc.mjs",
+        "https://tnet.mitimara.com",
+      ),
+    ).toBe(
+      "https://tnet.mitimara.com/_next/static/media/maplibre-gl-worker.abc.mjs",
+    );
+  });
+
+  it("preserves an already-absolute HTTP(S) worker URL unchanged", () => {
+    const absoluteUrl =
+      "https://cdn.example.com/maplibre/maplibre-gl-worker.mjs";
+    expect(resolveMapWorkerUrl(absoluteUrl, "https://tnet.mitimara.com")).toBe(
+      absoluteUrl,
+    );
+  });
+
+  it.each([undefined, null, "null"])(
+    "returns the relative path as-is when origin is %s",
+    (origin) => {
+      const path = "/_next/static/media/maplibre-gl-worker.abc.mjs";
+      expect(resolveMapWorkerUrl(path, origin)).toBe(path);
+    },
+  );
 });

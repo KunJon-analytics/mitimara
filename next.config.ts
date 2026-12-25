@@ -11,6 +11,19 @@ const nextConfig: NextConfig = {
   pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
   // Pin the workspace root so lockfiles in parent directories are ignored
   outputFileTracingRoot: path.resolve(process.cwd()),
+  async headers() {
+    return [
+      {
+        source: "/_next/static/media/:file(.*\\.mjs)",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "text/javascript; charset=utf-8",
+          },
+        ],
+      },
+    ];
+  },
   // Optionally, add any other Next.js config below
 };
 
