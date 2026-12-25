@@ -1,31 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Calendar, Coins, MapPin, Target } from "lucide-react";
 import Link from "next/link";
-import { formatDistanceToNow } from "date-fns";
-import { toast } from "sonner";
-import { usePathname, useRouter } from "next/navigation";
+import { format } from "date-fns";
 
+import { Button, ButtonProps } from "@/components/ui/button";
 import {
   Credenza,
+  CredenzaBody,
   CredenzaClose,
   CredenzaContent,
+  CredenzaDescription,
   CredenzaFooter,
   CredenzaHeader,
   CredenzaTitle,
-  CredenzaBody,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import { cn } from "@/lib/utils";
-import { ButtonProps, Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
+import { cn } from "@/lib/utils";
 
 type GeneralInfoModalProps = ButtonProps & {
   localHunt: BountyHuntModalParam;
 };
+
+function formatDate(value: Date | string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return format(date, "MMM d, yyyy");
+}
 
 const GeneralInfoModal = ({
   className,
@@ -34,110 +38,107 @@ const GeneralInfoModal = ({
 }: GeneralInfoModalProps) => {
   const [open, setOpen] = useState(false);
 
-  const router = useRouter();
-  const pathname = usePathname();
-
-  useEffect(() => {
-    let toastId: number | string;
-
-    if (pathname === "/app/verify-tree") {
-      toastId = toast.info(`Tree in Bounty Hunt`, {
-        description: `The tree is part of a bounty hunt contest. Verify now and stand a chance to win more Pi tokens!`,
-      });
-    }
-
-    return () => {
-      toast.dismiss(toastId);
-    };
-  }, [pathname, router]);
-
   return (
     <Credenza open={open} onOpenChange={setOpen}>
       <CredenzaTrigger asChild>
         <Button
-          size={"icon"}
-          variant={"ghost"}
-          className={cn(className)}
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn("min-h-9", className)}
           {...props}
-          onClick={() => setOpen(true)}
         >
-          <Target className="animate-pulse text-primary h-4 w-4" />
+          <Target className="h-4 w-4 text-primary" aria-hidden="true" />
+          Local Bounty Info
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle>Local Bounty Details</CredenzaTitle>
+          <CredenzaDescription>
+            Summary of this Local Bounty, its radius, dates, and Pi pool.
+          </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
-          <Card>
-            <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-2xl font-bold">
-                  {localHunt.title}
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                {localHunt.description}
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <h3 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                {localHunt.title}
+              </h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {localHunt.description?.trim() ||
+                  "No description provided for this Local Bounty."}
               </p>
+            </div>
 
-              <Separator />
+            <Separator />
 
-              <div className="flex items-center space-x-2">
-                <MapPin className="h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-sm font-medium">Location</p>
+            <div className="flex items-start gap-2.5">
+              <MapPin
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">Location</p>
+                <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                  {localHunt.centerLatitude.toFixed(6)},{" "}
+                  {localHunt.centerLongitude.toFixed(6)}
+                </p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Radius: {localHunt.radius} km
+                </p>
+                {localHunt.location ? (
                   <p className="text-xs text-muted-foreground">
-                    {localHunt.centerLatitude.toFixed(6)},{" "}
-                    {localHunt.centerLongitude.toFixed(6)}
+                    {localHunt.location}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Radius: {localHunt.radius} km
-                  </p>
-                </div>
+                ) : null}
               </div>
+            </div>
 
-              <div className="flex items-center space-x-2">
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-                <div>
-                  <p className="text-sm font-medium">Duration</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDistanceToNow(localHunt.startDate, {
-                      addSuffix: true,
-                    })}{" "}
-                    -{" "}
-                    {formatDistanceToNow(localHunt.endDate, {
-                      addSuffix: true,
-                    })}
-                  </p>
-                </div>
+            <div className="flex items-start gap-2.5">
+              <Calendar
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">Dates</p>
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {formatDate(localHunt.startDate)} –{" "}
+                  {formatDate(localHunt.endDate)}
+                </p>
               </div>
+            </div>
 
-              <Separator />
+            <Separator />
 
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Coins className="h-4 w-4 text-muted-foreground" />
-                  <p className="text-sm font-medium">Total Bounty</p>
-                </div>
-                <p className="text-lg font-bold">π{localHunt.totalBounty}</p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Coins
+                  className="h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <p className="text-sm font-medium text-foreground">
+                  Total Bounty
+                </p>
               </div>
-            </CardContent>
-          </Card>
+              <p className="font-display text-xl font-extrabold tabular-nums text-foreground">
+                π {localHunt.totalBounty}
+              </p>
+            </div>
+          </div>
         </CredenzaBody>
 
         <CredenzaFooter>
-          <Button asChild>
-            <Link href={`/app/local-bounty/${localHunt.id}`}>
-              View Bounty Hunt
-            </Link>
-          </Button>
           <CredenzaClose asChild>
-            <Button variant={"destructive"} type="button">
+            <Button type="button" variant="outline">
               Close
             </Button>
           </CredenzaClose>
+          <Button asChild>
+            <Link href={`/app/local-bounty/${localHunt.id}`}>
+              View Local Bounty
+            </Link>
+          </Button>
         </CredenzaFooter>
       </CredenzaContent>
     </Credenza>

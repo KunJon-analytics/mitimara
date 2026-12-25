@@ -1,10 +1,15 @@
 import { notFound } from "next/navigation";
 
+import { PageHeader, StatusBadge } from "@/components/app/operate-primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  getLocalBountyCountdown,
+  getLocalBountyStatusMeta,
+} from "@/lib/app/status-mappers";
 import { getBountyHuntById } from "@/lib/queries";
 import { GeneralTab } from "./_components/general-tab";
-import { StatsTab } from "./_components/stats-tab";
 import { LocationTab } from "./_components/location-tab";
+import { StatsTab } from "./_components/stats-tab";
 
 type BountyHuntDetailPageParams = { params: Promise<{ bountyId: string }> };
 
@@ -17,22 +22,62 @@ export default async function BountyHuntDetailPage({
     notFound();
   }
 
+  const statusInput = {
+    startDate: bountyHunt.startDate,
+    endDate: bountyHunt.endDate,
+    paymentId: bountyHunt.paymentId,
+  };
+  const statusMeta = getLocalBountyStatusMeta(statusInput);
+  const countdown = getLocalBountyCountdown(statusInput);
+
   return (
-    <div className="container mx-auto p-4 space-y-6 mb-16 sm:max-w-lg">
-      <h1 className="text-2xl font-bold">{bountyHunt.title}</h1>
-      <Tabs defaultValue="general" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-4">
-          <TabsTrigger value="general">General</TabsTrigger>
-          <TabsTrigger value="stats">Stats</TabsTrigger>
-          <TabsTrigger value="location">Location</TabsTrigger>
+    <div className="space-y-6">
+      <PageHeader
+        title={bountyHunt.title}
+        backHref="/app/local-bounty"
+        backLabel="Local Bounties"
+        description={statusMeta.description}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone={statusMeta.tone}>
+              {statusMeta.label}
+            </StatusBadge>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {countdown}
+            </span>
+          </div>
+        }
+      />
+
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-sm border border-border bg-card p-1 sm:inline-grid sm:w-auto">
+          <TabsTrigger
+            value="overview"
+            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+          >
+            Overview
+          </TabsTrigger>
+          <TabsTrigger
+            value="stats"
+            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+          >
+            Stats
+          </TabsTrigger>
+          <TabsTrigger
+            value="location"
+            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+          >
+            Location
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="general">
+
+        <TabsContent value="overview" className="mt-4">
           <GeneralTab bountyHunt={bountyHunt} />
         </TabsContent>
-        <TabsContent value="stats">
+        <TabsContent value="stats" className="mt-4">
           <StatsTab bountyHunt={bountyHunt} />
         </TabsContent>
-        <TabsContent value="location">
+        <TabsContent value="location" className="mt-4">
           <LocationTab bountyHunt={bountyHunt} />
         </TabsContent>
       </Tabs>

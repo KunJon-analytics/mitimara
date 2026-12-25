@@ -1,13 +1,14 @@
 "use client";
 
 import { useTransition, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Pi } from "lucide-react";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 
-import { siteConfig } from "@/config/site";
 import { LoadingAnimation } from "@/components/common/loading-animation";
+import useCurrentSession from "@/components/providers/session-provider";
+import { Button, ButtonProps } from "@/components/ui/button";
 import {
   Credenza,
   CredenzaClose,
@@ -18,11 +19,10 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import { PaymentDTOMemo } from "@/types/pi";
+import { siteConfig } from "@/config/site";
 import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import { cn } from "@/lib/utils";
-import { ButtonProps, Button } from "@/components/ui/button";
-import useCurrentSession from "@/components/providers/session-provider";
+import { PaymentDTOMemo } from "@/types/pi";
 
 type DepositBountyProps = ButtonProps & {
   amount: number;
@@ -61,26 +61,30 @@ const DepositBountyModal = ({
           metadata: { purpose: bountyId, type: "LOCAL_BOUNTY" },
         };
 
-        const payment = await window.Pi.createPayment(
+        await window.Pi.createPayment(
           paymentData,
           createPiPaymentCallbacks(accessToken)
         );
-        router.push(`/app/local-bounty/creator/${session.id}`);
-        console.log({ payment });
-      } catch (error) {
-        console.log("deposit bounty ERROR", { error });
-        if (error instanceof Error) {
-          // Inside this block, err is known to be a Error
-          if (
-            error.message === 'Cannot create a payment without "payments" scope'
-          ) {
-            logout();
-            toast.error("Session expired, please sign in again.");
-          }
-        }
-      } finally {
-        queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
+
+        toast.success("Local Bounty deposit submitted", {
+          description:
+            "Your Local Bounty will activate after Payment Settlement completes.",
+        });
         setOpen(false);
+        queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
+        router.refresh();
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === 'Cannot create a payment without "payments" scope'
+        ) {
+          logout();
+          toast.error("Session expired, please sign in again.");
+        } else {
+          toast.error(
+            "Unable to start the Pi Payment. Try again from Pi Browser."
+          );
+        }
       }
     });
   }
@@ -89,33 +93,39 @@ const DepositBountyModal = ({
     <Credenza open={open} onOpenChange={setOpen}>
       <CredenzaTrigger asChild>
         <Button
-          className={cn(className)}
+          type="button"
+          className={cn("min-h-11 w-full sm:w-auto", className)}
           {...props}
-          onClick={() => setOpen(true)}
         >
-          <Pi className="h-4 w-4" />
+          <Pi className="h-4 w-4" aria-hidden="true" />
+          Deposit π{amount} to Activate
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Confirm Bounty Deposit</CredenzaTitle>
+          <CredenzaTitle>Activate Local Bounty</CredenzaTitle>
           <CredenzaDescription>
-            You are about to deposit {amount} Pi tokens for the{" "}
-            <span className="font-semibold">{bountyTitle} </span>
-            Local Bounty Hunt contest. This step will make the bounty public and
-            enable participants to start planting and verifying trees.
+            Deposit π{amount} to activate{" "}
+            <span className="font-semibold text-foreground">
+              {bountyTitle}
+            </span>
+            . This makes the Local Bounty public so participants can plant and
+            verify Trees within its radius.
           </CredenzaDescription>
         </CredenzaHeader>
-
         <CredenzaFooter>
-          <Button onClick={() => depositBounty()} disabled={isPending}>
-            {isPending ? <LoadingAnimation /> : "Deposit"}
-          </Button>
           <CredenzaClose asChild>
-            <Button variant={"destructive"} type="button">
+            <Button type="button" variant="outline">
               Cancel
             </Button>
           </CredenzaClose>
+          <Button
+            type="button"
+            onClick={() => depositBounty()}
+            disabled={isPending}
+          >
+            {isPending ? <LoadingAnimation /> : `Deposit π${amount}`}
+          </Button>
         </CredenzaFooter>
       </CredenzaContent>
     </Credenza>

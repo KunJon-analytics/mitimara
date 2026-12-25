@@ -3,19 +3,27 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function BountyHuntsSkeleton() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {[...Array(6)].map((_, i) => (
-        <Card key={i} className="h-full">
-          <CardContent className="p-4 space-y-2">
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-4 w-3/4" />
+    <div
+      role="status"
+      aria-label="Loading Local Bounties"
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+    >
+      {Array.from({ length: 6 }, (_, index) => (
+        <Card key={index} className="flex h-full flex-col">
+          <CardContent className="flex-1 space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <Skeleton className="h-6 w-3/4 rounded-sm" />
+              <Skeleton className="h-6 w-16 rounded-sm" />
+            </div>
+            <Skeleton className="h-4 w-36 rounded-sm" />
+            <div className="space-y-1.5 pt-2">
+              <Skeleton className="h-4 w-28 rounded-sm" />
+              <Skeleton className="h-3 w-44 rounded-sm" />
+            </div>
           </CardContent>
-          <CardFooter className="p-4 pt-0 flex justify-between items-center">
-            <Skeleton className="h-6 w-20" />
-            <Skeleton className="h-4 w-16" />
+          <CardFooter className="flex items-center justify-between gap-2 border-t border-border p-4 pt-3">
+            <Skeleton className="h-7 w-20 rounded-sm" />
+            <Skeleton className="h-4 w-16 rounded-sm" />
           </CardFooter>
         </Card>
       ))}

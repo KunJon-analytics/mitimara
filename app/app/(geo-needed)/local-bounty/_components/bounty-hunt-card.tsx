@@ -1,11 +1,20 @@
 import Link from "next/link";
-import { MapPin, Calendar, Coins } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
+import { Calendar, Coins, MapPin } from "lucide-react";
 
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/app/operate-primitives";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from "@/components/ui/card";
+import {
+  getLocalBountyCountdown,
+  getLocalBountyStatusMeta,
+} from "@/lib/app/status-mappers";
 
-type BountyHunt = {
+export type BountyHunt = {
   id: string;
   title: string;
   centerLatitude: number;
@@ -14,50 +23,71 @@ type BountyHunt = {
   startDate: Date;
   endDate: Date;
   totalBounty: number;
+  paymentId?: string | null;
 };
 
-export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
-  return (
-    <Link href={`/app/local-bounty/${bounty.id}`}>
-      <Card className="h-full hover:shadow-md transition-shadow">
-        <CardContent className="p-4 space-y-2">
-          <h2 className="text-lg font-semibold line-clamp-1">{bounty.title}</h2>
+function formatDate(value: Date | string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return format(date, "MMM d, yyyy");
+}
 
-          <div className="flex items-center space-x-2">
-            <MapPin className="h-4 w-4 text-muted-foreground" />
-            <div>
-              <p className="text-sm font-medium">Location</p>
-              <p className="text-xs text-muted-foreground">
+export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
+  const statusInput = {
+    startDate: bounty.startDate,
+    endDate: bounty.endDate,
+    paymentId: bounty.paymentId === undefined ? "paid" : bounty.paymentId,
+  };
+  const statusMeta = getLocalBountyStatusMeta(statusInput);
+  const countdown = getLocalBountyCountdown(statusInput);
+
+  return (
+    <Link
+      href={`/app/local-bounty/${bounty.id}`}
+      className="group block h-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    >
+      <Card className="flex h-full flex-col transition-colors group-hover:border-primary/60 group-hover:bg-muted/40">
+        <CardHeader className="space-y-2 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="line-clamp-2 font-display text-lg font-bold uppercase leading-tight tracking-[-0.01em] text-card-foreground">
+              {bounty.title}
+            </h2>
+            <StatusBadge tone={statusMeta.tone}>
+              {statusMeta.label}
+            </StatusBadge>
+          </div>
+          <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+            {formatDate(bounty.startDate)} – {formatDate(bounty.endDate)}
+          </p>
+        </CardHeader>
+
+        <CardContent className="flex-1 space-y-2 p-4 pt-0 text-sm">
+          <div className="flex items-start gap-2">
+            <MapPin
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-medium text-foreground">
+                Radius{" "}
+                <span className="tabular-nums">{bounty.radius} km</span>
+              </p>
+              <p className="font-mono text-xs tabular-nums text-muted-foreground">
                 {bounty.centerLatitude.toFixed(6)},{" "}
                 {bounty.centerLongitude.toFixed(6)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Radius: {bounty.radius} km
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center space-x-2">
-            <Calendar className="h-4 w-4 text-muted-foreground" />
-            <div>
-              <p className="text-sm font-medium">Duration</p>
-              <p className="text-xs text-muted-foreground">
-                {formatDistanceToNow(bounty.startDate, { addSuffix: true })} -{" "}
-                {formatDistanceToNow(bounty.endDate, { addSuffix: true })}
               </p>
             </div>
           </div>
         </CardContent>
-        <CardFooter className="p-4 pt-0 flex justify-between items-center">
-          <Badge variant="secondary" className="flex items-center">
-            <Coins className="mr-1 h-4 w-4" />
-            {bounty.totalBounty} Pi
-          </Badge>
-          <span className="text-sm text-muted-foreground">
-            {Math.ceil(
-              (new Date(bounty.endDate).getTime() - new Date().getTime()) /
-                (1000 * 60 * 60 * 24)
-            )}{" "}
-            days left
+
+        <CardFooter className="mt-auto flex items-center justify-between gap-2 border-t border-border p-4 pt-3">
+          <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted px-2 py-1 font-display text-sm font-bold tabular-nums text-foreground">
+            <Coins className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            π {bounty.totalBounty}
+          </span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {countdown}
           </span>
         </CardFooter>
       </Card>

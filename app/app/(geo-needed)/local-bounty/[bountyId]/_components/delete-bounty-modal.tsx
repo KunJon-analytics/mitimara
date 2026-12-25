@@ -1,11 +1,14 @@
 "use client";
 
 import { useTransition, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 
+import { deleteBountyHunt } from "@/actions/local-bounty/delete-bounty";
 import { LoadingAnimation } from "@/components/common/loading-animation";
+import useCurrentSession from "@/components/providers/session-provider";
+import { Button, ButtonProps } from "@/components/ui/button";
 import {
   Credenza,
   CredenzaClose,
@@ -17,9 +20,6 @@ import {
   CredenzaTrigger,
 } from "@/components/ui/credenza";
 import { cn } from "@/lib/utils";
-import { ButtonProps, Button } from "@/components/ui/button";
-import useCurrentSession from "@/components/providers/session-provider";
-import { deleteBountyHunt } from "@/actions/local-bounty/delete-bounty";
 
 type DeleteBountyProps = ButtonProps & {
   bountyId: string;
@@ -41,17 +41,15 @@ const DeleteBountyModal = ({
         const response = await deleteBountyHunt({ accessToken, id: bountyId });
 
         if (response.success) {
-          toast.success("Local Bounty Hunt deleted successfully");
+          toast.success("Local Bounty deleted");
+          setOpen(false);
           router.push(`/app/local-bounty/creator/${session.id}`);
-          // revalidate queries
-          // Handle successful creation (e.g., show success message, redirect)
         } else {
           toast.error(response.error);
         }
       } catch (error) {
-        // Handle error (e.g., show error message)
-        toast.error("Network Error");
-        console.error("Failed to create bounty:", error);
+        toast.error("Network error. Please try again.");
+        console.error("Failed to delete Local Bounty:", error);
       }
     });
   }
@@ -60,36 +58,37 @@ const DeleteBountyModal = ({
     <Credenza open={open} onOpenChange={setOpen}>
       <CredenzaTrigger asChild>
         <Button
-          className={cn(className)}
+          type="button"
+          className={cn("min-h-11 w-full sm:w-auto", className)}
           {...props}
-          onClick={() => setOpen(true)}
-          variant={"destructive"}
+          variant="destructive"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          Delete Draft
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Delete Local Bounty</CredenzaTitle>
+          <CredenzaTitle>Delete Local Bounty Draft</CredenzaTitle>
           <CredenzaDescription>
-            Are you sure you want to delete the Local Bounty Hunt contest? This
-            action cannot be undone and will permanently remove the contest.
+            Delete this draft Local Bounty? This action cannot be undone and
+            permanently removes the draft.
           </CredenzaDescription>
         </CredenzaHeader>
-
         <CredenzaFooter>
-          <Button
-            onClick={deleteBounty}
-            disabled={isPending}
-            variant={"destructive"}
-          >
-            {isPending ? <LoadingAnimation /> : "Delete"}
-          </Button>
           <CredenzaClose asChild>
-            <Button variant={"secondary"} type="button">
+            <Button type="button" variant="outline">
               Cancel
             </Button>
           </CredenzaClose>
+          <Button
+            type="button"
+            onClick={deleteBounty}
+            disabled={isPending}
+            variant="destructive"
+          >
+            {isPending ? <LoadingAnimation /> : "Delete Draft"}
+          </Button>
         </CredenzaFooter>
       </CredenzaContent>
     </Credenza>

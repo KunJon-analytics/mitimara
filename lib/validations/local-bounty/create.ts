@@ -5,9 +5,9 @@ import { z } from "zod";
 // and start date is not later than today
 
 export const createDefaultValues = {
-  title: "Enter Contest Title",
+  title: "Enter Local Bounty Title",
   description:
-    "Describe your bounty hunt contest here. Include details such as goals, rules, and rewards to attract participants.",
+    "Describe your Local Bounty, including goals, rules, and rewards.",
   radius: 0.5,
   startDate: new Date(),
   endDate: new Date(new Date().setMonth(new Date().getMonth() + 1)), // Default to one month from now
@@ -24,7 +24,7 @@ export const createBountySchema = z
         message: "Title must be at least 3 characters.",
       })
       .max(60, {
-        message: "Title must not be less than 60 characters.",
+        message: "Title must be at most 60 characters.",
       }),
     description: z.string().min(3).max(200).optional(),
     totalBounty: z.coerce.number().min(1, {
@@ -85,10 +85,14 @@ export const formBSchema = z
       .min(3, {
         message: "Title must be at least 3 characters.",
       })
-      .max(120, {
-        message: "Title must not be more than 3 characters.",
+      .max(60, {
+        message: "Title must be at most 60 characters.",
       }),
-    description: z.string().min(1).max(300).optional(),
+    description: z
+      .string()
+      .min(3, { message: "Description must be at least 3 characters." })
+      .max(200, { message: "Description must be at most 200 characters." })
+      .optional(),
     totalBounty: z.coerce.number().min(1, {
       message: "Total bounty must be at least 1 Pi token.",
     }),

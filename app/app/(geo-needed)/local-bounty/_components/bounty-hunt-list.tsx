@@ -1,22 +1,15 @@
 "use client";
 
 import { use } from "react";
+import Link from "next/link";
+import { Plus, Target } from "lucide-react";
 
-import { BountyHuntCard } from "./bounty-hunt-card";
+import { EmptyState } from "@/components/app/operate-primitives";
+import { Button } from "@/components/ui/button";
+import { BountyHuntCard, type BountyHunt } from "./bounty-hunt-card";
 
 type BountyHuntListParams = {
-  bountyHuntsPromise: Promise<
-    {
-      id: string;
-      title: string;
-      totalBounty: number;
-      radius: number;
-      centerLatitude: number;
-      centerLongitude: number;
-      startDate: Date;
-      endDate: Date;
-    }[]
-  >;
+  bountyHuntsPromise: Promise<BountyHunt[]>;
 };
 
 export function BountyHuntList({ bountyHuntsPromise }: BountyHuntListParams) {
@@ -24,9 +17,19 @@ export function BountyHuntList({ bountyHuntsPromise }: BountyHuntListParams) {
 
   if (bountyHunts.length === 0) {
     return (
-      <p className="text-center text-muted-foreground">
-        No bounty hunt contests found.
-      </p>
+      <EmptyState
+        icon={<Target />}
+        title="No Local Bounties Found"
+        description="There are no Local Bounties to show right now. Create a Local Bounty to fund Pi rewards for Trees planted and verified in your area."
+        action={
+          <Button asChild className="min-h-11">
+            <Link href="/app/local-bounty/create">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Create Local Bounty
+            </Link>
+          </Button>
+        }
+      />
     );
   }
 

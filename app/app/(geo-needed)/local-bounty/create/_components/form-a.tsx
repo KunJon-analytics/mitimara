@@ -1,10 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { useEffect } from "react";
-import { toast } from "sonner";
+import { MapPin } from "lucide-react";
 
+import { MapWithRadius } from "@/components/map/map-with-radius";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -18,27 +19,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { formASchema } from "@/lib/validations/local-bounty/create";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
-import { CardFooter } from "@/components/ui/card";
 import useBountyForm from "./bounty-form-context";
-import { MapWithRadius } from "@/components/map/map-with-radius";
 
 export function FormA() {
-  const { formState, setFormState, setFormStep } = useBountyForm();
+  const { formState, setFormState, setFormStep, hasLocation } = useBountyForm();
   const { accessToken, centerLatitude, centerLongitude, radius } = formState;
 
-  useEffect(() => {
-    const toastId = toast.warning("Location Set & Points Deduction Notice", {
-      description:
-        "Once the location is set, it can't be changed. You'll be deducted 5 MitiMara points, claimable (3x) only after bounty deposit.",
-      duration: 9000,
-    });
-
-    return () => {
-      toast.dismiss(toastId);
-    };
-  }, []);
-
-  // 1. Define your form.
   const form = useForm<z.infer<typeof formASchema>>({
     resolver: zodFormResolver(formASchema),
     defaultValues: {
@@ -49,12 +35,19 @@ export function FormA() {
     },
   });
 
-  const userFound = centerLatitude !== 0 && centerLongitude !== 0;
+  useEffect(() => {
+    if (accessToken) {
+      form.setValue("accessToken", accessToken);
+    }
+  }, [accessToken, form]);
 
-  // 2. Define a submit handler.
+  useEffect(() => {
+    if (!hasLocation) return;
+    form.setValue("centerLatitude", centerLatitude);
+    form.setValue("centerLongitude", centerLongitude);
+  }, [hasLocation, centerLatitude, centerLongitude, form]);
+
   function onSubmit(values: z.infer<typeof formASchema>) {
-    // Do something with the form values.
-    // Validated form values.
     setFormState((prevState) => {
       return { ...prevState, ...values };
     });
@@ -63,13 +56,41 @@ export function FormA() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        {userFound && (
-          <MapWithRadius
-            center={{ lat: centerLatitude, lng: centerLongitude }}
-            radius={radius}
-          />
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {hasLocation ? (
+          <div className="space-y-3">
+            <div className="flex items-start gap-2.5 rounded-sm border border-border bg-muted/40 p-3 text-sm">
+              <MapPin
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-1">
+                <p className="font-medium leading-snug text-foreground">
+                  Local Bounty Center
+                </p>
+                <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                  {centerLatitude.toFixed(6)}, {centerLongitude.toFixed(6)}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Your current GPS location is the center of this Local Bounty.
+                  It cannot be changed after creation.
+                </p>
+              </div>
+            </div>
+            <MapWithRadius
+              center={{ lat: centerLatitude, lng: centerLongitude }}
+              radius={radius}
+            />
+          </div>
+        ) : (
+          <div
+            role="status"
+            className="rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground"
+          >
+            Waiting for your GPS location to set the Local Bounty center.
+          </div>
         )}
+
         <FormField
           control={form.control}
           name="radius"
@@ -79,10 +100,12 @@ export function FormA() {
               <FormControl>
                 <Input
                   type="number"
+                  min={0.1}
+                  step="0.1"
                   {...field}
                   onChange={(e) => {
                     const parsedValue = Number.parseFloat(e.target.value);
-                    const value = isNaN(parsedValue) ? 0 : parsedValue;
+                    const value = Number.isNaN(parsedValue) ? 0 : parsedValue;
 
                     field.onChange(value);
                     setFormState((prevForm) => ({
@@ -90,21 +113,26 @@ export function FormA() {
                       radius: value,
                     }));
                   }}
-                  step="0.1"
                 />
               </FormControl>
               <FormDescription>
-                Tree planting distance from bounty location center allowed
+                Trees planted within this distance of the Local Bounty center
+                count toward this Local Bounty.
               </FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <CardFooter className="flex justify-between">
-          <Button type="submit" className="w-full" disabled={!userFound}>
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="submit"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={!hasLocation}
+          >
             Next
           </Button>
-        </CardFooter>
+        </div>
       </form>
     </Form>
   );

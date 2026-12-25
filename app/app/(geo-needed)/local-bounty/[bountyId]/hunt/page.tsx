@@ -1,5 +1,8 @@
+import { format } from "date-fns";
+import { Target } from "lucide-react";
 import { notFound } from "next/navigation";
 
+import { PageHeader } from "@/components/app/operate-primitives";
 import { getActiveContest } from "@/lib/queries";
 import PlantTreeForm from "../../../plant-tree/_components/plant-tree-form";
 import PlantTreeInfo from "../../../plant-tree/_components/plant-tree-info";
@@ -7,6 +10,12 @@ import TreeLocationContainer from "../../../plant-tree/_components/tree-location
 import GeneralInfoModal from "../_components/general-info-modal";
 
 type PlantBountyTreeProps = { params: Promise<{ bountyId: string }> };
+
+function formatDate(value: Date | string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return format(date, "MMM d, yyyy");
+}
 
 export default async function PlantBountyTree({
   params,
@@ -19,20 +28,52 @@ export default async function PlantBountyTree({
   }
 
   return (
-    <div className="flex flex-col items-center space-y-4 p-4 -mt-2 mb-16">
-      <div className="flex justify-between items-center">
-        <p className="font-bold">Plant Tree</p>
-        <PlantTreeInfo />
-        <GeneralInfoModal className="ml-2" localHunt={activeBounty} />
+    <div className="space-y-6">
+      <PageHeader
+        title="Plant in Local Bounty"
+        backHref={`/app/local-bounty/${activeBounty.id}`}
+        backLabel={activeBounty.title}
+        description="Confirm your GPS location inside this Local Bounty radius, then plant a Tree and add Tree Evidence."
+        actions={
+          <>
+            <PlantTreeInfo />
+            <GeneralInfoModal localHunt={activeBounty} />
+          </>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-sm border border-border bg-card px-3 py-2.5 text-sm text-card-foreground">
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <Target className="h-4 w-4 text-primary" aria-hidden="true" />
+          Local Bounty
+        </span>
+        <span className="min-w-0 truncate font-semibold">
+          {activeBounty.title}
+        </span>
+        <span className="text-muted-foreground">
+          Pool{" "}
+          <strong className="font-semibold tabular-nums text-foreground">
+            π {activeBounty.totalBounty}
+          </strong>
+        </span>
+        <span className="text-muted-foreground">
+          Radius{" "}
+          <strong className="font-semibold tabular-nums text-foreground">
+            {activeBounty.radius} km
+          </strong>
+        </span>
+        <span className="text-muted-foreground">
+          Ends{" "}
+          <strong className="font-semibold tabular-nums text-foreground">
+            {formatDate(activeBounty.endDate)}
+          </strong>
+        </span>
       </div>
 
-      <TreeLocationContainer localBounty={activeBounty} />
-      <div className="text-center">
-        <p className="mt-4">
-          Is this the exact location where you planted the tree?
-        </p>
+      <div className="space-y-4">
+        <TreeLocationContainer localBounty={activeBounty} />
+        <PlantTreeForm localhunt={activeBounty} />
       </div>
-      <PlantTreeForm localhunt={activeBounty} />
     </div>
   );
 }

@@ -1,57 +1,71 @@
 import * as React from "react";
 import { Check } from "lucide-react";
 
+import { formSteps, formTabs, FormStep } from "@/lib/validations/local-bounty/create";
 import { cn } from "@/lib/utils";
-import { formSteps, FormStep } from "@/lib/validations/local-bounty/create";
 
 export interface StepperProps extends React.HTMLAttributes<HTMLDivElement> {
   currentStep: FormStep;
 }
 
 export const Stepper = ({ currentStep, className, ...props }: StepperProps) => {
-  const currentStepIndex = formSteps.findIndex((i) => i === currentStep);
+  const currentStepIndex = formSteps.findIndex((step) => step === currentStep);
+
   return (
-    <div className={cn("flex items-center", className)} {...props}>
-      {formSteps.map((step, index) => (
-        <React.Fragment key={step}>
-          <div className="flex flex-col items-center">
-            <div
-              className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-full border-2",
-                index < currentStepIndex
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : index === currentStepIndex
-                  ? "border-primary text-primary"
-                  : "border-muted-foreground text-muted-foreground"
-              )}
+    <div className={cn("w-full", className)} {...props}>
+      <ol
+        aria-label="Create Local Bounty steps"
+        className="grid grid-cols-3 gap-2 sm:gap-3"
+      >
+        {formSteps.map((step, index) => {
+          const isComplete = index < currentStepIndex;
+          const isCurrent = index === currentStepIndex;
+
+          return (
+            <li
+              key={step}
+              aria-current={isCurrent ? "step" : undefined}
+              className="min-w-0 space-y-1.5"
             >
-              {index < currentStepIndex ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <span>{index + 1}</span>
-              )}
-            </div>
-            <span
-              className={cn(
-                "mt-2 text-sm capitalize",
-                index <= currentStepIndex
-                  ? "text-foreground"
-                  : "text-muted-foreground"
-              )}
-            >
-              {step}
-            </span>
-          </div>
-          {index < formSteps.length - 1 && (
-            <div
-              className={cn(
-                "h-[2px] flex-1",
-                index < currentStepIndex ? "bg-primary" : "bg-muted-foreground"
-              )}
-            />
-          )}
-        </React.Fragment>
-      ))}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "block h-1.5 w-full rounded-sm",
+                  isComplete || isCurrent ? "bg-primary" : "bg-muted",
+                )}
+              />
+              <span className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border font-display text-xs font-bold tabular-nums",
+                    isComplete
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : isCurrent
+                        ? "border-primary bg-background text-primary"
+                        : "border-border bg-muted text-muted-foreground",
+                  )}
+                >
+                  {isComplete ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    "truncate font-display text-xs font-bold uppercase tracking-[0.06em] sm:text-sm",
+                    isCurrent || isComplete
+                      ? "text-foreground"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {formTabs[step].title}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 };
