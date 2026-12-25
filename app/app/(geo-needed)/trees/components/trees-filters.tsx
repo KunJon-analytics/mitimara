@@ -281,7 +281,7 @@ export function TreesFilters({ treeCount }: TreesFiltersProps) {
               )}
               Filters
               {activeFiltersCount > 0 ? (
-                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-primary px-1 font-mono text-[11px] font-bold tabular-nums text-primary-foreground">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-primary px-1 font-mono text-xs font-bold tabular-nums text-primary-foreground">
                   {activeFiltersCount}
                 </span>
               ) : null}

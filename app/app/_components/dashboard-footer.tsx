@@ -52,7 +52,7 @@ const DashboardFooter = () => {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--depot-yellow)]",
+                "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--depot-yellow)]",
                 active
                   ? "text-[var(--depot-yellow)]"
                   : "text-[var(--depot-on-green-muted)] hover:text-[var(--depot-on-green)]",
