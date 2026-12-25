@@ -1,7 +1,13 @@
 import Link from "next/link";
-import { TreesIcon as Tree, CheckCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, TreePine } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 type RewardItemProps = {
   id: string;
@@ -17,30 +23,45 @@ export function RewardItem({
   treesVerified,
 }: RewardItemProps) {
   return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-lg">{bountyTitle}</CardTitle>
+    <Card className="flex h-full flex-col">
+      <CardHeader className="space-y-1.5">
+        <CardTitle className="line-clamp-2 font-display text-lg font-bold uppercase leading-tight tracking-[-0.01em]">
+          {bountyTitle}
+        </CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="flex justify-between items-center">
-          <div className="flex items-center space-x-2">
-            <Tree className="h-4 w-4 text-green-600" />
-            <span className="text-sm">{treesPlanted} trees</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <span className="text-sm font-medium">
-              {treesVerified} verifications
-            </span>
-            <CheckCircle className="h-4 w-4 text-blue-500" />
-          </div>
-        </div>
+      <CardContent className="flex-1 space-y-2 text-sm">
+        <p className="flex items-center gap-2">
+          <TreePine
+            className="h-4 w-4 shrink-0 text-success"
+            aria-hidden="true"
+          />
+          <span className="tabular-nums">
+            {treesPlanted}{" "}
+            {treesPlanted === 1 ? "Tree planted" : "Trees planted"}
+          </span>
+        </p>
+        <p className="flex items-center gap-2">
+          <CheckCircle2
+            className="h-4 w-4 shrink-0 text-info"
+            aria-hidden="true"
+          />
+          <span className="tabular-nums">
+            {treesVerified}{" "}
+            {treesVerified === 1
+              ? "Tree Verification submitted"
+              : "Tree Verifications submitted"}
+          </span>
+        </p>
+      </CardContent>
+      <CardFooter className="mt-auto border-t border-border pt-4">
         <Link
           href={`/app/rewards/bounty-contest/${id}`}
-          className="mt-2 text-sm text-blue-500 hover:underline block"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-          View Details
+          View Claim Details
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
-      </CardContent>
+      </CardFooter>
     </Card>
   );
 }

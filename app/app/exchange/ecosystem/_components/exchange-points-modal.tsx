@@ -33,15 +33,16 @@ export function ExchangePointsModal({ disabled }: { disabled: boolean }) {
         const response = await exchangePoints(accessToken);
 
         if (response.success) {
-          toast.success("You will receive your Pi rewards in 24-48 hours.");
+          setOpen(false);
+          toast.success(
+            "Points Exchange submitted. Pi will arrive in your wallet within 24–48 hours.",
+          );
           router.push(`/app/exchange/ecosystem/${response.exchangeId}`);
         } else {
           toast.error(response.error);
         }
-      } catch (error) {
-        // Handle error (e.g., show error message)
-        toast.error("Network Error");
-        console.error("Failed to delete product image:", error);
+      } catch {
+        toast.error("Unable to start Points Exchange. Please try again.");
       }
     });
   }
@@ -57,33 +58,56 @@ export function ExchangePointsModal({ disabled }: { disabled: boolean }) {
   return (
     <Credenza open={open} onOpenChange={setOpen}>
       <CredenzaTrigger asChild>
-        <Button disabled={disabled} onClick={handleOpen} className="w-full">
+        <Button
+          disabled={disabled}
+          onClick={handleOpen}
+          className="min-h-11 w-full"
+        >
           Exchange Points
         </Button>
       </CredenzaTrigger>
-      <CredenzaContent className="p-4">
+      <CredenzaContent className="p-4 sm:p-6">
         <CredenzaHeader>
           <CredenzaTitle>Confirm Points Exchange</CredenzaTitle>
           <CredenzaDescription>
-            Are you sure you want to exchange your Mitimara points for Pi
-            tokens?
+            Convert your eligible Ecosystem Points into an outbound Pi Payment
+            from the rewards Revenue Pot.
           </CredenzaDescription>
         </CredenzaHeader>
-        <div className="flex items-center space-x-2 text-yellow-600">
-          <AlertTriangle className="h-5 w-5" />
-          <p className="text-sm">
-            Warning: All available points will be forfeited if foul play is
-            detected in your planting or verification activities since your last
-            claim or account creation.
+        <div className="flex items-start gap-2.5 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm text-foreground">
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            aria-hidden="true"
+          />
+          <p className="leading-relaxed">
+            Warning: All available Ecosystem Points may be forfeited if foul
+            play is detected in your planting or verification activity since
+            your last Points Exchange.
           </p>
         </div>
-        <CredenzaFooter>
-          <Button onClick={onClick} disabled={isPending}>
-            {isPending ? <LoadingAnimation /> : "Confirm Exchange"}
+        <CredenzaFooter className="gap-2">
+          <Button
+            onClick={onClick}
+            disabled={isPending}
+            className="min-h-11"
+          >
+            {isPending ? (
+              <>
+                <LoadingAnimation />
+                <span>Submitting exchange...</span>
+              </>
+            ) : (
+              "Confirm Exchange"
+            )}
           </Button>
 
           <CredenzaClose asChild>
-            <Button variant={"secondary"} type="button">
+            <Button
+              variant="secondary"
+              type="button"
+              className="min-h-11"
+              disabled={isPending}
+            >
               Cancel
             </Button>
           </CredenzaClose>

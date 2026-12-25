@@ -1,26 +1,53 @@
 import {
-  Leaf,
-  Droplets,
-  Sun,
-  EarthIcon as Soil,
-  Ruler,
-  MapPin,
   Calendar,
+  Droplets,
+  EarthIcon as Soil,
+  Leaf,
+  MapPin,
+  Ruler,
+  Sun,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getCompletedTreeRecommendation } from "@/lib/queries";
+import {
+  PageHeader,
+  StatusBadge,
+} from "@/components/app/operate-primitives";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { getCompletedTreeRecommendation } from "@/lib/queries";
 import { LocalNursery } from "@/types/pi";
+
+function DetailRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Calendar;
+  label: string;
+  value: string | null;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <Icon
+        className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <div className="min-w-0 space-y-0.5">
+        <dt className="text-sm font-semibold text-foreground">{label}</dt>
+        <dd className="text-sm leading-relaxed text-muted-foreground">
+          {value || "Not specified"}
+        </dd>
+      </div>
+    </div>
+  );
+}
 
 export default async function RecommendedTreePage({
   params,
@@ -34,191 +61,231 @@ export default async function RecommendedTreePage({
     notFound();
   }
 
-  return (
-    <div className="container mx-auto p-4 space-y-6 mb-16">
-      <h1 className="text-2xl font-bold">Recommended Tree</h1>
+  const nurseries = Array.isArray(tree.localNurseries)
+    ? (tree.localNurseries as LocalNursery[])
+    : [];
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-1">
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={tree.commonName ?? "Tree Recommendation"}
+        description={tree.scientificName ?? undefined}
+        backHref="/app/my-recommendations"
+        backLabel="Tree Recommendations"
+        actions={
+          <Button asChild className="min-h-11">
+            <Link href="/app/plant-tree">Plant This Tree</Link>
+          </Button>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-1">
           {tree.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={tree.imageUrl || "/assets/tree-placeholder.png"}
+              src={tree.imageUrl}
               alt={tree.commonName || "Your Recommended Tree"}
-              className="w-full h-auto rounded-lg object-cover aspect-square"
+              className="aspect-square w-full rounded-sm border border-border bg-muted object-cover"
             />
           ) : (
-            <div className="w-full aspect-square bg-muted rounded-lg flex items-center justify-center">
-              <Leaf className="h-24 w-24 text-muted-foreground" />
+            <div
+              className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-sm border border-border bg-muted text-muted-foreground"
+              role="img"
+              aria-label="No reference image available"
+            >
+              <Leaf className="h-16 w-16" aria-hidden="true" />
+              <span className="text-xs font-medium uppercase tracking-[0.06em]">
+                No reference image
+              </span>
             </div>
           )}
 
-          <div className="mt-4 space-y-2">
-            <Badge variant="outline" className="w-full justify-center py-1.5">
-              {tree.nativeToRegion
-                ? "Native to Your Region"
-                : "Adapted to Your Region"}
-            </Badge>
-
-            <Button asChild className="w-full">
-              <Link href="/app/plant-tree">Plant This Tree</Link>
-            </Button>
-          </div>
+          <StatusBadge
+            tone={tree.nativeToRegion ? "success" : "info"}
+            className="w-full justify-center py-2"
+          >
+            {tree.nativeToRegion
+              ? "Native to Your Region"
+              : "Adapted to Your Region"}
+          </StatusBadge>
         </div>
 
-        <div className="md:col-span-2 space-y-6">
+        <div className="space-y-4 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>{tree.commonName}</CardTitle>
-              <CardDescription>{tree.scientificName}</CardDescription>
+              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                Overview
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <p>{tree.description}</p>
-
-              <div className="mt-4">
-                <h3 className="font-medium mb-2">
-                  Why This Tree Is Perfect For You
-                </h3>
-                <p className="text-muted-foreground">
-                  {tree.recommendationReason}
-                </p>
-              </div>
+              <p className="text-sm leading-relaxed text-foreground">
+                {tree.description || "No overview was provided."}
+              </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Planting Guide</CardTitle>
+              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                Why This Tree Fits Your Location
+              </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-start gap-3">
-                <Calendar className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="font-medium">Best Planting Season</p>
-                  <p className="text-muted-foreground">{tree.plantingSeason}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Ruler className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="font-medium">Planting Depth & Spacing</p>
-                  <p className="text-muted-foreground">
-                    Plant {tree.plantingDepth} deep with {tree.spacing} spacing
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Droplets className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="font-medium">Watering Needs</p>
-                  <p className="text-muted-foreground">{tree.wateringNeeds}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Sun className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="font-medium">Sunlight Requirements</p>
-                  <p className="text-muted-foreground">{tree.sunlightNeeds}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Soil className="h-5 w-5 text-muted-foreground mt-0.5" />
-                <div>
-                  <p className="font-medium">Soil Requirements</p>
-                  <p className="text-muted-foreground">
-                    {tree.soilRequirements}
-                  </p>
-                </div>
-              </div>
+            <CardContent>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {tree.recommendationReason ||
+                  "No location rationale was provided."}
+              </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Growth & Benefits</CardTitle>
+              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                Planting Guide
+              </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <p className="font-medium">Growth Rate</p>
-                  <p className="text-muted-foreground">{tree.growthRate}</p>
-                </div>
-
-                <div>
-                  <p className="font-medium">Mature Size</p>
-                  <p className="text-muted-foreground">
-                    {tree.matureHeight} tall, {tree.matureWidth} wide
-                  </p>
-                </div>
-
-                <div>
-                  <p className="font-medium">Carbon Sequestration</p>
-                  <p className="text-muted-foreground">
-                    {tree.carbonSequestration}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="font-medium">Wildlife Value</p>
-                  <p className="text-muted-foreground">{tree.wildlifeValue}</p>
-                </div>
-              </div>
-
-              {tree.indigenousUses && (
-                <div className="mt-2">
-                  <p className="font-medium">Indigenous Uses</p>
-                  <p className="text-muted-foreground">{tree.indigenousUses}</p>
-                </div>
-              )}
-
-              {tree.otherBenefits && (
-                <div className="mt-2">
-                  <p className="font-medium">Additional Benefits</p>
-                  <p className="text-muted-foreground">{tree.otherBenefits}</p>
-                </div>
-              )}
+            <CardContent>
+              <dl className="space-y-4">
+                <DetailRow
+                  icon={Calendar}
+                  label="Best Planting Season"
+                  value={tree.plantingSeason}
+                />
+                <DetailRow
+                  icon={Ruler}
+                  label="Planting Depth & Spacing"
+                  value={
+                    tree.plantingDepth || tree.spacing
+                      ? `Plant ${tree.plantingDepth || "at the recommended depth"} deep with ${tree.spacing || "the recommended spacing"} spacing`
+                      : null
+                  }
+                />
+                <DetailRow
+                  icon={Droplets}
+                  label="Watering Needs"
+                  value={tree.wateringNeeds}
+                />
+                <DetailRow
+                  icon={Sun}
+                  label="Sunlight Requirements"
+                  value={tree.sunlightNeeds}
+                />
+                <DetailRow
+                  icon={Soil}
+                  label="Soil Requirements"
+                  value={tree.soilRequirements}
+                />
+              </dl>
             </CardContent>
           </Card>
 
-          {Array.isArray(tree.localNurseries) &&
-          tree.localNurseries.length > 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Where to Find This Tree</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {(tree.localNurseries as LocalNursery[]).map(
-                    (nursery, index) => (
-                      <div key={index} className="flex items-start gap-3">
-                        <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
-                        <div>
-                          <p className="font-medium">{nursery.name}</p>
-                          <p className="text-muted-foreground">
-                            {nursery.address} ({nursery.distance})
-                          </p>
-                        </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                Growth &amp; Benefits
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-0.5">
+                  <dt className="text-sm font-semibold text-foreground">
+                    Growth Rate
+                  </dt>
+                  <dd className="text-sm text-muted-foreground">
+                    {tree.growthRate || "Not specified"}
+                  </dd>
+                </div>
+                <div className="space-y-0.5">
+                  <dt className="text-sm font-semibold text-foreground">
+                    Mature Size
+                  </dt>
+                  <dd className="text-sm text-muted-foreground">
+                    {tree.matureHeight || tree.matureWidth
+                      ? `${tree.matureHeight || "Not specified"} tall, ${tree.matureWidth || "not specified"} wide`
+                      : "Not specified"}
+                  </dd>
+                </div>
+                <div className="space-y-0.5">
+                  <dt className="text-sm font-semibold text-foreground">
+                    Carbon Sequestration
+                  </dt>
+                  <dd className="text-sm text-muted-foreground">
+                    {tree.carbonSequestration || "Not specified"}
+                  </dd>
+                </div>
+                <div className="space-y-0.5">
+                  <dt className="text-sm font-semibold text-foreground">
+                    Wildlife Value
+                  </dt>
+                  <dd className="text-sm text-muted-foreground">
+                    {tree.wildlifeValue || "Not specified"}
+                  </dd>
+                </div>
+              </dl>
+
+              {tree.indigenousUses ? (
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Indigenous Uses
+                  </h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {tree.indigenousUses}
+                  </p>
+                </div>
+              ) : null}
+
+              {tree.otherBenefits ? (
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Additional Benefits
+                  </h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {tree.otherBenefits}
+                  </p>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                Local Nurseries
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {nurseries.length > 0 ? (
+                <ul className="space-y-3">
+                  {nurseries.map((nursery, index) => (
+                    <li
+                      key={`${nursery.name}-${index}`}
+                      className="flex items-start gap-3"
+                    >
+                      <MapPin
+                        className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-semibold text-foreground">
+                          {nursery.name}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {nursery.address}
+                          {nursery.distance ? ` (${nursery.distance})` : ""}
+                        </p>
                       </div>
-                    )
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No local nurseries were listed for this Tree Recommendation.
+                </p>
+              )}
+            </CardContent>
+          </Card>
         </div>
-      </div>
-
-      <div className="flex justify-between items-center pt-4">
-        <Button variant="outline" asChild>
-          <Link href="/app/my-recommendations">Back to Recommendations</Link>
-        </Button>
-
-        <Button asChild>
-          <Link href="/app/plant-tree?recommended=true">Plant This Tree</Link>
-        </Button>
       </div>
     </div>
   );

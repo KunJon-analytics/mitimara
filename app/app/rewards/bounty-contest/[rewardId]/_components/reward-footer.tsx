@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertCircle, CheckCircle } from "lucide-react";
 import axios from "axios";
 import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
 
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
@@ -11,21 +12,26 @@ import { CardFooter } from "@/components/ui/card";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 
 type RewardFooterProps = {
-  huntEnded: boolean;
+  bountyEnded: boolean;
   rewardClaimed: boolean;
   userId: string;
   rewardId: string;
 };
 
 const RewardFooter = ({
-  huntEnded,
+  bountyEnded,
   rewardClaimed,
   userId,
   rewardId,
 }: RewardFooterProps) => {
   const [isPending, startTransition] = useTransition();
-  const { session, accessToken } = useCurrentSession();
-  const isOwner = session.id === userId;
+  const {
+    session,
+    accessToken,
+    isPending: isSessionPending,
+  } = useCurrentSession();
+  const router = useRouter();
+  const isOwner = session.isLoggedIn && session.id === userId;
 
   const onClick = () => {
     startTransition(async () => {
@@ -41,37 +47,61 @@ const RewardFooter = ({
 
         if (response.data.success) {
           toast.success(
-            "Pi rewards will arrive in your wallet soon (check wallet in 2 minutes)"
+            "Bounty Claim submitted. Pi will arrive in your wallet soon (check your wallet in 2 minutes)."
           );
-          // revalidate queries
-          // Handle successful creation (e.g., show success message, redirect)
+          router.refresh();
         } else {
-          toast.error(response.data.error);
+          toast.error(response.data.error || "Unable to claim this reward.");
         }
-      } catch (error) {
-        // Handle error (e.g., show error message)
-        toast.error("Network Error");
-        console.error("Failed to create bounty:", error);
+      } catch {
+        toast.error("Unable to claim this reward. Please try again.");
       }
     });
   };
 
   return (
-    <CardFooter>
-      {isOwner && huntEnded && !rewardClaimed ? (
-        <Button className="w-full" disabled={isPending} onClick={onClick}>
-          Claim Reward {isPending && <LoadingAnimation />}
-        </Button>
+    <CardFooter className="border-t border-border pt-4">
+      {isSessionPending ? (
+        <div
+          role="status"
+          aria-label="Checking Bounty Claim status"
+          className="flex w-full items-center justify-center gap-2 text-sm text-muted-foreground"
+        >
+          <LoadingAnimation />
+          <span>Checking claim eligibility...</span>
+        </div>
       ) : rewardClaimed ? (
-        <div className="w-full text-center text-green-600 flex items-center justify-center">
-          <CheckCircle className="mr-2 h-5 w-5" />
+        <div className="flex w-full items-center justify-center gap-2 text-sm font-medium text-success">
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           Reward Claimed
         </div>
-      ) : (
-        <div className="w-full text-center text-muted-foreground flex items-center justify-center">
-          <AlertCircle className="mr-2 h-5 w-5" />
-          {huntEnded ? "Reward not claimable" : "Hunt still in progress"}
+      ) : !bountyEnded ? (
+        <div className="flex w-full items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Clock className="h-4 w-4" aria-hidden="true" />
+          Available after this Local Bounty ends
         </div>
+      ) : !isOwner ? (
+        <div className="flex w-full items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {session.isLoggedIn
+            ? "Only the participating User can claim this Bounty Claim."
+            : "Sign in as the participating User to claim this Bounty Claim."}
+        </div>
+      ) : (
+        <Button
+          className="min-h-11 w-full"
+          disabled={isPending}
+          onClick={onClick}
+        >
+          {isPending ? (
+            <>
+              <LoadingAnimation />
+              <span>Claiming reward...</span>
+            </>
+          ) : (
+            "Claim Reward"
+          )}
+        </Button>
       )}
     </CardFooter>
   );

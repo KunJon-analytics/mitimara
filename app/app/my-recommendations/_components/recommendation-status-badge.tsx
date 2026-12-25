@@ -1,35 +1,30 @@
-import { AlertCircle, Clock, Leaf } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import * as $Enums from "@/generated/prisma/enums";
+import { StatusBadge } from "@/components/app/operate-primitives";
+import { getRecommendationStatusMeta } from "@/lib/app/status-mappers";
+import type * as $Enums from "@/generated/prisma/enums";
 
 function RecommendationStatusBadge({
   status,
 }: {
   status: $Enums.TreeRecommendationStatus;
 }) {
-  switch (status) {
-    case "PENDING":
-      return (
-        <Badge variant="secondary" className="flex items-center">
-          <Clock className="mr-1 h-3 w-3" /> Processing
-        </Badge>
-      );
-    case "COMPLETED":
-      return (
-        <Badge variant="success" className="flex items-center">
-          <Leaf className="mr-1 h-3 w-3" /> Ready
-        </Badge>
-      );
-    case "FAILED":
-      return (
-        <Badge variant="destructive" className="flex items-center">
-          <AlertCircle className="mr-1 h-3 w-3" /> Failed
-        </Badge>
-      );
-    default:
-      return <Badge>{status}</Badge>;
-  }
+  const meta = getRecommendationStatusMeta(status);
+
+  const icon =
+    status === "PENDING" ? (
+      <Clock aria-hidden="true" />
+    ) : status === "COMPLETED" ? (
+      <CheckCircle2 aria-hidden="true" />
+    ) : (
+      <AlertCircle aria-hidden="true" />
+    );
+
+  return (
+    <StatusBadge tone={meta.tone} icon={icon}>
+      {meta.label}
+    </StatusBadge>
+  );
 }
 
 export default RecommendationStatusBadge;

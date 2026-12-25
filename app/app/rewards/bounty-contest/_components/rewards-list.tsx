@@ -1,31 +1,65 @@
 "use client";
 
+import Link from "next/link";
+import { Coins } from "lucide-react";
+
+import {
+  AuthGateCard,
+  EmptyState,
+  ErrorStateCard,
+} from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
+import { Button } from "@/components/ui/button";
 import useProfile from "@/hooks/queries/use-profile";
 import { RewardItem } from "./reward-item";
 import { RewardsListSkeleton } from "./reward-list-skeleton";
 
 export function RewardsList() {
   const { session, isPending } = useCurrentSession();
-  const { data, isLoading } = useProfile();
+  const { data, isLoading, error, refetch } = useProfile();
+
+  if (isPending) {
+    return <RewardsListSkeleton />;
+  }
 
   if (!session.isLoggedIn) {
     return (
-      <p className="text-center text-muted-foreground">
-        Please log in to see your unclaimed rewards.
-      </p>
+      <AuthGateCard
+        title="Sign in to view Bounty Claims"
+        description="Sign in with Pi Browser to see and claim rewards from Local Bounties you participated in."
+        redirect="/app/rewards/bounty-contest"
+      />
     );
   }
 
-  if (isLoading || isPending) {
+  if (isLoading) {
     return <RewardsListSkeleton />;
+  }
+
+  if (error) {
+    return (
+      <ErrorStateCard
+        title="Unable to load your Bounty Claims"
+        description="We could not load your unclaimed rewards. Check your connection and try again."
+        onRetry={() => {
+          void refetch();
+        }}
+      />
+    );
   }
 
   if (!data || data.bountyRewards.length === 0) {
     return (
-      <p className="text-center text-muted-foreground">
-        No unclaimed rewards found.
-      </p>
+      <EmptyState
+        icon={<Coins />}
+        title="No Bounty Claims Yet"
+        description="Bounty Claims appear here after a Local Bounty you participated in ends. Plant or verify Trees inside a live Local Bounty to earn a share of its Pi pool."
+        action={
+          <Button asChild className="min-h-11">
+            <Link href="/app/local-bounty">Browse Local Bounties</Link>
+          </Button>
+        }
+      />
     );
   }
 

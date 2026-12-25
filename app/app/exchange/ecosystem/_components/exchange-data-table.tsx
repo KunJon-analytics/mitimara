@@ -6,8 +6,9 @@ import {
   flexRender,
   useTable,
 } from "@tanstack/react-table";
-import { ChevronDown } from "lucide-react";
+import { ArrowLeftRight, ChevronDown } from "lucide-react";
 
+import { EmptyState } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +29,12 @@ import { exchangeTableFeatures } from "./exchange-table-features";
 
 type Props = { data: ExchangeData[] };
 
+const COLUMN_LABELS: Record<string, string> = {
+  updatedAt: "Updated",
+  amount: "Amount (π)",
+  status: "Status",
+};
+
 export function ExchangeDataTable({ data }: Props) {
   const [columnVisibility, setColumnVisibility] =
     React.useState<ColumnVisibilityState>({});
@@ -42,13 +49,31 @@ export function ExchangeDataTable({ data }: Props) {
     },
   });
 
+  if (data.length === 0) {
+    return (
+      <EmptyState
+        icon={<ArrowLeftRight />}
+        title="No Points Exchange History"
+        description="Completed and pending Points Exchanges will appear here once you convert eligible Ecosystem Points."
+      />
+    );
+  }
+
+  const pageIndex = table.state.pagination.pageIndex;
+  const pageCount = Math.max(1, table.getPageCount());
+
   return (
     <div className="w-full">
-      <div className="flex items-center gap-2 py-4">
+      <div className="flex items-center justify-end gap-2 pb-4">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="ml-auto">
-              Columns <ChevronDown />
+            <Button
+              variant="outline"
+              className="min-h-10"
+              aria-label="Toggle Points Exchange columns"
+            >
+              Columns
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -59,20 +84,19 @@ export function ExchangeDataTable({ data }: Props) {
                 return (
                   <DropdownMenuCheckboxItem
                     key={column.id}
-                    className="capitalize"
                     checked={column.getIsVisible()}
                     onCheckedChange={(value) =>
                       column.toggleVisibility(!!value)
                     }
                   >
-                    {column.id}
+                    {COLUMN_LABELS[column.id] ?? column.id}
                   </DropdownMenuCheckboxItem>
                 );
               })}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="rounded-md border">
+      <div className="overflow-x-auto rounded-sm border border-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -84,7 +108,7 @@ export function ExchangeDataTable({ data }: Props) {
                         ? null
                         : flexRender(
                             header.column.columnDef.header,
-                            header.getContext()
+                            header.getContext(),
                           )}
                     </TableHead>
                   );
@@ -93,37 +117,30 @@ export function ExchangeDataTable({ data }: Props) {
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  No results.
-                </TableCell>
+            {table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id}>
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id}>
+                    {flexRender(
+                      cell.column.columnDef.cell,
+                      cell.getContext(),
+                    )}
+                  </TableCell>
+                ))}
               </TableRow>
-            )}
+            ))}
           </TableBody>
         </Table>
       </div>
-      <div className="flex items-center justify-end space-x-2 py-4">
-        <div className="space-x-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+        <p className="text-sm text-muted-foreground tabular-nums">
+          Page {pageIndex + 1} of {pageCount}
+        </p>
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
+            className="min-h-9"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
@@ -132,6 +149,7 @@ export function ExchangeDataTable({ data }: Props) {
           <Button
             variant="outline"
             size="sm"
+            className="min-h-9"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >

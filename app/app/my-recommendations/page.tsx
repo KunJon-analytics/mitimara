@@ -1,12 +1,23 @@
 import { Suspense } from "react";
+import Link from "next/link";
 
+import { PageHeader } from "@/components/app/operate-primitives";
+import { Button } from "@/components/ui/button";
 import RecommendationsList from "./_components/recommendation-list";
 import RecommendationsListSkeleton from "./_components/recommendation-list-skeleton";
 
 export default function MyRecommendationsPage() {
   return (
-    <div className="container mx-auto p-4 max-w-2xl mb-16">
-      <h1 className="text-2xl font-bold mb-6">My Tree Recommendations</h1>
+    <div className="space-y-6">
+      <PageHeader
+        title="Tree Recommendations"
+        description="Location-based species recommendations and planting guides."
+        actions={
+          <Button asChild size="sm">
+            <Link href="/app/plant-tree">Request New</Link>
+          </Button>
+        }
+      />
 
       <Suspense fallback={<RecommendationsListSkeleton />}>
         <RecommendationsList />

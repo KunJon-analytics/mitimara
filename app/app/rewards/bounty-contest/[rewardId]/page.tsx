@@ -1,16 +1,25 @@
 import Link from "next/link";
-import {
-  TreesIcon as Tree,
-  CheckCircle,
-  Calendar,
-  Target,
-  ArrowRight,
-} from "lucide-react";
 import { notFound } from "next/navigation";
-import { isPast } from "date-fns";
+import { format, isPast } from "date-fns";
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Coins,
+  TreePine,
+} from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import {
+  MetricTile,
+  PageHeader,
+  StatusBadge,
+} from "@/components/app/operate-primitives";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { getUserRewards } from "@/lib/local-bounty/utils";
 import { getParticipantRewardDetail } from "@/lib/queries";
 import RewardFooter from "./_components/reward-footer";
@@ -28,7 +37,7 @@ export default async function RewardDetailPage({
     notFound();
   }
 
-  const huntEnded = isPast(reward.localBounty.endDate);
+  const bountyEnded = isPast(reward.localBounty.endDate);
 
   const userRewards = getUserRewards({
     bountyClaimed: reward.localBounty.bountyClaimed,
@@ -40,52 +49,70 @@ export default async function RewardDetailPage({
   });
 
   return (
-    <div className="container mx-auto p-4 space-y-6">
-      <h1 className="text-2xl font-bold">Reward Details</h1>
+    <div className="space-y-6">
+      <PageHeader
+        title={reward.localBounty.title}
+        description="Review your participation and claim your Bounty Claim for this Local Bounty."
+        backHref="/app/rewards/bounty-contest"
+        backLabel="Bounty Claims"
+        actions={
+          <StatusBadge tone={bountyEnded ? "neutral" : "success"}>
+            {bountyEnded ? "Ended" : "Live"}
+          </StatusBadge>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricTile
+          label="Available Pi"
+          value={`π ${userRewards.toFixed(2)}`}
+          sublabel="Your share of the unclaimed Local Bounty pool."
+          icon={<Coins />}
+          accent="warning"
+        />
+        <MetricTile
+          label="Trees Planted"
+          value={reward.treesPlanted}
+          sublabel="Trees you planted inside this Local Bounty."
+          icon={<TreePine />}
+          accent="success"
+        />
+        <MetricTile
+          label="Tree Verifications"
+          value={reward.treesVerified}
+          sublabel="Tree Verifications you submitted inside this Local Bounty."
+          icon={<CheckCircle2 />}
+          accent="info"
+        />
+      </div>
+
       <Card>
-        <CardHeader>
-          <CardTitle className="flex justify-between items-center">
-            <span>{reward.localBounty.title}</span>
-            <Badge variant={huntEnded ? "secondary" : "default"}>
-              {huntEnded ? "Ended" : "Active"}
-            </Badge>
+        <CardHeader className="space-y-1.5">
+          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            Bounty Claim Summary
           </CardTitle>
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+            <Calendar className="h-4 w-4" aria-hidden="true" />
+            {format(new Date(reward.localBounty.startDate), "MMM d, yyyy")} —{" "}
+            {format(new Date(reward.localBounty.endDate), "MMM d, yyyy")}
+          </p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Tree className="h-5 w-5 text-green-600" />
-              <span>{reward.treesPlanted} trees planted</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <CheckCircle className="h-5 w-5 text-blue-500" />
-              <span>{reward.treesVerified} trees verified</span>
-            </div>
-          </div>
-          <div className="flex items-center space-x-2">
-            <Target className="h-5 w-5 text-purple-500" />
-            <span>{userRewards} Pi tokens available</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <Calendar className="h-5 w-5 text-gray-500" />
-            <span>
-              {reward.localBounty.startDate.toLocaleDateString()} -{" "}
-              {reward.localBounty.endDate.toLocaleDateString()}
-            </span>
-          </div>
-          <div className="pt-2">
-            <Link
-              href={`/app/local-bounty/${reward.localBounty.id}`}
-              className="text-blue-500 hover:underline flex items-center"
-            >
-              View Hunt Details
-              <ArrowRight className="ml-1 h-4 w-4" />
-            </Link>
-          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Your Bounty Claim is calculated from your share of verified planting
+            and Tree Verification work inside this Local Bounty.
+          </p>
+          <Link
+            href={`/app/local-bounty/${reward.localBounty.id}`}
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            View Local Bounty
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </CardContent>
         <RewardFooter
           rewardId={rewardId}
-          huntEnded={huntEnded}
+          bountyEnded={bountyEnded}
           rewardClaimed={reward.isClaimed}
           userId={reward.userId}
         />

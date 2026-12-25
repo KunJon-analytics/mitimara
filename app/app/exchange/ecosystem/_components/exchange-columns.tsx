@@ -4,12 +4,9 @@ import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { Eye } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import {
-  getExchangeStatus,
-  getExchangeStatusBadge,
-} from "@/lib/exchanges/utils";
+import { StatusBadge } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
+import { getExchangeStatusMeta } from "@/lib/app/status-mappers";
 import { exchangeTableFeatures } from "./exchange-table-features";
 
 export type ExchangeData = Pick<
@@ -24,11 +21,11 @@ export const columns: ColumnDef<
   {
     accessorKey: "updatedAt",
     enableHiding: false,
-    header: "Date",
+    header: "Updated",
     cell: ({ row }) => {
       const updated = row.original.updatedAt;
       return (
-        <div className="text-center">
+        <div className="text-center text-muted-foreground tabular-nums">
           {formatDistanceToNow(updated, { addSuffix: true })}
         </div>
       );
@@ -39,19 +36,21 @@ export const columns: ColumnDef<
     header: "Amount (π)",
     cell: ({ row }) => {
       const amount = row.original.amount;
-      return <div className="text-center">{amount.toFixed(2)}</div>;
+      return (
+        <div className="text-center font-medium tabular-nums">
+          π {amount.toFixed(2)}
+        </div>
+      );
     },
   },
   {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => {
-      const status = row.original.status;
+      const meta = getExchangeStatusMeta(row.original.status);
       return (
-        <div className="text-center">
-          <Badge variant={getExchangeStatusBadge(status)}>
-            {getExchangeStatus(status)}
-          </Badge>
+        <div className="flex justify-center">
+          <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
         </div>
       );
     },
@@ -63,10 +62,10 @@ export const columns: ColumnDef<
       const item = row.original;
 
       return (
-        <Button variant="ghost" asChild className="h-8 w-8 p-0">
+        <Button variant="ghost" asChild className="h-11 w-11 p-0">
           <Link href={`/app/exchange/ecosystem/${item.id}`}>
-            <span className="sr-only">View Details</span>
-            <Eye />
+            <span className="sr-only">View Points Exchange details</span>
+            <Eye aria-hidden="true" />
           </Link>
         </Button>
       );
