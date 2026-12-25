@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+
+import { PageHeader } from "@/components/app/operate-primitives";
 import {
   RewardUserContent,
   RewardUserSkeleton,
@@ -10,8 +12,13 @@ type RewardUserPageParams = {
 
 export default async function RewardUserPage({ params }: RewardUserPageParams) {
   return (
-    <div className="container mx-auto p-4 space-y-6 mb-16">
-      <h1 className="text-2xl font-bold">User Points Management</h1>
+    <div className="space-y-6">
+      <PageHeader
+        title="User Points Adjustment"
+        description="Adjust a User's Ecosystem Points or Policing Points with an audit reason."
+        backHref="/app"
+        backLabel="Dashboard"
+      />
       <Suspense fallback={<RewardUserSkeleton />}>
         <RewardUserContent params={params} />
       </Suspense>

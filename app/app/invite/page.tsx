@@ -1,12 +1,16 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
+import { CheckCircle2, Link2Off } from "lucide-react";
 
-import { Icons } from "@/components/common/icons";
+import { PageHeader } from "@/components/app/operate-primitives";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { getReferrer } from "@/lib/queries";
 import { LinkCards } from "./_components/link-cards";
 import { searchParamsCache } from "./search-params";
-
-const AlertTriangle = Icons["alert-triangle"];
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -20,32 +24,57 @@ export default async function InvitePage(props: {
 
   if (!referrer) {
     return (
-      <div className="mx-auto flex h-full max-w-xl flex-1 flex-col items-center justify-center gap-4">
-        <h1 className="font-semibold text-2xl">Invitation</h1>
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Something went wrong</AlertTitle>
-          <AlertDescription>
-            You were not invited by an active user.
-          </AlertDescription>
-        </Alert>
-        <Separator className="my-4" />
-        <p className="text-muted-foreground">Quick Links </p>
+      <div className="mx-auto w-full max-w-2xl space-y-6">
+        <PageHeader title="Invitation" />
+        <Card>
+          <CardHeader className="space-y-2">
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground"
+              aria-hidden="true"
+            >
+              <Link2Off className="h-5 w-5" />
+            </div>
+            <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              Invitation Link Unavailable
+            </CardTitle>
+            <CardDescription>
+              This invite link is missing an active referrer. You can still
+              explore MitiMara using the links below.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Sign in with Pi Browser to plant Trees, submit Tree Verifications,
+              and earn Ecosystem Points.
+            </p>
+          </CardContent>
+        </Card>
         <LinkCards />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-xl flex-1 flex-col items-center justify-center gap-4">
-      <h1 className="font-semibold text-2xl">Invitation</h1>
-      <Alert>
-        <Icons.check className="h-4 w-4" />
-        <AlertTitle>Ready to go</AlertTitle>
-        <AlertDescription>{`You were referred by ${referrer.username}`}</AlertDescription>
-      </Alert>
-      <Separator className="my-4" />
-      <p className="text-muted-foreground">Quick Links</p>
+    <div className="mx-auto w-full max-w-2xl space-y-6">
+      <PageHeader title="Invitation" />
+      <div
+        role="status"
+        className="flex items-start gap-3 rounded-sm border border-success/40 bg-success/10 p-4 text-sm"
+      >
+        <CheckCircle2
+          className="mt-0.5 h-5 w-5 shrink-0 text-success"
+          aria-hidden="true"
+        />
+        <div className="min-w-0 space-y-1">
+          <p className="font-semibold text-foreground">
+            You were invited by @{referrer.username}
+          </p>
+          <p className="leading-relaxed text-muted-foreground">
+            Sign in with Pi Browser to plant Trees, submit Tree Verifications,
+            and earn Ecosystem Points.
+          </p>
+        </div>
+      </div>
       <LinkCards referral={referrer.username} />
     </div>
   );

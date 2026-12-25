@@ -7,7 +7,7 @@ type Params = Promise<{ id: string }>;
 
 export default function ReportDetailPage({ params }: { params: Params }) {
   return (
-    <div className="container mx-auto p-4 space-y-6">
+    <div className="space-y-6">
       <Suspense fallback={<ReportDetailSkeleton />}>
         <ReportDetailContent params={params} />
       </Suspense>
@@ -17,22 +17,36 @@ export default function ReportDetailPage({ params }: { params: Params }) {
 
 function ReportDetailSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-32 mt-2" />
+    <div
+      role="status"
+      aria-label="Loading Tree Report"
+      className="space-y-6"
+    >
+      <div className="space-y-2 border-b border-border pb-5">
+        <Skeleton className="h-4 w-24 rounded-sm" />
+        <Skeleton className="h-9 w-56 rounded-sm" />
+        <Skeleton className="h-4 w-40 rounded-sm" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="space-y-4 rounded-sm border border-border bg-card p-6">
+          <Skeleton className="h-6 w-36 rounded-sm" />
+          <Skeleton className="h-4 w-full rounded-sm" />
+          <Skeleton className="h-4 w-2/3 rounded-sm" />
+          <Skeleton className="h-4 w-1/2 rounded-sm" />
         </div>
-        <Skeleton className="h-6 w-24 self-start sm:self-auto" />
+        <div className="space-y-4 rounded-sm border border-border bg-card p-6">
+          <Skeleton className="h-6 w-36 rounded-sm" />
+          <Skeleton className="h-4 w-full rounded-sm" />
+          <Skeleton className="h-4 w-2/3 rounded-sm" />
+          <Skeleton className="h-11 w-full rounded-sm" />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Skeleton className="h-64" />
-        <Skeleton className="h-64" />
+      <div className="space-y-4 rounded-sm border border-border bg-card p-6">
+        <Skeleton className="h-6 w-36 rounded-sm" />
+        <Skeleton className="h-24 w-full rounded-sm" />
       </div>
-
-      <Skeleton className="h-64" />
-      <Skeleton className="h-96" />
     </div>
   );
 }

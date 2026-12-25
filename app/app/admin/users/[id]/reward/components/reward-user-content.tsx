@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
+import { Coins, ShieldCheck } from "lucide-react";
 
+import { MetricTile } from "@/components/app/operate-primitives";
 import {
   Card,
   CardContent,
@@ -23,45 +25,73 @@ export async function RewardUserContent({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Reward or Penalize User</CardTitle>
-        <CardDescription>
-          Modify {user.username}
-          {"'"}s points balance
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="p-4 border rounded-md">
-            <p className="text-sm font-medium mb-1">Current Ecosystem Points</p>
-            <p className="text-2xl font-bold">{user.points}</p>
-          </div>
-          <div className="p-4 border rounded-md">
-            <p className="text-sm font-medium mb-1">Current Policing Points</p>
-            <p className="text-2xl font-bold">{user.policingPoints}</p>
-          </div>
-        </div>
-        <RewardUserForm userId={userId} />
-      </CardContent>
-    </Card>
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <MetricTile
+          label="Ecosystem Points"
+          value={user.points}
+          sublabel="Primary participation balance."
+          icon={<Coins />}
+          accent="primary"
+        />
+        <MetricTile
+          label="Policing Points"
+          value={user.policingPoints}
+          sublabel="Tree Report reputation balance."
+          icon={<ShieldCheck />}
+          accent="info"
+        />
+      </div>
+
+      <Card>
+        <CardHeader className="space-y-1.5">
+          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            Reward or Penalize User
+          </CardTitle>
+          <CardDescription>
+            Modify @{user.username}&apos;s Ecosystem Points or Policing Points
+            balance.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <RewardUserForm
+            userId={userId}
+            ecosystemPoints={user.points}
+            policingPoints={user.policingPoints}
+          />
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
 export function RewardUserSkeleton() {
   return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-4 w-3/4" />
-      </CardHeader>
-      <CardContent>
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
+    <div
+      role="status"
+      aria-label="Loading User points adjustment"
+      className="space-y-6"
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-3 rounded-sm border border-border bg-card p-4">
+          <Skeleton className="h-4 w-32 rounded-sm" />
+          <Skeleton className="h-8 w-20 rounded-sm" />
+          <Skeleton className="h-3 w-40 rounded-sm" />
         </div>
-        <Skeleton className="h-64 w-full" />
-      </CardContent>
-    </Card>
+        <div className="space-y-3 rounded-sm border border-border bg-card p-4">
+          <Skeleton className="h-4 w-32 rounded-sm" />
+          <Skeleton className="h-8 w-20 rounded-sm" />
+          <Skeleton className="h-3 w-40 rounded-sm" />
+        </div>
+      </div>
+
+      <div className="space-y-4 rounded-sm border border-border bg-card p-6">
+        <Skeleton className="h-6 w-52 rounded-sm" />
+        <Skeleton className="h-4 w-72 max-w-full rounded-sm" />
+        <Skeleton className="h-24 w-full rounded-sm" />
+        <Skeleton className="h-24 w-full rounded-sm" />
+        <Skeleton className="h-11 w-44 rounded-sm" />
+      </div>
+    </div>
   );
 }

@@ -1,75 +1,196 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { Share2 } from "lucide-react";
+import { Copy, Share2 } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AuthGateCard,
+  ErrorStateCard,
+} from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import useCurrentSession from "@/components/providers/session-provider";
 import useProfile from "@/hooks/queries/use-profile";
-import LoginModal from "@/components/auth/login-modal";
 import { env } from "@/env.mjs";
 
+const emptySubscribe = () => () => {};
+
+function UserReferralsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading your Referrals"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2"
+    >
+      {Array.from({ length: 2 }, (_, index) => (
+        <div
+          key={index}
+          className="space-y-4 rounded-sm border border-border bg-card p-6"
+        >
+          <Skeleton className="h-6 w-44 rounded-sm" />
+          <Skeleton className="h-9 w-32 rounded-sm" />
+          <Skeleton className="h-4 w-56 max-w-full rounded-sm" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function UserReferrals() {
-  const { session, logout } = useCurrentSession();
-  const { data } = useProfile();
+  const { session, isPending } = useCurrentSession();
+  const { data, isLoading, error, refetch } = useProfile();
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   const referralLink = session.isLoggedIn
     ? `${env.NEXT_PUBLIC_PINET_URL}/app/invite?ref=${session.username}`
     : undefined;
 
-  const onClick = async () => {
+  const canShareViaPi =
+    isHydrated &&
+    typeof window !== "undefined" &&
+    typeof window.Pi?.openShareDialog === "function";
+
+  if (isPending) {
+    return <UserReferralsSkeleton />;
+  }
+
+  if (!session.isLoggedIn) {
+    return (
+      <AuthGateCard
+        title="Sign in to view your Referrals"
+        description="Sign in with Pi Browser to get your invite link, track your referrals, and share MitiMara with new Users."
+        redirect="/app/referrals"
+      />
+    );
+  }
+
+  if (isLoading) {
+    return <UserReferralsSkeleton />;
+  }
+
+  if (error || !data) {
+    return (
+      <ErrorStateCard
+        title="Unable to load your Referrals"
+        description="We could not load your referral stats and invite link. Check your connection and try again."
+        onRetry={() => {
+          void refetch();
+        }}
+      />
+    );
+  }
+
+  const referralCount = data.noOfReferrals;
+  const referralCountLabel = `${referralCount} ${
+    referralCount === 1 ? "Referral" : "Referrals"
+  }`;
+
+  const onCopy = async () => {
+    if (!referralLink) {
+      return;
+    }
+
     try {
-      await window.Pi.openShareDialog("Your Invite Link", referralLink);
-    } catch (error) {
-      console.log("share ERROR", { error });
-      if (error instanceof Error) {
-        // Inside this block, err is known to be a Error
-        if (
-          error.message === 'Cannot create a payment without "payments" scope'
-        ) {
-          logout();
-          toast.error("Session expired, please sign in again.");
-        }
-      }
+      await navigator.clipboard.writeText(referralLink);
+      toast.success("Invite link copied");
+    } catch {
+      toast.error("Unable to copy the invite link. Copy it manually instead.");
+    }
+  };
+
+  const onShare = async () => {
+    if (
+      !referralLink ||
+      typeof window === "undefined" ||
+      !window.Pi?.openShareDialog
+    ) {
+      return;
+    }
+
+    try {
+      await window.Pi.openShareDialog(
+        "Your MitiMara invite link",
+        referralLink,
+      );
+    } catch {
+      toast.error("Unable to open Pi sharing. Copy the link instead.");
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid w-full grid-cols-1 md:grid-cols-2 gap-4 mt-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Your Referral Stats</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">
-              {data?.noOfReferrals ?? 0} Referral(s)
-            </p>
-          </CardContent>
-        </Card>
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <Card>
+        <CardHeader className="space-y-1.5">
+          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            Your Referral Stats
+          </CardTitle>
+          <CardDescription>
+            Users who joined MitiMara with your invite link.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+            {referralCountLabel}
+          </p>
+        </CardContent>
+      </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Your Referral Link</CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center space-x-2">
-            <input
-              type="text"
-              value={referralLink ?? ""}
-              readOnly
-              className="flex-grow p-2 border rounded"
-            />
-            {session.isLoggedIn ? (
-              <Button onClick={onClick} variant="outline">
-                <Share2 className="h-4 w-4" />
+      <Card>
+        <CardHeader className="space-y-1.5">
+          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            Your Referral Link
+          </CardTitle>
+          <CardDescription>
+            Share your invite link with new Users.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <input
+            type="text"
+            value={referralLink ?? ""}
+            readOnly
+            aria-label="Your referral link"
+            className="min-h-11 w-full min-w-0 truncate rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 flex-1 sm:flex-none"
+              onClick={() => {
+                void onCopy();
+              }}
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              Copy Link
+            </Button>
+            {canShareViaPi ? (
+              <Button
+                type="button"
+                className="min-h-11 flex-1 sm:flex-none"
+                onClick={() => {
+                  void onShare();
+                }}
+              >
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+                Share via Pi
               </Button>
-            ) : (
-              <LoginModal size={"icon"} variant={"outline"} />
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

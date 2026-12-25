@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import useCurrentSession from "@/components/providers/session-provider";
@@ -10,39 +10,46 @@ import LoginModal from "@/components/auth/login-modal";
 import { Button } from "@/components/ui/button";
 
 type LinkCardButtonProps = {
-  isExternal: boolean;
   redirect: string;
   referral?: string;
+  label: string;
 };
 
 const LinkCardButton = ({
-  isExternal,
   redirect,
   referral,
+  label,
 }: LinkCardButtonProps) => {
   const { session, isPending, status } = useCurrentSession();
   const router = useRouter();
 
   if (isPending) {
     return (
-      <Button disabled>
+      <Button disabled className="min-h-11 w-full">
         <LoadingAnimation />
+        <span>Loading...</span>
       </Button>
     );
   }
 
   if (!session.isLoggedIn || status === "error") {
-    return <LoginModal redirect={redirect} referral={referral} />;
+    return (
+      <LoginModal
+        redirect={redirect}
+        referral={referral}
+        buttonText={label}
+        className="min-h-11 w-full"
+      />
+    );
   }
 
   return (
-    <Button onClick={() => router.push(redirect)}>
-      {isExternal ? (
-        <ArrowUpRight className="h-4 w-4 animate-pulse" />
-      ) : (
-        <ArrowRight className="h-4 w-4 animate-pulse" />
-      )}{" "}
-      Get Started
+    <Button
+      className="min-h-11 w-full"
+      onClick={() => router.push(redirect)}
+    >
+      {label}
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
     </Button>
   );
 };

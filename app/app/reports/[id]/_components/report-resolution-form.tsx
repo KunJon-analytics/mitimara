@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { AlertCircle, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   resolutionFormSchema,
   ResolutionFormValues,
@@ -42,15 +43,20 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
     },
   });
 
+  const notesValue = useWatch({ control: form.control, name: "notes" }) ?? "";
+  const notesRemaining = Math.max(0, 10 - notesValue.length);
+
   function onSubmit(values: ResolutionFormValues) {
     startTransition(async () => {
       try {
         const result = await resolveReport(values);
 
         if (result.success) {
-          toast.success("Report Resolved", {
+          toast.success("Tree Report Resolved", {
             icon: <CheckCircle className="h-4 w-4" />,
-            description: `The report has been marked as ${values.resolution}.`,
+            description: `The Tree Report has been marked as ${
+              values.resolution === "AGREED" ? "Agreed" : "Declined"
+            }.`,
           });
 
           router.refresh();
@@ -60,8 +66,7 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
             description: result.error || "Something went wrong",
           });
         }
-      } catch (error) {
-        console.log(error);
+      } catch {
         toast.error("Error", {
           icon: <AlertCircle className="h-4 w-4" />,
           description: "An unexpected error occurred",
@@ -82,23 +87,23 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
               <FormControl>
                 <RadioGroup
                   onValueChange={field.onChange}
-                  defaultValue={field.value}
-                  className="flex flex-col space-y-1"
+                  value={field.value ?? ""}
+                  className="flex flex-col gap-2"
                 >
-                  <FormItem className="flex items-center space-x-3 space-y-0">
+                  <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
                     <FormControl>
                       <RadioGroupItem value="AGREED" />
                     </FormControl>
                     <FormLabel className="font-normal">
-                      Agree with Report
+                      Agree with Tree Report
                     </FormLabel>
                   </FormItem>
-                  <FormItem className="flex items-center space-x-3 space-y-0">
+                  <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
                     <FormControl>
                       <RadioGroupItem value="DECLINED" />
                     </FormControl>
                     <FormLabel className="font-normal">
-                      Decline Report
+                      Decline Tree Report
                     </FormLabel>
                   </FormItem>
                 </RadioGroup>
@@ -117,27 +122,52 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
               <FormControl>
                 <Textarea
                   placeholder="Provide notes about your decision"
-                  className="resize-none"
+                  className="min-h-24 resize-none"
+                  maxLength={500}
                   {...field}
                 />
               </FormControl>
-              <FormDescription>
-                These notes will be recorded for audit purposes
+              <FormDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>These notes will be recorded for audit purposes.</span>
+                <span
+                  aria-live="polite"
+                  className={cn(
+                    "tabular-nums",
+                    notesRemaining > 0 && "text-warning",
+                  )}
+                >
+                  {notesValue.length}/500 ·{" "}
+                  {notesRemaining > 0
+                    ? `${notesRemaining} more characters needed`
+                    : "minimum 10 characters met"}
+                </span>
               </FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
 
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Button type="submit" disabled={isPending} className="sm:flex-1">
-            {isPending ? <LoadingAnimation /> : "Submit Resolution"}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            type="submit"
+            disabled={isPending}
+            className="min-h-11 sm:flex-1"
+          >
+            {isPending ? (
+              <>
+                <LoadingAnimation />
+                <span>Submitting resolution...</span>
+              </>
+            ) : (
+              "Submit Resolution"
+            )}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => form.reset()}
-            className="sm:flex-1"
+            className="min-h-11 sm:flex-1"
+            disabled={isPending}
           >
             Reset Form
           </Button>

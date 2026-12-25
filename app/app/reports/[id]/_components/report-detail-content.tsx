@@ -1,14 +1,47 @@
 import { notFound } from "next/navigation";
-import { TreesIcon as Tree, User, Calendar, ExternalLink } from "lucide-react";
 import Link from "next/link";
+import { format } from "date-fns";
+import {
+  Calendar,
+  ExternalLink,
+  ShieldCheck,
+  TreePine,
+  User,
+} from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import {
+  PageHeader,
+  StatusBadge,
+} from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { getReportDetails } from "@/lib/queries";
 import ResolutionFormContainer from "./resolution-form-container";
 
 type Params = Promise<{ id: string }>;
+
+const REPORT_STATUS_META = {
+  PENDING: { label: "Pending", tone: "warning" },
+  AGREED: { label: "Agreed", tone: "success" },
+  DECLINED: { label: "Declined", tone: "destructive" },
+} as const;
+
+function formatDate(value: Date): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Unavailable";
+  return format(date, "PPP");
+}
+
+function formatDateTime(value: Date): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Unavailable";
+  return format(date, "PPP p");
+}
 
 export async function ReportDetailContent({ params }: { params: Params }) {
   const reportId = (await params).id;
@@ -18,92 +51,116 @@ export async function ReportDetailContent({ params }: { params: Params }) {
     notFound();
   }
 
-  const statusVariant = {
-    PENDING: "outline",
-    AGREED: "success",
-    DECLINED: "destructive",
-  }[report.status] as "outline" | "success" | "destructive";
+  const statusMeta = REPORT_STATUS_META[report.status];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Report #{report.id.slice(-6)}</h1>
-          <p className="text-muted-foreground">
-            Created on {new Date(report.createdAt).toLocaleDateString()}
-          </p>
-        </div>
-        <Badge variant={statusVariant} className="self-start sm:self-auto">
-          {report.status}
-        </Badge>
-      </div>
+    <>
+      <PageHeader
+        title={`Tree Report #${report.id.slice(-6)}`}
+        description={`Created on ${formatDate(report.createdAt)}`}
+        backHref={`/app/tree/${report.tree.id}`}
+        backLabel="Tree Details"
+        actions={
+          <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Card className="h-full">
           <CardHeader>
-            <CardTitle>Report Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-start gap-2">
-              <User className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Reporter</p>
-                <p>{report.reporter.username}</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2">
-              <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Dates</p>
-                <p>Created: {new Date(report.createdAt).toLocaleString()}</p>
-                <p>Updated: {new Date(report.updatedAt).toLocaleString()}</p>
-              </div>
-            </div>
-
-            {report.resolver && (
-              <div className="flex items-start gap-2">
-                <User className="h-4 w-4 mt-0.5 text-muted-foreground" />
-                <div>
-                  <p className="font-medium">Resolved By</p>
-                  <p>{report.resolver}</p>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              <span>Tree Information</span>
-              <Badge
-                variant={report.tree.isAuthentic ? "success" : "destructive"}
-              >
-                {report.tree.isAuthentic ? "Verified Real" : "Marked Fake"}
-              </Badge>
+            <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              Report Details
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 text-sm">
             <div className="flex items-start gap-2">
-              <Tree className="h-4 w-4 mt-0.5 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Tree #{report.tree.id.slice(-6)}</p>
-                <p>Planted by: {report.tree.planter.username}</p>
-                <p>
-                  Planted on:{" "}
-                  {new Date(report.tree.createdAt).toLocaleDateString()}
+              <User
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-semibold text-foreground">Reporter</p>
+                <p className="text-muted-foreground">
+                  @{report.reporter.username}
                 </p>
               </div>
             </div>
 
-            <Button asChild variant="outline" size="sm" className="w-full">
-              <Link
-                href={`/app/tree/${report.tree.id}`}
-                className="flex items-center"
+            <div className="flex items-start gap-2">
+              <Calendar
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-semibold text-foreground">Dates</p>
+                <p className="text-muted-foreground tabular-nums">
+                  Created: {formatDateTime(report.createdAt)}
+                </p>
+                <p className="text-muted-foreground tabular-nums">
+                  Updated: {formatDateTime(report.updatedAt)}
+                </p>
+              </div>
+            </div>
+
+            {report.resolver ? (
+              <div className="flex items-start gap-2">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-foreground">Resolved By</p>
+                  <p className="text-muted-foreground">{report.resolver}</p>
+                </div>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card className="h-full">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                Tree Summary
+              </CardTitle>
+              <StatusBadge
+                tone={report.tree.isAuthentic ? "success" : "destructive"}
               >
-                <ExternalLink className="mr-2 h-4 w-4" />
+                {report.tree.isAuthentic ? "Verified Authentic" : "Marked Fake"}
+              </StatusBadge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            <div className="flex items-start gap-2">
+              <TreePine
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-semibold text-foreground">
+                  Tree #{report.tree.id.slice(-6)}
+                </p>
+                <p className="text-muted-foreground">
+                  Planted by @{report.tree.planter.username}
+                </p>
+                <p className="text-muted-foreground tabular-nums">
+                  Planted on {formatDate(report.tree.createdAt)}
+                </p>
+                <p className="text-muted-foreground tabular-nums">
+                  Tree Verifications: {report.tree.verifications.length}
+                </p>
+              </div>
+            </div>
+
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="min-h-11 w-full"
+            >
+              <Link href={`/app/tree/${report.tree.id}`}>
                 View Tree Details
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
           </CardContent>
@@ -112,10 +169,12 @@ export async function ReportDetailContent({ params }: { params: Params }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Report Content</CardTitle>
+          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            Report Content
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="whitespace-pre-wrap bg-muted p-4 rounded-md">
+          <div className="whitespace-pre-wrap break-words rounded-sm border border-border bg-muted p-4 text-sm leading-relaxed text-foreground">
             {report.report}
           </div>
         </CardContent>
@@ -127,6 +186,6 @@ export async function ReportDetailContent({ params }: { params: Params }) {
           treeIsAuthentic={report.tree.isAuthentic}
         />
       )}
-    </div>
+    </>
   );
 }

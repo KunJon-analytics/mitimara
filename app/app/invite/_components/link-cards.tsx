@@ -10,51 +10,56 @@ import LinkCardButton from "./link-card-button";
 const links = [
   {
     title: "Dashboard",
-    description: "View your trees and verifications",
-    href: "/",
+    description:
+      "Track your Ecosystem Points, Trees, and Tree Verifications.",
+    href: "/app",
+    cta: "Open Dashboard",
   },
   {
-    title: "Plant Trees",
-    description: "Plant trees to earn Pi tokens",
-    href: "/plant-tree",
+    title: "Plant a Tree",
+    description:
+      "Record a geotagged Tree and earn Ecosystem Points once Tree Verification confirms it is authentic.",
+    href: "/app/plant-tree",
+    cta: "Plant a Tree",
   },
   {
-    title: "Verify Trees",
-    description: "Verify trees to earn Pi tokens",
-    href: "/verify-tree",
+    title: "Verify a Tree",
+    description:
+      "Submit Tree Verification for nearby Trees and earn Ecosystem Points.",
+    href: "/app/verify-tree",
+    cta: "Verify a Tree",
   },
   {
     title: "Start Inviting",
-    description: "Invite pioneers to earn Pi tokens",
-    href: "/referrals",
+    description:
+      "Share your invite link with new Users and track your referrals on the leaderboard.",
+    href: "/app/referrals",
+    cta: "Start Inviting",
   },
-];
+] as const;
 
 export function LinkCards({ referral }: { referral?: string }) {
   return (
     <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-      {links.map((link) => {
-        const isExternal = link.href.startsWith("http");
-        const href = isExternal ? link.href : `/app${link.href}`;
-        return (
-          <div key={link.href} className="group flex w-full flex-1">
-            <Card className="flex w-full flex-col">
-              <CardHeader className="flex-1">
-                <CardTitle>{link.title}</CardTitle>
-
-                <CardDescription>{link.description}</CardDescription>
-              </CardHeader>
-              <CardFooter>
-                <LinkCardButton
-                  isExternal={isExternal}
-                  redirect={href}
-                  referral={referral}
-                />
-              </CardFooter>
-            </Card>
-          </div>
-        );
-      })}
+      {links.map((link) => (
+        <Card key={link.href} className="flex h-full w-full flex-col">
+          <CardHeader className="flex-1 space-y-1.5">
+            <CardTitle className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em]">
+              {link.title}
+            </CardTitle>
+            <CardDescription className="leading-relaxed">
+              {link.description}
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="mt-auto">
+            <LinkCardButton
+              redirect={link.href}
+              referral={referral}
+              label={link.cta}
+            />
+          </CardFooter>
+        </Card>
+      ))}
     </div>
   );
 }

@@ -1,5 +1,13 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Trophy } from "lucide-react";
+
+import { EmptyState } from "@/components/app/operate-primitives";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -15,33 +23,50 @@ export default async function ReferralLeaderboard() {
   const leaderboardData = await getReferralLeaderboard();
 
   return (
-    <Card className="mt-8 mb-16">
-      <CardHeader>
-        <CardTitle>Referral Leaderboard</CardTitle>
+    <Card>
+      <CardHeader className="space-y-1.5">
+        <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+          Referral Leaderboard
+        </CardTitle>
+        <CardDescription>
+          Top community referrers across MitiMara.
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <ScrollArea>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[100px]">Position</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead className="text-right">Referrals</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {leaderboardData.map((user, index) => (
-                <TableRow key={user.username}>
-                  <TableCell className="font-medium">{index + 1}</TableCell>
-                  <TableCell>{truncateText(user.username, 15)}</TableCell>
-                  <TableCell className="text-right">
-                    {user.noOfReferrals}
-                  </TableCell>
+        {leaderboardData.length === 0 ? (
+          <EmptyState
+            icon={<Trophy />}
+            title="No Referrals Yet"
+            description="No Users have referrals yet. Share your invite link to become the first referrer on the leaderboard."
+          />
+        ) : (
+          <div className="overflow-x-auto rounded-sm border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[100px]">Position</TableHead>
+                  <TableHead>User</TableHead>
+                  <TableHead className="text-right">Referrals</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </ScrollArea>
+              </TableHeader>
+              <TableBody>
+                {leaderboardData.map((user, index) => (
+                  <TableRow key={`${user.username}-${index}`}>
+                    <TableCell className="font-medium tabular-nums">
+                      {index + 1}
+                    </TableCell>
+                    <TableCell title={user.username}>
+                      {truncateText(user.username, 15)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {user.noOfReferrals}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
