@@ -1,21 +1,18 @@
 "use client";
 
-import { BellRing, MapPin } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { LocateFixed, MapPin, MapPinOff } from "lucide-react";
 
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import useCurrentLocation from "@/components/providers/location-provider";
+import { getGeolocationStatus } from "@/lib/location/status";
+import { cn } from "@/lib/utils";
 
-type LocationErrorCardProps = React.ComponentProps<typeof Card> & {
-  error: string;
+type LocationErrorCardProps = Omit<
+  React.ComponentProps<"section">,
+  "children"
+> & {
+  error?: string;
 };
 
 const LocationErrorCard = ({
@@ -23,39 +20,99 @@ const LocationErrorCard = ({
   error,
   ...props
 }: LocationErrorCardProps) => {
-  const {
-    state: { loading },
-  } = useCurrentLocation();
-  const router = useRouter();
+  const { state, retry } = useCurrentLocation();
+  const status = getGeolocationStatus({
+    loading: state.loading,
+    latitude: state.latitude,
+    longitude: state.longitude,
+    error: state.error,
+  });
+  const errorDetail = error?.trim();
 
-  return (
-    <Card className={cn("w-[380px]", className)} {...props}>
-      <CardHeader>
-        <CardTitle>Location {loading ? "Loading" : "Error"}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className=" flex items-center space-x-4 rounded-md border p-4">
-          <BellRing />
-          <div className="flex-1 space-y-1">
-            <p className="text-sm font-medium leading-none">{error}</p>
-            {!loading && (
-              <p className="text-sm text-muted-foreground">
-                Try to fetch location again.
-              </p>
-            )}
+  if (status.status === "loading") {
+    return (
+      <section
+        role="status"
+        aria-label={status.title}
+        className={cn(
+          "flex w-full max-w-md flex-col gap-4 rounded-sm border border-border bg-card p-5 text-card-foreground",
+          className,
+        )}
+        {...props}
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-info"
+            aria-hidden="true"
+          >
+            <MapPin className="h-5 w-5 animate-pulse motion-reduce:animate-none" />
+          </span>
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+              {status.title}
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {status.description}
+            </p>
           </div>
         </div>
-      </CardContent>
-      <CardFooter>
-        <Button
-          className="w-full"
-          disabled={loading}
-          onClick={() => router.refresh()}
+        <div className="space-y-2" aria-hidden="true">
+          <Skeleton className="h-3 w-full rounded-sm" />
+          <Skeleton className="h-3 w-2/3 rounded-sm" />
+        </div>
+      </section>
+    );
+  }
+
+  if (status.status === "ready") {
+    return null;
+  }
+
+  const showErrorDetail =
+    Boolean(errorDetail) && errorDetail !== state.error?.message;
+
+  return (
+    <section
+      role="alert"
+      className={cn(
+        "flex w-full max-w-md flex-col gap-4 rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground",
+        className,
+      )}
+      {...props}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-destructive/40 bg-destructive/10 text-destructive"
+          aria-hidden="true"
         >
-          <MapPin /> Get Location
+          <MapPinOff className="h-5 w-5" />
+        </span>
+        <div className="space-y-1">
+          <h2 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+            {status.title}
+          </h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {status.description}
+          </p>
+          {showErrorDetail ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {errorDetail}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {status.retryable ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={retry}
+          className="w-full sm:w-auto sm:self-start"
+        >
+          <LocateFixed className="h-4 w-4" aria-hidden="true" />
+          Retry Location
         </Button>
-      </CardFooter>
-    </Card>
+      ) : null}
+    </section>
   );
 };
 

@@ -1,46 +1,146 @@
-import { Users, Coins, Pi } from "lucide-react";
 import Link from "next/link";
+import {
+  ArrowRight,
+  CheckSquare,
+  Coins,
+  Map,
+  Sparkles,
+  Target,
+  TreePine,
+  Trees,
+  Users,
+} from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  PLANTER_ECOSYSTEM_REWARD,
+  treeLogicConfig,
+  VERIFIER_ECOSYSTEM_REWARD,
+} from "@/config/rules";
 
-const links = [
+const WORKSPACE_LINKS = [
+  { href: "/app/trees", label: "Trees Map", icon: Map },
+  { href: "/app/my-trees", label: "My Trees", icon: TreePine },
+  { href: "/app/local-bounty", label: "Local Bounties", icon: Target },
+  { href: "/app/rewards", label: "Rewards & Exchange", icon: Coins },
   {
-    icon: Coins,
-    text: "Local Bounty Hunt",
-    href: "/app/local-bounty",
+    href: "/app/my-recommendations",
+    label: "Tree Recommendations",
+    icon: Sparkles,
   },
-  {
-    icon: Users,
-    text: "Referrals",
-    href: "/app/referrals",
-  },
-  {
-    icon: Pi,
-    text: "Rewards",
-    href: "/app/rewards",
-  },
-];
+  { href: "/app/referrals", label: "Referrals", icon: Users },
+] as const;
 
 export default function QuickLinks() {
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle>Quick Links</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid gap-4 md:grid-cols-3">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="flex items-center space-x-3 rounded-lg border p-4 transition-colors hover:bg-muted"
-            >
-              <link.icon className="h-6 w-6 shrink-0 text-muted-foreground" />
-              <span className="text-sm font-medium">{link.text}</span>
-            </Link>
-          ))}
+    <div className="space-y-6 sm:space-y-8">
+      <section aria-labelledby="field-actions-heading" className="space-y-3">
+        <h2
+          id="field-actions-heading"
+          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+        >
+          Field Actions
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link
+            href="/app/plant-tree"
+            className="group flex flex-col gap-3 rounded-sm border border-border bg-card p-5 text-card-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-primary [&_svg]:size-5"
+                  aria-hidden="true"
+                >
+                  <Trees />
+                </span>
+                <span className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em]">
+                  Plant a Tree
+                </span>
+              </div>
+              <ArrowRight
+                className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Stake{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {treeLogicConfig.minPlanterPoints} Ecosystem Points
+              </span>{" "}
+              → Earn{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {PLANTER_ECOSYSTEM_REWARD} Ecosystem Points
+              </span>{" "}
+              when verified.
+            </p>
+          </Link>
+
+          <Link
+            href="/app/verify-tree"
+            className="group flex flex-col gap-3 rounded-sm border border-border bg-card p-5 text-card-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-primary [&_svg]:size-5"
+                  aria-hidden="true"
+                >
+                  <CheckSquare />
+                </span>
+                <span className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em]">
+                  Verify a Tree
+                </span>
+              </div>
+              <ArrowRight
+                className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Stake{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {treeLogicConfig.minVerifierPoints} Ecosystem Points
+              </span>{" "}
+              → Earn{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {VERIFIER_ECOSYSTEM_REWARD} Ecosystem Points
+              </span>{" "}
+              ·{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {treeLogicConfig.maxVerifierDistance} km
+              </span>{" "}
+              radius.
+            </p>
+          </Link>
         </div>
-      </CardContent>
-    </Card>
+      </section>
+
+      <section aria-labelledby="workspace-links-heading" className="space-y-3">
+        <h2
+          id="workspace-links-heading"
+          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+        >
+          Workspace
+        </h2>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {WORKSPACE_LINKS.map((link) => {
+            const Icon = link.icon;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="flex min-h-12 items-center gap-3 rounded-sm border border-border bg-card px-4 py-3 text-sm font-medium text-card-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <Icon
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{link.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    </div>
   );
 }
