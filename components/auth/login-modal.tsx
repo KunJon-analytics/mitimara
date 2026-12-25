@@ -2,6 +2,7 @@
 
 import { LogIn } from "lucide-react";
 import { ReactNode } from "react";
+import { toast } from "sonner";
 
 import {
   Credenza,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/credenza";
 import { cn } from "@/lib/utils";
 import { siteConfig } from "@/config/site";
+import { treeLogicConfig } from "@/config/rules";
 import { LoginParams } from "@/lib/validations/session";
 import useCurrentSession from "../providers/session-provider";
 import { Button, ButtonProps } from "../ui/button";
@@ -31,11 +33,18 @@ const LoginModal = ({
   ...props
 }: LoginModalProps) => {
   const { isPending, login, session } = useCurrentSession();
+  const iconOnly = props.size === "icon";
+  const { "aria-label": ariaLabel, ...buttonProps } = props;
 
-  const renderedText =
-    props.size === "icon" ? <LogIn /> : buttonText ?? "Get Started";
+  const renderedText = iconOnly ? <LogIn aria-hidden="true" /> : buttonText ?? "Get Started";
 
   const onClick = async () => {
+    if (typeof window === "undefined" || !window.Pi) {
+      toast.error(
+        "Open MitiMara inside Pi Browser to sign in with your Pi wallet.",
+      );
+      return;
+    }
     await login({ redirect, referral });
   };
 
@@ -46,7 +55,11 @@ const LoginModal = ({
   return (
     <Credenza>
       <CredenzaTrigger asChild>
-        <Button className={cn("rounded-full", className)} {...props}>
+        <Button
+          {...buttonProps}
+          className={cn("rounded-sm", className)}
+          aria-label={iconOnly ? ariaLabel ?? "Sign in with Pi" : ariaLabel}
+        >
           <span className="inline-flex items-center justify-center gap-2">
             {renderedText}
           </span>
@@ -61,7 +74,8 @@ const LoginModal = ({
         </CredenzaHeader>
         <CredenzaBody>
           Sign in with your Pi Browser wallet to plant geotagged Trees, verify
-          nearby plantings within 2 km, and earn Ecosystem Points.
+          Trees within {treeLogicConfig.maxVerifierDistance} km, and earn
+          Ecosystem Points.
         </CredenzaBody>
         <CredenzaFooter>
           <Button onClick={onClick} disabled={isPending}>

@@ -102,14 +102,14 @@ export function StatusBadge({
 
 export type MetricAccent = "default" | "primary" | StatusTone;
 
-const METRIC_ACCENTS: Record<MetricAccent, string> = {
-  default: "border-l-primary",
-  primary: "border-l-primary",
-  success: "border-l-success",
-  warning: "border-l-warning",
-  destructive: "border-l-destructive",
-  info: "border-l-info",
-  neutral: "border-l-muted-foreground",
+const METRIC_ICON_ACCENTS: Record<MetricAccent, string> = {
+  default: "text-primary",
+  primary: "text-primary",
+  success: "text-success",
+  warning: "text-warning",
+  destructive: "text-destructive",
+  info: "text-info",
+  neutral: "text-muted-foreground",
 };
 
 type MetricTileProps = {
@@ -132,10 +132,9 @@ export function MetricTile({
   className,
 }: MetricTileProps) {
   const classes = cn(
-    "flex h-full flex-col gap-2 rounded-sm border border-l-2 border-border bg-card p-4 text-card-foreground transition-colors",
-    METRIC_ACCENTS[accent],
+    "flex h-full flex-col gap-2 rounded-sm border border-border bg-card p-4 text-card-foreground transition-colors",
     href &&
-      "hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+      "hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     className,
   );
 
@@ -147,7 +146,7 @@ export function MetricTile({
         </p>
         {icon ? (
           <span
-            className="shrink-0 text-muted-foreground [&_svg]:size-4"
+            className={cn("shrink-0 [&_svg]:size-4", METRIC_ICON_ACCENTS[accent])}
             aria-hidden="true"
           >
             {icon}
@@ -279,6 +278,7 @@ type AuthGateCardProps = {
   redirect?: string;
   referral?: string;
   className?: string;
+  headingAs?: "h1" | "h2";
 };
 
 export function AuthGateCard({
@@ -287,7 +287,10 @@ export function AuthGateCard({
   redirect,
   referral,
   className,
+  headingAs = "h2",
 }: AuthGateCardProps) {
+  const Heading = headingAs;
+
   return (
     <section
       className={cn(
@@ -302,9 +305,9 @@ export function AuthGateCard({
         <LogIn />
       </div>
       <div className="space-y-1.5">
-        <h1 className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground">
+        <Heading className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground">
           {title}
-        </h1>
+        </Heading>
         <p className="text-sm leading-relaxed text-muted-foreground">
           {description}
         </p>

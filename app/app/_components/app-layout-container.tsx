@@ -1,12 +1,17 @@
-import { ScrollArea } from "@/components/ui/scroll-area";
+import AppSidebar from "./app-sidebar";
 import DashboardFooter from "./dashboard-footer";
 import DashboardHeader from "./dashboard-header";
 
 const AppLayoutContainer = ({ children }: { children: React.ReactNode }) => {
   return (
-    <div className="flex flex-col h-screen justify-between">
+    <div className="depot-operate flex min-h-screen flex-col bg-background text-foreground">
       <DashboardHeader />
-      <ScrollArea className="container mx-auto p-4 grow">{children}</ScrollArea>
+      <div className="flex flex-1">
+        <AppSidebar />
+        <main className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+          <div className="mx-auto w-full max-w-5xl">{children}</div>
+        </main>
+      </div>
       <DashboardFooter />
     </div>
   );

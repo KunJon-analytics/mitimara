@@ -27,28 +27,42 @@ import useCurrentSession from "../providers/session-provider";
 type SubscribeProps = ButtonProps & {
   buttonText?: ReactNode;
   modalDescription?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 };
 
 const Subscribe = ({
   className,
   buttonText,
   modalDescription,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
   ...props
 }: SubscribeProps) => {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(nextOpen);
+    }
+    onOpenChange?.(nextOpen);
+  };
   const { session, logout, status, accessToken } = useCurrentSession();
   const [isPending, startTransition] = useTransition();
   const queryClient = useQueryClient();
+  const canTransact = status === "success";
 
-  const defaultDescription = `Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points for planting trees, verifying nearby plantings, and funding open Revenue Pots.`;
+  const defaultDescription = `Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points for planting Trees, verifying Trees, and funding open Revenue Pots.`;
 
   const renderedText =
     props.size === "icon" ? (
-      <Pi className="h-4 w-4" />
+      <Pi className="h-4 w-4" aria-hidden="true" />
     ) : (
       buttonText ?? (
         <>
-          <Pi className="h-4 w-4" /> Subscribe
+          <Pi className="h-4 w-4" aria-hidden="true" /> Subscribe
         </>
       )
     );
@@ -71,21 +85,21 @@ const Subscribe = ({
           metadata: { purpose: session.id, type: "SUBSCRIBE" },
         };
 
-        const payment = await window.Pi.createPayment(
+        await window.Pi.createPayment(
           paymentData,
           createPiPaymentCallbacks(accessToken)
         );
-        console.log({ payment });
       } catch (error) {
-        console.log("subscribe ERROR", { error });
-        if (error instanceof Error) {
-          // Inside this block, err is known to be a Error
-          if (
-            error.message === 'Cannot create a payment without "payments" scope'
-          ) {
-            logout();
-            toast.error("Session expired, please sign in again.");
-          }
+        if (
+          error instanceof Error &&
+          error.message === 'Cannot create a payment without "payments" scope'
+        ) {
+          logout();
+          toast.error("Session expired, please sign in again.");
+        } else {
+          toast.error(
+            "Unable to start the Pi Payment. Try again from Pi Browser.",
+          );
         }
       } finally {
         setOpen(false);
@@ -95,23 +109,31 @@ const Subscribe = ({
     });
   }
 
-  if (!session.isLoggedIn || status !== "success") {
+  if (!session.isLoggedIn) {
     return null;
   }
 
   return (
     <Credenza open={open} onOpenChange={setOpen}>
-      <CredenzaTrigger asChild>
-        <Button
-          className={cn(className)}
-          {...props}
-          onClick={() => setOpen(true)}
-        >
-          <span className="inline-flex items-center justify-center gap-2">
-            {renderedText}
-          </span>
-        </Button>
-      </CredenzaTrigger>
+      {hideTrigger ? null : (
+        <CredenzaTrigger asChild>
+          <Button
+            {...props}
+            className={cn(className)}
+            disabled={props.disabled || !canTransact}
+            aria-label={
+              props["aria-label"] ??
+              (props.size === "icon"
+                ? "Subscribe for Ecosystem Points"
+                : undefined)
+            }
+          >
+            <span className="inline-flex items-center justify-center gap-2">
+              {renderedText}
+            </span>
+          </Button>
+        </CredenzaTrigger>
+      )}
       <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle>Subscribe for Ecosystem Points</CredenzaTitle>
@@ -121,7 +143,10 @@ const Subscribe = ({
         </CredenzaHeader>
 
         <CredenzaFooter>
-          <Button onClick={() => subscribe()} disabled={isPending}>
+          <Button
+            onClick={() => subscribe()}
+            disabled={isPending || !canTransact}
+          >
             {isPending ? <LoadingAnimation /> : "Subscribe"}
           </Button>
           <CredenzaClose asChild>

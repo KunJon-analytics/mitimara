@@ -12,12 +12,14 @@ type PaymentButtonProps = ButtonProps & {
   purpose: "donate" | "subscribe";
   buttonText?: ReactNode;
   defaultAmount?: number;
+  modalDescription?: string;
 };
 
 const PaymentButton = ({
   purpose,
   buttonText,
   defaultAmount,
+  modalDescription,
   ...props
 }: PaymentButtonProps) => {
   const { session } = useCurrentSession();
@@ -36,7 +38,13 @@ const PaymentButton = ({
     );
   }
 
-  return <Subscribe buttonText={buttonText} {...props} />;
+  return (
+    <Subscribe
+      buttonText={buttonText}
+      modalDescription={modalDescription}
+      {...props}
+    />
+  );
 };
 
 export default PaymentButton;

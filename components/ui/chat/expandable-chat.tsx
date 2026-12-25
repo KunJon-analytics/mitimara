@@ -18,8 +18,8 @@ const chatConfig = {
     full: "sm:w-full sm:h-full",
   },
   positions: {
-    "bottom-right": "bottom-20 sm:bottom-5 right-5",
-    "bottom-left": "bottom-20 sm:bottom-5 left-5",
+    "bottom-right": "bottom-20 right-4 lg:bottom-6 lg:right-6",
+    "bottom-left": "bottom-20 left-4 lg:bottom-6 lg:left-6",
   },
   chatPositions: {
     "bottom-right": "sm:bottom-[calc(100%+10px)] sm:right-0",
@@ -59,7 +59,7 @@ const ExpandableChat: React.FC<ExpandableChatProps> = ({
       <div
         ref={chatRef}
         className={cn(
-          "flex flex-col bg-background border sm:rounded-lg shadow-md overflow-hidden transition-all duration-250 ease-out sm:absolute sm:w-[90vw] sm:h-[80vh] fixed inset-0 w-full h-full sm:inset-auto",
+          "flex flex-col overflow-hidden rounded-sm border border-border bg-background transition-all duration-250 ease-out sm:absolute sm:h-[80vh] sm:w-[90vw] fixed inset-0 h-full w-full sm:inset-auto",
           chatConfig.chatPositions[position],
           chatConfig.dimensions[size],
           isOpen ? chatConfig.states.open : chatConfig.states.closed,
@@ -72,8 +72,9 @@ const ExpandableChat: React.FC<ExpandableChatProps> = ({
           size="icon"
           className="absolute top-2 right-2 sm:hidden"
           onClick={toggleChat}
+          aria-label="Close Mara Assistant"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
       <ExpandableChatToggle
@@ -127,21 +128,22 @@ const ExpandableChatToggle: React.FC<ExpandableChatToggleProps> = ({
   toggleChat,
   ...props
 }) => (
-  <Button
-    variant="default"
+  <button
+    type="button"
     onClick={toggleChat}
+    aria-label={isOpen ? "Close Mara Assistant" : "Open Mara Assistant"}
     className={cn(
-      "w-14 h-14 rounded-full shadow-md flex items-center justify-center hover:shadow-lg hover:shadow-black/30 transition-all duration-300",
+      "inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-sm border border-[var(--depot-yellow)] bg-[var(--depot-green)] text-[var(--depot-yellow)] transition-colors hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
       className
     )}
     {...props}
   >
     {isOpen ? (
-      <X className="h-6 w-6" />
+      <X className="h-6 w-6" aria-hidden="true" />
     ) : (
-      icon || <MessageCircle className="h-6 w-6" />
+      icon || <MessageCircle className="h-6 w-6" aria-hidden="true" />
     )}
-  </Button>
+  </button>
 );
 
 ExpandableChatToggle.displayName = "ExpandableChatToggle";

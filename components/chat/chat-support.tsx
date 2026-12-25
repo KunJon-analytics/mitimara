@@ -6,7 +6,7 @@ import { Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnimatePresence, motion } from "framer-motion";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, getToolName, isTextUIPart, isToolUIPart } from "ai";
+import { DefaultChatTransport, isTextUIPart, isToolUIPart } from "ai";
 import { toast } from "sonner";
 
 import {
@@ -25,6 +25,12 @@ import CodeDisplayBlock from "./code-display-block";
 import { MemoizedMarkdown } from "./memoized-markdown";
 import ChatInputForm from "./chat-input-form";
 import useCurrentSession from "../providers/session-provider";
+
+const STARTER_PROMPTS = [
+  "How does 2-of-3 verification work?",
+  "How do I earn Ecosystem Points?",
+  "How do Revenue Pots pay out?",
+] as const;
 
 export default function ChatSupport() {
   const [input, setInput] = useState("");
@@ -61,14 +67,21 @@ export default function ChatSupport() {
     setInput(e.target.value);
   };
 
-  const submitMessage = () => {
-    const text = input.trim();
+  const sendPrompt = (rawText: string) => {
+    const text = rawText.trim();
     if (!text || isLoading) return;
 
     sendMessage(
       { text },
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
+  };
+
+  const submitMessage = () => {
+    const text = input.trim();
+    if (!text || isLoading) return;
+
+    sendPrompt(text);
     setInput("");
   };
 
@@ -94,10 +107,15 @@ export default function ChatSupport() {
       size="md"
       position="bottom-right"
     >
-      <ExpandableChatHeader className="flex-col text-center justify-center">
-        <h1 className="text-xl font-semibold">Mara Assistant</h1>
-        <p>Ask about planting, 2-of-3 verification, points, or Revenue Pots.</p>
-        <div className="flex gap-2 items-center pt-2">
+      <ExpandableChatHeader className="flex-col justify-center gap-1 text-center">
+        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+          Mara Assistant
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Ask about planting Trees, 2-of-3 verification, points, or Revenue
+          Pots.
+        </p>
+        <div className="flex items-center gap-2 pt-2">
           <Button variant="secondary" asChild>
             <Link href={"/telegram"}>Telegram</Link>
           </Button>
@@ -111,6 +129,26 @@ export default function ChatSupport() {
           ref={messagesContainerRef}
           className="dark:bg-muted/40"
         >
+          {messages.length === 0 ? (
+            <div className="space-y-3 p-4">
+              <p className="text-sm text-muted-foreground">
+                Start with a question or pick a topic:
+              </p>
+              <div className="flex flex-col items-stretch gap-2">
+                {STARTER_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => sendPrompt(prompt)}
+                    disabled={isLoading}
+                    className="flex min-h-11 w-full items-center rounded-sm border border-border bg-card px-3 py-2 text-left text-sm font-medium text-card-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <AnimatePresence>
             {messages.map((message, index) => {
               const textContent = message.parts
@@ -170,8 +208,8 @@ export default function ChatSupport() {
                             }
                           })
                       ) : toolPart ? (
-                        <span className="italic font-light">
-                          {"calling tool: " + getToolName(toolPart)}
+                        <span className="font-light italic">
+                          Searching MitiMara documentation...
                         </span>
                       ) : null}
                     </ChatBubbleMessage>

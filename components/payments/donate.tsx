@@ -40,25 +40,39 @@ import useCurrentSession from "../providers/session-provider";
 type DonateProps = ButtonProps & {
   buttonText?: ReactNode;
   defaultAmount?: number;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 };
 
 const Donate = ({
   className,
   defaultAmount,
   buttonText,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
   ...props
 }: DonateProps) => {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(nextOpen);
+    }
+    onOpenChange?.(nextOpen);
+  };
   const { session, logout, status, accessToken } = useCurrentSession();
   const [isPending, startTransition] = useTransition();
+  const canTransact = status === "success";
 
   const renderedText =
     props.size === "icon" ? (
-      <HandCoins className="h-4 w-4" />
+      <HandCoins className="h-4 w-4" aria-hidden="true" />
     ) : (
       buttonText ?? (
         <>
-          <HandCoins className="h-4 w-4" /> Donate
+          <HandCoins className="h-4 w-4" aria-hidden="true" /> Donate
         </>
       )
     );
@@ -89,21 +103,21 @@ const Donate = ({
           metadata: { purpose: session.id, type: "DONATE" },
         };
 
-        const payment = await window.Pi.createPayment(
+        await window.Pi.createPayment(
           paymentData,
           createPiPaymentCallbacks(accessToken)
         );
-        console.log({ payment });
       } catch (error) {
-        console.log("donate ERROR", { error });
-        if (error instanceof Error) {
-          // Inside this block, err is known to be a Error
-          if (
-            error.message === 'Cannot create a payment without "payments" scope'
-          ) {
-            logout();
-            toast.error("Session expired, please sign in again.");
-          }
+        if (
+          error instanceof Error &&
+          error.message === 'Cannot create a payment without "payments" scope'
+        ) {
+          logout();
+          toast.error("Session expired, please sign in again.");
+        } else {
+          toast.error(
+            "Unable to start the Pi Payment. Try again from Pi Browser.",
+          );
         }
       } finally {
         setOpen(false);
@@ -111,28 +125,34 @@ const Donate = ({
     });
   }
 
-  if (!session.isLoggedIn || status !== "success") {
+  if (!session.isLoggedIn) {
     return null;
   }
 
   return (
     <Credenza open={open} onOpenChange={setOpen}>
-      <CredenzaTrigger asChild>
-        <Button
-          className={cn(className)}
-          {...props}
-          onClick={() => setOpen(true)}
-        >
-          <span className="inline-flex items-center justify-center gap-2">
-            {renderedText}
-          </span>
-        </Button>
-      </CredenzaTrigger>
+      {hideTrigger ? null : (
+        <CredenzaTrigger asChild>
+          <Button
+            {...props}
+            className={cn(className)}
+            disabled={props.disabled || !canTransact}
+            aria-label={
+              props["aria-label"] ??
+              (props.size === "icon" ? "Donate Pi" : undefined)
+            }
+          >
+            <span className="inline-flex items-center justify-center gap-2">
+              {renderedText}
+            </span>
+          </Button>
+        </CredenzaTrigger>
+      )}
       <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle>{`Donate Pi to ${siteConfig.name}`}</CredenzaTitle>
           <CredenzaDescription>
-            Fund verified tree planting and local verifier rewards through
+            Fund verified Tree planting and local verifier rewards through
             MitiMara&apos;s open Revenue Pots.
           </CredenzaDescription>
         </CredenzaHeader>
@@ -146,7 +166,7 @@ const Donate = ({
                   <FormItem>
                     <FormLabel>Amount</FormLabel>
                     <FormControl>
-                      <Input type="number" {...field} />
+                      <Input type="number" min={1} step="any" {...field} />
                     </FormControl>
                     <FormDescription>
                       Enter the amount of Pi you want to donate.
@@ -157,8 +177,18 @@ const Donate = ({
               />
             </CredenzaBody>
             <CredenzaFooter>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? <LoadingAnimation /> : "Donate Pi"}
+              <Button
+                type="submit"
+                disabled={isPending || !canTransact}
+              >
+                {isPending ? (
+                  <LoadingAnimation />
+                ) : (
+                  <>
+                    <HandCoins className="h-4 w-4" aria-hidden="true" /> Donate
+                    Pi
+                  </>
+                )}
               </Button>
               <CredenzaClose asChild>
                 <Button variant={"outline"} type="button">
