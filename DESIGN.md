@@ -196,3 +196,25 @@ Architectural square edges (`0px` radius) govern courses, panels, telemetry cell
 - **Don't** ship dead "Coming Soon" buttons, stale Testnet copy, or unverified claims/testimonials.
 - **Don't** tint or crop editorial/blog photography inside the dyed cloth frame; mat foreign images cleanly on neutral ground with a hairline border.
 - **Don't** pass user-supplied MDX content into `CustomMDX` while `blockJS: false` is enabled for trusted static `content/**/*.mdx` interpolation.
+
+## Phase 2: Calibrated Depot Operate (`/app/*`)
+The authenticated workspace extends the Backlit Depot Destination Blind identity into **Operate mode** under `.depot-operate` in `app/globals.css`, trading editorial cloth seams and skewed controls for high-clarity daily field utility on mobile Pi Browser and desktop.
+
+### Operate Surfaces & Semantic Tokens
+- **Light ground:** `#f2efe6` calico canvas, `#faf8f3` raised card surface, `#e7e2d4` muted/sidebar rail, `#0e2b22` primary ink, `#3a564c` muted ink, `#c4c8be` crisp borders.
+- **Dark ground:** `#09221b` deep bottle-green canvas, `#0e3a2e` card surface, `#144a3b` raised/secondary surface, `#f2efe6` primary ink, `#c2d4cb` muted ink.
+- **Restrained semantic status tokens (AA contrast in both modes):** emerald (`--success`) for verified/live states, amber (`--warning`) for pending/draft/stalled states, brick-red (`--destructive`) for fake/denied/destructive states, and deep teal (`--info`) for in-progress/informational states.
+- **Architectural flatness:** Uniform `2px` radius (`--radius: 0.125rem`), zero drop shadows, zero `backdrop-blur` glassmorphism, zero decorative brass-eyelet rails, and zero `-10deg` button skew inside dense forms, tables, and maps.
+
+### Navigation Topology
+- **Native scrolling shell:** Replaces `h-screen` + nested `<ScrollArea>` with native document scrolling and shell-managed bottom clearance (`pb-24 lg:pb-10`).
+- **Sticky top trim bar (`DashboardHeader`):** Deep bottle-green (`#09271f`) header with `BrandName variant="depot" homeLink="/app"`, signed-in live Ecosystem Points balance pill (`/app/rewards`), `ModeToggle`, and accessible `UserNav` (explicit `"Sign in"` button when logged out; lifted `Donate`/`Subscribe` modal state when signed in).
+- **Mobile 5-tab bottom dock (`< lg`, `DashboardFooter`):** `Home` (`/app`), `Trees` (`/app/trees`), `Plant` (`/app/plant-tree`), `Verify` (`/app/verify-tree`), and `Bounties` (`/app/local-bounty`) with prefix-aware active matching (`isMobileDockItemActive`), safe-area bottom inset padding, and chrome-yellow top active bar.
+- **Desktop compact left sidebar (`lg+`, `AppSidebar`):** Sticky `240px` rail exposing `Field Actions` (`Home`, `Trees Map`, `Plant Tree`, `Verify Tree`, `Local Bounties`) and `Your Activity` (`My Trees`, `Rewards & Exchange`, `Tree Recommendations`, `Referrals`, `Appearance`), plus quiet bottom links (`Donate Pi`, `Public Site`, `Telegram`). Active links use a restrained bordered surface (`border-primary/40` / dark `border-[#ffd200]/50` + raised green fill) so chrome yellow remains reserved for the page's primary CTA.
+
+### Operate Primitives (`components/app/operate-primitives.tsx`)
+- **`PageHeader`:** Condensed uppercase `Barlow Condensed` `<h1>`, optional `backHref` link, `Barlow` description, and right-aligned action slot.
+- **`StatusBadge`:** Semantic flat badge driven by `lib/app/status-mappers.ts` (`getTreeStageMeta`, `getLocalBountyStatusMeta`, `getExchangeStatusMeta`, `getRecommendationStatusMeta`).
+- **`MetricTile`:** Flat bordered tile with uppercase label, tabular `Barlow Condensed` value, optional sublabel/icon/href (uniform border, zero side accent bars).
+- **`EmptyState`, `ErrorStateCard`, `AuthGateCard`:** Distinct, recoverable states replacing false zero/empty/unauthorized flashes across loading, error, and logged-out views.
+- **`StalledQuorumStrip`:** Flat horizontal progress strip visualizing verified vs remaining Tree Verifications against the strict `2`-of-`3` Verification Quorum marker seam.
