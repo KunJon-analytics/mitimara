@@ -1,259 +1,200 @@
-import {
-  PieChart,
-  BarChart3,
-  Shield,
-  Eye,
-  FileText,
-  ExternalLink,
-  TreesIcon as Tree,
-  Users,
-  Coins,
-  Globe,
-} from "lucide-react";
 import Link from "next/link";
+import { ArrowUpRight, Eye, FileCode2, ShieldCheck } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { getSiteStats } from "@/lib/queries";
-import { ACTIVE_COUNTRIES } from "@/config/site";
-import { numberFormatter } from "@/lib/utils";
+import { siteConfig } from "@/config/site";
 import { env } from "@/env.mjs";
-import ComingSoonButton from "./coming-soon-button";
+import { cn } from "@/lib/utils";
 import PaymentButton from "@/components/payments/payment-button";
+import {
+  DepotButtonLabel,
+  DepotCourse,
+  depotOutlineAdaptiveBtnClass,
+  depotOutlineOnGreenBtnClass,
+  depotPrimaryBtnClass,
+} from "@/components/marketing/depot-primitives";
 
 export async function TransparencySection() {
-  const { pots, users, trees, totalBalance } = await getSiteStats();
+  const { pots } = await getSiteStats();
+  const sortedPots = [...(pots ?? [])].sort(
+    (a, b) => b.revenueFraction - a.revenueFraction
+  );
 
-  const impactMetrics = [
-    {
-      label: "Trees Planted",
-      value: numberFormatter(trees),
-      icon: Tree,
-      color: "text-green-600",
-    },
-    {
-      label: "Active Users",
-      value: numberFormatter(users),
-      icon: Users,
-      color: "text-blue-600",
-    },
-    {
-      label: "Pi Tokens Distributed",
-      value: numberFormatter(totalBalance ?? 0),
-      icon: Coins,
-      color: "text-amber-600",
-    },
-    {
-      label: "Countries Active",
-      value: ACTIVE_COUNTRIES,
-      icon: Globe,
-      color: "text-pi",
-    },
-  ];
+  const explorerHref = `${env.PI_EXPLORER_LINK}/accounts/${env.NEXT_PUBLIC_WALLET_ADDRESS}`;
 
   return (
-    <section className="py-20 bg-gradient-to-b from-white/50 to-gray-50/50 dark:from-background/50 dark:to-muted/20">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold mb-6">
-            Complete Transparency
-          </h2>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-            Built on blockchain technology, every donation and its impact is
-            publicly verifiable. See exactly how your contribution creates real
-            environmental change.
+    <DepotCourse id="transparency" tone="prose" className="py-10 sm:py-14">
+      <div className="mb-8 max-w-[62ch]">
+        <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)] sm:text-5xl">
+          Complete Transparency
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
+          Check how inbound Pi splits across open Revenue Pots, trace the
+          platform wallet on Pi Explorer, and read the source code on GitHub.
+        </p>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-12">
+        <div className="border-t-2 border-[var(--depot-green)] bg-[var(--depot-calico-band)]/65 p-6 dark:border-[var(--depot-yellow)] dark:bg-[#09271f]/65 sm:p-8 lg:col-span-6">
+          <div className="flex items-baseline justify-between gap-3 pb-4">
+            <h3 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]">
+              Fund Allocation
+            </h3>
+            <Link
+              href="/revenue-pots"
+              className="depot-label text-xs font-bold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 dark:text-[var(--depot-yellow)]"
+            >
+              Full Pot View
+            </Link>
+          </div>
+
+          {sortedPots.length > 0 ? (
+            <div className="space-y-4">
+              {sortedPots.map((item) => {
+                const pct = Math.max(0, Math.min(100, item.revenueFraction * 100));
+                return (
+                  <div key={item.name} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 font-semibold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
+                        {item.name}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap tabular-nums text-[var(--depot-green)] dark:text-[var(--depot-yellow)]">
+                        π {item.balance.toFixed(2)}{" "}
+                        <span className="text-xs text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+                          ({pct.toFixed(1)}%)
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full bg-[#0e3a2e]/15 dark:bg-[#071b15]">
+                      <div
+                        className="h-full bg-[var(--depot-green)] dark:bg-[var(--depot-yellow)]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+              Revenue Pot allocations are temporarily unavailable.
+            </p>
+          )}
+        </div>
+
+        <ul className="divide-y divide-dashed divide-[#0e3a2e]/25 border-y border-[var(--depot-green)]/25 dark:divide-[#ffd200]/25 dark:border-[#ffd200]/30 lg:col-span-6">
+          <li className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <ShieldCheck
+                aria-hidden="true"
+                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--depot-green)] dark:text-[var(--depot-yellow)]"
+              />
+              <div>
+                <h3 className="depot-display text-xl font-bold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
+                  Blockchain Verified
+                </h3>
+                <p className="mt-1 max-w-[40ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+                  Inspect the MitiMara Pi Mainnet wallet ledger on Pi Explorer.
+                </p>
+              </div>
+            </div>
+            <Link
+              href={explorerHref}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(depotOutlineAdaptiveBtnClass, "inline-flex shrink-0 items-center justify-center")}
+            >
+              <DepotButtonLabel>
+                <span>View Explorer</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </DepotButtonLabel>
+            </Link>
+          </li>
+
+          <li className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <Eye
+                aria-hidden="true"
+                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--depot-green)] dark:text-[var(--depot-yellow)]"
+              />
+              <div>
+                <h3 className="depot-display text-xl font-bold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
+                  Community Audited
+                </h3>
+                <p className="mt-1 max-w-[40ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+                  Nearby Users physically confirm Tree Evidence and file Tree
+                  Reports when needed.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/app/verify-tree"
+              className={cn(depotOutlineAdaptiveBtnClass, "inline-flex shrink-0 items-center justify-center")}
+            >
+              <DepotButtonLabel>
+                <span>Join Verifiers</span>
+              </DepotButtonLabel>
+            </Link>
+          </li>
+
+          <li className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <FileCode2
+                aria-hidden="true"
+                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--depot-green)] dark:text-[var(--depot-yellow)]"
+              />
+              <div>
+                <h3 className="depot-display text-xl font-bold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
+                  Open Source
+                </h3>
+                <p className="mt-1 max-w-[40ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+                  Browse the public MitiMara repository and domain rules on
+                  GitHub.
+                </p>
+              </div>
+            </div>
+            <Link
+              href={siteConfig.links.github}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(depotOutlineAdaptiveBtnClass, "inline-flex shrink-0 items-center justify-center")}
+            >
+              <DepotButtonLabel>
+                <span>View on GitHub</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </DepotButtonLabel>
+            </Link>
+          </li>
+        </ul>
+      </div>
+
+      <div className="depot-weave-green mt-10 flex flex-col gap-6 p-6 text-[var(--depot-on-green)] sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div>
+          <h3 className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] sm:text-3xl">
+            Support Verified Reforestation
+          </h3>
+          <p className="mt-1.5 max-w-[50ch] text-sm text-[var(--depot-on-green-muted)]">
+            Subscribe with Pi for Ecosystem Points or send a one-time donation
+            directly to open Revenue Pots.
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-12 max-w-6xl mx-auto mb-16">
-          {/* Funding Breakdown */}
-          <Card className="bg-white/80 dark:bg-background/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                  <PieChart className="w-5 h-5 text-blue-600" />
-                </div>
-                Fund Allocation
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <p className="text-sm text-muted-foreground">
-                See how every Pi token donation is allocated across our
-                ecosystem
-              </p>
-
-              {[...(pots ?? [])]
-                .sort((a, b) => b.revenueFraction - a.revenueFraction)
-                .map((item, index) => (
-                  <div key={index} className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm font-medium">{item.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">
-                          {item.balance.toFixed(2)} Pi
-                        </span>
-                        <Badge variant="secondary" className="text-xs">
-                          {(item.revenueFraction * 100).toFixed(1)}%
-                        </Badge>
-                      </div>
-                    </div>
-                    <Progress
-                      value={item.revenueFraction * 100}
-                      className="h-2"
-                    />
-                  </div>
-                ))}
-
-              <div className="bg-muted/50 p-4 rounded-lg">
-                <p className="text-xs text-muted-foreground">
-                  💡 All allocations are automatically executed and publicly
-                  auditable on the Pi blockchain
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Real-time Impact */}
-          <Card className="bg-white/80 dark:bg-background/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                  <BarChart3 className="w-5 h-5 text-green-600" />
-                </div>
-                Live Impact Metrics
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <p className="text-sm text-muted-foreground">
-                Real-time data from our global reforestation network
-              </p>
-
-              <div className="grid grid-cols-2 gap-4">
-                {impactMetrics.map((metric, index) => (
-                  <div
-                    key={index}
-                    className="text-center p-4 bg-muted/30 rounded-lg"
-                  >
-                    <metric.icon
-                      className={`w-6 h-6 ${metric.color} mx-auto mb-2`}
-                    />
-                    <div className="text-2xl font-bold mb-1">
-                      {metric.value}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {metric.label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="bg-green-50 dark:bg-green-950/20 p-4 rounded-lg">
-                <p className="text-xs text-green-700 dark:text-green-400">
-                  🌱 Updated every 10 minutes from verified tree planting
-                  activities worldwide
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="flex flex-col gap-3 sm:flex-row sm:shrink-0">
+          <PaymentButton
+            purpose="subscribe"
+            size="lg"
+            className={cn(depotPrimaryBtnClass, "w-full sm:w-auto")}
+            buttonText="Start Subscription"
+          />
+          <PaymentButton
+            purpose="donate"
+            size="lg"
+            className={cn(depotOutlineOnGreenBtnClass, "w-full sm:w-auto")}
+            buttonText="Donate 100 Pi"
+            defaultAmount={100}
+          />
         </div>
-
-        {/* Verification & Audit */}
-        <div className="grid md:grid-cols-3 gap-8 mb-16">
-          <Card className="bg-white/80 dark:bg-background/80 backdrop-blur-sm border-0 shadow-lg text-center">
-            <CardContent className="p-6">
-              <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mx-auto mb-4">
-                <Shield className="w-6 h-6 text-blue-600" />
-              </div>
-              <h3 className="font-semibold mb-2">Blockchain Verified</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Every transaction and tree planting is recorded on the Pi
-                blockchain for permanent verification
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="bg-white/80 dark:bg-background/80"
-                asChild
-              >
-                <Link
-                  href={`${env.PI_EXPLORER_LINK}/accounts/${env.NEXT_PUBLIC_WALLET_ADDRESS}`}
-                >
-                  <ExternalLink className="w-4 h-4 mr-2" />
-                  View on Explorer
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-white/80 dark:bg-background/80 backdrop-blur-sm border-0 shadow-lg text-center">
-            <CardContent className="p-6">
-              <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-4">
-                <Eye className="w-6 h-6 text-green-600" />
-              </div>
-              <h3 className="font-semibold mb-2">Community Audited</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Our community of verifiers ensures every tree is real and
-                properly planted
-              </p>
-              <Button
-                variant="outline"
-                asChild
-                size="sm"
-                className="bg-white/80 dark:bg-background/80"
-              >
-                <Link href="/app/verify-tree">
-                  <Users className="w-4 h-4 mr-2" />
-                  Join Verifiers
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-white/80 dark:bg-background/80 backdrop-blur-sm border-0 shadow-lg text-center">
-            <CardContent className="p-6">
-              <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mx-auto mb-4">
-                <FileText className="w-6 h-6 text-purple-600" />
-              </div>
-              <h3 className="font-semibold mb-2">Open Source</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Our entire platform is open source and regularly audited by
-                security experts
-              </p>
-              <ComingSoonButton />
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Final CTA */}
-        <Card className="bg-gradient-to-r from-green-600 to-blue-600 text-white border-0">
-          <CardContent className="p-8 text-center">
-            <h3 className="text-2xl font-bold mb-4">
-              Ready to Make a Difference?
-            </h3>
-            <p className="text-green-100 mb-6 max-w-2xl mx-auto">
-              Join thousands of environmental champions who trust Mitimara to
-              create real, verified impact in the fight against climate change.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <PaymentButton
-                purpose="subscribe"
-                size="lg"
-                className="bg-white text-green-600 hover:bg-gray-100 rounded-md"
-                buttonText={"Start Your Subscription"}
-              />
-              <PaymentButton
-                purpose="donate"
-                size="lg"
-                className="border-white text-white hover:bg-white/10 bg-transparent rounded-md"
-                buttonText={"Make a One-Time Donation"}
-                defaultAmount={100}
-              />
-            </div>
-          </CardContent>
-        </Card>
       </div>
-    </section>
+    </DepotCourse>
   );
 }

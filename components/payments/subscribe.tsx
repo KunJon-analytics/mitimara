@@ -40,9 +40,7 @@ const Subscribe = ({
   const [isPending, startTransition] = useTransition();
   const queryClient = useQueryClient();
 
-  const defaultDescription = `Unlock ${subscriptionConfig.userPointsPerPi} ${siteConfig.name} points
-            with a Pi subscription. Help grow our green community and get
-            rewarded. Your support means the world (literally). 🌍💚`;
+  const defaultDescription = `Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points for planting trees, verifying nearby plantings, and funding open Revenue Pots.`;
 
   const renderedText =
     props.size === "icon" ? (
@@ -50,7 +48,7 @@ const Subscribe = ({
     ) : (
       buttonText ?? (
         <>
-          <Pi className="h-4 w-4" /> Donate
+          <Pi className="h-4 w-4" /> Subscribe
         </>
       )
     );
@@ -109,12 +107,14 @@ const Subscribe = ({
           {...props}
           onClick={() => setOpen(true)}
         >
-          {renderedText}
+          <span className="inline-flex items-center justify-center gap-2">
+            {renderedText}
+          </span>
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Join the {siteConfig.name} Tribe! 🌟</CredenzaTitle>
+          <CredenzaTitle>Subscribe for Ecosystem Points</CredenzaTitle>
           <CredenzaDescription>
             {modalDescription ? modalDescription : defaultDescription}
           </CredenzaDescription>
@@ -125,7 +125,7 @@ const Subscribe = ({
             {isPending ? <LoadingAnimation /> : "Subscribe"}
           </Button>
           <CredenzaClose asChild>
-            <Button variant={"destructive"} type="button">
+            <Button variant={"outline"} type="button">
               Cancel
             </Button>
           </CredenzaClose>

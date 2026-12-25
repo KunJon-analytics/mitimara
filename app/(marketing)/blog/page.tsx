@@ -10,8 +10,12 @@ import {
 import { Timeline } from "@/components/content/timeline";
 import { Button } from "@/components/ui/button";
 import { getBlogPosts } from "@/lib/content/utils";
-import { Shell } from "@/components/common/shell";
-import { siteConfig } from "@/config/site";
+import {
+  DepotButtonLabel,
+  DepotCourse,
+  depotOutlineAdaptiveBtnClass,
+} from "@/components/marketing/depot-primitives";
+import { cn } from "@/lib/utils";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -40,12 +44,17 @@ export default function Post() {
     .slice(0, ITEMS_PER_PAGE);
 
   return (
-    <Shell>
+    <DepotCourse tone="prose" seamTop={false} className="py-10 sm:py-14">
       <Timeline
-        title="Blog"
-        description={`All the latest articles and news from ${siteConfig.name}.`}
+        title="Blog & Field Guides"
+        description="Field guides, verification rules, and Pi Mainnet updates from MitiMara."
         actions={
-          <Button variant="outline" size="icon" asChild>
+          <Button
+            variant="outline"
+            size="icon"
+            asChild
+            className="h-10 w-10 rounded-none border-[1.5px] border-[var(--depot-green)] bg-transparent text-[var(--depot-green)] shadow-none hover:bg-[var(--depot-green)] hover:text-[var(--depot-yellow)] dark:border-[var(--depot-yellow)] dark:text-[var(--depot-yellow)] dark:hover:bg-[var(--depot-yellow)] dark:hover:text-[var(--depot-yellow-ink)]"
+          >
             <a href="/blog/feed.xml" target="_blank" rel="noreferrer">
               <Rss className="h-4 w-4" />
               <span className="sr-only">RSS feed</span>
@@ -59,20 +68,26 @@ export default function Post() {
             publishedAt={post.metadata.publishedAt}
             imageSrc={`/${post.metadata.image ?? "assets/og/blog/default.png"}`}
             title={post.metadata.title}
-            href={`./blog/${post.slug}`}
+            href={`/blog/${post.slug}`}
             priority={i < 2}
           >
-            <div className="prose dark:prose-invert">
-              <p>{post.metadata.summary}</p>
-            </div>
+            <p className="max-w-[65ch] text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
+              {post.metadata.summary}
+            </p>
             <div>
-              <Button variant="outline" className="rounded-full" asChild>
-                <Link href={`./blog/${post.slug}`}>Read the Article</Link>
-              </Button>
+              <Link
+                href={`/blog/${post.slug}`}
+                className={cn(
+                  depotOutlineAdaptiveBtnClass,
+                  "inline-flex items-center justify-center"
+                )}
+              >
+                <DepotButtonLabel>Read Article</DepotButtonLabel>
+              </Link>
             </div>
           </Timeline.Article>
         ))}
       </Timeline>
-    </Shell>
+    </DepotCourse>
   );
 }

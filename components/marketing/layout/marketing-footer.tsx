@@ -2,10 +2,11 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { socialsConfig } from "@/config/socials";
+import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { ModeToggle } from "@/components/common/mode-toggle";
-import { Shell } from "@/components/common/shell";
-import Donate from "@/components/payments/donate";
+import PaymentButton from "@/components/payments/payment-button";
+import { depotOutlineOnGreenBtnClass } from "@/components/marketing/depot-primitives";
 import { BrandName } from "./brand-name";
 import { SocialIconButton } from "./social-icon-button";
 
@@ -15,56 +16,74 @@ interface Props {
 
 export function MarketingFooter({ className }: Props) {
   return (
-    <footer className={cn("w-full", className)}>
-      <Shell className="grid gap-6">
-        <div className="grid grid-cols-2 gap-6 md:grid-cols-5">
-          <div className="col-span-2 flex flex-col gap-3">
-            <div>
-              <BrandName />
-              <p className="mt-2 max-w-md font-light text-muted-foreground text-sm">
-                Tree planting platform rewarding users with Pi tokens for
-                planting and verifying trees.
-                <br />
-                <span className="underline decoration-dotted underline-offset-2">
-                  Go Green
-                </span>
-              </p>
+    <footer
+      className={cn(
+        "w-full border-t border-[var(--depot-yellow)]/35 bg-[var(--depot-green-deep)] text-[var(--depot-on-green)]",
+        className
+      )}
+    >
+      <div aria-hidden="true" className="depot-seam-on-green" />
+      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
+          <div className="col-span-2 flex flex-col gap-4">
+            <BrandName variant="depot" />
+            <p className="max-w-sm text-sm leading-relaxed text-[var(--depot-on-green-muted)]">
+              Peer-verified tree planting on Pi Mainnet. Plant geotagged Trees,
+              complete 2-of-3 verifications within 2 km, and earn Pi backed by
+              open Revenue Pots.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {socialsConfig.map(({ title, href, icon }) => (
+                <SocialIconButton key={title} {...{ href, icon, title }} />
+              ))}
+              <ModeToggle className="relative h-10 w-10 rounded-none border-[var(--depot-yellow)]/45 bg-transparent text-[var(--depot-on-green)] shadow-none hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)] focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]" />
             </div>
           </div>
-          <div className="order-2 flex flex-col gap-3 text-sm">
-            <p className="font-semibold text-foreground">Resources</p>
-            <FooterLink href="/#faq" label="FAQ" />
-            <FooterLink href="/blog" label="Blog" />
-            <FooterLink href="/about" label="About" />
+
+          <div className="flex flex-col gap-2.5 text-sm">
+            <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
+              Platform
+            </p>
+            <FooterLink href="/app/trees" label="Trees Map" />
+            <FooterLink href="/revenue-pots" label="Revenue Pots" />
+            <FooterLink href="/donate" label="Donate" />
           </div>
-          <div className="order-3 flex flex-col gap-3 text-sm">
-            <p className="font-semibold text-foreground">Company</p>
+
+          <div className="flex flex-col gap-2.5 text-sm">
+            <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
+              Field Guides
+            </p>
+            <FooterLink href="/blog/how-to-plant-a-tree" label="How to Plant" />
+            <FooterLink href="/blog/how-to-verify-a-tree" label="How to Verify" />
+            <FooterLink href="/blog" label="All Articles" />
+          </div>
+
+          <div className="flex flex-col gap-2.5 text-sm">
+            <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
+              Project
+            </p>
+            <FooterLink href="/about" label="About" />
             <FooterLink href="/roadmap" label="Roadmap" />
             <FooterLink href="/legal/terms" label="Terms" />
             <FooterLink href="/legal/privacy" label="Privacy" />
-          </div>
-          <div className="order-3 flex flex-col gap-3 text-sm">
-            <p className="font-semibold text-foreground">Tools</p>
-            <FooterLink href="/revenue-pots" label="Revenue Pots" />
-            <FooterLink href="/blog/how-to-plant-a-tree" label="Plant a Tree" />
-            <FooterLink
-              href="/blog/how-to-verify-a-tree"
-              label="Verify a Tree"
-            />
+            <FooterLink href={siteConfig.links.github} label="GitHub" external />
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {socialsConfig.map(({ title, href, icon }) => (
-              <SocialIconButton key={title} {...{ href, icon, title }} />
-            ))}
-          </div>
-          <div className="flex gap-3 text-right md:text-left">
-            <Donate />
-            <ModeToggle />
-          </div>
+
+        <div className="depot-seam-on-green" />
+
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <p className="text-xs text-[var(--depot-on-green-muted)] tabular-nums">
+            © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
+            Live on Pi Mainnet.
+          </p>
+          <PaymentButton
+            purpose="donate"
+            className={cn(depotOutlineOnGreenBtnClass, "min-h-9 px-5 py-2 text-xs")}
+            buttonText="Donate Pi"
+          />
         </div>
-      </Shell>
+      </div>
     </footer>
   );
 }
@@ -87,12 +106,12 @@ function FooterLink({ href, label, external = false }: FooterLinkProps) {
 
   return (
     <Link
-      className="flex flex-wrap gap-1 w-fit items-center text-muted-foreground underline underline-offset-4 hover:text-foreground hover:no-underline"
+      className="inline-flex w-fit items-center gap-1 text-[var(--depot-on-green-muted)] underline-offset-4 transition-colors hover:text-[var(--depot-yellow)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
       href={href}
       {...externalProps}
     >
-      {label}
-      {isExternal ? <ArrowUpRight className="h-4 w-4 flex-shrink-0" /> : null}
+      <span>{label}</span>
+      {isExternal ? <ArrowUpRight className="h-3.5 w-3.5 shrink-0" /> : null}
     </Link>
   );
 }

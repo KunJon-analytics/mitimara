@@ -37,15 +37,15 @@ export function EditGeneralInfo({ defaultValues }: EditGeneralInfoProps) {
 
   useEffect(() => {
     const toastId = toast.info(
-      `Action Required: Deposit Bounty ${
-        addUpdateDate ? "& Update Dates " : ""
-      }🛑`,
+      `Action Required: Deposit Bounty${
+        addUpdateDate ? " & Update Dates" : ""
+      }`,
       {
-        description: `Please deposit the bounty to start the contest. ${
+        description: `Please deposit the bounty to start the contest.${
           addUpdateDate
-            ? "Also, update the start/end dates if they are in the past."
+            ? " Also update the start/end dates if they are in the past."
             : ""
-        } 🌳💚`,
+        }`,
       }
     );
 
@@ -63,7 +63,7 @@ export function EditGeneralInfo({ defaultValues }: EditGeneralInfoProps) {
   // 2. Define a submit handler.
   function onSubmit(values: UpdateBountySchema) {
     // Do something with the form values.
-    // ✅ This will be type-safe and validated.
+    // Validated form values.
     startTransition(async () => {
       try {
         const result = await updateBountyHunt({

@@ -44,7 +44,7 @@ export function FormC() {
   // 2. Define a submit handler.
   function onSubmit(values: CreateBountySchema) {
     // Do something with the form values.
-    // ✅ This will be type-safe and validated.
+    // Validated form values.
 
     startTransition(async () => {
       try {

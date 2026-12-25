@@ -34,7 +34,7 @@ export function FormB() {
   // 2. Define a submit handler.
   function onSubmit(values: z.infer<typeof formBSchema>) {
     // Do something with the form values.
-    // ✅ This will be type-safe and validated.
+    // Validated form values.
     setFormState((prevState) => {
       return { ...prevState, ...values };
     });

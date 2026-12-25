@@ -116,7 +116,9 @@ export function CustomMDX(props: MDXRemoteProps) {
   return (
     <MDXRemote
       {...props}
-      options={{ scope: data }}
+      // Safe only because callers load trusted local content/**/*.mdx files (dynamicParams = false).
+      // Do not pass user-supplied MDX here while blockJS is disabled for {siteName} / rule interpolation.
+      options={{ scope: data, blockJS: false, blockDangerousJS: true }}
       components={{ ...components, ...(props.components || {}) }}
     />
   );

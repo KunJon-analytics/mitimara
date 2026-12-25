@@ -95,8 +95,8 @@ export default function ChatSupport() {
       position="bottom-right"
     >
       <ExpandableChatHeader className="flex-col text-center justify-center">
-        <h1 className="text-xl font-semibold">Chat with our AI ✨</h1>
-        <p>Ask any question for our AI to answer</p>
+        <h1 className="text-xl font-semibold">Mara Assistant</h1>
+        <p>Ask about planting, 2-of-3 verification, points, or Revenue Pots.</p>
         <div className="flex gap-2 items-center pt-2">
           <Button variant="secondary" asChild>
             <Link href={"/telegram"}>Telegram</Link>
@@ -143,7 +143,7 @@ export default function ChatSupport() {
                     variant={message.role === "user" ? "sent" : "received"}
                   >
                     <ChatBubbleAvatar
-                      fallback={message.role === "user" ? "👨🏽" : "🤖"}
+                      fallback={message.role === "user" ? "U" : "M"}
                     />
                     <ChatBubbleMessage>
                       {textContent ? (

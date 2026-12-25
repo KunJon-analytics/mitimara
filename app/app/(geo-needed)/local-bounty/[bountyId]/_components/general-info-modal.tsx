@@ -66,7 +66,7 @@ const GeneralInfoModal = ({
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Bounty Hunt Contest Details 🏆</CredenzaTitle>
+          <CredenzaTitle>Local Bounty Details</CredenzaTitle>
         </CredenzaHeader>
         <CredenzaBody>
           <Card>

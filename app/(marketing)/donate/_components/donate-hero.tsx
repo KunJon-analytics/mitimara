@@ -1,103 +1,74 @@
-import { TreesIcon as Tree, Heart, Globe, Users } from "lucide-react";
 import Link from "next/link";
+import { ArrowDown, Check } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import PaymentButton from "@/components/payments/payment-button";
+import {
+  DepotButtonLabel,
+  DepotCourse,
+  depotOutlineOnCalicoBtnClass,
+  depotPrimaryBtnOnCalicoClass,
+} from "@/components/marketing/depot-primitives";
+import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
+
+const proofLines = [
+  "Every Ecosystem Point backs verified physical tree planting and peer Tree Verifications.",
+  `Nearby Users within ${treeLogicConfig.maxVerifierDistance} km reach ${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum before rewards settle.`,
+  "Revenue Pot balances and split ratios are publicly inspectable alongside Pi Explorer.",
+] as const;
 
 export function DonateHero() {
   return (
-    <section className="relative py-20 overflow-hidden">
-      {/* Background Pattern */}
-      {/* <div className="absolute inset-0 bg-grid-pattern opacity-5"></div> */}
-
-      <div className="container mx-auto px-4 relative">
-        <div className="max-w-4xl mx-auto text-center">
-          {/* Badge */}
-          <Badge variant="default" className="mb-6 px-4 py-2 text-sm">
-            <Heart className="w-4 h-4 mr-2" />
-            Join the Green Revolution
-          </Badge>
-
-          {/* Main Headline */}
-          <h1
-            className={cn(
-              "text-4xl text-foreground md:text-6xl mb-6 font-bold",
-              "bg-gradient-to-tl from-0% from-[hsl(var(--muted))] to-40% to-[hsl(var(--foreground))] bg-clip-text text-transparent"
-            )}
-          >
-            Plant Trees,
-            <br />
-            Change the World
+    <DepotCourse tone="calico" seamTop={false} className="py-10 sm:py-14">
+      <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
+        <div className="space-y-6 lg:col-span-7">
+          <h1 className="depot-display text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)] [text-wrap:balance]">
+            Fund Verified Reforestation With Pi
           </h1>
 
-          {/* Subtitle */}
-          <p className="mx-auto max-w-md text-lg text-muted-foreground md:max-w-xl mb-8 leading-relaxed">
-            Support Mitimara&apos;s mission to create a decentralized,
-            community-driven reforestation network. Your contribution powers our
-            dual-points ecosystem that rewards real environmental action.
+          <p className="max-w-[54ch] text-base leading-relaxed text-[var(--depot-calico-muted)] sm:text-lg">
+            Fund physical, peer-verified trees on Pi Mainnet. Donations and
+            subscriptions flow into open Revenue Pots that pay planters and
+            verifiers.
           </p>
 
-          {/* Key Benefits */}
-          <div className="grid md:grid-cols-3 gap-6 mb-12">
-            <Card className="border-0 bg-white/60 dark:bg-background/60 backdrop-blur-sm">
-              <CardContent className="p-6 text-center">
-                <Tree className="w-8 h-8 text-primary mx-auto mb-3" />
-                <h3 className="font-semibold mb-2">Real Impact</h3>
-                <p className="text-sm text-muted-foreground">
-                  Every point funds verified tree planting and community
-                  verification
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-0 bg-white/60 dark:bg-background/60 backdrop-blur-sm">
-              <CardContent className="p-6 text-center">
-                <Users className="w-8 h-8 text-warning mx-auto mb-3" />
-                <h3 className="font-semibold mb-2">Community Driven</h3>
-                <p className="text-sm text-muted-foreground">
-                  Powered by local communities who plant and verify trees
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-0 bg-white/60 dark:bg-background/60 backdrop-blur-sm">
-              <CardContent className="p-6 text-center">
-                <Globe className="w-8 h-8 text-pi mx-auto mb-3" />
-                <h3 className="font-semibold mb-2">Global Scale</h3>
-                <p className="text-sm text-muted-foreground">
-                  Blockchain-powered transparency across all continents
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             <PaymentButton
               purpose="donate"
               size="lg"
-              className="px-8 py-6 text-lg rounded-none"
-              buttonText={
-                <>
-                  <Heart className="w-5 h-5 mr-2" />
-                  Start Supporting Now
-                </>
-              }
+              className={cn(depotPrimaryBtnOnCalicoClass, "w-full sm:w-auto")}
+              buttonText="Donate Pi Now"
             />
-            <Button
-              variant="outline"
-              size="lg"
-              className="px-8 py-6 text-lg backdrop-blur-sm"
-              asChild
+            <Link
+              href="#transparency"
+              className={cn(
+                depotOutlineOnCalicoBtnClass,
+                "inline-flex w-full items-center justify-center sm:w-auto"
+              )}
             >
-              <Link href={"#how-it-works"}> Learn How It Works</Link>
-            </Button>
+              <DepotButtonLabel>
+                <span>Inspect Fund Allocation</span>
+                <ArrowDown className="h-4 w-4" />
+              </DepotButtonLabel>
+            </Link>
           </div>
         </div>
+
+        <ul className="divide-y divide-dashed divide-[#0e3a2e]/25 border-y border-[#0e3a2e]/25 text-sm lg:col-span-5">
+          {proofLines.map((line) => (
+            <li
+              key={line}
+              className="flex items-start gap-3 py-3.5 text-[var(--depot-calico-ink)]"
+            >
+              <Check
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--depot-green)]"
+              />
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-    </section>
+    </DepotCourse>
   );
 }

@@ -17,18 +17,22 @@ export function Timeline({
   actions,
 }: TimelineProps) {
   return (
-    <div className="grid gap-8">
-      <div className="grid gap-4 md:grid-cols-5 md:gap-8">
-        <div className="md:col-span-1" />
-        <div className="flex items-end justify-between gap-3 md:col-span-4">
-          <div className="grid gap-4">
-            <h1 className="font-cal text-4xl text-foreground">{title}</h1>
-            <p className="text-muted-foreground">{description}</p>
-          </div>
-          <div>{actions}</div>
+    <div className="grid gap-10">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--depot-green)]/25 pb-6 dark:border-[#ffd200]/30">
+        <div className="space-y-2">
+          <h1 className="depot-display text-[clamp(2.4rem,7vw,4rem)] font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]">
+            {title}
+          </h1>
+          <p className="max-w-[58ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
+            {description}
+          </p>
         </div>
+        {actions ? <div>{actions}</div> : null}
       </div>
-      {children}
+
+      <div className="divide-y divide-dashed divide-[#0e3a2e]/25 dark:divide-[#ffd200]/25">
+        {children}
+      </div>
     </div>
   );
 }
@@ -51,30 +55,40 @@ function Article({
   href,
 }: ArticleProps) {
   return (
-    <article className="grid grid-cols-1 gap-4 md:grid-cols-5 md:gap-6">
-      <div className="relative row-span-2">
-        <div className="sticky top-20">
-          <time className="order-2 font-mono text-muted-foreground text-sm md:order-1 md:col-span-1">
-            {formatDate(publishedAt)}
-          </time>
-        </div>
-      </div>
-      <div className="relative order-1 aspect-video w-full overflow-hidden rounded-md border border-border md:order-2 md:col-span-4">
-        <Link href={href}>
-          <Image
-            src={imageSrc}
-            fill={true}
-            alt={title}
-            placeholder="blur"
-            blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-            className="object-cover"
-            quality={40}
-            priority={priority}
-          />
+    <article className="grid grid-cols-1 gap-6 py-8 first:pt-2 md:grid-cols-12 md:gap-8">
+      <div className="md:col-span-5">
+        <Link
+          href={href}
+          className="block overflow-hidden border border-[var(--depot-green)]/30 bg-[var(--depot-calico-band)] p-1.5 dark:border-[#ffd200]/35 dark:bg-[#09271f]"
+        >
+          <div className="relative aspect-video w-full overflow-hidden">
+            <Image
+              src={imageSrc}
+              fill
+              alt={title}
+              sizes="(max-width: 768px) 100vw, 40vw"
+              placeholder="blur"
+              blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+              className="object-cover"
+              quality={70}
+              priority={priority}
+            />
+          </div>
         </Link>
       </div>
-      <div className="order-3 grid grid-cols-1 gap-4 md:col-span-4 md:col-start-2">
-        <h2 className="font-cal text-2xl text-foreground">{title}</h2>
+
+      <div className="flex flex-col justify-center gap-3 md:col-span-7">
+        <time className="depot-label text-xs font-bold text-[var(--depot-green)] tabular-nums dark:text-[var(--depot-yellow)]">
+          {formatDate(publishedAt)}
+        </time>
+        <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)] sm:text-3xl">
+          <Link
+            href={href}
+            className="hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+          >
+            {title}
+          </Link>
+        </h2>
         {children}
       </div>
     </article>

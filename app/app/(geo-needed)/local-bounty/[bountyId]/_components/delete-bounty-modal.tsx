@@ -70,11 +70,10 @@ const DeleteBountyModal = ({
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Delete Local Bounty Hunt 🛑</CredenzaTitle>
+          <CredenzaTitle>Delete Local Bounty</CredenzaTitle>
           <CredenzaDescription>
             Are you sure you want to delete the Local Bounty Hunt contest? This
             action cannot be undone and will permanently remove the contest.
-            🌿💚
           </CredenzaDescription>
         </CredenzaHeader>
 

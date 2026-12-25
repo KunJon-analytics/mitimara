@@ -47,11 +47,11 @@ export function CreateBountyForm() {
   return (
     <Card className="mb-16 max-w-fit sm:max-w-lg">
       <CardHeader>
-        <CardTitle>Create Local Bounty Hunt 🏆</CardTitle>
+        <CardTitle>Create Local Bounty</CardTitle>
         <CardDescription>
           Set up a Local Bounty Hunt on MitiMara! Specify location, radius,
           bounty, and duration to reward tree planters and verifiers with Pi
-          tokens. 🌳💚
+          tokens.
         </CardDescription>
       </CardHeader>
       <Stepper className="p-4" currentStep={formStep} />

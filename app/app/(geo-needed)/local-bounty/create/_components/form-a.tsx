@@ -27,9 +27,9 @@ export function FormA() {
   const { accessToken, centerLatitude, centerLongitude, radius } = formState;
 
   useEffect(() => {
-    const toastId = toast.warning("Location Set & Points Deduction Notice 🛑", {
+    const toastId = toast.warning("Location Set & Points Deduction Notice", {
       description:
-        "Once the location is set, it can't be changed. You'll be deducted 5 MitiMara points, claimable (3x) only after bounty deposit. 🌳💚",
+        "Once the location is set, it can't be changed. You'll be deducted 5 MitiMara points, claimable (3x) only after bounty deposit.",
       duration: 9000,
     });
 
@@ -54,7 +54,7 @@ export function FormA() {
   // 2. Define a submit handler.
   function onSubmit(values: z.infer<typeof formASchema>) {
     // Do something with the form values.
-    // ✅ This will be type-safe and validated.
+    // Validated form values.
     setFormState((prevState) => {
       return { ...prevState, ...values };
     });

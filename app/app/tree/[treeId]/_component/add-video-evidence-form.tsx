@@ -47,7 +47,7 @@ const AddVideoEvidenceForm = ({ treeId }: AddVideoEvidenceFormProps) => {
   // 2. Define a submit handler.
   function onSubmit(values: TreeEvidenceSchema) {
     // Do something with the form values.
-    // ✅ This will be type-safe and validated.
+    // Validated form values.
     startTransition(async () => {
       try {
         const result = await addTreeEvidence(values);

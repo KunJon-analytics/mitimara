@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,7 +10,17 @@ import { cn } from "@/lib/utils";
 import useCurrentSession from "@/components/providers/session-provider";
 import LoginModal from "@/components/auth/login-modal";
 
-export function LoginButton({ className, ...props }: ButtonProps) {
+type LoginButtonProps = ButtonProps & {
+  buttonText?: ReactNode;
+  loggedInText?: ReactNode;
+};
+
+export function LoginButton({
+  className,
+  buttonText,
+  loggedInText,
+  ...props
+}: LoginButtonProps) {
   const { session } = useCurrentSession();
   const pathname = usePathname();
   const redirect =
@@ -20,10 +31,21 @@ export function LoginButton({ className, ...props }: ButtonProps) {
   if (session.isLoggedIn) {
     return (
       <Button asChild className={cn("rounded-full", className)} {...props}>
-        <Link href="/app">Get Started</Link>
+        <Link href="/app">
+          <span className="inline-flex items-center justify-center gap-2">
+            {loggedInText ?? buttonText ?? "Get Started"}
+          </span>
+        </Link>
       </Button>
     );
   }
 
-  return <LoginModal redirect={redirect} className={className} {...props} />;
+  return (
+    <LoginModal
+      redirect={redirect}
+      buttonText={props.size === "icon" ? undefined : buttonText}
+      className={className}
+      {...props}
+    />
+  );
 }

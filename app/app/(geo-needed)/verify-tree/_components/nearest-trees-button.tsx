@@ -26,7 +26,11 @@ const NearestTreesButton = ({
 
   return (
     <Button {...props} asChild>
-      <Link href={href}>{buttontext}</Link>
+      <Link href={href}>
+        <span className="inline-flex items-center justify-center gap-2">
+          {buttontext}
+        </span>
+      </Link>
     </Button>
   );
 };

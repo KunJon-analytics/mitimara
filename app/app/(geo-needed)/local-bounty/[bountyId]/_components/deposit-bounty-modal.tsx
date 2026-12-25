@@ -98,12 +98,12 @@ const DepositBountyModal = ({
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Confirm Bounty Deposit 🏆</CredenzaTitle>
+          <CredenzaTitle>Confirm Bounty Deposit</CredenzaTitle>
           <CredenzaDescription>
             You are about to deposit {amount} Pi tokens for the{" "}
             <span className="font-semibold">{bountyTitle} </span>
             Local Bounty Hunt contest. This step will make the bounty public and
-            enable participants to start planting and verifying trees. 🌳💚
+            enable participants to start planting and verifying trees.
           </CredenzaDescription>
         </CredenzaHeader>
 

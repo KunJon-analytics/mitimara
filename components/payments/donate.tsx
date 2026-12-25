@@ -123,15 +123,17 @@ const Donate = ({
           {...props}
           onClick={() => setOpen(true)}
         >
-          {renderedText}
+          <span className="inline-flex items-center justify-center gap-2">
+            {renderedText}
+          </span>
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>{`${siteConfig.name}'s Tree Fund! 🌳`}</CredenzaTitle>
+          <CredenzaTitle>{`Donate Pi to ${siteConfig.name}`}</CredenzaTitle>
           <CredenzaDescription>
-            Thanks for fueling our green mission! Your donation makes the world
-            leafier and earns you good karma. 🌍💚
+            Fund verified tree planting and local verifier rewards through
+            MitiMara&apos;s open Revenue Pots.
           </CredenzaDescription>
         </CredenzaHeader>
         <Form {...form}>
@@ -159,7 +161,7 @@ const Donate = ({
                 {isPending ? <LoadingAnimation /> : "Donate Pi"}
               </Button>
               <CredenzaClose asChild>
-                <Button variant={"destructive"} type="button">
+                <Button variant={"outline"} type="button">
                   Cancel
                 </Button>
               </CredenzaClose>

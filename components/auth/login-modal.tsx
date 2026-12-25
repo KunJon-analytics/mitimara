@@ -47,26 +47,28 @@ const LoginModal = ({
     <Credenza>
       <CredenzaTrigger asChild>
         <Button className={cn("rounded-full", className)} {...props}>
-          {renderedText}
+          <span className="inline-flex items-center justify-center gap-2">
+            {renderedText}
+          </span>
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>Login</CredenzaTitle>
+          <CredenzaTitle>Sign in with Pi</CredenzaTitle>
           <CredenzaDescription>
-            Sign in to {siteConfig.name}
+            Authenticate through Pi Browser to access {siteConfig.name}.
           </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
-          Join us in making the planet greener! Sign in with your Pi Browser to
-          start planting trees and earning rewards.
+          Sign in with your Pi Browser wallet to plant geotagged Trees, verify
+          nearby plantings within 2 km, and earn Ecosystem Points.
         </CredenzaBody>
         <CredenzaFooter>
           <Button onClick={onClick} disabled={isPending}>
-            {isPending ? <LoadingAnimation /> : "Sign In"}
+            {isPending ? <LoadingAnimation /> : "Continue with Pi Browser"}
           </Button>
           <CredenzaClose asChild>
-            <Button variant={"destructive"}>Close</Button>
+            <Button variant={"outline"}>Cancel</Button>
           </CredenzaClose>
         </CredenzaFooter>
       </CredenzaContent>

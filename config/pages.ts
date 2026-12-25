@@ -16,14 +16,14 @@ export const marketingCompanyPagesConfig = [
   {
     href: "/about",
     title: "About",
-    description: "Empowering global tree-planting with Pi tokens. 🌍💚",
+    description: "Community-verified tree planting rewarded with Pi on Mainnet.",
     segment: "about",
     icon: "book",
   },
   {
     href: "/roadmap",
     title: "Roadmap",
-    description: `Track ${siteConfig.name}'s features and future plans. 🚀🌱`,
+    description: `Track ${siteConfig.name}'s shipped milestones and upcoming plans.`,
     segment: "roadmap",
     icon: "route",
   },

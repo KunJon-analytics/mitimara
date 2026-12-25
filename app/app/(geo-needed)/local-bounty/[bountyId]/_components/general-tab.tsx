@@ -29,7 +29,7 @@ export function GeneralTab({ bountyHunt }: GeneralTabProps) {
   const share = async () => {
     try {
       await window.Pi.openShareDialog(
-        "Share Bounty Hunt Contest 🌳",
+        "Share Local Bounty",
         contestLink
       );
     } catch (error) {

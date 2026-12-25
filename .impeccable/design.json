@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-25T10:25:00Z",
+  "title": "Design System: MitiMara",
+  "extensions": {
+    "colorMeta": {
+      "depot-green": {
+        "role": "primary",
+        "displayName": "Depot Green",
+        "canonical": "#0e3a2e",
+        "tonalRamp": ["#061914", "#09271f", "#0e3a2e", "#144a3b", "#1f6652", "#3a8770", "#7fb3a2", "#d8e7e1"]
+      },
+      "depot-green-deep": {
+        "role": "primary",
+        "displayName": "Depot Green Deep",
+        "canonical": "#09271f",
+        "tonalRamp": ["#04120e", "#071b15", "#09271f", "#0f382d", "#185142", "#2d715f", "#6ca192", "#d1e3dd"]
+      },
+      "depot-green-raised": {
+        "role": "primary",
+        "displayName": "Depot Green Raised",
+        "canonical": "#144a3b",
+        "tonalRamp": ["#071b15", "#0c2c23", "#144a3b", "#1b614e", "#287c65", "#4b9c85", "#8dc0b0", "#deebe7"]
+      },
+      "depot-ground-dark": {
+        "role": "secondary",
+        "displayName": "Depot Ground Dark",
+        "canonical": "#09221b",
+        "tonalRamp": ["#030d0a", "#061813", "#09221b", "#113329", "#1c4b3d", "#326d5c", "#74a193", "#d4e4de"]
+      },
+      "depot-prose-dark": {
+        "role": "secondary",
+        "displayName": "Depot Prose Dark",
+        "canonical": "#0d2f25",
+        "tonalRamp": ["#051510", "#09221b", "#0d2f25", "#154436", "#205f4c", "#3a7f6a", "#78ab9b", "#d6e5e0"]
+      },
+      "chrome-yellow": {
+        "role": "primary",
+        "displayName": "Chrome Yellow",
+        "canonical": "#ffd200",
+        "tonalRamp": ["#332900", "#665200", "#997b00", "#cc9f00", "#ffd200", "#ffde42", "#ffe980", "#fff6cc"]
+      },
+      "chrome-yellow-hover": {
+        "role": "primary",
+        "displayName": "Chrome Yellow Hover",
+        "canonical": "#f2c400",
+        "tonalRamp": ["#302700", "#614e00", "#917500", "#c29c00", "#f2c400", "#f5d440", "#f9e37f", "#fcf3cc"]
+      },
+      "chrome-yellow-ink": {
+        "role": "primary",
+        "displayName": "Chrome Yellow Ink",
+        "canonical": "#0b2d23",
+        "tonalRamp": ["#051410", "#071f18", "#0b2d23", "#124234", "#1d5d4b", "#377c68", "#78ab9c", "#d6e5e0"]
+      },
+      "calico-white": {
+        "role": "neutral",
+        "displayName": "Calico White",
+        "canonical": "#f2efe6",
+        "tonalRamp": ["#2d2b24", "#4f4b3f", "#756f5e", "#9b9581", "#bdb7a5", "#dbd6c8", "#e8e4d8", "#f2efe6"]
+      },
+      "calico-band": {
+        "role": "neutral",
+        "displayName": "Calico Band",
+        "canonical": "#e7e2d4",
+        "tonalRamp": ["#28261e", "#484437", "#6b6553", "#908973", "#b4ae98", "#cec8b6", "#e7e2d4", "#f3f0e7"]
+      },
+      "calico-ink": {
+        "role": "neutral",
+        "displayName": "Calico Ink",
+        "canonical": "#0e2b22",
+        "tonalRamp": ["#06130f", "#0a1e18", "#0e2b22", "#174134", "#235c4b", "#3d7a68", "#7ca89b", "#d7e5e0"]
+      },
+      "calico-muted": {
+        "role": "neutral",
+        "displayName": "Calico Muted",
+        "canonical": "#3a564c",
+        "tonalRamp": ["#16221e", "#243630", "#3a564c", "#4e7064", "#668b7e", "#87a79c", "#b4c9c1", "#e0eae6"]
+      },
+      "on-green-muted": {
+        "role": "neutral",
+        "displayName": "On-Green Muted",
+        "canonical": "#c2d4cb",
+        "tonalRamp": ["#1e2b24", "#32463d", "#4a665a", "#658677", "#85a496", "#a4beb2", "#c2d4cb", "#e6eee9"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Lead hero headlines across public landing and transparency pages."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Major cloth-course section titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel titles, Revenue Pot headers, stage headings, and blog article titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Readable supporting prose, FAQ answers, and long-form MDX field guides."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Navigation links, button labels, telemetry captions, and date stamps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "flat-layered",
+        "value": "none",
+        "purpose": "Flat dyed-cloth elevation relies on dye contrast, stitched seams, and crisp borders rather than drop shadows."
+      }
+    ],
+    "motion": [
+      {
+        "name": "depot-step-overshoot",
+        "value": "cubic-bezier(0.22, 1.22, 0.36, 1)",
+        "purpose": "Mechanical cloth-roll course stepping with slight physical overshoot and settle (420ms; instant under prefers-reduced-motion)."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Bias Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Bias-cut chrome-yellow primary CTA with level upright text inside.",
+      "html": "<button class=\"ds-btn-primary\"><span>Start in Pi Browser</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 12px 24px; background: #ffd200; color: #0b2d23; border: 1px solid rgba(11, 45, 35, 0.2); border-radius: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; transform: skewX(-10deg); cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary > span { display: inline-flex; align-items: center; gap: 8px; transform: skewX(10deg); } .ds-btn-primary:hover { background: #f2c400; } .ds-btn-primary:focus-visible { outline: 2px solid #ffd200; outline-offset: 2px; } .ds-btn-primary:active { transform: skewX(-10deg) translateY(1px); }"
+    },
+    {
+      "name": "Outline Bias Button",
+      "kind": "button",
+      "refersTo": "button-outline-green",
+      "description": "Transparent bias-cut secondary CTA framed in chrome yellow on green cloth.",
+      "html": "<button class=\"ds-btn-outline\"><span>Explore Verified Trees</span></button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 12px 24px; background: transparent; color: #ffd200; border: 1.5px solid #ffd200; border-radius: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; transform: skewX(-10deg); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; } .ds-btn-outline > span { display: inline-flex; align-items: center; gap: 8px; transform: skewX(10deg); } .ds-btn-outline:hover { background: #ffd200; color: #0b2d23; } .ds-btn-outline:focus-visible { outline: 2px solid #ffd200; outline-offset: 2px; } .ds-btn-outline:active { transform: skewX(-10deg) translateY(1px); }"
+    },
+    {
+      "name": "Depot Top Trim Header",
+      "kind": "nav",
+      "refersTo": "header-trim",
+      "description": "Deep bottle-green sticky navigation bar with active chrome-yellow bias chip.",
+      "html": "<header class=\"ds-header\"><a class=\"ds-brand\" href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"14\" r=\"12.5\" stroke=\"#ffd200\" stroke-width=\"1.5\"/><path d=\"M14 21v-7m0 0-4-4m4 4 4-4\" stroke=\"#ffd200\" stroke-width=\"1.5\"/></svg><span>MitiMara</span></a><nav class=\"ds-nav\"><a class=\"ds-nav-link ds-nav-active\" href=\"#\"><span>Donate</span></a><a class=\"ds-nav-link\" href=\"#\"><span>Pots</span></a><a class=\"ds-nav-link\" href=\"#\"><span>Blog</span></a></nav></header>",
+      "css": ".ds-header { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; background: #09271f; color: #f2efe6; border-bottom: 1px solid rgba(255, 210, 0, 0.35); font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; } .ds-brand { display: inline-flex; align-items: center; gap: 10px; color: #ffd200; text-decoration: none; font-size: 1.5rem; font-weight: 800; letter-spacing: 0.04em; } .ds-nav { display: flex; align-items: center; gap: 6px; } .ds-nav-link { padding: 6px 12px; color: #f2efe6; text-decoration: none; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; } .ds-nav-link:hover { color: #ffd200; } .ds-nav-link:focus-visible { outline: 2px solid #ffd200; outline-offset: 2px; } .ds-nav-active { background: #ffd200; color: #0b2d23; transform: skewX(-10deg); } .ds-nav-active > span { display: inline-block; transform: skewX(10deg); } .ds-nav-active:hover { color: #0b2d23; background: #f2c400; }"
+    },
+    {
+      "name": "Live Telemetry Cell",
+      "kind": "card",
+      "refersTo": "telemetry-cell",
+      "description": "Invariant ruled cell pairing chrome-yellow tabular numerals with calico labels.",
+      "html": "<div class=\"ds-stat\"><div class=\"ds-stat-val\">π 14.61</div><div class=\"ds-stat-lbl\">Open Pot Balance</div></div>",
+      "css": ".ds-stat { display: flex; flex-direction: column; justify-content: space-between; padding: 20px; background: rgba(9, 39, 31, 0.55); border: 1px solid rgba(255, 210, 0, 0.45); font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; } .ds-stat-val { font-size: 2.25rem; font-weight: 800; line-height: 0.96; color: #ffd200; font-variant-numeric: tabular-nums; } .ds-stat-lbl { margin-top: 6px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; color: #f2efe6; }"
+    },
+    {
+      "name": "Stalled Mid-Step Course Window",
+      "kind": "custom",
+      "refersTo": "course-window",
+      "description": "Signature pending-quorum course halted across a solid chrome-yellow seam band.",
+      "html": "<div class=\"ds-window\"><div class=\"ds-window-top\"><span>01 Listed · 1 of 3 Verified</span><span class=\"ds-window-muted\">Stalled Mid-Step</span></div><div class=\"ds-window-seam\">Pending Quorum · Awaiting Next Verifier Within 2 km</div><div class=\"ds-window-body\">02 · 2 of 3 Verification Quorum</div></div>",
+      "css": ".ds-window { border: 2px solid #ffd200; background: #0e3a2e; color: #f2efe6; overflow: hidden; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; } .ds-window-top { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 20px; background: #09271f; font-size: 1.25rem; font-weight: 800; color: rgba(255, 210, 0, 0.78); } .ds-window-muted { font-size: 0.75rem; letter-spacing: 0.08em; color: #c2d4cb; } .ds-window-seam { padding: 6px 20px; background: #ffd200; color: #0b2d23; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; } .ds-window-body { padding: 18px 20px; font-size: 1.75rem; font-weight: 800; color: #ffd200; }"
+    },
+    {
+      "name": "Revenue Pot Allocation Bar",
+      "kind": "custom",
+      "refersTo": "telemetry-cell",
+      "description": "Single-line tabular Revenue Pot balance paired with a flat chrome-yellow fill bar.",
+      "html": "<div class=\"ds-pot\"><div class=\"ds-pot-row\"><span>Planter / Verifier Rewards Pot</span><span class=\"ds-pot-amt\">π 9.93 (70.0%)</span></div><div class=\"ds-pot-track\"><div class=\"ds-pot-fill\" style=\"width: 70%\"></div></div></div>",
+      "css": ".ds-pot { padding: 16px; background: #09271f; color: #f2efe6; font-family: 'Barlow', sans-serif; font-size: 0.875rem; } .ds-pot-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-weight: 600; } .ds-pot-amt { white-space: nowrap; color: #ffd200; font-variant-numeric: tabular-nums; } .ds-pot-track { width: 100%; height: 10px; background: #071b15; } .ds-pot-fill { height: 100%; background: #ffd200; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Backlit Depot Destination Blind",
+    "overview": "MitiMara's public site trades speculative Web3 glow and rounded eco-charity SaaS templates for a physical transit destination blind: stacked courses of dyed duck cloth stepping under a fixed viewing window beside a punched brass-eyelet binding strip. The system puts verifiable proof—live Pi Mainnet tree counts, the 2 km 2-of-3 Verification Quorum, and public Revenue Pot allocations—front and center so Pi Browser mobile users understand the mechanism and take action in seconds.\n\nIn Phase 1, the design system is scoped via `.depot-surface` in `app/globals.css` across all public routes (`/`, `/donate`, `/revenue-pots`, `/blog`, `/about`, `/roadmap`, and `/legal/*`) while keeping the existing `/app/*` workspace isolated until Phase 2 migration. Both light mode (calico reading grounds alternating with drenched bottle-green telemetry courses) and dark mode (backlit deep bottle-green duck cloth with an inverted bleached-calico lead course) preserve high contrast and identical structural rhythm.",
+    "keyCharacteristics": [
+      "Full-bleed stacked cloth courses separated by double-hairline stitched seams",
+      "Continuous left-edge punched brass-eyelet binding rail running full page height",
+      "Condensed uppercase `Barlow Condensed` display legends paired with readable `Barlow` prose and tabular numerals",
+      "Bias-cut `-10deg` parallelogram buttons and active nav chips carrying level `+10deg` counter-skewed text",
+      "Strict flat textile elevation relying on dye contrast and crisp borders instead of soft drop shadows or glassmorphism"
+    ],
+    "rules": [
+      {
+        "name": "The Three-Dye Rule",
+        "body": "Every public surface pulls exclusively from bottle green, chrome yellow, and bleached calico tones (plus muted tints of those same inks). Never scatter unrelated rainbow status badges or decorative gradients across cards.",
+        "section": "colors"
+      },
+      {
+        "name": "The Rank-by-Inversion Rule",
+        "body": "The opening lead course prints dark bottle-green ink on pale bleached calico—even in dark mode—so the primary offer and working actions dominate the first viewport before the eye drops into drenched bottle-green telemetry below.",
+        "section": "colors"
+      },
+      {
+        "name": "The Level-Type Bias Rule",
+        "body": "Bias-cut containers apply `transform: skewX(-10deg)` while every direct child label wrapper applies `transform: skewX(10deg)`, preserving sharp `1.5px` borders on all four sides and unclipped keyboard focus rings while keeping text and icons upright and level.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Stalled-Seam Rule",
+        "body": "Pending 2-of-3 verification states render as the roll halted mid-step across a full-width chrome-yellow seam band—showing the recorded listing above the seam and the pending verification slots below—turning an abstract quorum rule into the system's signature state cue.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do keep all public-site copy aligned to `GLOSSARY.md` terms (`User`, `Tree`, `Tree Evidence`, `Tree Verification`, `Verification Quorum`, `Tree Report`, `Ecosystem Points`, `Policing Points`, `Revenue Pot`, `Points Exchange`).",
+      "Do use `PaymentButton` (`purpose=\"donate\"` / `\"subscribe\"`) rather than raw `Donate`/`Subscribe` components on public surfaces so logged-out visitors always see a working action.",
+      "Do wrap button text inside `DepotButtonLabel` (or an inner `<span>`) on every `.depot-bias` control so text stays level.",
+      "Do keep numeric balances, dates, and pot percentages in `tabular-nums` with `whitespace-nowrap` where inline beside titles.",
+      "Do scope Depot Blind overrides inside `.depot-surface` (including portaled Radix sheets) until `/app/*` migrates in Phase 2.",
+      "Do honor `prefers-reduced-motion: reduce` by snapping transitions instantaneously."
+    ],
+    "donts": [
+      "Don't place kickers, pill badges, or eyebrows above `<h1>` or section headings.",
+      "Don't use gradient text (`bg-clip-text text-transparent`), soft drop shadows, or translucent glassmorphism cards.",
+      "Don't substitute Unicode emoji for UI icons—use crisp `lucide-react` icons in matching weight.",
+      "Don't ship dead \"Coming Soon\" buttons, stale Testnet copy, or unverified claims/testimonials.",
+      "Don't tint or crop editorial/blog photography inside the dyed cloth frame; mat foreign images cleanly on neutral ground with a hairline border.",
+      "Don't pass user-supplied MDX content into `CustomMDX` while `blockJS: false` is enabled for trusted static `content/**/*.mdx` interpolation."
+    ]
+  }
+}

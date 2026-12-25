@@ -1,15 +1,10 @@
 "use client";
 
-import Link, { type LinkProps } from "next/link";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import * as React from "react";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -18,77 +13,107 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { marketingPagesConfig } from "@/config/pages";
 import { socialsConfig } from "@/config/socials";
 import { cn } from "@/lib/utils";
-import { Icons, type ValidIcon } from "@/components/common/icons";
+import { ModeToggle } from "@/components/common/mode-toggle";
+import {
+  DepotButtonLabel,
+  depotPrimaryBtnClass,
+} from "@/components/marketing/depot-primitives";
+import { BrandName } from "./brand-name";
 import { LoginButton } from "./login-button";
 import { SocialIconButton } from "./social-icon-button";
 
+const menuLinks = [
+  { href: "/", label: "Home" },
+  { href: "/app/trees", label: "Trees Map" },
+  { href: "/donate", label: "Donate" },
+  { href: "/revenue-pots", label: "Revenue Pots" },
+  { href: "/blog", label: "Blog & Guides" },
+  { href: "/about", label: "About" },
+  { href: "/roadmap", label: "Roadmap" },
+  { href: "/legal/terms", label: "Terms" },
+  { href: "/legal/privacy", label: "Privacy" },
+] as const;
+
 export function MarketingMenu() {
   const [open, setOpen] = React.useState(false);
+  const pathname = usePathname();
 
   return (
-    <Sheet open={open} onOpenChange={(value) => setOpen(value)}>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button
           size="icon"
           variant="outline"
-          className="rounded-full"
-          aria-label="menu"
+          className="h-11 w-11 rounded-none border-[var(--depot-yellow)]/55 bg-transparent text-[var(--depot-yellow)] shadow-none hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)] focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+          aria-label="Open menu"
         >
-          <Menu className="h-6 w-6" />
+          <Menu className="h-5 w-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="top" className={cn("flex flex-col")}>
-        <SheetHeader>
-          <SheetTitle className="text-left">Menu</SheetTitle>
+      <SheetContent
+        side="right"
+        className="depot-surface flex w-[86vw] max-w-sm flex-col border-l border-[#ffd200]/35 bg-[#09271f] p-0 text-[#f2efe6]"
+      >
+        <SheetHeader className="border-b border-[var(--depot-yellow)]/25 px-5 py-4">
+          <SheetTitle className="text-left">
+            <BrandName variant="depot" />
+          </SheetTitle>
         </SheetHeader>
-        <div className="flex flex-1 flex-col justify-between gap-8">
-          <ul className="grid gap-1">
-            {marketingPagesConfig.map(({ href, title, icon, children }) => {
-              if (!children) {
-                return (
-                  <ListItemSingle
-                    title={title}
-                    className="w-full"
-                    key={href}
-                    href={href}
-                    icon={icon}
-                    onClick={() => setOpen(false)}
-                  />
-                );
-              }
 
+        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-5 py-4">
+          <ul className="divide-y divide-dashed divide-[#ffd200]/30">
+            {menuLinks.map((item) => {
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
               return (
-                <li key={href}>
-                  <Accordion type="single" collapsible className="w-full">
-                    <AccordionItem value={title}>
-                      <AccordionTrigger>{title}</AccordionTrigger>
-                      <AccordionContent>
-                        <ul>
-                          {children.map((page) => {
-                            const { href, title, icon } = page;
-
-                            return (
-                              <ListItem
-                                key={href}
-                                title={title}
-                                href={href}
-                                icon={icon}
-                                onClick={() => setOpen(false)}
-                              />
-                            );
-                          })}
-                        </ul>
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "depot-label flex min-h-12 items-center justify-between py-3 text-base font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd200]",
+                      isActive
+                        ? "text-[#ffd200]"
+                        : "text-[#f2efe6] hover:text-[#ffd200]"
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {isActive ? (
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 bg-[#ffd200]"
+                      />
+                    ) : null}
+                  </Link>
                 </li>
               );
             })}
           </ul>
-          <div className="flex justify-between gap-2">
+        </nav>
+
+        <div className="border-t border-[#ffd200]/30 px-5 py-5 space-y-4">
+          <React.Suspense
+            fallback={
+              <Button asChild className={cn(depotPrimaryBtnClass, "w-full")}>
+                <Link href="/app" onClick={() => setOpen(false)}>
+                  <DepotButtonLabel>Start in Pi Browser</DepotButtonLabel>
+                </Link>
+              </Button>
+            }
+          >
+            <LoginButton
+              buttonText="Start in Pi Browser"
+              loggedInText="Open MitiMara App"
+              className={cn(depotPrimaryBtnClass, "w-full")}
+            />
+          </React.Suspense>
+
+          <div className="flex items-center justify-between gap-3">
             <ul className="flex flex-wrap gap-2">
               {socialsConfig.map((props) => (
                 <li key={props.title}>
@@ -96,65 +121,10 @@ export function MarketingMenu() {
                 </li>
               ))}
             </ul>
-            <React.Suspense
-              fallback={
-                <Button asChild className="rounded-full">
-                  <Link href="/app">Get Started</Link>
-                </Button>
-              }
-            >
-              <LoginButton variant="outline" />
-            </React.Suspense>
+            <ModeToggle className="relative h-10 w-10 rounded-none border-[#ffd200]/45 bg-transparent text-[#f2efe6] shadow-none hover:border-[#ffd200] hover:bg-[#ffd200] hover:text-[#0b2d23]" />
           </div>
         </div>
       </SheetContent>
     </Sheet>
   );
 }
-
-const ListItem = React.forwardRef<
-  React.ElementRef<"a">,
-  React.ComponentPropsWithoutRef<"a"> & LinkProps & { icon: ValidIcon }
->(({ className, title, icon, ...props }, ref) => {
-  // TODO: if external, add Arrow-Right-Up Icon
-  const Icon = Icons[icon];
-  return (
-    <li className="group">
-      <Link
-        ref={ref}
-        className={cn(
-          "flex select-none items-center gap-2 space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-          className
-        )}
-        {...props}
-      >
-        <Icon className="h-4 w-4" />
-        <div className="font-medium text-sm leading-none">{title}</div>
-      </Link>
-    </li>
-  );
-});
-ListItem.displayName = "ListItem";
-
-const ListItemSingle = React.forwardRef<
-  React.ElementRef<"a">,
-  React.ComponentPropsWithoutRef<"a"> & LinkProps & { icon: ValidIcon }
->(({ className, title, ...props }, ref) => {
-  // TODO: if external, add Arrow-Right-Up Icon
-
-  return (
-    <li className="group">
-      <Link
-        ref={ref}
-        className={cn(
-          "flex flex-1 items-center justify-between border-b py-4 font-medium transition-all hover:underline",
-          className
-        )}
-        {...props}
-      >
-        {title}
-      </Link>
-    </li>
-  );
-});
-ListItemSingle.displayName = "ListItemSingle";

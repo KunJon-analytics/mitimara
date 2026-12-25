@@ -47,7 +47,7 @@ const VerifyTreeForm = ({
         <CardTitle>Verify Tree</CardTitle>
         <CardDescription>
           Verify the tree accurately to avoid losing points. Refer to the help
-          icons below for more verification info. 🌳
+          icons below for more verification info.
         </CardDescription>
       </CardHeader>
       <CardContent>

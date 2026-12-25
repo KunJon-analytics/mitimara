@@ -50,7 +50,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
   async function handleConfirm() {
     if (!!localhunt && !canPlantTreeForBounty) {
       toast.error(
-        "You're not within the allowed location for the bounty contest. 🌳 To earn planter rewards, please visit the Plant Tree page. 🌱💚"
+        "You're not within the allowed location for this Local Bounty. To earn standard planter rewards, visit the Plant Tree page."
       );
       return;
     }
@@ -108,7 +108,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
       <Subscribe
         className="w-full sm:w-auto"
         buttonText="Get Points"
-        modalDescription={`Oops! You need more points to plant a tree. 🌳 You have ${
+        modalDescription={`You need more Ecosystem Points to plant a tree. You have ${
           profile?.points || 0
         } points, but you need ${treeLogicConfig.minPlanterPoints} points.`}
       />

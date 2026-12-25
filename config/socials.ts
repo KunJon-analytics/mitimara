@@ -13,7 +13,7 @@ export const socialsConfig: Social[] = [
     icon: "telegram",
   },
   {
-    title: "Twitter",
+    title: "X",
     href: "/twitter",
     icon: "twitter",
   },

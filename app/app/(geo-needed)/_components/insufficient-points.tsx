@@ -33,11 +33,11 @@ const InsufficientPoints = ({
       </CardHeader>
       <CardContent>
         <p className="mb-4">{bodyText}</p>
-        {`Oops! You need more points to ${bodyText}. 🌳 You have ${pointsBalance} points, but you need ${minPoints} points.`}
+        {`You need more Ecosystem Points to ${bodyText}. You have ${pointsBalance} points, and you need ${minPoints} points.`}
       </CardContent>
       <CardFooter>
         <Subscribe
-          modalDescription={`Oops! You need more points to ${bodyText}. 🌳 You have ${pointsBalance} points, but you need ${minPoints} points.`}
+          modalDescription={`You need more Ecosystem Points to ${bodyText}. You have ${pointsBalance} points, and you need ${minPoints} points.`}
         />
         <Button
           variant={"outline"}

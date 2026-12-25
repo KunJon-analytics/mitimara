@@ -5,6 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-display: var(--font-depot-display);
+  --font-body: var(--font-depot-body);
+
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
   --color-card: hsl(var(--card));
@@ -63,7 +66,7 @@
 }
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
 @layer base {
@@ -142,21 +145,192 @@ body {
   }
 }
 
-@keyframes ticker {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
+.depot-surface {
+  --depot-green: #0e3a2e;
+  --depot-green-deep: #09271f;
+  --depot-green-raised: #144a3b;
+  --depot-yellow: #ffd200;
+  --depot-yellow-hover: #f2c400;
+  --depot-yellow-ink: #0b2d23;
+  --depot-calico: #f2efe6;
+  --depot-calico-band: #e7e2d4;
+  --depot-calico-ink: #0e2b22;
+  --depot-calico-muted: #3a564c;
+  --depot-ground: #f2efe6;
+  --depot-surface-panel: #f2efe6;
+  --depot-prose-bg: #f2efe6;
+  --depot-prose-ink: #0e2b22;
+  --depot-prose-muted: #3a564c;
+  --depot-on-green: #f2efe6;
+  --depot-on-green-muted: #c2d4cb;
+  --depot-seam-on-green: rgba(255, 210, 0, 0.42);
+  --depot-seam-on-calico: rgba(14, 58, 46, 0.28);
+  --depot-rail-bg: #e7e2d4;
+  --depot-rail-border: rgba(14, 58, 46, 0.24);
+  --depot-rail-stitch: rgba(14, 58, 46, 0.34);
+
+  --background: 45 30% 93%;
+  --foreground: 161 51% 11%;
+  --card: 45 30% 93%;
+  --card-foreground: 161 51% 11%;
+  --popover: 45 30% 93%;
+  --popover-foreground: 161 51% 11%;
+  --primary: 164 61% 14%;
+  --primary-foreground: 49 100% 50%;
+  --secondary: 44 26% 87%;
+  --secondary-foreground: 161 51% 11%;
+  --muted: 44 26% 87%;
+  --muted-foreground: 159 19% 28%;
+  --accent: 49 100% 50%;
+  --accent-foreground: 164 61% 14%;
+  --border: 161 28% 76%;
+  --input: 161 28% 76%;
+  --ring: 49 100% 50%;
+  --radius: 0.125rem;
+
+  font-family: var(--font-depot-body), system-ui, sans-serif;
+  caret-color: var(--depot-green);
+}
+
+.dark .depot-surface {
+  --depot-ground: #09221b;
+  --depot-surface-panel: #0e3a2e;
+  --depot-green: #0e3a2e;
+  --depot-green-deep: #071b15;
+  --depot-green-raised: #154e3e;
+  --depot-calico: #ede8dc;
+  --depot-calico-band: #123e31;
+  --depot-calico-ink: #0e2b22;
+  --depot-calico-muted: #3a564c;
+  --depot-prose-bg: #0d2f25;
+  --depot-prose-ink: #f2efe6;
+  --depot-prose-muted: #bdd0c6;
+  --depot-rail-bg: #09271f;
+  --depot-rail-border: rgba(255, 210, 0, 0.25);
+  --depot-rail-stitch: rgba(255, 210, 0, 0.35);
+
+  --background: 163 59% 8%;
+  --foreground: 44 30% 93%;
+  --card: 164 61% 14%;
+  --card-foreground: 44 30% 93%;
+  --popover: 164 61% 14%;
+  --popover-foreground: 44 30% 93%;
+  --primary: 49 100% 50%;
+  --primary-foreground: 164 61% 11%;
+  --secondary: 163 54% 16%;
+  --secondary-foreground: 44 30% 93%;
+  --muted: 163 54% 16%;
+  --muted-foreground: 149 20% 78%;
+  --accent: 49 100% 50%;
+  --accent-foreground: 164 61% 11%;
+  --border: 162 40% 25%;
+  --input: 162 40% 25%;
+  --ring: 49 100% 50%;
+
+  caret-color: var(--depot-yellow);
+}
+
+.depot-surface ::selection {
+  background-color: var(--depot-yellow);
+  color: var(--depot-green);
+}
+
+.depot-display {
+  font-family: var(--font-depot-display), var(--font-depot-body), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  line-height: 0.96;
+}
+
+.depot-label {
+  font-family: var(--font-depot-display), var(--font-depot-body), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.depot-bias {
+  transform: skewX(-10deg);
+}
+
+.depot-bias > * {
+  transform: skewX(10deg);
+}
+
+.depot-seam-on-green {
+  border-top: 1px solid rgba(255, 210, 0, 0.38);
+  padding-top: 3px;
+}
+
+.depot-seam-on-green::before {
+  content: "";
+  display: block;
+  width: 100%;
+  border-top: 1px dashed rgba(255, 210, 0, 0.48);
+}
+
+.depot-seam-on-calico {
+  border-top: 1px solid rgba(14, 58, 46, 0.25);
+  padding-top: 3px;
+}
+
+.depot-seam-on-calico::before {
+  content: "";
+  display: block;
+  width: 100%;
+  border-top: 1px dashed rgba(14, 58, 46, 0.32);
+}
+
+.dark .depot-seam-on-calico-adaptive {
+  border-top-color: rgba(255, 210, 0, 0.32);
+}
+
+.dark .depot-seam-on-calico-adaptive::before {
+  border-top-color: rgba(255, 210, 0, 0.42);
+}
+
+.depot-weave-green {
+  background-color: var(--depot-green);
+  background-image: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.018) 50%,
+      transparent 50%
+    ),
+    linear-gradient(rgba(0, 0, 0, 0.06) 50%, transparent 50%);
+  background-size: 4px 4px;
+}
+
+.depot-weave-calico {
+  background-color: var(--depot-calico);
+  background-image: linear-gradient(
+      90deg,
+      rgba(14, 58, 46, 0.018) 50%,
+      transparent 50%
+    ),
+    linear-gradient(rgba(14, 58, 46, 0.014) 50%, transparent 50%);
+  background-size: 4px 4px;
+}
+
+.depot-roll {
+  --depot-course-h: 312px;
+}
+
+@media (min-width: 640px) {
+  .depot-roll {
+    --depot-course-h: 236px;
   }
 }
 
-.animate-ticker {
-  display: inline-flex;
-  white-space: nowrap;
-  animation: ticker 40s linear infinite;
+.depot-roll-track {
+  transition: transform 420ms cubic-bezier(0.22, 1.22, 0.36, 1);
 }
 
-.animate-ticker:hover {
-  animation-play-state: paused;
+@media (prefers-reduced-motion: reduce) {
+  .depot-surface *,
+  .depot-surface *::before,
+  .depot-surface *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
