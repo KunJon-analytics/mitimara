@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { ArrowRight, Info } from "lucide-react";
 
+import { AuthGateCard } from "@/components/app/operate-primitives";
 import { MapWithRadius } from "@/components/map/map-with-radius";
 import TreeMap from "@/components/map/tree-map";
 import useCurrentLocation from "@/components/providers/location-provider";
+import useCurrentSession from "@/components/providers/session-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
@@ -37,9 +39,23 @@ function CoordinateBar({
 }
 
 const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
+  const { session, isPending: isSessionPending } = useCurrentSession();
   const {
     state: { latitude, longitude, error, loading },
   } = useCurrentLocation();
+
+  if (isSessionPending) {
+    return <Skeleton className="h-72 w-full rounded-sm sm:h-80" />;
+  }
+
+  if (!session.isLoggedIn) {
+    return (
+      <AuthGateCard
+        title="Sign in to plant a Tree"
+        description="Sign in with Pi Browser to pin your Tree location, add Tree Evidence, and earn Ecosystem Points."
+      />
+    );
+  }
 
   if (loading) {
     return <LocationErrorCard className="w-full" />;

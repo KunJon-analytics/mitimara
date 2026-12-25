@@ -47,9 +47,8 @@ const DeleteBountyModal = ({
         } else {
           toast.error(response.error);
         }
-      } catch (error) {
+      } catch {
         toast.error("Network error. Please try again.");
-        console.error("Failed to delete Local Bounty:", error);
       }
     });
   }

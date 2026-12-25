@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Clock, Leaf, MapPin, RefreshCw } from "lucide-react";
 
@@ -24,6 +24,7 @@ import RecommendationsListSkeleton from "./recommendation-list-skeleton";
 import RecommendationStatusBadge from "./recommendation-status-badge";
 
 const POLL_INTERVAL_MS = 15_000;
+const MAX_POLL_ATTEMPTS = 40;
 
 function RecommendationsList() {
   const { session, isPending: isSessionPending } = useCurrentSession();
@@ -34,6 +35,7 @@ function RecommendationsList() {
     error,
     refetch,
   } = useProfile();
+  const pollAttemptsRef = useRef(0);
 
   const recommendations = data?.treeRecommendations ?? [];
   const hasPending = recommendations.some(
@@ -42,10 +44,16 @@ function RecommendationsList() {
 
   useEffect(() => {
     if (!hasPending) {
+      pollAttemptsRef.current = 0;
       return;
     }
 
     const interval = window.setInterval(() => {
+      if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) {
+        window.clearInterval(interval);
+        return;
+      }
+      pollAttemptsRef.current += 1;
       void refetch();
     }, POLL_INTERVAL_MS);
 

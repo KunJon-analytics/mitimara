@@ -36,7 +36,11 @@ const LoginModal = ({
   const iconOnly = props.size === "icon";
   const { "aria-label": ariaLabel, ...buttonProps } = props;
 
-  const renderedText = iconOnly ? <LogIn aria-hidden="true" /> : buttonText ?? "Get Started";
+  const renderedText = iconOnly ? (
+    <LogIn aria-hidden="true" />
+  ) : (
+    buttonText ?? "Sign in with Pi Browser"
+  );
 
   const onClick = async () => {
     if (typeof window === "undefined" || !window.Pi) {

@@ -64,9 +64,8 @@ export function EditGeneralInfo({
         } else {
           toast.error(result.error);
         }
-      } catch (error) {
+      } catch {
         toast.error("Network error. Please try again.");
-        console.error("Failed to update Local Bounty:", error);
       }
     });
   }

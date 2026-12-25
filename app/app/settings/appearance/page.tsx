@@ -79,22 +79,13 @@ function DarkPreview() {
 
 function SystemPreview() {
   return (
-    <div
-      aria-hidden="true"
-      className="relative overflow-hidden rounded-sm border border-border bg-[#f2efe6]"
-    >
-      <div className="p-0.5">
-        <LightPreview />
-      </div>
+    <div aria-hidden="true" className="relative overflow-hidden rounded-sm">
+      <LightPreview />
       <div
-        className="absolute inset-0"
-        style={{
-          clipPath: "polygon(100% 0, 0 0, 100% 100%)",
-        }}
+        className="pointer-events-none absolute inset-0"
+        style={{ clipPath: "polygon(50% 0, 100% 0, 100% 100%, 50% 100%)" }}
       >
-        <div className="p-0.5">
-          <DarkPreview />
-        </div>
+        <DarkPreview />
       </div>
     </div>
   );
@@ -108,7 +99,7 @@ export default function AppearancePage() {
     () => false,
   );
 
-  const activeTheme = isHydrated ? theme : undefined;
+  const activeTheme = isHydrated ? (theme ?? "system") : undefined;
 
   return (
     <div className="space-y-6">

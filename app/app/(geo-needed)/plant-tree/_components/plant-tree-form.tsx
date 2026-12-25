@@ -8,7 +8,6 @@ import { toast } from "sonner";
 
 import { createTree } from "@/actions/tree/create-tree";
 import { ErrorStateCard } from "@/components/app/operate-primitives";
-import LoginModal from "@/components/auth/login-modal";
 import Subscribe from "@/components/payments/subscribe";
 import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
@@ -120,8 +119,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
         } else {
           toast.error(result.error || "Unable to create Tree");
         }
-      } catch (error) {
-        console.error("Failed to create Tree:", error);
+      } catch {
         toast.error("Network error. Please try again.");
       }
     });
@@ -132,7 +130,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
   }
 
   if (!session.isLoggedIn) {
-    return <LoginModal className="w-full sm:w-auto" />;
+    return null;
   }
 
   if (isProfileLoading) {

@@ -73,7 +73,7 @@ function SidebarGroup({
 }) {
   return (
     <div className="space-y-1.5">
-      <p className="px-2.5 font-display text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+      <p className="px-2.5 font-display text-xs font-bold uppercase tracking-[0.08em] text-foreground/70 dark:text-[var(--depot-on-green-muted)]">
         {label}
       </p>
       <ul className="space-y-1">
@@ -87,10 +87,10 @@ function SidebarGroup({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-10 items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  "flex min-h-10 items-center gap-2.5 rounded-sm border px-2.5 py-2 text-sm font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   active
-                    ? "bg-primary font-semibold text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "border-primary/40 bg-card font-semibold text-foreground dark:border-[var(--depot-yellow)]/50 dark:bg-[var(--depot-green-raised)] dark:text-[var(--depot-yellow)]"
+                    : "border-transparent text-foreground/75 hover:bg-muted hover:text-foreground dark:text-[var(--depot-on-green-muted)] dark:hover:bg-[var(--depot-green-raised)]/60 dark:hover:text-[var(--depot-on-green)]",
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -135,7 +135,7 @@ export default function AppSidebar() {
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex min-h-9 items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="flex min-h-9 items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm text-foreground/80 transition-colors hover:bg-muted hover:text-foreground dark:text-[var(--depot-on-green-muted)] dark:hover:text-[var(--depot-on-green)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{link.label}</span>
@@ -143,7 +143,7 @@ export default function AppSidebar() {
                 ) : (
                   <Link
                     href={link.href}
-                    className="flex min-h-9 items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="flex min-h-9 items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm text-foreground/80 transition-colors hover:bg-muted hover:text-foreground dark:text-[var(--depot-on-green-muted)] dark:hover:text-[var(--depot-on-green)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{link.label}</span>

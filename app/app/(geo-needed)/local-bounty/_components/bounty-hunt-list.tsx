@@ -22,7 +22,7 @@ export function BountyHuntList({ bountyHuntsPromise }: BountyHuntListParams) {
         title="No Local Bounties Found"
         description="There are no Local Bounties to show right now. Create a Local Bounty to fund Pi rewards for Trees planted and verified in your area."
         action={
-          <Button asChild className="min-h-11">
+          <Button asChild variant="outline" className="min-h-11">
             <Link href="/app/local-bounty/create">
               <Plus className="h-4 w-4" aria-hidden="true" />
               Create Local Bounty

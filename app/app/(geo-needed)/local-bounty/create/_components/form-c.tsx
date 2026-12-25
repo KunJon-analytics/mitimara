@@ -101,9 +101,8 @@ export function FormC() {
         } else {
           toast.error(result.error);
         }
-      } catch (error) {
+      } catch {
         toast.error("Network error. Please try again.");
-        console.error("Failed to create Local Bounty:", error);
       }
     });
   }

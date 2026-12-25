@@ -80,9 +80,8 @@ export function TreeRecommendation() {
             response.error || "Failed to request Tree Recommendation"
           );
         }
-      } catch (error) {
+      } catch {
         toast.error("Network error. Please try again.");
-        console.error("Failed to request tree recommendation:", error);
       }
     });
   }

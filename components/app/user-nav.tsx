@@ -32,7 +32,13 @@ export function UserNav() {
   }
 
   if (!session.isLoggedIn || status === "error") {
-    return <LoginButton size={"icon"} />;
+    return (
+      <LoginButton
+        size="sm"
+        buttonText="Sign in"
+        className="min-h-10 rounded-sm bg-[var(--depot-yellow)] px-3 text-xs font-bold text-[var(--depot-yellow-ink)] hover:bg-[var(--depot-yellow-hover)]"
+      />
+    );
   }
 
   return (

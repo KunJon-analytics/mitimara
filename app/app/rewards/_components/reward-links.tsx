@@ -60,7 +60,7 @@ export default function RewardLinks() {
 
         return (
           <Card key={link.href} className="flex h-full flex-col">
-            <CardHeader className="space-y-3">
+            <CardHeader className="space-y-3 p-5 pb-3">
               <div className="flex items-start gap-3">
                 <div
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-primary"
@@ -76,7 +76,7 @@ export default function RewardLinks() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="flex-1">
+            <CardContent className="flex-1 px-5 pb-4 pt-0">
               {isBusy ? (
                 <div
                   role="status"
@@ -96,7 +96,7 @@ export default function RewardLinks() {
                 </p>
               )}
             </CardContent>
-            <CardFooter className="mt-auto border-t border-border pt-4">
+            <CardFooter className="mt-auto border-t border-border px-5 py-3.5">
               <Link
                 href={link.href}
                 className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"

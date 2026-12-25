@@ -85,12 +85,13 @@ export function TreesMap({ trees }: TreesMapProps) {
   }, [updateSearchParams]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div className="relative h-full w-full overflow-hidden bg-card">
       <BaseMap
         ref={mapRef}
         initialViewState={targetView}
         navigationPosition="top-left"
-        attributionPosition="top-right"
+        attributionPosition="bottom-right"
+        compactAttribution={true}
         onClick={handleClosePopup}
       >
         {userLocation ? <UserMarker userLocation={userLocation} /> : null}

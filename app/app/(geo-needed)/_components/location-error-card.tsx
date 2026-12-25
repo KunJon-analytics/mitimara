@@ -35,7 +35,7 @@ const LocationErrorCard = ({
         role="status"
         aria-label={status.title}
         className={cn(
-          "flex w-full max-w-md flex-col gap-4 rounded-sm border border-border bg-card p-5 text-card-foreground",
+          "flex w-full flex-col gap-4 rounded-sm border border-border bg-card p-5 text-card-foreground",
           className,
         )}
         {...props}
@@ -75,7 +75,7 @@ const LocationErrorCard = ({
     <section
       role="alert"
       className={cn(
-        "flex w-full max-w-md flex-col gap-4 rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground",
+        "flex w-full flex-col gap-4 rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground",
         className,
       )}
       {...props}
