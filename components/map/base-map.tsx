@@ -1,0 +1,73 @@
+"use client";
+
+import Map, {
+  AttributionControl,
+  NavigationControl,
+  type ControlPosition,
+  type MapProps,
+  type MapRef,
+} from "react-map-gl/maplibre";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import type { OpenFreeMapStyle } from "@/config/map";
+import { cn } from "@/lib/utils";
+import { useMapTheme } from "./use-map-theme";
+import "./maplibre-theme.css";
+
+const FULL_SIZE_STYLE = { width: "100%", height: "100%" } as const;
+
+export type BaseMapProps = Omit<
+  MapProps,
+  "mapStyle" | "style" | "attributionControl"
+> & {
+  ref?: React.Ref<MapRef>;
+  styleOverride?: OpenFreeMapStyle;
+  showNavigation?: boolean;
+  navigationPosition?: ControlPosition;
+  attributionPosition?: ControlPosition;
+  compactAttribution?: boolean;
+  className?: string;
+};
+
+export function BaseMap({
+  ref,
+  styleOverride,
+  showNavigation = true,
+  navigationPosition = "top-left",
+  attributionPosition = "bottom-right",
+  compactAttribution = true,
+  className,
+  children,
+  ...rest
+}: BaseMapProps) {
+  const { isHydrated, mapStyle } = useMapTheme(styleOverride);
+
+  if (!isHydrated) {
+    return (
+      <div
+        className={cn("h-full w-full bg-muted animate-pulse", className)}
+        role="status"
+        aria-label="Loading map"
+      />
+    );
+  }
+
+  return (
+    <Map
+      ref={ref}
+      style={FULL_SIZE_STYLE}
+      mapStyle={mapStyle}
+      attributionControl={false}
+      {...rest}
+    >
+      <AttributionControl
+        compact={compactAttribution}
+        position={attributionPosition}
+      />
+      {showNavigation ? (
+        <NavigationControl position={navigationPosition} showCompass={false} />
+      ) : null}
+      {children}
+    </Map>
+  );
+}

@@ -29,9 +29,8 @@ const TreePopup = ({ popupInfo, setPopupInfo }: TreePopupProps) => {
       onClose={() => setPopupInfo(null)}
       closeButton={true}
       closeOnClick={false}
-      className="text-black"
     >
-      <div className="p-3 space-y-3 bg-card text-card-foreground">
+      <div className="p-3 pr-7 space-y-3">
         <div className="flex items-center gap-2 justify-between">
           <h3 className="font-semibold">Tree #{popupInfo.tree.id.slice(-6)}</h3>
           <Badge
@@ -48,7 +47,7 @@ const TreePopup = ({ popupInfo, setPopupInfo }: TreePopupProps) => {
           </p>
           <p>
             <strong>Date:</strong>{" "}
-            {popupInfo.tree.createdAt.toLocaleDateString()}
+            {new Date(popupInfo.tree.createdAt).toLocaleDateString()}
           </p>
           {popupInfo.tree.distance !== undefined && (
             <p>

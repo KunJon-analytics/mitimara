@@ -32,8 +32,8 @@ async function TreesContent() {
         <TreesMap trees={trees} />
 
         {/* Legend - Floating overlay */}
-        <div className="absolute bottom-4 left-4 right-4 z-10">
-          <Card className="bg-background/95 backdrop-blur-sm">
+        <div className="absolute bottom-4 left-4 right-4 z-10 pointer-events-none">
+          <Card className="pointer-events-auto bg-background/95 backdrop-blur-sm">
             <CardContent className="p-3">
               <div className="flex justify-between items-center text-xs">
                 <div className="flex items-center gap-1">

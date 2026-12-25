@@ -56,9 +56,6 @@ export const env = createEnv({
     NEXT_PUBLIC_PINET_URL: z.string().url(),
     NEXT_PUBLIC_WALLET_ADDRESS: z.string().min(1),
 
-    // MAPTILER
-    NEXT_PUBLIC_MAPTILER_TOKEN: z.string().min(1),
-
     // TELEGRAM
     NEXT_PUBLIC_TELEGRAM_GROUP: z.string().min(1),
 
@@ -80,9 +77,6 @@ export const env = createEnv({
     NEXT_PUBLIC_TELEGRAM_GROUP: process.env.NEXT_PUBLIC_TELEGRAM_GROUP,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-
-    // MAPTILER
-    NEXT_PUBLIC_MAPTILER_TOKEN: process.env.NEXT_PUBLIC_MAPTILER_TOKEN,
 
     // PI NETWORK
     PI_PLATFORM_API_URL: process.env.PI_PLATFORM_API_URL,

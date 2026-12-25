@@ -20,7 +20,7 @@ import { formASchema } from "@/lib/validations/local-bounty/create";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { CardFooter } from "@/components/ui/card";
 import useBountyForm from "./bounty-form-context";
-import { MapWithRadius } from "../../_components/map-with-radius";
+import { MapWithRadius } from "@/components/map/map-with-radius";
 
 export function FormA() {
   const { formState, setFormState, setFormStep } = useBountyForm();

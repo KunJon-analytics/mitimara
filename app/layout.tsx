@@ -16,7 +16,6 @@ import {
 import ChatSupport from "@/components/chat/chat-support";
 import { env } from "@/env.mjs";
 
-import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 
 const geistSans = Geist({

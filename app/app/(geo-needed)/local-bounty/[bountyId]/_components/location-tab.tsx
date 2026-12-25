@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GetBountyHuntDetail } from "@/lib/validations/local-bounty/service";
 import useCurrentLocation from "@/components/providers/location-provider";
-import { MapWithRadius } from "../../_components/map-with-radius";
+import { MapWithRadius } from "@/components/map/map-with-radius";
 import DistanceText from "./distance-text";
 
 type LocationTabProps = {

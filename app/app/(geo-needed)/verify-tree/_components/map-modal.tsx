@@ -12,7 +12,7 @@ import {
   CredenzaTrigger,
 } from "@/components/ui/credenza";
 import { NearbyTreeReturnType } from "@/lib/validations/tree";
-import TreeMap from "../../plant-tree/_components/tree-map";
+import TreeMap from "@/components/map/tree-map";
 import { calculateDistance } from "@/lib/utils";
 
 type MapModalProps = {

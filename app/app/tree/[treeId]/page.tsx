@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card";
 import { getTree } from "@/lib/queries";
 import { VerificationTable } from "./_component/verification-table";
-import TreeMap from "../../(geo-needed)/plant-tree/_components/tree-map";
+import TreeMap from "@/components/map/tree-map";
 import TreeInfoCard from "./_component/tree-info-card";
 
 type TreeDetailPageParams = {

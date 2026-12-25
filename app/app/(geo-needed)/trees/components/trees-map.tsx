@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import Map, { MapRef } from "react-map-gl/maplibre";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MapRef } from "react-map-gl/maplibre";
 
-import { env } from "@/env.mjs";
+import { BaseMap } from "@/components/map/base-map";
+import { UserMarker } from "@/components/map/map-pin";
+import { getMapAnimationDuration } from "@/components/map/use-map-theme";
+import { getTreesInitialView } from "@/config/map";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
 import type { TreeData } from "@/lib/queries/types";
 import { PopupInfo } from "../utils";
 import TreeMarkerWithPopup from "./tree-marker-with-popup";
 import TreePopup from "./tree-popup";
-import UserMarker from "../../_components/user-marker";
 
 type TreesMapProps = {
   trees: (TreeData & { distance?: number })[];
@@ -29,53 +31,59 @@ export function TreesMap({ trees }: TreesMapProps) {
       : undefined;
   }, [latitude, longitude]);
 
-  const hasTrees = trees.length > 0;
+  const targetView = useMemo(
+    () => getTreesInitialView({ trees, userLocation }),
+    [trees, userLocation],
+  );
 
-  // Set initial viewport
-  const initialViewState = useMemo(() => {
-    return {
-      latitude: hasTrees ? trees[0].latitude : latitude ?? 0,
-      longitude: hasTrees ? trees[0].longitude : longitude ?? 0,
-      zoom: hasTrees ? 12 : 8,
-    };
-  }, [hasTrees, latitude, longitude, trees]);
+  const targetKey = `${targetView.latitude},${targetView.longitude},${targetView.zoom}`;
+  const prevTargetKeyRef = useRef(targetKey);
 
   useEffect(() => {
-    if (mapRef.current) {
-      mapRef.current.flyTo({
-        center: [initialViewState.longitude, initialViewState.latitude],
-        zoom: 12,
-        duration: 1000,
-      });
+    if (prevTargetKeyRef.current === targetKey) {
+      return;
     }
-  }, [initialViewState.latitude, initialViewState.longitude]);
+
+    prevTargetKeyRef.current = targetKey;
+    mapRef.current?.flyTo({
+      center: [targetView.longitude, targetView.latitude],
+      zoom: targetView.zoom,
+      duration: getMapAnimationDuration(800),
+    });
+  }, [targetKey, targetView.latitude, targetView.longitude, targetView.zoom]);
+
+  const activePopup =
+    popupInfo && trees.some((tree) => tree.id === popupInfo.tree.id)
+      ? popupInfo
+      : null;
+
+  const handleSelectTree = useCallback((info: PopupInfo) => {
+    setPopupInfo(info);
+  }, []);
 
   return (
     <div className="h-full w-full rounded-lg overflow-hidden border">
-      <Map
+      <BaseMap
         ref={mapRef}
-        initialViewState={initialViewState}
-        style={{ width: "100%", height: "100%" }}
-        mapStyle={`https://api.maptiler.com/maps/streets/style.json?key=${env.NEXT_PUBLIC_MAPTILER_TOKEN}`}
+        initialViewState={targetView}
+        navigationPosition="top-left"
+        attributionPosition="top-right"
         onClick={() => setPopupInfo(null)}
       >
-        {/* User location marker */}
-        {userLocation && <UserMarker userLocation={userLocation} />}
+        {userLocation ? <UserMarker userLocation={userLocation} /> : null}
 
-        {/* Tree markers */}
         {trees.map((tree) => (
           <TreeMarkerWithPopup
-            setPopupInfo={setPopupInfo}
-            tree={tree}
             key={tree.id}
+            tree={tree}
+            onSelect={handleSelectTree}
           />
         ))}
 
-        {/* Popup */}
-        {popupInfo && (
-          <TreePopup popupInfo={popupInfo} setPopupInfo={setPopupInfo} />
-        )}
-      </Map>
+        {activePopup ? (
+          <TreePopup popupInfo={activePopup} setPopupInfo={setPopupInfo} />
+        ) : null}
+      </BaseMap>
     </div>
   );
 }

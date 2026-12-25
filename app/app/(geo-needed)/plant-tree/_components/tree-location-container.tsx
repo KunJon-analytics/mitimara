@@ -8,8 +8,8 @@ import useCurrentLocation from "@/components/providers/location-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
 import LocationErrorCard from "../../_components/location-error-card";
-import TreeMap from "./tree-map";
-import { MapWithRadius } from "../../local-bounty/_components/map-with-radius";
+import TreeMap from "@/components/map/tree-map";
+import { MapWithRadius } from "@/components/map/map-with-radius";
 import DistanceText from "../../local-bounty/[bountyId]/_components/distance-text";
 
 type TreeLocationContainerProps = { localBounty?: BountyHuntModalParam };

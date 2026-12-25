@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const ROOT = process.cwd();
 
 const BASE_PURE_SEAM_FILES = [
+  "config/map.ts",
   "config/rules.ts",
   "config/site.ts",
   "inngest/client.ts",
@@ -313,10 +314,15 @@ describe("repo-wide config/site domain-rule isolation", () => {
 
 describe("zero-env runtime imports in Vitest", () => {
   it("imports config/site, config/rules, and inngest/client directly without .env", async () => {
+    const mapModule = await import("@/config/map");
     const siteModule = await import("@/config/site");
     const rulesModule = await import("@/config/rules");
     const inngestModule = await import("@/inngest/client");
 
+    expect(mapModule.DEFAULT_MAP_STYLE_URL).toBe(
+      "https://tiles.openfreemap.org/styles/liberty",
+    );
+    expect(Object.isFrozen(mapModule.OPENFREEMAP_STYLE_URLS)).toBe(true);
     expect(siteModule.siteConfig.name).toBe("MitiMara");
     expect("url" in siteModule.siteConfig).toBe(false);
     expect("ogImage" in siteModule.siteConfig).toBe(false);
