@@ -1,17 +1,25 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { createTree } from "@/actions/tree/create-tree";
-import useCurrentSession from "@/components/providers/session-provider";
+import { ErrorStateCard } from "@/components/app/operate-primitives";
 import LoginModal from "@/components/auth/login-modal";
-import useCurrentLocation from "@/components/providers/location-provider";
-import useProfile from "@/hooks/queries/use-profile";
-import { treeLogicConfig } from "@/config/rules";
 import Subscribe from "@/components/payments/subscribe";
+import useCurrentLocation from "@/components/providers/location-provider";
+import useCurrentSession from "@/components/providers/session-provider";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  CUTOFF_VERIFICATIONS,
+  PLANTER_ECOSYSTEM_REWARD,
+  subscriptionConfig,
+  treeLogicConfig,
+} from "@/config/rules";
+import useProfile from "@/hooks/queries/use-profile";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import ConfirmTreeModal from "./confirm-tree-modal";
 
@@ -24,47 +32,77 @@ type LocalHunt = {
 
 type PlantTreeFormProps = { localhunt?: LocalHunt };
 
+function FormSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading planting form"
+      className="space-y-3 rounded-sm border border-border bg-card p-5"
+    >
+      <Skeleton className="h-5 w-48 rounded-sm" />
+      <Skeleton className="h-4 w-full max-w-md rounded-sm" />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Skeleton className="h-14 rounded-sm" />
+        <Skeleton className="h-14 rounded-sm" />
+        <Skeleton className="h-14 rounded-sm" />
+      </div>
+      <Skeleton className="h-11 w-full rounded-sm sm:w-44" />
+    </div>
+  );
+}
+
 const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [isPending, startTransition] = useTransition();
+  const [isSubmitting, startTransition] = useTransition();
 
-  const { session, accessToken } = useCurrentSession();
-  const { data: profile } = useProfile();
   const {
-    state: { latitude, longitude, error, loading },
+    session,
+    isPending: isSessionPending,
+    accessToken,
+  } = useCurrentSession();
+  const {
+    data: profile,
+    isLoading: isProfileLoading,
+    error: profileError,
+    refetch: refetchProfile,
+  } = useProfile();
+  const {
+    state: { latitude, longitude, error: locationError, loading: locationLoading },
   } = useCurrentLocation();
 
   const noTreeLocation = latitude === null || longitude === null;
-
-  const canPlantTreeForBounty =
-    !!localhunt &&
-    isWithinEvent({
-      eventLat: localhunt.centerLatitude,
-      eventLng: localhunt.centerLongitude,
-      eventRadius: localhunt.radius,
-      userLat: latitude as number,
-      userLng: longitude as number,
-    }).withinEvent;
+  const withinBounty =
+    localhunt && latitude !== null && longitude !== null
+      ? isWithinEvent({
+          eventLat: localhunt.centerLatitude,
+          eventLng: localhunt.centerLongitude,
+          eventRadius: localhunt.radius,
+          userLat: latitude,
+          userLng: longitude,
+        })
+      : null;
+  const canPlantTreeForBounty = !localhunt || Boolean(withinBounty?.withinEvent);
 
   async function handleConfirm() {
-    if (!!localhunt && !canPlantTreeForBounty) {
-      toast.error(
-        "You're not within the allowed location for this Local Bounty. To earn standard planter rewards, visit the Plant Tree page."
-      );
+    if (localhunt && !canPlantTreeForBounty) {
+      toast.error("Outside Local Bounty radius", {
+        description: `Move within ${localhunt.radius} km of the Local Bounty center, or plant a standard Tree from the Plant Tree page.`,
+      });
       return;
     }
+
+    if (!session.isLoggedIn) {
+      toast.error("Sign in to plant a Tree.");
+      return;
+    }
+
+    if (latitude === null || longitude === null) {
+      toast.error("Waiting for your GPS location.");
+      return;
+    }
+
     startTransition(async () => {
-      if (!session.isLoggedIn) {
-        toast.error("Unauthenticated!");
-        return;
-      }
-
-      if (noTreeLocation) {
-        toast.error("No tree location!");
-        return;
-      }
-
       try {
         const createTreeparams = {
           latitude,
@@ -75,48 +113,136 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
         const result = await createTree(createTreeparams);
 
         if (result.success) {
-          toast.success("Tree added successfully, now you can add more info");
+          toast.success("Tree created. Add Tree Evidence next.");
           queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
           queryClient.invalidateQueries({ queryKey: ["my-trees", session.id] });
           router.push(`/app/tree/${result.treeId}`);
         } else {
-          // TODO: Handle error (e.g., show error message to user)
-          toast.error(result.error);
-          console.log(result.error);
+          toast.error(result.error || "Unable to create Tree");
         }
       } catch (error) {
-        console.log(error);
-        toast.error("Network error");
+        console.error("Failed to create Tree:", error);
+        toast.error("Network error. Please try again.");
       }
     });
+  }
+
+  if (isSessionPending) {
+    return <FormSkeleton />;
   }
 
   if (!session.isLoggedIn) {
     return <LoginModal className="w-full sm:w-auto" />;
   }
 
-  if (loading) {
-    return null;
+  if (isProfileLoading) {
+    return <FormSkeleton />;
   }
 
-  if (error) {
-    return null;
-  }
-
-  if (!profile || profile.points < treeLogicConfig.minPlanterPoints) {
+  if (profileError) {
     return (
-      <Subscribe
-        className="w-full sm:w-auto"
-        buttonText="Get Points"
-        modalDescription={`You need more Ecosystem Points to plant a tree. You have ${
-          profile?.points || 0
-        } points, but you need ${treeLogicConfig.minPlanterPoints} points.`}
+      <ErrorStateCard
+        title="Unable to load your Ecosystem Points"
+        description="We could not load your Ecosystem Points balance. Try again before planting a Tree."
+        onRetry={() => {
+          void refetchProfile();
+        }}
       />
     );
   }
 
+  const points = profile?.points ?? 0;
+  const hasEnoughPoints = points >= treeLogicConfig.minPlanterPoints;
+  const shortfall = Math.max(0, treeLogicConfig.minPlanterPoints - points);
+
   return (
-    <ConfirmTreeModal handleConfirm={handleConfirm} isPending={isPending} />
+    <section
+      aria-labelledby="plant-tree-confirm-heading"
+      className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5"
+    >
+      <div className="space-y-1.5">
+        <h2
+          id="plant-tree-confirm-heading"
+          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+        >
+          Confirm Tree Planting
+        </h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Stake{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            {treeLogicConfig.minPlanterPoints} Ecosystem Points
+          </span>{" "}
+          · Earn{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            {PLANTER_ECOSYSTEM_REWARD} Ecosystem Points
+          </span>{" "}
+          after{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            {CUTOFF_VERIFICATIONS}-of-
+            {treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum
+          </span>
+        </p>
+      </div>
+
+      {!hasEnoughPoints ? (
+        <div className="space-y-3 rounded-sm border border-warning/40 bg-warning/10 p-4">
+          <p className="text-sm leading-relaxed text-foreground">
+            You need {shortfall} more Ecosystem Points to plant a Tree. You have{" "}
+            {points} and need {treeLogicConfig.minPlanterPoints}.
+          </p>
+          <Subscribe
+            className="min-h-11 w-full sm:w-auto"
+            buttonText="Subscribe for Ecosystem Points"
+            modalDescription={`You need ${shortfall} more Ecosystem Points to plant a Tree. You have ${points} and need ${treeLogicConfig.minPlanterPoints}. Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points.`}
+          />
+        </div>
+      ) : locationLoading || locationError || noTreeLocation ? (
+        <div className="space-y-3 rounded-sm border border-border bg-muted/40 p-4">
+          <Skeleton className="h-4 w-full max-w-sm rounded-sm" />
+          <Skeleton className="h-10 w-full rounded-sm sm:w-56" />
+          <p className="text-xs text-muted-foreground">
+            {locationError
+              ? "Enable location access above to confirm your Tree location."
+              : "Waiting for your GPS location..."}
+          </p>
+        </div>
+      ) : (
+        <>
+          {localhunt && !canPlantTreeForBounty ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm"
+            >
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                aria-hidden="true"
+              />
+              <div className="space-y-1">
+                <p className="font-medium leading-snug text-foreground">
+                  You are outside this Local Bounty&apos;s radius.
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Move within {localhunt.radius} km of the Local Bounty center to
+                  plant for this Local Bounty.
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Is this the exact location where you planted the Tree? Confirm to
+            create your Tree record, then add Tree Evidence and its Tree Code.
+          </p>
+
+          <ConfirmTreeModal
+            handleConfirm={handleConfirm}
+            isPending={isSubmitting}
+            disabled={Boolean(localhunt && !canPlantTreeForBounty)}
+            className="min-h-11 w-full sm:w-auto"
+          />
+        </>
+      )}
+    </section>
   );
 };
 

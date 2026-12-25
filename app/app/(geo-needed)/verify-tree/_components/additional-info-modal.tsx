@@ -3,7 +3,6 @@
 import { Info } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { NearbyTreeReturnType } from "@/lib/validations/tree";
 import {
   Credenza,
   CredenzaContent,
@@ -12,6 +11,7 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
+import type { NearbyTreeReturnType } from "@/lib/validations/tree";
 
 type AdditionalInfoModalProps = {
   nearbyTree: NearbyTreeReturnType;
@@ -25,15 +25,18 @@ export function AdditionalInfoModal({ nearbyTree }: AdditionalInfoModalProps) {
   return (
     <Credenza>
       <CredenzaTrigger asChild>
-        <Button variant="ghost" size="icon">
-          <Info className="h-4 w-4 animate-pulse text-primary" />
+        <Button type="button" variant="outline" size="sm">
+          <Info className="h-4 w-4" aria-hidden="true" />
+          Additional Notes
         </Button>
       </CredenzaTrigger>
       <CredenzaContent className="p-4">
         <CredenzaHeader>
-          <CredenzaTitle>Additional Information</CredenzaTitle>
+          <CredenzaTitle>Additional Notes</CredenzaTitle>
           <CredenzaDescription>
-            {nearbyTree.additionalInfo || "No additional information provided."}
+            {nearbyTree.additionalInfo?.trim()
+              ? nearbyTree.additionalInfo
+              : "No additional notes provided by the planter."}
           </CredenzaDescription>
         </CredenzaHeader>
       </CredenzaContent>

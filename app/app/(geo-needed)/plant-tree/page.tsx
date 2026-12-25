@@ -1,24 +1,69 @@
+import { CheckCircle2, Image as ImageIcon, MapPin } from "lucide-react";
+
+import { PageHeader } from "@/components/app/operate-primitives";
+import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
 import PlantTreeForm from "./_components/plant-tree-form";
-import TreeLocationContainer from "./_components/tree-location-container";
 import PlantTreeInfo from "./_components/plant-tree-info";
+import TreeLocationContainer from "./_components/tree-location-container";
 import { TreeRecommendation } from "./_components/tree-recommendation";
+
+const PLANTING_STEPS = [
+  { step: "1", label: "Pin GPS Location", icon: MapPin },
+  { step: "2", label: "Add Tree Evidence & Code", icon: ImageIcon },
+  {
+    step: "3",
+    label: `${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications} Verification`,
+    icon: CheckCircle2,
+  },
+] as const;
 
 export default function PlantTree() {
   return (
-    <div className="flex flex-col items-center space-y-4 p-4 -mt-2">
-      <div className="flex justify-between items-center">
-        <p className="font-bold">Plant Tree</p>
-        <PlantTreeInfo />
-        <TreeRecommendation />
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Plant a Tree"
+        description="Confirm your GPS coordinates where you planted your Tree, then add Tree Evidence."
+        actions={
+          <>
+            <PlantTreeInfo />
+            <TreeRecommendation />
+          </>
+        }
+      />
 
-      <TreeLocationContainer />
-      <div className="text-center">
-        <p className="mt-4">
-          Is this the exact location where you planted the tree?
-        </p>
+      <ol
+        aria-label="Planting steps"
+        className="grid gap-2 sm:grid-cols-3"
+      >
+        {PLANTING_STEPS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li
+              key={item.step}
+              className="flex items-center gap-2.5 rounded-sm border border-border bg-card px-3 py-2.5 text-sm text-card-foreground"
+            >
+              <span
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-border bg-muted font-display text-xs font-bold tabular-nums text-foreground"
+                aria-hidden="true"
+              >
+                {item.step}.
+              </span>
+              <Icon
+                className="h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 font-medium leading-snug">
+                {item.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="space-y-4">
+        <TreeLocationContainer />
+        <PlantTreeForm />
       </div>
-      <PlantTreeForm />
     </div>
   );
 }

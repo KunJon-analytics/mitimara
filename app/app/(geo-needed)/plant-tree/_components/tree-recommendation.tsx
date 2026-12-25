@@ -1,10 +1,16 @@
 "use client";
 
-import { Coins, Leaf, Bot } from "lucide-react";
+import { Leaf, Sparkles } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 
+import { recommendTree } from "@/actions/tree/recommend-tree";
+import { LoadingAnimation } from "@/components/common/loading-animation";
+import Subscribe from "@/components/payments/subscribe";
+import useCurrentLocation from "@/components/providers/location-provider";
+import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import {
   Credenza,
@@ -16,17 +22,18 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import useCurrentSession from "@/components/providers/session-provider";
-import { LoadingAnimation } from "@/components/common/loading-animation";
 import useProfile from "@/hooks/queries/use-profile";
-import { TREE_RECOMMENDATION_COST } from "@/config/rules";
-import useCurrentLocation from "@/components/providers/location-provider";
-import { recommendTree } from "@/actions/tree/recommend-tree";
-import { useQueryClient } from "@tanstack/react-query";
+import {
+  subscriptionConfig,
+  TREE_RECOMMENDATION_COST,
+} from "@/config/rules";
 
 export function TreeRecommendation() {
   const { session, accessToken } = useCurrentSession();
-  const { data } = useProfile();
+  const {
+    data,
+    isLoading: isProfileLoading,
+  } = useProfile();
   const {
     state: { latitude, longitude },
   } = useCurrentLocation();
@@ -36,27 +43,25 @@ export function TreeRecommendation() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const hasEnoughPoints =
-    !!data?.points && data.points >= TREE_RECOMMENDATION_COST;
+  const points = data?.points ?? 0;
+  const hasEnoughPoints = points >= TREE_RECOMMENDATION_COST;
   const noTreeLocation = latitude === null || longitude === null;
-  const disabled = !hasEnoughPoints || noTreeLocation;
 
   function onClick() {
     startTransition(async () => {
       try {
         if (!hasEnoughPoints) {
           toast.error(
-            `You need ${TREE_RECOMMENDATION_COST} points for a recommendation. You currently have ${data?.points} points.`
+            `You need ${TREE_RECOMMENDATION_COST} Ecosystem Points for a Tree Recommendation. You currently have ${points}.`
           );
           return;
         }
-        if (noTreeLocation) {
+        if (latitude === null || longitude === null) {
           toast.error(
-            "Failed to access your location. Please enable location services."
+            "Location unavailable. Enable location services and try again."
           );
           return;
         }
-        // Call the server action to get a recommendation
         const response = await recommendTree({
           latitude,
           longitude,
@@ -64,29 +69,23 @@ export function TreeRecommendation() {
         });
 
         if (response.success) {
-          toast.success("Request Submitted!", {
+          toast.success("Tree Recommendation requested", {
             description:
-              "Our AI is working on your tree recommendation. We'll notify you when it's ready.",
+              "We'll notify you when your Tree Recommendation is ready.",
           });
-          // Redirect to the recommendations page
           queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
           router.push("/app/my-recommendations");
         } else {
           toast.error(
-            response.error || "Failed to request tree recommendation"
+            response.error || "Failed to request Tree Recommendation"
           );
         }
       } catch (error) {
-        // Handle error (e.g., show error message)
-        toast.error("Network Error");
-        console.error("Failed to delete product image:", error);
+        toast.error("Network error. Please try again.");
+        console.error("Failed to request tree recommendation:", error);
       }
     });
   }
-
-  const handleOpen = () => {
-    setOpen(true);
-  };
 
   if (!session.isLoggedIn || noTreeLocation) {
     return null;
@@ -95,66 +94,90 @@ export function TreeRecommendation() {
   return (
     <Credenza open={open} onOpenChange={setOpen}>
       <CredenzaTrigger asChild>
-        <Button
-          disabled={disabled}
-          onClick={handleOpen}
-          size={"icon"}
-          variant={"ghost"}
-          className="animate-pulse text-success"
-        >
-          <Bot />
+        <Button type="button" variant="outline" size="sm">
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          Tree Recommendation
         </Button>
       </CredenzaTrigger>
       <CredenzaContent className="p-4">
         <CredenzaHeader>
-          <CredenzaTitle>Not sure what tree to plant?</CredenzaTitle>
+          <CredenzaTitle>Request a Tree Recommendation</CredenzaTitle>
           <CredenzaDescription>
-            Let us recommend the perfect tree species for your location based on
+            Get a Tree species recommendation for your exact location based on
             climate, soil conditions, and local ecosystem.
           </CredenzaDescription>
         </CredenzaHeader>
-        <p className="text-sm text-muted-foreground mb-4">
-          Our AI-powered recommendation system analyzes your location data to
-          suggest native or well-adapted tree species that will thrive in your
-          area while providing maximum environmental benefits.
-        </p>
-        <div className="flex items-center justify-between bg-muted p-3 rounded-md">
-          <div className="flex items-center">
-            <Coins className="h-5 w-5 mr-2 text-warning" />
-            <span>Cost: {TREE_RECOMMENDATION_COST} points</span>
-          </div>
-          <div>
-            <span
-              className={`font-medium ${
-                hasEnoughPoints ? "text-success" : "text-destructive"
-              }`}
+
+        <div className="space-y-3">
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Our AI-powered Tree Recommendation analyzes your GPS coordinates to
+            suggest native or well-adapted Tree species that will thrive in
+            your area.
+          </p>
+
+          <dl className="grid grid-cols-2 gap-2">
+            <div className="rounded-sm border border-border bg-muted/40 p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Cost
+              </dt>
+              <dd className="mt-1 font-display text-lg font-bold leading-none text-foreground tabular-nums">
+                {TREE_RECOMMENDATION_COST} Ecosystem Points
+              </dd>
+            </div>
+            <div className="rounded-sm border border-border bg-muted/40 p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Your Balance
+              </dt>
+              <dd
+                className={`mt-1 font-display text-lg font-bold leading-none tabular-nums ${
+                  hasEnoughPoints ? "text-success" : "text-destructive"
+                }`}
+              >
+                {points} Ecosystem Points
+              </dd>
+            </div>
+          </dl>
+
+          {!isProfileLoading && !hasEnoughPoints ? (
+            <p
+              role="status"
+              className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
             >
-              Your points: {data?.points || 0}
-            </span>
-          </div>
+              You need {Math.max(0, TREE_RECOMMENDATION_COST - points)} more
+              Ecosystem Points to request a Tree Recommendation.
+            </p>
+          ) : null}
         </div>
+
         <CredenzaFooter>
-          <Button onClick={onClick} disabled={isPending}>
-            {isPending ? (
-              <>
-                <LoadingAnimation />
-                Processing request...
-              </>
-            ) : hasEnoughPoints ? (
-              <>
-                <Leaf className="mr-2 h-4 w-4" />
-                Request Tree Recommendation
-              </>
-            ) : (
-              <>
-                <Coins className="mr-2 h-4 w-4" />
-                Subscribe for Points
-              </>
-            )}
-          </Button>
+          {isProfileLoading ? (
+            <Button type="button" disabled>
+              <LoadingAnimation />
+              Checking balance...
+            </Button>
+          ) : hasEnoughPoints ? (
+            <Button type="button" onClick={onClick} disabled={isPending}>
+              {isPending ? (
+                <>
+                  <LoadingAnimation />
+                  Requesting...
+                </>
+              ) : (
+                <>
+                  <Leaf className="h-4 w-4" aria-hidden="true" />
+                  Request Tree Recommendation
+                </>
+              )}
+            </Button>
+          ) : (
+            <Subscribe
+              buttonText="Subscribe for Ecosystem Points"
+              modalDescription={`You need ${TREE_RECOMMENDATION_COST} Ecosystem Points for a Tree Recommendation and currently have ${points}. Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points.`}
+            />
+          )}
 
           <CredenzaClose asChild>
-            <Button variant={"secondary"} type="button">
+            <Button variant="outline" type="button">
               Cancel
             </Button>
           </CredenzaClose>

@@ -2,6 +2,7 @@
 
 import { MapPin } from "lucide-react";
 
+import TreeMap from "@/components/map/tree-map";
 import { Button } from "@/components/ui/button";
 import {
   Credenza,
@@ -11,9 +12,9 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import { NearbyTreeReturnType } from "@/lib/validations/tree";
-import TreeMap from "@/components/map/tree-map";
+import { formatDistanceKm } from "@/lib/app/status-mappers";
 import { calculateDistance } from "@/lib/utils";
+import type { NearbyTreeReturnType } from "@/lib/validations/tree";
 
 type MapModalProps = {
   nearbyTree: NearbyTreeReturnType;
@@ -26,43 +27,53 @@ export function MapModal({ nearbyTree, userLocation }: MapModalProps) {
   }
 
   const { latitude, longitude } = nearbyTree;
+  const distance = calculateDistance(
+    latitude,
+    longitude,
+    userLocation.latitude,
+    userLocation.longitude
+  );
+  const distanceLabel = formatDistanceKm(distance);
 
   return (
     <Credenza>
       <CredenzaTrigger asChild>
-        <Button variant="ghost" size="icon">
-          <MapPin className="h-4 w-4 animate-pulse text-primary" />
+        <Button type="button" variant="outline" size="sm" className="min-h-11">
+          <MapPin className="h-4 w-4" aria-hidden="true" />
+          View on Map
         </Button>
       </CredenzaTrigger>
       <CredenzaContent className="p-4">
         <CredenzaHeader>
           <CredenzaTitle>Tree Location</CredenzaTitle>
           <CredenzaDescription>
-            This is the location where the tree was planted.
+            This is the GPS location where the Tree was planted.
           </CredenzaDescription>
         </CredenzaHeader>
-        <div className="h-[300px] w-full rounded-md overflow-hidden">
+        <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
           <TreeMap
             latitude={latitude}
             longitude={longitude}
             userLocation={userLocation}
           />
         </div>
-        <p className="text-center text-sm mt-2">
-          Your location is in{" "}
-          <span className="text-pi">pink</span>,
-          tree location is in <span className="text-primary">green</span>.
-        </p>
-        <p className="text-center mt-2">
-          You are{" "}
-          {calculateDistance(
-            latitude,
-            longitude,
-            userLocation.latitude,
-            userLocation.longitude
-          ).toFixed(2)}{" "}
-          km away from the tree
-        </p>
+        <div className="space-y-1 text-center text-sm text-muted-foreground">
+          <p>
+            Your location is in{" "}
+            <span className="font-medium text-pi">pink</span> and the Tree
+            location is in{" "}
+            <span className="font-medium text-success">green</span>.
+          </p>
+          {distanceLabel ? (
+            <p>
+              You are{" "}
+              <span className="font-medium tabular-nums text-foreground">
+                {distanceLabel}
+              </span>{" "}
+              away from this Tree.
+            </p>
+          ) : null}
+        </div>
       </CredenzaContent>
     </Credenza>
   );

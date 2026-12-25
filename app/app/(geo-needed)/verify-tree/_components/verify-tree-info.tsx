@@ -1,4 +1,3 @@
-import React from "react";
 import { CircleHelp } from "lucide-react";
 
 import ContentContainer from "@/components/content/content-container";
@@ -18,13 +17,16 @@ const VerifyTreeInfo = () => {
   return (
     <Credenza>
       <CredenzaTrigger asChild>
-        <Button size={"icon"} variant={"ghost"}>
-          <CircleHelp className="animate-pulse text-warning" />
+        <Button type="button" variant="outline" size="sm">
+          <CircleHelp className="h-4 w-4" aria-hidden="true" />
+          Verification Guide
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
-          <CredenzaTitle>{siteConfig.name} Tree Verifying Guide</CredenzaTitle>
+          <CredenzaTitle>
+            {siteConfig.name} Tree Verification Guide
+          </CredenzaTitle>
         </CredenzaHeader>
         <CredenzaBody>
           <ContentContainer>

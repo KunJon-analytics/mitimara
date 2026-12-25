@@ -1,17 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { TreePine } from "lucide-react";
 
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  CardFooter,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import LoginModal from "@/components/auth/login-modal";
+  AuthGateCard,
+  EmptyState,
+} from "@/components/app/operate-primitives";
 import useCurrentLocation from "@/components/providers/location-provider";
+import { Button } from "@/components/ui/button";
 import NearestTreesButton from "./nearest-trees-button";
 
 type NoNearbyTreeProps = {
@@ -21,44 +18,49 @@ type NoNearbyTreeProps = {
 };
 
 const NoNearbyTree = ({ title, description, showAuth }: NoNearbyTreeProps) => {
-  const router = useRouter();
   const {
     state: { latitude, longitude },
   } = useCurrentLocation();
 
-  return (
-    <Card className="max-w-md mx-auto">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardFooter className="flex flex-col md:flex-row gap-2 justify-between">
-        {!showAuth ? (
-          <>
-            <NearestTreesButton
-              buttontext="View Unverified Trees Nearby"
-              searchParams={{
-                latitude,
-                longitude,
-                sortBy: latitude && longitude ? "distance" : "newest",
-                status: "VERIFYING",
-              }}
-              variant={"secondary"}
-              className="w-full"
-            />
+  if (showAuth) {
+    return (
+      <AuthGateCard
+        title={title}
+        description={description}
+        redirect="/app/verify-tree"
+        className="w-full max-w-md"
+      />
+    );
+  }
 
-            <Button
-              className="w-full"
-              onClick={() => router.push("/app/plant-tree")}
-            >
+  return (
+    <EmptyState
+      icon={<TreePine />}
+      title={title}
+      description={description}
+      className="mx-auto w-full max-w-xl"
+      action={
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+          <NearestTreesButton
+            buttontext="Find Trees Near You"
+            searchParams={{
+              latitude,
+              longitude,
+              sortBy: latitude && longitude ? "distance" : "newest",
+              status: "VERIFYING",
+            }}
+            variant="outline"
+            className="min-h-11 w-full sm:w-auto"
+          />
+          <Button asChild className="min-h-11 w-full sm:w-auto">
+            <Link href="/app/plant-tree">
+              <TreePine className="h-4 w-4" aria-hidden="true" />
               Plant a Tree
-            </Button>
-          </>
-        ) : (
-          <LoginModal />
-        )}
-      </CardFooter>
-    </Card>
+            </Link>
+          </Button>
+        </div>
+      }
+    />
   );
 };
 
