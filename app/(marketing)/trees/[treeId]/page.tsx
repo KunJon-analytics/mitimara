@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Calendar, ExternalLink, Target, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, Target, User } from "lucide-react";
 
 import { VerificationTable } from "@/app/app/tree/[treeId]/_component/verification-table";
 import {
@@ -27,6 +27,7 @@ import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
 import { buildTreeDetailJsonLd } from "@/lib/seo/json-ld";
 import { cn } from "@/lib/utils";
+import { EvidenceImageLightbox } from "./_components/evidence-image-lightbox";
 import { PublicTreeActions } from "./_components/public-tree-actions";
 import { ShareTreeButton } from "./_components/share-tree-button";
 
@@ -279,30 +280,17 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
                 key={evidence.id}
                 className="flex flex-col gap-3 border border-[#ffd200]/40 bg-[#09271f]/65 p-3"
               >
-                <div className="overflow-hidden border border-[#ffd200]/25 bg-[#071b15]">
-                  {evidence.type === "IMAGE" ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={evidence.url}
-                      alt={`Tree Evidence for Tree #${shortId} planted by @${tree.planter.username}`}
-                      className="aspect-video w-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <VideoPlayer url={evidence.url} />
-                  )}
-                </div>
                 {evidence.type === "IMAGE" ? (
-                  <a
-                    href={evidence.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="depot-label inline-flex w-fit items-center gap-1.5 text-xs font-bold text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
-                  >
-                    <span>Open Full Image</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                ) : null}
+                  <EvidenceImageLightbox
+                    url={evidence.url}
+                    alt={`Tree Evidence for Tree #${shortId} planted by @${tree.planter.username}`}
+                    title={`Tree #${shortId} Evidence`}
+                  />
+                ) : (
+                  <div className="overflow-hidden border border-[#ffd200]/25 bg-[#071b15]">
+                    <VideoPlayer url={evidence.url} />
+                  </div>
+                )}
               </article>
             ))}
           </div>
