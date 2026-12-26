@@ -44,8 +44,8 @@ export function BasicLayout({
         </div>
       </div>
 
-      <div tw="flex flex-col flex-1 justify-between w-full px-14 py-8">
-        <div tw="flex flex-col">
+      <div tw="flex flex-row flex-1 w-full px-14 py-10 items-center justify-between">
+        <div tw="flex flex-col flex-1 pr-10">
           <h1
             style={{
               fontFamily: "Cal",
@@ -61,7 +61,7 @@ export function BasicLayout({
           {description ? (
             <p
               style={{ color: "#c2d4cb", lineHeight: 1.35 }}
-              tw="text-2xl mt-3 mb-0"
+              tw="text-2xl mt-5 mb-0"
             >
               {description.length > 140
                 ? `${description.slice(0, 137)}...`
@@ -71,12 +71,13 @@ export function BasicLayout({
         </div>
 
         <div
-          tw={cn("flex p-3 mt-5", tw)}
+          tw={cn("flex p-3", tw)}
           style={{
-            width: "100%",
-            height: 274,
+            width: 460,
+            height: 310,
             backgroundColor: "#f2efe6",
             border: "3px solid #ffd200",
+            flexShrink: 0,
           }}
         >
           <div
