@@ -42,7 +42,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
         />
 
         <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
-          <div className="space-y-5 lg:col-span-7">
+          <div className="min-w-0 space-y-5 lg:col-span-7">
             <h1 className="depot-display text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)] [text-wrap:balance]">
               Live Trees Map
             </h1>
@@ -58,7 +58,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                     asChild
                     className={cn(
                       depotPrimaryBtnOnCalicoClass,
-                      "w-full sm:w-auto",
+                      "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
                     )}
                   >
                     <Link href="/app">
@@ -73,7 +73,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                   loggedInText="Open MitiMara App"
                   className={cn(
                     depotPrimaryBtnOnCalicoClass,
-                    "w-full sm:w-auto",
+                    "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
                   )}
                 />
               </Suspense>
@@ -81,7 +81,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                 href="/donate"
                 className={cn(
                   depotOutlineOnCalicoBtnClass,
-                  "inline-flex w-full items-center justify-center sm:w-auto",
+                  "mx-auto inline-flex w-[calc(100%-0.75rem)] items-center justify-center sm:mx-0 sm:w-auto",
                 )}
               >
                 <DepotButtonLabel>Donate Pi</DepotButtonLabel>
@@ -89,8 +89,8 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
             </div>
           </div>
 
-          <dl className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:col-span-5">
-            <div className="depot-weave-green flex flex-col-reverse border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
+          <dl className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:col-span-5">
+            <div className="depot-weave-green col-span-2 flex flex-col-reverse border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)] sm:col-span-1">
               <dt className="depot-label mt-1 text-xs font-bold text-[var(--depot-on-green-muted)]">
                 Trees Shown
               </dt>

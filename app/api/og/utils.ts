@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { env } from "@/env.mjs";
-import { classifyOgImageInput } from "./url-guard";
+import { classifyOgImageInput, detectImageMimeFromBytes } from "./url-guard";
 
 export const SIZE = {
   width: 1200,
@@ -44,7 +44,8 @@ async function readLocalAssetDataUri(
 
   try {
     const bytes = await readFile(resolved);
-    return `data:${getMimeType(relativePath)};base64,${bytes.toString("base64")}`;
+    const mime = detectImageMimeFromBytes(bytes) ?? getMimeType(relativePath);
+    return `data:${mime};base64,${bytes.toString("base64")}`;
   } catch {
     return null;
   }
@@ -74,7 +75,10 @@ async function fetchRemoteImageDataUri(url: string): Promise<string | null> {
       return null;
     }
 
-    return `data:${mime};base64,${Buffer.from(arrayBuffer).toString("base64")}`;
+    const detectedMime = detectImageMimeFromBytes(new Uint8Array(arrayBuffer));
+    if (!detectedMime) return null;
+
+    return `data:${detectedMime};base64,${Buffer.from(arrayBuffer).toString("base64")}`;
   } catch {
     return null;
   }

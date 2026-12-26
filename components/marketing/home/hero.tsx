@@ -27,7 +27,7 @@ export function Hero() {
       className="py-8 sm:py-12 lg:py-14"
     >
       <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <h1 className="depot-display text-[clamp(2.85rem,9.2vw,4.9rem)] font-extrabold text-[var(--depot-calico-ink)] [text-wrap:balance]">
             Plant Real Trees.
             <br />
@@ -54,7 +54,10 @@ export function Hero() {
               fallback={
                 <Button
                   asChild
-                  className={cn(depotPrimaryBtnOnCalicoClass, "w-full sm:w-auto")}
+                  className={cn(
+                    depotPrimaryBtnOnCalicoClass,
+                    "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
+                  )}
                 >
                   <Link href="/app">
                     <DepotButtonLabel>Start in Pi Browser</DepotButtonLabel>
@@ -66,7 +69,10 @@ export function Hero() {
                 id="hero-start-cta"
                 buttonText="Start in Pi Browser"
                 loggedInText="Open MitiMara App"
-                className={cn(depotPrimaryBtnOnCalicoClass, "w-full sm:w-auto")}
+                className={cn(
+                  depotPrimaryBtnOnCalicoClass,
+                  "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
+                )}
               />
             </Suspense>
 
@@ -75,7 +81,10 @@ export function Hero() {
               hrefBase="/trees"
               searchParams={{}}
               variant="outline"
-              className={cn(depotOutlineOnCalicoBtnClass, "w-full sm:w-auto")}
+              className={cn(
+                depotOutlineOnCalicoBtnClass,
+                "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
+              )}
             />
           </div>
         </div>

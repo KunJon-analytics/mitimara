@@ -4,7 +4,7 @@ import { MarketingHeader } from "./marketing-header";
 
 export function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="depot-surface flex min-h-screen w-full flex-col bg-[var(--depot-ground)] text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
+    <div className="depot-surface flex min-h-screen w-full flex-col overflow-x-clip bg-[var(--depot-ground)] text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
       <MarketingHeader />
       <div className="mx-auto flex w-full max-w-6xl flex-1 border-x border-[var(--depot-green)]/20 dark:border-[var(--depot-yellow)]/20">
         <DepotEyeletRail />

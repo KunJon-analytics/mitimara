@@ -2,7 +2,12 @@
 import { ImageResponse } from "next/og";
 
 import { DESCRIPTION, TITLE } from "@/app/shared-metadata";
-import { siteConfig } from "@/config/site";
+import {
+  CUTOFF_VERIFICATIONS,
+  PLANTER_ECOSYSTEM_REWARD,
+  treeLogicConfig,
+} from "@/config/rules";
+import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
 import { Background } from "./_components/background";
 import { SIZE, getCalSemiBold, loadOgImageSrc } from "./utils";
 
@@ -11,9 +16,10 @@ const FOOTER = siteConfig.name;
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
+  const explicitImage = searchParams.get("image")?.trim();
   const [calSemiBoldData, imageSrc] = await Promise.all([
     getCalSemiBold(),
-    loadOgImageSrc(searchParams.get("image"), IMAGE),
+    explicitImage ? loadOgImageSrc(explicitImage, IMAGE) : Promise.resolve(""),
   ]);
 
   const rawTitle = searchParams.get("title")?.trim() || TITLE;
@@ -26,6 +32,19 @@ export async function GET(req: Request) {
       : rawDescription;
 
   const footer = searchParams.get("footer")?.trim() || FOOTER;
+
+  const telemetryRows = [
+    { label: "VERIFIER RADIUS", value: `${treeLogicConfig.maxVerifierDistance} KM` },
+    {
+      label: "VERIFICATION QUORUM",
+      value: `${CUTOFF_VERIFICATIONS} OF ${treeLogicConfig.maxNoOfTreeVerifications}`,
+    },
+    { label: "ACTIVE COUNTRIES", value: `${ACTIVE_COUNTRIES}` },
+    {
+      label: "PLANTER YIELD",
+      value: `${treeLogicConfig.minPlanterPoints} -> +${PLANTER_ECOSYSTEM_REWARD} PTS`,
+    },
+  ];
 
   return new ImageResponse(
     (
@@ -66,7 +85,9 @@ export async function GET(req: Request) {
               style={{
                 fontFamily: "Cal",
                 color: "#f2efe6",
-                lineHeight: 1.05,
+                lineHeight: 0.98,
+                letterSpacing: "-0.02em",
+                textTransform: "uppercase",
               }}
               tw="text-6xl m-0"
             >
@@ -85,7 +106,7 @@ export async function GET(req: Request) {
               tw="flex p-3"
               style={{
                 width: 400,
-                height: 360,
+                height: 340,
                 backgroundColor: "#f2efe6",
                 border: "3px solid #ffd200",
                 flexShrink: 0,
@@ -97,7 +118,73 @@ export async function GET(req: Request) {
                 src={imageSrc}
               />
             </div>
-          ) : null}
+          ) : (
+            <div
+              tw="flex flex-col justify-between p-7"
+              style={{
+                width: 410,
+                height: 340,
+                backgroundColor: "#09271f",
+                border: "3px solid #ffd200",
+                flexShrink: 0,
+              }}
+            >
+              <div
+                tw="flex flex-row items-center justify-between pb-3"
+                style={{
+                  borderBottom: "2px dashed rgba(255,210,0,0.45)",
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: "Cal",
+                    color: "#ffd200",
+                    letterSpacing: "0.08em",
+                  }}
+                  tw="flex text-lg uppercase"
+                >
+                  LIVE NETWORK RULES
+                </span>
+                <span
+                  style={{ color: "#c2d4cb", letterSpacing: "0.06em" }}
+                  tw="flex text-sm uppercase"
+                >
+                  OPEN POTS
+                </span>
+              </div>
+
+              <div tw="flex flex-col justify-between flex-1 pt-2">
+                {telemetryRows.map((row, idx) => (
+                  <div
+                    key={row.label}
+                    tw="flex flex-row items-baseline justify-between py-2"
+                    style={
+                      idx < telemetryRows.length - 1
+                        ? { borderBottom: "1px dashed rgba(255,210,0,0.28)" }
+                        : undefined
+                    }
+                  >
+                    <span
+                      style={{ color: "#c2d4cb", letterSpacing: "0.06em" }}
+                      tw="flex text-base uppercase"
+                    >
+                      {row.label}
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: "Cal",
+                        color: "#ffd200",
+                        letterSpacing: "0.02em",
+                      }}
+                      tw="flex text-2xl uppercase"
+                    >
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div

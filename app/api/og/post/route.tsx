@@ -24,8 +24,7 @@ export async function GET(req: Request) {
         {imageSrc ? (
           <img
             alt=""
-            style={{ objectFit: "cover", height: 320, width: "100%" }}
-            tw="flex w-full"
+            style={{ objectFit: "cover", height: 244, width: "100%" }}
             src={imageSrc}
           />
         ) : null}

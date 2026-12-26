@@ -63,7 +63,7 @@ export function DepotCourse({
         : "depot-seam-on-calico";
 
   return (
-    <section id={id} className={cn("relative w-full", toneClass)}>
+    <section id={id} className={cn("relative w-full overflow-x-clip", toneClass)}>
       {seamTop ? <div aria-hidden="true" className={seamClass} /> : null}
       <div className={cn("px-4 py-10 sm:px-8 sm:py-14 lg:px-12", className)}>
         {children}
