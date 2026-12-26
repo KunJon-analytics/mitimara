@@ -13,6 +13,20 @@ import { SIZE, getCalSemiBold, loadOgImageSrc } from "./utils";
 
 const IMAGE = "assets/og/dashboard.png";
 const FOOTER = siteConfig.name;
+const MAX_DESCRIPTION_LENGTH = 200;
+
+function truncateAtWord(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+
+  const slice = value.slice(0, maxLength - 3);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cutoff = lastSpace > 0 ? slice.slice(0, lastSpace) : slice;
+  const trimmed = cutoff
+    .replace(/[\s,;:.!?–—-]+$/, "")
+    .replace(/\s+(?:and|or|but|with|by|for|to|of|in|on|at|the|a|an)$/i, "");
+
+  return `${trimmed}...`;
+}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -26,10 +40,7 @@ export async function GET(req: Request) {
   const title = rawTitle.length > 84 ? `${rawTitle.slice(0, 81)}...` : rawTitle;
 
   const rawDescription = searchParams.get("description")?.trim() || DESCRIPTION;
-  const description =
-    rawDescription.length > 155
-      ? `${rawDescription.slice(0, 152)}...`
-      : rawDescription;
+  const description = truncateAtWord(rawDescription, MAX_DESCRIPTION_LENGTH);
 
   const footer = searchParams.get("footer")?.trim() || FOOTER;
 
@@ -42,7 +53,7 @@ export async function GET(req: Request) {
     { label: "ACTIVE COUNTRIES", value: `${ACTIVE_COUNTRIES}` },
     {
       label: "PLANTER YIELD",
-      value: `${treeLogicConfig.minPlanterPoints} -> +${PLANTER_ECOSYSTEM_REWARD} PTS`,
+      value: `${treeLogicConfig.minPlanterPoints} → +${PLANTER_ECOSYSTEM_REWARD} PTS`,
     },
   ];
 
@@ -80,7 +91,10 @@ export async function GET(req: Request) {
         </div>
 
         <div tw="flex flex-row flex-1 w-full px-14 py-12 items-center justify-between">
-          <div tw="flex flex-col flex-1 pr-10">
+          <div
+            tw="flex flex-col flex-1 pr-10"
+            style={{ overflow: "hidden" }}
+          >
             <h1
               style={{
                 fontFamily: "Cal",
@@ -88,13 +102,18 @@ export async function GET(req: Request) {
                 lineHeight: 0.98,
                 letterSpacing: "-0.02em",
                 textTransform: "uppercase",
+                wordBreak: "break-word",
               }}
               tw="text-6xl m-0"
             >
               {title}
             </h1>
             <p
-              style={{ color: "#c2d4cb", lineHeight: 1.4 }}
+              style={{
+                color: "#c2d4cb",
+                lineHeight: 1.4,
+                wordBreak: "break-word",
+              }}
               tw="text-2xl mt-6 mb-0"
             >
               {description}

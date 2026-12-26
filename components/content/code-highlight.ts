@@ -1,8 +1,9 @@
 import { highlight } from "sugar-high";
 import { lang } from "sugar-high/lang";
 
-const LANGUAGE_CLASS_PATTERN = /language-([a-z0-9_+-]+)/i;
-const PLAINTEXT_LANGUAGES = new Set(["plaintext", "text", "txt"]);
+const LANGUAGE_CLASS_PATTERN =
+  /(?:^|\s)language-([a-z0-9_+#-]+)(?=\s|$)/i;
+const PLAINTEXT_LANGUAGES = new Set(["plain", "plaintext", "text", "txt"]);
 
 export type CodeHighlightResult = {
   highlightedHtml: string | null;

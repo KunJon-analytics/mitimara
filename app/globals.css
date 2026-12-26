@@ -366,7 +366,7 @@ body {
   background-size: 4px 4px;
 }
 
-.depot-prose pre {
+.depot-prose pre:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   background-color: #09271f;
   color: #f2efe6;
   border: 1.5px solid #0e3a2e;
@@ -385,11 +385,11 @@ body {
   --sh-jsxliterals: #f2efe6;
 }
 
-.dark .depot-prose pre {
+.dark .depot-prose pre:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   border-color: rgba(255, 210, 0, 0.38);
 }
 
-.depot-prose pre code {
+.depot-prose pre code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   background-color: transparent;
   border: 0;
   border-radius: 0;
@@ -401,19 +401,20 @@ body {
   white-space: pre;
 }
 
-.depot-prose pre code.language-plaintext,
-.depot-prose pre code.language-text,
-.depot-prose pre code.language-txt {
+.depot-prose pre code.language-plain:not(:where([class~="not-prose"], [class~="not-prose"] *)),
+.depot-prose pre code.language-plaintext:not(:where([class~="not-prose"], [class~="not-prose"] *)),
+.depot-prose pre code.language-text:not(:where([class~="not-prose"], [class~="not-prose"] *)),
+.depot-prose pre code.language-txt:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.depot-prose code::before,
-.depot-prose code::after {
+.depot-prose code:not(:where([class~="not-prose"], [class~="not-prose"] *))::before,
+.depot-prose code:not(:where([class~="not-prose"], [class~="not-prose"] *))::after {
   content: none;
 }
 
-.depot-prose :not(pre) > code {
+.depot-prose :not(pre) > code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   background-color: #e7e2d4;
   border: 1px solid rgba(14, 58, 46, 0.22);
   border-radius: 0;
@@ -423,7 +424,7 @@ body {
   font-weight: 500;
 }
 
-.dark .depot-prose :not(pre) > code {
+.dark .depot-prose :not(pre) > code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   background-color: #09271f;
   border-color: rgba(255, 210, 0, 0.32);
   color: #ffd200;

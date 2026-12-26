@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 import { resolveCodeHighlight } from "../code-highlight";
@@ -23,7 +24,7 @@ describe("resolveCodeHighlight", () => {
     expect(result.normalizedClassName).toBe("language-plaintext");
   });
 
-  it.each(["language-text", "language-txt"])(
+  it.each(["language-plain", "language-text", "language-txt"])(
     "skips %s fenced blocks",
     (className) => {
       const result = resolveCodeHighlight("some text", className);
@@ -52,6 +53,19 @@ describe("resolveCodeHighlight", () => {
     },
   );
 
+  it("resolves language-c# as C# rather than C", () => {
+    const snippet =
+      "using System;\npublic class Tree { public int Count => 42; }";
+    const csharpResult = resolveCodeHighlight(snippet, "language-c#");
+    const cResult = resolveCodeHighlight(snippet, "language-c");
+
+    expect(csharpResult.highlightedHtml).toBeTruthy();
+    expect(csharpResult.highlightedHtml).toContain("sh__token--keyword");
+    expect(csharpResult.highlightedHtml).toContain(">using<");
+    expect(csharpResult.highlightedHtml).not.toBe(cResult.highlightedHtml);
+    expect(csharpResult.normalizedClassName).toBe("language-c#");
+  });
+
   it("skips unknown languages safely", () => {
     const result = resolveCodeHighlight("some code", "language-nonexistentxyz");
     expect(result.highlightedHtml).toBeNull();
@@ -70,6 +84,41 @@ describe("content readability static contracts", () => {
   it("Breadcrumbs opts out of prose and resets list styling", () => {
     const source = read("components/content/breadcrumbs.tsx");
     expect(source).toContain("not-prose");
+    expect(source).toContain("list-none");
+    expect(source).toContain("m-0");
+    expect(source).toContain("p-0");
+  });
+
+  it("Timeline uses an opaque Depot bottle-green blur placeholder, not neon green", () => {
+    const source = read("components/content/timeline.tsx");
+    expect(source).not.toContain("WjR9aw");
+
+    const match = source.match(
+      /blurDataURL="data:image\/png;base64,([^"]+)"/,
+    );
+    expect(match).not.toBeNull();
+
+    const bytes = Buffer.from(match?.[1] ?? "", "base64");
+    expect([
+      ...bytes.subarray(0, 8),
+    ]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(bytes.readUInt32BE(16)).toBe(1);
+    expect(bytes.readUInt32BE(20)).toBe(1);
+
+    const idatChunks: Buffer[] = [];
+    let offset = 8;
+    while (offset + 8 <= bytes.length) {
+      const length = bytes.readUInt32BE(offset);
+      const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
+      if (chunkType === "IDAT") {
+        idatChunks.push(bytes.subarray(offset + 8, offset + 8 + length));
+      }
+      offset += 12 + length;
+    }
+
+    const scanline = inflateSync(Buffer.concat(idatChunks));
+    expect([...scanline]).toEqual([0, 14, 58, 46]);
+    expect([...scanline]).not.toContain(255);
   });
 
   it("Explore MitiMara section opts out of prose", () => {
@@ -97,8 +146,41 @@ describe("content readability static contracts", () => {
     expect(darkBlock?.[0]).toContain("--depot-prose-bg");
     expect(darkBlock?.[0]).toContain("--depot-prose-ink");
 
-    const preRule = css.match(/\.depot-prose pre\s*\{[\s\S]*?\}/);
+    const preRule = css.match(
+      /\.depot-prose pre:not\([^{]*\{[^}]*\}/,
+    );
     expect(preRule?.[0]).toContain("--sh-identifier");
     expect(preRule?.[0]).toContain("--sh-keyword");
+  });
+
+  it("globals.css guards depot-prose code rules with not-prose escape hatch and wraps language-plain", () => {
+    const css = read("app/globals.css");
+    const escape = ':not(:where([class~="not-prose"], [class~="not-prose"] *))';
+
+    const rulePatterns = [
+      /\.depot-prose pre[^{]*\{[^}]*--sh-identifier/,
+      /\.dark \.depot-prose pre[^{]*\{[^}]*border-color/,
+      /\.depot-prose pre code[^{]*\{[^}]*white-space: pre;/,
+      /\.depot-prose pre code\.language-plain[\s\S]*?\{[^}]*overflow-wrap: anywhere;/,
+      /\.depot-prose code[^{]*::before[\s\S]*?\{[^}]*content: none;/,
+      /\.depot-prose :not\(pre\) > code[^{]*\{[^}]*background-color: #e7e2d4;/,
+      /\.dark \.depot-prose :not\(pre\) > code[^{]*\{[^}]*background-color: #09271f;/,
+    ];
+
+    for (const pattern of rulePatterns) {
+      const rule = css.match(pattern)?.[0] ?? "";
+      expect(rule).not.toBe("");
+      const selector = rule.split("{")[0] ?? "";
+      expect(selector).toContain(escape);
+    }
+
+    const plaintextRule =
+      css.match(
+        /\.depot-prose pre code\.language-plain[\s\S]*?\{[^}]*overflow-wrap: anywhere;[^}]*\}/,
+      )?.[0] ?? "";
+    expect(plaintextRule).toContain(`.language-plain${escape}`);
+    expect(plaintextRule).toContain(`.language-plaintext${escape}`);
+    expect(plaintextRule).toContain(`.language-text${escape}`);
+    expect(plaintextRule).toContain(`.language-txt${escape}`);
   });
 });

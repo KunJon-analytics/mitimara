@@ -45,7 +45,10 @@ export function BasicLayout({
       </div>
 
       <div tw="flex flex-row flex-1 w-full px-14 py-10 items-center justify-between">
-        <div tw="flex flex-col flex-1 pr-10">
+        <div
+          tw="flex flex-col flex-1 pr-10"
+          style={{ overflow: "hidden" }}
+        >
           <h1
             style={{
               fontFamily: "Cal",
@@ -53,6 +56,7 @@ export function BasicLayout({
               lineHeight: 0.98,
               letterSpacing: "-0.02em",
               textTransform: "uppercase",
+              wordBreak: "break-word",
             }}
             tw="text-5xl m-0"
           >
@@ -60,7 +64,11 @@ export function BasicLayout({
           </h1>
           {description ? (
             <p
-              style={{ color: "#c2d4cb", lineHeight: 1.35 }}
+              style={{
+                color: "#c2d4cb",
+                lineHeight: 1.35,
+                wordBreak: "break-word",
+              }}
               tw="text-2xl mt-5 mb-0"
             >
               {description.length > 140
