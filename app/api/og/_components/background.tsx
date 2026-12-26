@@ -9,25 +9,14 @@ export function Background({
 }) {
   return (
     <div
-      tw={cn(
-        "relative flex flex-col bg-white items-center justify-center w-full h-full",
-        tw,
-      )}
+      tw={cn("relative flex flex-col w-full h-full", tw)}
+      style={{ backgroundColor: "#0e3a2e", color: "#f2efe6" }}
     >
       <div
         tw="flex w-full h-full absolute inset-0"
-        // not every css variable is supported
         style={{
-          backgroundImage: "radial-gradient(#cbd5e1 10%, transparent 10%)",
-          backgroundSize: "16px 16px",
-        }}
-      />
-      <div
-        tw="flex w-full h-full absolute inset-0 opacity-70"
-        style={{
-          backgroundColor: "white",
           backgroundImage:
-            "radial-gradient(farthest-corner at 100px 100px, #cbd5e1, white 80%)", // tbd: switch color position
+            "repeating-linear-gradient(0deg, rgba(255,210,0,0.03) 0px, rgba(255,210,0,0.03) 1px, transparent 1px, transparent 16px)",
         }}
       />
       {children}

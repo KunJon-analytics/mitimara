@@ -4,12 +4,11 @@ import { ImageResponse } from "next/og";
 import { DESCRIPTION, TITLE } from "@/app/shared-metadata";
 import { siteConfig } from "@/config/site";
 import { Background } from "./_components/background";
+import { resolveSafeOgImageUrl } from "./url-guard";
 import { DEFAULT_URL, SIZE, calSemiBold } from "./utils";
 
 export const runtime = "edge";
 
-// const TITLE = "A better way to monitor your services.";
-// const DESCRIPTION = "Reduce alert fatigue by triggering only relevant alerts when your services experience downtime.";
 const IMAGE = "assets/og/dashboard.png";
 const FOOTER = siteConfig.name;
 
@@ -18,65 +17,102 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
 
-  const title =
-    (searchParams.has("title") && searchParams.get("title")) || TITLE;
+  const rawTitle = searchParams.get("title")?.trim() || TITLE;
+  const title = rawTitle.length > 84 ? `${rawTitle.slice(0, 81)}...` : rawTitle;
 
+  const rawDescription = searchParams.get("description")?.trim() || DESCRIPTION;
   const description =
-    (searchParams.has("description") && searchParams.get("description")) ||
-    DESCRIPTION;
+    rawDescription.length > 155
+      ? `${rawDescription.slice(0, 152)}...`
+      : rawDescription;
 
-  const image =
-    (searchParams.has("image") && searchParams.get("image")) || IMAGE;
-
-  const footer =
-    (searchParams.has("footer") && searchParams.get("footer")) || FOOTER;
+  const footer = searchParams.get("footer")?.trim() || FOOTER;
+  const imageUrl = resolveSafeOgImageUrl(
+    searchParams.get("image"),
+    IMAGE,
+    DEFAULT_URL,
+  );
 
   return new ImageResponse(
     (
-      <Background tw="justify-start items-start">
+      <Background>
         <div
-          style={{ clipPath: "polygon(90% 0%, 200% 0%, 200% 200%, -30% 200%)" }}
-          tw="flex absolute h-full w-full bg-slate-200"
-        >
-          <img
-            alt=""
-            style={{ objectFit: "cover" }}
-            tw="flex w-full h-full"
-            src={new URL(image, DEFAULT_URL).toString()}
-          />
-        </div>
-        {/* adds a border to the mask element */}
-        <div
+          tw="flex flex-row items-center justify-between w-full px-14 py-6"
           style={{
-            clipPath: "polygon(90% 0%, 170% 0%, -30% 200%, -29% 200%)",
-            // from-slate-100 to-slate-300
-            backgroundImage:
-              "linear-gradient(to bottom left, #f1f5f9, #cbd5e1)",
+            backgroundColor: "#09271f",
+            borderBottom: "3px solid #ffd200",
           }}
-          tw="flex absolute h-full w-full" // bg-slate-200
-        />
-        <div tw="flex flex-col justify-between h-full flex-1 py-24 px-24">
-          <div tw="flex flex-col h-full flex-1 justify-center">
+        >
+          <div
+            style={{
+              fontFamily: "Cal",
+              color: "#ffd200",
+              letterSpacing: "0.08em",
+            }}
+            tw="flex text-2xl uppercase"
+          >
+            {footer}
+          </div>
+          <div
+            style={{
+              fontFamily: "Cal",
+              color: "#0b2d23",
+              backgroundColor: "#ffd200",
+              letterSpacing: "0.06em",
+            }}
+            tw="flex px-4 py-1 text-base uppercase"
+          >
+            PI MAINNET
+          </div>
+        </div>
+
+        <div tw="flex flex-row flex-1 w-full px-14 py-12 items-center justify-between">
+          <div tw="flex flex-col flex-1 pr-10">
             <h1
-              style={{ fontFamily: "Cal", width: 700 }}
-              tw="text-6xl text-black"
+              style={{
+                fontFamily: "Cal",
+                color: "#f2efe6",
+                lineHeight: 1.05,
+              }}
+              tw="text-6xl m-0"
             >
               {title}
             </h1>
             <p
-              style={{ fontFamily: "Cal", width: 580 }}
-              tw="text-3xl text-slate-700"
+              style={{ color: "#c2d4cb", lineHeight: 1.4 }}
+              tw="text-2xl mt-6 mb-0"
             >
               {description}
             </p>
           </div>
-          <div tw="flex w-full">
-            <p
-              style={{ fontFamily: "Cal", width: 450 }}
-              tw="font-medium text-xl"
-            >
-              {footer}
-            </p>
+
+          <div
+            tw="flex w-[400px] h-[360px] p-3"
+            style={{
+              backgroundColor: "#f2efe6",
+              border: "3px solid #ffd200",
+            }}
+          >
+            <img
+              alt=""
+              style={{ objectFit: "cover", width: "100%", height: "100%" }}
+              src={imageUrl}
+            />
+          </div>
+        </div>
+
+        <div
+          tw="flex flex-row items-center justify-between w-full px-14 py-5"
+          style={{
+            backgroundColor: "#09271f",
+            borderTop: "2px dashed rgba(255,210,0,0.45)",
+          }}
+        >
+          <div style={{ color: "#c2d4cb" }} tw="flex text-xl">
+            2-of-3 Verification Quorum · Within 2 km · Open Revenue Pots
+          </div>
+          <div style={{ color: "#ffd200", fontFamily: "Cal" }} tw="flex text-xl">
+            Plant. Verify. Earn Pi.
           </div>
         </div>
       </Background>
@@ -91,6 +127,6 @@ export async function GET(req: Request) {
           weight: 600,
         },
       ],
-    }
+    },
   );
 }

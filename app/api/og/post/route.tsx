@@ -3,6 +3,7 @@ import { ImageResponse } from "next/og";
 
 import { TITLE } from "@/app/shared-metadata";
 import { BasicLayout } from "../_components/basic-layout";
+import { resolveSafeOgImageUrl } from "../url-guard";
 import { DEFAULT_URL, SIZE, calSemiBold } from "../utils";
 
 export const runtime = "edge";
@@ -14,25 +15,24 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
 
-  const title =
-    (searchParams.has("title") && searchParams.get("title")) || TITLE;
-  const description = searchParams.has("description")
-    ? searchParams.get("description")
-    : undefined;
-  const image =
-    (searchParams.has("image") && searchParams.get("image")) || IMAGE;
+  const rawTitle = searchParams.get("title")?.trim() || TITLE;
+  const title = rawTitle.length > 88 ? `${rawTitle.slice(0, 85)}...` : rawTitle;
+  const description = searchParams.get("description")?.trim() || undefined;
+  const imageUrl = resolveSafeOgImageUrl(
+    searchParams.get("image"),
+    IMAGE,
+    DEFAULT_URL,
+  );
 
   return new ImageResponse(
     (
       <BasicLayout title={title} description={description}>
-        {image ? (
-          <img
-            alt=""
-            style={{ objectFit: "cover", height: 350 }} // h-80 = 320px
-            tw="flex w-full"
-            src={new URL(image, DEFAULT_URL).toString()}
-          />
-        ) : null}
+        <img
+          alt=""
+          style={{ objectFit: "cover", height: 320, width: "100%" }}
+          tw="flex w-full"
+          src={imageUrl}
+        />
       </BasicLayout>
     ),
     {
@@ -45,6 +45,6 @@ export async function GET(req: Request) {
           weight: 600,
         },
       ],
-    }
+    },
   );
 }

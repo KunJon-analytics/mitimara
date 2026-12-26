@@ -13,6 +13,8 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { buildBlogPostingJsonLd } from "@/lib/seo/json-ld";
 import { blogComponents } from "@/content/blog/snippets";
 import { BackButton } from "@/components/content/back-button";
+import { Breadcrumbs } from "@/components/content/breadcrumbs";
+import { RelatedGuidesCta } from "@/components/content/related-guides-cta";
 
 type ContentPageProps = {
   params: Promise<{ slug: string }>;
@@ -91,8 +93,17 @@ export default async function ContentPage({ params }: ContentPageProps) {
           image: blogPosts.metadata.image,
         })}
       />
+      <Breadcrumbs
+        tone="adaptive"
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Blog", href: "/blog" },
+          { label: blogPosts.metadata.title },
+        ]}
+      />
       <BackButton href="/blog" />
       <CustomMDX source={blogPosts.content} components={blogComponents} />
+      <RelatedGuidesCta currentSlug={slug} />
     </>
   );
 }
