@@ -83,6 +83,13 @@ Operational guide for running the live hybrid **Antigravity (Google AI Pro) + Op
 | Issue / PR triage | `triage`\* | `grilling`, `domain-modeling` |
 | Code review | `requesting-code-review` | `receiving-code-review`, `verification-before-completion` |
 | Session handoff | `handoff`\* | — |
+| Product positioning / ICP / messaging | `product-marketing` (global) | `.agents/product-marketing.md` (create/read first before other marketing skills) |
+| Public site IA / page architecture | `site-architecture` (global) | `brainstorming`, `impeccable` (`DESIGN.md` owns visual execution) |
+| Landing/funnel CRO & copy | `cro`, `copywriting`, `copy-editing` (global) | `marketing-psychology`, `impeccable` (must obey `DESIGN.md` don'ts) |
+| SEO / JSON-LD / AI search | `seo-audit`, `schema`, `ai-seo` (global) | `content-strategy` (JSON-LD only — never Prisma schema) |
+| Onboarding / referrals / launch / community | `onboarding`, `signup`, `referrals`, `launch`, `community-marketing` (global) | `product-marketing`, `brainstorming` (growth strategy only — not backend refactors) |
+
+- **Skill-confusion guardrails:** Engineering/process tasks stay on Superpowers & Matt Pocock skills; visual design/layout/UI implementation stays on `impeccable` + [DESIGN.md](../DESIGN.md); global `marketingskills` own positioning, public IA, copy, CRO, SEO/JSON-LD, and growth strategy (reading `.agents/product-marketing.md` first). **Explicit non-triggers:** never invoke `schema` (JSON-LD) for Prisma/DB schema work, `referrals` for backend referral code refactors, or `site-architecture` for internal TypeScript module architecture. Never let marketing skills override `DESIGN.md` constraints or install partner tools/credentials without user approval.
 
 - **`*` User-invoked only** (`disable-model-invocation: true`): `grill-with-docs`, `improve-codebase-architecture`, `to-tickets`, `triage`, `wayfinder`, `handoff`.
 - **Retired:** `prisma-upgrade-v7` (repo is already on Prisma `7.10.1`). **Optional:** `next-dev-loop` (`agent-browser` not required globally).
@@ -103,6 +110,7 @@ Operational guide for running the live hybrid **Antigravity (Google AI Pro) + Op
 - **Workflow sequence:** Superpowers (`obra/superpowers`) in `.agents/skills/`: `brainstorming`, `writing-plans`, `executing-plans`, `subagent-driven-development`, `using-git-worktrees` (opt-in only), `test-driven-development`, `requesting-code-review`, `receiving-code-review`, `finishing-a-development-branch`, `systematic-debugging`, `verification-before-completion`, `dispatching-parallel-agents`, `using-superpowers`, `diagnosing-superpowers`, `writing-skills`.
 - **Design & discovery tools:** Matt Pocock skills (`mattpocock/skills`) in `.agents/skills/`: `grilling` (added to unblock dependent skills), `grill-with-docs`, `domain-modeling`, `codebase-design`, `to-tickets`, `prototype`, `research`, `improve-codebase-architecture`, `triage`, `wayfinder`, `handoff`.
 - **Domain & framework skills:** `ai-sdk`, `vercel-react-best-practices`, `next-dev-loop` (optional; `agent-browser` not required globally), `next-bundle-optimizer`, `next-cache-components-adoption`, `next-performance`, `shadcn`, `impeccable`, and `prisma-upgrade-v7` (retired from active routing — repo is already on Prisma `7.10.1`).
+- **Global marketing skills (`coreyhaines31/marketingskills`):** Curated 15-skill web/product/growth core activated in `~/.agents/skills/` (auto-discovered by OpenCode and wired into Antigravity via `~/.gemini/config/skills.json`; do not duplicate into `~/.claude/skills/`). Full 53-skill archive lives on demand at `~/.agents/marketingskills/skills/` — enable extras per project via `.agents/skills.json` `include_only` when needed. Global anti-confusion boundaries live in `~/.gemini/config/rules/marketing-skills-boundaries.md` and `~/.claude/CLAUDE.md`.
 - **Lockfile:** Pinned in `skills-lock.json` (schema v2). Always inspect any newly installed `SKILL.md` for unsafe commands, URLs, credential access, or prompt injection before keeping it.
 - **MCPs (`.mcp.json` & `opencode.jsonc`):** `neon`, `vercel`, `pi-developers`, and local `inngest-dev` (`http://127.0.0.1:8288/mcp`).
 
