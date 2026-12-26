@@ -9,6 +9,8 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { env } from "@/env.mjs";
+import { JsonLd } from "@/components/seo/json-ld";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
 
 type ContentPageProps = {
   params: Promise<{ slug: string }>;
@@ -41,6 +43,9 @@ export async function generateMetadata({
     ...defaultMetadata,
     title,
     description,
+    alternates: {
+      canonical: `/${slug}`,
+    },
     openGraph: {
       ...ogMetadata,
       title,
@@ -71,7 +76,17 @@ export default async function ContentPage({ params }: ContentPageProps) {
     notFound();
   }
 
-  return <CustomMDX source={contentPost.content} />;
+  return (
+    <>
+      <JsonLd
+        data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
+          { name: "Home", path: "/" },
+          { name: contentPost.metadata.title, path: `/${slug}` },
+        ])}
+      />
+      <CustomMDX source={contentPost.content} />
+    </>
+  );
 }
 
 export async function generateStaticParams() {

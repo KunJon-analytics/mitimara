@@ -5,6 +5,9 @@ import {
   ogMetadata,
   twitterMetadata,
 } from "@/app/shared-metadata";
+import { JsonLd } from "@/components/seo/json-ld";
+import { env } from "@/env.mjs";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
 import Pots from "./_components/pots";
 import CTA from "./_components/cta";
 
@@ -14,27 +17,38 @@ const description =
 
 export const revalidate = 7200;
 
+const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
+
 export const metadata: Metadata = {
   ...defaultMetadata,
   title,
   description,
+  alternates: {
+    canonical: "/revenue-pots",
+  },
   twitter: {
     ...twitterMetadata,
     title,
     description,
-    images: [`/api/og?title=${title}&description=${description}`],
+    images: [ogImage],
   },
   openGraph: {
     ...ogMetadata,
     title,
     description,
-    images: [`/api/og?title=${title}&description=${description}`],
+    images: [ogImage],
   },
 };
 
 export default async function RevenuePotsPage() {
   return (
     <div className="flex w-full flex-col">
+      <JsonLd
+        data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
+          { name: "Home", path: "/" },
+          { name: "Revenue Pots", path: "/revenue-pots" },
+        ])}
+      />
       <Pots />
       <CTA />
     </div>

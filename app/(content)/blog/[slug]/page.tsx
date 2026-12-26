@@ -9,6 +9,8 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { env } from "@/env.mjs";
+import { JsonLd } from "@/components/seo/json-ld";
+import { buildBlogPostingJsonLd } from "@/lib/seo/json-ld";
 import { blogComponents } from "@/content/blog/snippets";
 import { BackButton } from "@/components/content/back-button";
 
@@ -45,6 +47,9 @@ export async function generateMetadata({
     ...defaultMetadata,
     title,
     description,
+    alternates: {
+      canonical: `/blog/${slug}`,
+    },
     openGraph: {
       ...ogMetadata,
       title,
@@ -77,6 +82,15 @@ export default async function ContentPage({ params }: ContentPageProps) {
 
   return (
     <>
+      <JsonLd
+        data={buildBlogPostingJsonLd(env.NEXT_PUBLIC_APP_URL, {
+          slug,
+          title: blogPosts.metadata.title,
+          summary: blogPosts.metadata.summary,
+          publishedAt: blogPosts.metadata.publishedAt,
+          image: blogPosts.metadata.image,
+        })}
+      />
       <BackButton href="/blog" />
       <CustomMDX source={blogPosts.content} components={blogComponents} />
     </>

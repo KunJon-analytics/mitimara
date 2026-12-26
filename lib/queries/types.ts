@@ -25,6 +25,27 @@ export type TreeMapItemWithDistance = TreeMapItem & {
   distance?: number;
 };
 
+export type RecentVerifiedTree = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  createdAt: Date;
+  planter: {
+    username: string;
+  };
+  _count: {
+    verifications: number;
+  };
+  mediaEvidence: {
+    url: string;
+  }[];
+};
+
+export type PublicTreeSitemapItem = {
+  id: string;
+  updatedAt: Date;
+};
+
 export type TreeMapQueryParams = {
   latitude?: number | null;
   longitude?: number | null;

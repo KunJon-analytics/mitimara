@@ -24,6 +24,8 @@ import { queryPublicOpenPots, querySiteStats } from "./stats";
 import type { TreeMapQueryParams } from "./types";
 import {
   queryNearbyTree,
+  queryPublicTreeSitemapItems,
+  queryRecentVerifiedTrees,
   queryTreeById,
   queryTreeCode,
   queryTreeForReport,
@@ -52,6 +54,12 @@ export const getTreeForReport = (treeId: string) =>
 
 export const getTreeCode = (treeId: string, planterId: string) =>
   queryTreeCode(prisma, treeId, planterId);
+
+export const getRecentVerifiedTrees = (limit?: number) =>
+  queryRecentVerifiedTrees(prisma, limit);
+
+export const getPublicTreeSitemapItems = (limit?: number) =>
+  queryPublicTreeSitemapItems(prisma, limit);
 
 export const getBountyHuntById = (id: string) =>
   queryBountyHuntById(prisma, id);

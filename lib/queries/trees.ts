@@ -10,6 +10,8 @@ import {
 } from "./rules";
 import type {
   NearbyTree,
+  PublicTreeSitemapItem,
+  RecentVerifiedTree,
   TreeCodeResult,
   TreeDetail,
   TreeForReportRecord,
@@ -277,5 +279,61 @@ export async function queryTreeCode(
   } catch (error) {
     console.error("Failed to get tree code:", error);
     return null;
+  }
+}
+
+export async function queryRecentVerifiedTrees(
+  db: TreeQueryDb,
+  limit = 4,
+): Promise<RecentVerifiedTree[]> {
+  try {
+    return (await db.tree.findMany({
+      where: {
+        archivedAt: null,
+        status: "MATURED",
+        isAuthentic: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        createdAt: true,
+        planter: { select: { username: true } },
+        _count: { select: { verifications: true } },
+        mediaEvidence: {
+          where: { type: "IMAGE" },
+          select: { url: true },
+          take: 1,
+        },
+      },
+    })) as RecentVerifiedTree[];
+  } catch (error) {
+    console.error("QUERY_RECENT_VERIFIED_TREES", error);
+    return [];
+  }
+}
+
+export async function queryPublicTreeSitemapItems(
+  db: TreeQueryDb,
+  limit = 200,
+): Promise<PublicTreeSitemapItem[]> {
+  try {
+    return (await db.tree.findMany({
+      where: {
+        archivedAt: null,
+        status: { in: ["LISTED", "VERIFYING", "MATURED"] },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        updatedAt: true,
+      },
+    })) as PublicTreeSitemapItem[];
+  } catch (error) {
+    console.error("QUERY_PUBLIC_TREE_SITEMAP_ITEMS", error);
+    return [];
   }
 }

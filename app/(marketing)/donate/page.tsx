@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import {
+  defaultMetadata,
+  ogMetadata,
+  twitterMetadata,
+} from "@/app/shared-metadata";
+import { JsonLd } from "@/components/seo/json-ld";
+import { env } from "@/env.mjs";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { DonateHero } from "./_components/donate-hero";
 import { ImpactStats } from "./_components/impact-stats";
 import { PointsSystemExplainer } from "./_components/points-system-explainer";
@@ -9,9 +18,41 @@ import { DepotCourse } from "@/components/marketing/depot-primitives";
 
 export const revalidate = 18000;
 
+const donateTitle = "Donate Pi to Fund Verified Trees";
+const donateDescription =
+  "Fund physical, peer-verified tree planting on Pi Mainnet. Pi donations and subscriptions split transparently into open Revenue Pots that pay planters and local verifiers.";
+const donateOgImage = `/api/og?title=${encodeURIComponent(donateTitle)}&description=${encodeURIComponent(donateDescription)}`;
+
+export const metadata: Metadata = {
+  ...defaultMetadata,
+  title: donateTitle,
+  description: donateDescription,
+  alternates: {
+    canonical: "/donate",
+  },
+  twitter: {
+    ...twitterMetadata,
+    title: donateTitle,
+    description: donateDescription,
+    images: [donateOgImage],
+  },
+  openGraph: {
+    ...ogMetadata,
+    title: donateTitle,
+    description: donateDescription,
+    images: [donateOgImage],
+  },
+};
+
 export default function DonatePage() {
   return (
     <div className="flex w-full flex-col">
+      <JsonLd
+        data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
+          { name: "Home", path: "/" },
+          { name: "Donate", path: "/donate" },
+        ])}
+      />
       <DonateHero />
 
       <Suspense fallback={<ImpactStatsSkeleton />}>

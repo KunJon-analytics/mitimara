@@ -6,36 +6,60 @@ import {
   getContentPosts,
   getLegalPosts,
 } from "@/lib/content/utils";
+import { getPublicTreeSitemapItems } from "@/lib/queries";
 
-const addPathToBaseURL = (path: string) => `${env.NEXT_PUBLIC_APP_URL}${path}`;
+const normalizeOrigin = (url: string) => url.replace(/\/+$/, "");
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const blogs = getBlogPosts().map((post) => ({
-    url: `${env.NEXT_PUBLIC_APP_URL}/blog/${post.slug}`,
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const origin = normalizeOrigin(env.NEXT_PUBLIC_APP_URL);
+  const addPath = (path: string) => (path === "/" ? origin : `${origin}${path}`);
+
+  const blogs: MetadataRoute.Sitemap = getBlogPosts().map((post) => ({
+    url: `${origin}/blog/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));
 
-  const legalPosts = getLegalPosts().map((post) => ({
-    url: `${env.NEXT_PUBLIC_APP_URL}/legal/${post.slug}`,
+  const legalPosts: MetadataRoute.Sitemap = getLegalPosts().map((post) => ({
+    url: `${origin}/legal/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));
 
-  const contentPosts = getContentPosts().map((post) => ({
-    url: `${env.NEXT_PUBLIC_APP_URL}/${post.slug}`,
+  const contentPosts: MetadataRoute.Sitemap = getContentPosts().map((post) => ({
+    url: `${origin}/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));
 
-  const routes = [
+  const publicTrees = await getPublicTreeSitemapItems(200);
+  const treeEntries: MetadataRoute.Sitemap = publicTrees.map((tree) => ({
+    url: `${origin}/trees/${tree.id}`,
+    lastModified: tree.updatedAt,
+  }));
+
+  const now = new Date();
+  const routes: MetadataRoute.Sitemap = [
     "/",
-    "/about",
-    "/roadmap",
-    "/app/invite",
-    "/blog",
+    "/trees",
+    "/donate",
     "/revenue-pots",
+    "/blog",
+    "/llms.txt",
   ].map((route) => ({
-    url: addPathToBaseURL(route),
-    lastModified: new Date(),
+    url: addPath(route),
+    lastModified: now,
   }));
 
-  return [...routes, ...blogs, ...legalPosts, ...contentPosts];
+  const byUrl = new Map<string, MetadataRoute.Sitemap[number]>();
+  for (const entry of [
+    ...routes,
+    ...contentPosts,
+    ...blogs,
+    ...legalPosts,
+    ...treeEntries,
+  ]) {
+    if (!byUrl.has(entry.url)) {
+      byUrl.set(entry.url, entry);
+    }
+  }
+
+  return Array.from(byUrl.values());
 }

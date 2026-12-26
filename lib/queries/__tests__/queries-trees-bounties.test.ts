@@ -11,6 +11,8 @@ import {
 } from "@/lib/queries/bounties";
 import {
   queryNearbyTree,
+  queryPublicTreeSitemapItems,
+  queryRecentVerifiedTrees,
   queryTreeById,
   queryTreeCode,
   queryTreeForReport,
@@ -201,6 +203,64 @@ describe("tree single and list queries", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     db.tree.findFirst.mockRejectedValue(new Error("boom"));
     expect(await queryTreeCode(db, "t1", "u1")).toBeNull();
+    errorSpy.mockRestore();
+  });
+
+  it("queryRecentVerifiedTrees fetches matured authentic trees with first image and falls back to []", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([{ id: "t-ver-1" }]);
+
+    await expect(queryRecentVerifiedTrees(db, 4)).resolves.toEqual([
+      { id: "t-ver-1" },
+    ]);
+    const args = lastArgs(db.tree.findMany);
+    expect(args.where).toEqual({
+      archivedAt: null,
+      status: "MATURED",
+      isAuthentic: true,
+    });
+    expect(args.orderBy).toEqual({ createdAt: "desc" });
+    expect(args.take).toBe(4);
+    expect(args.select).toMatchObject({
+      id: true,
+      latitude: true,
+      longitude: true,
+      createdAt: true,
+      planter: { select: { username: true } },
+      _count: { select: { verifications: true } },
+      mediaEvidence: {
+        where: { type: "IMAGE" },
+        select: { url: true },
+        take: 1,
+      },
+    });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.tree.findMany.mockRejectedValue(new Error("db down"));
+    await expect(queryRecentVerifiedTrees(db, 4)).resolves.toEqual([]);
+    errorSpy.mockRestore();
+  });
+
+  it("queryPublicTreeSitemapItems fetches public statuses up to limit and falls back to []", async () => {
+    const db = createFakeDb();
+    const updatedAt = new Date("2026-12-20T00:00:00.000Z");
+    db.tree.findMany.mockResolvedValue([{ id: "t1", updatedAt }]);
+
+    await expect(queryPublicTreeSitemapItems(db, 200)).resolves.toEqual([
+      { id: "t1", updatedAt },
+    ]);
+    const args = lastArgs(db.tree.findMany);
+    expect(args.where).toEqual({
+      archivedAt: null,
+      status: { in: ["LISTED", "VERIFYING", "MATURED"] },
+    });
+    expect(args.orderBy).toEqual({ updatedAt: "desc" });
+    expect(args.take).toBe(200);
+    expect(args.select).toEqual({ id: true, updatedAt: true });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.tree.findMany.mockRejectedValue(new Error("db down"));
+    await expect(queryPublicTreeSitemapItems(db, 200)).resolves.toEqual([]);
     errorSpy.mockRestore();
   });
 });

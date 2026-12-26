@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildBlogPostingJsonLd,
+  buildBreadcrumbJsonLd,
+  buildHomeJsonLd,
+  buildTreeDetailJsonLd,
+  buildTreesDirectoryJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo/json-ld";
+
+const BASE = "https://mitimara.com";
+
+describe("serializeJsonLd", () => {
+  it("escapes HTML-breaking characters to prevent script breakout", () => {
+    const output = serializeJsonLd({
+      name: `</script><img src=x onerror="alert(1)"> & 'test'`,
+    });
+
+    expect(output).not.toContain("</script>");
+    expect(output).toContain("\\u003c/script\\u003e");
+    expect(output).toContain("\\u003e");
+    expect(output).toContain("\\u0026");
+    expect(JSON.parse(output).name).toBe(
+      `</script><img src=x onerror="alert(1)"> & 'test'`,
+    );
+  });
+});
+
+describe("buildHomeJsonLd", () => {
+  it("emits Organization, WebSite (no SearchAction), and SoftwareApplication", () => {
+    const doc = buildHomeJsonLd(`${BASE}/`);
+    expect(doc["@context"]).toBe("https://schema.org");
+
+    const types = doc["@graph"].map((node) => node["@type"]);
+    expect(types).toEqual([
+      "Organization",
+      "WebSite",
+      "SoftwareApplication",
+    ]);
+
+    const org = doc["@graph"][0] as Record<string, unknown>;
+    expect(org.url).toBe(BASE);
+    expect(org.logo).toBe(`${BASE}/logo-green.png`);
+    expect(Array.isArray(org.sameAs)).toBe(true);
+    expect((org.sameAs as string[]).length).toBe(3);
+
+    const website = doc["@graph"][1] as Record<string, unknown>;
+    expect(website).not.toHaveProperty("potentialAction");
+
+    const app = doc["@graph"][2] as Record<string, unknown>;
+    expect(app.offers).toEqual({
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    });
+  });
+});
+
+describe("buildBreadcrumbJsonLd", () => {
+  it("builds 1-indexed absolute ListItem entries", () => {
+    const doc = buildBreadcrumbJsonLd(BASE, [
+      { name: "Home", path: "/" },
+      { name: "Trees Map", path: "/trees" },
+    ]);
+
+    expect(doc["@context"]).toBe("https://schema.org");
+    expect(doc["@type"]).toBe("BreadcrumbList");
+    expect(doc.itemListElement).toEqual([
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: BASE,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Trees Map",
+        item: `${BASE}/trees`,
+      },
+    ]);
+  });
+});
+
+describe("buildTreesDirectoryJsonLd", () => {
+  it("combines CollectionPage and BreadcrumbList", () => {
+    const doc = buildTreesDirectoryJsonLd(BASE, 42);
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "CollectionPage",
+      url: `${BASE}/trees`,
+      numberOfItems: 42,
+    });
+    expect(doc["@graph"][1]).toMatchObject({
+      "@type": "BreadcrumbList",
+    });
+  });
+});
+
+describe("buildTreeDetailJsonLd", () => {
+  it("includes Place with GeoCoordinates, optional image, and BreadcrumbList", () => {
+    const doc = buildTreeDetailJsonLd(BASE, {
+      id: "cm000abcdef",
+      latitude: 6.5244,
+      longitude: 3.3792,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      planterUsername: "alice",
+      statusLabel: "Verified Authentic",
+      verificationCount: 2,
+      imageUrl: "https://res.cloudinary.com/demo/image/upload/tree.jpg",
+    });
+
+    const place = doc["@graph"][0] as Record<string, unknown>;
+    expect(place["@type"]).toBe("Place");
+    expect(place.name).toBe("Tree #abcdef");
+    expect(place.url).toBe(`${BASE}/trees/cm000abcdef`);
+    expect(place.image).toBe(
+      "https://res.cloudinary.com/demo/image/upload/tree.jpg",
+    );
+    expect(place.geo).toEqual({
+      "@type": "GeoCoordinates",
+      latitude: 6.5244,
+      longitude: 3.3792,
+    });
+    expect(doc["@graph"][1]).toMatchObject({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        expect.objectContaining({ position: 1, name: "Home", item: BASE }),
+        expect.objectContaining({
+          position: 2,
+          name: "Trees Map",
+          item: `${BASE}/trees`,
+        }),
+        expect.objectContaining({
+          position: 3,
+          name: "Tree #abcdef",
+          item: `${BASE}/trees/cm000abcdef`,
+        }),
+      ],
+    });
+  });
+
+  it("omits image when imageUrl is not supplied", () => {
+    const doc = buildTreeDetailJsonLd(BASE, {
+      id: "tree123456",
+      latitude: 0,
+      longitude: 0,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      planterUsername: "bob",
+      statusLabel: "Awaiting Verification",
+      verificationCount: 0,
+    });
+
+    expect(doc["@graph"][0]).not.toHaveProperty("image");
+  });
+});
+
+describe("buildBlogPostingJsonLd", () => {
+  it("builds BlogPosting with fallback image and BreadcrumbList", () => {
+    const doc = buildBlogPostingJsonLd(BASE, {
+      slug: "how-to-plant-a-tree",
+      title: "How to Plant a Tree",
+      summary: "Step-by-step guide.",
+      publishedAt: "2025-01-14",
+    });
+
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "BlogPosting",
+      headline: "How to Plant a Tree",
+      description: "Step-by-step guide.",
+      datePublished: "2025-01-14",
+      url: `${BASE}/blog/how-to-plant-a-tree`,
+      image: `${BASE}/assets/og/blog/default.png`,
+    });
+    expect(doc["@graph"][1]).toMatchObject({
+      "@type": "BreadcrumbList",
+    });
+  });
+});

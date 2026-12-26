@@ -8,8 +8,11 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { Timeline } from "@/components/content/timeline";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
+import { env } from "@/env.mjs";
 import { getBlogPosts } from "@/lib/content/utils";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
 import {
   DepotButtonLabel,
   DepotCourse,
@@ -21,16 +24,29 @@ const ITEMS_PER_PAGE = 10;
 
 export const revalidate = 36000;
 
+const blogTitle = "Blog & Field Guides";
+const blogDescription =
+  "Field guides, 2-of-3 verification rules, community policing playbooks, and Pi Mainnet updates from MitiMara.";
+const blogOgImage = `/api/og?title=${encodeURIComponent(blogTitle)}&description=${encodeURIComponent(blogDescription)}`;
+
 export const metadata: Metadata = {
   ...defaultMetadata,
-  title: "Blog",
+  title: blogTitle,
+  description: blogDescription,
+  alternates: {
+    canonical: "/blog",
+  },
   openGraph: {
     ...ogMetadata,
-    title: "Blog",
+    title: blogTitle,
+    description: blogDescription,
+    images: [blogOgImage],
   },
   twitter: {
     ...twitterMetadata,
-    title: "Blog",
+    title: blogTitle,
+    description: blogDescription,
+    images: [blogOgImage],
   },
 };
 
@@ -45,6 +61,12 @@ export default function Post() {
 
   return (
     <DepotCourse tone="prose" seamTop={false} className="py-10 sm:py-14">
+      <JsonLd
+        data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
+          { name: "Home", path: "/" },
+          { name: "Blog", path: "/blog" },
+        ])}
+      />
       <Timeline
         title="Blog & Field Guides"
         description="Field guides, verification rules, and Pi Mainnet updates from MitiMara."

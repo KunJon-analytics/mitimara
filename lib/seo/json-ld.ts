@@ -1,0 +1,218 @@
+import { siteConfig } from "@/config/site";
+
+export type BreadcrumbItem = {
+  readonly name: string;
+  readonly path: string;
+};
+
+export type TreeDetailJsonLdInput = {
+  readonly id: string;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly createdAt: Date | string;
+  readonly planterUsername: string;
+  readonly statusLabel: string;
+  readonly verificationCount: number;
+  readonly imageUrl?: string;
+};
+
+export type BlogPostingJsonLdInput = {
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly publishedAt: string;
+  readonly image?: string;
+};
+
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, "");
+}
+
+function toAbsoluteUrl(baseUrl: string, path: string): string {
+  const base = normalizeBaseUrl(baseUrl);
+  if (!path || path === "/") return base;
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+function buildBreadcrumbListNode(
+  baseUrl: string,
+  items: readonly BreadcrumbItem[],
+) {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: toAbsoluteUrl(baseUrl, item.path),
+    })),
+  };
+}
+
+export function buildBreadcrumbJsonLd(
+  baseUrl: string,
+  items: readonly BreadcrumbItem[],
+) {
+  return {
+    "@context": "https://schema.org",
+    ...buildBreadcrumbListNode(baseUrl, items),
+  };
+}
+
+export function buildHomeJsonLd(baseUrl: string) {
+  const origin = normalizeBaseUrl(baseUrl);
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        name: siteConfig.name,
+        url: origin,
+        logo: `${origin}/logo-green.png`,
+        sameAs: [
+          siteConfig.links.twitter,
+          siteConfig.links.github,
+          siteConfig.links.telegram,
+        ],
+      },
+      {
+        "@type": "WebSite",
+        name: siteConfig.name,
+        url: origin,
+        description: siteConfig.description,
+      },
+      {
+        "@type": "SoftwareApplication",
+        name: siteConfig.name,
+        applicationCategory: "LifestyleApplication",
+        operatingSystem: "Pi Browser, Web",
+        url: origin,
+        description: siteConfig.description,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+        },
+      },
+    ],
+  };
+}
+
+export function buildTreesDirectoryJsonLd(baseUrl: string, treeCount: number) {
+  const origin = normalizeBaseUrl(baseUrl);
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: `Live Trees Map | ${siteConfig.name}`,
+        description:
+          "Explore geotagged Trees planted and peer-verified on Pi Mainnet across the MitiMara network.",
+        url: `${origin}/trees`,
+        numberOfItems: treeCount,
+      },
+      buildBreadcrumbListNode(origin, [
+        { name: "Home", path: "/" },
+        { name: "Trees Map", path: "/trees" },
+      ]),
+    ],
+  };
+}
+
+export function buildTreeDetailJsonLd(
+  baseUrl: string,
+  tree: TreeDetailJsonLdInput,
+) {
+  const origin = normalizeBaseUrl(baseUrl);
+  const shortId = tree.id.slice(-6);
+  const url = `${origin}/trees/${tree.id}`;
+  const dateLabel =
+    tree.createdAt instanceof Date
+      ? tree.createdAt.toISOString().slice(0, 10)
+      : String(tree.createdAt).slice(0, 10);
+
+  const placeNode: Record<string, unknown> = {
+    "@type": "Place",
+    name: `Tree #${shortId}`,
+    url,
+    description: `${tree.statusLabel} Tree planted by @${tree.planterUsername} on ${dateLabel} with ${tree.verificationCount} Tree Verifications recorded on ${siteConfig.name} (Pi Mainnet).`,
+    geo: {
+      "@type": "GeoCoordinates",
+      latitude: tree.latitude,
+      longitude: tree.longitude,
+    },
+  };
+
+  if (tree.imageUrl) {
+    placeNode.image = tree.imageUrl;
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      placeNode,
+      buildBreadcrumbListNode(origin, [
+        { name: "Home", path: "/" },
+        { name: "Trees Map", path: "/trees" },
+        { name: `Tree #${shortId}`, path: `/trees/${tree.id}` },
+      ]),
+    ],
+  };
+}
+
+export function buildBlogPostingJsonLd(
+  baseUrl: string,
+  post: BlogPostingJsonLdInput,
+) {
+  const origin = normalizeBaseUrl(baseUrl);
+  const url = `${origin}/blog/${post.slug}`;
+  const imagePath = post.image
+    ? post.image.startsWith("http")
+      ? post.image
+      : toAbsoluteUrl(origin, post.image)
+    : `${origin}/assets/og/blog/default.png`;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        headline: post.title,
+        description: post.summary,
+        datePublished: post.publishedAt,
+        url,
+        image: imagePath,
+        author: {
+          "@type": "Organization",
+          name: siteConfig.name,
+          url: origin,
+        },
+        publisher: {
+          "@type": "Organization",
+          name: siteConfig.name,
+          url: origin,
+          logo: {
+            "@type": "ImageObject",
+            url: `${origin}/logo-green.png`,
+          },
+        },
+      },
+      buildBreadcrumbListNode(origin, [
+        { name: "Home", path: "/" },
+        { name: "Blog", path: "/blog" },
+        { name: post.title, path: `/blog/${post.slug}` },
+      ]),
+    ],
+  };
+}
