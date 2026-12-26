@@ -35,8 +35,8 @@ export function Breadcrumbs({
       : "text-[var(--depot-calico-muted)]/70";
 
   return (
-    <nav aria-label="Breadcrumb" className={cn("mb-4", className)}>
-      <ol className="depot-label flex flex-wrap items-center gap-1.5 text-xs font-bold">
+    <nav aria-label="Breadcrumb" className={cn("not-prose mb-4", className)}>
+      <ol className="depot-label m-0 flex list-none flex-wrap items-center gap-1.5 p-0 text-xs font-bold">
         {items.map((item, idx) => {
           const isLast = idx === items.length - 1;
           return (

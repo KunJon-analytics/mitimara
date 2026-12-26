@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 
 import {
   DepotButtonLabel,
-  depotOutlineAdaptiveBtnClass,
+  depotOutlineOnGreenBtnClass,
   depotPrimaryBtnClass,
 } from "@/components/marketing/depot-primitives";
 import { LoginButton } from "@/components/marketing/layout/login-button";
@@ -29,7 +29,7 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
   return (
     <section
       aria-labelledby="related-guides-heading"
-      className="mt-14 space-y-8 border-t-2 border-dashed border-[#0e3a2e]/25 pt-10 dark:border-[#ffd200]/30"
+      className="not-prose mt-14 space-y-8 border-t-2 border-dashed border-[#0e3a2e]/25 pt-10 dark:border-[#ffd200]/30"
     >
       <div className="depot-weave-green border border-[#0b2d23] p-6 text-[var(--depot-on-green)] sm:p-8 dark:border-[#ffd200]/45">
         <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] sm:text-3xl">
@@ -61,8 +61,8 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
           <Link
             href="/trees"
             className={cn(
-              depotOutlineAdaptiveBtnClass,
-              "inline-flex w-full items-center justify-center border-[var(--depot-yellow)] text-[var(--depot-yellow)] hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)] sm:w-auto",
+              depotOutlineOnGreenBtnClass,
+              "inline-flex w-full items-center justify-center sm:w-auto",
             )}
           >
             <DepotButtonLabel>
@@ -81,7 +81,7 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
           >
             Related Field Guides
           </h2>
-          <ul className="grid gap-4 sm:grid-cols-3">
+          <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-3">
             {related.map((post) => (
               <li
                 key={post.slug}

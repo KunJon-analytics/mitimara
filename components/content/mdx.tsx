@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { MDXRemote, MDXRemoteProps } from "next-mdx-remote/rsc";
-import { highlight } from "sugar-high";
+import { resolveCodeHighlight } from "./code-highlight";
 import React from "react";
 
 import { siteConfig } from "@/config/site";
@@ -57,12 +57,36 @@ function CustomLink(props: any) {
 }
 
 function RoundedImage(props: any) {
-  return <Image alt={props.alt} className="rounded-lg" {...props} />;
+  return (
+    <Image
+      alt={props.alt}
+      className="rounded-none border border-[var(--depot-green)]/25 dark:border-[#ffd200]/30"
+      {...props}
+    />
+  );
 }
 
-function Code({ children, ...props }: any) {
-  const codeHTML = highlight(children);
-  return <code dangerouslySetInnerHTML={{ __html: codeHTML }} {...props} />;
+function Code({ children, className, ...props }: any) {
+  const { highlightedHtml, normalizedClassName } = resolveCodeHighlight(
+    children,
+    className,
+  );
+
+  if (highlightedHtml !== null) {
+    return (
+      <code
+        className={normalizedClassName}
+        dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+        {...props}
+      />
+    );
+  }
+
+  return (
+    <code className={normalizedClassName} {...props}>
+      {children}
+    </code>
+  );
 }
 
 function slugify(str: any) {

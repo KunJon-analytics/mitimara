@@ -104,7 +104,7 @@ export default async function ContentPage({ params }: ContentPageProps) {
       <CustomMDX source={contentPost.content} />
       <section
         aria-label="Explore MitiMara"
-        className="mt-12 flex flex-col gap-4 border-t-2 border-dashed border-[#0e3a2e]/25 pt-8 sm:flex-row sm:items-center sm:justify-between dark:border-[#ffd200]/30"
+        className="not-prose mt-12 flex flex-col gap-4 border-t-2 border-dashed border-[#0e3a2e]/25 pt-8 sm:flex-row sm:items-center sm:justify-between dark:border-[#ffd200]/30"
       >
         <div>
           <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]">
