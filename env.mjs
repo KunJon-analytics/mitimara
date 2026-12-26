@@ -55,6 +55,7 @@ export const env = createEnv({
     //PINETWORK
     NEXT_PUBLIC_PINET_URL: z.string().url(),
     NEXT_PUBLIC_WALLET_ADDRESS: z.string().min(1),
+    NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID: z.string().min(1).optional(),
 
     // TELEGRAM
     NEXT_PUBLIC_TELEGRAM_GROUP: z.string().min(1),
@@ -86,6 +87,8 @@ export const env = createEnv({
     PI_SECRET_KEY: process.env.PI_SECRET_KEY,
     PI_VALIDATION_KEY: process.env.PI_VALIDATION_KEY,
     NEXT_PUBLIC_WALLET_ADDRESS: process.env.NEXT_PUBLIC_WALLET_ADDRESS,
+    NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID:
+      process.env.NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID,
 
     // AUTH
     ADMIN_USERNAMES: process.env.ADMIN_USERNAMES,

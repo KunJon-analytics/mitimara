@@ -14,6 +14,15 @@ type AppNetwork = "Pi Network" | "Pi Testnet";
 
 export type Scope = "username" | "payments" | "wallet_address";
 
+export type PiSignInScope = "username" | "wallet_address";
+
+export type PiSignInOptions = {
+  clientId: string;
+  redirectUri: string;
+  scopes?: PiSignInScope[];
+  state?: string;
+};
+
 export type PaymentDTO<T> = {
   // Payment data:
   identifier: string; // payment identifier
@@ -85,6 +94,7 @@ export type PiSDK = {
     scopes: Scope[],
     onIncompletePaymentFound?: OnIncompletePaymentFound
   ) => Promise<AuthResult>;
+  signIn?: (options: PiSignInOptions) => Promise<AuthResult | void>;
   createPayment: <T>(
     paymentData: PaymentData<T>,
     callbacks: PiCallbacks<T>

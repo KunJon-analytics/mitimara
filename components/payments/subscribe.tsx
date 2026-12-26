@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition, useState, ReactNode } from "react";
-import { Pi } from "lucide-react";
+import { Copy, Pi } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -49,10 +49,20 @@ const Subscribe = ({
     }
     onOpenChange?.(nextOpen);
   };
-  const { session, logout, status, accessToken } = useCurrentSession();
+  const { session, isPiBrowser, logout, status, accessToken } =
+    useCurrentSession();
   const [isPending, startTransition] = useTransition();
   const queryClient = useQueryClient();
   const canTransact = status === "success";
+
+  const onCopyPageUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success("Page URL copied — open it in Pi Browser to subscribe");
+    } catch {
+      toast.error("Copy this URL from your address bar to open in Pi Browser.");
+    }
+  };
 
   const defaultDescription = `Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points for planting Trees, verifying Trees, and funding open Revenue Pots.`;
 
@@ -68,6 +78,11 @@ const Subscribe = ({
     );
 
   function subscribe() {
+    if (!isPiBrowser) {
+      toast.info("Open MitiMara in Pi Browser to complete Pi Payments.");
+      return;
+    }
+
     startTransition(async () => {
       try {
         if (!accessToken) {
@@ -142,19 +157,39 @@ const Subscribe = ({
           </CredenzaDescription>
         </CredenzaHeader>
 
-        <CredenzaFooter>
-          <Button
-            onClick={() => subscribe()}
-            disabled={isPending || !canTransact}
-          >
-            {isPending ? <LoadingAnimation /> : "Subscribe"}
-          </Button>
-          <CredenzaClose asChild>
-            <Button variant={"outline"} type="button">
-              Cancel
+        {!isPiBrowser ? (
+          <>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              On-chain Pi Payments run inside Pi Browser for native wallet
+              signing. Copy this page link and open it in Pi Browser to
+              subscribe. Your Pi Sign-In session here stays active.
+            </p>
+            <CredenzaFooter>
+              <Button type="button" onClick={onCopyPageUrl}>
+                <Copy className="h-4 w-4" aria-hidden="true" /> Copy Page URL
+              </Button>
+              <CredenzaClose asChild>
+                <Button variant="outline" type="button">
+                  Close
+                </Button>
+              </CredenzaClose>
+            </CredenzaFooter>
+          </>
+        ) : (
+          <CredenzaFooter>
+            <Button
+              onClick={() => subscribe()}
+              disabled={isPending || !canTransact}
+            >
+              {isPending ? <LoadingAnimation /> : "Subscribe"}
             </Button>
-          </CredenzaClose>
-        </CredenzaFooter>
+            <CredenzaClose asChild>
+              <Button variant={"outline"} type="button">
+                Cancel
+              </Button>
+            </CredenzaClose>
+          </CredenzaFooter>
+        )}
       </CredenzaContent>
     </Credenza>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { ReactNode, useState, useTransition } from "react";
-import { HandCoins } from "lucide-react";
+import { Copy, HandCoins } from "lucide-react";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 
@@ -62,9 +62,19 @@ const Donate = ({
     }
     onOpenChange?.(nextOpen);
   };
-  const { session, logout, status, accessToken } = useCurrentSession();
+  const { session, isPiBrowser, logout, status, accessToken } =
+    useCurrentSession();
   const [isPending, startTransition] = useTransition();
   const canTransact = status === "success";
+
+  const onCopyPageUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success("Page URL copied — open it in Pi Browser to donate");
+    } catch {
+      toast.error("Copy this URL from your address bar to open in Pi Browser.");
+    }
+  };
 
   const renderedText =
     props.size === "icon" ? (
@@ -86,6 +96,11 @@ const Donate = ({
   });
 
   function onSubmit(values: DonationSchema) {
+    if (!isPiBrowser) {
+      toast.info("Open MitiMara in Pi Browser to complete Pi Payments.");
+      return;
+    }
+
     startTransition(async () => {
       try {
         if (!accessToken) {
@@ -156,48 +171,70 @@ const Donate = ({
             MitiMara&apos;s open Revenue Pots.
           </CredenzaDescription>
         </CredenzaHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <CredenzaBody>
-              <FormField
-                control={form.control}
-                name="amount"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Amount</FormLabel>
-                    <FormControl>
-                      <Input type="number" min={1} step="any" {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      Enter the amount of Pi you want to donate.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+        {!isPiBrowser ? (
+          <>
+            <CredenzaBody className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+              <p className="text-foreground">
+                On-chain Pi Payments run inside Pi Browser for native wallet
+                signing.
+              </p>
+              <p>
+                Copy this page link and open it in Pi Browser to send your
+                donation. Your Pi Sign-In session here stays active.
+              </p>
             </CredenzaBody>
             <CredenzaFooter>
-              <Button
-                type="submit"
-                disabled={isPending || !canTransact}
-              >
-                {isPending ? (
-                  <LoadingAnimation />
-                ) : (
-                  <>
-                    <HandCoins className="h-4 w-4" aria-hidden="true" /> Donate
-                    Pi
-                  </>
-                )}
+              <Button type="button" onClick={onCopyPageUrl}>
+                <Copy className="h-4 w-4" aria-hidden="true" /> Copy Page URL
               </Button>
               <CredenzaClose asChild>
-                <Button variant={"outline"} type="button">
-                  Cancel
+                <Button variant="outline" type="button">
+                  Close
                 </Button>
               </CredenzaClose>
             </CredenzaFooter>
-          </form>
-        </Form>
+          </>
+        ) : (
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+              <CredenzaBody>
+                <FormField
+                  control={form.control}
+                  name="amount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Amount</FormLabel>
+                      <FormControl>
+                        <Input type="number" min={1} step="any" {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        Enter the amount of Pi you want to donate.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CredenzaBody>
+              <CredenzaFooter>
+                <Button type="submit" disabled={isPending || !canTransact}>
+                  {isPending ? (
+                    <LoadingAnimation />
+                  ) : (
+                    <>
+                      <HandCoins className="h-4 w-4" aria-hidden="true" /> Donate
+                      Pi
+                    </>
+                  )}
+                </Button>
+                <CredenzaClose asChild>
+                  <Button variant={"outline"} type="button">
+                    Cancel
+                  </Button>
+                </CredenzaClose>
+              </CredenzaFooter>
+            </form>
+          </Form>
+        )}
       </CredenzaContent>
     </Credenza>
   );
