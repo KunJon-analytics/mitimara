@@ -105,7 +105,7 @@ export function PiSignInCallback() {
         <div className="flex items-start gap-3">
           <AlertTriangle
             aria-hidden="true"
-            className="mt-0.5 h-5 w-5 shrink-0 text-[#b42318]"
+            className="mt-0.5 h-5 w-5 shrink-0 text-destructive"
           />
           <div className="space-y-2">
             <h1 className="depot-display text-3xl font-extrabold text-[#0e2b22]">

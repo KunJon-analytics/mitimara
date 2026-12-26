@@ -4,18 +4,17 @@ import { ImageResponse } from "next/og";
 import { DESCRIPTION, TITLE } from "@/app/shared-metadata";
 import { siteConfig } from "@/config/site";
 import { Background } from "./_components/background";
-import { resolveSafeOgImageUrl } from "./url-guard";
-import { DEFAULT_URL, SIZE, calSemiBold } from "./utils";
-
-export const runtime = "edge";
+import { SIZE, getCalSemiBold, loadOgImageSrc } from "./utils";
 
 const IMAGE = "assets/og/dashboard.png";
 const FOOTER = siteConfig.name;
 
 export async function GET(req: Request) {
-  const [calSemiBoldData] = await Promise.all([calSemiBold]);
-
   const { searchParams } = new URL(req.url);
+  const [calSemiBoldData, imageSrc] = await Promise.all([
+    getCalSemiBold(),
+    loadOgImageSrc(searchParams.get("image"), IMAGE),
+  ]);
 
   const rawTitle = searchParams.get("title")?.trim() || TITLE;
   const title = rawTitle.length > 84 ? `${rawTitle.slice(0, 81)}...` : rawTitle;
@@ -27,11 +26,6 @@ export async function GET(req: Request) {
       : rawDescription;
 
   const footer = searchParams.get("footer")?.trim() || FOOTER;
-  const imageUrl = resolveSafeOgImageUrl(
-    searchParams.get("image"),
-    IMAGE,
-    DEFAULT_URL,
-  );
 
   return new ImageResponse(
     (
@@ -86,19 +80,24 @@ export async function GET(req: Request) {
             </p>
           </div>
 
-          <div
-            tw="flex w-[400px] h-[360px] p-3"
-            style={{
-              backgroundColor: "#f2efe6",
-              border: "3px solid #ffd200",
-            }}
-          >
-            <img
-              alt=""
-              style={{ objectFit: "cover", width: "100%", height: "100%" }}
-              src={imageUrl}
-            />
-          </div>
+          {imageSrc ? (
+            <div
+              tw="flex p-3"
+              style={{
+                width: 400,
+                height: 360,
+                backgroundColor: "#f2efe6",
+                border: "3px solid #ffd200",
+                flexShrink: 0,
+              }}
+            >
+              <img
+                alt=""
+                style={{ objectFit: "cover", width: "100%", height: "100%" }}
+                src={imageSrc}
+              />
+            </div>
+          ) : null}
         </div>
 
         <div

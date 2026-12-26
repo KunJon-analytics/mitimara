@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,6 +30,15 @@ import { cn } from "@/lib/utils";
 import { PublicTreeActions } from "./_components/public-tree-actions";
 import { ShareTreeButton } from "./_components/share-tree-button";
 
+const getCachedPublicTree = cache(async (treeId: string) => {
+  try {
+    return await getTree(treeId);
+  } catch (error) {
+    console.error("PUBLIC_TREE_LOAD_ERROR", error);
+    return null;
+  }
+});
+
 type PageProps = {
   params: Promise<{ treeId: string }>;
 };
@@ -37,7 +47,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { treeId } = await params;
-  const tree = await getTree(treeId);
+  const tree = await getCachedPublicTree(treeId);
 
   if (!tree) {
     return {
@@ -86,7 +96,7 @@ export async function generateMetadata({
 
 export default async function PublicTreeDetailPage({ params }: PageProps) {
   const { treeId } = await params;
-  const tree = await getTree(treeId);
+  const tree = await getCachedPublicTree(treeId);
 
   if (!tree) notFound();
 

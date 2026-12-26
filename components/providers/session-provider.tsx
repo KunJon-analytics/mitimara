@@ -124,9 +124,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (params?: LoginParams) => {
-    const inPiBrowser = detectPiBrowserNow();
+    const canUseNativeBridge =
+      detectPiBrowserNow() && typeof window.Pi?.authenticate === "function";
 
-    if (!inPiBrowser) {
+    if (!canUseNativeBridge) {
       if (!PI_SIGN_IN_CLIENT_ID) {
         toast.info("Open MitiMara inside Pi Browser to sign in with Pi.");
         return;

@@ -2,25 +2,24 @@ import {
   createSearchParamsCache,
   parseAsFloat,
   parseAsInteger,
-  parseAsStringEnum,
   parseAsStringLiteral,
   type UrlKeys,
 } from "nuqs/server";
 
-import * as $Enums from "@/generated/prisma/enums";
 import { DEFAULT_TREES_RADIUS_KM } from "@/lib/queries/rules";
 
 const sortBy = ["distance", "newest", "oldest"] as const;
 export type SortBy = (typeof sortBy)[number];
+
+const publicTreeStatuses = ["VERIFYING", "MATURED"] as const;
+export type PublicTreeStatusFilter = (typeof publicTreeStatuses)[number];
 
 export const defaultRadius = DEFAULT_TREES_RADIUS_KM;
 
 export const searchParamsParsers = {
   latitude: parseAsFloat,
   longitude: parseAsFloat,
-  status: parseAsStringEnum<$Enums.TreeStatus>(
-    Object.values($Enums.TreeStatus),
-  ),
+  status: parseAsStringLiteral(publicTreeStatuses),
   sortBy: parseAsStringLiteral(sortBy).withDefault("newest"),
   radius: parseAsInteger.withDefault(defaultRadius),
 };

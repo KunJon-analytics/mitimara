@@ -31,9 +31,14 @@ export function isPiBrowserEnvironment(input: {
   readonly referrer?: string;
   readonly isEmbedded?: boolean;
 }): boolean {
-  if (input.isEmbedded) return true;
   if (input.userAgent && /PiBrowser/i.test(input.userAgent)) return true;
-  if (input.referrer && PI_REFERRER_PATTERN.test(input.referrer)) return true;
+  if (
+    input.isEmbedded &&
+    input.referrer &&
+    PI_REFERRER_PATTERN.test(input.referrer)
+  ) {
+    return true;
+  }
   return false;
 }
 

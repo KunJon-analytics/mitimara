@@ -1,46 +1,99 @@
-const ALLOWED_IMAGE_HOSTS = new Set(["res.cloudinary.com"]);
+const ALLOWED_REMOTE_HOSTS = new Set(["res.cloudinary.com"]);
+const ALLOWED_EXTENSIONS = /\.(png|jpe?g|webp)$/i;
+const ENCODED_TRAVERSAL = /%2e|%2f|%5c/i;
 
-export function resolveSafeOgImageUrl(
+export type ClassifiedOgImage =
+  | { readonly kind: "local"; readonly relativePath: string }
+  | { readonly kind: "remote"; readonly url: string };
+
+function isSafeLocalAssetPath(relativePath: string): boolean {
+  if (!relativePath) return false;
+  if (relativePath.includes("\0") || relativePath.includes("\\")) return false;
+  if (relativePath.includes("..") || ENCODED_TRAVERSAL.test(relativePath)) {
+    return false;
+  }
+  const normalized = relativePath.replace(/^\/+/, "");
+  if (!normalized.startsWith("assets/")) return false;
+  if (!ALLOWED_EXTENSIONS.test(normalized)) return false;
+  return true;
+}
+
+export function classifyOgImageInput(
   raw: string | null | undefined,
-  fallbackPath: string,
+  fallbackRelativePath: string,
   baseUrl: string,
-): string {
-  const baseOrigin = new URL(baseUrl).origin;
-  const fallbackUrl = new URL(fallbackPath.replace(/^\/+/, ""), `${baseOrigin}/`).toString();
+): ClassifiedOgImage {
+  const safeFallback = fallbackRelativePath.replace(/^\/+/, "");
+  const fallback: ClassifiedOgImage = {
+    kind: "local",
+    relativePath: safeFallback,
+  };
 
-  if (!raw) return fallbackUrl;
+  if (!raw) return fallback;
   const trimmed = raw.trim();
-  if (!trimmed) return fallbackUrl;
+  if (!trimmed) return fallback;
 
-  if (trimmed.startsWith("//") || trimmed.includes("..")) {
-    return fallbackUrl;
+  if (
+    trimmed.includes("\0") ||
+    trimmed.includes("\\") ||
+    trimmed.startsWith("//")
+  ) {
+    return fallback;
+  }
+
+  let baseOrigin: string;
+  try {
+    baseOrigin = new URL(baseUrl).origin;
+  } catch {
+    return fallback;
   }
 
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const parsed = new URL(trimmed);
-      if (parsed.protocol !== "https:") return fallbackUrl;
-      if (
-        parsed.origin === baseOrigin ||
-        ALLOWED_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())
-      ) {
-        return parsed.toString();
+      if (parsed.username || parsed.password) return fallback;
+      if (parsed.port && parsed.port !== "443" && parsed.origin !== baseOrigin) {
+        return fallback;
       }
-      return fallbackUrl;
+
+      if (parsed.origin === baseOrigin) {
+        const localPath = parsed.pathname.replace(/^\/+/, "");
+        if (isSafeLocalAssetPath(localPath)) {
+          return { kind: "local", relativePath: localPath };
+        }
+        return fallback;
+      }
+
+      if (parsed.protocol !== "https:") return fallback;
+      if (parsed.port && parsed.port !== "443") return fallback;
+      if (ALLOWED_REMOTE_HOSTS.has(parsed.hostname.toLowerCase())) {
+        return { kind: "remote", url: parsed.toString() };
+      }
+      return fallback;
     } catch {
-      return fallbackUrl;
+      return fallback;
     }
   }
 
   if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-    return fallbackUrl;
+    return fallback;
   }
 
-  try {
-    const resolved = new URL(trimmed.replace(/^\/+/, ""), `${baseOrigin}/`);
-    if (resolved.origin !== baseOrigin) return fallbackUrl;
-    return resolved.toString();
-  } catch {
-    return fallbackUrl;
+  const normalized = trimmed.replace(/^\/+/, "");
+  if (isSafeLocalAssetPath(normalized)) {
+    return { kind: "local", relativePath: normalized };
   }
+
+  return fallback;
+}
+
+export function resolveSafeOgImageUrl(
+  raw: string | null | undefined,
+  fallbackRelativePath: string,
+  baseUrl: string,
+): string {
+  const classified = classifyOgImageInput(raw, fallbackRelativePath, baseUrl);
+  if (classified.kind === "remote") return classified.url;
+  const baseOrigin = new URL(baseUrl).origin;
+  return new URL(classified.relativePath, `${baseOrigin}/`).toString();
 }

@@ -90,29 +90,29 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
           </div>
 
           <dl className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:col-span-5">
-            <div className="depot-weave-green border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
-              <dd className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
-                {trees.length}
-              </dd>
+            <div className="depot-weave-green flex flex-col-reverse border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
               <dt className="depot-label mt-1 text-xs font-bold text-[var(--depot-on-green-muted)]">
                 Trees Shown
               </dt>
-            </div>
-            <div className="depot-weave-green border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
               <dd className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
-                {verifiedCount}
+                {trees.length}
               </dd>
+            </div>
+            <div className="depot-weave-green flex flex-col-reverse border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
               <dt className="depot-label mt-1 text-xs font-bold text-[var(--depot-on-green-muted)]">
                 Verified Authentic
               </dt>
-            </div>
-            <div className="depot-weave-green border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
               <dd className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
-                {needsVerificationCount}
+                {verifiedCount}
               </dd>
+            </div>
+            <div className="depot-weave-green flex flex-col-reverse border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
               <dt className="depot-label mt-1 text-xs font-bold text-[var(--depot-on-green-muted)]">
                 Needs Verification
               </dt>
+              <dd className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
+                {needsVerificationCount}
+              </dd>
             </div>
           </dl>
         </div>

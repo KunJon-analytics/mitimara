@@ -14,7 +14,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = normalizeOrigin(env.NEXT_PUBLIC_APP_URL);
   const addPath = (path: string) => (path === "/" ? origin : `${origin}${path}`);
 
-  const blogs: MetadataRoute.Sitemap = getBlogPosts().map((post) => ({
+  const blogPosts = getBlogPosts();
+  const blogs: MetadataRoute.Sitemap = blogPosts.map((post) => ({
     url: `${origin}/blog/${post.slug}`,
     lastModified: post.metadata.publishedAt,
   }));
@@ -35,18 +36,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: tree.updatedAt,
   }));
 
-  const now = new Date();
+  const latestBlogDate = blogPosts
+    .map((post) => post.metadata.publishedAt)
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0];
+
+  const latestTreeDate = publicTrees[0]?.updatedAt;
+
   const routes: MetadataRoute.Sitemap = [
-    "/",
-    "/trees",
-    "/donate",
-    "/revenue-pots",
-    "/blog",
-    "/llms.txt",
-  ].map((route) => ({
-    url: addPath(route),
-    lastModified: now,
-  }));
+    { url: addPath("/") },
+    {
+      url: addPath("/trees"),
+      ...(latestTreeDate ? { lastModified: latestTreeDate } : {}),
+    },
+    { url: addPath("/donate") },
+    { url: addPath("/revenue-pots") },
+    {
+      url: addPath("/blog"),
+      ...(latestBlogDate ? { lastModified: latestBlogDate } : {}),
+    },
+    { url: addPath("/llms.txt") },
+  ];
 
   const byUrl = new Map<string, MetadataRoute.Sitemap[number]>();
   for (const entry of [

@@ -11,7 +11,7 @@ import {
 } from "@/lib/auth/pi-sign-in";
 
 describe("isPiBrowserEnvironment", () => {
-  it("detects Pi Browser via user agent, referrer, or embedded flag", () => {
+  it("detects Pi Browser via UA or embedded Pi referrer, without false positives", () => {
     expect(
       isPiBrowserEnvironment({
         userAgent: "Mozilla/5.0 PiBrowser/1.8.0 Mobile",
@@ -21,14 +21,23 @@ describe("isPiBrowserEnvironment", () => {
       isPiBrowserEnvironment({
         userAgent: "Mozilla/5.0 Chrome/130",
         referrer: "https://app-cdn.minepi.com/",
+        isEmbedded: true,
       }),
     ).toBe(true);
     expect(
       isPiBrowserEnvironment({
         userAgent: "Mozilla/5.0 Chrome/130",
+        referrer: "https://app-cdn.minepi.com/",
+        isEmbedded: false,
+      }),
+    ).toBe(false);
+    expect(
+      isPiBrowserEnvironment({
+        userAgent: "Mozilla/5.0 Chrome/130",
+        referrer: "https://evil.example/",
         isEmbedded: true,
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isPiBrowserEnvironment({
         userAgent: "Mozilla/5.0 Safari/605.1.15",

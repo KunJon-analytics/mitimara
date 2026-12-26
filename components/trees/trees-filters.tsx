@@ -24,10 +24,13 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import type { TreeStatus } from "@/generated/prisma/enums";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
 import { useOptInLocation } from "@/hooks/use-opt-in-location";
-import { defaultRadius, type SortBy } from "@/lib/trees/map-search-params";
+import {
+  defaultRadius,
+  type PublicTreeStatusFilter,
+  type SortBy,
+} from "@/lib/trees/map-search-params";
 import { cn } from "@/lib/utils";
 
 type TreesFiltersProps = {
@@ -41,13 +44,16 @@ type LocationControlsState = {
   onUseNearMe: () => void;
 };
 
-const STATUS_OPTIONS: { value: TreeStatus | null; label: string }[] = [
+const STATUS_OPTIONS: { value: PublicTreeStatusFilter | null; label: string }[] = [
   { value: null, label: "All statuses" },
   { value: "VERIFYING", label: "Needs Verification" },
   { value: "MATURED", label: "Verified Authentic" },
 ];
 
-const QUICK_STATUS_OPTIONS: { value: TreeStatus | null; label: string }[] = [
+const QUICK_STATUS_OPTIONS: {
+  value: PublicTreeStatusFilter | null;
+  label: string;
+}[] = [
   { value: null, label: "All" },
   { value: "VERIFYING", label: "Needs Verification" },
   { value: "MATURED", label: "Verified Authentic" },
@@ -112,12 +118,12 @@ function TreesFiltersView({
 
   const hasLocation = latitude !== null && longitude !== null;
   const currentRadiusValue = currentRadius ?? defaultRadius;
-  const normalizedStatus: TreeStatus | null =
+  const normalizedStatus: PublicTreeStatusFilter | null =
     currentStatus === "VERIFYING" || currentStatus === "MATURED"
       ? currentStatus
       : null;
 
-  const handleStatusChange = (value: TreeStatus | null) => {
+  const handleStatusChange = (value: PublicTreeStatusFilter | null) => {
     updateSearchParams((prevParams) => ({
       ...prevParams,
       status: value,

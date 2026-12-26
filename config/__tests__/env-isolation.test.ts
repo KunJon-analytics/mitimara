@@ -20,6 +20,7 @@ const DOMAIN_LIB_DIRS = [
   "media",
   "ai",
   "queries",
+  "seo",
 ] as const;
 
 const COMPOSITION_ROOTS = new Set([
