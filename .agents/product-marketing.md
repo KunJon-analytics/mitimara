@@ -1,13 +1,13 @@
 # Product Marketing Context
 
-**Document version:** v1
+**Document version:** v2
 **Last updated:** 2026-12-26
 
 ## Product Overview
 **One-liner:** Plant real trees, verify 2 of 3 nearby within 2 km, and earn Pi rewards backed by open Revenue Pots.
 **What it does:** MitiMara (from Swahili *miti*, trees, and *mara*, time/era) is a decentralized tree-planting and peer-verification platform live on Pi Mainnet across 29 countries. Users geotag real planted Trees inside Pi Browser, upload photo or YouTube Tree Evidence with a unique code, and rely on nearby Users within 2 km to hit a 2-of-3 Verification Quorum. Verified work earns Ecosystem Points convertible to Pi via open, public Revenue Pots, while Policing Points and Local Bounties protect authenticity and focus plantings on specific cities or events.
 **Product category:** Peer-verified reforestation app / Pi Network real-world utility (ReFi / DePIN-style climate action).
-**Product type:** Mobile-first web app accessed via Pi Browser (with public web transparency pages for live stats, Revenue Pots, blog guides, and — planned in Phase 2 — public Trees explorer).
+**Product type:** Mobile-first web app accessed via Pi Browser (with public web transparency pages for live stats, Revenue Pots, blog guides, and public `/trees` explorer, plus Pi Sign-In OAuth for ordinary browsers).
 **Business model:**
 - **Active Pi inflows:** Pi Donations (`purpose: "donate"`) and Pi Subscriptions (`1 Pi = 100 Ecosystem Points`, mapped to ~9 trees planted per Pi in `config/rules.ts`).
 - **Revenue Pots:** Configured fractions of every inbound Pi payment flow into public Revenue Pots that fund outbound Points Exchange payouts and operations.
@@ -34,7 +34,7 @@
 |---------|-------------|-----------|------------------|
 | **Pi Pioneer (Planter / Verifier)** | Real Pi utility, fair rewards, clear rules before staking points, mobile speed in Pi Browser | Skeptical of Pi apps that pay nothing, bury rules, or reward spam/cheating | Locked rules (`5` pts plant → `+30` pts verified; `3` pts verify → `+6` pts matching), 2-of-3 quorum within 2 km, `110+` pts Points Exchange on a `28`-day cycle funded by public pots |
 | **Pi Donor / Local Bounty Sponsor** | Auditable impact, knowing where Pi goes, local visibility | "Trust us we planted trees" claims with no site-level proof or open accounting | Public Revenue Pot balances and split percentages, city/radius-scoped Local Bounties, verifiable site-level GPS coordinates and Tree Evidence |
-| **Skeptical First-Time Visitor** (Pi Ecosystem Directory, X/Telegram, search) | Fast proof this is live on Pi Mainnet and worth opening Pi Browser | Landing on a closed dashboard wall or vague sustainability slogans | Live Mainnet telemetry on `/`, transparent Revenue Pots on `/revenue-pots`, crisp rule breakdowns, and direct proof of real planted Trees (public `/trees` planned next) |
+| **Skeptical First-Time Visitor** (Pi Ecosystem Directory, X/Telegram, search) | Fast proof this is live on Pi Mainnet and worth opening Pi Browser | Landing on a closed dashboard wall or vague sustainability slogans | Live Mainnet telemetry on `/`, transparent Revenue Pots on `/revenue-pots`, public `/trees` map and `/trees/[treeId]` proof pages, and Pi Sign-In OAuth in ordinary browsers |
 
 ## Problems & Pain Points
 **Core problem:** People want to take or fund real climate action and earn genuine utility on Pi Network, but have no easy way to trust whether a claimed tree was actually planted — or whether a Pi app's rewards are real and transparently backed.
@@ -69,7 +69,7 @@
 | "Why do I have to stake Ecosystem Points to plant or verify?" | New Users receive a `10`-point starter reserve. Small stakes (`5` pts to plant, `3` pts to verify) deter spam and fake uploads; honest verified work pays back `+30` pts (planter) and `+6` pts (matching verifier). |
 | "Where does the Pi for rewards actually come from?" | Points Exchanges (`110+` pts minimum, `28`-day cycle, keeping the `10`-point starter reserve) draw strictly from open public Revenue Pots funded by a disclosed share of Pi donations and subscriptions — never invented emissions. |
 | "What if a verifier lies about my Tree?" | Quorum requires `2` matching assessments of `3` (ties stay unresolved). If a matured Tree still gets a wrong verdict, you can contest it with a Tree Report (`1` Policing Point) for Admin review. |
-| "Why do I need Pi Browser?" | Pi Browser provides native Pi Identity authentication and secure on-chain Pi Payments (donations, subscriptions, Local Bounties, and Points Exchange payouts). Public exploration pages should work in any browser before prompting Pi Browser for actions. |
+| "Why do I need Pi Browser?" | Ordinary browsers can browse public Trees, Revenue Pots, and sign in via **Pi Sign-In** OAuth (`accounts.pinet.com`, `username` + `wallet_address` scopes). On-chain Pi Payments (donations, subscriptions, Local Bounties, and Points Exchange payouts) still run inside Pi Browser for native wallet settlement. |
 
 **Anti-persona:**
 - Users seeking passive, zero-effort "tap to earn" Pi rewards without planting or physically inspecting real trees.
@@ -112,23 +112,23 @@
 | **Tree Recommendation** | Async location-based species and planting guide (`2` Ecosystem Points). |
 
 ## Brand Values
-*Proposed from codebase architecture and product rules. Costs and final wording require founder confirmation.*
+*Confirmed by founder in v2.*
 
 **1. Proof stays pinned to the ground.**
 Every Tree claim requires locked GPS coordinates, photo/video Tree Evidence, and 2-of-3 local inspections within 2 km before rewards release.
-*Costs us:* `[Candidate — founder to confirm/edit]` Slower onboarding and fewer raw tree counts than self-reported apps because unverified claims stay stalled and out-of-area Users cannot rubber-stamp remotely.
+*Costs us:* Slower onboarding and fewer raw tree counts than self-reported apps because unverified claims stay stalled and out-of-area Users cannot rubber-stamp remotely.
 
 **2. You see the exact math before you stake.**
 All stakes, rewards, cooldowns, quorum rules, and Revenue Pot split ratios are published openly on the public site.
-*Costs us:* `[Candidate — founder to confirm/edit]` Less flexibility to change payouts silently or hype speculative APY/earnings promises.
+*Costs us:* Less flexibility to change payouts silently or hype speculative APY/earnings promises.
 
 **3. Open books, not trust-me wallets.**
 Revenue Pot balances and live mainnet telemetry stay readable to anyone before signing in.
-*Costs us:* `[Candidate — founder to confirm/edit]` When pot balances dip, visitors see the real lower balance immediately instead of a curated marketing counter.
+*Costs us:* When pot balances dip, visitors see the real lower balance immediately instead of a curated marketing counter.
 
 **4. Incentives deter fraud automatically.**
 Both planters and verifiers put Ecosystem Points at risk, and Policing Points let outsiders challenge suspicious matured Trees.
-*Costs us:* `[Candidate — founder to confirm/edit]` Extra friction for honest newcomers (understanding stakes and keeping a 10-point starter reserve) plus Admin overhead to resolve contested Tree Reports.
+*Costs us:* Extra friction for honest newcomers (understanding stakes and keeping a 10-point starter reserve) plus Admin overhead to resolve contested Tree Reports.
 
 **Where each one is enforced:**
 1. `config/rules.ts` (`maxVerifierDistance: 2`, `maxNoOfTreeVerifications: 3`, `getVerificationQuorum` → `CUTOFF_VERIFICATIONS = 2`, `maxNoOfTreeEvidences: 2`) and locked coordinates FAQ/flow (`components/marketing/home/faqs.tsx`).
@@ -170,11 +170,11 @@ Aligned with [DESIGN.md](../DESIGN.md) ("The Backlit Depot Destination Blind"): 
 | Fair, transparent stakes | `10` starter pts; `5 → +30` planter; `3 → +6` verifier; `110+` pts exchange minimum; `28`-day cooldown (`config/rules.ts`). |
 
 ## Goals
-**Business goal:** Establish MitiMara as a high-trust flagship real-world utility site on Pi Network — converting first-time visitors (in Pi Browser and regular browsers) into live tree explorers, verified planters/verifiers, donors, and Local Bounty sponsors.
+**Business goal:** Establish MitiMara as a high-trust flagship real-world utility site on Pi Network — compounding organic search, AI search, and Pi Ecosystem Directory traffic that feeds downstream planting, verification, donations, Local Bounties, and shares.
 **Conversion action:**
-- **Outside Pi Browser:** Inspect live public Trees & Revenue Pots → share or open MitiMara in Pi Browser.
+- **Outside Pi Browser:** Explore public `/trees` and `/trees/[treeId]` proof pages → share proof or authenticate via **Pi Sign-In** OAuth (`username`, `wallet_address`), opening Pi Browser for on-chain Pi Payments.
 - **Inside Pi Browser:** Sign in with Pi Identity → complete first Plant or Verify action (or fund a Donation / Local Bounty).
-**Current metrics:** `[Founder to confirm 90-day target metric — e.g., first-time planter/verifier activations, Pi donations, Local Bounties launched, or organic/Pi Directory traffic]`
+**90-day target priority (confirmed):** **Organic search, AI search, and Pi Ecosystem Directory traffic** (expected to lift downstream activations, donations, and Local Bounties).
 
 ## Paid Ads
 N/A — MitiMara does not currently document paid ad campaigns in this repo. Skip unless founder enables paid acquisition.
@@ -187,4 +187,5 @@ N/A — MitiMara does not currently document paid ad campaigns in this repo. Ski
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*
+- v2 (2026-12-26) — Confirmed Brand Value trade-offs, locked top 90-day goal to organic/AI search and Pi Ecosystem Directory traffic, and added Pi Sign-In external browser auth positioning.
 - v1 (2026-12-26) — Initial auto-draft from codebase (`config/site.ts`, `config/rules.ts`, `GLOSSARY.md`, `DESIGN.md`, `content/`, and `components/marketing/home/`) for founder review.
