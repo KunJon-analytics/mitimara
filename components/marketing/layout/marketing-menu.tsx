@@ -26,7 +26,7 @@ import { SocialIconButton } from "./social-icon-button";
 
 const menuLinks = [
   { href: "/", label: "Home" },
-  { href: "/app/trees", label: "Trees Map" },
+  { href: "/trees", label: "Trees Map" },
   { href: "/donate", label: "Donate" },
   { href: "/revenue-pots", label: "Revenue Pots" },
   { href: "/blog", label: "Blog & Guides" },

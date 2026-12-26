@@ -72,6 +72,7 @@ export function Hero() {
 
             <NearestTreesButton
               buttontext="Explore Verified Trees"
+              hrefBase="/trees"
               searchParams={{}}
               variant="outline"
               className={cn(depotOutlineOnCalicoBtnClass, "w-full sm:w-auto")}

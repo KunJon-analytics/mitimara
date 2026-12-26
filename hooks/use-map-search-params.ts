@@ -6,7 +6,7 @@ import { useTransition } from "react";
 import {
   searchParamsParsers,
   searchParamsUrlKeys,
-} from "@/app/app/(geo-needed)/trees/searchParams";
+} from "@/lib/trees/map-search-params";
 
 export function useMapSearchParams() {
   const [isLoading, startTransition] = useTransition();
@@ -17,7 +17,7 @@ export function useMapSearchParams() {
       shallow: false,
       urlKeys: searchParamsUrlKeys,
       startTransition,
-    }
+    },
   );
 
   return { searchParams, updateSearchParams, isLoading };

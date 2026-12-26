@@ -1,9 +1,9 @@
+import { TreesFilters } from "@/components/trees/trees-filters";
+import { TreesMap } from "@/components/trees/trees-map";
+import { UserLocationLegend } from "@/components/trees/user-location-legend";
 import { getTrees } from "@/lib/queries";
-import { TreesFilters } from "../components/trees-filters";
-import { TreesMap } from "../components/trees-map";
-import { searchParamsCache } from "../searchParams";
-import { TREE_MARKER_COLORS } from "../utils";
-import UserLocationLegend from "./user-location-legend";
+import { TREE_MARKER_COLORS } from "@/lib/trees/map-utils";
+import { searchParamsCache } from "@/lib/trees/map-search-params";
 
 async function TreesContent() {
   const searchParams = searchParamsCache.all();
@@ -12,10 +12,14 @@ async function TreesContent() {
 
   return (
     <div className="space-y-4">
-      <TreesFilters treeCount={trees.length} />
+      <TreesFilters treeCount={trees.length} locationMode="provider" />
 
       <div className="relative h-[calc(100dvh-16rem)] min-h-[420px] w-full overflow-hidden rounded-sm border border-border lg:h-[calc(100dvh-13rem)]">
-        <TreesMap trees={trees} />
+        <TreesMap
+          trees={trees}
+          treeDetailHrefBase="/app/tree"
+          emptyPlantHref="/app/plant-tree"
+        />
 
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10">
           <div className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-sm border border-border bg-card px-3 py-2 text-xs text-card-foreground">

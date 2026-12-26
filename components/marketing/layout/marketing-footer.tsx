@@ -44,7 +44,7 @@ export function MarketingFooter({ className }: Props) {
             <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
               Platform
             </p>
-            <FooterLink href="/app/trees" label="Trees Map" />
+            <FooterLink href="/trees" label="Trees Map" />
             <FooterLink href="/revenue-pots" label="Revenue Pots" />
             <FooterLink href="/donate" label="Donate" />
           </div>

@@ -12,17 +12,19 @@ import {
 type NearestTreesButtonProps = {
   searchParams: Partial<inferParserType<typeof searchParamsParsers>>;
   buttontext: string;
+  hrefBase?: string;
 };
 
 const NearestTreesButton = ({
   searchParams,
   buttontext,
+  hrefBase = "/app/trees",
   ...props
 }: NearestTreesButtonProps & ButtonProps) => {
   const serialize = createSerializer(searchParamsParsers, {
     urlKeys: searchParamsUrlKeys,
   });
-  const href = serialize("/app/trees", searchParams);
+  const href = serialize(hrefBase, searchParams);
 
   return (
     <Button {...props} asChild>

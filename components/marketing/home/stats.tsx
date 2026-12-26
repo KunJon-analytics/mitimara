@@ -38,6 +38,13 @@ export async function Stats() {
         <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-[var(--depot-on-green-muted)] tabular-nums">
           <span>{ACTIVE_COUNTRIES} Active Countries</span>
           <Link
+            href="/trees"
+            className="depot-label inline-flex items-center gap-1 text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+          >
+            <span>Trees Map</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+          <Link
             href="/revenue-pots"
             className="depot-label inline-flex items-center gap-1 text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
           >

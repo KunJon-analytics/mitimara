@@ -12,6 +12,7 @@ import {
   HomeAccountability,
 } from "@/components/marketing/home/home-accountability";
 import HowItWorks from "@/components/marketing/home/how-it-works";
+import { RecentVerifiedTrees } from "@/components/marketing/home/recent-verified-trees";
 import { Stats } from "@/components/marketing/home/stats";
 import StatsSkeleton from "@/components/marketing/home/stats-skeleton";
 
@@ -35,6 +36,9 @@ export default async function Home() {
       <HowItWorks />
       <Suspense fallback={<AccountabilitySkeleton />}>
         <HomeAccountability />
+      </Suspense>
+      <Suspense fallback={null}>
+        <RecentVerifiedTrees />
       </Suspense>
       <FAQs />
     </div>

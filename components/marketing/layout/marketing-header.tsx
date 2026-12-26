@@ -21,7 +21,7 @@ const navLinks = [
   { href: "/blog", label: "Blog" },
   { href: "/about", label: "About" },
   { href: "/roadmap", label: "Roadmap" },
-  { href: "/app/trees", label: "Trees" },
+  { href: "/trees", label: "Trees" },
 ] as const;
 
 interface Props {
