@@ -2,7 +2,7 @@
 name: explorer
 description: Read-only codebase explorer requiring exact file:line citations
 mode: subagent
-model: opencode-go/hy4-flash#high
+model: opencode-go/muse-ember-1.1#medium
 permissions:
   - action: edit
     resource: "*"
