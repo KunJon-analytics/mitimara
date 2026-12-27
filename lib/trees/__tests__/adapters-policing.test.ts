@@ -18,6 +18,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       verifications: [{ verifierId: "verifier-1" }],
       reports: [],
     }));
+    mock.on("treeMilestone.count", () => 1);
     mock.on("user.findUnique", () => ({
       id: "reporter-1",
       username: "reporter",
@@ -50,7 +51,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     expect(treeQuery.where).toEqual({
       id: "tree-1",
       archivedAt: null,
-      status: "MATURED",
+      status: { in: ["ESTABLISHED", "MATURED"] },
     });
     expect(treeQuery.select).toMatchObject({
       reports: {

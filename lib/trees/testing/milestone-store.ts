@@ -1,0 +1,670 @@
+import { trustTierConfig, verificationV2Config } from "@/config/rules";
+import { isDuplicatePhash } from "@/lib/media/rules";
+
+import {
+  checkMilestoneQuorum,
+  computeEffectiveStake,
+  planR1MilestoneSettlement,
+} from "../rules";
+import type {
+  ExifStatus,
+  LocalVerificationContext,
+  LocalVerificationSubmissionResult,
+  MediaType,
+  MilestoneEvidenceContext,
+  MilestoneEvidenceSubmissionResult,
+  MilestoneScreeningContext,
+  MilestoneStage,
+  TreeLifecycleStorePort,
+  TreeResult,
+} from "../types";
+import {
+  applyMilestoneSettlementPlan,
+  buildMilestoneSettlementSnapshot,
+  milestoneVerificationsFor,
+  treeMilestones,
+  userTrustTier,
+} from "./state-ops";
+import {
+  cloneDate,
+  failure,
+  type InMemoryMedia,
+  type InMemoryMilestoneVerification,
+  type InMemoryTreeState,
+} from "./state";
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+function priorStagesFor(stage: MilestoneStage): MilestoneStage[] {
+  if (stage === "SURVIVAL_90D") {
+    return ["PLANTING"];
+  }
+  if (stage === "SURVIVAL_365D") {
+    return ["PLANTING", "SURVIVAL_90D"];
+  }
+  return [];
+}
+
+function imageUrlsForMilestone(
+  state: InMemoryTreeState,
+  milestoneId: string,
+): string[] {
+  return [...state.media.values()]
+    .filter(
+      (item) =>
+        item.milestoneId === milestoneId && item.type === "IMAGE" && item.url,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((item) => item.url);
+}
+
+function priorImageUrlsFor(
+  state: InMemoryTreeState,
+  treeId: string,
+  stage: MilestoneStage,
+): string[] {
+  const stages = priorStagesFor(stage);
+  if (stages.length === 0) {
+    return [];
+  }
+  const urls: string[] = [];
+  const milestones = treeMilestones(state, treeId).filter(
+    (milestone) =>
+      milestone.status === "VERIFIED_AUTHENTIC" &&
+      stages.includes(milestone.stage),
+  );
+  for (const milestone of milestones) {
+    urls.push(...imageUrlsForMilestone(state, milestone.id));
+  }
+  return urls;
+}
+
+export function createInMemoryMilestoneStore(
+  state: InMemoryTreeState,
+): Pick<
+  TreeLifecycleStorePort,
+  | "getVerificationUploadAuthSnapshot"
+  | "getMilestoneEvidenceContext"
+  | "getMilestoneScreeningContext"
+  | "attachMilestoneEvidence"
+  | "contestAiRejection"
+  | "getLocalVerificationContext"
+  | "submitLocalVerification"
+> {
+  async function getVerificationUploadAuthSnapshot(
+    treeId: string,
+    callerId: string,
+  ) {
+    const tree = state.trees.get(treeId);
+    if (!tree) {
+      return null;
+    }
+    const caller = state.users.get(callerId);
+    const openMilestones = treeMilestones(state, tree.id).filter(
+      (milestone) => milestone.status === "OPEN_LOCAL",
+    );
+    const alreadyVerifiedByCaller = openMilestones.some((milestone) =>
+      milestoneVerificationsFor(state, milestone.id).some(
+        (verification) => verification.verifierId === callerId,
+      ),
+    );
+    return {
+      treeId: tree.id,
+      planterId: tree.planterId,
+      archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+      callerId,
+      callerTrustTier: caller ? userTrustTier(caller) : "RESTRICTED",
+      hasOpenLocalMilestone: openMilestones.length > 0,
+      alreadyVerifiedByCaller,
+    };
+  }
+
+  async function getMilestoneEvidenceContext(
+    milestoneId: string,
+  ): Promise<MilestoneEvidenceContext | null> {
+    const milestone = state.milestones.get(milestoneId);
+    if (!milestone) {
+      return null;
+    }
+    const tree = state.trees.get(milestone.treeId);
+    if (!tree) {
+      return null;
+    }
+    return {
+      milestoneId: milestone.id,
+      treeId: tree.id,
+      planterId: tree.planterId,
+      stage: milestone.stage,
+      status: milestone.status,
+      treeLatitude: tree.latitude,
+      treeLongitude: tree.longitude,
+      treeArchivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+      aiReuploadUsed: milestone.aiReuploadUsed,
+      rejectedAt:
+        milestone.status === "AI_REJECTED"
+          ? cloneDate(milestone.updatedAt)
+          : null,
+    };
+  }
+
+  async function getMilestoneScreeningContext(
+    milestoneId: string,
+  ): Promise<MilestoneScreeningContext | null> {
+    const milestone = state.milestones.get(milestoneId);
+    if (!milestone) {
+      return null;
+    }
+    const tree = state.trees.get(milestone.treeId);
+    if (!tree) {
+      return null;
+    }
+    const images = [...state.media.values()]
+      .filter(
+        (item) =>
+          item.milestoneId === milestone.id &&
+          item.type === "IMAGE" &&
+          item.url,
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const exifStatus: ExifStatus = images[0]?.exifStatus ?? "UNKNOWN";
+    return {
+      milestoneId: milestone.id,
+      treeId: tree.id,
+      stage: milestone.stage,
+      status: milestone.status,
+      code: tree.code,
+      latitude: tree.latitude,
+      longitude: tree.longitude,
+      exifStatus,
+      imageUrls: images.map((item) => item.url),
+      priorImageUrls: priorImageUrlsFor(state, tree.id, milestone.stage),
+      aiSummary: milestone.aiSummary,
+    };
+  }
+
+  async function attachMilestoneEvidence(
+    input: {
+      callerId: string;
+      milestoneId: string;
+      url: string;
+      type: MediaType;
+      handle?: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date;
+      phash: string | null;
+      exifStatus: ExifStatus;
+      exifTakenAt: Date | null;
+      exifLat: number | null;
+      exifLng: number | null;
+    },
+    now: Date,
+  ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>> {
+    return state.runSerializable<TreeResult<MilestoneEvidenceSubmissionResult>>(
+      () => {
+        const milestone = state.milestones.get(input.milestoneId);
+        if (!milestone) {
+          return failure("not_found", 404, "Milestone not found");
+        }
+        const tree = state.trees.get(milestone.treeId);
+        if (!tree || tree.archivedAt !== null) {
+          return failure("not_found", 404, "Milestone not found");
+        }
+        if (tree.planterId !== input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "You can only submit evidence for trees you planted",
+          );
+        }
+        let aiReuploadUsed = milestone.aiReuploadUsed;
+        if (milestone.status === "AI_REJECTED") {
+          if (milestone.aiReuploadUsed) {
+            return failure(
+              "milestone_not_editable",
+              409,
+              "Free re-upload has already been used",
+            );
+          }
+          if (
+            now.getTime() - milestone.updatedAt.getTime() >
+            verificationV2Config.aiRejectGraceHours * HOUR_MS
+          ) {
+            return failure(
+              "milestone_not_editable",
+              409,
+              "Evidence re-upload window has expired",
+            );
+          }
+          aiReuploadUsed = true;
+        } else if (milestone.status !== "AWAITING_EVIDENCE") {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Milestone is not awaiting evidence",
+          );
+        }
+
+        for (const item of state.media.values()) {
+          if (item.url === input.url) {
+            return failure(
+              "duplicate_evidence",
+              409,
+              "Media with this URL already exists",
+            );
+          }
+        }
+        if (input.phash) {
+          const existingPhashes: string[] = [];
+          for (const item of state.media.values()) {
+            if (typeof item.phash === "string" && item.phash.length > 0) {
+              existingPhashes.push(item.phash);
+            }
+          }
+          if (isDuplicatePhash(input.phash, existingPhashes)) {
+            return failure(
+              "duplicate_evidence",
+              409,
+              "Photo matches existing evidence",
+            );
+          }
+        }
+
+        const mediaId = state.nextId("media", (candidate) =>
+          state.media.has(candidate),
+        );
+        const mediaRecord: InMemoryMedia = {
+          id: mediaId,
+          url: input.url,
+          type: input.type,
+          handle: input.handle ?? null,
+          treeId: tree.id,
+          treeVerificationId: null,
+          milestoneId: milestone.id,
+          milestoneVerificationId: null,
+          phash: input.phash,
+          exifStatus: input.exifStatus,
+          exifTakenAt: input.exifTakenAt ? cloneDate(input.exifTakenAt) : null,
+          exifLatitude: input.exifLat,
+          exifLongitude: input.exifLng,
+          capturedLatitude: input.capturedLat,
+          capturedLongitude: input.capturedLng,
+          capturedAt: cloneDate(input.capturedAt),
+        };
+        state.media.set(mediaId, mediaRecord);
+
+        state.milestones.set(milestone.id, {
+          ...milestone,
+          status: "AI_SCREENING",
+          aiVerdict: null,
+          aiConfidence: null,
+          aiSummary: null,
+          aiRawSignals: null,
+          aiReuploadUsed,
+          updatedAt: cloneDate(now),
+        });
+
+        if (tree.status === "PLANTED" || tree.status === "LISTED") {
+          state.trees.set(tree.id, {
+            ...tree,
+            status: "LISTED",
+            updatedAt: cloneDate(now),
+          });
+        } else {
+          state.trees.set(tree.id, { ...tree, updatedAt: cloneDate(now) });
+        }
+
+        return { ok: true, milestoneId: milestone.id, treeId: tree.id, mediaId };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function contestAiRejection(
+    input: { callerId: string; milestoneId: string; reason: string },
+    now: Date,
+  ): Promise<TreeResult<{ milestoneId: string }>> {
+    return state.runSerializable<TreeResult<{ milestoneId: string }>>(
+      () => {
+        const milestone = state.milestones.get(input.milestoneId);
+        if (!milestone) {
+          return failure("not_found", 404, "Milestone not found");
+        }
+        const tree = state.trees.get(milestone.treeId);
+        if (!tree || tree.archivedAt !== null) {
+          return failure("not_found", 404, "Milestone not found");
+        }
+        if (tree.planterId !== input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "Only the planter can contest an AI rejection",
+          );
+        }
+        if (milestone.status !== "AI_REJECTED") {
+          return failure(
+            "ai_not_rejected",
+            409,
+            "This milestone is not awaiting an AI rejection contest",
+          );
+        }
+        const user = state.users.get(input.callerId);
+        if (!user) {
+          return failure("not_found", 404, "User not found");
+        }
+        if (user.policingPoints < 1) {
+          return failure(
+            "insufficient_policing_points",
+            400,
+            "You don't have enough policing points (minimum 1 required)",
+          );
+        }
+        state.users.set(user.id, {
+          ...user,
+          policingPoints: user.policingPoints - 1,
+        });
+        state.milestones.set(milestone.id, {
+          ...milestone,
+          status: "OPEN_JURY",
+          escalatedJuryAt: cloneDate(now),
+          updatedAt: cloneDate(now),
+        });
+        if (tree.status === "PLANTED") {
+          state.trees.set(tree.id, {
+            ...tree,
+            status: "LISTED",
+            updatedAt: cloneDate(now),
+          });
+        }
+        return { ok: true, milestoneId: milestone.id };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function getLocalVerificationContext(
+    milestoneId: string,
+    callerId: string,
+    now: Date,
+  ): Promise<LocalVerificationContext | null> {
+    const milestone = state.milestones.get(milestoneId);
+    if (!milestone) {
+      return null;
+    }
+    const tree = state.trees.get(milestone.treeId);
+    if (!tree) {
+      return null;
+    }
+    const planter = state.users.get(tree.planterId);
+    const caller = state.users.get(callerId);
+    const existing = milestoneVerificationsFor(state, milestone.id);
+    const alreadyVerified = existing.some(
+      (verification) => verification.verifierId === callerId,
+    );
+    const windowStart = new Date(now.getTime() - 30 * DAY_MS);
+    let pairwiseCount30d = 0;
+    for (const verification of state.milestoneVerifications.values()) {
+      if (
+        verification.verifierId !== callerId ||
+        verification.createdAt.getTime() < windowStart.getTime()
+      ) {
+        continue;
+      }
+      const otherMilestone = state.milestones.get(verification.milestoneId);
+      if (!otherMilestone) {
+        continue;
+      }
+      const otherTree = state.trees.get(otherMilestone.treeId);
+      if (otherTree && otherTree.planterId === tree.planterId) {
+        pairwiseCount30d += 1;
+      }
+    }
+    const planterPhashes: string[] = [];
+    for (const item of state.media.values()) {
+      if (
+        item.treeId === tree.id &&
+        typeof item.phash === "string" &&
+        item.phash.length > 0
+      ) {
+        planterPhashes.push(item.phash);
+      }
+    }
+    return {
+      milestoneId: milestone.id,
+      treeId: tree.id,
+      planterId: tree.planterId,
+      stage: milestone.stage,
+      status: milestone.status,
+      treeLatitude: tree.latitude,
+      treeLongitude: tree.longitude,
+      treeStatus: tree.status,
+      treeArchivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+      planterUsername: planter?.username ?? "",
+      planterReferrer: planter?.referrer ?? null,
+      callerUsername: caller?.username ?? "",
+      callerReferrer: caller?.referrer ?? null,
+      callerTrustTier: caller ? userTrustTier(caller) : "RESTRICTED",
+      alreadyVerified,
+      pairwiseCount30d,
+      planterPhashes,
+    };
+  }
+
+  async function submitLocalVerification(
+    input: {
+      callerId: string;
+      milestoneId: string;
+      latitude: number;
+      longitude: number;
+      isAuthentic: boolean;
+      mediaUrl: string;
+      mediaHandle: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date;
+      additionalInfo?: string;
+      videoUrl?: string;
+      phash: string | null;
+      exifStatus: ExifStatus;
+      exifTakenAt: Date | null;
+      exifLat: number | null;
+      exifLng: number | null;
+      distanceMeters: number;
+    },
+    now: Date,
+  ): Promise<TreeResult<LocalVerificationSubmissionResult>> {
+    return state.runSerializable<TreeResult<LocalVerificationSubmissionResult>>(
+      () => {
+        const milestone = state.milestones.get(input.milestoneId);
+        if (!milestone) {
+          return failure("not_found", 404, "Milestone not found");
+        }
+        const tree = state.trees.get(milestone.treeId);
+        if (!tree || tree.archivedAt !== null) {
+          return failure("not_found", 404, "Milestone not found");
+        }
+        if (milestone.status !== "OPEN_LOCAL") {
+          return failure(
+            "verification_closed",
+            409,
+            "This milestone is not open for local verification",
+          );
+        }
+        if (tree.planterId === input.callerId) {
+          return failure(
+            "self_verification",
+            403,
+            "You cannot verify your own tree",
+          );
+        }
+        const existing = milestoneVerificationsFor(state, milestone.id);
+        if (
+          existing.some(
+            (verification) => verification.verifierId === input.callerId,
+          )
+        ) {
+          return failure(
+            "already_verified",
+            409,
+            "You have already verified this milestone",
+          );
+        }
+        const user = state.users.get(input.callerId);
+        if (!user) {
+          return failure("not_found", 404, "User not found");
+        }
+        const stake = computeEffectiveStake(
+          trustTierConfig.baseStakes.LOCAL_VERIFY,
+          userTrustTier(user),
+        );
+        if (user.points < stake) {
+          return failure("insufficient_points", 400, "Insufficient points");
+        }
+        state.users.set(user.id, { ...user, points: user.points - stake });
+
+        for (const item of state.media.values()) {
+          if (item.url === input.mediaUrl) {
+            return failure(
+              "duplicate_evidence",
+              409,
+              "Media with this URL already exists",
+            );
+          }
+        }
+
+        const verificationId = state.nextId("mver", (candidate) =>
+          state.milestoneVerifications.has(candidate),
+        );
+        const verificationRecord: InMemoryMilestoneVerification = {
+          id: verificationId,
+          milestoneId: milestone.id,
+          verifierId: user.id,
+          channel: "LOCAL_PHYSICAL",
+          treeIsAuthentic: input.isAuthentic,
+          verifierLatitude: input.latitude,
+          verifierLongitude: input.longitude,
+          distanceMeters: input.distanceMeters,
+          stakeDebited: stake,
+          additionalInfo: input.additionalInfo ?? null,
+          rewardSettled: false,
+          createdAt: cloneDate(now),
+          updatedAt: cloneDate(now),
+        };
+        state.milestoneVerifications.set(verificationId, verificationRecord);
+
+        const verificationMediaId = state.nextId("media", (candidate) =>
+          state.media.has(candidate),
+        );
+        state.media.set(verificationMediaId, {
+          id: verificationMediaId,
+          url: input.mediaUrl,
+          type: "IMAGE",
+          handle: input.mediaHandle,
+          treeId: null,
+          treeVerificationId: null,
+          milestoneId: null,
+          milestoneVerificationId: verificationId,
+          phash: input.phash,
+          exifStatus: input.exifStatus,
+          exifTakenAt: input.exifTakenAt
+            ? cloneDate(input.exifTakenAt)
+            : null,
+          exifLatitude: input.exifLat,
+          exifLongitude: input.exifLng,
+          capturedLatitude: input.capturedLat,
+          capturedLongitude: input.capturedLng,
+          capturedAt: cloneDate(input.capturedAt),
+        });
+        if (input.videoUrl && input.videoUrl.length > 0) {
+          const videoId = state.nextId("media", (candidate) =>
+            state.media.has(candidate),
+          );
+          state.media.set(videoId, {
+            id: videoId,
+            url: input.videoUrl,
+            type: "VIDEO",
+            handle: null,
+            treeId: null,
+            treeVerificationId: null,
+            milestoneId: null,
+            milestoneVerificationId: verificationId,
+          });
+        }
+
+        const quorum = checkMilestoneQuorum(
+          existing.map((verification) => verification.treeIsAuthentic),
+          input.isAuthentic,
+          "OPEN_LOCAL",
+        );
+
+        if (quorum.status !== "complete") {
+          if (
+            milestone.stage === "PLANTING" &&
+            (tree.status === "PLANTED" || tree.status === "LISTED")
+          ) {
+            state.trees.set(tree.id, {
+              ...tree,
+              status: "VERIFYING",
+              updatedAt: cloneDate(now),
+            });
+          }
+          return {
+            ok: true,
+            verificationId,
+            milestoneId: milestone.id,
+            treeId: tree.id,
+            settled: false,
+            milestoneStatus: "OPEN_LOCAL",
+          };
+        }
+
+        const outcome: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE" = quorum.result
+          ? "VERIFIED_AUTHENTIC"
+          : "VERIFIED_FAKE";
+        const snapshot = buildMilestoneSettlementSnapshot(
+          state,
+          milestone,
+          tree,
+          outcome,
+        );
+        const plan = planR1MilestoneSettlement(snapshot, now);
+
+        if (milestone.status !== "OPEN_LOCAL") {
+          return failure(
+            "verification_closed",
+            409,
+            "This milestone is not open for local verification",
+          );
+        }
+        state.milestones.set(milestone.id, {
+          ...milestone,
+          status: outcome,
+          verifiedAt: cloneDate(plan.milestonePatch.verifiedAt),
+          updatedAt: cloneDate(now),
+        });
+        applyMilestoneSettlementPlan(state, plan, snapshot, now);
+
+        return {
+          ok: true,
+          verificationId,
+          milestoneId: milestone.id,
+          treeId: tree.id,
+          settled: true,
+          milestoneStatus: outcome,
+        };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  return {
+    getVerificationUploadAuthSnapshot,
+    getMilestoneEvidenceContext,
+    getMilestoneScreeningContext,
+    attachMilestoneEvidence,
+    contestAiRejection,
+    getLocalVerificationContext,
+    submitLocalVerification,
+  };
+}

@@ -197,6 +197,7 @@ describe("createPrismaPaymentStores — exchanges", () => {
     expect(prisma.tree.count).toHaveBeenCalledWith({
       where: {
         planterId: "user-1",
+        status: { in: ["ESTABLISHED", "MATURED"] },
         isAuthentic: true,
         updatedAt: { gt: lastExchangeAt },
       },
@@ -205,6 +206,13 @@ describe("createPrismaPaymentStores — exchanges", () => {
       where: {
         verifierId: "user-1",
         tree: { isAuthentic: true },
+        updatedAt: { gt: lastExchangeAt },
+      },
+    });
+    expect(prisma.milestoneVerification.count).toHaveBeenCalledWith({
+      where: {
+        verifierId: "user-1",
+        milestone: { status: "VERIFIED_AUTHENTIC" },
         updatedAt: { gt: lastExchangeAt },
       },
     });
@@ -231,6 +239,51 @@ describe("createPrismaPaymentStores — exchanges", () => {
       select: { id: true },
     });
     expect(result).toEqual({ ...reserveDecision, exchangeId: "ex-1" });
+  });
+
+  it("counts R1 MilestoneVerification rows in eligibleAuthTrees without synthetic TreeVerification writes", async () => {
+    const { stores, prisma } = setupStores();
+    const createdAt = new Date(NOW.getTime() - 100 * 24 * 60 * 60 * 1000);
+    const lastExchangeAt = new Date(NOW.getTime() - 40 * 24 * 60 * 60 * 1000);
+    prisma.user.findUnique.mockResolvedValueOnce({
+      points: 200,
+      createdAt,
+    });
+    prisma.pot.findUnique.mockResolvedValueOnce({ balance: 50 });
+    prisma.user.aggregate.mockResolvedValueOnce({ _sum: { points: 500 } });
+    prisma.pointsForPiExchange.findFirst.mockResolvedValueOnce({
+      updatedAt: lastExchangeAt,
+    });
+    prisma.pointsForPiExchange.count.mockResolvedValueOnce(0);
+    prisma.tree.count.mockResolvedValueOnce(0);
+    prisma.treeVerification.count.mockResolvedValueOnce(0);
+    prisma.milestoneVerification.count.mockResolvedValueOnce(1);
+    prisma.pointsForPiExchange.create.mockResolvedValueOnce({ id: "ex-r1" });
+
+    const reserveDecision: ExchangeReserveDecision = {
+      action: "reserve",
+      amount: 19.8,
+      pointsTraded: 190,
+      lastExchange: lastExchangeAt,
+      type: "PLANTER_VERIFIER",
+    };
+    const decide = vi.fn(() => reserveDecision);
+
+    const result = await stores.exchanges.reserve("user-1", NOW, decide);
+
+    expect(prisma.milestoneVerification.count).toHaveBeenCalledWith({
+      where: {
+        verifierId: "user-1",
+        milestone: { status: "VERIFIED_AUTHENTIC" },
+        updatedAt: { gt: lastExchangeAt },
+      },
+    });
+    expect(decide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user: expect.objectContaining({ eligibleAuthTrees: 1 }),
+      }),
+    );
+    expect(result).toEqual({ ...reserveDecision, exchangeId: "ex-r1" });
   });
 
   it("handles reserve rejection and missing users without creating exchanges", async () => {
@@ -260,6 +313,7 @@ describe("createPrismaPaymentStores — exchanges", () => {
     expect(prisma.tree.count).toHaveBeenCalledWith({
       where: {
         planterId: "user-1",
+        status: { in: ["ESTABLISHED", "MATURED"] },
         isAuthentic: true,
         updatedAt: { gt: createdAt },
       },

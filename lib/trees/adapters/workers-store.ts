@@ -23,7 +23,18 @@ import { createWorkersSettlementStore } from "./workers-settlement";
 export function createWorkersStore(
   prisma: PrismaClient,
   runSerializable: SerializableRunner,
-): TreeWorkerStorePort {
+): Pick<
+  TreeWorkerStorePort,
+  | "completeVerification"
+  | "archiveOutdated"
+  | "getPlantedTree"
+  | "getUpdatedTree"
+  | "getEvidence"
+  | "getVerification"
+  | "getReportContext"
+  | "getReportResolutionContext"
+  | "settleLegacyResolvedReport"
+> {
   async function completeVerification(
     treeId: string,
     now: Date,

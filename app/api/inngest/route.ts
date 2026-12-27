@@ -15,6 +15,11 @@ import { appToUserPayment } from "@/inngest/functions/payments/app-to-user";
 import { testnetReward } from "@/inngest/functions/payments/testnet-reward";
 import { exchangeCreated } from "@/inngest/functions/points/exchange-created";
 import { archiveOutdatedTrees } from "@/inngest/functions/trees/archive-outdated-trees";
+import { escalateUnverifiedMilestones } from "@/inngest/functions/trees/escalate-unverified-milestones";
+import { expireAiRejected } from "@/inngest/functions/trees/expire-ai-rejected";
+import { expireStaleJuryAssignments } from "@/inngest/functions/trees/expire-stale-jury-assignments";
+import { openSurvivalWindows } from "@/inngest/functions/trees/open-survival-windows";
+import { screenMilestoneEvent } from "@/inngest/functions/trees/screen-milestone";
 import { treeReportedEvent } from "@/inngest/functions/trees/new-report";
 import { reportResolvedEvent } from "@/inngest/functions/trees/report-resolved";
 import { treeRecommendationRequested } from "@/inngest/functions/tree-recommendations/requested";
@@ -45,6 +50,11 @@ export const { GET, POST, PUT } = serve({
     testnetReward,
     exchangeCreated,
     archiveOutdatedTrees,
+    screenMilestoneEvent,
+    escalateUnverifiedMilestones,
+    openSurvivalWindows,
+    expireStaleJuryAssignments,
+    expireAiRejected,
     treeReportedEvent,
     reportResolvedEvent,
     treeRecommendationRequested,

@@ -1,12 +1,13 @@
-import { treeLogicConfig } from "@/config/rules";
+import { trustTierConfig } from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 
-import { EDITABLE_TREE_STATUSES } from "../rules";
+import { EDITABLE_TREE_STATUSES, computeEffectiveStake, getDailyPlantCap } from "../rules";
 import type {
   EvidenceAuthSnapshot,
   TreeLifecycleStorePort,
   TreeResult,
+  TrustTier,
 } from "../types";
 import { createLifecycleEvidenceStore } from "./lifecycle-evidence";
 import { failure, type SerializableRunner } from "./shared";
@@ -14,12 +15,21 @@ import { failure, type SerializableRunner } from "./shared";
 export function createLifecycleStore(
   prisma: PrismaClient,
   runSerializable: SerializableRunner,
-): TreeLifecycleStorePort {
+): Pick<
+  TreeLifecycleStorePort,
+  | "createTree"
+  | "editTreeInfo"
+  | "getEvidenceAuthSnapshot"
+  | "addEvidence"
+  | "deleteEvidence"
+  | "submitVerification"
+> {
   async function createTree(
     input: {
       callerId: string;
       latitude: number;
       longitude: number;
+      speciesName?: string;
       localBountyId?: string;
     },
     now: Date,
@@ -27,12 +37,33 @@ export function createLifecycleStore(
     return runSerializable<TreeResult<{ treeId: string }>>(async (tx) => {
       const user = await tx.user.findUnique({
         where: { id: input.callerId },
-        select: { points: true },
+        select: { points: true, trustTier: true },
       });
       if (!user) {
         return failure("not_found", 404, "User not found");
       }
-      if (user.points < treeLogicConfig.minPlanterPoints) {
+      const tier: TrustTier = user.trustTier ?? "SEEDLING";
+      const dayStart = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+      );
+      const plantedToday = await tx.tree.count({
+        where: {
+          planterId: input.callerId,
+          createdAt: { gte: dayStart },
+        },
+      });
+      if (plantedToday >= getDailyPlantCap(tier)) {
+        return failure(
+          "daily_plant_limit",
+          429,
+          "Daily planting limit reached for your Trust Tier",
+        );
+      }
+      const stake = computeEffectiveStake(
+        trustTierConfig.baseStakes.PLANTING,
+        tier,
+      );
+      if (user.points < stake) {
         return failure("insufficient_points", 400, "Insufficient points");
       }
 
@@ -88,9 +119,9 @@ export function createLifecycleStore(
       const debit = await tx.user.updateMany({
         where: {
           id: input.callerId,
-          points: { gte: treeLogicConfig.minPlanterPoints },
+          points: { gte: stake },
         },
-        data: { points: { decrement: treeLogicConfig.minPlanterPoints } },
+        data: { points: { decrement: stake } },
       });
       if (debit.count !== 1) {
         return failure("insufficient_points", 400, "Insufficient points");
@@ -101,8 +132,20 @@ export function createLifecycleStore(
           planterId: input.callerId,
           latitude: input.latitude,
           longitude: input.longitude,
+          speciesName: input.speciesName ?? null,
           status: "PLANTED",
           localBountyId: bountyId ?? null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        select: { id: true },
+      });
+
+      await tx.treeMilestone.create({
+        data: {
+          treeId: tree.id,
+          stage: "PLANTING",
+          status: "AWAITING_EVIDENCE",
           createdAt: now,
           updatedAt: now,
         },

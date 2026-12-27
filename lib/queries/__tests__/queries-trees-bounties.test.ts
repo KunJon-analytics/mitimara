@@ -48,9 +48,38 @@ describe("queryTrees", () => {
     args = lastArgs(db.tree.findMany);
     expect(args.where).toEqual({
       archivedAt: null,
-      status: "MATURED",
+      status: { in: ["ESTABLISHED", "MATURED"] },
       isAuthentic: true,
     });
+  });
+
+  it("maps verified milestone badges on tree map rows", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([
+      {
+        id: "t1",
+        latitude: 0,
+        longitude: 0,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [{ stage: "PLANTING", legacyGrandfathered: false }],
+      },
+      {
+        id: "t2",
+        latitude: 0,
+        longitude: 0,
+        status: "MATURED",
+        isAuthentic: true,
+        milestones: [],
+      },
+    ]);
+    const result = await queryTrees(db);
+    expect(result.find((tree) => tree.id === "t1")?.verificationBadge).toBe(
+      "Planted",
+    );
+    expect(result.find((tree) => tree.id === "t2")?.verificationBadge).toBe(
+      "Legacy Verified",
+    );
   });
 
   it("applies a bounding box at (0, 0) and sorts by distance", async () => {
@@ -117,7 +146,15 @@ describe("queryNearbyTree", () => {
       archivedAt: null,
       planterId: { not: "u1" },
       verifications: { none: { verifierId: "u1" } },
-      status: { in: ["LISTED", "VERIFYING"] },
+      milestones: { some: { status: "OPEN_LOCAL" } },
+    });
+    expect(args.where.status).toBeUndefined();
+    expect(args.select).not.toHaveProperty("verifications");
+    expect(args.select).toMatchObject({
+      milestones: {
+        where: { status: "OPEN_LOCAL" },
+        select: { id: true, stage: true },
+      },
     });
     expect(args.where.latitude).toEqual({
       gte: expect.any(Number),
@@ -191,8 +228,8 @@ describe("tree single and list queries", () => {
     const args = lastArgs(db.tree.findUnique);
     expect(args.where).toEqual({
       id: "t1",
-      status: "MATURED",
       archivedAt: null,
+      status: { in: ["ESTABLISHED", "MATURED"] },
     });
     expect(args.select.reports).toEqual({
       where: { status: "PENDING" },
@@ -232,12 +269,12 @@ describe("tree single and list queries", () => {
     db.tree.findMany.mockResolvedValue([{ id: "t-ver-1" }]);
 
     await expect(queryRecentVerifiedTrees(db, 4)).resolves.toEqual([
-      { id: "t-ver-1" },
+      { id: "t-ver-1", verificationBadge: null },
     ]);
     const args = lastArgs(db.tree.findMany);
     expect(args.where).toEqual({
       archivedAt: null,
-      status: "MATURED",
+      status: { in: ["ESTABLISHED", "MATURED"] },
       isAuthentic: true,
     });
     expect(args.orderBy).toEqual({ createdAt: "desc" });
@@ -273,7 +310,7 @@ describe("tree single and list queries", () => {
     const args = lastArgs(db.tree.findMany);
     expect(args.where).toEqual({
       archivedAt: null,
-      status: { in: ["LISTED", "VERIFYING", "MATURED"] },
+      status: { in: ["LISTED", "VERIFYING", "ESTABLISHED", "MATURED"] },
     });
     expect(args.orderBy).toEqual({ updatedAt: "desc" });
     expect(args.take).toBe(200);

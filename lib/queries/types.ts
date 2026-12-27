@@ -17,6 +17,7 @@ export type TreeMapItem = {
   planter: {
     username: string;
   };
+  verificationBadge?: string | null;
 };
 
 export type TreeData = TreeMapItem;
@@ -39,6 +40,7 @@ export type RecentVerifiedTree = {
   mediaEvidence: {
     url: string;
   }[];
+  verificationBadge?: string | null;
 };
 
 export type PublicTreeSitemapItem = {
@@ -96,7 +98,7 @@ export type NearbyTree = {
   planter: { username: string };
   localBounty: LocalBountySummary | null;
   mediaEvidence: { id: string; type: $Enums.MediaType; url: string }[];
-  verifications: { treeIsAuthentic: boolean }[];
+  milestones: { id: string; stage: $Enums.MilestoneStage }[];
 };
 
 export type TreeDetail = {

@@ -1,10 +1,16 @@
-import { MIN_POLICING_POINTS } from "@/config/rules";
+import {
+  MIN_POLICING_POINTS,
+  verificationV2Config,
+} from "@/config/rules";
 
 import {
+  evaluateDisputePanelVote,
   evaluateTreeReportEligibility,
   planReportResolution,
 } from "../rules";
 import type {
+  DisputePanelAssignmentDto,
+  DisputePanelVoteResult,
   ReportResolutionSnapshot,
   ReportableTree,
   Reporter,
@@ -12,19 +18,41 @@ import type {
   TreeResult,
   TreeStatus,
 } from "../types";
-import { cloneDate, failure, type InMemoryTreeState } from "./state";
+import {
+  cloneDate,
+  failure,
+  type InMemoryTreeState,
+  type InMemoryTreeUser,
+} from "./state";
 import {
   applyReportResolutionPlan,
-  findReportByTreeId,
+  applyUserPoints,
+  countVerifiedMilestonesForTree,
+  findPendingReportByTreeId,
   findReward,
   treeVerifications,
+  userTrustTier,
 } from "./state-ops";
+
+function isEligiblePanelist(user: InMemoryTreeUser, now: Date): boolean {
+  const tier = userTrustTier(user);
+  if (tier !== "STEWARD" && tier !== "GUARDIAN") {
+    return false;
+  }
+  const suspended = user.stewardSuspendedUntil ?? null;
+  return suspended === null || suspended.getTime() <= now.getTime();
+}
 
 export function createInMemoryPolicingStore(
   state: InMemoryTreeState,
 ): TreePolicingStorePort {
   async function createReport(
-    input: { callerId: string; treeId: string; report: string },
+    input: {
+      callerId: string;
+      treeId: string;
+      report: string;
+      milestoneId?: string;
+    },
     now: Date,
   ): Promise<
     TreeResult<{
@@ -42,11 +70,20 @@ export function createInMemoryPolicingStore(
     >(
       () => {
         const tree = state.trees.get(input.treeId);
-        const reportRow = tree ? findReportByTreeId(state, tree.id) : undefined;
+        const reportRow = tree
+          ? findPendingReportByTreeId(state, tree.id)
+          : undefined;
         const user = state.users.get(input.callerId);
+        const verifiedMilestoneCount = tree
+          ? countVerifiedMilestonesForTree(state, tree.id) > 0 ||
+            (tree.status === "MATURED" && tree.isAuthentic)
+            ? Math.max(1, countVerifiedMilestonesForTree(state, tree.id))
+            : 0
+          : 0;
         const reportable: (ReportableTree & {
           status?: TreeStatus;
           archivedAt?: Date | null;
+          verifiedMilestoneCount?: number;
         }) | null = tree
           ? {
               isAuthentic: tree.isAuthentic,
@@ -59,6 +96,7 @@ export function createInMemoryPolicingStore(
               report: reportRow ? { id: reportRow.id } : null,
               status: tree.status,
               archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+              verifiedMilestoneCount,
             }
           : null;
         const reporter: Reporter = user
@@ -93,6 +131,8 @@ export function createInMemoryPolicingStore(
           report: input.report,
           status: "PENDING",
           resolver: null,
+          milestoneId: input.milestoneId ?? null,
+          escalatedToAdmin: false,
           createdAt: cloneDate(now),
           updatedAt: cloneDate(now),
         });
@@ -231,5 +271,298 @@ export function createInMemoryPolicingStore(
     );
   }
 
-  return { createReport, resolveReport };
+  async function claimNextDisputePanelAssignment(
+    input: { panelistId: string },
+    now: Date,
+  ): Promise<TreeResult<DisputePanelAssignmentDto>> {
+    const user = state.users.get(input.panelistId);
+    if (!user) {
+      return failure("not_found", 404, "User not found");
+    }
+    if (!isEligiblePanelist(user, now)) {
+      return failure(
+        "forbidden",
+        403,
+        "Only active Stewards and Guardians can join the dispute panel",
+      );
+    }
+    const candidates = [...state.reports.values()]
+      .filter((report) => {
+        if (report.status !== "PENDING" || report.escalatedToAdmin === true) {
+          return false;
+        }
+        if (report.reporterId === user.id) {
+          return false;
+        }
+        const tree = state.trees.get(report.treeId);
+        if (!tree || tree.planterId === user.id) {
+          return false;
+        }
+        if (
+          treeVerifications(state, tree.id).some(
+            (verification) => verification.verifierId === user.id,
+          )
+        ) {
+          return false;
+        }
+        if (
+          [...state.milestoneVerifications.values()].some(
+            (verification) =>
+              verification.verifierId === user.id &&
+              state.milestones.get(verification.milestoneId)?.treeId ===
+                tree.id,
+          )
+        ) {
+          return false;
+        }
+        if (
+          [...state.disputePanelVotes.values()].some(
+            (vote) => vote.reportId === report.id && vote.panelistId === user.id,
+          )
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort(
+        (a, b) =>
+          a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.id.localeCompare(b.id),
+      );
+    const report = candidates[0];
+    if (!report) {
+      return failure("not_found", 404, "No dispute panel cases available");
+    }
+    const expiresAt = new Date(
+      now.getTime() +
+        verificationV2Config.disputePanelTimeoutHours * 60 * 60 * 1000,
+    );
+    return { ok: true, reportId: report.id, expiresAt };
+  }
+
+  async function submitDisputePanelVote(
+    input: {
+      panelistId: string;
+      reportId: string;
+      vote: "AGREED" | "DECLINED";
+      notes: string;
+    },
+    now: Date,
+  ): Promise<TreeResult<DisputePanelVoteResult>> {
+    if (input.vote !== "AGREED" && input.vote !== "DECLINED") {
+      return failure(
+        "invalid_vote",
+        400,
+        "Dispute panel votes must be AGREED or DECLINED",
+      );
+    }
+    return state.runSerializable<TreeResult<DisputePanelVoteResult>>(
+      () => {
+        const user = state.users.get(input.panelistId);
+        if (!user) {
+          return failure("not_found", 404, "User not found");
+        }
+        if (!isEligiblePanelist(user, now)) {
+          return failure(
+            "forbidden",
+            403,
+            "Only active Stewards and Guardians can vote on the dispute panel",
+          );
+        }
+        const report = state.reports.get(input.reportId);
+        if (!report) {
+          return failure("not_found", 404, "Report not found");
+        }
+        if (report.status !== "PENDING") {
+          return failure(
+            "report_not_pending",
+            409,
+            "This report has already been resolved",
+          );
+        }
+        if (report.escalatedToAdmin === true) {
+          return failure(
+            "report_escalated",
+            409,
+            "This report has been escalated to an admin",
+          );
+        }
+        const tree = state.trees.get(report.treeId);
+        if (!tree) {
+          return failure("not_found", 404, "Tree not found");
+        }
+        if (
+          report.reporterId === user.id ||
+          tree.planterId === user.id ||
+          treeVerifications(state, tree.id).some(
+            (verification) => verification.verifierId === user.id,
+          ) ||
+          [...state.milestoneVerifications.values()].some(
+            (verification) =>
+              verification.verifierId === user.id &&
+              state.milestones.get(verification.milestoneId)?.treeId ===
+                tree.id,
+          )
+        ) {
+          return failure(
+            "forbidden",
+            403,
+            "You cannot judge a dispute you are involved in",
+          );
+        }
+        const priorVotes = [...state.disputePanelVotes.values()].filter(
+          (vote) => vote.reportId === report.id,
+        );
+        if (priorVotes.some((vote) => vote.panelistId === user.id)) {
+          return failure(
+            "already_voted",
+            409,
+            "You have already voted on this dispute",
+          );
+        }
+        const voteId = state.nextId("panel-vote", (candidate) =>
+          state.disputePanelVotes.has(candidate),
+        );
+        state.disputePanelVotes.set(voteId, {
+          id: voteId,
+          reportId: report.id,
+          panelistId: user.id,
+          vote: input.vote,
+          notes: input.notes,
+          createdAt: cloneDate(now),
+        });
+
+        const bounty =
+          tree.localBountyId !== null
+            ? state.localBounties.get(tree.localBountyId)
+            : undefined;
+        const verdict = evaluateDisputePanelVote({
+          votes: priorVotes.map((vote) => vote.vote),
+          newVote: input.vote,
+          localBountyTotalPi: bounty?.totalBounty ?? null,
+        });
+
+        if (verdict.action === "pending") {
+          return {
+            ok: true,
+            reportId: report.id,
+            autoResolved: false,
+            escalatedToAdmin: false,
+            resolution: null,
+          };
+        }
+        if (verdict.action === "escalate_admin") {
+          state.reports.set(report.id, {
+            ...report,
+            escalatedToAdmin: true,
+            updatedAt: cloneDate(now),
+          });
+          return {
+            ok: true,
+            reportId: report.id,
+            autoResolved: false,
+            escalatedToAdmin: true,
+            resolution: null,
+          };
+        }
+
+        const reporterUser = state.users.get(report.reporterId);
+        const planterUser = state.users.get(tree.planterId);
+        const planterReward =
+          tree.localBountyId !== null
+            ? findReward(state, tree.localBountyId, tree.planterId)
+            : undefined;
+        const snapshot: ReportResolutionSnapshot = {
+          report: {
+            id: report.id,
+            status: report.status,
+            reporterId: report.reporterId,
+            reporterPolicingPoints: reporterUser?.policingPoints ?? 0,
+          },
+          tree: {
+            id: tree.id,
+            isAuthentic: tree.isAuthentic,
+            archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+            planterId: tree.planterId,
+            planterPoints: planterUser?.points ?? 0,
+            localBountyId: tree.localBountyId,
+            rewardClaimed: tree.rewardClaimed,
+            planterBountyReward: planterReward
+              ? {
+                  isClaimed: planterReward.isClaimed,
+                  treesPlanted: planterReward.treesPlanted,
+                }
+              : null,
+          },
+          verifications: treeVerifications(state, tree.id).map(
+            (verification) => {
+              const reward =
+                tree.localBountyId !== null
+                  ? findReward(
+                      state,
+                      tree.localBountyId,
+                      verification.verifierId,
+                    )
+                  : undefined;
+              return {
+                id: verification.id,
+                verifierId: verification.verifierId,
+                treeIsAuthentic: verification.treeIsAuthentic,
+                rewardClaimed: verification.rewardClaimed,
+                verifierPoints:
+                  state.users.get(verification.verifierId)?.points ?? 0,
+                bountyReward: reward
+                  ? {
+                      isClaimed: reward.isClaimed,
+                      treesVerified: reward.treesVerified,
+                    }
+                  : null,
+              };
+            },
+          ),
+        };
+        const plan = planReportResolution(
+          snapshot,
+          verdict.resolution,
+          "DISPUTE_PANEL",
+          input.notes,
+          now,
+        );
+        state.reports.set(report.id, {
+          ...report,
+          status: plan.reportPatch.status,
+          resolver: plan.reportPatch.resolver,
+          updatedAt: cloneDate(now),
+        });
+        applyReportResolutionPlan(state, plan, tree, now);
+        const panelistIds = [
+          ...priorVotes.map((vote) => vote.panelistId),
+          user.id,
+        ];
+        applyUserPoints(
+          state,
+          panelistIds.map((panelistId) => ({
+            userId: panelistId,
+            ecosystemDelta: 0,
+            policingDelta: 1,
+          })),
+        );
+        return {
+          ok: true,
+          reportId: report.id,
+          autoResolved: true,
+          escalatedToAdmin: false,
+          resolution: verdict.resolution,
+        };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  return {
+    createReport,
+    resolveReport,
+    claimNextDisputePanelAssignment,
+    submitDisputePanelVote,
+  };
 }

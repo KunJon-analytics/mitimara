@@ -1,4 +1,4 @@
-import { treeLogicConfig } from "@/config/rules";
+import { treeLogicConfig, trustTierConfig } from "@/config/rules";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import {
   createPrismaCodeError,
@@ -7,6 +7,8 @@ import {
 
 import {
   checkVerificationComplete,
+  computeEffectiveStake,
+  getDailyPlantCap,
   getTreeEvidenceAuthorization,
   matchesTreeCode,
 } from "../rules";
@@ -28,16 +30,26 @@ import {
   buildEvidenceSnapshot,
   countTreeMedia,
   treeVerifications,
+  userTrustTier,
 } from "./state-ops";
 
 export function createInMemoryLifecycleStore(
   state: InMemoryTreeState,
-): TreeLifecycleStorePort {
+): Pick<
+  TreeLifecycleStorePort,
+  | "createTree"
+  | "editTreeInfo"
+  | "getEvidenceAuthSnapshot"
+  | "addEvidence"
+  | "deleteEvidence"
+  | "submitVerification"
+> {
   async function createTree(
     input: {
       callerId: string;
       latitude: number;
       longitude: number;
+      speciesName?: string;
       localBountyId?: string;
     },
     now: Date,
@@ -48,7 +60,35 @@ export function createInMemoryLifecycleStore(
         if (!user) {
           return failure("not_found", 404, "User not found");
         }
-        if (user.points < treeLogicConfig.minPlanterPoints) {
+        const tier = userTrustTier(user);
+        const dayStart = new Date(
+          Date.UTC(
+            now.getUTCFullYear(),
+            now.getUTCMonth(),
+            now.getUTCDate(),
+          ),
+        );
+        let plantedToday = 0;
+        for (const tree of state.trees.values()) {
+          if (
+            tree.planterId === user.id &&
+            tree.createdAt.getTime() >= dayStart.getTime()
+          ) {
+            plantedToday += 1;
+          }
+        }
+        if (plantedToday >= getDailyPlantCap(tier)) {
+          return failure(
+            "daily_plant_limit",
+            429,
+            "Daily planting limit reached for your Trust Tier",
+          );
+        }
+        const stake = computeEffectiveStake(
+          trustTierConfig.baseStakes.PLANTING,
+          tier,
+        );
+        if (user.points < stake) {
           return failure("insufficient_points", 400, "Insufficient points");
         }
 
@@ -93,7 +133,7 @@ export function createInMemoryLifecycleStore(
 
         state.users.set(user.id, {
           ...user,
-          points: user.points - treeLogicConfig.minPlanterPoints,
+          points: user.points - stake,
         });
 
         const treeId = state.nextId("tree", (candidate) => state.trees.has(candidate));
@@ -106,6 +146,7 @@ export function createInMemoryLifecycleStore(
           longitude: input.longitude,
           status: "PLANTED",
           additionalInfo: null,
+          speciesName: input.speciesName ?? null,
           isAuthentic: false,
           rewardClaimed: false,
           dateVerified: null,
@@ -113,6 +154,28 @@ export function createInMemoryLifecycleStore(
           createdAt: cloneDate(timestamp),
           updatedAt: cloneDate(timestamp),
           archivedAt: null,
+        });
+        const milestoneId = state.nextId("milestone", (candidate) =>
+          state.milestones.has(candidate),
+        );
+        state.milestones.set(milestoneId, {
+          id: milestoneId,
+          treeId,
+          stage: "PLANTING",
+          status: "AWAITING_EVIDENCE",
+          windowOpensAt: null,
+          windowClosesAt: null,
+          openedLocalAt: null,
+          escalatedJuryAt: null,
+          verifiedAt: null,
+          aiVerdict: null,
+          aiConfidence: null,
+          aiSummary: null,
+          aiRawSignals: null,
+          aiReuploadUsed: false,
+          legacyGrandfathered: false,
+          createdAt: cloneDate(timestamp),
+          updatedAt: cloneDate(timestamp),
         });
         return { ok: true, treeId };
       },

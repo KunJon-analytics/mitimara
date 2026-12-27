@@ -1,8 +1,25 @@
 import type { MediaStorage } from "@/lib/media/types";
+import type { TreeVisionScreener } from "@/lib/ai/types";
 
 import type {
+  AiScreenVerdict,
+  DisputePanelAssignmentDto,
+  DisputePanelVoteResult,
+  EscalateUnverifiedResult,
   EvidenceAuthSnapshot,
+  ExifStatus,
+  ExpireAiRejectedResult,
+  ExpireStaleJuryResult,
+  JuryAssignmentDto,
+  JuryVoteResult,
+  LocalVerificationContext,
+  LocalVerificationSubmissionResult,
   MediaType,
+  MilestoneEvidenceContext,
+  MilestoneEvidenceSubmissionResult,
+  MilestoneScreenApplyResult,
+  MilestoneScreeningContext,
+  OpenSurvivalWindowsResult,
   ReportResolvedEventData,
   TreeAdminCaller,
   TreeCaller,
@@ -11,6 +28,7 @@ import type {
   TreeReportedEventData,
   TreeResult,
   TreeStatus,
+  VerificationUploadAuthSnapshot,
 } from "./domain";
 
 export type TreePortName = "store" | "events";
@@ -46,6 +64,7 @@ export type TreeLifecycleStorePort = Readonly<{
       callerId: string;
       latitude: number;
       longitude: number;
+      speciesName?: string;
       localBountyId?: string;
     },
     now: Date,
@@ -103,6 +122,79 @@ export type TreeLifecycleStorePort = Readonly<{
       treeStatus: "VERIFYING" | "VERIFIED";
     }>
   >;
+  getVerificationUploadAuthSnapshot(
+    treeId: string,
+    callerId: string,
+  ): Promise<VerificationUploadAuthSnapshot | null>;
+  getMilestoneEvidenceContext(
+    milestoneId: string,
+  ): Promise<MilestoneEvidenceContext | null>;
+  getMilestoneScreeningContext(
+    milestoneId: string,
+  ): Promise<MilestoneScreeningContext | null>;
+  attachMilestoneEvidence(
+    input: {
+      callerId: string;
+      milestoneId: string;
+      url: string;
+      type: MediaType;
+      handle?: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date;
+      phash: string | null;
+      exifStatus: ExifStatus;
+      exifTakenAt: Date | null;
+      exifLat: number | null;
+      exifLng: number | null;
+    },
+    now: Date,
+  ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>>;
+  contestAiRejection(
+    input: { callerId: string; milestoneId: string; reason: string },
+    now: Date,
+  ): Promise<TreeResult<{ milestoneId: string }>>;
+  getLocalVerificationContext(
+    milestoneId: string,
+    callerId: string,
+    now: Date,
+  ): Promise<LocalVerificationContext | null>;
+  submitLocalVerification(
+    input: {
+      callerId: string;
+      milestoneId: string;
+      latitude: number;
+      longitude: number;
+      isAuthentic: boolean;
+      mediaUrl: string;
+      mediaHandle: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date;
+      additionalInfo?: string;
+      videoUrl?: string;
+      phash: string | null;
+      exifStatus: ExifStatus;
+      exifTakenAt: Date | null;
+      exifLat: number | null;
+      exifLng: number | null;
+      distanceMeters: number;
+    },
+    now: Date,
+  ): Promise<TreeResult<LocalVerificationSubmissionResult>>;
+  claimNextJuryAssignment(
+    input: { stewardId: string; random: () => number },
+    now: Date,
+  ): Promise<TreeResult<JuryAssignmentDto>>;
+  submitJuryVote(
+    input: {
+      stewardId: string;
+      assignmentId: string;
+      isAuthentic: boolean;
+      notes?: string;
+    },
+    now: Date,
+  ): Promise<TreeResult<JuryVoteResult>>;
 }>;
 
 export type TreePolicingStorePort = Readonly<{
@@ -138,6 +230,19 @@ export type TreePolicingStorePort = Readonly<{
       treeWasAuthentic: boolean;
     }>
   >;
+  claimNextDisputePanelAssignment(
+    input: { panelistId: string },
+    now: Date,
+  ): Promise<TreeResult<DisputePanelAssignmentDto>>;
+  submitDisputePanelVote(
+    input: {
+      panelistId: string;
+      reportId: string;
+      vote: "AGREED" | "DECLINED";
+      notes: string;
+    },
+    now: Date,
+  ): Promise<TreeResult<DisputePanelVoteResult>>;
 }>;
 
 export type VerificationCompletedStoreResult =
@@ -213,6 +318,24 @@ export type TreeWorkerStorePort = Readonly<{
     treeId: string;
     treeWasAuthentic: boolean;
   }> | null>;
+  loadMilestoneForScreening(
+    milestoneId: string,
+  ): Promise<MilestoneScreeningContext | null>;
+  applyMilestoneScreen(
+    milestoneId: string,
+    result: Readonly<{
+      route: "AI_REJECTED" | "OPEN_LOCAL";
+      verdict: AiScreenVerdict;
+      confidence: number | null;
+      summary: string;
+      rawSignals?: unknown;
+    }>,
+    now: Date,
+  ): Promise<MilestoneScreenApplyResult>;
+  escalateUnverifiedMilestones(now: Date): Promise<EscalateUnverifiedResult>;
+  openSurvivalWindows(now: Date): Promise<OpenSurvivalWindowsResult>;
+  expireStaleJuryAssignments(now: Date): Promise<ExpireStaleJuryResult>;
+  expireAiRejectedMilestones(now: Date): Promise<ExpireAiRejectedResult>;
 }>;
 
 export type TreeStores = Readonly<{
@@ -224,13 +347,22 @@ export type TreeStores = Readonly<{
 export type TreeLifecycle = Readonly<{
   createTree(
     caller: TreeCaller,
-    input: { latitude: number; longitude: number; localBountyId?: string },
+    input: {
+      latitude: number;
+      longitude: number;
+      speciesName?: string;
+      localBountyId?: string;
+    },
   ): Promise<TreeResult<{ treeId: string }>>;
   editTreeInfo(
     caller: TreeCaller,
     input: { treeId: string; additionalInfo?: string },
   ): Promise<TreeResult<{ treeId: string }>>;
   authorizeEvidenceUpload(
+    caller: TreeCaller,
+    treeId: string,
+  ): Promise<TreeResult<{ treeId: string }>>;
+  authorizeVerificationUpload(
     caller: TreeCaller,
     treeId: string,
   ): Promise<TreeResult<{ treeId: string }>>;
@@ -263,6 +395,45 @@ export type TreeLifecycle = Readonly<{
       treeStatus: "VERIFYING" | "VERIFIED";
     }>
   >;
+  submitMilestoneEvidence(
+    caller: TreeCaller,
+    input: {
+      milestoneId: string;
+      url: string;
+      type: MediaType;
+      handle?: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date | string;
+    },
+  ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>>;
+  contestAiRejection(
+    caller: TreeCaller,
+    input: { milestoneId: string; reason: string },
+  ): Promise<TreeResult<{ milestoneId: string }>>;
+  submitLocalVerification(
+    caller: TreeCaller,
+    input: {
+      milestoneId: string;
+      latitude: number;
+      longitude: number;
+      isAuthentic: boolean;
+      mediaUrl: string;
+      mediaHandle: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date | string;
+      additionalInfo?: string;
+      videoUrl?: string;
+    },
+  ): Promise<TreeResult<LocalVerificationSubmissionResult>>;
+  claimNextJuryAssignment(
+    caller: TreeCaller,
+  ): Promise<TreeResult<JuryAssignmentDto>>;
+  submitJuryVote(
+    caller: TreeCaller,
+    input: { assignmentId: string; isAuthentic: boolean; notes?: string },
+  ): Promise<TreeResult<JuryVoteResult>>;
 }>;
 
 export type TreePolicing = Readonly<{
@@ -278,6 +449,17 @@ export type TreePolicing = Readonly<{
       notes: string;
     },
   ): Promise<TreeResult<{ reportId: string }>>;
+  claimNextDisputePanelAssignment(
+    caller: TreeCaller,
+  ): Promise<TreeResult<DisputePanelAssignmentDto>>;
+  submitDisputePanelVote(
+    caller: TreeCaller,
+    input: {
+      reportId: string;
+      vote: "AGREED" | "DECLINED";
+      notes: string;
+    },
+  ): Promise<TreeResult<DisputePanelVoteResult>>;
 }>;
 
 export type TreeWorkers = Readonly<{
@@ -310,14 +492,35 @@ export type TreeWorkers = Readonly<{
     payload: ReportResolvedEventData,
     steps: TreeStepPort,
   ): Promise<{ sent: boolean }>;
+  screenMilestone(
+    milestoneId: string,
+    steps: TreeStepPort,
+  ): Promise<MilestoneScreenApplyResult>;
+  escalateUnverifiedMilestones(
+    steps: TreeStepPort,
+  ): Promise<EscalateUnverifiedResult>;
+  openSurvivalWindows(steps: TreeStepPort): Promise<OpenSurvivalWindowsResult>;
+  expireStaleJuryAssignments(
+    steps: TreeStepPort,
+  ): Promise<ExpireStaleJuryResult>;
+  expireAiRejectedMilestones(
+    steps: TreeStepPort,
+  ): Promise<ExpireAiRejectedResult>;
 }>;
 
 export type TreeDeps = Readonly<{
   stores: TreeStores;
   events: TreeEventPort;
   config: TreeConfig;
-  media: Pick<MediaStorage, "validateTreeEvidence" | "planEvidenceDeletion">;
+  media: Pick<
+    MediaStorage,
+    | "validateTreeEvidence"
+    | "planEvidenceDeletion"
+    | "inspectAndValidateUpload"
+  >;
+  visionScreener?: TreeVisionScreener;
   now?: () => Date;
+  random?: () => number;
   revalidateApp?: () => void | Promise<void>;
   onEventError?: (error: unknown, eventName: TreeEvent["name"]) => void;
 }>;

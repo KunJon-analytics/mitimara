@@ -1,10 +1,21 @@
+import { verificationV2Config } from "@/config/rules";
+
 import {
   buildTreeEventId,
+  checkPhysicalProximity,
+  evaluateCollusionGuards,
   getTreeEvidenceAuthorization,
+  getTreeVerificationUploadAuthorization,
 } from "./rules";
 import type {
+  DisputePanelAssignmentDto,
+  DisputePanelVoteResult,
   EvidenceAuthSnapshot,
+  JuryAssignmentDto,
+  JuryVoteResult,
+  LocalVerificationSubmissionResult,
   MediaType,
+  MilestoneEvidenceSubmissionResult,
   TreeAdminCaller,
   TreeCaller,
   TreeDeps,
@@ -14,6 +25,14 @@ import type {
   TreePolicing,
   TreeResult,
 } from "./types";
+
+const HOUR_MS = 60 * 60 * 1000;
+
+function toDate(value: Date | string): Date {
+  return value instanceof Date
+    ? new Date(value.getTime())
+    : new Date(value);
+}
 
 function storeUnavailable(error: unknown): TreeFailure {
   const message =
@@ -72,6 +91,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     input: {
       latitude: number;
       longitude: number;
+      speciesName?: string;
       localBountyId?: string;
     },
   ): Promise<TreeResult<{ treeId: string }>> {
@@ -81,6 +101,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           callerId: caller.id,
           latitude: input.latitude,
           longitude: input.longitude,
+          speciesName: input.speciesName,
           localBountyId: input.localBountyId,
         },
         now(),
@@ -141,6 +162,31 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     try {
       const snapshot = await stores.lifecycle.getEvidenceAuthSnapshot(treeId);
       const authorization = getTreeEvidenceAuthorization(
+        snapshot,
+        caller.id,
+      );
+
+      if (!authorization.ok) {
+        return authorization;
+      }
+
+      return { ok: true, treeId: authorization.treeId };
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function authorizeVerificationUpload(
+    caller: TreeCaller,
+    treeId: string,
+  ): Promise<TreeResult<{ treeId: string }>> {
+    try {
+      const snapshot =
+        await stores.lifecycle.getVerificationUploadAuthSnapshot(
+          treeId,
+          caller.id,
+        );
+      const authorization = getTreeVerificationUploadAuthorization(
         snapshot,
         caller.id,
       );
@@ -338,13 +384,391 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     }
   }
 
+  async function submitMilestoneEvidence(
+    caller: TreeCaller,
+    input: {
+      milestoneId: string;
+      url: string;
+      type: MediaType;
+      handle?: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date | string;
+    },
+  ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>> {
+    try {
+      const nowDate = now();
+      const context = await stores.lifecycle.getMilestoneEvidenceContext(
+        input.milestoneId,
+      );
+      if (!context || context.treeArchivedAt !== null) {
+        return {
+          ok: false,
+          failure: "not_found",
+          status: 404,
+          message: "Milestone not found",
+        };
+      }
+      if (context.planterId !== caller.id) {
+        return {
+          ok: false,
+          failure: "forbidden",
+          status: 403,
+          message: "You can only submit evidence for trees you planted",
+        };
+      }
+      if (context.status === "AI_REJECTED") {
+        if (context.aiReuploadUsed) {
+          return {
+            ok: false,
+            failure: "milestone_not_editable",
+            status: 409,
+            message: "Free re-upload has already been used",
+          };
+        }
+        if (
+          context.rejectedAt !== null &&
+          nowDate.getTime() - context.rejectedAt.getTime() >
+            verificationV2Config.aiRejectGraceHours * HOUR_MS
+        ) {
+          return {
+            ok: false,
+            failure: "milestone_not_editable",
+            status: 409,
+            message: "Evidence re-upload window has expired",
+          };
+        }
+      } else if (context.status !== "AWAITING_EVIDENCE") {
+        return {
+          ok: false,
+          failure: "milestone_not_editable",
+          status: 409,
+          message: "Milestone is not awaiting evidence",
+        };
+      }
+
+      if (
+        context.stage === "SURVIVAL_90D" ||
+        context.stage === "SURVIVAL_365D"
+      ) {
+        const proximity = checkPhysicalProximity(
+          {
+            latitude: context.treeLatitude,
+            longitude: context.treeLongitude,
+          },
+          { latitude: input.capturedLat, longitude: input.capturedLng },
+        );
+        if (!proximity.ok) {
+          return {
+            ok: false,
+            failure: "outside_physical_radius",
+            status: 403,
+            message: "You must be within 150 m of the tree",
+          };
+        }
+      }
+
+      const capturedAt = toDate(input.capturedAt);
+      let capture;
+      try {
+        capture = await deps.media.inspectAndValidateUpload({
+          handle: input.handle ?? "",
+          purpose: "evidence",
+          treeLatitude: context.treeLatitude,
+          treeLongitude: context.treeLongitude,
+          capturedLat: input.capturedLat,
+          capturedLng: input.capturedLng,
+          capturedAt,
+        });
+      } catch (error) {
+        return storeUnavailable(error);
+      }
+      if (!capture.ok) {
+        return {
+          ok: false,
+          failure: capture.failure,
+          status: capture.status,
+          message: capture.message,
+        };
+      }
+
+      const attached = await stores.lifecycle.attachMilestoneEvidence(
+        {
+          callerId: caller.id,
+          milestoneId: input.milestoneId,
+          url: input.url,
+          type: input.type,
+          handle: input.handle,
+          capturedLat: input.capturedLat,
+          capturedLng: input.capturedLng,
+          capturedAt,
+          phash: capture.phash,
+          exifStatus: capture.exifStatus,
+          exifTakenAt: capture.exifTakenAt,
+          exifLat: capture.exifLat,
+          exifLng: capture.exifLng,
+        },
+        nowDate,
+      );
+      if (!attached.ok) {
+        return attached;
+      }
+
+      await emitSafely(deps, {
+        id: buildTreeEventId.milestoneScreen(attached.milestoneId),
+        name: "tree/milestone.screen",
+        data: { milestoneId: attached.milestoneId },
+      });
+      await revalidateSafely(deps, "tree/milestone.screen");
+
+      return {
+        ok: true,
+        milestoneId: attached.milestoneId,
+        treeId: attached.treeId,
+        mediaId: attached.mediaId,
+      };
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function contestAiRejection(
+    caller: TreeCaller,
+    input: { milestoneId: string; reason: string },
+  ): Promise<TreeResult<{ milestoneId: string }>> {
+    try {
+      const result = await stores.lifecycle.contestAiRejection(
+        {
+          callerId: caller.id,
+          milestoneId: input.milestoneId,
+          reason: input.reason,
+        },
+        now(),
+      );
+      if (!result.ok) {
+        return result;
+      }
+      await revalidateSafely(deps, "tree/milestone.screen");
+      return { ok: true, milestoneId: result.milestoneId };
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function submitLocalVerification(
+    caller: TreeCaller,
+    input: {
+      milestoneId: string;
+      latitude: number;
+      longitude: number;
+      isAuthentic: boolean;
+      mediaUrl: string;
+      mediaHandle: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: Date | string;
+      additionalInfo?: string;
+      videoUrl?: string;
+    },
+  ): Promise<TreeResult<LocalVerificationSubmissionResult>> {
+    try {
+      const nowDate = now();
+      const context = await stores.lifecycle.getLocalVerificationContext(
+        input.milestoneId,
+        caller.id,
+        nowDate,
+      );
+      if (!context || context.treeArchivedAt !== null) {
+        return {
+          ok: false,
+          failure: "not_found",
+          status: 404,
+          message: "Milestone not found",
+        };
+      }
+      if (context.status !== "OPEN_LOCAL") {
+        return {
+          ok: false,
+          failure: "verification_closed",
+          status: 409,
+          message: "This milestone is not open for local verification",
+        };
+      }
+      if (context.planterId === caller.id) {
+        return {
+          ok: false,
+          failure: "self_verification",
+          status: 403,
+          message: "You cannot verify your own tree",
+        };
+      }
+      if (context.alreadyVerified) {
+        return {
+          ok: false,
+          failure: "already_verified",
+          status: 409,
+          message: "You have already verified this milestone",
+        };
+      }
+
+      const proximity = checkPhysicalProximity(
+        {
+          latitude: context.treeLatitude,
+          longitude: context.treeLongitude,
+        },
+        { latitude: input.latitude, longitude: input.longitude },
+      );
+      if (!proximity.ok) {
+        return {
+          ok: false,
+          failure: "outside_physical_radius",
+          status: 403,
+          message: "You must be within 150 m of the tree to verify it",
+        };
+      }
+
+      const collusion = evaluateCollusionGuards({
+        planterId: context.planterId,
+        planterUsername: context.planterUsername,
+        planterReferrer: context.planterReferrer,
+        verifierId: caller.id,
+        verifierUsername: context.callerUsername,
+        verifierReferrer: context.callerReferrer,
+        pairwiseCount30d: context.pairwiseCount30d,
+      });
+      if (!collusion.ok) {
+        return collusion;
+      }
+
+      if (!input.mediaHandle || !input.mediaUrl) {
+        return {
+          ok: false,
+          failure: "invalid_media",
+          status: 400,
+          message: "A fresh verification photo is required",
+        };
+      }
+
+      const capturedAt = toDate(input.capturedAt);
+      let capture;
+      try {
+        capture = await deps.media.inspectAndValidateUpload({
+          handle: input.mediaHandle,
+          purpose: "verification",
+          treeLatitude: context.treeLatitude,
+          treeLongitude: context.treeLongitude,
+          capturedLat: input.capturedLat,
+          capturedLng: input.capturedLng,
+          capturedAt,
+          planterPhashes: context.planterPhashes,
+        });
+      } catch (error) {
+        return storeUnavailable(error);
+      }
+      if (!capture.ok) {
+        return {
+          ok: false,
+          failure: capture.failure,
+          status: capture.status,
+          message: capture.message,
+        };
+      }
+
+      const submitted =
+        await stores.lifecycle.submitLocalVerification(
+          {
+            callerId: caller.id,
+            milestoneId: input.milestoneId,
+            latitude: input.latitude,
+            longitude: input.longitude,
+            isAuthentic: input.isAuthentic,
+            mediaUrl: input.mediaUrl,
+            mediaHandle: input.mediaHandle,
+            capturedLat: input.capturedLat,
+            capturedLng: input.capturedLng,
+            capturedAt,
+            additionalInfo: input.additionalInfo,
+            videoUrl: input.videoUrl,
+            phash: capture.phash,
+            exifStatus: capture.exifStatus,
+            exifTakenAt: capture.exifTakenAt,
+            exifLat: capture.exifLat,
+            exifLng: capture.exifLng,
+            distanceMeters: proximity.distanceMeters,
+          },
+          nowDate,
+        );
+      if (!submitted.ok) {
+        return submitted;
+      }
+
+      await revalidateSafely(deps, "tree/milestone.screen");
+
+      return {
+        ok: true,
+        verificationId: submitted.verificationId,
+        milestoneId: submitted.milestoneId,
+        treeId: submitted.treeId,
+        settled: submitted.settled,
+        milestoneStatus: submitted.milestoneStatus,
+      };
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function claimNextJuryAssignment(
+    caller: TreeCaller,
+  ): Promise<TreeResult<JuryAssignmentDto>> {
+    try {
+      const random = deps.random ?? Math.random;
+      const result = await stores.lifecycle.claimNextJuryAssignment(
+        { stewardId: caller.id, random },
+        now(),
+      );
+      return result;
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function submitJuryVote(
+    caller: TreeCaller,
+    input: { assignmentId: string; isAuthentic: boolean; notes?: string },
+  ): Promise<TreeResult<JuryVoteResult>> {
+    try {
+      const result = await stores.lifecycle.submitJuryVote(
+        {
+          stewardId: caller.id,
+          assignmentId: input.assignmentId,
+          isAuthentic: input.isAuthentic,
+          notes: input.notes,
+        },
+        now(),
+      );
+      if (!result.ok) {
+        return result;
+      }
+      await revalidateSafely(deps, "tree/milestone.screen");
+      return result;
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
   return {
     createTree,
     editTreeInfo,
     authorizeEvidenceUpload,
+    authorizeVerificationUpload,
     addTreeEvidence,
     deleteTreeEvidence,
     submitVerification,
+    submitMilestoneEvidence,
+    contestAiRejection,
+    submitLocalVerification,
+    claimNextJuryAssignment,
+    submitJuryVote,
   };
 }
 
@@ -353,7 +777,7 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
 
   async function createTreeReport(
     caller: TreeCaller,
-    input: { treeId: string; report: string },
+    input: { treeId: string; report: string; milestoneId?: string },
   ): Promise<TreeResult<{ reportId: string }>> {
     try {
       const result = await stores.policing.createReport(
@@ -361,6 +785,7 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
           callerId: caller.id,
           treeId: input.treeId,
           report: input.report,
+          milestoneId: input.milestoneId,
         },
         now(),
       );
@@ -432,5 +857,59 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
     }
   }
 
-  return { createTreeReport, resolveReport };
+  async function claimNextDisputePanelAssignment(
+    caller: TreeCaller,
+  ): Promise<TreeResult<DisputePanelAssignmentDto>> {
+    try {
+      return await stores.policing.claimNextDisputePanelAssignment(
+        { panelistId: caller.id },
+        now(),
+      );
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function submitDisputePanelVote(
+    caller: TreeCaller,
+    input: {
+      reportId: string;
+      vote: "AGREED" | "DECLINED";
+      notes: string;
+    },
+  ): Promise<TreeResult<DisputePanelVoteResult>> {
+    if (input.vote !== "AGREED" && input.vote !== "DECLINED") {
+      return {
+        ok: false,
+        failure: "invalid_vote",
+        status: 400,
+        message: "Dispute panel votes must be AGREED or DECLINED",
+      };
+    }
+    try {
+      const result = await stores.policing.submitDisputePanelVote(
+        {
+          panelistId: caller.id,
+          reportId: input.reportId,
+          vote: input.vote,
+          notes: input.notes,
+        },
+        now(),
+      );
+      if (!result.ok) {
+        return result;
+      }
+      await revalidateSafely(deps, "tree/report.resolved");
+      return result;
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  return {
+    createTreeReport,
+    resolveReport,
+    claimNextDisputePanelAssignment,
+    submitDisputePanelVote,
+  };
 }

@@ -14,6 +14,7 @@ import type {
   TreeReportAuthorization,
   TreeResult,
   TreeStatus,
+  VerificationUploadAuthSnapshot,
 } from "../types";
 
 export const EDITABLE_TREE_STATUSES = ["PLANTED", "LISTED"] as const;
@@ -126,6 +127,49 @@ export function getTreeEvidenceAuthorization(
       "max_evidence_reached",
       409,
       "Maximum number of tree evidence items reached",
+    );
+  }
+
+  return { ok: true, treeId: snapshot.treeId };
+}
+
+export function getTreeVerificationUploadAuthorization(
+  snapshot: VerificationUploadAuthSnapshot | null,
+  callerId: string,
+): TreeResult<{ treeId: string }> {
+  if (!snapshot || snapshot.archivedAt !== null) {
+    return failure("not_found", 404, "Tree not found");
+  }
+
+  if (snapshot.planterId === callerId) {
+    return failure(
+      "self_verification",
+      403,
+      "You cannot verify your own tree",
+    );
+  }
+
+  if (snapshot.callerTrustTier === "RESTRICTED") {
+    return failure(
+      "forbidden",
+      403,
+      "Restricted accounts cannot verify trees",
+    );
+  }
+
+  if (!snapshot.hasOpenLocalMilestone) {
+    return failure(
+      "verification_closed",
+      409,
+      "No open local verification milestone for this tree",
+    );
+  }
+
+  if (snapshot.alreadyVerifiedByCaller) {
+    return failure(
+      "already_verified",
+      409,
+      "You have already verified this milestone",
     );
   }
 

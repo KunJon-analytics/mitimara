@@ -32,7 +32,18 @@ import {
 
 export function createInMemoryWorkersStore(
   state: InMemoryTreeState,
-): TreeWorkerStorePort {
+): Pick<
+  TreeWorkerStorePort,
+  | "completeVerification"
+  | "archiveOutdated"
+  | "getPlantedTree"
+  | "getUpdatedTree"
+  | "getEvidence"
+  | "getVerification"
+  | "getReportContext"
+  | "getReportResolutionContext"
+  | "settleLegacyResolvedReport"
+> {
   async function completeVerification(
     treeId: string,
     now: Date,

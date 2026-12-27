@@ -1,0 +1,582 @@
+import { describe, expect, it } from "vitest";
+
+import { createTestMediaHarness } from "@/lib/media/testing";
+import {
+  createSimulatedTreeStepPort,
+  createTestTreeHarness,
+} from "@/lib/trees/testing";
+import { climateZoneFallback } from "@/lib/ai/rules";
+
+import {
+  NOW,
+  PLANTER,
+  daysFromNow,
+  makeJuryAssignment,
+  makeMilestone,
+  makeMilestoneVerification,
+  makeTree,
+  makeUser,
+} from "./fixtures";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const CODE = "123e4567-e89b-12d3-a456-426614174abc";
+const PHASH_A = "000000000000007f";
+const PHASH_B = "00000000ffffffff";
+
+type Seed = NonNullable<
+  Parameters<typeof createTestTreeHarness>[0]
+>["seed"];
+type VisionScreener = NonNullable<
+  Parameters<typeof createTestTreeHarness>[0]
+>["visionScreener"];
+
+function setup(seed: Seed = {}, options: {
+  visionScreener?: VisionScreener;
+} = {}) {
+  const mediaHarness = createTestMediaHarness({
+    now: NOW,
+    config: { cloudinaryCloudName: "demo" },
+  });
+  mediaHarness.cloudinaryInspector.setDefaultInspection({
+    publicId: "handle-1",
+    phash: PHASH_A,
+    imageMetadata: {},
+  });
+  const harness = createTestTreeHarness({
+    now: NOW,
+    seed,
+    media: mediaHarness.storage,
+    visionScreener: options.visionScreener,
+  });
+  return { harness, mediaHarness };
+}
+
+describe("TreeWorkers v2 screenMilestone", () => {
+  it("moves REJECT >= 0.85 to AI_REJECTED with a PII-free payload and allows one 48h re-upload then expires to VERIFIED_FAKE", async () => {
+    const capturedInputs: unknown[] = [];
+    const { harness, mediaHarness } = setup(
+      {
+        users: [
+          makeUser({
+            username: "secret-planter",
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            code: CODE,
+            latitude: 10.5,
+            longitude: 20.5,
+            status: "LISTED",
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-1",
+            url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/one.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_A,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone(input) {
+            capturedInputs.push(input);
+            return {
+              verdict: "REJECT",
+              routeTo: "AI_REJECTED",
+              confidence: 0.9,
+              summary: "Stock photo detected",
+              hasSaplingInSoil: false,
+              visibleCodeMatches: false,
+              matchesPriorLandmark: null,
+              suspectedScreenOrStock: true,
+            };
+          },
+        },
+      },
+    );
+
+    const rejected = await harness.workers.screenMilestone(
+      "milestone-1",
+      createSimulatedTreeStepPort(),
+    );
+    expect(rejected).toEqual({ outcome: "ai_rejected" });
+    const input = capturedInputs[0] as Record<string, unknown>;
+    expect(Object.keys(input).sort()).toEqual(
+      [
+        "imageUrls",
+        "stage",
+        "priorImageUrls",
+        "expectedTreeCode",
+        "exifStatus",
+        "coarseClimateZone",
+      ].sort(),
+    );
+    expect(input.expectedTreeCode).toBe("174abc");
+    expect(input.coarseClimateZone).toBe(climateZoneFallback(10.5));
+    expect(input.exifStatus).toBe("STRIPPED");
+    expect(JSON.stringify(input)).not.toContain("secret-planter");
+    expect(JSON.stringify(input)).not.toContain(PLANTER.id);
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "AI_REJECTED",
+      aiVerdict: "REJECT",
+      aiConfidence: 0.9,
+      aiReuploadUsed: false,
+    });
+
+    // One free re-upload within 48h
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-2",
+      phash: PHASH_B,
+      imageMetadata: {},
+    });
+    const reupload = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/two.jpg",
+      type: "IMAGE",
+      handle: "handle-2",
+      capturedLat: 10.5,
+      capturedLng: 20.5,
+      capturedAt: NOW.toISOString(),
+    });
+    expect(reupload.ok).toBe(true);
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "AI_SCREENING",
+      aiReuploadUsed: true,
+    });
+
+    const rejectedAgain = await harness.workers.screenMilestone(
+      "milestone-1",
+      createSimulatedTreeStepPort(),
+    );
+    expect(rejectedAgain).toEqual({ outcome: "ai_rejected" });
+    const secondReupload = await harness.lifecycle.submitMilestoneEvidence(
+      PLANTER,
+      {
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/three.jpg",
+        type: "IMAGE",
+        handle: "handle-2",
+        capturedLat: 10.5,
+        capturedLng: 20.5,
+        capturedAt: NOW.toISOString(),
+      },
+    );
+    expect(secondReupload).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+
+    // After 48h of inaction, expire to VERIFIED_FAKE with -25 trust and stake kept
+    const later = new Date(NOW.getTime() + 49 * HOUR_MS);
+    harness.setNow(later);
+    mediaHarness.setNow(later);
+    const expired = await harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(expired.expiredFakeCount).toBe(1);
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "VERIFIED_FAKE",
+    });
+    expect(harness.stores.users.get(PLANTER.id)).toMatchObject({
+      points: 10,
+      trustScore: 15,
+    });
+    expect(harness.stores.trees.get("tree-1")).toMatchObject({
+      status: "MATURED",
+      isAuthentic: false,
+    });
+  });
+
+  it("fails open to OPEN_LOCAL when the AI provider errors or returns uncertainty", async () => {
+    const failing = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", code: CODE, status: "PLANTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-1",
+            url: "https://cdn.example.com/photo.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_A,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            throw new Error("OpenRouter 503");
+          },
+        },
+      },
+    );
+    const outcome = await failing.harness.workers.screenMilestone(
+      "milestone-1",
+      createSimulatedTreeStepPort(),
+    );
+    expect(outcome).toEqual({ outcome: "open_local" });
+    expect(failing.harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_LOCAL",
+      openedLocalAt: NOW,
+      aiVerdict: "ERROR",
+    });
+    expect(failing.harness.stores.trees.get("tree-1")?.status).toBe("LISTED");
+
+    const lowConfidence = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", code: CODE, status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-1",
+            url: "https://cdn.example.com/photo.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_A,
+            exifStatus: "VERIFIED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            return {
+              verdict: "REJECT",
+              routeTo: "OPEN_LOCAL",
+              confidence: 0.5,
+              summary: "Needs human eyes",
+            };
+          },
+        },
+      },
+    );
+    expect(
+      await lowConfidence.harness.workers.screenMilestone(
+        "milestone-1",
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "open_local" });
+  });
+
+  it("sends prior verified images and omits expectedTreeCode for survival stages", async () => {
+    const capturedInputs: unknown[] = [];
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            code: CODE,
+            latitude: 10.5,
+            longitude: 20.5,
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-80),
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-planting",
+            treeId: "tree-1",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-80),
+          }),
+          makeMilestone({
+            id: "milestone-90",
+            treeId: "tree-1",
+            stage: "SURVIVAL_90D",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-planting",
+            url: "https://cdn.example.com/planting.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-planting",
+            phash: PHASH_A,
+            exifStatus: "VERIFIED",
+          },
+          {
+            id: "media-90",
+            url: "https://cdn.example.com/day90.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-90",
+            phash: PHASH_B,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone(input) {
+            capturedInputs.push(input);
+            return {
+              verdict: "PASS",
+              routeTo: "OPEN_LOCAL",
+              confidence: 0.95,
+              summary: "Looks healthy",
+            };
+          },
+        },
+      },
+    );
+
+    expect(
+      await harness.workers.screenMilestone(
+        "milestone-90",
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "open_local" });
+    const input = capturedInputs[0] as Record<string, unknown>;
+    expect("expectedTreeCode" in input).toBe(false);
+    expect(input.priorImageUrls).toEqual([
+      "https://cdn.example.com/planting.jpg",
+    ]);
+    expect(input.imageUrls).toEqual(["https://cdn.example.com/day90.jpg"]);
+  });
+});
+
+describe("TreeWorkers v2 survival windows and crons", () => {
+  it("opens SURVIVAL_90D at Day 75 for v2 ESTABLISHED trees, skips legacyGrandfathered trees, and expires overdue milestones to EXPIRED_DEAD", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10, trustScore: 50 })],
+      trees: [
+        makeTree({
+          id: "tree-v2",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: new Date(NOW.getTime() - 75 * DAY_MS),
+        }),
+        makeTree({
+          id: "tree-legacy",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: new Date(NOW.getTime() - 75 * DAY_MS),
+        }),
+        makeTree({
+          id: "tree-overdue",
+          planterId: "other-planter",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: new Date(NOW.getTime() - 130 * DAY_MS),
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "m-v2-planting",
+          treeId: "tree-v2",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: new Date(NOW.getTime() - 75 * DAY_MS),
+        }),
+        makeMilestone({
+          id: "m-legacy-planting",
+          treeId: "tree-legacy",
+          status: "VERIFIED_AUTHENTIC",
+          legacyGrandfathered: true,
+          verifiedAt: new Date(NOW.getTime() - 75 * DAY_MS),
+        }),
+        makeMilestone({
+          id: "m-overdue-planting",
+          treeId: "tree-overdue",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: new Date(NOW.getTime() - 130 * DAY_MS),
+        }),
+        makeMilestone({
+          id: "m-overdue-90",
+          treeId: "tree-overdue",
+          stage: "SURVIVAL_90D",
+          status: "AWAITING_EVIDENCE",
+          windowOpensAt: new Date(NOW.getTime() - 55 * DAY_MS),
+          windowClosesAt: new Date(NOW.getTime() - 10 * DAY_MS),
+        }),
+      ],
+    });
+
+    const result = await harness.workers.openSurvivalWindows(
+      createSimulatedTreeStepPort(),
+    );
+    expect(result).toEqual({ openedCount: 1, expiredDeadCount: 1 });
+    const snapshot = harness.stores.snapshot();
+    const created = snapshot.milestones.find(
+      (milestone) =>
+        milestone.treeId === "tree-v2" &&
+        milestone.stage === "SURVIVAL_90D",
+    );
+    expect(created).toMatchObject({
+      status: "AWAITING_EVIDENCE",
+      windowOpensAt: new Date(NOW.getTime()),
+      windowClosesAt: new Date(NOW.getTime() + 45 * DAY_MS),
+    });
+    expect(
+      snapshot.milestones.some(
+        (milestone) =>
+          milestone.treeId === "tree-legacy" &&
+          milestone.stage === "SURVIVAL_90D",
+      ),
+    ).toBe(false);
+    expect(
+      snapshot.milestones.find((milestone) => milestone.id === "m-overdue-90"),
+    ).toMatchObject({
+      status: "EXPIRED_DEAD",
+    });
+    // Day-0 rewards preserved: no point clawback for EXPIRED_DEAD
+    expect(snapshot.users.find((user) => user.id === PLANTER.id)?.points).toBe(10);
+
+    // re-running is idempotent for already-created milestones
+    const replay = await harness.workers.openSurvivalWindows(
+      createSimulatedTreeStepPort(),
+    );
+    expect(replay).toEqual({ openedCount: 0, expiredDeadCount: 0 });
+  });
+
+  it("escalates OPEN_LOCAL > 7d to OPEN_JURY preserving prior local votes and expires OPEN_JURY at 90d refunding planter stake", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 5, trustTier: "SEEDLING" })],
+      trees: [
+        makeTree({ id: "tree-1", status: "LISTED" }),
+        makeTree({ id: "tree-2", status: "LISTED", planterId: "other" }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          treeId: "tree-1",
+          status: "OPEN_LOCAL",
+          openedLocalAt: new Date(NOW.getTime() - 8 * DAY_MS),
+        }),
+        makeMilestone({
+          id: "milestone-2",
+          treeId: "tree-2",
+          status: "OPEN_LOCAL",
+          openedLocalAt: new Date(NOW.getTime() - 2 * DAY_MS),
+        }),
+      ],
+      milestoneVerifications: [
+        makeMilestoneVerification({
+          id: "mver-1",
+          milestoneId: "milestone-1",
+          verifierId: "verifier-1",
+          treeIsAuthentic: true,
+        }),
+      ],
+    });
+    const escalated = await harness.workers.escalateUnverifiedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(escalated).toEqual({ escalatedCount: 1 });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_JURY",
+      escalatedJuryAt: NOW,
+    });
+    expect(harness.stores.milestones.get("milestone-2")?.status).toBe(
+      "OPEN_LOCAL",
+    );
+    expect(
+      harness.stores.snapshot().milestoneVerifications,
+    ).toEqual([
+      expect.objectContaining({
+        id: "mver-1",
+        milestoneId: "milestone-1",
+        treeIsAuthentic: true,
+      }),
+    ]);
+
+    const unresolved = setup({
+      users: [makeUser({ points: 5, trustTier: "SEEDLING" })],
+      trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          treeId: "tree-1",
+          status: "OPEN_JURY",
+          escalatedJuryAt: new Date(NOW.getTime() - 91 * DAY_MS),
+        }),
+      ],
+    });
+    const expired = await unresolved.harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(expired.expiredUnresolvedCount).toBe(1);
+    expect(unresolved.harness.stores.milestones.get("milestone-1")?.status).toBe(
+      "EXPIRED_UNRESOLVED",
+    );
+    expect(unresolved.harness.stores.users.get(PLANTER.id)?.points).toBe(10);
+  });
+
+  it("expires stale ASSIGNED jury assignments past their TTL", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone({ status: "OPEN_JURY" })],
+      juryAssignments: [
+        makeJuryAssignment({
+          id: "jury-stale",
+          stewardId: "steward-1",
+          expiresAt: new Date(NOW.getTime() - 60 * 1000),
+        }),
+        makeJuryAssignment({
+          id: "jury-active",
+          stewardId: "steward-2",
+          expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000),
+        }),
+      ],
+    });
+    const result = await harness.workers.expireStaleJuryAssignments(
+      createSimulatedTreeStepPort(),
+    );
+    expect(result).toEqual({ expiredCount: 1 });
+    expect(harness.stores.juryAssignments.get("jury-stale")?.status).toBe(
+      "EXPIRED",
+    );
+    expect(harness.stores.juryAssignments.get("jury-active")?.status).toBe(
+      "ASSIGNED",
+    );
+  });
+});

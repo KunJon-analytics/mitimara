@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { siteConfig } from "@/config/site";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
+import { treeVisionScreener } from "@/lib/ai";
 import { mediaStorage } from "@/lib/media";
 import { prisma } from "@/lib/prisma";
 
@@ -35,6 +36,7 @@ function getTreeDeps(): TreeDeps {
         siteName: siteConfig.name,
       },
       media: mediaStorage,
+      visionScreener: treeVisionScreener,
       revalidateApp: () => {
         revalidatePath("/app");
       },
@@ -74,12 +76,24 @@ export const treeLifecycle: TreeLifecycle = {
     getTreeLifecycle().editTreeInfo(caller, input),
   authorizeEvidenceUpload: (caller, treeId) =>
     getTreeLifecycle().authorizeEvidenceUpload(caller, treeId),
+  authorizeVerificationUpload: (caller, treeId) =>
+    getTreeLifecycle().authorizeVerificationUpload(caller, treeId),
   addTreeEvidence: (caller, input) =>
     getTreeLifecycle().addTreeEvidence(caller, input),
   deleteTreeEvidence: (caller, input) =>
     getTreeLifecycle().deleteTreeEvidence(caller, input),
   submitVerification: (caller, input) =>
     getTreeLifecycle().submitVerification(caller, input),
+  submitMilestoneEvidence: (caller, input) =>
+    getTreeLifecycle().submitMilestoneEvidence(caller, input),
+  contestAiRejection: (caller, input) =>
+    getTreeLifecycle().contestAiRejection(caller, input),
+  submitLocalVerification: (caller, input) =>
+    getTreeLifecycle().submitLocalVerification(caller, input),
+  claimNextJuryAssignment: (caller) =>
+    getTreeLifecycle().claimNextJuryAssignment(caller),
+  submitJuryVote: (caller, input) =>
+    getTreeLifecycle().submitJuryVote(caller, input),
 };
 
 export const treePolicing: TreePolicing = {
@@ -87,6 +101,10 @@ export const treePolicing: TreePolicing = {
     getTreePolicing().createTreeReport(caller, input),
   resolveReport: (admin, input) =>
     getTreePolicing().resolveReport(admin, input),
+  claimNextDisputePanelAssignment: (caller) =>
+    getTreePolicing().claimNextDisputePanelAssignment(caller),
+  submitDisputePanelVote: (caller, input) =>
+    getTreePolicing().submitDisputePanelVote(caller, input),
 };
 
 export const treeWorkers: TreeWorkers = {
@@ -105,6 +123,16 @@ export const treeWorkers: TreeWorkers = {
     getTreeWorkers().notifyTreeReported(payload, steps),
   notifyReportResolved: (payload, steps) =>
     getTreeWorkers().notifyReportResolved(payload, steps),
+  screenMilestone: (milestoneId, steps) =>
+    getTreeWorkers().screenMilestone(milestoneId, steps),
+  escalateUnverifiedMilestones: (steps) =>
+    getTreeWorkers().escalateUnverifiedMilestones(steps),
+  openSurvivalWindows: (steps) =>
+    getTreeWorkers().openSurvivalWindows(steps),
+  expireStaleJuryAssignments: (steps) =>
+    getTreeWorkers().expireStaleJuryAssignments(steps),
+  expireAiRejectedMilestones: (steps) =>
+    getTreeWorkers().expireAiRejectedMilestones(steps),
 };
 
 export { createInngestTreeStepPort };

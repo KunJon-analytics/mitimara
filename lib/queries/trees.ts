@@ -37,7 +37,41 @@ const TREE_MAP_SELECT = {
   isAuthentic: true,
   createdAt: true,
   planter: { select: { username: true } },
+  milestones: {
+    where: { status: "VERIFIED_AUTHENTIC" },
+    orderBy: { createdAt: "asc" },
+    select: { stage: true, legacyGrandfathered: true },
+  },
 } as const;
+
+type MilestoneBadgeInput = Readonly<{
+  stage: string;
+  legacyGrandfathered?: boolean;
+}>;
+
+export function deriveTreeVerificationBadge(
+  status: string,
+  milestones: readonly MilestoneBadgeInput[] = [],
+  isAuthentic = true,
+): string | null {
+  if (milestones.some((milestone) => milestone.legacyGrandfathered)) {
+    return "Legacy Verified";
+  }
+  const stages = new Set(milestones.map((milestone) => milestone.stage));
+  if (stages.has("SURVIVAL_365D")) {
+    return "1-Year Proven";
+  }
+  if (stages.has("SURVIVAL_90D")) {
+    return "90-Day Proven";
+  }
+  if (stages.has("PLANTING")) {
+    return "Planted";
+  }
+  if (status === "MATURED" && isAuthentic) {
+    return "Legacy Verified";
+  }
+  return null;
+}
 
 export async function queryTrees(
   db: TreeQueryDb,
@@ -57,7 +91,7 @@ export async function queryTrees(
     if (status === "VERIFYING") {
       where.status = { in: ["LISTED", "VERIFYING"] };
     } else if (status === "MATURED") {
-      where.status = "MATURED";
+      where.status = { in: ["ESTABLISHED", "MATURED"] };
       where.isAuthentic = true;
     }
   }
@@ -86,9 +120,18 @@ export async function queryTrees(
     where,
     select: TREE_MAP_SELECT,
     orderBy,
-  })) as TreeMapItem[];
+  })) as (TreeMapItem & { milestones?: MilestoneBadgeInput[] })[];
 
-  return filterAndSortTreesByDistance(trees, {
+  const treesWithBadge = trees.map((tree) => ({
+    ...tree,
+    verificationBadge: deriveTreeVerificationBadge(
+      tree.status,
+      tree.milestones ?? [],
+      tree.isAuthentic,
+    ),
+  }));
+
+  return filterAndSortTreesByDistance(treesWithBadge, {
     latitude,
     longitude,
     radius,
@@ -112,11 +155,15 @@ export async function queryNearbyTree(
 
     const trees = (await db.tree.findMany({
       where: {
-        dateVerified: null,
         archivedAt: null,
         planterId: { not: userId },
         verifications: { none: { verifierId: userId } },
-        status: { in: ["LISTED", "VERIFYING"] },
+        milestones: {
+          some: {
+            status: "OPEN_LOCAL",
+            verifications: { none: { verifierId: userId } },
+          },
+        },
         ...buildGeoWhereFilter(box),
       },
       select: {
@@ -140,13 +187,23 @@ export async function queryNearbyTree(
         additionalInfo: true,
         id: true,
         mediaEvidence: { select: { type: true, url: true, id: true } },
-        verifications: { select: { treeIsAuthentic: true } },
+        milestones: {
+          where: { status: "OPEN_LOCAL" },
+          select: { id: true, stage: true },
+          orderBy: { createdAt: "asc" },
+        },
       },
       orderBy: { createdAt: "asc" },
     })) as NearbyTree[];
 
+    const sanitizedTrees = trees.map((tree) => {
+      const copy = { ...tree } as unknown as Record<string, unknown>;
+      delete copy.verifications;
+      return copy as unknown as NearbyTree;
+    });
+
     return pickFirstTreeWithinDistance(
-      trees,
+      sanitizedTrees,
       latitude,
       longitude,
       maxDistanceKm,
@@ -242,7 +299,11 @@ export async function queryTreeForReport(
 ): Promise<TreeForReportRecord | null> {
   try {
     const tree = (await db.tree.findUnique({
-      where: { id: treeId, status: "MATURED", archivedAt: null },
+      where: {
+        id: treeId,
+        archivedAt: null,
+        status: { in: ["ESTABLISHED", "MATURED"] },
+      },
       select: {
         id: true,
         isAuthentic: true,
@@ -313,16 +374,17 @@ export async function queryRecentVerifiedTrees(
   limit = 4,
 ): Promise<RecentVerifiedTree[]> {
   try {
-    return (await db.tree.findMany({
+    const trees = (await db.tree.findMany({
       where: {
         archivedAt: null,
-        status: "MATURED",
+        status: { in: ["ESTABLISHED", "MATURED"] },
         isAuthentic: true,
       },
       orderBy: { createdAt: "desc" },
       take: limit,
       select: {
         id: true,
+        status: true,
         latitude: true,
         longitude: true,
         createdAt: true,
@@ -333,8 +395,23 @@ export async function queryRecentVerifiedTrees(
           select: { url: true },
           take: 1,
         },
+        milestones: {
+          where: { status: "VERIFIED_AUTHENTIC" },
+          select: { stage: true, legacyGrandfathered: true },
+        },
       },
-    })) as RecentVerifiedTree[];
+    })) as (RecentVerifiedTree & {
+      status?: string;
+      milestones?: MilestoneBadgeInput[];
+    })[];
+    return trees.map((tree) => ({
+      ...tree,
+      verificationBadge: deriveTreeVerificationBadge(
+        tree.status ?? "",
+        tree.milestones ?? [],
+        true,
+      ),
+    }));
   } catch (error) {
     console.error("QUERY_RECENT_VERIFIED_TREES", error);
     return [];
@@ -349,7 +426,7 @@ export async function queryPublicTreeSitemapItems(
     return (await db.tree.findMany({
       where: {
         archivedAt: null,
-        status: { in: ["LISTED", "VERIFYING", "MATURED"] },
+        status: { in: ["LISTED", "VERIFYING", "ESTABLISHED", "MATURED"] },
       },
       orderBy: { updatedAt: "desc" },
       take: limit,

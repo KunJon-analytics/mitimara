@@ -9,8 +9,10 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
   it("createTree debits points conditionally and returns the tree.create id", async () => {
     const mock = createPrismaMock();
     mock.on("user.findUnique", () => ({ points: 10 }));
+    mock.on("tree.count", () => 0);
     mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("tree.create", () => ({ id: "tree-created" }));
+    mock.on("treeMilestone.create", () => ({ id: "milestone-created" }));
 
     const stores = createPrismaTreeStores(mock.prisma);
     const result = await stores.lifecycle.createTree(

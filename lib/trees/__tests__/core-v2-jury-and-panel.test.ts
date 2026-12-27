@@ -1,0 +1,619 @@
+import { describe, expect, it } from "vitest";
+
+import { createTestTreeHarness } from "@/lib/trees/testing";
+
+import {
+  NOW,
+  PLANTER,
+  daysFromNow,
+  makeMilestone,
+  makeMilestoneVerification,
+  makeReport,
+  makeTree,
+  makeUser,
+} from "./fixtures";
+
+function stewardUser(
+  id: string,
+  overrides: Record<string, unknown> = {},
+) {
+  return makeUser({
+    id,
+    username: `steward-${id}`,
+    points: 20,
+    policingPoints: 0,
+    trustScore: 95,
+    trustTier: "STEWARD",
+    accurateVerifications: 10,
+    totalVerifications: 10,
+    createdAt: daysFromNow(-60),
+    ...overrides,
+  });
+}
+
+function makeImageMedia(id: string, treeId: string, milestoneId: string) {
+  return {
+    id,
+    url: `https://cdn.example.com/${id}.jpg`,
+    type: "IMAGE" as const,
+    handle: `${id}-handle`,
+    treeId,
+    treeVerificationId: null,
+    milestoneId,
+    phash: "000000000000007f",
+    exifStatus: "STRIPPED" as const,
+  };
+}
+
+type Seed = NonNullable<
+  Parameters<typeof createTestTreeHarness>[0]
+>["seed"];
+
+function setup(seed: Seed = {}) {
+  return createTestTreeHarness({ now: NOW, seed });
+}
+
+const STEWARD = { id: "steward-1", username: "steward-steward-1" };
+
+describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
+  it("returns identical opaque DTO shape for real OPEN_JURY and 10% Honeypot assignments", async () => {
+    const seed = {
+      users: [
+        makeUser({ points: 10, username: "visible-planter" }),
+        makeUser({
+          id: "hidden-planter",
+          username: "hidden-planter",
+          points: 10,
+        }),
+        stewardUser("steward-1"),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-real",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+        }),
+        makeTree({
+          id: "tree-hist",
+          planterId: "hidden-planter",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-real",
+          treeId: "tree-real",
+          status: "OPEN_JURY",
+          escalatedJuryAt: NOW,
+          aiSummary: "Needs jury review",
+        }),
+        makeMilestone({
+          id: "milestone-hist",
+          treeId: "tree-hist",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-5),
+          aiSummary: "Historic",
+        }),
+      ],
+      media: [
+        makeImageMedia("media-real", "tree-real", "milestone-real"),
+        makeImageMedia("media-hist", "tree-hist", "milestone-hist"),
+      ],
+    };
+
+    const real = createTestTreeHarness({
+      now: NOW,
+      seed,
+      random: () => 0.99,
+    });
+    const realResult = await real.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(realResult.ok).toBe(true);
+    if (!realResult.ok) return;
+    expect(realResult).not.toHaveProperty("isHoneypot");
+    expect(realResult).not.toHaveProperty("planter");
+    expect(Object.keys(realResult).sort()).toEqual(
+      [
+        "ok",
+        "assignmentId",
+        "stage",
+        "expiresAt",
+        "mediaUrls",
+        "priorMediaUrls",
+        "latitude",
+        "longitude",
+        "exifStatus",
+        "aiSummary",
+      ].sort(),
+    );
+    expect(real.stores.juryAssignments.get(realResult.assignmentId)).toMatchObject({
+      isHoneypot: false,
+      milestoneId: "milestone-real",
+    });
+
+    const honey = createTestTreeHarness({
+      now: NOW,
+      seed,
+      random: () => 0.05,
+    });
+    const honeyResult = await honey.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(honeyResult.ok).toBe(true);
+    if (!honeyResult.ok) return;
+    expect(Object.keys(honeyResult).sort()).toEqual(
+      Object.keys(realResult).sort(),
+    );
+    expect(JSON.stringify(honeyResult)).not.toContain("hidden-planter");
+    expect(JSON.stringify(honeyResult)).not.toContain("isHoneypot");
+    expect(honey.stores.juryAssignments.get(honeyResult.assignmentId)).toMatchObject({
+      isHoneypot: true,
+      honeypotMilestoneId: "milestone-hist",
+      milestoneId: null,
+    });
+  });
+
+  it("refunds stake, awards +3 trust, and pays jury bridge points on a passed Honeypot", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      random: () => 0.05,
+      seed: {
+        users: [
+          makeUser({ points: 10 }),
+          stewardUser("steward-1", { points: 20, trustScore: 90 }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-hist",
+            planterId: PLANTER.id,
+            status: "ESTABLISHED",
+            isAuthentic: true,
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-hist",
+            treeId: "tree-hist",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-5),
+          }),
+        ],
+        media: [makeImageMedia("media-hist", "tree-hist", "milestone-hist")],
+      },
+    });
+    const claimed = await harness.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) return;
+    expect(harness.stores.users.get(STEWARD.id)?.points).toBe(19);
+    const result = await harness.lifecycle.submitJuryVote(STEWARD, {
+      assignmentId: claimed.assignmentId,
+      isAuthentic: true,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      outcome: "honeypot_scored",
+      passedHoneypot: true,
+      suspendedUntil: null,
+    });
+    const user = harness.stores.users.get(STEWARD.id);
+    expect(user).toMatchObject({
+      // 20 - 2 stake + 2 refund + 4 jury bridge points
+      points: 24,
+      trustScore: 93,
+    });
+    expect(harness.stores.juryAssignments.get(claimed.assignmentId)).toMatchObject({
+      status: "SUBMITTED",
+      passedHoneypot: true,
+    });
+  });
+
+  it("suspends a steward for 30 days on the 2nd Honeypot failure in 30 days and blocks subsequent claims", async () => {
+    const harness = createTestTreeHarness({ now: NOW, seed: {
+      users: [
+        makeUser({ points: 10 }),
+        makeUser({
+          id: "verify-b",
+          username: "verify-b",
+          points: 10,
+        }),
+        stewardUser("steward-1", { points: 50, trustScore: 95 }),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-hist-1",
+          planterId: PLANTER.id,
+          status: "ESTABLISHED",
+          isAuthentic: true,
+        }),
+        makeTree({
+          id: "tree-hist-2",
+          planterId: "verify-b",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-hist-1",
+          treeId: "tree-hist-1",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-5),
+        }),
+        makeMilestone({
+          id: "milestone-hist-2",
+          treeId: "tree-hist-2",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-4),
+        }),
+      ],
+      media: [
+        makeImageMedia("media-hist-1", "tree-hist-1", "milestone-hist-1"),
+        makeImageMedia("media-hist-2", "tree-hist-2", "milestone-hist-2"),
+      ],
+    }, random: () => 0.05 });
+
+    const first = await harness.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const firstVote = await harness.lifecycle.submitJuryVote(STEWARD, {
+      assignmentId: first.assignmentId,
+      isAuthentic: false,
+    });
+    expect(firstVote).toMatchObject({
+      ok: true,
+      outcome: "honeypot_scored",
+      passedHoneypot: false,
+      suspendedUntil: null,
+    });
+    expect(harness.stores.users.get(STEWARD.id)?.trustScore).toBe(80);
+    expect(
+      harness.stores.users.get(STEWARD.id)?.stewardSuspendedUntil ?? null,
+    ).toBeNull();
+
+    const second = await harness.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    const secondVote = await harness.lifecycle.submitJuryVote(STEWARD, {
+      assignmentId: second.assignmentId,
+      isAuthentic: false,
+    });
+    expect(secondVote).toMatchObject({
+      ok: true,
+      outcome: "honeypot_scored",
+      passedHoneypot: false,
+      suspendedUntil: new Date(NOW.getTime() + 30 * 24 * 60 * 60 * 1000),
+    });
+    expect(
+      harness.stores.users.get(STEWARD.id)?.stewardSuspendedUntil,
+    ).toEqual(new Date(NOW.getTime() + 30 * 24 * 60 * 60 * 1000));
+    expect(harness.stores.users.get(STEWARD.id)?.trustScore).toBe(65);
+
+    const third = await harness.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(third).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("settles a real OPEN_JURY milestone at 3-of-5 quorum atomically", async () => {
+    const harness = createTestTreeHarness({ now: NOW, seed: {
+      users: [
+        makeUser({ points: 10 }),
+        makeUser({ id: "prior-a", username: "prior-a", points: 10 }),
+        makeUser({ id: "prior-b", username: "prior-b", points: 10 }),
+        stewardUser("steward-1", { points: 20, trustScore: 90 }),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: daysFromNow(-10),
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          treeId: "tree-1",
+          status: "OPEN_JURY",
+          escalatedJuryAt: NOW,
+        }),
+      ],
+      media: [makeImageMedia("media-1", "tree-1", "milestone-1")],
+      milestoneVerifications: [
+        makeMilestoneVerification({
+          id: "mver-prior-a",
+          verifierId: "prior-a",
+          treeIsAuthentic: true,
+          channel: "LOCAL_PHYSICAL",
+        }),
+        makeMilestoneVerification({
+          id: "mver-prior-b",
+          verifierId: "prior-b",
+          treeIsAuthentic: true,
+          channel: "STEWARD_JURY",
+        }),
+      ],
+    }, random: () => 0.99 });
+
+    const claimed = await harness.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) return;
+    const result = await harness.lifecycle.submitJuryVote(STEWARD, {
+      assignmentId: claimed.assignmentId,
+      isAuthentic: true,
+      notes: "Matches landmark",
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      outcome: "submitted",
+      settled: true,
+      milestoneStatus: "VERIFIED_AUTHENTIC",
+    });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "VERIFIED_AUTHENTIC",
+      verifiedAt: NOW,
+    });
+    const snapshot = harness.stores.snapshot();
+    expect(snapshot.milestoneVerifications).toHaveLength(3);
+    expect(
+      snapshot.milestoneVerifications.every(
+        (verification) => verification.rewardSettled,
+      ),
+    ).toBe(true);
+    expect(snapshot.users.find((user) => user.id === STEWARD.id)).toMatchObject({
+      points: 20 - 1 + 4,
+      trustScore: 92,
+    });
+  });
+
+  it("rejects non-stewards and suspended stewards from claiming assignments", async () => {
+    const harness = setup({
+      users: [
+        makeUser({ points: 10 }),
+        makeUser({ id: "not-steward", username: "nope", points: 20 }),
+      ],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone({ status: "OPEN_JURY" })],
+    });
+    expect(
+      await harness.lifecycle.claimNextJuryAssignment({
+        id: "not-steward",
+        username: "nope",
+      }),
+    ).toMatchObject({ ok: false, status: 403 });
+  });
+});
+
+describe("TreePolicing v2 Dispute Panel", () => {
+  function disputeSeed(overrides: Record<string, unknown> = {}) {
+    return {
+      users: [
+        makeUser({ points: 10, trustScore: 40, trustTier: "SEEDLING" as const }),
+        makeUser({
+          id: "reporter-1",
+          username: "reporter",
+          points: 10,
+          policingPoints: 2,
+        }),
+        makeUser({
+          id: "steward-1",
+          username: "steward-1",
+          points: 10,
+          policingPoints: 0,
+          trustScore: 90,
+          trustTier: "STEWARD" as const,
+          accurateVerifications: 10,
+          totalVerifications: 10,
+          createdAt: daysFromNow(-60),
+        }),
+        makeUser({
+          id: "steward-2",
+          username: "steward-2",
+          points: 10,
+          policingPoints: 0,
+          trustScore: 90,
+          trustTier: "STEWARD" as const,
+          accurateVerifications: 10,
+          totalVerifications: 10,
+          createdAt: daysFromNow(-60),
+        }),
+        makeUser({
+          id: "steward-3",
+          username: "steward-3",
+          points: 10,
+          policingPoints: 0,
+          trustScore: 90,
+          trustTier: "STEWARD" as const,
+          accurateVerifications: 10,
+          totalVerifications: 10,
+          createdAt: daysFromNow(-60),
+        }),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: daysFromNow(-5),
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          treeId: "tree-1",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-5),
+        }),
+      ],
+      reports: [
+        makeReport({
+          id: "report-1",
+          treeId: "tree-1",
+          reporterId: "reporter-1",
+          status: "PENDING",
+          milestoneId: "milestone-1",
+        }),
+      ],
+      ...overrides,
+    };
+  }
+
+  const PANELIST_1 = { id: "steward-1", username: "steward-1" };
+  const PANELIST_2 = { id: "steward-2", username: "steward-2" };
+  const PANELIST_3 = { id: "steward-3", username: "steward-3" };
+
+  it("auto-resolves 3-of-3 unanimous votes with resolver DISPUTE_PANEL and credits aligned panelists", async () => {
+    const harness = setup(disputeSeed());
+    const first = await harness.policing.submitDisputePanelVote(PANELIST_1, {
+      reportId: "report-1",
+      vote: "AGREED",
+      notes: "Evidence is fake",
+    });
+    expect(first).toEqual({
+      ok: true,
+      reportId: "report-1",
+      autoResolved: false,
+      escalatedToAdmin: false,
+      resolution: null,
+    });
+    await harness.policing.submitDisputePanelVote(PANELIST_2, {
+      reportId: "report-1",
+      vote: "AGREED",
+      notes: "Confirmed",
+    });
+    const resolved = await harness.policing.submitDisputePanelVote(
+      PANELIST_3,
+      { reportId: "report-1", vote: "AGREED", notes: "Agree" },
+    );
+    expect(resolved).toEqual({
+      ok: true,
+      reportId: "report-1",
+      autoResolved: true,
+      escalatedToAdmin: false,
+      resolution: "AGREED",
+    });
+    const snapshot = harness.stores.snapshot();
+    expect(snapshot.reports.find((report) => report.id === "report-1")).toMatchObject({
+      status: "AGREED",
+      resolver: "DISPUTE_PANEL",
+    });
+    expect(snapshot.trees.find((tree) => tree.id === "tree-1")).toMatchObject({
+      isAuthentic: false,
+      archivedAt: NOW,
+    });
+    for (const panelistId of ["steward-1", "steward-2", "steward-3"]) {
+      expect(
+        snapshot.users.find((user) => user.id === panelistId)?.policingPoints,
+      ).toBe(1);
+    }
+    expect(snapshot.disputePanelVotes.map((vote) => vote.vote)).toEqual([
+      "AGREED",
+      "AGREED",
+      "AGREED",
+    ]);
+  });
+
+  it("escalates 2-1 splits and >= 5 Pi bounties to Admin without resolving", async () => {
+    const split = setup(disputeSeed());
+    await split.policing.submitDisputePanelVote(PANELIST_1, {
+      reportId: "report-1",
+      vote: "AGREED",
+      notes: "Yes",
+    });
+    await split.policing.submitDisputePanelVote(PANELIST_2, {
+      reportId: "report-1",
+      vote: "AGREED",
+      notes: "Yes",
+    });
+    const escalated = await split.policing.submitDisputePanelVote(PANELIST_3, {
+      reportId: "report-1",
+      vote: "DECLINED",
+      notes: "No",
+    });
+    expect(escalated).toEqual({
+      ok: true,
+      reportId: "report-1",
+      autoResolved: false,
+      escalatedToAdmin: true,
+      resolution: null,
+    });
+    expect(split.stores.reports.get("report-1")).toMatchObject({
+      status: "PENDING",
+      escalatedToAdmin: true,
+      resolver: null,
+    });
+
+    const highValue = setup(
+      disputeSeed({
+        localBounties: [
+          {
+            id: "bounty-1",
+            title: "High value",
+            totalBounty: 5,
+            centerLatitude: 0,
+            centerLongitude: 0,
+            radius: 10,
+            startDate: daysFromNow(-1),
+            endDate: daysFromNow(1),
+            paymentId: "pay-1",
+          },
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            localBountyId: "bounty-1",
+            dateVerified: daysFromNow(-5),
+          }),
+        ],
+      }),
+    );
+    for (const panelist of [PANELIST_1, PANELIST_2, PANELIST_3]) {
+      await highValue.policing.submitDisputePanelVote(panelist, {
+        reportId: "report-1",
+        vote: "DECLINED",
+        notes: "No evidence of fake",
+      });
+    }
+    expect(highValue.stores.reports.get("report-1")).toMatchObject({
+      status: "PENDING",
+      escalatedToAdmin: true,
+    });
+  });
+
+  it("assigns only uninvolved panelists and rejects PENDING/invalid outcome votes", async () => {
+    const harness = setup(
+      disputeSeed({
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: "steward-1",
+            status: "PENDING",
+          }),
+        ],
+      }),
+    );
+    expect(
+      await harness.policing.claimNextDisputePanelAssignment(PANELIST_1),
+    ).toMatchObject({ ok: false, failure: "not_found", status: 404 });
+    const claim = await harness.policing.claimNextDisputePanelAssignment(
+      PANELIST_2,
+    );
+    expect(claim.ok).toBe(true);
+    if (!claim.ok) return;
+    expect(claim.reportId).toBe("report-1");
+    expect(claim.expiresAt).toEqual(
+      new Date(NOW.getTime() + 72 * 60 * 60 * 1000),
+    );
+
+    const invalid = await harness.policing.submitDisputePanelVote(PANELIST_2, {
+      reportId: "report-1",
+      vote: "PENDING" as unknown as "AGREED",
+      notes: "bad",
+    });
+    expect(invalid).toMatchObject({
+      ok: false,
+      failure: "invalid_vote",
+      status: 400,
+    });
+    expect(harness.stores.disputePanelVotes.size).toBe(0);
+  });
+});

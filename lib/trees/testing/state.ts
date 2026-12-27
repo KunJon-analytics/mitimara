@@ -9,13 +9,20 @@ import {
   VERIFIABLE_TREE_STATUSES,
 } from "../rules";
 import type {
+  AiScreenVerdict,
+  ExifStatus,
+  JuryAssignmentStatus,
   MediaType,
+  MilestoneStage,
+  MilestoneStatus,
   TreeConfig,
   TreeFailure,
   TreeFailureCode,
   TreeReportStatus,
   TreeStatus,
   TreeStores,
+  TrustTier,
+  VerificationChannel,
 } from "../types";
 
 export const DEFAULT_TEST_TREE_CONFIG: TreeConfig = {
@@ -28,11 +35,19 @@ export type InMemoryTreeUser = {
   username: string;
   points: number;
   policingPoints: number;
+  referrer?: string | null;
+  trustScore?: number;
+  trustTier?: TrustTier;
+  accurateVerifications?: number;
+  totalVerifications?: number;
+  stewardSuspendedUntil?: Date | null;
+  createdAt?: Date;
 };
 
 export type InMemoryLocalBounty = {
   id: string;
   title: string;
+  totalBounty?: number;
   centerLatitude: number;
   centerLongitude: number;
   radius: number;
@@ -49,6 +64,7 @@ export type InMemoryTree = {
   longitude: number;
   status: TreeStatus;
   additionalInfo: string | null;
+  speciesName?: string | null;
   isAuthentic: boolean;
   rewardClaimed: boolean;
   dateVerified: Date | null;
@@ -65,6 +81,76 @@ export type InMemoryMedia = {
   handle: string | null;
   treeId: string | null;
   treeVerificationId: string | null;
+  milestoneId?: string | null;
+  milestoneVerificationId?: string | null;
+  phash?: string | null;
+  exifStatus?: ExifStatus;
+  exifTakenAt?: Date | null;
+  exifLatitude?: number | null;
+  exifLongitude?: number | null;
+  capturedLatitude?: number | null;
+  capturedLongitude?: number | null;
+  capturedAt?: Date | null;
+};
+
+export type InMemoryTreeMilestone = {
+  id: string;
+  treeId: string;
+  stage: MilestoneStage;
+  status: MilestoneStatus;
+  windowOpensAt: Date | null;
+  windowClosesAt: Date | null;
+  openedLocalAt: Date | null;
+  escalatedJuryAt: Date | null;
+  verifiedAt: Date | null;
+  aiVerdict: AiScreenVerdict | null;
+  aiConfidence: number | null;
+  aiSummary: string | null;
+  aiRawSignals?: unknown;
+  aiReuploadUsed: boolean;
+  legacyGrandfathered: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type InMemoryMilestoneVerification = {
+  id: string;
+  milestoneId: string;
+  verifierId: string;
+  channel: VerificationChannel;
+  treeIsAuthentic: boolean;
+  verifierLatitude: number | null;
+  verifierLongitude: number | null;
+  distanceMeters: number | null;
+  stakeDebited: number;
+  additionalInfo: string | null;
+  rewardSettled: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type InMemoryJuryAssignment = {
+  id: string;
+  stewardId: string;
+  milestoneId: string | null;
+  honeypotMilestoneId: string | null;
+  isHoneypot: boolean;
+  status: JuryAssignmentStatus;
+  assignedAt: Date;
+  expiresAt: Date;
+  submittedAt: Date | null;
+  passedHoneypot: boolean | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type InMemoryDisputePanelVote = {
+  id: string;
+  reportId: string;
+  panelistId: string;
+  vote: "AGREED" | "DECLINED";
+  notes: string;
+  createdAt: Date;
 };
 
 export type InMemoryTreeVerification = {
@@ -85,6 +171,8 @@ export type InMemoryTreeReport = {
   report: string;
   status: TreeReportStatus;
   resolver: string | null;
+  milestoneId?: string | null;
+  escalatedToAdmin?: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -118,6 +206,10 @@ export type InMemoryTreeStoreSeed = {
   reports?: readonly InMemoryTreeReport[];
   participantRewards?: readonly InMemoryParticipantReward[];
   adminLogs?: readonly InMemoryAdminLogAction[];
+  milestones?: readonly InMemoryTreeMilestone[];
+  milestoneVerifications?: readonly InMemoryMilestoneVerification[];
+  juryAssignments?: readonly InMemoryJuryAssignment[];
+  disputePanelVotes?: readonly InMemoryDisputePanelVote[];
 };
 
 export type InMemoryTreeStoresSnapshot = {
@@ -129,6 +221,10 @@ export type InMemoryTreeStoresSnapshot = {
   reports: InMemoryTreeReport[];
   participantRewards: InMemoryParticipantReward[];
   adminLogs: InMemoryAdminLogAction[];
+  milestones: InMemoryTreeMilestone[];
+  milestoneVerifications: InMemoryMilestoneVerification[];
+  juryAssignments: InMemoryJuryAssignment[];
+  disputePanelVotes: InMemoryDisputePanelVote[];
 };
 
 export type InMemoryTreeStores = {
@@ -140,6 +236,10 @@ export type InMemoryTreeStores = {
   reports: Map<string, InMemoryTreeReport>;
   participantRewards: Map<string, InMemoryParticipantReward>;
   adminLogs: Map<string, InMemoryAdminLogAction>;
+  milestones: Map<string, InMemoryTreeMilestone>;
+  milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
+  juryAssignments: Map<string, InMemoryJuryAssignment>;
+  disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
   ports: TreeStores;
   stats: {
     p2034Injected: number;
@@ -165,7 +265,15 @@ export function cloneDate(date: Date): Date {
 }
 
 function cloneUser(user: InMemoryTreeUser): InMemoryTreeUser {
-  return { ...user };
+  return {
+    ...user,
+    stewardSuspendedUntil:
+      user.stewardSuspendedUntil instanceof Date
+        ? cloneDate(user.stewardSuspendedUntil)
+        : (user.stewardSuspendedUntil ?? null),
+    createdAt:
+      user.createdAt instanceof Date ? cloneDate(user.createdAt) : user.createdAt,
+  };
 }
 
 function cloneBounty(bounty: InMemoryLocalBounty): InMemoryLocalBounty {
@@ -179,6 +287,7 @@ function cloneBounty(bounty: InMemoryLocalBounty): InMemoryLocalBounty {
 function cloneTree(tree: InMemoryTree): InMemoryTree {
   return {
     ...tree,
+    speciesName: tree.speciesName ?? null,
     dateVerified: tree.dateVerified ? cloneDate(tree.dateVerified) : null,
     createdAt: cloneDate(tree.createdAt),
     updatedAt: cloneDate(tree.updatedAt),
@@ -187,7 +296,76 @@ function cloneTree(tree: InMemoryTree): InMemoryTree {
 }
 
 function cloneMedia(media: InMemoryMedia): InMemoryMedia {
-  return { ...media };
+  return {
+    ...media,
+    milestoneId: media.milestoneId ?? null,
+    milestoneVerificationId: media.milestoneVerificationId ?? null,
+    phash: media.phash ?? null,
+    exifStatus: media.exifStatus ?? "UNKNOWN",
+    exifTakenAt: media.exifTakenAt ? cloneDate(media.exifTakenAt) : null,
+    exifLatitude: media.exifLatitude ?? null,
+    exifLongitude: media.exifLongitude ?? null,
+    capturedLatitude: media.capturedLatitude ?? null,
+    capturedLongitude: media.capturedLongitude ?? null,
+    capturedAt: media.capturedAt ? cloneDate(media.capturedAt) : null,
+  };
+}
+
+function cloneMilestone(
+  milestone: InMemoryTreeMilestone,
+): InMemoryTreeMilestone {
+  return {
+    ...milestone,
+    windowOpensAt: milestone.windowOpensAt
+      ? cloneDate(milestone.windowOpensAt)
+      : null,
+    windowClosesAt: milestone.windowClosesAt
+      ? cloneDate(milestone.windowClosesAt)
+      : null,
+    openedLocalAt: milestone.openedLocalAt
+      ? cloneDate(milestone.openedLocalAt)
+      : null,
+    escalatedJuryAt: milestone.escalatedJuryAt
+      ? cloneDate(milestone.escalatedJuryAt)
+      : null,
+    verifiedAt: milestone.verifiedAt ? cloneDate(milestone.verifiedAt) : null,
+    createdAt: cloneDate(milestone.createdAt),
+    updatedAt: cloneDate(milestone.updatedAt),
+  };
+}
+
+function cloneMilestoneVerification(
+  verification: InMemoryMilestoneVerification,
+): InMemoryMilestoneVerification {
+  return {
+    ...verification,
+    createdAt: cloneDate(verification.createdAt),
+    updatedAt: cloneDate(verification.updatedAt),
+  };
+}
+
+function cloneJuryAssignment(
+  assignment: InMemoryJuryAssignment,
+): InMemoryJuryAssignment {
+  return {
+    ...assignment,
+    assignedAt: cloneDate(assignment.assignedAt),
+    expiresAt: cloneDate(assignment.expiresAt),
+    submittedAt: assignment.submittedAt
+      ? cloneDate(assignment.submittedAt)
+      : null,
+    createdAt: cloneDate(assignment.createdAt),
+    updatedAt: cloneDate(assignment.updatedAt),
+  };
+}
+
+function cloneDisputePanelVote(
+  vote: InMemoryDisputePanelVote,
+): InMemoryDisputePanelVote {
+  return {
+    ...vote,
+    createdAt: cloneDate(vote.createdAt),
+  };
 }
 
 function cloneVerification(
@@ -203,6 +381,8 @@ function cloneVerification(
 function cloneReport(report: InMemoryTreeReport): InMemoryTreeReport {
   return {
     ...report,
+    milestoneId: report.milestoneId ?? null,
+    escalatedToAdmin: report.escalatedToAdmin ?? false,
     createdAt: cloneDate(report.createdAt),
     updatedAt: cloneDate(report.updatedAt),
   };
@@ -245,6 +425,10 @@ type TreeStateBackup = {
   reports: Map<string, InMemoryTreeReport>;
   participantRewards: Map<string, InMemoryParticipantReward>;
   adminLogs: Map<string, InMemoryAdminLogAction>;
+  milestones: Map<string, InMemoryTreeMilestone>;
+  milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
+  juryAssignments: Map<string, InMemoryJuryAssignment>;
+  disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
 };
 
 function restoreMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
@@ -263,6 +447,10 @@ export type InMemoryTreeState = {
   reports: Map<string, InMemoryTreeReport>;
   participantRewards: Map<string, InMemoryParticipantReward>;
   adminLogs: Map<string, InMemoryAdminLogAction>;
+  milestones: Map<string, InMemoryTreeMilestone>;
+  milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
+  juryAssignments: Map<string, InMemoryJuryAssignment>;
+  disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
   stats: {
     p2034Injected: number;
     p2034Retries: number;
@@ -288,6 +476,13 @@ export function createInMemoryState(
   const reports = new Map<string, InMemoryTreeReport>();
   const participantRewards = new Map<string, InMemoryParticipantReward>();
   const adminLogs = new Map<string, InMemoryAdminLogAction>();
+  const milestones = new Map<string, InMemoryTreeMilestone>();
+  const milestoneVerifications = new Map<
+    string,
+    InMemoryMilestoneVerification
+  >();
+  const juryAssignments = new Map<string, InMemoryJuryAssignment>();
+  const disputePanelVotes = new Map<string, InMemoryDisputePanelVote>();
   const stats = { p2034Injected: 0, p2034Retries: 0 };
   const counters = new Map<string, number>();
   let pendingP2034 = 0;
@@ -316,6 +511,21 @@ export function createInMemoryState(
   }
   for (const log of seed.adminLogs ?? []) {
     adminLogs.set(log.id, cloneAdminLog(log));
+  }
+  for (const milestone of seed.milestones ?? []) {
+    milestones.set(milestone.id, cloneMilestone(milestone));
+  }
+  for (const verification of seed.milestoneVerifications ?? []) {
+    milestoneVerifications.set(
+      verification.id,
+      cloneMilestoneVerification(verification),
+    );
+  }
+  for (const assignment of seed.juryAssignments ?? []) {
+    juryAssignments.set(assignment.id, cloneJuryAssignment(assignment));
+  }
+  for (const vote of seed.disputePanelVotes ?? []) {
+    disputePanelVotes.set(vote.id, cloneDisputePanelVote(vote));
   }
 
   function nextId(prefix: string, exists: (id: string) => boolean): string {
@@ -385,6 +595,30 @@ export function createInMemoryState(
       adminLogs: new Map(
         [...adminLogs.entries()].map(([id, log]) => [id, cloneAdminLog(log)]),
       ),
+      milestones: new Map(
+        [...milestones.entries()].map(([id, milestone]) => [
+          id,
+          cloneMilestone(milestone),
+        ]),
+      ),
+      milestoneVerifications: new Map(
+        [...milestoneVerifications.entries()].map(([id, verification]) => [
+          id,
+          cloneMilestoneVerification(verification),
+        ]),
+      ),
+      juryAssignments: new Map(
+        [...juryAssignments.entries()].map(([id, assignment]) => [
+          id,
+          cloneJuryAssignment(assignment),
+        ]),
+      ),
+      disputePanelVotes: new Map(
+        [...disputePanelVotes.entries()].map(([id, vote]) => [
+          id,
+          cloneDisputePanelVote(vote),
+        ]),
+      ),
     };
   }
 
@@ -397,6 +631,10 @@ export function createInMemoryState(
     restoreMap(reports, backup.reports);
     restoreMap(participantRewards, backup.participantRewards);
     restoreMap(adminLogs, backup.adminLogs);
+    restoreMap(milestones, backup.milestones);
+    restoreMap(milestoneVerifications, backup.milestoneVerifications);
+    restoreMap(juryAssignments, backup.juryAssignments);
+    restoreMap(disputePanelVotes, backup.disputePanelVotes);
   }
 
   function injectP2034IfPending(): void {
@@ -442,6 +680,10 @@ export function createInMemoryState(
     reports,
     participantRewards,
     adminLogs,
+    milestones,
+    milestoneVerifications,
+    juryAssignments,
+    disputePanelVotes,
     stats,
     nextId,
     nextTreeCode,
@@ -475,6 +717,18 @@ export function createInMemoryState(
           .sort((a, b) => a.id.localeCompare(b.id)),
         adminLogs: [...adminLogs.values()]
           .map(cloneAdminLog)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        milestones: [...milestones.values()]
+          .map(cloneMilestone)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        milestoneVerifications: [...milestoneVerifications.values()]
+          .map(cloneMilestoneVerification)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        juryAssignments: [...juryAssignments.values()]
+          .map(cloneJuryAssignment)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        disputePanelVotes: [...disputePanelVotes.values()]
+          .map(cloneDisputePanelVote)
           .sort((a, b) => a.id.localeCompare(b.id)),
       };
     },

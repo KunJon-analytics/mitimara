@@ -155,6 +155,8 @@ export type TestTreeHarnessOverrides = {
   events?: RecordingTreeEvents;
   config?: Partial<TreeConfig>;
   media?: TreeDeps["media"];
+  visionScreener?: TreeDeps["visionScreener"];
+  random?: TreeDeps["random"];
   now?: Date;
   revalidateApp?: () => void | Promise<void>;
   onEventError?: TreeDeps["onEventError"];
@@ -204,6 +206,8 @@ export function createTestTreeHarness(
     events,
     config,
     media,
+    visionScreener: overrides.visionScreener,
+    random: overrides.random,
     now,
     revalidateApp,
     onEventError,

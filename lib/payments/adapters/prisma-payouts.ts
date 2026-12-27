@@ -154,24 +154,36 @@ export function createPrismaPayoutPorts(
             const eligiblePlanted = await tx.tree.count({
               where: {
                 planterId: callerId,
+                status: { in: ["ESTABLISHED", "MATURED"] },
                 isAuthentic: true,
                 updatedAt: { gt: baseLastExchange },
               },
             });
-            const eligibleVerifications = await tx.treeVerification.count({
+            const eligibleLegacyVerifications = await tx.treeVerification.count({
               where: {
                 verifierId: callerId,
                 tree: { isAuthentic: true },
                 updatedAt: { gt: baseLastExchange },
               },
             });
+            const eligibleMilestoneVerifications =
+              await tx.milestoneVerification.count({
+                where: {
+                  verifierId: callerId,
+                  milestone: { status: "VERIFIED_AUTHENTIC" },
+                  updatedAt: { gt: baseLastExchange },
+                },
+              });
 
             const snapshot: ExchangeReserveSnapshot = {
               user: {
                 points: user.points,
                 createdAt: user.createdAt,
                 lastExchangeAt: latestExchange?.updatedAt ?? null,
-                eligibleAuthTrees: eligiblePlanted + eligibleVerifications,
+                eligibleAuthTrees:
+                  eligiblePlanted +
+                  eligibleLegacyVerifications +
+                  eligibleMilestoneVerifications,
               },
               pendingExchangeCount,
               potBalance,

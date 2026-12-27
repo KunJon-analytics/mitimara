@@ -1,16 +1,21 @@
-import { MIN_POLICING_POINTS } from "@/config/rules";
+import type { Prisma } from "@/generated/prisma/client";
+import { MIN_POLICING_POINTS, verificationV2Config } from "@/config/rules";
 
 import {
+  evaluateDisputePanelVote,
   evaluateTreeReportEligibility,
   planReportResolution,
 } from "../rules";
 import type {
+  DisputePanelAssignmentDto,
+  DisputePanelVoteResult,
   ReportResolutionSnapshot,
   ReportableTree,
   Reporter,
   TreePolicingStorePort,
   TreeResult,
   TreeStatus,
+  TreeFailure,
 } from "../types";
 import {
   applyBountyRewards,
@@ -30,6 +35,7 @@ export function createPolicingStore(
       callerId: string;
       treeId: string;
       report: string;
+      milestoneId?: string;
     },
     now: Date,
   ): Promise<
@@ -50,7 +56,7 @@ export function createPolicingStore(
         where: {
           id: input.treeId,
           archivedAt: null,
-          status: "MATURED",
+          status: { in: ["ESTABLISHED", "MATURED"] },
         },
         select: {
           id: true,
@@ -72,7 +78,11 @@ export function createPolicingStore(
           where: { id: input.treeId, archivedAt: null },
           select: { status: true },
         });
-        if (existing && existing.status !== "MATURED") {
+        if (
+          existing &&
+          existing.status !== "ESTABLISHED" &&
+          existing.status !== "MATURED"
+        ) {
           return failure(
             "forbidden",
             403,
@@ -86,10 +96,23 @@ export function createPolicingStore(
         select: { id: true, username: true, policingPoints: true },
       });
 
+      const verifiedMilestones = tree
+        ? await tx.treeMilestone.count({
+            where: { treeId: tree.id, status: "VERIFIED_AUTHENTIC" },
+          })
+        : 0;
+      const verifiedMilestoneCount =
+        tree &&
+        (verifiedMilestones > 0 ||
+          (tree.status === "MATURED" && tree.isAuthentic))
+          ? Math.max(1, verifiedMilestones)
+          : verifiedMilestones;
+
       const reportable:
         | (ReportableTree & {
             status?: TreeStatus;
             archivedAt?: Date | null;
+            verifiedMilestoneCount?: number;
           })
         | null = tree
         ? {
@@ -101,6 +124,7 @@ export function createPolicingStore(
             report: tree.reports[0] ?? null,
             status: tree.status,
             archivedAt: tree.archivedAt,
+            verifiedMilestoneCount,
           }
         : null;
       const reporter: Reporter = user
@@ -138,6 +162,7 @@ export function createPolicingStore(
           reporterId: user.id,
           report: input.report,
           status: "PENDING",
+          ...(input.milestoneId ? { milestoneId: input.milestoneId } : {}),
           createdAt: now,
           updatedAt: now,
         },
@@ -306,5 +331,367 @@ export function createPolicingStore(
     });
   }
 
-  return { createReport, resolveReport };
+  async function isEligiblePanelist(
+    tx: Prisma.TransactionClient,
+    panelistId: string,
+    now: Date,
+  ): Promise<{ ok: true } | TreeFailure> {
+    const user = await tx.user.findUnique({
+      where: { id: panelistId },
+      select: { id: true, trustTier: true, stewardSuspendedUntil: true },
+    });
+    if (!user) {
+      return failure("not_found", 404, "User not found");
+    }
+    const tier = user.trustTier ?? "SEEDLING";
+    const suspended =
+      user.stewardSuspendedUntil !== null &&
+      user.stewardSuspendedUntil.getTime() > now.getTime();
+    if ((tier !== "STEWARD" && tier !== "GUARDIAN") || suspended) {
+      return failure(
+        "forbidden",
+        403,
+        "Only active Stewards and Guardians can serve on the dispute panel",
+      );
+    }
+    return { ok: true };
+  }
+
+  async function claimNextDisputePanelAssignment(
+    input: { panelistId: string },
+    now: Date,
+  ): Promise<TreeResult<DisputePanelAssignmentDto>> {
+    return runSerializable<TreeResult<DisputePanelAssignmentDto>>(
+      async (tx) => {
+        const eligibility = await isEligiblePanelist(
+          tx,
+          input.panelistId,
+          now,
+        );
+        if (!eligibility.ok) {
+          return eligibility;
+        }
+        const milestoneTrees = await tx.milestoneVerification.findMany({
+          where: { verifierId: input.panelistId },
+          select: { milestone: { select: { treeId: true } } },
+        });
+        const involvedMilestoneTrees = new Set(
+          milestoneTrees
+            .map((row) => row.milestone?.treeId)
+            .filter((treeId): treeId is string => typeof treeId === "string"),
+        );
+        const reports = await tx.treeReport.findMany({
+          where: { status: "PENDING", escalatedToAdmin: false },
+          orderBy: { createdAt: "asc" },
+          take: 50,
+          select: {
+            id: true,
+            reporterId: true,
+            treeId: true,
+            panelVotes: { select: { panelistId: true } },
+            tree: {
+              select: {
+                planterId: true,
+                verifications: { select: { verifierId: true } },
+              },
+            },
+          },
+        });
+        const report = reports.find((candidate) => {
+          if (!candidate.tree) {
+            return false;
+          }
+          if (candidate.reporterId === input.panelistId) {
+            return false;
+          }
+          if (candidate.tree.planterId === input.panelistId) {
+            return false;
+          }
+          if (
+            candidate.tree.verifications.some(
+              (verification) => verification.verifierId === input.panelistId,
+            )
+          ) {
+            return false;
+          }
+          if (involvedMilestoneTrees.has(candidate.treeId)) {
+            return false;
+          }
+          if (
+            candidate.panelVotes.some(
+              (vote) => vote.panelistId === input.panelistId,
+            )
+          ) {
+            return false;
+          }
+          return true;
+        });
+        if (!report) {
+          return failure("not_found", 404, "No dispute panel cases available");
+        }
+        const expiresAt = new Date(
+          now.getTime() +
+            verificationV2Config.disputePanelTimeoutHours * 60 * 60 * 1000,
+        );
+        return { ok: true, reportId: report.id, expiresAt };
+      },
+    );
+  }
+
+  async function submitDisputePanelVote(
+    input: {
+      panelistId: string;
+      reportId: string;
+      vote: "AGREED" | "DECLINED";
+      notes: string;
+    },
+    now: Date,
+  ): Promise<TreeResult<DisputePanelVoteResult>> {
+    if (input.vote !== "AGREED" && input.vote !== "DECLINED") {
+      return failure(
+        "invalid_vote",
+        400,
+        "Dispute panel votes must be AGREED or DECLINED",
+      );
+    }
+    return runSerializable<TreeResult<DisputePanelVoteResult>>(async (tx) => {
+      const eligibility = await isEligiblePanelist(tx, input.panelistId, now);
+      if (!eligibility.ok) {
+        return eligibility;
+      }
+      const report = await tx.treeReport.findUnique({
+        where: { id: input.reportId },
+        select: {
+          id: true,
+          status: true,
+          reporterId: true,
+          escalatedToAdmin: true,
+          milestoneId: true,
+          reporter: { select: { policingPoints: true } },
+          panelVotes: {
+            orderBy: { createdAt: "asc" },
+            select: { panelistId: true, vote: true },
+          },
+          tree: {
+            select: {
+              id: true,
+              isAuthentic: true,
+              archivedAt: true,
+              planterId: true,
+              localBountyId: true,
+              rewardClaimed: true,
+              planter: { select: { points: true } },
+              verifications: {
+                select: {
+                  id: true,
+                  verifierId: true,
+                  treeIsAuthentic: true,
+                  rewardClaimed: true,
+                  verifier: { select: { points: true } },
+                },
+                orderBy: { id: "asc" },
+              },
+            },
+          },
+        },
+      });
+      if (!report) {
+        return failure("not_found", 404, "Report not found");
+      }
+      if (report.status !== "PENDING") {
+        return failure(
+          "report_not_pending",
+          409,
+          "This report has already been resolved",
+        );
+      }
+      if (report.escalatedToAdmin) {
+        return failure(
+          "report_escalated",
+          409,
+          "This report has been escalated to an admin",
+        );
+      }
+      const tree = report.tree;
+      if (!tree) {
+        return failure("not_found", 404, "Tree not found");
+      }
+      if (
+        report.reporterId === input.panelistId ||
+        tree.planterId === input.panelistId ||
+        tree.verifications.some(
+          (verification) => verification.verifierId === input.panelistId,
+        )
+      ) {
+        return failure(
+          "forbidden",
+          403,
+          "You cannot judge a dispute you are involved in",
+        );
+      }
+      const milestoneInvolvement = await tx.milestoneVerification.findFirst({
+        where: {
+          verifierId: input.panelistId,
+          milestone: { treeId: tree.id },
+        },
+        select: { id: true },
+      });
+      if (milestoneInvolvement) {
+        return failure(
+          "forbidden",
+          403,
+          "You cannot judge a dispute you are involved in",
+        );
+      }
+      if (
+        report.panelVotes.some(
+          (vote) => vote.panelistId === input.panelistId,
+        )
+      ) {
+        return failure(
+          "already_voted",
+          409,
+          "You have already voted on this dispute",
+        );
+      }
+
+      await tx.disputePanelVote.create({
+        data: {
+          reportId: report.id,
+          panelistId: input.panelistId,
+          vote: input.vote,
+          notes: input.notes,
+          createdAt: now,
+        },
+        select: { id: true },
+      });
+
+      const localBounty =
+        tree.localBountyId !== null
+          ? await tx.localBounty.findUnique({
+              where: { id: tree.localBountyId },
+              select: { totalBounty: true },
+            })
+          : null;
+      const priorVotes = report.panelVotes.map(
+        (vote) => vote.vote as "AGREED" | "DECLINED",
+      );
+      const verdict = evaluateDisputePanelVote({
+        votes: priorVotes,
+        newVote: input.vote,
+        localBountyTotalPi: localBounty?.totalBounty ?? null,
+      });
+
+      if (verdict.action === "pending") {
+        return {
+          ok: true as const,
+          reportId: report.id,
+          autoResolved: false,
+          escalatedToAdmin: false,
+          resolution: null,
+        };
+      }
+      if (verdict.action === "escalate_admin") {
+        const escalated = await tx.treeReport.updateMany({
+          where: { id: report.id, status: "PENDING" },
+          data: { escalatedToAdmin: true, updatedAt: now },
+        });
+        if (escalated.count !== 1) {
+          throw new Error("Report changed during dispute resolution");
+        }
+        return {
+          ok: true as const,
+          reportId: report.id,
+          autoResolved: false,
+          escalatedToAdmin: true,
+          resolution: null,
+        };
+      }
+
+      const rewards = await loadBountyRewards(tx, tree.localBountyId);
+      const snapshot: ReportResolutionSnapshot = {
+        report: {
+          id: report.id,
+          status: report.status,
+          reporterId: report.reporterId,
+          reporterPolicingPoints: report.reporter.policingPoints,
+        },
+        tree: {
+          id: tree.id,
+          isAuthentic: tree.isAuthentic,
+          archivedAt: tree.archivedAt,
+          planterId: tree.planterId,
+          planterPoints: tree.planter.points,
+          localBountyId: tree.localBountyId,
+          rewardClaimed: tree.rewardClaimed,
+          planterBountyReward: rewards.get(tree.planterId) ?? null,
+        },
+        verifications: tree.verifications.map((verification) => ({
+          id: verification.id,
+          verifierId: verification.verifierId,
+          treeIsAuthentic: verification.treeIsAuthentic,
+          rewardClaimed: verification.rewardClaimed,
+          verifierPoints: verification.verifier.points,
+          bountyReward: rewards.get(verification.verifierId) ?? null,
+        })),
+      };
+      const plan = planReportResolution(
+        snapshot,
+        verdict.resolution,
+        "DISPUTE_PANEL",
+        input.notes,
+        now,
+      );
+      const locked = await tx.treeReport.updateMany({
+        where: { id: report.id, status: "PENDING" },
+        data: {
+          status: plan.reportPatch.status,
+          resolver: plan.reportPatch.resolver,
+          updatedAt: now,
+        },
+      });
+      if (locked.count !== 1) {
+        throw new Error("Report changed during dispute resolution");
+      }
+      await applyTreePatch(tx, plan.treeId, plan.treePatch, now);
+      const panelistIds = [
+        ...report.panelVotes.map((vote) => vote.panelistId),
+        input.panelistId,
+      ];
+      await applyUserPoints(tx, [
+        ...plan.userPoints,
+        ...panelistIds.map((panelistId) => ({
+          userId: panelistId,
+          ecosystemDelta: 0,
+          policingDelta: 1,
+        })),
+      ]);
+      await applyVerifierRewards(tx, plan.verifierRewards, now);
+      await applyBountyRewards(tx, plan.bountyRewards, now);
+      await tx.adminLogAction.create({
+        data: {
+          action: plan.adminLog.action,
+          reason: plan.adminLog.reason,
+          admin: plan.adminLog.admin,
+          createdAt: now,
+          updatedAt: now,
+        },
+        select: { id: true },
+      });
+      return {
+        ok: true as const,
+        reportId: report.id,
+        autoResolved: true,
+        escalatedToAdmin: false,
+        resolution: verdict.resolution,
+      };
+    });
+  }
+
+  return {
+    createReport,
+    resolveReport,
+    claimNextDisputePanelAssignment,
+    submitDisputePanelVote,
+  };
 }

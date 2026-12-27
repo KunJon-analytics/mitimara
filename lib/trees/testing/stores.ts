@@ -1,7 +1,10 @@
 import type { InMemoryTreeStoreSeed, InMemoryTreeStores } from "./state";
 import { createInMemoryState } from "./state";
+import { createInMemoryJuryStore } from "./jury-store";
 import { createInMemoryLifecycleStore } from "./lifecycle-store";
+import { createInMemoryMilestoneStore } from "./milestone-store";
 import { createInMemoryPolicingStore } from "./policing-store";
+import { createInMemoryWorkersV2Store } from "./workers-v2-store";
 import { createInMemoryWorkersStore } from "./workers-store";
 
 export function createInMemoryTreeStores(
@@ -9,9 +12,16 @@ export function createInMemoryTreeStores(
 ): InMemoryTreeStores {
   const state = createInMemoryState(seed);
   const ports = {
-    lifecycle: createInMemoryLifecycleStore(state),
+    lifecycle: {
+      ...createInMemoryLifecycleStore(state),
+      ...createInMemoryMilestoneStore(state),
+      ...createInMemoryJuryStore(state),
+    },
     policing: createInMemoryPolicingStore(state),
-    workers: createInMemoryWorkersStore(state),
+    workers: {
+      ...createInMemoryWorkersStore(state),
+      ...createInMemoryWorkersV2Store(state),
+    },
   };
   return {
     users: state.users,
@@ -22,6 +32,10 @@ export function createInMemoryTreeStores(
     reports: state.reports,
     participantRewards: state.participantRewards,
     adminLogs: state.adminLogs,
+    milestones: state.milestones,
+    milestoneVerifications: state.milestoneVerifications,
+    juryAssignments: state.juryAssignments,
+    disputePanelVotes: state.disputePanelVotes,
     ports,
     stats: state.stats,
     failNextWithP2034(count) {

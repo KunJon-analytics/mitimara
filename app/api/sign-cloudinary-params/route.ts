@@ -31,7 +31,21 @@ export const POST = withCaller(async (request, caller) => {
     );
   }
 
-  const gate = await treeLifecycle.authorizeEvidenceUpload(caller, treeId);
+  const purposeParam = request.nextUrl.searchParams.get("purpose");
+  if (
+    purposeParam !== null &&
+    purposeParam !== "" &&
+    purposeParam !== "evidence" &&
+    purposeParam !== "verification"
+  ) {
+    return Response.json({ error: "Invalid upload purpose" }, { status: 400 });
+  }
+  const purpose = purposeParam === "verification" ? "verification" : "evidence";
+
+  const gate =
+    purpose === "verification"
+      ? await treeLifecycle.authorizeVerificationUpload(caller, treeId)
+      : await treeLifecycle.authorizeEvidenceUpload(caller, treeId);
   if (!gate.ok) {
     return Response.json({ error: gate.message }, { status: gate.status });
   }
@@ -39,6 +53,7 @@ export const POST = withCaller(async (request, caller) => {
   const signed = await mediaStorage.signTreeEvidenceUpload({
     treeId,
     paramsToSign: paramsToSign as Record<string, unknown>,
+    purpose,
   });
   if (!signed.ok) {
     return Response.json({ error: signed.message }, { status: signed.status });

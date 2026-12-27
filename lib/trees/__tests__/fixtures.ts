@@ -1,11 +1,16 @@
 import { expect, vi } from "vitest";
 
-import type { PrismaClient } from "@/generated/prisma/client";
 import type {
+  PrismaClient } from "@/generated/prisma/client";
+import type {
+  InMemoryDisputePanelVote,
+  InMemoryJuryAssignment,
   InMemoryLocalBounty,
   InMemoryMedia,
+  InMemoryMilestoneVerification,
   InMemoryParticipantReward,
   InMemoryTree,
+  InMemoryTreeMilestone,
   InMemoryTreeReport,
   InMemoryTreeUser,
   InMemoryTreeVerification,
@@ -158,6 +163,86 @@ export function makeBounty(
   };
 }
 
+export function makeMilestone(
+  overrides: Partial<InMemoryTreeMilestone> = {},
+): InMemoryTreeMilestone {
+  return {
+    id: "milestone-1",
+    treeId: "tree-1",
+    stage: "PLANTING",
+    status: "AWAITING_EVIDENCE",
+    windowOpensAt: null,
+    windowClosesAt: null,
+    openedLocalAt: null,
+    escalatedJuryAt: null,
+    verifiedAt: null,
+    aiVerdict: null,
+    aiConfidence: null,
+    aiSummary: null,
+    aiRawSignals: null,
+    aiReuploadUsed: false,
+    legacyGrandfathered: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+export function makeMilestoneVerification(
+  overrides: Partial<InMemoryMilestoneVerification> = {},
+): InMemoryMilestoneVerification {
+  return {
+    id: "mver-1",
+    milestoneId: "milestone-1",
+    verifierId: VERIFIER.id,
+    channel: "LOCAL_PHYSICAL",
+    treeIsAuthentic: true,
+    verifierLatitude: 1.5,
+    verifierLongitude: 2.5,
+    distanceMeters: 10,
+    stakeDebited: 3,
+    additionalInfo: null,
+    rewardSettled: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+export function makeJuryAssignment(
+  overrides: Partial<InMemoryJuryAssignment> = {},
+): InMemoryJuryAssignment {
+  return {
+    id: "jury-1",
+    stewardId: "steward-1",
+    milestoneId: "milestone-1",
+    honeypotMilestoneId: null,
+    isHoneypot: false,
+    status: "ASSIGNED",
+    assignedAt: NOW,
+    expiresAt: new Date(NOW.getTime() + 20 * 60 * 1000),
+    submittedAt: null,
+    passedHoneypot: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+export function makeDisputePanelVote(
+  overrides: Partial<InMemoryDisputePanelVote> = {},
+): InMemoryDisputePanelVote {
+  return {
+    id: "panel-vote-1",
+    reportId: "report-1",
+    panelistId: "steward-1",
+    vote: "AGREED",
+    notes: "Reviewed",
+    createdAt: NOW,
+    ...overrides,
+  };
+}
+
 export function eventsNamed(events: readonly TreeEvent[], name: string): TreeEvent[] {
   return events.filter((event) => event.name === name);
 }
@@ -279,6 +364,7 @@ export function createPrismaMock(): PrismaMock {
     tree: [
       "findUnique",
       "findFirst",
+      "findMany",
       "create",
       "update",
       "updateMany",
@@ -309,6 +395,40 @@ export function createPrismaMock(): PrismaMock {
       "update",
       "updateMany",
     ],
+    treeMilestone: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+      "count",
+    ],
+    milestoneVerification: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+      "count",
+    ],
+    juryAssignment: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+      "count",
+    ],
+    disputePanelVote: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "deleteMany",
+    ],
     participantReward: [
       "findUnique",
       "findMany",
@@ -336,15 +456,25 @@ export function createPrismaMock(): PrismaMock {
     }
   }
 
+  const $queryRaw = vi.fn(async (strings: unknown, ...values: unknown[]) => {
+    calls.push({ path: "$queryRaw", args: { strings, values } });
+    const handler = handlers.get("$queryRaw");
+    if (!handler) {
+      throw new Error("Unhandled prisma call: $queryRaw");
+    }
+    return handler({ strings, values });
+  });
+
   const prismaClient = {
     ...tx,
+    $queryRaw,
     $transaction: vi.fn(
       async (
-        fn: (client: typeof tx) => Promise<unknown>,
+        fn: (client: unknown) => Promise<unknown>,
         options?: unknown,
       ) => {
         transactionOptions.push(options);
-        return fn(tx);
+        return fn({ ...tx, $queryRaw });
       },
     ),
   };

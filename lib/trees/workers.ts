@@ -1,3 +1,6 @@
+import { climateZoneFallback } from "@/lib/ai/rules";
+import { verificationV2Config } from "@/config/rules";
+
 import {
   buildTreeEventId,
   formatEvidenceAddedNotice,
@@ -9,12 +12,20 @@ import {
   formatVerificationAddedNotice,
 } from "./rules";
 import type {
+  ExpireAiRejectedResult,
+  ExpireStaleJuryResult,
+  EscalateUnverifiedResult,
+  MilestoneScreenApplyResult,
+  OpenSurvivalWindowsResult,
   ReportResolvedEventData,
   TreeDeps,
   TreeReportedEventData,
   TreeStepPort,
   TreeWorkers,
 } from "./types";
+
+const VISION_ERROR_SUMMARY =
+  "AI vision screening is unavailable; routing to local verification.";
 
 /**
  * Deterministic step ids. Every id is keyed by a stable entity id (treeId,
@@ -55,6 +66,15 @@ export const treeStepId = {
     load: (reportId: string) => `report-resolved.load:${reportId}`,
     notice: (reportId: string) => `report-resolved.emit-notice:${reportId}`,
   },
+  screenMilestone: {
+    load: (milestoneId: string) => `screen-milestone.load:${milestoneId}`,
+    screen: (milestoneId: string) => `screen-milestone.screen:${milestoneId}`,
+    apply: (milestoneId: string) => `screen-milestone.apply:${milestoneId}`,
+  },
+  escalateUnverified: "escalate-unverified-milestones.run",
+  openSurvivalWindows: "open-survival-windows.run",
+  expireStaleJuryAssignments: "expire-stale-jury-assignments.run",
+  expireAiRejected: "expire-ai-rejected.run",
 } as const;
 
 export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
@@ -386,6 +406,113 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     return { sent: true };
   }
 
+  async function screenMilestone(
+    milestoneId: string,
+    steps: TreeStepPort,
+  ): Promise<MilestoneScreenApplyResult> {
+    const context = await steps.run(
+      treeStepId.screenMilestone.load(milestoneId),
+      () => stores.workers.loadMilestoneForScreening(milestoneId),
+    );
+    if (!context || context.status !== "AI_SCREENING") {
+      return { outcome: "ignored" };
+    }
+
+    const screenInput = {
+      imageUrls: [...context.imageUrls],
+      stage: context.stage,
+      priorImageUrls: [...context.priorImageUrls],
+      ...(context.stage === "PLANTING"
+        ? { expectedTreeCode: context.code.slice(-6) }
+        : {}),
+      exifStatus: context.exifStatus,
+      coarseClimateZone: climateZoneFallback(context.latitude),
+    };
+
+    const screenResult = await steps.run(
+      treeStepId.screenMilestone.screen(milestoneId),
+      async () => {
+        try {
+          if (!deps.visionScreener) {
+            return {
+              verdict: "ERROR" as const,
+              routeTo: "OPEN_LOCAL" as const,
+              summary: VISION_ERROR_SUMMARY,
+            };
+          }
+          return await deps.visionScreener.screenMilestone(screenInput);
+        } catch {
+          return {
+            verdict: "ERROR" as const,
+            routeTo: "OPEN_LOCAL" as const,
+            summary: VISION_ERROR_SUMMARY,
+          };
+        }
+      },
+    );
+
+    const confidence =
+      typeof screenResult.confidence === "number"
+        ? screenResult.confidence
+        : null;
+    const rejected =
+      screenResult.routeTo === "AI_REJECTED" ||
+      (screenResult.verdict === "REJECT" &&
+        confidence !== null &&
+        confidence >= verificationV2Config.aiRejectConfidenceThreshold);
+
+    return steps.run(treeStepId.screenMilestone.apply(milestoneId), () =>
+      stores.workers.applyMilestoneScreen(
+        milestoneId,
+        {
+          route: rejected ? "AI_REJECTED" : "OPEN_LOCAL",
+          verdict: screenResult.verdict,
+          confidence,
+          summary: screenResult.summary,
+          rawSignals: {
+            hasSaplingInSoil: screenResult.hasSaplingInSoil ?? null,
+            visibleCodeMatches: screenResult.visibleCodeMatches ?? null,
+            matchesPriorLandmark: screenResult.matchesPriorLandmark ?? null,
+            suspectedScreenOrStock: screenResult.suspectedScreenOrStock ?? null,
+          },
+        },
+        now(),
+      ),
+    );
+  }
+
+  async function escalateUnverifiedMilestones(
+    steps: TreeStepPort,
+  ): Promise<EscalateUnverifiedResult> {
+    return steps.run(treeStepId.escalateUnverified, () =>
+      stores.workers.escalateUnverifiedMilestones(now()),
+    );
+  }
+
+  async function openSurvivalWindows(
+    steps: TreeStepPort,
+  ): Promise<OpenSurvivalWindowsResult> {
+    return steps.run(treeStepId.openSurvivalWindows, () =>
+      stores.workers.openSurvivalWindows(now()),
+    );
+  }
+
+  async function expireStaleJuryAssignments(
+    steps: TreeStepPort,
+  ): Promise<ExpireStaleJuryResult> {
+    return steps.run(treeStepId.expireStaleJuryAssignments, () =>
+      stores.workers.expireStaleJuryAssignments(now()),
+    );
+  }
+
+  async function expireAiRejectedMilestones(
+    steps: TreeStepPort,
+  ): Promise<ExpireAiRejectedResult> {
+    return steps.run(treeStepId.expireAiRejected, () =>
+      stores.workers.expireAiRejectedMilestones(now()),
+    );
+  }
+
   return {
     completeVerification,
     archiveOutdated,
@@ -395,5 +522,10 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     notifyVerificationAdded,
     notifyTreeReported,
     notifyReportResolved,
+    screenMilestone,
+    escalateUnverifiedMilestones,
+    openSurvivalWindows,
+    expireStaleJuryAssignments,
+    expireAiRejectedMilestones,
   };
 }

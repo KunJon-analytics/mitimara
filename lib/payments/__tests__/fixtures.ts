@@ -425,6 +425,7 @@ export type FakePrisma = {
   };
   tree: { count: ReturnType<typeof vi.fn> };
   treeVerification: { count: ReturnType<typeof vi.fn> };
+  milestoneVerification: { count: ReturnType<typeof vi.fn> };
   $transaction: ReturnType<typeof vi.fn>;
   transactionCalls: unknown[];
 };
@@ -472,6 +473,7 @@ export function createFakePrisma(): FakePrisma {
     },
     tree: { count: mockAsync<number>(0) },
     treeVerification: { count: mockAsync<number>(0) },
+    milestoneVerification: { count: mockAsync<number>(0) },
   };
   const transactionCalls: unknown[] = [];
   const $transaction = vi.fn(async (fn: unknown, options?: unknown) => {

@@ -1,4 +1,5 @@
 import type {
+  AiScreenVerdict,
   ExifStatus,
   JuryAssignmentStatus,
   MediaType,
@@ -13,6 +14,7 @@ import type { Caller } from "@/lib/auth/core";
 import type { MediaDeleteEvent } from "@/lib/media/types";
 
 export type {
+  AiScreenVerdict,
   ExifStatus,
   JuryAssignmentStatus,
   MediaType,
@@ -55,13 +57,25 @@ export type TreeFailureCode =
   | "insufficient_policing_points"
   | "already_reported"
   | "report_not_pending"
+  | "report_escalated"
   | "invalid_media"
-  | "provider_unavailable";
+  | "provider_unavailable"
+  | "daily_plant_limit"
+  | "milestone_not_editable"
+  | "stale_photo"
+  | "exif_location_mismatch"
+  | "capture_timestamp_invalid"
+  | "verifier_photo_not_distinct"
+  | "asset_not_found"
+  | "ai_not_rejected"
+  | "assignment_not_active"
+  | "already_voted"
+  | "invalid_vote";
 
 export type TreeFailure = Readonly<{
   ok: false;
   failure: TreeFailureCode;
-  status: 400 | 403 | 404 | 409 | 503;
+  status: 400 | 403 | 404 | 409 | 429 | 503;
   message: string;
   retryable?: boolean;
 }>;
@@ -190,6 +204,128 @@ export type Reporter = Readonly<{
 export type TreeReportAuthorization =
   | Readonly<{ canReport: true; reason: null }>
   | Readonly<{ canReport: false; reason: string }>;
+
+export type VerificationUploadAuthSnapshot = Readonly<{
+  treeId: string;
+  planterId: string;
+  archivedAt: Date | null;
+  callerId: string;
+  callerTrustTier: TrustTier;
+  hasOpenLocalMilestone: boolean;
+  alreadyVerifiedByCaller: boolean;
+}>;
+
+export type MilestoneEvidenceContext = Readonly<{
+  milestoneId: string;
+  treeId: string;
+  planterId: string;
+  stage: MilestoneStage;
+  status: MilestoneStatus;
+  treeLatitude: number;
+  treeLongitude: number;
+  treeArchivedAt: Date | null;
+  aiReuploadUsed: boolean;
+  rejectedAt: Date | null;
+}>;
+
+export type MilestoneScreeningContext = Readonly<{
+  milestoneId: string;
+  treeId: string;
+  stage: MilestoneStage;
+  status: MilestoneStatus;
+  code: string;
+  latitude: number;
+  longitude: number;
+  exifStatus: ExifStatus;
+  imageUrls: readonly string[];
+  priorImageUrls: readonly string[];
+  aiSummary: string | null;
+}>;
+
+export type LocalVerificationContext = Readonly<{
+  milestoneId: string;
+  treeId: string;
+  planterId: string;
+  stage: MilestoneStage;
+  status: MilestoneStatus;
+  treeLatitude: number;
+  treeLongitude: number;
+  treeStatus: TreeStatus;
+  treeArchivedAt: Date | null;
+  planterUsername: string;
+  planterReferrer: string | null;
+  callerUsername: string;
+  callerReferrer: string | null;
+  callerTrustTier: TrustTier;
+  alreadyVerified: boolean;
+  pairwiseCount30d: number;
+  planterPhashes: readonly string[];
+}>;
+
+export type MilestoneEvidenceSubmissionResult = Readonly<{
+  milestoneId: string;
+  treeId: string;
+  mediaId: string;
+}>;
+
+export type LocalVerificationSubmissionResult = Readonly<{
+  verificationId: string;
+  milestoneId: string;
+  treeId: string;
+  settled: boolean;
+  milestoneStatus: MilestoneStatus;
+}>;
+
+export type JuryAssignmentDto = Readonly<{
+  assignmentId: string;
+  stage: MilestoneStage;
+  expiresAt: Date;
+  mediaUrls: string[];
+  priorMediaUrls: string[];
+  latitude: number;
+  longitude: number;
+  exifStatus: ExifStatus;
+  aiSummary: string | null;
+}>;
+
+export type JuryVoteResult = Readonly<{
+  assignmentId: string;
+  outcome: "honeypot_scored" | "submitted";
+  passedHoneypot?: boolean;
+  suspendedUntil?: Date | null;
+  settled?: boolean;
+  milestoneStatus?: MilestoneStatus;
+}>;
+
+export type DisputePanelAssignmentDto = Readonly<{
+  reportId: string;
+  expiresAt: Date;
+}>;
+
+export type DisputePanelVoteResult = Readonly<{
+  reportId: string;
+  autoResolved: boolean;
+  escalatedToAdmin: boolean;
+  resolution: "AGREED" | "DECLINED" | null;
+}>;
+
+export type MilestoneScreenApplyResult = Readonly<{
+  outcome: "ai_rejected" | "open_local" | "ignored";
+}>;
+
+export type EscalateUnverifiedResult = Readonly<{ escalatedCount: number }>;
+
+export type OpenSurvivalWindowsResult = Readonly<{
+  openedCount: number;
+  expiredDeadCount: number;
+}>;
+
+export type ExpireStaleJuryResult = Readonly<{ expiredCount: number }>;
+
+export type ExpireAiRejectedResult = Readonly<{
+  expiredFakeCount: number;
+  expiredUnresolvedCount: number;
+}>;
 
 export type EvidenceAuthSnapshot = Readonly<{
   treeId: string;
