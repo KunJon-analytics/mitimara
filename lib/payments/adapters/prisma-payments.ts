@@ -1,7 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { PiTransactionType } from "@/generated/prisma/enums";
 import { operationalPointsConfig } from "@/config/rules";
-import { isP2002Error } from "@/lib/shared/prisma-errors";
+import {
+  isP2002Error,
+  withSerializableRetry,
+} from "@/lib/shared/prisma-errors";
 
 import {
   AMOUNT_TOLERANCE,
@@ -152,122 +155,142 @@ export function createPrismaPaymentPorts(
     },
 
     async completeU2A(input): Promise<CompleteU2AResult> {
-      return prisma.$transaction(async (tx) => {
-        const transitioned = await tx.payment.updateMany({
-          where: { paymentId: input.paymentId, status: "INITIALIZED" },
-          data: { status: "COMPLETED", txId: input.txid },
-        });
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx): Promise<CompleteU2AResult> => {
+            const transitioned = await tx.payment.updateMany({
+              where: { paymentId: input.paymentId, status: "INITIALIZED" },
+              data: { status: "COMPLETED", txId: input.txid },
+            });
 
-        if (transitioned.count === 0) {
-          const existing = await tx.payment.findUnique({
-            where: { paymentId: input.paymentId },
-            select: { status: true },
-          });
-          if (!existing) {
-            throw new PaymentPortError(
-              "store",
-              "not_found",
-              "Payment not found",
-            );
-          }
-          if (existing.status === "COMPLETED" || existing.status === "CANCELLED") {
-            return { transitioned: false as const, status: existing.status };
-          }
-          throw new PaymentPortError(
-            "store",
-            "conflict",
-            "Payment could not be completed",
-          );
-        }
+            if (transitioned.count === 0) {
+              const existing = await tx.payment.findUnique({
+                where: { paymentId: input.paymentId },
+                select: { status: true },
+              });
+              if (!existing) {
+                throw new PaymentPortError(
+                  "store",
+                  "not_found",
+                  "Payment not found",
+                );
+              }
+              if (
+                existing.status === "COMPLETED" ||
+                existing.status === "CANCELLED"
+              ) {
+                return {
+                  transitioned: false as const,
+                  status: existing.status,
+                };
+              }
+              throw new PaymentPortError(
+                "store",
+                "conflict",
+                "Payment could not be completed",
+              );
+            }
 
-        const payment = await tx.payment.findUnique({
-          where: { paymentId: input.paymentId },
-          select: { type: true, purposeId: true, amount: true },
-        });
-        if (!payment) {
-          throw new PaymentPortError("store", "not_found", "Payment not found");
-        }
+            const payment = await tx.payment.findUnique({
+              where: { paymentId: input.paymentId },
+              select: { type: true, purposeId: true, amount: true },
+            });
+            if (!payment) {
+              throw new PaymentPortError(
+                "store",
+                "not_found",
+                "Payment not found",
+              );
+            }
 
-        if (payment.type === "SUBSCRIBE") {
-          const currentUser = await tx.user.findUnique({
-            where: { id: payment.purposeId },
-            select: { supporterUntil: true },
-          });
-          const currentNow = clock();
-          const supporterBase = Math.max(
-            currentNow.getTime(),
-            currentUser?.supporterUntil?.getTime() ?? 0,
-          );
-          const supporterUntil = new Date(
-            supporterBase +
-              operationalPointsConfig.supporterDurationDays * DAY_MS,
-          );
-          const userUpdated = await tx.user.updateMany({
-            where: { id: payment.purposeId },
-            data: {
-              points: { increment: subscriptionPoints },
-              supporterUntil,
-              freeAiRecsRemaining: {
-                increment: operationalPointsConfig.supporterFreeAiRecs,
-              },
-            },
-          });
-          if (userUpdated.count !== 1) {
-            throw new PaymentPortError(
-              "store",
-              "conflict",
-              "Subscribed user not found",
-            );
-          }
-        } else if (payment.type === "LOCAL_BOUNTY") {
-          const bounty = await tx.localBounty.findUnique({
-            where: { id: payment.purposeId },
-            select: { totalBounty: true, creatorId: true },
-          });
-          if (!bounty) {
-            throw new PaymentPortError(
-              "store",
-              "conflict",
-              "Local bounty not found",
-            );
-          }
+            if (payment.type === "SUBSCRIBE") {
+              const currentUser = await tx.user.findUnique({
+                where: { id: payment.purposeId },
+                select: { supporterUntil: true },
+              });
+              const currentNow = clock();
+              const supporterBase = Math.max(
+                currentNow.getTime(),
+                currentUser?.supporterUntil?.getTime() ?? 0,
+              );
+              const supporterUntil = new Date(
+                supporterBase +
+                  operationalPointsConfig.supporterDurationDays * DAY_MS,
+              );
+              const userUpdated = await tx.user.updateMany({
+                where: {
+                  id: payment.purposeId,
+                  supporterUntil: currentUser?.supporterUntil ?? null,
+                },
+                data: {
+                  points: { increment: subscriptionPoints },
+                  supporterUntil,
+                  freeAiRecsRemaining: {
+                    increment: operationalPointsConfig.supporterFreeAiRecs,
+                  },
+                },
+              });
+              if (userUpdated.count !== 1) {
+                throw new PaymentPortError(
+                  "store",
+                  "conflict",
+                  currentUser
+                    ? "Subscriber changed during completion"
+                    : "Subscribed user not found",
+                );
+              }
+            } else if (payment.type === "LOCAL_BOUNTY") {
+              const bounty = await tx.localBounty.findUnique({
+                where: { id: payment.purposeId },
+                select: { totalBounty: true, creatorId: true },
+              });
+              if (!bounty) {
+                throw new PaymentPortError(
+                  "store",
+                  "conflict",
+                  "Local bounty not found",
+                );
+              }
 
-          const tax = floorToStroops(bounty.totalBounty * localBountyTax);
-          const bountyUpdated = await tx.localBounty.updateMany({
-            where: { id: payment.purposeId, paymentId: null },
-            data: {
-              paymentId: input.paymentId,
-              bountyClaimed: { increment: tax },
-            },
-          });
-          if (bountyUpdated.count !== 1) {
-            throw new PaymentPortError(
-              "store",
-              "conflict",
-              "Local bounty already has a deposit",
-            );
-          }
+              const tax = floorToStroops(bounty.totalBounty * localBountyTax);
+              const bountyUpdated = await tx.localBounty.updateMany({
+                where: { id: payment.purposeId, paymentId: null },
+                data: {
+                  paymentId: input.paymentId,
+                  bountyClaimed: { increment: tax },
+                },
+              });
+              if (bountyUpdated.count !== 1) {
+                throw new PaymentPortError(
+                  "store",
+                  "conflict",
+                  "Local bounty already has a deposit",
+                );
+              }
 
-          const creatorUpdated = await tx.user.updateMany({
-            where: { id: bounty.creatorId },
-            data: { points: { increment: minCreatorPoints * 3 } },
-          });
-          if (creatorUpdated.count !== 1) {
-            throw new PaymentPortError(
-              "store",
-              "conflict",
-              "Local bounty creator not found",
-            );
-          }
-        }
+              const creatorUpdated = await tx.user.updateMany({
+                where: { id: bounty.creatorId },
+                data: { points: { increment: minCreatorPoints * 3 } },
+              });
+              if (creatorUpdated.count !== 1) {
+                throw new PaymentPortError(
+                  "store",
+                  "conflict",
+                  "Local bounty creator not found",
+                );
+              }
+            }
 
-        return {
-          transitioned: true as const,
-          type: payment.type,
-          purposeId: payment.purposeId,
-          amount: payment.amount,
-        };
-      });
+            return {
+              transitioned: true as const,
+              type: payment.type,
+              purposeId: payment.purposeId,
+              amount: payment.amount,
+            };
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
     },
 
     async cancelU2A(

@@ -20,6 +20,7 @@ import {
   completionHarness,
   makeBounty,
   makeClaim,
+  makeStoredPayment,
   makeTranche,
   makeUser,
   setupStores,
@@ -1163,8 +1164,11 @@ describe("Non-dilutive SUBSCRIBE fulfillment", () => {
       purposeId: "user-1",
       amount: subscriptionConfig.fee,
     });
+    expect(prisma.transactionCalls[0]).toEqual({
+      isolationLevel: "Serializable",
+    });
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: "user-1" },
+      where: { id: "user-1", supporterUntil: null },
       data: {
         points: { increment: 100 },
         supporterUntil: new Date(
@@ -1272,6 +1276,148 @@ describe("Non-dilutive SUBSCRIBE fulfillment", () => {
     expect(user?.supporterUntil?.getTime()).toBe(
       NOW.getTime() +
         (5 + operationalPointsConfig.supporterDurationDays) * DAY_MS,
+    );
+  });
+
+  it("stacks two sequential SUBSCRIBE completions to preserve both 30-day windows (60 days total)", async () => {
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: {
+        users: [makeUser({ points: 10 })],
+        payments: [
+          makeStoredPayment({
+            paymentId: "pay-sub-1",
+            type: "SUBSCRIBE",
+            amount: subscriptionConfig.fee,
+            purposeId: CALLER.id,
+            status: "INITIALIZED",
+          }),
+          makeStoredPayment({
+            paymentId: "pay-sub-2",
+            type: "SUBSCRIBE",
+            amount: subscriptionConfig.fee,
+            purposeId: CALLER.id,
+            status: "INITIALIZED",
+          }),
+        ],
+      },
+    });
+
+    const first = await harness.stores.ports.payments.completeU2A({
+      paymentId: "pay-sub-1",
+      txid: "tx-sub-1",
+    });
+    const second = await harness.stores.ports.payments.completeU2A({
+      paymentId: "pay-sub-2",
+      txid: "tx-sub-2",
+    });
+
+    expect(first.transitioned).toBe(true);
+    expect(second.transitioned).toBe(true);
+    const user = harness.stores.users.get(CALLER.id);
+    expect(user?.supporterUntil?.getTime()).toBe(
+      NOW.getTime() +
+        2 * operationalPointsConfig.supporterDurationDays * DAY_MS,
+    );
+    expect(user?.points).toBe(
+      10 + 2 * subscriptionConfig.userPointsPerPi,
+    );
+    expect(user?.freeAiRecsRemaining).toBe(
+      2 * operationalPointsConfig.supporterFreeAiRecs,
+    );
+  });
+
+  it("stacks two guarded Serializable SUBSCRIBE completions in the Prisma adapter without losing an extension", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    const state: {
+      supporterUntil: Date | null;
+      points: number;
+      free: number;
+    } = {
+      supporterUntil: null,
+      points: 10,
+      free: 0,
+    };
+
+    prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+    prisma.payment.findUnique.mockImplementation(async () => ({
+      type: "SUBSCRIBE",
+      purposeId: "user-1",
+      amount: subscriptionConfig.fee,
+    }));
+    prisma.user.findUnique.mockImplementation(async () => ({
+      supporterUntil: state.supporterUntil,
+    }));
+    prisma.user.updateMany.mockImplementation(async (args: unknown) => {
+      const { where, data } = args as {
+        where: { id: string; supporterUntil: Date | null };
+        data: {
+          supporterUntil: Date;
+          points: { increment: number };
+          freeAiRecsRemaining: { increment: number };
+        };
+      };
+      const current = state.supporterUntil?.getTime() ?? null;
+      const expected = where.supporterUntil?.getTime() ?? null;
+      if (where.id !== "user-1" || current !== expected) {
+        return { count: 0 };
+      }
+      state.supporterUntil = data.supporterUntil;
+      state.points += data.points.increment;
+      state.free += data.freeAiRecsRemaining.increment;
+      return { count: 1 };
+    });
+
+    const first = await stores.payments.completeU2A({
+      paymentId: "pay-sub-1",
+      txid: "tx-sub-1",
+    });
+    const second = await stores.payments.completeU2A({
+      paymentId: "pay-sub-2",
+      txid: "tx-sub-2",
+    });
+
+    expect(first).toMatchObject({ transitioned: true, type: "SUBSCRIBE" });
+    expect(second).toMatchObject({ transitioned: true, type: "SUBSCRIBE" });
+    expect(state.supporterUntil?.getTime()).toBe(
+      NOW.getTime() +
+        2 * operationalPointsConfig.supporterDurationDays * DAY_MS,
+    );
+    expect(state.points).toBe(10 + 2 * subscriptionConfig.userPointsPerPi);
+    expect(state.free).toBe(2 * operationalPointsConfig.supporterFreeAiRecs);
+    expect(prisma.transactionCalls).toEqual([
+      { isolationLevel: "Serializable" },
+      { isolationLevel: "Serializable" },
+    ]);
+    expect(prisma.user.updateMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: { id: "user-1", supporterUntil: null },
+        data: expect.objectContaining({
+          supporterUntil: new Date(
+            NOW.getTime() +
+              operationalPointsConfig.supporterDurationDays * DAY_MS,
+          ),
+        }),
+      }),
+    );
+    expect(prisma.user.updateMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: {
+          id: "user-1",
+          supporterUntil: new Date(
+            NOW.getTime() +
+              operationalPointsConfig.supporterDurationDays * DAY_MS,
+          ),
+        },
+        data: expect.objectContaining({
+          supporterUntil: new Date(
+            NOW.getTime() +
+              2 * operationalPointsConfig.supporterDurationDays * DAY_MS,
+          ),
+        }),
+      }),
     );
   });
 });

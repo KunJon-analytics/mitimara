@@ -10,6 +10,10 @@ import { NOW, makeSnapshot, setupStores } from "./fixtures";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function p2034Error(): Error & { code: "P2034" } {
+  return Object.assign(new Error("write conflict"), { code: "P2034" as const });
+}
+
 describe("createPrismaPaymentStores — payments", () => {
   it("maps findById, findActiveByPurpose, and getCompleted", async () => {
     const row = {
@@ -128,7 +132,9 @@ describe("createPrismaPaymentStores — payments", () => {
       amount: 1,
     });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(prisma.transactionCalls[0]).toBeUndefined();
+    expect(prisma.transactionCalls[0]).toEqual({
+      isolationLevel: "Serializable",
+    });
     expect(prisma.payment.updateMany).toHaveBeenCalledWith({
       where: { paymentId: "pay-1", status: "INITIALIZED" },
       data: { status: "COMPLETED", txId: "tx-1" },
@@ -138,7 +144,7 @@ describe("createPrismaPaymentStores — payments", () => {
       select: { supporterUntil: true },
     });
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: "user-1" },
+      where: { id: "user-1", supporterUntil: null },
       data: {
         points: { increment: subscriptionConfig.userPointsPerPi },
         supporterUntil: new Date(
@@ -153,6 +159,83 @@ describe("createPrismaPaymentStores — payments", () => {
     expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
     expect(prisma.epochShare.create).not.toHaveBeenCalled();
     expect(prisma.epochShare.createMany).not.toHaveBeenCalled();
+  });
+
+  it("retries completeU2A on a P2034 serialization conflict inside Serializable isolation", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "SUBSCRIBE",
+      purposeId: "user-1",
+      amount: 1,
+    });
+    prisma.user.findUnique.mockResolvedValueOnce({ supporterUntil: null });
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.$transaction
+      .mockRejectedValueOnce(p2034Error())
+      .mockImplementationOnce(
+        async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+      );
+
+    const result = await stores.payments.completeU2A({
+      paymentId: "pay-1",
+      txid: "tx-1",
+    });
+
+    expect(result).toEqual({
+      transitioned: true,
+      type: "SUBSCRIBE",
+      purposeId: "user-1",
+      amount: 1,
+    });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(prisma.$transaction).toHaveBeenNthCalledWith(
+      1,
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+    expect(prisma.$transaction).toHaveBeenNthCalledWith(
+      2,
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+  });
+
+  it("throws a conflict when a concurrent writer changes supporterUntil before the guarded update", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    const existingUntil = new Date(NOW.getTime() + 5 * DAY_MS);
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "SUBSCRIBE",
+      purposeId: "user-1",
+      amount: 1,
+    });
+    prisma.user.findUnique.mockResolvedValueOnce({
+      supporterUntil: existingUntil,
+    });
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+      message: "Subscriber changed during completion",
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "user-1", supporterUntil: existingUntil },
+      data: {
+        points: { increment: subscriptionConfig.userPointsPerPi },
+        supporterUntil: new Date(
+          existingUntil.getTime() +
+            operationalPointsConfig.supporterDurationDays * DAY_MS,
+        ),
+        freeAiRecsRemaining: {
+          increment: operationalPointsConfig.supporterFreeAiRecs,
+        },
+      },
+    });
   });
 
   it("completes LOCAL_BOUNTY payments and books the floored tax + creator bonus", async () => {
@@ -217,7 +300,7 @@ describe("createPrismaPaymentStores — payments", () => {
       reason: "conflict",
     });
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: "missing-user" },
+      where: { id: "missing-user", supporterUntil: null },
       data: {
         points: { increment: subscriptionConfig.userPointsPerPi },
         supporterUntil: new Date(
