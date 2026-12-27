@@ -556,6 +556,7 @@ export type MilestoneSettlementSnapshot = Readonly<{
     treeId: string;
     stage: MilestoneStage;
     status: MilestoneSettlementOutcome;
+    stakeDebited?: number | null;
   }>;
   tree: Readonly<{
     id: string;

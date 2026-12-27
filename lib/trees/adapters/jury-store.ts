@@ -10,6 +10,7 @@ import { isP2002Error } from "@/lib/shared/prisma-errors";
 import {
   checkMilestoneQuorum,
   computeEffectiveStake,
+  computeSoftCappedRefill,
   computeTrustTier,
   evaluateCollusionGuards,
   evaluateHoneypotOutcome,
@@ -521,13 +522,11 @@ export function createJuryStore(
               throw new Error("Jury assignment changed during submission");
             }
             const refill = passed
-              ? Math.min(
-                  operationalPointsConfig.verifyRefill,
-                  Math.max(
-                    0,
-                    operationalPointsConfig.activitySoftCap - user.points,
-                  ),
-                )
+              ? computeSoftCappedRefill({
+                  postDebitPoints: user.points - stake,
+                  stakeRefund: stake,
+                  activityRefill: operationalPointsConfig.verifyRefill,
+                })
               : 0;
             await tx.user.updateMany({
               where: { id: user.id },
@@ -581,6 +580,7 @@ export function createJuryStore(
                   treeId: true,
                   stage: true,
                   status: true,
+                  stakeDebited: true,
                   tree: {
                     select: {
                       id: true,
@@ -729,6 +729,7 @@ export function createJuryStore(
               treeId: milestone.treeId,
               stage: milestone.stage,
               status: outcome,
+              stakeDebited: milestone.stakeDebited ?? null,
             },
             tree: {
               id: tree.id,

@@ -295,10 +295,6 @@ export function applyReferralActivation(
   if (existingFlag !== null && existingFlag !== undefined) {
     return;
   }
-  state.users.set(planter.id, {
-    ...planter,
-    [activation.field]: cloneDate(now),
-  });
   let referrer: InMemoryTreeUser | undefined;
   for (const user of state.users.values()) {
     if (user.username === activation.referrerUsername) {
@@ -309,6 +305,10 @@ export function applyReferralActivation(
   if (!referrer || referrer.id === planter.id) {
     return;
   }
+  state.users.set(planter.id, {
+    ...planter,
+    [activation.field]: cloneDate(now),
+  });
   applyEpochShares(
     state,
     [
@@ -547,6 +547,7 @@ export function buildMilestoneSettlementSnapshot(
       treeId: milestone.treeId,
       stage: milestone.stage,
       status: outcome,
+      stakeDebited: milestone.stakeDebited ?? null,
     },
     tree: {
       id: tree.id,

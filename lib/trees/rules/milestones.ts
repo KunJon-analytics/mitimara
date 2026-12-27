@@ -198,17 +198,20 @@ export function checkMilestoneQuorum(
   return { status: "incomplete" };
 }
 
-function softCappedRefill(
-  requestedRefill: number,
-  currentPoints: number,
-  stakeRefund: number,
+export type SoftCappedRefillInput = Readonly<{
+  postDebitPoints: number;
+  stakeRefund: number;
+  activityRefill: number;
+}>;
+
+export function computeSoftCappedRefill(
+  input: SoftCappedRefillInput,
 ): number {
   const cap = operationalPointsConfig.activitySoftCap;
-  const headroom = Math.max(
-    0,
-    cap - (Math.max(0, currentPoints) + Math.max(0, stakeRefund)),
-  );
-  return Math.min(Math.max(0, requestedRefill), headroom);
+  const postRefundBalance =
+    Math.max(0, input.postDebitPoints) + Math.max(0, input.stakeRefund);
+  const headroom = Math.max(0, cap - postRefundBalance);
+  return Math.min(Math.max(0, input.activityRefill), headroom);
 }
 
 export function planMilestoneSettlement(
@@ -246,20 +249,21 @@ export function planMilestoneSettlement(
     const planterTier: TrustTier = tree.planterTrustTier ?? "SEEDLING";
     const stakeRefund =
       milestone.stage === "PLANTING"
-        ? computeEffectiveStake(
+        ? (milestone.stakeDebited ??
+          computeEffectiveStake(
             trustTierConfig.baseStakes.PLANTING,
             planterTier,
-          )
+          ))
         : 0;
     const requestedRefill =
       milestone.stage === "PLANTING"
         ? operationalPointsConfig.plantingRefill
         : 0;
-    const refill = softCappedRefill(
-      requestedRefill,
-      tree.planterPoints ?? 0,
+    const refill = computeSoftCappedRefill({
+      postDebitPoints: tree.planterPoints ?? 0,
       stakeRefund,
-    );
+      activityRefill: requestedRefill,
+    });
     const planterDelta = stakeRefund + refill;
     if (planterDelta > 0) {
       userPoints.push({
@@ -370,11 +374,11 @@ export function planMilestoneSettlement(
 
     addTrust(verification.verifierId, deltas.verificationMatch);
     const stakeRefund = Math.max(0, verification.stakeDebited ?? 0);
-    const refill = softCappedRefill(
-      operationalPointsConfig.verifyRefill,
-      verification.verifierPoints ?? 0,
+    const refill = computeSoftCappedRefill({
+      postDebitPoints: verification.verifierPoints ?? 0,
       stakeRefund,
-    );
+      activityRefill: operationalPointsConfig.verifyRefill,
+    });
     const verifierDelta = stakeRefund + refill;
     if (verifierDelta > 0) {
       userPoints.push({

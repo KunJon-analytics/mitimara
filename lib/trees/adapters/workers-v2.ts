@@ -412,6 +412,7 @@ export function createWorkersV2Store(
           id: true,
           treeId: true,
           stage: true,
+          stakeDebited: true,
           tree: {
             select: {
               id: true,
@@ -473,6 +474,7 @@ export function createWorkersV2Store(
             treeId: milestone.treeId,
             stage: milestone.stage,
             status: "VERIFIED_FAKE",
+            stakeDebited: milestone.stakeDebited ?? null,
           },
           tree: {
             id: tree.id,

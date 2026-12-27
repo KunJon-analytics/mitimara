@@ -23,6 +23,7 @@ import type {
 
 function resolveRestoredTreeStatus(
   snapshot: ReportResolutionSnapshot,
+  resolution: "AGREED" | "DECLINED",
   nextIsAuthentic: boolean,
 ): TreeStatus | undefined {
   if (snapshot.tree.status !== "FLAGGED") {
@@ -32,11 +33,17 @@ function resolveRestoredTreeStatus(
   const hasLegacyGrandfathered = milestones.some(
     (milestone) => milestone.legacyGrandfathered,
   );
-  const hasSurvival365Authentic = milestones.some(
-    (milestone) =>
-      milestone.stage === "SURVIVAL_365D" &&
-      milestone.status === "VERIFIED_AUTHENTIC",
-  );
+  const flipsSurvival365ToAuthentic =
+    resolution === "AGREED" &&
+    nextIsAuthentic &&
+    snapshot.report.milestoneStage === "SURVIVAL_365D";
+  const hasSurvival365Authentic =
+    flipsSurvival365ToAuthentic ||
+    milestones.some(
+      (milestone) =>
+        milestone.stage === "SURVIVAL_365D" &&
+        milestone.status === "VERIFIED_AUTHENTIC",
+    );
   if (
     !nextIsAuthentic ||
     hasLegacyGrandfathered ||
@@ -219,7 +226,11 @@ export function planReportResolution(
     snapshot.milestoneVerifications ?? snapshot.verifications;
   const nextIsAuthentic =
     resolution === "AGREED" ? !treeWasAuthentic : treeWasAuthentic;
-  const restoredStatus = resolveRestoredTreeStatus(snapshot, nextIsAuthentic);
+  const restoredStatus = resolveRestoredTreeStatus(
+    snapshot,
+    resolution,
+    nextIsAuthentic,
+  );
   let treePatch: ReportResolutionPlan["treePatch"] = {};
 
   if (resolution === "DECLINED") {
@@ -338,30 +349,17 @@ export function planReportResolution(
       milestoneStage !== null
     ) {
       for (const verification of trancheVerifications) {
-        if (verification.treeIsAuthentic) {
-          if (verification.trancheReward?.isClaimed !== true) {
-            trancheRewards.push({
-              userId: verification.verifierId,
-              localBountyId: tree.localBountyId,
-              stage: milestoneStage,
-              field: "treesVerified",
-              delta: 1,
-              createIfMissing: true,
-            });
-          }
-        } else if (
-          verification.trancheReward !== null &&
-          verification.trancheReward !== undefined &&
-          !verification.trancheReward.isClaimed &&
-          verification.trancheReward.treesVerified !== 0
+        if (
+          verification.treeIsAuthentic &&
+          verification.trancheReward?.isClaimed !== true
         ) {
           trancheRewards.push({
             userId: verification.verifierId,
             localBountyId: tree.localBountyId,
             stage: milestoneStage,
             field: "treesVerified",
-            delta: -1,
-            createIfMissing: false,
+            delta: 1,
+            createIfMissing: true,
           });
         }
       }

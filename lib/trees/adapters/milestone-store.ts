@@ -621,6 +621,7 @@ export function createMilestoneStore(
             treeId: true,
             stage: true,
             status: true,
+            stakeDebited: true,
             tree: {
               select: {
                 id: true,
@@ -867,6 +868,7 @@ export function createMilestoneStore(
             treeId: milestone.treeId,
             stage: milestone.stage,
             status: outcome,
+            stakeDebited: milestone.stakeDebited ?? null,
           },
           tree: {
             id: tree.id,

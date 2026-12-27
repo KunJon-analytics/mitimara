@@ -217,6 +217,7 @@ export function createInMemoryWorkersV2Store(
           aiRawSignals: null,
           aiReuploadUsed: false,
           legacyGrandfathered: false,
+          stakeDebited: null,
           createdAt: cloneDate(now),
           updatedAt: cloneDate(now),
         });

@@ -103,15 +103,25 @@ export function createWorkersSettlementStore(
           status: true,
           resolver: true,
           reporterId: true,
+          milestoneId: true,
+          milestone: { select: { stage: true } },
           reporter: { select: { policingPoints: true } },
           tree: {
             select: {
               id: true,
+              status: true,
               isAuthentic: true,
               archivedAt: true,
               planterId: true,
               localBountyId: true,
               rewardClaimed: true,
+              milestones: {
+                select: {
+                  stage: true,
+                  status: true,
+                  legacyGrandfathered: true,
+                },
+              },
               planter: { select: { points: true } },
               verifications: {
                 select: {
@@ -170,9 +180,12 @@ export function createWorkersSettlementStore(
           status: report.status,
           reporterId: report.reporterId,
           reporterPolicingPoints: report.reporter.policingPoints,
+          milestoneId: report.milestoneId ?? null,
+          milestoneStage: report.milestone?.stage ?? null,
         },
         tree: {
           id: tree.id,
+          status: tree.status,
           isAuthentic: tree.isAuthentic,
           archivedAt: tree.archivedAt,
           planterId: tree.planterId,
@@ -181,6 +194,7 @@ export function createWorkersSettlementStore(
           rewardClaimed: tree.rewardClaimed,
           planterBountyReward: rewards.get(tree.planterId) ?? null,
           planterTrancheReward: trancheRewards.get(tree.planterId) ?? null,
+          milestones: tree.milestones ?? [],
         },
         verifications: tree.verifications.map((verification) => ({
           id: verification.id,

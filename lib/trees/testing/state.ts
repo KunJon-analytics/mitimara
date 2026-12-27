@@ -164,6 +164,7 @@ export type InMemoryTreeMilestone = {
   aiRawSignals?: unknown;
   aiReuploadUsed: boolean;
   legacyGrandfathered: boolean;
+  stakeDebited?: number | null;
   createdAt: Date;
   updatedAt: Date;
 };

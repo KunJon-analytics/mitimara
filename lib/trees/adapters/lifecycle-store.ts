@@ -153,6 +153,7 @@ export function createLifecycleStore(
           treeId: tree.id,
           stage: "PLANTING",
           status: "AWAITING_EVIDENCE",
+          stakeDebited: stake,
           createdAt: now,
           updatedAt: now,
         },

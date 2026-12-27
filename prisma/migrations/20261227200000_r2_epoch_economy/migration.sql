@@ -24,6 +24,9 @@ ALTER TABLE "LocalBounty" ADD COLUMN     "mode" "LocalBountyMode" NOT NULL DEFAU
 ADD COLUMN     "survival90SweptAt" TIMESTAMP(3),
 ADD COLUMN     "survival365SweptAt" TIMESTAMP(3);
 
+-- AlterTable
+ALTER TABLE "TreeMilestone" ADD COLUMN "stakeDebited" INTEGER;
+
 -- CreateTable
 CREATE TABLE "BountyTrancheReward" (
     "id" TEXT NOT NULL,

@@ -8,6 +8,7 @@ import {
 import {
   checkMilestoneQuorum,
   computeEffectiveStake,
+  computeSoftCappedRefill,
   computeTrustTier,
   evaluateCollusionGuards,
   evaluateHoneypotOutcome,
@@ -434,13 +435,11 @@ export function createInMemoryJuryStore(
           const remainingAfterStake = user.points - stake;
           const refund = passed ? stake : 0;
           const refill = passed
-            ? Math.min(
-                operationalPointsConfig.verifyRefill,
-                Math.max(
-                  0,
-                  operationalPointsConfig.activitySoftCap - user.points,
-                ),
-              )
+            ? computeSoftCappedRefill({
+                postDebitPoints: remainingAfterStake,
+                stakeRefund: stake,
+                activityRefill: operationalPointsConfig.verifyRefill,
+              })
             : 0;
           const nextPoints = remainingAfterStake + refund + refill;
           const nextTier = computeTrustTier({

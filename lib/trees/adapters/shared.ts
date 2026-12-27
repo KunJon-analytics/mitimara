@@ -206,6 +206,13 @@ export async function applyReferralActivation(
   if (activation === null) {
     return;
   }
+  const referrer = await tx.user.findFirst({
+    where: { username: activation.referrerUsername },
+    select: { id: true },
+  });
+  if (!referrer || referrer.id === activation.planterId) {
+    return;
+  }
   const claimed =
     activation.field === "referralActivatedAt"
       ? await tx.user.updateMany({
@@ -220,13 +227,6 @@ export async function applyReferralActivation(
           data: { referralSurvivalBonusAt: now },
         });
   if (claimed.count !== 1) {
-    return;
-  }
-  const referrer = await tx.user.findFirst({
-    where: { username: activation.referrerUsername },
-    select: { id: true },
-  });
-  if (!referrer || referrer.id === activation.planterId) {
     return;
   }
   await applyEpochShares(

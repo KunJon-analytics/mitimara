@@ -44,6 +44,7 @@ model TreeMilestone {
   aiRawSignals        Json?
   aiReuploadUsed      Boolean          @default(false)
   legacyGrandfathered Boolean          @default(false)
+  stakeDebited        Int?
 
   tree                    Tree                    @relation(fields: [treeId], references: [id])
   verifications           MilestoneVerification[]

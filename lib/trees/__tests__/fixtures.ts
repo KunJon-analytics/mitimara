@@ -183,6 +183,7 @@ export function makeMilestone(
     aiRawSignals: null,
     aiReuploadUsed: false,
     legacyGrandfathered: false,
+    stakeDebited: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,

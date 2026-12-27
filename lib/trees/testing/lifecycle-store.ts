@@ -181,6 +181,7 @@ export function createInMemoryLifecycleStore(
           aiRawSignals: null,
           aiReuploadUsed: false,
           legacyGrandfathered: false,
+          stakeDebited: stake,
           createdAt: cloneDate(timestamp),
           updatedAt: cloneDate(timestamp),
         });
