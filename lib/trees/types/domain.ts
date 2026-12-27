@@ -134,6 +134,7 @@ export type ReportResolvedEventData = Readonly<{
 
 export type TreeMilestoneScreenEventData = Readonly<{
   milestoneId: string;
+  mediaId: string;
 }>;
 
 export type TreeTelegramEventData = Readonly<{

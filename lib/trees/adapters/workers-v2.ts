@@ -301,10 +301,13 @@ export function createWorkersV2Store(
             milestone.windowClosesAt !== null &&
             now.getTime() > milestone.windowClosesAt.getTime()
           ) {
-            await tx.treeMilestone.updateMany({
+            const updated = await tx.treeMilestone.updateMany({
               where: { id: milestone.id, status: milestone.status },
               data: { status: "EXPIRED_DEAD", updatedAt: now },
             });
+            if (updated.count !== 1) {
+              return false;
+            }
             expiredDeadCount += 1;
             return true;
           }
@@ -371,6 +374,26 @@ export function createWorkersV2Store(
       );
       let expiredFakeCount = 0;
       let expiredUnresolvedCount = 0;
+
+      const screeningCutoff = new Date(now.getTime() - HOUR_MS);
+      const stalledScreening = await tx.treeMilestone.findMany({
+        where: {
+          status: "AI_SCREENING",
+          updatedAt: { lte: screeningCutoff },
+        },
+        select: { id: true },
+      });
+      for (const milestone of stalledScreening) {
+        await tx.treeMilestone.updateMany({
+          where: { id: milestone.id, status: "AI_SCREENING" },
+          data: {
+            status: "OPEN_LOCAL",
+            openedLocalAt: now,
+            aiVerdict: "ERROR",
+            updatedAt: now,
+          },
+        });
+      }
 
       const rejected = await tx.treeMilestone.findMany({
         where: {

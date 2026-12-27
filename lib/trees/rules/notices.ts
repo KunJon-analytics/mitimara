@@ -23,8 +23,8 @@ export const buildTreeEventId = {
   treeReported: (reportId: string) => `tree/tree.reported:${reportId}`,
   reportResolved: (reportId: string) =>
     `tree/report.resolved:${reportId}`,
-  milestoneScreen: (milestoneId: string) =>
-    `tree/milestone.screen:${milestoneId}`,
+  milestoneScreen: (milestoneId: string, mediaId: string) =>
+    `tree/milestone.screen:${milestoneId}:${mediaId}`,
   tgTreePlanted: (treeId: string) =>
     `notifications/telegram.post:tree-planted:${treeId}`,
   tgTreeInfoUpdated: (treeId: string, updatedAt: Date | string) =>

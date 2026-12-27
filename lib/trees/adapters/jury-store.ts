@@ -541,10 +541,13 @@ export function createJuryStore(
             },
             select: { id: true },
           });
-          await tx.juryAssignment.updateMany({
+          const assignmentUpdate = await tx.juryAssignment.updateMany({
             where: { id: assignment.id, status: "ASSIGNED" },
             data: { status: "SUBMITTED", submittedAt: now, updatedAt: now },
           });
+          if (assignmentUpdate.count !== 1) {
+            throw new Error("Jury assignment changed during submission");
+          }
 
           const quorum = checkMilestoneQuorum(
             existing.map((item) => item.treeIsAuthentic),

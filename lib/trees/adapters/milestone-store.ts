@@ -355,8 +355,11 @@ export function createMilestoneStore(
           select: { id: true },
         });
 
-        await tx.treeMilestone.updateMany({
-          where: { id: milestone.id, status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] } },
+        const milestoneUpdate = await tx.treeMilestone.updateMany({
+          where: {
+            id: milestone.id,
+            status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+          },
           data: {
             status: "AI_SCREENING",
             aiVerdict: null,
@@ -366,8 +369,11 @@ export function createMilestoneStore(
             updatedAt: now,
           },
         });
+        if (milestoneUpdate.count !== 1) {
+          throw new Error("Milestone status changed during evidence upload");
+        }
 
-        await tx.tree.updateMany({
+        const treeUpdate = await tx.tree.updateMany({
           where: { id: tree.id },
           data: {
             ...(tree.status === "PLANTED" || tree.status === "LISTED"
@@ -376,6 +382,9 @@ export function createMilestoneStore(
             updatedAt: now,
           },
         });
+        if (treeUpdate.count !== 1) {
+          throw new Error("Tree changed during evidence upload");
+        }
 
         return {
           ok: true as const,
@@ -457,7 +466,7 @@ export function createMilestoneStore(
             "You don't have enough policing points (minimum 1 required)",
           );
         }
-        await tx.treeMilestone.updateMany({
+        const milestoneContestUpdate = await tx.treeMilestone.updateMany({
           where: { id: milestone.id, status: "AI_REJECTED" },
           data: {
             status: "OPEN_JURY",
@@ -465,11 +474,17 @@ export function createMilestoneStore(
             updatedAt: now,
           },
         });
+        if (milestoneContestUpdate.count !== 1) {
+          throw new Error("Milestone status changed during AI rejection contest");
+        }
         if (milestone.tree.status === "PLANTED") {
-          await tx.tree.updateMany({
+          const treeContestUpdate = await tx.tree.updateMany({
             where: { id: milestone.tree.id },
             data: { status: "LISTED", updatedAt: now },
           });
+          if (treeContestUpdate.count !== 1) {
+            throw new Error("Tree changed during AI rejection contest");
+          }
         }
         return { ok: true as const, milestoneId: milestone.id };
       },

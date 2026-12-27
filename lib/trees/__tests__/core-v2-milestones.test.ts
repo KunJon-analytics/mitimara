@@ -224,11 +224,70 @@ describe("TreeLifecycle v2 milestone evidence", () => {
     });
     expect(eventsNamed(harness.events.sent, "tree/milestone.screen")).toEqual([
       {
-        id: buildTreeEventId.milestoneScreen("milestone-1"),
+        id: buildTreeEventId.milestoneScreen("milestone-1", result.mediaId),
         name: "tree/milestone.screen",
-        data: { milestoneId: "milestone-1" },
+        data: { milestoneId: "milestone-1", mediaId: result.mediaId },
       },
     ]);
+  });
+
+  it("emits distinct tree/milestone.screen event IDs with distinct mediaIds for an AI_REJECTED free re-upload", async () => {
+    const { harness, mediaHarness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+
+    const first = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/first.jpg",
+      type: "IMAGE",
+      handle: "handle-1",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+
+    const current = harness.stores.milestones.get("milestone-1");
+    expect(current).toBeDefined();
+    harness.stores.milestones.set("milestone-1", {
+      ...current!,
+      status: "AI_REJECTED",
+      aiReuploadUsed: false,
+      updatedAt: NOW,
+    });
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-2",
+      phash: "00000000ffffffff",
+      imageMetadata: {},
+    });
+
+    const second = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/second.jpg",
+      type: "IMAGE",
+      handle: "handle-2",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+    });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.mediaId).not.toBe(first.mediaId);
+
+    const events = eventsNamed(harness.events.sent, "tree/milestone.screen");
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      id: buildTreeEventId.milestoneScreen("milestone-1", first.mediaId),
+      data: { milestoneId: "milestone-1", mediaId: first.mediaId },
+    });
+    expect(events[1]).toMatchObject({
+      id: buildTreeEventId.milestoneScreen("milestone-1", second.mediaId),
+      data: { milestoneId: "milestone-1", mediaId: second.mediaId },
+    });
+    expect(events[0]?.id).not.toBe(events[1]?.id);
   });
 
   it("rejects duplicate pHash evidence and stale EXIF photos", async () => {
@@ -596,6 +655,28 @@ describe("TreeLifecycle v2 local verification", () => {
       ok: false,
       failure: "collusion_pair_limit",
       status: 409,
+    });
+  });
+
+  it("rejects RESTRICTED-tier callers at the submitLocalVerification mutation boundary", async () => {
+    const restricted = setup(
+      localSeed({
+        users: [
+          makeUser({ points: 10 }),
+          makeUser({
+            id: VERIFIER.id,
+            username: VERIFIER.username,
+            points: 20,
+            trustTier: "RESTRICTED" as const,
+          }),
+        ],
+      }),
+    );
+    expect(await submit(restricted.harness)).toMatchObject({
+      ok: false,
+      failure: "forbidden",
+      status: 403,
+      message: "Restricted accounts cannot verify trees",
     });
   });
 

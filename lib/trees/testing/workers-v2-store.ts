@@ -352,6 +352,22 @@ export function createInMemoryWorkersV2Store(
       let expiredFakeCount = 0;
       let expiredUnresolvedCount = 0;
 
+      const screeningCutoff = now.getTime() - HOUR_MS;
+      for (const milestone of [...state.milestones.values()]) {
+        if (
+          milestone.status === "AI_SCREENING" &&
+          milestone.updatedAt.getTime() <= screeningCutoff
+        ) {
+          state.milestones.set(milestone.id, {
+            ...milestone,
+            status: "OPEN_LOCAL",
+            openedLocalAt: cloneDate(now),
+            aiVerdict: "ERROR",
+            updatedAt: cloneDate(now),
+          });
+        }
+      }
+
       for (const milestone of [...state.milestones.values()]) {
         if (
           milestone.status === "AI_REJECTED" &&

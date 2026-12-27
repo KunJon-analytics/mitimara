@@ -121,6 +121,7 @@ type TreeRecommendationRequested = {
 type TreeMilestoneScreen = {
   data: {
     milestoneId: string;
+    mediaId: string;
   };
 };
 // type TreeRecommendationCompleted = {

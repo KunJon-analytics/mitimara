@@ -130,4 +130,152 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
     expect(mock.callsFor("media.create")).toHaveLength(0);
     expect(mock.callsFor("treeMilestone.updateMany")).toHaveLength(0);
   });
+
+  it("throws to roll back attachMilestoneEvidence when the guarded milestone update misses", async () => {
+    const mock = setupEvidenceMock();
+    mock.on("treeMilestone.updateMany", () => ({ count: 0 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(
+      stores.lifecycle.attachMilestoneEvidence(
+        {
+          callerId: "planter-1",
+          milestoneId: "milestone-1",
+          url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+          type: "IMAGE",
+          handle: "handle-1",
+          capturedLat: 1.5,
+          capturedLng: 2.5,
+          capturedAt: NOW,
+          phash: PHASH,
+          exifStatus: "STRIPPED",
+          exifTakenAt: null,
+          exifLat: null,
+          exifLng: null,
+        },
+        NOW,
+      ),
+    ).rejects.toThrow("Milestone status changed during evidence upload");
+    expect(mock.callsFor("media.create")).toHaveLength(1);
+    expect(mock.callsFor("tree.updateMany")).toHaveLength(0);
+  });
+
+  it("throws to roll back contestAiRejection when the guarded milestone update misses", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      status: "AI_REJECTED",
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "LISTED",
+        archivedAt: null,
+      },
+    }));
+    mock.on("user.findUnique", () => ({ policingPoints: 1 }));
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("treeMilestone.updateMany", () => ({ count: 0 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(
+      stores.lifecycle.contestAiRejection(
+        {
+          callerId: "planter-1",
+          milestoneId: "milestone-1",
+          reason: "Sapling visible",
+        },
+        NOW,
+      ),
+    ).rejects.toThrow("Milestone status changed during AI rejection contest");
+    expect(mock.callsFor("user.updateMany")).toHaveLength(1);
+  });
+
+  it("no-ops the overdue survival expiry count when the guarded milestone update misses", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findMany", () => [
+      {
+        id: "tree-1",
+        dateVerified: new Date(NOW.getTime() - 130 * 24 * 60 * 60 * 1000),
+        milestones: [
+          {
+            id: "m-planting",
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            windowClosesAt: null,
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+    ]);
+    mock.on("treeMilestone.findMany", () => [
+      {
+        id: "m-90",
+        stage: "SURVIVAL_90D",
+        status: "AWAITING_EVIDENCE",
+        windowClosesAt: new Date(NOW.getTime() - 10 * 24 * 60 * 60 * 1000),
+      },
+    ]);
+    mock.on("treeMilestone.updateMany", () => ({ count: 0 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(stores.workers.openSurvivalWindows(NOW)).resolves.toEqual({
+      openedCount: 0,
+      expiredDeadCount: 0,
+    });
+    expect(mock.callsFor("treeMilestone.updateMany")).toHaveLength(1);
+  });
+
+  it("throws to roll back a real jury vote when the assignment claim update misses", async () => {
+    const mock = createPrismaMock();
+    mock.on("juryAssignment.findUnique", () => ({
+      id: "jury-1",
+      stewardId: "steward-1",
+      milestoneId: "milestone-1",
+      honeypotMilestoneId: null,
+      isHoneypot: false,
+      status: "ASSIGNED",
+      expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000),
+    }));
+    mock.on("user.findUnique", () => ({
+      id: "steward-1",
+      points: 20,
+      trustScore: 90,
+      trustTier: "STEWARD",
+      accurateVerifications: 10,
+      totalVerifications: 10,
+      createdAt: new Date(NOW.getTime() - 60 * 24 * 60 * 60 * 1000),
+      stewardSuspendedUntil: null,
+    }));
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      treeId: "tree-1",
+      stage: "PLANTING",
+      status: "OPEN_JURY",
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "LISTED",
+        isAuthentic: false,
+        dateVerified: null,
+        localBountyId: null,
+        archivedAt: null,
+      },
+    }));
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("milestoneVerification.create", () => ({ id: "mver-new" }));
+    mock.on("juryAssignment.updateMany", () => ({ count: 0 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(
+      stores.lifecycle.submitJuryVote(
+        {
+          stewardId: "steward-1",
+          assignmentId: "jury-1",
+          isAuthentic: true,
+        },
+        NOW,
+      ),
+    ).rejects.toThrow("Jury assignment changed during submission");
+    expect(mock.callsFor("milestoneVerification.create")).toHaveLength(1);
+  });
 });

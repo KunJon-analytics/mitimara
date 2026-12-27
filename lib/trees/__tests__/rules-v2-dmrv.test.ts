@@ -714,14 +714,17 @@ describe("evaluateTreeReportEligibility v2", () => {
 
 describe("notices v2 event IDs", () => {
   it("adds deterministic milestoneScreen and milestone/panel notification IDs without altering existing IDs", () => {
-    expect(buildTreeEventId.milestoneScreen("m-1")).toBe(
-      "tree/milestone.screen:m-1",
+    expect(buildTreeEventId.milestoneScreen("m-1", "media-1")).toBe(
+      "tree/milestone.screen:m-1:media-1",
     );
-    expect(buildTreeEventId.milestoneScreen("m-1")).toBe(
-      buildTreeEventId.milestoneScreen("m-1"),
+    expect(buildTreeEventId.milestoneScreen("m-1", "media-1")).toBe(
+      buildTreeEventId.milestoneScreen("m-1", "media-1"),
     );
-    expect(buildTreeEventId.milestoneScreen("m-1")).not.toBe(
-      buildTreeEventId.milestoneScreen("m-2"),
+    expect(buildTreeEventId.milestoneScreen("m-1", "media-1")).not.toBe(
+      buildTreeEventId.milestoneScreen("m-1", "media-2"),
+    );
+    expect(buildTreeEventId.milestoneScreen("m-1", "media-1")).not.toBe(
+      buildTreeEventId.milestoneScreen("m-2", "media-1"),
     );
 
     expect(buildTreeEventId.treePlanted("tree-1")).toBe(

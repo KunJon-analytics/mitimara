@@ -515,9 +515,15 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
       }
 
       await emitSafely(deps, {
-        id: buildTreeEventId.milestoneScreen(attached.milestoneId),
+        id: buildTreeEventId.milestoneScreen(
+          attached.milestoneId,
+          attached.mediaId,
+        ),
         name: "tree/milestone.screen",
-        data: { milestoneId: attached.milestoneId },
+        data: {
+          milestoneId: attached.milestoneId,
+          mediaId: attached.mediaId,
+        },
       });
       await revalidateSafely(deps, "tree/milestone.screen");
 
@@ -600,6 +606,14 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           failure: "self_verification",
           status: 403,
           message: "You cannot verify your own tree",
+        };
+      }
+      if (context.callerTrustTier === "RESTRICTED") {
+        return {
+          ok: false,
+          failure: "forbidden",
+          status: 403,
+          message: "Restricted accounts cannot verify trees",
         };
       }
       if (context.alreadyVerified) {

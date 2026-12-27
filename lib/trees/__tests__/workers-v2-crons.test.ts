@@ -550,6 +550,42 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     expect(unresolved.harness.stores.users.get(PLANTER.id)?.points).toBe(10);
   });
 
+  it("rescues stale AI_SCREENING milestones (> 1h) fail-open to OPEN_LOCAL while leaving fresh ones alone", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({ id: "tree-stale", status: "LISTED" }),
+        makeTree({ id: "tree-fresh", status: "LISTED" }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-stale",
+          treeId: "tree-stale",
+          status: "AI_SCREENING",
+          updatedAt: new Date(NOW.getTime() - 2 * HOUR_MS),
+        }),
+        makeMilestone({
+          id: "milestone-fresh",
+          treeId: "tree-fresh",
+          status: "AI_SCREENING",
+          updatedAt: new Date(NOW.getTime() - 30 * 60 * 1000),
+        }),
+      ],
+    });
+    const result = await harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(result).toEqual({ expiredFakeCount: 0, expiredUnresolvedCount: 0 });
+    expect(harness.stores.milestones.get("milestone-stale")).toMatchObject({
+      status: "OPEN_LOCAL",
+      openedLocalAt: NOW,
+      aiVerdict: "ERROR",
+    });
+    expect(harness.stores.milestones.get("milestone-fresh")?.status).toBe(
+      "AI_SCREENING",
+    );
+  });
+
   it("expires stale ASSIGNED jury assignments past their TTL", async () => {
     const { harness } = setup({
       users: [makeUser({ points: 10 })],
