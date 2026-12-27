@@ -39,6 +39,9 @@ model User {
   pointsExchanges        PointsForPiExchange[]
   treeReports            TreeReport[]
   treeRecommendations    TreeRecommendation[]
+  epochShares            EpochShare[]
+  epochPayoutClaims      EpochPayoutClaim[]
+  bountyTrancheRewards   BountyTrancheReward[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

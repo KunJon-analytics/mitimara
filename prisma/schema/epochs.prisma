@@ -1,0 +1,101 @@
+model RewardEpoch {
+  id               String      @id @default(cuid())
+  epochNumber      Int         @unique
+  status           EpochStatus @default(OPEN)
+  startsAt         DateTime
+  endsAt           DateTime
+  workBudgetPi     Float
+  policingBudgetPi Float
+  referralBudgetPi Float
+  settledAt        DateTime?
+
+  shares       EpochShare[]
+  payoutClaims EpochPayoutClaim[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, endsAt])
+}
+
+model EpochShare {
+  id         String            @id @default(cuid())
+  epochId    String
+  userId     String
+  pool       EpochPool
+  sourceType EpochShareSource
+  sourceId   String
+  shares     Float
+  status     EpochShareStatus  @default(ACTIVE)
+
+  epoch RewardEpoch @relation(fields: [epochId], references: [id])
+  user  User        @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([pool, sourceType, sourceId, userId])
+  @@index([epochId, pool, status])
+  @@index([userId, epochId])
+  @@index([sourceId])
+}
+
+model EpochPayoutClaim {
+  id        String            @id @default(cuid())
+  epochId   String
+  userId    String
+  pool      EpochPool
+  shares    Float
+  amountPi  Float
+  status    EpochPayoutStatus @default(CLAIMABLE)
+  expiresAt DateTime
+  claimedAt DateTime?
+
+  epoch RewardEpoch @relation(fields: [epochId], references: [id])
+  user  User        @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([epochId, userId, pool])
+  @@index([status, expiresAt])
+  @@index([userId, status])
+}
+
+enum EpochStatus {
+  OPEN
+  SETTLING
+  SETTLED
+}
+
+enum EpochPool {
+  WORK
+  POLICING
+  REFERRAL
+}
+
+enum EpochShareSource {
+  MILESTONE_PLANTING
+  MILESTONE_90D
+  MILESTONE_365D
+  LOCAL_VERIFY
+  JURY_VERIFY
+  HONEYPOT_PASS
+  POLICING_REPORT
+  DISPUTE_PANEL
+  REFERRAL_ACTIVATE
+  REFERRAL_90D
+  ROLLOVER
+  GENESIS_MIGRATION
+}
+
+enum EpochShareStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum EpochPayoutStatus {
+  CLAIMABLE
+  CLAIMED
+  EXPIRED
+}

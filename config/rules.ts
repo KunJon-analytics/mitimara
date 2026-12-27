@@ -1,8 +1,12 @@
 import type {
+  EpochEconomyConfig,
+  EpochShareWeights,
   LocalBountyLogicConfig,
   MilestoneWeights,
+  OperationalPointsConfig,
   R1BridgePoints,
   SubscriptionConfig,
+  SurvivalEscrowConfig,
   SurvivalWindowConfig,
   TreeLogicConfig,
   TrustTierConfig,
@@ -110,6 +114,57 @@ export const r1BridgePoints: Readonly<R1BridgePoints> = Object.freeze({
   localVerify: 6,
   juryVerify: 4,
 });
+
+export const epochEconomyConfig: Readonly<EpochEconomyConfig> = Object.freeze({
+  epochDurationDays: 28,
+  potReleaseFraction: 0.25,
+  minActivePotPi: 0.4,
+  minClaimPi: 0.01,
+  claimExpiryDays: 90,
+  workConcentrationCap: 0.1,
+  workConcentrationMinEarners: 10,
+  maxPiPerShare: Object.freeze({
+    WORK: 0.005,
+    POLICING: 0.02,
+    REFERRAL: 0.01,
+  }),
+});
+
+export const epochShareWeights: Readonly<EpochShareWeights> = Object.freeze({
+  planting: 30,
+  survival90d: 35,
+  survival365d: 35,
+  localVerify: 8,
+  juryVerify: 3,
+  honeypotPass: 3,
+  policingReport: 10,
+  disputePanel: 3,
+  referralActivate: 10,
+  referral90d: 5,
+});
+
+export const operationalPointsConfig: Readonly<OperationalPointsConfig> =
+  Object.freeze({
+    plantingRefill: 5,
+    verifyRefill: 1,
+    activitySoftCap: 500,
+    rescueRefillAmount: 5,
+    rescueRefillCooldownDays: 30,
+    supporterDurationDays: 30,
+    supporterFreeAiRecs: 3,
+  });
+
+export const survivalEscrowConfig: Readonly<SurvivalEscrowConfig> =
+  Object.freeze({
+    defaultMinPi: 10,
+    trancheFractions: Object.freeze({
+      PLANTING: 0.3,
+      SURVIVAL_90D: 0.35,
+      SURVIVAL_365D: 0.35,
+    }),
+    day90UnlockOffsetDays: 120,
+    day365UnlockOffsetDays: 410,
+  });
 
 export const trustTierConfig: Readonly<TrustTierConfig> = Object.freeze({
   defaultScore: 40,

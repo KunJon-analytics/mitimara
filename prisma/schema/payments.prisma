@@ -46,6 +46,7 @@ enum PiTransactionType {
   LOCAL_BOUNTY
   CLAIM_REWARD
   POINTS_EXCHANGE
+  EPOCH_PAYOUT
 }
 
 enum PiTransactionStatus {

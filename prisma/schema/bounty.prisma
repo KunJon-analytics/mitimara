@@ -21,6 +21,10 @@ model LocalBounty {
   /// Payment PaymentId (only added when payment completed)
   paymentId String?
 
+  mode                LocalBountyMode @default(QUICK_PLANTING)
+  survival90SweptAt   DateTime?
+  survival365SweptAt  DateTime?
+
   creatorId String
   creator   User   @relation("CreatedBounties", fields: [creatorId], references: [id])
 
@@ -29,6 +33,27 @@ model LocalBounty {
 
   trees              Tree[]
   participantRewards ParticipantReward[]
+  trancheRewards     BountyTrancheReward[]
+}
+
+model BountyTrancheReward {
+  id            String         @id @default(cuid())
+  localBountyId String
+  userId        String
+  stage         MilestoneStage
+  treesPlanted  Int            @default(0)
+  treesVerified Int            @default(0)
+  isClaimed     Boolean        @default(false)
+  claimedAmount Float?
+
+  localBounty LocalBounty @relation(fields: [localBountyId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([localBountyId, userId, stage])
+  @@index([localBountyId, stage, isClaimed])
 }
 
 model ParticipantReward {
@@ -52,4 +77,9 @@ model ParticipantReward {
 enum RewardType {
   PLANTER
   VERIFIER
+}
+
+enum LocalBountyMode {
+  QUICK_PLANTING
+  SURVIVAL_ESCROW
 }

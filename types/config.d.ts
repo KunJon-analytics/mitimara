@@ -81,6 +81,49 @@ export type R1BridgePoints = {
   juryVerify: number;
 };
 
+export type EpochPoolName = "WORK" | "POLICING" | "REFERRAL";
+
+export type EpochEconomyConfig = {
+  epochDurationDays: number;
+  potReleaseFraction: number;
+  minActivePotPi: number;
+  minClaimPi: number;
+  claimExpiryDays: number;
+  workConcentrationCap: number;
+  workConcentrationMinEarners: number;
+  maxPiPerShare: Record<EpochPoolName, number>;
+};
+
+export type EpochShareWeights = {
+  planting: number;
+  survival90d: number;
+  survival365d: number;
+  localVerify: number;
+  juryVerify: number;
+  honeypotPass: number;
+  policingReport: number;
+  disputePanel: number;
+  referralActivate: number;
+  referral90d: number;
+};
+
+export type OperationalPointsConfig = {
+  plantingRefill: number;
+  verifyRefill: number;
+  activitySoftCap: number;
+  rescueRefillAmount: number;
+  rescueRefillCooldownDays: number;
+  supporterDurationDays: number;
+  supporterFreeAiRecs: number;
+};
+
+export type SurvivalEscrowConfig = {
+  defaultMinPi: number;
+  trancheFractions: Record<MilestoneStageName, number>;
+  day90UnlockOffsetDays: number;
+  day365UnlockOffsetDays: number;
+};
+
 export type TrustTierRule = {
   minScore: number;
   maxScore: number;

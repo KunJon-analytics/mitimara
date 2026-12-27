@@ -88,6 +88,14 @@ _Avoid_: cashout, points redemption
 A named Pi accounting bucket that receives a configured share of inbound Pi inflows and funds outbound **Points Exchange** payouts.
 _Avoid_: fund, treasury bucket
 
+**Reward Epoch**:
+A fixed `28`-day accounting cycle that budgets up to `25%` of each active **Revenue Pot** across **Work**, **Policing**, and **Referral** pools.
+_Avoid_: settlement round, cycle, period
+
+**Epoch Share**:
+A non-transferable credit earned within a single **Reward Epoch** for verified open-world contributions, upheld policing, or activated referrals; settled into a claimable Pi payout at epoch close.
+_Avoid_: points, share token, epoch reward
+
 **Mara Assistant**:
 MitiMara's grounded support assistant that answers authenticated **User** questions using retrieved site documentation, declining to invent answers unsupported by retrieved context.
 _Avoid_: chatbot, Bamboo, RAG route
