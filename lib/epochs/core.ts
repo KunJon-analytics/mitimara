@@ -21,6 +21,7 @@ import {
   type EpochClaimSnapshot,
   type EpochClosePlan,
   type EpochDueEpochRecord,
+  type EpochEvent,
   type EpochPool,
   type EpochPoolClosePlan,
   type EpochPoolTotals,
@@ -251,6 +252,7 @@ function compareNewestFirst(
 export function buildActiveEpochSummary(
   snapshot: EpochSummarySnapshot,
   userId?: string,
+  now: Date = new Date(),
 ): EpochActiveEpochSummary | null {
   const epoch = snapshot.epoch;
   if (!epoch) {
@@ -259,6 +261,7 @@ export function buildActiveEpochSummary(
 
   const budgets = epochBudgets(epoch);
   const totalShares: Record<EpochPool, number> = emptyPoolTotals();
+  const msRemaining = Math.max(0, epoch.endsAt.getTime() - now.getTime());
 
   for (const pool of EPOCH_POOLS) {
     totalShares[pool] = sumPositiveShares(
@@ -272,6 +275,7 @@ export function buildActiveEpochSummary(
       epochNumber: epoch.epochNumber,
       startsAt: epoch.startsAt,
       endsAt: epoch.endsAt,
+      msRemaining,
       workBudgetPi: epoch.workBudgetPi,
       policingBudgetPi: epoch.policingBudgetPi,
       referralBudgetPi: epoch.referralBudgetPi,
@@ -308,6 +312,7 @@ export function buildActiveEpochSummary(
     epochNumber: epoch.epochNumber,
     startsAt: epoch.startsAt,
     endsAt: epoch.endsAt,
+    msRemaining,
     workBudgetPi: epoch.workBudgetPi,
     policingBudgetPi: epoch.policingBudgetPi,
     referralBudgetPi: epoch.referralBudgetPi,
@@ -328,15 +333,11 @@ export function createEpochService(deps: EpochServiceDeps): EpochService {
     onEventError,
   } = deps;
 
-  async function emitSafely(event: Parameters<typeof events.send>[0]) {
+  function reportEventError(error: unknown, eventName: EpochEvent["name"]) {
     try {
-      await events.send(event);
-    } catch (error) {
-      try {
-        onEventError?.(error, event.name);
-      } catch {
-        // Event error reporting is best-effort.
-      }
+      onEventError?.(error, eventName);
+    } catch {
+      // Event error reporting is best-effort.
     }
   }
 
@@ -362,7 +363,7 @@ export function createEpochService(deps: EpochServiceDeps): EpochService {
         };
       }
 
-      await emitSafely({
+      const event: EpochEvent = {
         id: buildEpochEventId.claimPayout(claimId),
         name: "payments/app-to-user",
         data: {
@@ -372,7 +373,38 @@ export function createEpochService(deps: EpochServiceDeps): EpochService {
           uid: caller.uid,
           memo: "MitiMara Reward Epoch Payout",
         },
-      });
+      };
+
+      try {
+        await events.send(event);
+      } catch (error) {
+        reportEventError(error, event.name);
+
+        let rolledBack = false;
+        try {
+          const rollback = await stores.rollbackClaimPayout({
+            claimId,
+            callerId: caller.id,
+            claimedAt: currentNow,
+            now: now(),
+          });
+          rolledBack = rollback.rolledBack;
+        } catch (rollbackError) {
+          reportEventError(rollbackError, event.name);
+          rolledBack = false;
+        }
+
+        return {
+          ok: false,
+          failure: "provider_unavailable",
+          status: 503,
+          message: rolledBack
+            ? "Failed to emit epoch payout event; claim was restored and can be retried"
+            : "Failed to emit epoch payout event after claim commit",
+          retryable: true,
+          committed: !rolledBack,
+        };
+      }
 
       return { ok: true, claimId, amountPi: decision.amountPi };
     } catch (error) {
@@ -391,7 +423,7 @@ export function createEpochService(deps: EpochServiceDeps): EpochService {
     userId?: string,
   ): Promise<EpochActiveEpochSummary | null> {
     const snapshot = await stores.getActiveEpochSnapshot(userId);
-    return buildActiveEpochSummary(snapshot, userId);
+    return buildActiveEpochSummary(snapshot, userId, now());
   }
 
   return { claimEpochPayout, getActiveEpochSummary };

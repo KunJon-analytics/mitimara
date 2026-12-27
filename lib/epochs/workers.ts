@@ -11,9 +11,12 @@ import type {
 export const EXPIRY_BATCH_LIMIT = 100;
 
 export const epochStepId = {
-  closeDueEpoch: "epochs.close-due-epoch.settle",
-  closeDueEpochEmitTelegram: (epochNumber: number) =>
-    `epochs.close-due-epoch.emit-telegram:${epochNumber}`,
+  closeDueEpoch: {
+    findDue: "find-due-epoch",
+    settle: (epochNumber: number) => `settle-epoch-${epochNumber}`,
+    emitTelegram: (epochNumber: number) =>
+      `emit-epoch-settled-${epochNumber}`,
+  },
   expireUnclaimedPayouts: "epochs.expire-unclaimed-payouts.sweep",
 } as const;
 
@@ -39,8 +42,17 @@ export function createEpochWorkers(deps: EpochWorkersDeps): EpochWorkers {
   async function closeDueEpoch(
     steps: EpochStepPort,
   ): Promise<EpochCloseDueResult> {
-    const result = await steps.run(epochStepId.closeDueEpoch, () =>
-      stores.closeDueEpoch(now()),
+    const due = await steps.run(
+      epochStepId.closeDueEpoch.findDue,
+      () => stores.findDueEpoch(now()),
+    );
+    if (!due) {
+      return { outcome: "noop" };
+    }
+
+    const result = await steps.run(
+      epochStepId.closeDueEpoch.settle(due.epochNumber),
+      () => stores.settleDueEpoch(due.epochNumber, now()),
     );
 
     if (result.outcome !== "settled") {
@@ -48,7 +60,7 @@ export function createEpochWorkers(deps: EpochWorkersDeps): EpochWorkers {
     }
 
     await steps.emit(
-      epochStepId.closeDueEpochEmitTelegram(result.epochNumber),
+      epochStepId.closeDueEpoch.emitTelegram(result.epochNumber),
       {
         id: buildEpochEventId.tgEpochSettled(result.epochNumber),
         name: "notifications/telegram.post",

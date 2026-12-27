@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 import {
@@ -73,6 +73,59 @@ export function createInngestEpochStepPort(
 }
 
 export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
+  async function loadSettledSummary(
+    tx: Prisma.TransactionClient,
+    epoch: { id: string; epochNumber: number },
+  ): Promise<EpochCloseDueResult> {
+    const nextEpoch = await tx.rewardEpoch.findUnique({
+      where: { epochNumber: epoch.epochNumber + 1 },
+      select: {
+        id: true,
+        workBudgetPi: true,
+        policingBudgetPi: true,
+        referralBudgetPi: true,
+      },
+    });
+    const [claims, rolloversCreated] = await Promise.all([
+      tx.epochPayoutClaim.findMany({
+        where: { epochId: epoch.id },
+        select: { pool: true, amountPi: true },
+      }),
+      tx.epochShare.count({
+        where: { sourceType: "ROLLOVER", sourceId: epoch.id },
+      }),
+    ]);
+
+    const poolStroops: Record<EpochPool, number> = {
+      WORK: 0,
+      POLICING: 0,
+      REFERRAL: 0,
+    };
+    for (const claim of claims) {
+      poolStroops[claim.pool] += piToStroopInteger(claim.amountPi);
+    }
+
+    return {
+      outcome: "settled",
+      epochId: epoch.id,
+      epochNumber: epoch.epochNumber,
+      nextEpochId: nextEpoch?.id ?? "",
+      nextEpochNumber: epoch.epochNumber + 1,
+      claimsCreated: claims.length,
+      rolloversCreated,
+      totalAllocatedPi: {
+        WORK: stroopIntegerToPi(poolStroops.WORK),
+        POLICING: stroopIntegerToPi(poolStroops.POLICING),
+        REFERRAL: stroopIntegerToPi(poolStroops.REFERRAL),
+      },
+      nextBudgets: {
+        workBudgetPi: nextEpoch?.workBudgetPi ?? 0,
+        policingBudgetPi: nextEpoch?.policingBudgetPi ?? 0,
+        referralBudgetPi: nextEpoch?.referralBudgetPi ?? 0,
+      },
+    };
+  }
+
   return {
     async getActiveEpochSnapshot(userId) {
       const epoch = await prisma.rewardEpoch.findFirst({
@@ -175,25 +228,65 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
       );
     },
 
-    async closeDueEpoch(now): Promise<EpochCloseDueResult> {
+    async rollbackClaimPayout(input) {
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx) => {
+            const activePayment = await tx.payment.findFirst({
+              where: {
+                type: "EPOCH_PAYOUT",
+                purposeId: input.claimId,
+                status: { not: "CANCELLED" },
+              },
+              select: { paymentId: true },
+            });
+            if (activePayment) {
+              return { rolledBack: false };
+            }
+
+            const reverted = await tx.epochPayoutClaim.updateMany({
+              where: {
+                id: input.claimId,
+                userId: input.callerId,
+                status: "CLAIMED",
+                claimedAt: input.claimedAt,
+              },
+              data: { status: "CLAIMABLE", claimedAt: null },
+            });
+
+            return { rolledBack: reverted.count === 1 };
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
+
+    async findDueEpoch(now) {
+      const due = await prisma.rewardEpoch.findFirst({
+        where: { status: "OPEN", endsAt: { lte: now } },
+        orderBy: { epochNumber: "asc" },
+        select: { id: true, epochNumber: true },
+      });
+      return due
+        ? { epochId: due.id, epochNumber: due.epochNumber }
+        : null;
+    },
+
+    async settleDueEpoch(epochNumber, now): Promise<EpochCloseDueResult> {
       return withSerializableRetry(() =>
         prisma.$transaction(
           async (tx): Promise<EpochCloseDueResult> => {
-            const due = await tx.rewardEpoch.findFirst({
-              where: { status: "OPEN", endsAt: { lte: now } },
-              orderBy: { epochNumber: "asc" },
+            const epoch = await tx.rewardEpoch.findUnique({
+              where: { epochNumber },
               select: EPOCH_SELECT,
             });
-            if (!due) {
+            if (!epoch) {
               return { outcome: "noop" };
             }
-
-            const epoch = await tx.rewardEpoch.findUnique({
-              where: { id: due.id },
-              select: EPOCH_SELECT,
-            });
+            if (epoch.status === "SETTLED") {
+              return loadSettledSummary(tx, epoch);
+            }
             if (
-              !epoch ||
               epoch.status !== "OPEN" ||
               epoch.endsAt.getTime() > now.getTime()
             ) {
@@ -273,23 +366,33 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
               }
             }
 
-            const nextEpoch = await tx.rewardEpoch.create({
-              data: {
-                epochNumber: plan.nextEpoch.epochNumber,
-                status: "OPEN",
-                startsAt: plan.nextEpoch.startsAt,
-                endsAt: plan.nextEpoch.endsAt,
-                workBudgetPi: plan.nextEpoch.workBudgetPi,
-                policingBudgetPi: plan.nextEpoch.policingBudgetPi,
-                referralBudgetPi: plan.nextEpoch.referralBudgetPi,
-              },
+            const existingNext = await tx.rewardEpoch.findUnique({
+              where: { epochNumber: plan.nextEpoch.epochNumber },
               select: { id: true },
             });
+            let nextEpochId: string;
+            if (existingNext) {
+              nextEpochId = existingNext.id;
+            } else {
+              const nextEpoch = await tx.rewardEpoch.create({
+                data: {
+                  epochNumber: plan.nextEpoch.epochNumber,
+                  status: "OPEN",
+                  startsAt: plan.nextEpoch.startsAt,
+                  endsAt: plan.nextEpoch.endsAt,
+                  workBudgetPi: plan.nextEpoch.workBudgetPi,
+                  policingBudgetPi: plan.nextEpoch.policingBudgetPi,
+                  referralBudgetPi: plan.nextEpoch.referralBudgetPi,
+                },
+                select: { id: true },
+              });
+              nextEpochId = nextEpoch.id;
+            }
 
             if (plan.rollovers.length > 0) {
               await tx.epochShare.createMany({
                 data: plan.rollovers.map((rollover) => ({
-                  epochId: nextEpoch.id,
+                  epochId: nextEpochId,
                   userId: rollover.userId,
                   pool: rollover.pool,
                   sourceType: "ROLLOVER",
@@ -313,7 +416,7 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
               outcome: "settled",
               epochId: plan.epochId,
               epochNumber: plan.epochNumber,
-              nextEpochId: nextEpoch.id,
+              nextEpochId,
               nextEpochNumber: plan.nextEpoch.epochNumber,
               claimsCreated: plan.claims.length,
               rolloversCreated: plan.rollovers.length,
@@ -355,6 +458,21 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
               select: { id: true, pool: true, amountPi: true },
             });
 
+            const blockedClaimIds = new Set<string>();
+            if (due.length > 0) {
+              const activePayments = await tx.payment.findMany({
+                where: {
+                  type: "EPOCH_PAYOUT",
+                  purposeId: { in: due.map((claim) => claim.id) },
+                  status: { not: "CANCELLED" },
+                },
+                select: { purposeId: true },
+              });
+              for (const payment of activePayments) {
+                blockedClaimIds.add(payment.purposeId);
+              }
+            }
+
             const poolStroops: Record<EpochPool, number> = {
               WORK: 0,
               POLICING: 0,
@@ -363,6 +481,9 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
             let expiredCount = 0;
 
             for (const claim of due) {
+              if (blockedClaimIds.has(claim.id)) {
+                continue;
+              }
               const updated = await tx.epochPayoutClaim.updateMany({
                 where: {
                   id: claim.id,

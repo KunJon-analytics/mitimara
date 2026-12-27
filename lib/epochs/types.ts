@@ -159,6 +159,7 @@ export type EpochActiveEpochSummary = Readonly<{
   epochNumber: number;
   startsAt: Date;
   endsAt: Date;
+  msRemaining: number;
   workBudgetPi: number;
   policingBudgetPi: number;
   referralBudgetPi: number;
@@ -269,6 +270,13 @@ export type EpochExpiryResult = Readonly<{
   returnedPi: EpochPoolTotals;
 }>;
 
+export type EpochClaimRollbackInput = Readonly<{
+  claimId: string;
+  callerId: string;
+  claimedAt: Date;
+  now: Date;
+}>;
+
 export type EpochStore = {
   getActiveEpochSnapshot(userId?: string): Promise<EpochSummarySnapshot>;
   claimPayout(
@@ -277,7 +285,16 @@ export type EpochStore = {
     now: Date,
     decide: (snapshot: EpochClaimSnapshot) => EpochClaimDecision,
   ): Promise<EpochClaimDecision>;
-  closeDueEpoch(now: Date): Promise<EpochCloseDueResult>;
+  rollbackClaimPayout(
+    input: EpochClaimRollbackInput,
+  ): Promise<{ rolledBack: boolean }>;
+  findDueEpoch(
+    now: Date,
+  ): Promise<{ epochId: string; epochNumber: number } | null>;
+  settleDueEpoch(
+    epochNumber: number,
+    now: Date,
+  ): Promise<EpochCloseDueResult>;
   expireUnclaimedPayouts(
     now: Date,
     take: number,

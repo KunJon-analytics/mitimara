@@ -16,6 +16,7 @@ import {
 import { epochStepId } from "@/lib/epochs/workers";
 
 const NOW = new Date("2027-01-29T00:00:00.000Z");
+const SUMMARY_NOW = new Date("2027-01-15T00:00:00.000Z");
 const EPOCH_START = new Date("2027-01-01T00:00:00.000Z");
 const EPOCH_END = new Date("2027-01-29T00:00:00.000Z");
 
@@ -296,6 +297,119 @@ describe("closeDueEpoch — dust rollover and zero-budget pools", () => {
     });
   });
 
+  it("reuses a pre-existing epochNumber N+1 instead of creating a duplicate", async () => {
+    const seed: InMemoryEpochStoreSeed = {
+      epochs: [
+        {
+          id: "epoch-1",
+          epochNumber: 1,
+          status: "OPEN",
+          startsAt: EPOCH_START,
+          endsAt: EPOCH_END,
+          workBudgetPi: 1,
+          policingBudgetPi: 0,
+          referralBudgetPi: 0,
+        },
+        {
+          id: "precreated-epoch-2",
+          epochNumber: 2,
+          status: "OPEN",
+          startsAt: EPOCH_END,
+          endsAt: addDays(EPOCH_END, 28),
+          workBudgetPi: 99,
+          policingBudgetPi: 88,
+          referralBudgetPi: 77,
+        },
+      ],
+      shares: [
+        {
+          epochId: "epoch-1",
+          userId: "dusty",
+          pool: "WORK",
+          shares: 0.98,
+          sourceId: "dusty-work",
+        },
+        {
+          epochId: "epoch-1",
+          userId: "solid",
+          pool: "WORK",
+          shares: 2,
+          sourceId: "solid-work",
+        },
+      ],
+      pots: { WORK: 10, POLICING: 0, REFERRAL: 0 },
+    };
+    const harness = createEpochTestHarness({ seed, now: NOW });
+
+    const result = await harness.workers.closeDueEpoch(
+      createSimulatedEpochStepPort(),
+    );
+
+    expect(result).toMatchObject({
+      outcome: "settled",
+      epochNumber: 1,
+      nextEpochId: "precreated-epoch-2",
+      nextEpochNumber: 2,
+      claimsCreated: 1,
+      rolloversCreated: 1,
+    });
+    expect(
+      harness.store
+        .listEpochs()
+        .filter((epoch) => epoch.epochNumber === 2),
+    ).toHaveLength(1);
+    const existingNext = harness.store.getEpochByNumber(2);
+    expect(existingNext?.id).toBe("precreated-epoch-2");
+    expect(existingNext?.workBudgetPi).toBe(99);
+    expect(existingNext?.policingBudgetPi).toBe(88);
+    expect(existingNext?.referralBudgetPi).toBe(77);
+    const rollovers = harness.store
+      .listShares()
+      .filter(
+        (share) =>
+          share.sourceType === "ROLLOVER" && share.sourceId === "epoch-1",
+      );
+    expect(rollovers).toHaveLength(1);
+    expect(rollovers[0]).toMatchObject({
+      epochId: "precreated-epoch-2",
+      userId: "dusty",
+      shares: 0.98,
+      status: "ACTIVE",
+    });
+  });
+
+  it("enforces unique epochNumber in the in-memory store", () => {
+    expect(() =>
+      createEpochTestHarness({
+        seed: {
+          epochs: [
+            {
+              id: "epoch-a",
+              epochNumber: 1,
+              status: "OPEN",
+              startsAt: EPOCH_START,
+              endsAt: EPOCH_END,
+              workBudgetPi: 0,
+              policingBudgetPi: 0,
+              referralBudgetPi: 0,
+            },
+            {
+              id: "epoch-b",
+              epochNumber: 1,
+              status: "OPEN",
+              startsAt: EPOCH_START,
+              endsAt: EPOCH_END,
+              workBudgetPi: 0,
+              policingBudgetPi: 0,
+              referralBudgetPi: 0,
+            },
+          ],
+        },
+        now: NOW,
+      }),
+    ).toThrow(/Duplicate epochNumber/);
+  });
+
   it("produces no claims and no rollovers for zero-budget pools", async () => {
     const seed: InMemoryEpochStoreSeed = {
       epochs: [
@@ -357,8 +471,9 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
 
   it("is idempotent when crashing before the settle step", async () => {
     const harness = buildSettlementHarness();
+    const settleStepId = epochStepId.closeDueEpoch.settle(1);
     const steps = createSimulatedEpochStepPort({
-      failBefore: epochStepId.closeDueEpoch,
+      failBefore: settleStepId,
     });
 
     await expect(harness.workers.closeDueEpoch(steps)).rejects.toBeInstanceOf(
@@ -371,16 +486,17 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
 
     const replayed = await harness.workers.closeDueEpoch(steps);
     expect(replayed).toMatchObject({ outcome: "settled", epochNumber: 1 });
-    expect(steps.runCounts[epochStepId.closeDueEpoch]).toBe(1);
+    expect(steps.runCounts[settleStepId]).toBe(1);
     expect(steps.emitted).toHaveLength(1);
     expect(harness.store.listClaims()).toHaveLength(4);
     expect(harness.store.getPotBalance("WORK")).toBe(99.3);
   });
 
-  it("is idempotent when crashing after the settle step commits", async () => {
+  it("is idempotent when crashing after the settle step memoizes", async () => {
     const harness = buildSettlementHarness();
+    const settleStepId = epochStepId.closeDueEpoch.settle(1);
     const steps = createSimulatedEpochStepPort({
-      failAt: epochStepId.closeDueEpoch,
+      failAt: settleStepId,
     });
 
     await expect(harness.workers.closeDueEpoch(steps)).rejects.toBeInstanceOf(
@@ -392,8 +508,8 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
 
     const replayed = await harness.workers.closeDueEpoch(steps);
     expect(replayed).toMatchObject({ outcome: "settled", epochNumber: 1 });
-    expect(steps.runCounts[epochStepId.closeDueEpoch]).toBe(1);
-    expect(steps.runAttempts[epochStepId.closeDueEpoch]).toBe(2);
+    expect(steps.runCounts[settleStepId]).toBe(1);
+    expect(steps.runAttempts[settleStepId]).toBe(2);
     expect(steps.emitted).toHaveLength(1);
     expect(harness.store.listClaims()).toHaveLength(4);
     expect(harness.store.getPotBalance("WORK")).toBe(99.3);
@@ -404,9 +520,63 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
     ).toHaveLength(1);
   });
 
+  it("recovers when crashing right after the settle TX commits before step memoization", async () => {
+    const baseSeed = standardSettlementSeed();
+    const seed: InMemoryEpochStoreSeed = {
+      ...baseSeed,
+      shares: [
+        ...(baseSeed.shares ?? []),
+        {
+          epochId: "epoch-1",
+          userId: "dusty",
+          pool: "WORK",
+          shares: 0.1,
+          sourceId: "dusty-share",
+        },
+      ],
+    };
+    const harness = createEpochTestHarness({ seed, now: NOW });
+    const settleStepId = epochStepId.closeDueEpoch.settle(1);
+    const steps = createSimulatedEpochStepPort({
+      failAfterCommit: settleStepId,
+    });
+
+    await expect(harness.workers.closeDueEpoch(steps)).rejects.toBeInstanceOf(
+      SimulatedEpochStepCrash,
+    );
+    expect(harness.store.getEpochByNumber(1)?.status).toBe("SETTLED");
+    expect(harness.store.listClaims()).toHaveLength(4);
+    expect(harness.store.getPotBalance("WORK")).toBe(99.3);
+    expect(
+      harness.store
+        .listShares()
+        .filter((share) => share.sourceType === "ROLLOVER"),
+    ).toHaveLength(1);
+    expect(steps.emitted).toEqual([]);
+    const snapshotAfterCrash = harness.store.snapshot();
+
+    const replayed = await harness.workers.closeDueEpoch(steps);
+
+    expect(replayed).toMatchObject({
+      outcome: "settled",
+      epochNumber: 1,
+      claimsCreated: 4,
+      rolloversCreated: 1,
+      totalAllocatedPi: { WORK: 0.7, POLICING: 0.4, REFERRAL: 0.1 },
+    });
+    expect(harness.store.snapshot()).toEqual(snapshotAfterCrash);
+    expect(steps.runCounts[settleStepId]).toBe(2);
+    expect(steps.emitted).toHaveLength(1);
+    expect(steps.emitted[0]).toMatchObject({
+      id: buildEpochEventId.tgEpochSettled(1),
+      name: "notifications/telegram.post",
+      data: { type: "BROADCAST" },
+    });
+  });
+
   it("is idempotent when crashing before the telegram emit", async () => {
     const harness = buildSettlementHarness();
-    const emitStepId = epochStepId.closeDueEpochEmitTelegram(1);
+    const emitStepId = epochStepId.closeDueEpoch.emitTelegram(1);
     const steps = createSimulatedEpochStepPort({ failBefore: emitStepId });
 
     await expect(harness.workers.closeDueEpoch(steps)).rejects.toBeInstanceOf(
@@ -424,7 +594,7 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
 
   it("is idempotent when crashing after the telegram emit", async () => {
     const harness = buildSettlementHarness();
-    const emitStepId = epochStepId.closeDueEpochEmitTelegram(1);
+    const emitStepId = epochStepId.closeDueEpoch.emitTelegram(1);
     const steps = createSimulatedEpochStepPort({ failAt: emitStepId });
 
     await expect(harness.workers.closeDueEpoch(steps)).rejects.toBeInstanceOf(
@@ -695,7 +865,7 @@ describe("claimEpochPayout", () => {
     expect(harness.events.sent).toHaveLength(1);
   });
 
-  it("returns success after commit even when event emission fails", async () => {
+  it("rolls back CLAIMED to CLAIMABLE on emit failure, returns retryable 503, and succeeds on retry", async () => {
     const onEventError = vi.fn();
     const harness = createEpochTestHarness({
       seed: claimSeed(),
@@ -710,14 +880,137 @@ describe("claimEpochPayout", () => {
       "claim-ok",
     );
 
-    expect(result).toEqual({ ok: true, claimId: "claim-ok", amountPi: 1.25 });
-    expect(harness.store.getClaim("claim-ok")?.status).toBe("CLAIMED");
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "provider_unavailable",
+      status: 503,
+      retryable: true,
+      committed: false,
+    });
+    expect(harness.store.getClaim("claim-ok")).toMatchObject({
+      status: "CLAIMABLE",
+      claimedAt: null,
+    });
     expect(harness.events.attempted).toHaveLength(1);
     expect(harness.events.sent).toEqual([]);
+    expect(onEventError).toHaveBeenCalledTimes(1);
     expect(onEventError).toHaveBeenCalledWith(
       sendError,
       "payments/app-to-user",
     );
+
+    const retry = await harness.service.claimEpochPayout(
+      { id: "user-1", uid: "uid-1" },
+      "claim-ok",
+    );
+
+    expect(retry).toEqual({ ok: true, claimId: "claim-ok", amountPi: 1.25 });
+    const claim = harness.store.getClaim("claim-ok");
+    expect(claim?.status).toBe("CLAIMED");
+    expect(claim?.claimedAt?.getTime()).toBe(NOW.getTime());
+    expect(harness.events.attempted).toHaveLength(2);
+    expect(harness.events.sent).toEqual([
+      {
+        id: buildEpochEventId.claimPayout("claim-ok"),
+        name: "payments/app-to-user",
+        data: {
+          type: "EPOCH_PAYOUT",
+          purpose: "claim-ok",
+          amount: 1.25,
+          uid: "uid-1",
+          memo: "MitiMara Reward Epoch Payout",
+        },
+      },
+    ]);
+  });
+
+  it("keeps the claim CLAIMED with committed=true when rollback is blocked by an active EPOCH_PAYOUT payment", async () => {
+    const onEventError = vi.fn();
+    const seed: InMemoryEpochStoreSeed = {
+      ...claimSeed(),
+      payments: [
+        {
+          id: "payment-active",
+          type: "EPOCH_PAYOUT",
+          purposeId: "claim-ok",
+          status: "INITIALIZED",
+        },
+      ],
+    };
+    const harness = createEpochTestHarness({
+      seed,
+      now: NOW,
+      onEventError,
+    });
+    harness.events.failNext(new Error("inngest unavailable"));
+
+    const result = await harness.service.claimEpochPayout(
+      { id: "user-1", uid: "uid-1" },
+      "claim-ok",
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "provider_unavailable",
+      status: 503,
+      retryable: true,
+      committed: true,
+    });
+    expect(harness.store.getClaim("claim-ok")?.status).toBe("CLAIMED");
+    expect(harness.store.getClaim("claim-ok")?.claimedAt?.getTime()).toBe(
+      NOW.getTime(),
+    );
+    expect(onEventError).toHaveBeenCalledTimes(1);
+
+    const retry = await harness.service.claimEpochPayout(
+      { id: "user-1", uid: "uid-1" },
+      "claim-ok",
+    );
+    expect(retry).toMatchObject({
+      ok: false,
+      failure: "not_claimable",
+      status: 409,
+    });
+    expect(harness.events.attempted).toHaveLength(1);
+  });
+
+  it("does not treat a cancelled EPOCH_PAYOUT payment as blocking rollback", async () => {
+    const seed: InMemoryEpochStoreSeed = {
+      ...claimSeed(),
+      payments: [
+        {
+          id: "payment-cancelled",
+          type: "EPOCH_PAYOUT",
+          purposeId: "claim-ok",
+          status: "CANCELLED",
+        },
+      ],
+    };
+    const harness = createEpochTestHarness({
+      seed,
+      now: NOW,
+    });
+    harness.events.failNext(new Error("inngest unavailable"));
+
+    const result = await harness.service.claimEpochPayout(
+      { id: "user-1", uid: "uid-1" },
+      "claim-ok",
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "provider_unavailable",
+      status: 503,
+      retryable: true,
+      committed: false,
+    });
+    expect(harness.store.getClaim("claim-ok")?.status).toBe("CLAIMABLE");
+
+    const retry = await harness.service.claimEpochPayout(
+      { id: "user-1", uid: "uid-1" },
+      "claim-ok",
+    );
+    expect(retry).toEqual({ ok: true, claimId: "claim-ok", amountPi: 1.25 });
   });
 });
 
@@ -836,6 +1129,95 @@ describe("expireUnclaimedPayouts", () => {
     expect(harness.store.getPotBalance("WORK")).toBe(10.3);
     expect(harness.store.getPotBalance("POLICING")).toBe(22.5);
     expect(harness.store.getPotBalance("REFERRAL")).toBe(30.1);
+  });
+
+  it("does not expire a claim that already has a non-cancelled EPOCH_PAYOUT Payment", async () => {
+    const seed: InMemoryEpochStoreSeed = {
+      epochs: [
+        {
+          id: "epoch-1",
+          epochNumber: 1,
+          status: "SETTLED",
+          startsAt: EPOCH_START,
+          endsAt: EPOCH_END,
+          workBudgetPi: 25,
+          policingBudgetPi: 12.5,
+          referralBudgetPi: 5,
+          settledAt: EPOCH_END,
+        },
+      ],
+      claims: [
+        {
+          id: "blocked",
+          epochId: "epoch-1",
+          userId: "user-a",
+          pool: "WORK",
+          amountPi: 1,
+          status: "CLAIMABLE",
+          expiresAt: new Date(NOW.getTime() - 1000),
+        },
+        {
+          id: "cancelled-payment-claim",
+          epochId: "epoch-1",
+          userId: "user-b",
+          pool: "WORK",
+          amountPi: 0.5,
+          status: "CLAIMABLE",
+          expiresAt: new Date(NOW.getTime() - 2000),
+        },
+        {
+          id: "normal",
+          epochId: "epoch-1",
+          userId: "user-c",
+          pool: "POLICING",
+          amountPi: 0.2,
+          status: "CLAIMABLE",
+          expiresAt: new Date(NOW.getTime() - 3000),
+        },
+      ],
+      payments: [
+        {
+          id: "active-payout",
+          type: "EPOCH_PAYOUT",
+          purposeId: "blocked",
+          status: "COMPLETED",
+        },
+        {
+          id: "cancelled-payout",
+          type: "EPOCH_PAYOUT",
+          purposeId: "cancelled-payment-claim",
+          status: "CANCELLED",
+        },
+      ],
+      pots: { WORK: 10, POLICING: 20, REFERRAL: 30 },
+    };
+    const harness = createEpochTestHarness({ seed, now: NOW });
+
+    const result = await harness.workers.expireUnclaimedPayouts(
+      createSimulatedEpochStepPort(),
+    );
+
+    expect(result).toEqual({
+      expiredCount: 2,
+      returnedPi: { WORK: 0.5, POLICING: 0.2, REFERRAL: 0 },
+    });
+    expect(harness.store.getPotBalance("WORK")).toBe(10.5);
+    expect(harness.store.getPotBalance("POLICING")).toBe(20.2);
+    expect(harness.store.getClaim("blocked")?.status).toBe("CLAIMABLE");
+    expect(
+      harness.store.getClaim("cancelled-payment-claim")?.status,
+    ).toBe("EXPIRED");
+    expect(harness.store.getClaim("normal")?.status).toBe("EXPIRED");
+
+    const retry = await harness.workers.expireUnclaimedPayouts(
+      createSimulatedEpochStepPort(),
+    );
+    expect(retry).toEqual({
+      expiredCount: 0,
+      returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+    });
+    expect(harness.store.getPotBalance("WORK")).toBe(10.5);
+    expect(harness.store.getClaim("blocked")?.status).toBe("CLAIMABLE");
   });
 
   it("expires at most 100 claims per run, oldest expiry and id first", async () => {
@@ -1060,10 +1442,10 @@ describe("getActiveEpochSummary", () => {
     expect(await harness.service.getActiveEpochSummary("user-a")).toBeNull();
   });
 
-  it("returns the active epoch budgets and total active shares without userId", async () => {
+  it("returns the active epoch budgets, total active shares, and msRemaining without userId", async () => {
     const harness = createEpochTestHarness({
       seed: summarySeed(),
-      now: NOW,
+      now: SUMMARY_NOW,
     });
 
     const summary = await harness.service.getActiveEpochSummary();
@@ -1074,18 +1456,31 @@ describe("getActiveEpochSummary", () => {
       epochNumber: 2,
       startsAt: EPOCH_START,
       endsAt: EPOCH_END,
+      msRemaining: EPOCH_END.getTime() - SUMMARY_NOW.getTime(),
       workBudgetPi: 25,
       policingBudgetPi: 10,
       referralBudgetPi: 5,
       totalShares: { WORK: 1000, POLICING: 20, REFERRAL: 10 },
       user: null,
     });
+    expect(summary?.msRemaining).toBe(14 * 24 * 60 * 60 * 1000);
+  });
+
+  it("clamps msRemaining to zero when now is past endsAt", async () => {
+    const harness = createEpochTestHarness({
+      seed: summarySeed(),
+      now: addDays(EPOCH_END, 1),
+    });
+
+    const summary = await harness.service.getActiveEpochSummary();
+
+    expect(summary?.msRemaining).toBe(0);
   });
 
   it("includes user shares, plan-derived estimated payouts, and newest-first claims", async () => {
     const harness = createEpochTestHarness({
       seed: summarySeed(),
-      now: NOW,
+      now: SUMMARY_NOW,
     });
 
     const summary = await harness.service.getActiveEpochSummary("user-a");

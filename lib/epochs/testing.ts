@@ -75,6 +75,25 @@ export type InMemoryEpochPot = {
   balance: number;
 };
 
+export type InMemoryEpochPaymentStatus =
+  | "INITIALIZED"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type InMemoryEpochPayment = {
+  id: string;
+  type: string;
+  purposeId: string;
+  status: InMemoryEpochPaymentStatus;
+};
+
+export type InMemoryEpochPaymentSeed = {
+  id?: string;
+  type?: string;
+  purposeId: string;
+  status?: InMemoryEpochPaymentStatus;
+};
+
 export type InMemoryEpochSeed = {
   id: string;
   epochNumber: number;
@@ -121,6 +140,7 @@ export type InMemoryEpochStoreSeed = {
   shares?: readonly InMemoryEpochShareSeed[];
   claims?: readonly InMemoryEpochPayoutClaimSeed[];
   pots?: Partial<Record<EpochPool, number>>;
+  payments?: readonly InMemoryEpochPaymentSeed[];
 };
 
 export type InMemoryEpochStoreOptions = {
@@ -132,6 +152,7 @@ export type InMemoryEpochStoreSnapshot = {
   shares: InMemoryEpochShare[];
   claims: InMemoryEpochPayoutClaim[];
   pots: InMemoryEpochPot[];
+  payments: InMemoryEpochPayment[];
 };
 
 export type InMemoryEpochStore = EpochStore & {
@@ -139,6 +160,7 @@ export type InMemoryEpochStore = EpochStore & {
   shares: Map<string, InMemoryEpochShare>;
   claims: Map<string, InMemoryEpochPayoutClaim>;
   pots: Map<string, InMemoryEpochPot>;
+  payments: Map<string, InMemoryEpochPayment>;
   getEpochByNumber(epochNumber: number): InMemoryEpoch | undefined;
   getClaim(claimId: string): InMemoryEpochPayoutClaim | undefined;
   getPotBalance(pool: EpochPool): number;
@@ -146,6 +168,7 @@ export type InMemoryEpochStore = EpochStore & {
   listEpochs(): InMemoryEpoch[];
   listShares(): InMemoryEpochShare[];
   listClaims(): InMemoryEpochPayoutClaim[];
+  listPayments(): InMemoryEpochPayment[];
   snapshot(): InMemoryEpochStoreSnapshot;
 };
 
@@ -183,6 +206,7 @@ type EpochStoreState = {
   shares: Map<string, InMemoryEpochShare>;
   claims: Map<string, InMemoryEpochPayoutClaim>;
   pots: Map<string, InMemoryEpochPot>;
+  payments: Map<string, InMemoryEpochPayment>;
 };
 
 function cloneState(state: EpochStoreState): EpochStoreState {
@@ -198,6 +222,9 @@ function cloneState(state: EpochStoreState): EpochStoreState {
     ),
     pots: new Map(
       Array.from(state.pots, ([name, pot]) => [name, { ...pot }]),
+    ),
+    payments: new Map(
+      Array.from(state.payments, ([id, payment]) => [id, { ...payment }]),
     ),
   };
 }
@@ -225,6 +252,78 @@ function readPotBalances(state: EpochStoreState): Record<EpochPool, number> {
   };
 }
 
+function findEpochByNumberInState(
+  state: EpochStoreState,
+  epochNumber: number,
+): InMemoryEpoch | undefined {
+  for (const epoch of state.epochs.values()) {
+    if (epoch.epochNumber === epochNumber) {
+      return epoch;
+    }
+  }
+  return undefined;
+}
+
+function hasActivePayoutPayment(
+  state: EpochStoreState,
+  claimId: string,
+): boolean {
+  for (const payment of state.payments.values()) {
+    if (
+      payment.type === "EPOCH_PAYOUT" &&
+      payment.purposeId === claimId &&
+      payment.status !== "CANCELLED"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function buildSettledSummary(
+  state: EpochStoreState,
+  epoch: InMemoryEpoch,
+): EpochCloseDueResult {
+  const nextEpoch = findEpochByNumberInState(
+    state,
+    epoch.epochNumber + 1,
+  );
+  const claims = Array.from(state.claims.values()).filter(
+    (claim) => claim.epochId === epoch.id,
+  );
+  const rolloversCreated = Array.from(state.shares.values()).filter(
+    (share) =>
+      share.sourceType === "ROLLOVER" && share.sourceId === epoch.id,
+  ).length;
+  const poolStroops: Record<EpochPool, number> = {
+    WORK: 0,
+    POLICING: 0,
+    REFERRAL: 0,
+  };
+  for (const claim of claims) {
+    poolStroops[claim.pool] += piToStroopInteger(claim.amountPi);
+  }
+  return {
+    outcome: "settled",
+    epochId: epoch.id,
+    epochNumber: epoch.epochNumber,
+    nextEpochId: nextEpoch?.id ?? "",
+    nextEpochNumber: epoch.epochNumber + 1,
+    claimsCreated: claims.length,
+    rolloversCreated,
+    totalAllocatedPi: {
+      WORK: stroopIntegerToPi(poolStroops.WORK),
+      POLICING: stroopIntegerToPi(poolStroops.POLICING),
+      REFERRAL: stroopIntegerToPi(poolStroops.REFERRAL),
+    },
+    nextBudgets: {
+      workBudgetPi: nextEpoch?.workBudgetPi ?? 0,
+      policingBudgetPi: nextEpoch?.policingBudgetPi ?? 0,
+      referralBudgetPi: nextEpoch?.referralBudgetPi ?? 0,
+    },
+  };
+}
+
 export function createInMemoryEpochStore(
   seed: InMemoryEpochStoreSeed = {},
   options: InMemoryEpochStoreOptions = {},
@@ -235,6 +334,7 @@ export function createInMemoryEpochStore(
     shares: new Map(),
     claims: new Map(),
     pots: new Map(),
+    payments: new Map(),
   };
 
   for (const pot of EPOCH_POOLS) {
@@ -246,6 +346,15 @@ export function createInMemoryEpochStore(
   }
 
   for (const epochSeed of seed.epochs ?? []) {
+    if (
+      Array.from(state.epochs.values()).some(
+        (epoch) => epoch.epochNumber === epochSeed.epochNumber,
+      )
+    ) {
+      throw new Error(
+        `Duplicate epochNumber ${epochSeed.epochNumber} violates @unique`,
+      );
+    }
     const createdAt = epochSeed.createdAt
       ? cloneDate(epochSeed.createdAt)
       : cloneDate(now());
@@ -319,6 +428,21 @@ export function createInMemoryEpochStore(
     });
   });
 
+  (seed.payments ?? []).forEach((paymentSeed, index) => {
+    let id = paymentSeed.id ?? `seed-payment-${index + 1}`;
+    let suffix = 1;
+    while (state.payments.has(id)) {
+      id = `${paymentSeed.id ?? `seed-payment-${index + 1}`}-${suffix}`;
+      suffix += 1;
+    }
+    state.payments.set(id, {
+      id,
+      type: paymentSeed.type ?? "EPOCH_PAYOUT",
+      purposeId: paymentSeed.purposeId,
+      status: paymentSeed.status ?? "INITIALIZED",
+    });
+  });
+
   async function withTransaction<T>(
     run: (draft: EpochStoreState) => T | Promise<T>,
   ): Promise<T> {
@@ -328,18 +452,14 @@ export function createInMemoryEpochStore(
     replaceMap(state.shares, draft.shares);
     replaceMap(state.claims, draft.claims);
     replaceMap(state.pots, draft.pots);
+    replaceMap(state.payments, draft.payments);
     return result;
   }
 
   function getEpochByNumber(
     epochNumber: number,
   ): InMemoryEpoch | undefined {
-    for (const epoch of state.epochs.values()) {
-      if (epoch.epochNumber === epochNumber) {
-        return epoch;
-      }
-    }
-    return undefined;
+    return findEpochByNumberInState(state, epochNumber);
   }
 
   const store: InMemoryEpochStore = {
@@ -347,6 +467,7 @@ export function createInMemoryEpochStore(
     shares: state.shares,
     claims: state.claims,
     pots: state.pots,
+    payments: state.payments,
 
     getEpochByNumber,
     getClaim(claimId) {
@@ -374,6 +495,11 @@ export function createInMemoryEpochStore(
         a.id.localeCompare(b.id),
       );
     },
+    listPayments() {
+      return Array.from(state.payments.values(), (payment) => ({
+        ...payment,
+      })).sort((a, b) => a.id.localeCompare(b.id));
+    },
     snapshot() {
       return {
         epochs: store.listEpochs(),
@@ -382,6 +508,7 @@ export function createInMemoryEpochStore(
         pots: Array.from(state.pots.values(), (pot) => ({ ...pot })).sort(
           (a, b) => a.name.localeCompare(b.name),
         ),
+        payments: store.listPayments(),
       };
     },
 
@@ -487,23 +614,57 @@ export function createInMemoryEpochStore(
       });
     },
 
-    async closeDueEpoch(nowDate): Promise<EpochCloseDueResult> {
-      return withTransaction<EpochCloseDueResult>((draft) => {
-        const due = Array.from(draft.epochs.values())
-          .filter(
-            (epoch) =>
-              epoch.status === "OPEN" &&
-              epoch.endsAt.getTime() <= nowDate.getTime(),
-          )
-          .sort((a, b) => a.epochNumber - b.epochNumber)[0];
+    async rollbackClaimPayout(input) {
+      return withTransaction((draft) => {
+        if (hasActivePayoutPayment(draft, input.claimId)) {
+          return { rolledBack: false };
+        }
+        const claim = draft.claims.get(input.claimId);
+        if (
+          !claim ||
+          claim.userId !== input.callerId ||
+          claim.status !== "CLAIMED" ||
+          claim.claimedAt === null ||
+          claim.claimedAt.getTime() !== input.claimedAt.getTime()
+        ) {
+          return { rolledBack: false };
+        }
+        draft.claims.set(claim.id, {
+          ...cloneClaim(claim),
+          status: "CLAIMABLE",
+          claimedAt: null,
+          updatedAt: cloneDate(input.now),
+        });
+        return { rolledBack: true };
+      });
+    },
 
-        if (!due) {
+    async findDueEpoch(nowDate) {
+      const due = Array.from(state.epochs.values())
+        .filter(
+          (epoch) =>
+            epoch.status === "OPEN" &&
+            epoch.endsAt.getTime() <= nowDate.getTime(),
+        )
+        .sort((a, b) => a.epochNumber - b.epochNumber)[0];
+      return due
+        ? { epochId: due.id, epochNumber: due.epochNumber }
+        : null;
+    },
+
+    async settleDueEpoch(
+      epochNumber,
+      nowDate,
+    ): Promise<EpochCloseDueResult> {
+      return withTransaction<EpochCloseDueResult>((draft) => {
+        const epoch = findEpochByNumberInState(draft, epochNumber);
+        if (!epoch) {
           return { outcome: "noop" };
         }
-
-        const epoch = draft.epochs.get(due.id);
+        if (epoch.status === "SETTLED") {
+          return buildSettledSummary(draft, epoch);
+        }
         if (
-          !epoch ||
           epoch.status !== "OPEN" ||
           !(epoch.endsAt.getTime() <= nowDate.getTime())
         ) {
@@ -599,26 +760,35 @@ export function createInMemoryEpochStore(
           });
         }
 
-        const nextBaseId = `epoch-${plan.nextEpoch.epochNumber}`;
-        let nextEpochId = nextBaseId;
-        let nextSuffix = 1;
-        while (draft.epochs.has(nextEpochId)) {
-          nextEpochId = `${nextBaseId}-${nextSuffix}`;
-          nextSuffix += 1;
+        const existingNext = findEpochByNumberInState(
+          draft,
+          plan.nextEpoch.epochNumber,
+        );
+        let nextEpochId: string;
+        if (existingNext) {
+          nextEpochId = existingNext.id;
+        } else {
+          const nextBaseId = `epoch-${plan.nextEpoch.epochNumber}`;
+          nextEpochId = nextBaseId;
+          let nextSuffix = 1;
+          while (draft.epochs.has(nextEpochId)) {
+            nextEpochId = `${nextBaseId}-${nextSuffix}`;
+            nextSuffix += 1;
+          }
+          draft.epochs.set(nextEpochId, {
+            id: nextEpochId,
+            epochNumber: plan.nextEpoch.epochNumber,
+            status: "OPEN",
+            startsAt: cloneDate(plan.nextEpoch.startsAt),
+            endsAt: cloneDate(plan.nextEpoch.endsAt),
+            workBudgetPi: plan.nextEpoch.workBudgetPi,
+            policingBudgetPi: plan.nextEpoch.policingBudgetPi,
+            referralBudgetPi: plan.nextEpoch.referralBudgetPi,
+            settledAt: null,
+            createdAt: cloneDate(nowDate),
+            updatedAt: cloneDate(nowDate),
+          });
         }
-        draft.epochs.set(nextEpochId, {
-          id: nextEpochId,
-          epochNumber: plan.nextEpoch.epochNumber,
-          status: "OPEN",
-          startsAt: cloneDate(plan.nextEpoch.startsAt),
-          endsAt: cloneDate(plan.nextEpoch.endsAt),
-          workBudgetPi: plan.nextEpoch.workBudgetPi,
-          policingBudgetPi: plan.nextEpoch.policingBudgetPi,
-          referralBudgetPi: plan.nextEpoch.referralBudgetPi,
-          settledAt: null,
-          createdAt: cloneDate(nowDate),
-          updatedAt: cloneDate(nowDate),
-        });
 
         const existingShareKeys = new Set(
           Array.from(draft.shares.values(), shareUniqueKey),
@@ -712,6 +882,9 @@ export function createInMemoryEpochStore(
         let expiredCount = 0;
 
         for (const claim of due) {
+          if (hasActivePayoutPayment(draft, claim.id)) {
+            continue;
+          }
           const current = draft.claims.get(claim.id);
           if (
             !current ||
@@ -808,6 +981,7 @@ export class SimulatedEpochStepCrash extends Error {
 export type SimulatedEpochStepPortOptions = {
   failAt?: string | readonly string[] | null;
   failBefore?: string | readonly string[] | null;
+  failAfterCommit?: string | readonly string[] | null;
   failError?: unknown;
 };
 
@@ -820,6 +994,9 @@ export type SimulatedEpochStepPort = EpochStepPort & {
   lastCrashStep: string | null;
   setFailAt(failAt: string | readonly string[] | null): void;
   setFailBefore(failBefore: string | readonly string[] | null): void;
+  setFailAfterCommit(
+    failAfterCommit: string | readonly string[] | null,
+  ): void;
   resetFailures(): void;
 };
 
@@ -844,6 +1021,7 @@ export function createSimulatedEpochStepPort(
   const emitted: EpochEvent[] = [];
   let pendingFailAt = toStepSet(options.failAt);
   let pendingFailBefore = toStepSet(options.failBefore);
+  let pendingFailAfterCommit = toStepSet(options.failAfterCommit);
   let lastCrashStep: string | null = null;
 
   function maybeCrash(
@@ -874,9 +1052,13 @@ export function createSimulatedEpochStepPort(
     setFailBefore(failBefore) {
       pendingFailBefore = toStepSet(failBefore);
     },
+    setFailAfterCommit(failAfterCommit) {
+      pendingFailAfterCommit = toStepSet(failAfterCommit);
+    },
     resetFailures() {
       pendingFailAt = new Set();
       pendingFailBefore = new Set();
+      pendingFailAfterCommit = new Set();
     },
     async run<T>(id: string, fn: () => Promise<T>): Promise<T> {
       runAttempts[id] = (runAttempts[id] ?? 0) + 1;
@@ -886,6 +1068,9 @@ export function createSimulatedEpochStepPort(
       }
       runCounts[id] = (runCounts[id] ?? 0) + 1;
       const result = await fn();
+      // Real crash window: fn() committed side effects, but the step result
+      // was not persisted before the worker process died.
+      maybeCrash(pendingFailAfterCommit, id, "run");
       runMemo.set(id, result);
       maybeCrash(pendingFailAt, id, "run");
       return result;
@@ -914,6 +1099,7 @@ export type EpochTestHarnessOverrides = {
   steps?: SimulatedEpochStepPort;
   failAt?: string | readonly string[] | null;
   failBefore?: string | readonly string[] | null;
+  failAfterCommit?: string | readonly string[] | null;
 };
 
 export function createEpochTestHarness(
@@ -941,6 +1127,7 @@ export function createEpochTestHarness(
     createSimulatedEpochStepPort({
       failAt: overrides.failAt,
       failBefore: overrides.failBefore,
+      failAfterCommit: overrides.failAfterCommit,
     });
 
   return {
