@@ -15,6 +15,8 @@ import type {
   PayoutRequest,
   PiPaymentSnapshot,
   StoredPayment,
+  SurvivalTrancheClaimDecision,
+  SurvivalTrancheClaimSnapshot,
   U2APaymentType,
 } from "./domain";
 
@@ -67,12 +69,13 @@ export type PaymentFailureCode =
   | "no_eligible_trees"
   | "not_claimable"
   | "no_reward"
-  | "invalid_amount";
+  | "invalid_amount"
+  | "exchange_sunset";
 
 export type PaymentFailure = Readonly<{
   ok: false;
   failure: PaymentFailureCode;
-  status: 400 | 403 | 404 | 409 | 503;
+  status: 400 | 403 | 404 | 409 | 410 | 503;
   message: string;
   retryable?: boolean;
   committed?: boolean;
@@ -173,6 +176,12 @@ export type LocalBountyStorePort = {
   setLocation(localBountyId: string, location: string): Promise<void>;
 };
 
+export type BountyTrancheClaimRollbackInput = Readonly<{
+  trancheRewardId: string;
+  callerId: string;
+  amount: number;
+}>;
+
 export type BountyClaimStorePort = {
   claim(
     rewardId: string,
@@ -180,6 +189,17 @@ export type BountyClaimStorePort = {
     now: Date,
     decide: (snapshot: BountyClaimSnapshot) => BountyClaimDecision,
   ): Promise<BountyClaimDecision>;
+  claimTranche(
+    trancheRewardId: string,
+    callerId: string,
+    now: Date,
+    decide: (
+      snapshot: SurvivalTrancheClaimSnapshot,
+    ) => SurvivalTrancheClaimDecision,
+  ): Promise<SurvivalTrancheClaimDecision>;
+  rollbackTrancheClaim(
+    input: BountyTrancheClaimRollbackInput,
+  ): Promise<{ rolledBack: boolean }>;
 };
 
 export type PointsExchangeStorePort = {
@@ -264,6 +284,10 @@ export type PaymentSettlement = {
     caller: PaymentCaller,
     rewardId: string,
   ): Promise<Settled<{ rewardId: string; amount: number }>>;
+  claimBountyTranche(
+    caller: PaymentCaller,
+    trancheRewardId: string,
+  ): Promise<Settled<{ trancheRewardId: string; amount: number }>>;
   initiateExchange(
     caller: PaymentCaller,
   ): Promise<Settled<{ exchangeId: string }>>;

@@ -25,6 +25,11 @@ import {
   type PrismaPaymentStoreOptions,
 } from "./prisma-payments";
 import { createPrismaPayoutPorts } from "./prisma-payouts";
+import {
+  sweepExpiredBountyTranches,
+  type SweepEmptyBountyTranchesOptions,
+  type SweepEmptyBountyTranchesResult,
+} from "./prisma-tranche-sweep";
 
 export { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
@@ -39,6 +44,8 @@ export type {
   PiBackendLike,
   PiBackendPaymentInput,
   PrismaPaymentStoreOptions,
+  SweepEmptyBountyTranchesOptions,
+  SweepEmptyBountyTranchesResult,
 };
 
 export {
@@ -48,6 +55,7 @@ export {
   createLocationIqGeocoder,
   createPiPayoutAdapter,
   createPiPlatformAdapter,
+  sweepExpiredBountyTranches,
 };
 
 export function createPrismaPaymentStores(

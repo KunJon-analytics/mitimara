@@ -1,9 +1,16 @@
 import type { PiTransactionType } from "@/generated/prisma/enums";
 import type { Caller } from "@/lib/auth/core";
+import type {
+  LocalBountyMode,
+  SurvivalTrancheStage,
+} from "@/lib/local-bounty/utils";
 
 export type U2APaymentType = "DONATE" | "SUBSCRIBE" | "LOCAL_BOUNTY";
 
-export type A2UPaymentType = "CLAIM_REWARD" | "POINTS_EXCHANGE";
+export type A2UPaymentType =
+  | "CLAIM_REWARD"
+  | "POINTS_EXCHANGE"
+  | "EPOCH_PAYOUT";
 
 export type PaymentType = U2APaymentType | A2UPaymentType;
 
@@ -95,6 +102,7 @@ export type BountyClaimSnapshot = Readonly<{
       totalBounty: number;
       bountyClaimed: number;
       paymentId: string | null;
+      mode?: LocalBountyMode;
       endDate: Date;
       unclaimed: readonly Readonly<{
         treesPlanted: number;
@@ -105,6 +113,49 @@ export type BountyClaimSnapshot = Readonly<{
 }>;
 
 export type BountyClaimDecision =
+  | {
+      readonly action: "claim";
+      readonly amount: number;
+      readonly uid: string;
+    }
+  | {
+      readonly action: "reject";
+      readonly code: "not_found" | "forbidden" | "not_claimable" | "no_reward";
+      readonly status: 403 | 404 | 409;
+      readonly message: string;
+    };
+
+export type SurvivalTrancheClaimSnapshot = Readonly<{
+  reward: null | Readonly<{
+    id: string;
+    userId: string;
+    uid: string;
+    stage: SurvivalTrancheStage;
+    isClaimed: boolean;
+    treesPlanted: number;
+    treesVerified: number;
+    claimedAmount: number | null;
+    bounty: Readonly<{
+      id: string;
+      totalBounty: number;
+      bountyClaimed: number;
+      paymentId: string | null;
+      mode: LocalBountyMode;
+      endDate: Date;
+      survival90SweptAt: Date | null;
+      survival365SweptAt: Date | null;
+      stageRewards: readonly Readonly<{
+        userId: string;
+        treesPlanted: number;
+        treesVerified: number;
+        isClaimed: boolean;
+        claimedAmount: number | null;
+      }>[];
+    }>;
+  }>;
+}>;
+
+export type SurvivalTrancheClaimDecision =
   | {
       readonly action: "claim";
       readonly amount: number;
@@ -145,8 +196,9 @@ export type ExchangeReserveDecision =
         | "pending_exchange"
         | "cooldown"
         | "no_eligible_trees"
-        | "invalid_amount";
-      readonly status: 400 | 404 | 409;
+        | "invalid_amount"
+        | "exchange_sunset";
+      readonly status: 400 | 404 | 409 | 410;
       readonly message: string;
     };
 

@@ -4,6 +4,7 @@ import {
   MAX_SERIALIZABLE_RETRIES,
 } from "@/lib/shared/prisma-errors";
 
+import { AMOUNT_TOLERANCE, floorToStroops } from "../rules";
 import {
   PaymentPortError,
   type BountyClaimDecision,
@@ -15,6 +16,7 @@ import {
   type ExchangeSettleSnapshot,
   type PaymentStores,
   type PointsExchangeStorePort,
+  type SurvivalTrancheClaimSnapshot,
 } from "../types";
 import type { InMemoryStoreState } from "./stores-state";
 
@@ -90,8 +92,66 @@ function buildClaimSnapshot(
         totalBounty: bounty.totalBounty,
         bountyClaimed: bounty.bountyClaimed,
         paymentId: bounty.paymentId,
+        ...(bounty.mode ? { mode: bounty.mode } : {}),
         endDate: new Date(bounty.endDate.getTime()),
         unclaimed,
+      },
+    },
+  };
+}
+
+function buildTrancheClaimSnapshot(
+  state: InMemoryStoreState,
+  trancheRewardId: string,
+): SurvivalTrancheClaimSnapshot {
+  const reward = state.trancheRewards.get(trancheRewardId);
+  if (!reward) {
+    return { reward: null };
+  }
+  const bounty = state.bounties.get(reward.localBountyId);
+  if (!bounty) {
+    return { reward: null };
+  }
+  const user = state.users.get(reward.userId);
+  const stageRewards = [...state.trancheRewards.values()]
+    .filter(
+      (candidate) =>
+        candidate.localBountyId === bounty.id &&
+        candidate.stage === reward.stage,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((candidate) => ({
+      userId: candidate.userId,
+      treesPlanted: candidate.treesPlanted,
+      treesVerified: candidate.treesVerified,
+      isClaimed: candidate.isClaimed,
+      claimedAmount: candidate.claimedAmount,
+    }));
+
+  return {
+    reward: {
+      id: reward.id,
+      userId: reward.userId,
+      uid: user?.uid ?? "",
+      stage: reward.stage,
+      isClaimed: reward.isClaimed,
+      treesPlanted: reward.treesPlanted,
+      treesVerified: reward.treesVerified,
+      claimedAmount: reward.claimedAmount,
+      bounty: {
+        id: bounty.id,
+        totalBounty: bounty.totalBounty,
+        bountyClaimed: bounty.bountyClaimed,
+        paymentId: bounty.paymentId,
+        mode: bounty.mode ?? "QUICK_PLANTING",
+        endDate: new Date(bounty.endDate.getTime()),
+        survival90SweptAt: bounty.survival90SweptAt
+          ? new Date(bounty.survival90SweptAt.getTime())
+          : null,
+        survival365SweptAt: bounty.survival365SweptAt
+          ? new Date(bounty.survival365SweptAt.getTime())
+          : null,
+        stageRewards,
       },
     },
   };
@@ -165,6 +225,7 @@ export function createInMemoryPayoutPorts(
 ): Pick<PaymentStores, "claims" | "exchanges"> {
   const { claims, bounties, exchanges, users, pots, treeRewardPotName, clock } =
     state;
+  const trancheRewards = state.trancheRewards;
 
   const claimsPort: BountyClaimStorePort = {
     async claim(rewardId, callerId, now, decide) {
@@ -193,6 +254,78 @@ export function createInMemoryPayoutPorts(
         void callerId;
         void now;
         return decision;
+      });
+    },
+
+    async claimTranche(trancheRewardId, callerId, now, decide) {
+      return withStoreSerializableRetry(state, () => {
+        const snapshot = buildTrancheClaimSnapshot(state, trancheRewardId);
+        const decision = decide(snapshot);
+        injectP2034IfPending(state);
+        if (decision.action === "claim") {
+          const reward = trancheRewards.get(trancheRewardId);
+          const bounty = reward
+            ? bounties.get(reward.localBountyId)
+            : undefined;
+          if (!reward || !bounty) {
+            throw new PaymentPortError(
+              "store",
+              "not_found",
+              "Reward not found",
+            );
+          }
+          trancheRewards.set(trancheRewardId, {
+            ...reward,
+            isClaimed: true,
+            claimedAmount: decision.amount,
+          });
+          bounties.set(bounty.id, {
+            ...bounty,
+            bountyClaimed: bounty.bountyClaimed + decision.amount,
+          });
+        }
+        void callerId;
+        void now;
+        return decision;
+      });
+    },
+
+    async rollbackTrancheClaim(input) {
+      return withStoreSerializableRetry(state, () => {
+        const activePayment = [...state.payments.values()].find(
+          (payment) =>
+            payment.type === "CLAIM_REWARD" &&
+            payment.purposeId === input.trancheRewardId &&
+            payment.status !== "CANCELLED",
+        );
+        if (activePayment) {
+          return { rolledBack: false };
+        }
+        const reward = trancheRewards.get(input.trancheRewardId);
+        if (
+          !reward ||
+          !reward.isClaimed ||
+          reward.userId !== input.callerId ||
+          Math.abs(
+            floorToStroops(reward.claimedAmount ?? 0) - input.amount,
+          ) > AMOUNT_TOLERANCE
+        ) {
+          return { rolledBack: false };
+        }
+        const bounty = bounties.get(reward.localBountyId);
+        if (!bounty) {
+          return { rolledBack: false };
+        }
+        trancheRewards.set(input.trancheRewardId, {
+          ...reward,
+          isClaimed: false,
+          claimedAmount: null,
+        });
+        bounties.set(bounty.id, {
+          ...bounty,
+          bountyClaimed: Math.max(0, bounty.bountyClaimed - input.amount),
+        });
+        return { rolledBack: true };
       });
     },
   };

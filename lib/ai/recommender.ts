@@ -49,6 +49,7 @@ export function createTreeRecommender(
           requestId: persistedRequestId,
           error: SAFE_RECOMMENDATION_FAILURE_MESSAGE,
           refund: deps.cost,
+          refundKind: created.debitKind,
         });
         return {
           success: false,

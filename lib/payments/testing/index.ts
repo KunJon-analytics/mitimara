@@ -36,6 +36,7 @@ export type {
   InMemoryPaymentStoresSnapshot,
   InMemoryPaymentStoreSeed,
   InMemoryPot,
+  InMemoryTrancheReward,
   InMemoryUser,
 } from "./stores-state";
 export {

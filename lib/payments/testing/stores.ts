@@ -4,6 +4,7 @@ import {
   cloneClaim,
   cloneExchange,
   cloneStoredPayment,
+  cloneTrancheReward,
   cloneUser,
   createInMemoryStoreState,
   type InMemoryPaymentStores,
@@ -27,6 +28,7 @@ export function createInMemoryPaymentStores(
     payments: state.payments,
     bounties: state.bounties,
     claims: state.claims,
+    trancheRewards: state.trancheRewards,
     exchanges: state.exchanges,
     users: state.users,
     pots: state.pots,
@@ -46,6 +48,9 @@ export function createInMemoryPaymentStores(
           .sort((a, b) => a.id.localeCompare(b.id)),
         claims: [...state.claims.values()]
           .map(cloneClaim)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        trancheRewards: [...state.trancheRewards.values()]
+          .map(cloneTrancheReward)
           .sort((a, b) => a.id.localeCompare(b.id)),
         exchanges: [...state.exchanges.values()]
           .map(cloneExchange)

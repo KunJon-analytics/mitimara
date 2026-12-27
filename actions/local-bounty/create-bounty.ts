@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { endOfDay, startOfDay } from "date-fns";
 
-import { localBountyLogicConfig } from "@/config/rules";
+import {
+  localBountyLogicConfig,
+  survivalEscrowConfig,
+} from "@/config/rules";
 import { requireCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import {
@@ -24,10 +27,17 @@ export async function createBounty(params: CreateBountySchema) {
   const validatedFields = createBountySchema.safeParse(params);
 
   if (!validatedFields.success) {
-    return { error: "Invalid params!", success: false };
+    const firstIssue = validatedFields.error.issues[0];
+    const message =
+      firstIssue?.path[0] === "mode" &&
+      typeof firstIssue.message === "string" &&
+      firstIssue.message.length > 0
+        ? firstIssue.message
+        : "Invalid params!";
+    return { error: message, success: false };
   }
 
-  const { accessToken, ...rest } = validatedFields.data;
+  const { accessToken, mode: requestedMode, ...rest } = validatedFields.data;
 
   const auth = await requireCaller(accessToken);
   if (!auth.ok) {
@@ -38,6 +48,12 @@ export async function createBounty(params: CreateBountySchema) {
   if (caller.points < localBountyLogicConfig.minCreatorPoints) {
     return { success: false, error: "Insufficient points" };
   }
+
+  const mode =
+    requestedMode ??
+    (rest.totalBounty >= survivalEscrowConfig.defaultMinPi
+      ? "SURVIVAL_ESCROW"
+      : "QUICK_PLANTING");
 
   try {
     const localbountyCreator = await prisma.user.update({
@@ -50,6 +66,7 @@ export async function createBounty(params: CreateBountySchema) {
         createdBounties: {
           create: {
             ...rest,
+            mode,
             startDate: startOfDay(rest.startDate),
             endDate: endOfDay(rest.endDate),
           },

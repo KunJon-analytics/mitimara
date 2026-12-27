@@ -2,6 +2,10 @@ import {
   localBountyLogicConfig,
   subscriptionConfig,
 } from "@/config/rules";
+import type {
+  LocalBountyMode,
+  SurvivalTrancheStage,
+} from "@/lib/local-bounty/utils";
 
 import { AMOUNT_TOLERANCE } from "../rules";
 import type {
@@ -19,6 +23,8 @@ export type InMemoryUser = {
   createdAt: Date;
   lastExchangeAt: Date | null;
   eligibleAuthTrees: number;
+  supporterUntil?: Date | null;
+  freeAiRecsRemaining?: number;
 };
 
 export type InMemoryBounty = {
@@ -33,6 +39,9 @@ export type InMemoryBounty = {
   centerLongitude: number;
   radius: number;
   location: string | null;
+  mode?: LocalBountyMode;
+  survival90SweptAt?: Date | null;
+  survival365SweptAt?: Date | null;
 };
 
 export type InMemoryClaim = {
@@ -42,6 +51,17 @@ export type InMemoryClaim = {
   treesPlanted: number;
   treesVerified: number;
   isClaimed: boolean;
+};
+
+export type InMemoryTrancheReward = {
+  id: string;
+  localBountyId: string;
+  userId: string;
+  stage: SurvivalTrancheStage;
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+  claimedAmount: number | null;
 };
 
 export type InMemoryExchange = {
@@ -65,6 +85,7 @@ export type InMemoryPaymentStoreSeed = {
   payments?: readonly StoredPayment[];
   bounties?: readonly InMemoryBounty[];
   claims?: readonly InMemoryClaim[];
+  trancheRewards?: readonly InMemoryTrancheReward[];
   exchanges?: readonly InMemoryExchange[];
   users?: readonly InMemoryUser[];
   pots?: readonly InMemoryPot[];
@@ -83,6 +104,7 @@ export type InMemoryPaymentStoresSnapshot = {
   payments: StoredPayment[];
   bounties: InMemoryBounty[];
   claims: InMemoryClaim[];
+  trancheRewards: InMemoryTrancheReward[];
   exchanges: InMemoryExchange[];
   users: InMemoryUser[];
   pots: InMemoryPot[];
@@ -92,6 +114,7 @@ export type InMemoryPaymentStores = {
   payments: Map<string, StoredPayment>;
   bounties: Map<string, InMemoryBounty>;
   claims: Map<string, InMemoryClaim>;
+  trancheRewards: Map<string, InMemoryTrancheReward>;
   exchanges: Map<string, InMemoryExchange>;
   users: Map<string, InMemoryUser>;
   pots: Map<string, InMemoryPot>;
@@ -115,6 +138,7 @@ export type InMemoryStoreState = {
   payments: Map<string, StoredPayment>;
   bounties: Map<string, InMemoryBounty>;
   claims: Map<string, InMemoryClaim>;
+  trancheRewards: Map<string, InMemoryTrancheReward>;
   exchanges: Map<string, InMemoryExchange>;
   users: Map<string, InMemoryUser>;
   pots: Map<string, InMemoryPot>;
@@ -134,15 +158,33 @@ export function cloneUser(user: InMemoryUser): InMemoryUser {
     lastExchangeAt: user.lastExchangeAt
       ? new Date(user.lastExchangeAt.getTime())
       : null,
+    supporterUntil: user.supporterUntil
+      ? new Date(user.supporterUntil.getTime())
+      : (user.supporterUntil ?? null),
   };
 }
 
 export function cloneBounty(bounty: InMemoryBounty): InMemoryBounty {
-  return { ...bounty, endDate: new Date(bounty.endDate.getTime()) };
+  return {
+    ...bounty,
+    endDate: new Date(bounty.endDate.getTime()),
+    survival90SweptAt: bounty.survival90SweptAt
+      ? new Date(bounty.survival90SweptAt.getTime())
+      : (bounty.survival90SweptAt ?? null),
+    survival365SweptAt: bounty.survival365SweptAt
+      ? new Date(bounty.survival365SweptAt.getTime())
+      : (bounty.survival365SweptAt ?? null),
+  };
 }
 
 export function cloneClaim(claim: InMemoryClaim): InMemoryClaim {
   return { ...claim };
+}
+
+export function cloneTrancheReward(
+  reward: InMemoryTrancheReward,
+): InMemoryTrancheReward {
+  return { ...reward };
 }
 
 export function cloneExchange(exchange: InMemoryExchange): InMemoryExchange {
@@ -172,6 +214,7 @@ export function createInMemoryStoreState(
   const payments = new Map<string, StoredPayment>();
   const bounties = new Map<string, InMemoryBounty>();
   const claims = new Map<string, InMemoryClaim>();
+  const trancheRewards = new Map<string, InMemoryTrancheReward>();
   const exchanges = new Map<string, InMemoryExchange>();
   const users = new Map<string, InMemoryUser>();
   const pots = new Map<string, InMemoryPot>();
@@ -184,6 +227,9 @@ export function createInMemoryStoreState(
   }
   for (const claim of seed.claims ?? []) {
     claims.set(claim.id, cloneClaim(claim));
+  }
+  for (const reward of seed.trancheRewards ?? []) {
+    trancheRewards.set(reward.id, cloneTrancheReward(reward));
   }
   for (const exchange of seed.exchanges ?? []) {
     exchanges.set(exchange.id, cloneExchange(exchange));
@@ -208,6 +254,7 @@ export function createInMemoryStoreState(
     payments,
     bounties,
     claims,
+    trancheRewards,
     exchanges,
     users,
     pots,

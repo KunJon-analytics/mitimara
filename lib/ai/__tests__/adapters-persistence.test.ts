@@ -26,6 +26,7 @@ type TreeStoreTx = Parameters<
 function createTx(
   overrides: Readonly<{
     update?: TreeStoreTx["user"]["update"];
+    userUpdateMany?: TreeStoreTx["user"]["updateMany"];
     create?: TreeStoreTx["treeRecommendation"]["create"];
     updateMany?: TreeStoreTx["treeRecommendation"]["updateMany"];
     findUnique?: TreeStoreTx["treeRecommendation"]["findUnique"];
@@ -34,6 +35,8 @@ function createTx(
   return {
     user: {
       update: overrides.update ?? vi.fn(async () => ({ id: "user-1" })),
+      updateMany:
+        overrides.userUpdateMany ?? vi.fn(async () => ({ count: 0 })),
     },
     treeRecommendation: {
       create: overrides.create ?? vi.fn(async () => ({ id: "row-1" })),
@@ -80,7 +83,11 @@ describe("createPrismaTreeRecommendationStore", () => {
       cost: 2,
     });
 
-    expect(result).toEqual({ outcome: "created", requestId: "req-1" });
+    expect(result).toEqual({
+      outcome: "created",
+      requestId: "req-1",
+      debitKind: "points",
+    });
     expect($transaction).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith({
       where: { id: "user-1", points: { gte: 2 } },
@@ -104,8 +111,9 @@ describe("createPrismaTreeRecommendationStore", () => {
     const update = vi.fn(async () => {
       throw prismaNotFoundError();
     });
+    const userUpdateMany = vi.fn(async () => ({ count: 0 }));
     const create = vi.fn(async () => ({ id: "row-1" }));
-    const tx = createTx({ update, create });
+    const tx = createTx({ update, create, userUpdateMany });
     const { prisma, $transaction } = createStorePrisma(tx);
 
     const store = createPrismaTreeRecommendationStore(prisma);

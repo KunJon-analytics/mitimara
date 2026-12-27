@@ -1,6 +1,27 @@
 import { subDays } from "date-fns";
 import { z } from "zod";
 
+import { survivalEscrowConfig } from "@/config/rules";
+
+const localBountyModeSchema = z
+  .enum(["QUICK_PLANTING", "SURVIVAL_ESCROW"])
+  .optional();
+
+const SURVIVAL_ESCROW_REQUIRED_MESSAGE = `Bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow mode.`;
+
+function requiresSurvivalEscrow(data: {
+  totalBounty: number;
+  mode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
+}): boolean {
+  if (
+    data.mode === "QUICK_PLANTING" &&
+    data.totalBounty >= survivalEscrowConfig.defaultMinPi
+  ) {
+    return false;
+  }
+  return true;
+}
+
 // add refine to ensure end date is greater than start date
 // and start date is not later than today
 
@@ -49,6 +70,11 @@ export const createBountySchema = z
 
     centerLatitude: z.coerce.number().min(-90).max(90),
     centerLongitude: z.coerce.number().min(-180).max(180),
+    mode: localBountyModeSchema,
+  })
+  .refine((data) => requiresSurvivalEscrow(data), {
+    message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,
+    path: ["mode"],
   })
   .refine(
     (data) => {
@@ -102,6 +128,11 @@ export const formBSchema = z
     endDate: z.coerce
       .date()
       .min(subDays(new Date(), 1), { message: "The past is not allowed" }),
+    mode: localBountyModeSchema,
+  })
+  .refine((data) => requiresSurvivalEscrow(data), {
+    message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,
+    path: ["mode"],
   })
   .refine(
     (data) => {

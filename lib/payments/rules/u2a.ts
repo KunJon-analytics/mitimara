@@ -47,7 +47,11 @@ export function isU2APaymentType(value: string): value is U2APaymentType {
 }
 
 export function isA2UPaymentType(value: string): value is A2UPaymentType {
-  return value === "CLAIM_REWARD" || value === "POINTS_EXCHANGE";
+  return (
+    value === "CLAIM_REWARD" ||
+    value === "POINTS_EXCHANGE" ||
+    value === "EPOCH_PAYOUT"
+  );
 }
 
 export function validateHorizonTxUrl(

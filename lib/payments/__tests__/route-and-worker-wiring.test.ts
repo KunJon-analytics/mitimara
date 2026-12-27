@@ -51,6 +51,10 @@ describe("payment route, action, and worker wiring", () => {
     ["app/api/payments/complete/route.ts", "completeU2A"],
     ["app/api/payments/cancel/route.ts", "cancelU2A"],
     ["app/api/payments/reward/[rewardId]/claim/route.ts", "claimReward"],
+    [
+      "app/api/payments/bounty-tranche/[trancheRewardId]/claim/route.ts",
+      "claimBountyTranche",
+    ],
   ])("%s is wrapped with withPayment and delegates to %s", (file, method) => {
     const source = readSource(file);
 
@@ -130,17 +134,55 @@ describe("payment route, action, and worker wiring", () => {
       mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
       mocks.initiatePointsExchange.mockResolvedValue({
         ok: false,
-        failure: "insufficient_points",
-        status: 400,
-        message: "Insufficient points!",
+        failure: "exchange_sunset",
+        status: 410,
+        message:
+          "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.",
       });
       const exchangePoints = await loadExchangePoints();
 
       await expect(exchangePoints("tok-1")).resolves.toEqual({
         success: false,
-        error: "Insufficient points!",
+        error:
+          "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.",
       });
     });
+  });
+
+  it("wraps the epoch payout claim route with withCaller and delegates to the epoch service", () => {
+    const source = readSource(
+      "app/api/payments/epoch/[claimId]/claim/route.ts",
+    );
+
+    expectSourceToMatch(source, /from\s+["']@\/lib\/auth["']/);
+    expectSourceToMatch(source, /from\s+["']@\/lib\/epochs["']/);
+    expectSourceToMatch(source, /\bwithCaller\s*(?:<[^()]*>)?\s*\(/);
+    expectSourceToMatch(source, /getEpochService\s*\(\s*\)/);
+    expectSourceToMatch(source, /\.claimEpochPayout\s*\(/);
+    expect(source).not.toMatch(/@\/lib\/prisma/);
+  });
+
+  it("registers the daily empty-tranche sweep cron delegating to the payment sweep adapter", () => {
+    const source = readSource(
+      "inngest/functions/bounties/sweep-empty-tranches.ts",
+    );
+    const routeSource = readSource("app/api/inngest/route.ts");
+
+    expectSourceToMatch(source, /export\s+const\s+sweepEmptyBountyTranches\b/);
+    expectSourceToMatch(source, /id:\s*["']bounties\/survival-tranches\.sweep["']/);
+    expectSourceToMatch(source, /cron:\s*["'][^"']+["']/);
+    expectSourceToMatch(source, /sweepExpiredBountyTranches\s*\(/);
+    expectSourceToMatch(source, /treeRewardPot/);
+    expect(routeSource).toMatch(
+      /import\s*\{[^}]*\bsweepEmptyBountyTranches\b[^}]*\}\s*from\s*["']@\/inngest\/functions\/bounties\/sweep-empty-tranches["']/,
+    );
+    expectSourceToMatch(routeSource, /\bsweepEmptyBountyTranches\s*,/);
+  });
+
+  it("keeps the legacy points exchange action mapping the sunset notice", () => {
+    const source = readSource("actions/rewards/exchange-points.ts");
+    expectSourceToMatch(source, /initiatePointsExchange\s*\(\s*auth\.caller\s*\)/);
+    expectSourceToMatch(source, /success:\s*false,\s*error:\s*result\.message/);
   });
 
   it("configures app-to-user payout concurrency, retries, and no step.run inside catch", () => {

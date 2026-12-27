@@ -129,14 +129,21 @@ type FailNextFn = {
 export type InMemoryTreeRecommendationStore = TreeRecommendationStore & {
   readonly balances: Map<string, number>;
   readonly rows: Map<string, InMemoryTreeRecommendationRow>;
+  readonly freeRecBalances: Map<string, number>;
+  readonly supporterUntil: Map<string, Date | null>;
   debitCount: number;
+  freeDebitCount: number;
   insufficientDebitCount: number;
   completeCount: number;
   failRefundCount: number;
+  freeRefundCount: number;
   refundedTotal: number;
   failNext: FailNextFn;
   setBalance(userId: string, points: number): void;
   getBalance(userId: string): number;
+  setSupporter(userId: string, until: Date | null): void;
+  setFreeAiRecs(userId: string, remaining: number): void;
+  getFreeAiRecs(userId: string): number;
   seedRow(
     input: Readonly<{
       requestId: string;
@@ -172,11 +179,17 @@ function isTreeStoreMethod(value: unknown): value is InMemoryTreeStoreMethod {
 }
 
 export function createInMemoryTreeRecommendationStore(
-  options: Readonly<{ timeline?: string[] }> = {},
+  options: Readonly<{
+    timeline?: string[];
+    now?: () => Date;
+  }> = {},
 ): InMemoryTreeRecommendationStore {
   const timeline = options.timeline;
+  const clock = options.now ?? (() => new Date());
   const balances = new Map<string, number>();
   const rows = new Map<string, InMemoryTreeRecommendationRow>();
+  const freeRecBalances = new Map<string, number>();
+  const supporterUntil = new Map<string, Date | null>();
   const failuresByMethod = new Map<InMemoryTreeStoreMethod, unknown[]>();
   const anyFailures: unknown[] = [];
   let rowSequence = 0;
@@ -218,10 +231,14 @@ export function createInMemoryTreeRecommendationStore(
   const store: InMemoryTreeRecommendationStore = {
     balances,
     rows,
+    freeRecBalances,
+    supporterUntil,
     debitCount: 0,
+    freeDebitCount: 0,
     insufficientDebitCount: 0,
     completeCount: 0,
     failRefundCount: 0,
+    freeRefundCount: 0,
     refundedTotal: 0,
     failNext,
     setBalance(userId, points) {
@@ -229,6 +246,15 @@ export function createInMemoryTreeRecommendationStore(
     },
     getBalance(userId) {
       return balances.get(userId) ?? 0;
+    },
+    setSupporter(userId, until) {
+      supporterUntil.set(userId, until ? new Date(until.getTime()) : null);
+    },
+    setFreeAiRecs(userId, remaining) {
+      freeRecBalances.set(userId, remaining);
+    },
+    getFreeAiRecs(userId) {
+      return freeRecBalances.get(userId) ?? 0;
     },
     seedRow(input) {
       const row: InMemoryTreeRecommendationRow = {
@@ -271,13 +297,27 @@ export function createInMemoryTreeRecommendationStore(
     async createPendingWithDebit(input) {
       timeline?.push("store:createPendingWithDebit");
       maybeThrow("createPendingWithDebit");
-      const balance = balances.get(input.userId) ?? 0;
-      if (balance < input.cost) {
-        store.insufficientDebitCount += 1;
-        return { outcome: "insufficient_points" };
+      const now = clock();
+      const until = supporterUntil.get(input.userId) ?? null;
+      const freeRemaining = freeRecBalances.get(input.userId) ?? 0;
+      let debitKind: "free_rec" | "points" = "free_rec";
+      if (
+        until !== null &&
+        until.getTime() > now.getTime() &&
+        freeRemaining > 0
+      ) {
+        freeRecBalances.set(input.userId, freeRemaining - 1);
+        store.freeDebitCount += 1;
+      } else {
+        debitKind = "points";
+        const balance = balances.get(input.userId) ?? 0;
+        if (balance < input.cost) {
+          store.insufficientDebitCount += 1;
+          return { outcome: "insufficient_points" };
+        }
+        balances.set(input.userId, balance - input.cost);
+        store.debitCount += 1;
       }
-      balances.set(input.userId, balance - input.cost);
-      store.debitCount += 1;
       rows.set(input.requestId, {
         id: nextRowId(input.requestId),
         requestId: input.requestId,
@@ -289,7 +329,7 @@ export function createInMemoryTreeRecommendationStore(
         fields: null,
         imageUrl: null,
       });
-      return { outcome: "created", requestId: input.requestId };
+      return { outcome: "created", requestId: input.requestId, debitKind };
     },
     async complete(input) {
       timeline?.push("store:complete");
@@ -313,6 +353,16 @@ export function createInMemoryTreeRecommendationStore(
       }
       row.status = "FAILED";
       row.error = input.error;
+      const refundKind = input.refundKind ?? "points";
+      if (refundKind === "free_rec") {
+        freeRecBalances.set(
+          row.userId,
+          (freeRecBalances.get(row.userId) ?? 0) + 1,
+        );
+        store.failRefundCount += 1;
+        store.freeRefundCount += 1;
+        return { outcome: "failed", refunded: 0 };
+      }
       balances.set(row.userId, (balances.get(row.userId) ?? 0) + input.refund);
       store.failRefundCount += 1;
       store.refundedTotal += input.refund;

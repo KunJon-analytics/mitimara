@@ -160,7 +160,7 @@ describe("PaymentSettlement.approveU2A", () => {
     ).toHaveLength(0);
   });
 
-  it.each(["CLAIM_REWARD", "POINTS_EXCHANGE", "UNKNOWN"])(
+  it.each(["CLAIM_REWARD", "POINTS_EXCHANGE", "EPOCH_PAYOUT", "UNKNOWN"])(
     "rejects non-U2A type %s",
     async (type) => {
       const harness = createTestPaymentHarness();

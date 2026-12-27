@@ -171,8 +171,14 @@ export type TreeRecommendationCompleteResult =
   | Readonly<{ outcome: "completed"; id: string }>
   | Readonly<{ outcome: "not_pending" }>;
 
+export type TreeRecommendationDebitKind = "free_rec" | "points";
+
 export type TreeRecommendationCreateResult =
-  | Readonly<{ outcome: "created"; requestId: string }>
+  | Readonly<{
+      outcome: "created";
+      requestId: string;
+      debitKind: TreeRecommendationDebitKind;
+    }>
   | Readonly<{ outcome: "insufficient_points" }>;
 
 export type TreeRecommendationStore = Readonly<{
@@ -198,6 +204,7 @@ export type TreeRecommendationStore = Readonly<{
       requestId: string;
       error: string;
       refund: number;
+      refundKind?: TreeRecommendationDebitKind;
     }>,
   ): Promise<TreeRecommendationFailResult>;
 }>;

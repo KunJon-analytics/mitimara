@@ -6,6 +6,7 @@ import {
   type AiStepPort,
   type TreeRecommendationCompleteResult,
   type TreeRecommendationCreateResult,
+  type TreeRecommendationDebitKind,
   type TreeRecommendationEvent,
   type TreeRecommendationEvents,
   type TreeRecommendationFailResult,
@@ -17,6 +18,7 @@ import {
 type PrismaTransactionClientLike = Readonly<{
   user: Readonly<{
     update(args: unknown): Promise<unknown>;
+    updateMany(args: unknown): Promise<unknown>;
   }>;
   treeRecommendation: Readonly<{
     create(args: unknown): Promise<unknown>;
@@ -71,7 +73,10 @@ function assertNonEmptyRequestId(
 
 export function createPrismaTreeRecommendationStore(
   prisma: PrismaTreeRecommendationStoreClientLike,
+  options: Readonly<{ now?: () => Date }> = {},
 ): TreeRecommendationStore {
+  const clock = options.now ?? (() => new Date());
+
   return {
     async getByRequestId(
       requestId: string,
@@ -93,22 +98,44 @@ export function createPrismaTreeRecommendationStore(
     async createPendingWithDebit(input): Promise<TreeRecommendationCreateResult> {
       assertNonEmptyRequestId(input.requestId);
       try {
-        await prisma.$transaction(async (tx) => {
-          await tx.user.update({
-            where: { id: input.userId, points: { gte: input.cost } },
-            data: { points: { decrement: input.cost } },
-          });
-          await tx.treeRecommendation.create({
-            data: {
-              userId: input.userId,
-              requestId: input.requestId,
-              status: "PENDING",
-              latitude: input.latitude,
-              longitude: input.longitude,
-            },
-          });
-        });
-        return { outcome: "created", requestId: input.requestId };
+        const debitKind = await prisma.$transaction<TreeRecommendationDebitKind>(
+          async (tx) => {
+            const now = clock();
+            const freeUpdate = await tx.user.updateMany({
+              where: {
+                id: input.userId,
+                supporterUntil: { gt: now },
+                freeAiRecsRemaining: { gt: 0 },
+              },
+              data: { freeAiRecsRemaining: { decrement: 1 } },
+            });
+
+            let kind: TreeRecommendationDebitKind = "free_rec";
+            if (!isPlainRecord(freeUpdate) || freeUpdate.count !== 1) {
+              kind = "points";
+              await tx.user.update({
+                where: { id: input.userId, points: { gte: input.cost } },
+                data: { points: { decrement: input.cost } },
+              });
+            }
+
+            await tx.treeRecommendation.create({
+              data: {
+                userId: input.userId,
+                requestId: input.requestId,
+                status: "PENDING",
+                latitude: input.latitude,
+                longitude: input.longitude,
+              },
+            });
+            return kind;
+          },
+        );
+        return {
+          outcome: "created",
+          requestId: input.requestId,
+          debitKind,
+        };
       } catch (error) {
         if (isP2025Error(error)) {
           return { outcome: "insufficient_points" };
@@ -158,6 +185,13 @@ export function createPrismaTreeRecommendationStore(
         });
         if (!isPlainRecord(row) || typeof row.userId !== "string") {
           return { outcome: "not_pending" as const };
+        }
+        if (input.refundKind === "free_rec") {
+          await tx.user.update({
+            where: { id: row.userId },
+            data: { freeAiRecsRemaining: { increment: 1 } },
+          });
+          return { outcome: "failed" as const, refunded: 0 };
         }
         await tx.user.update({
           where: { id: row.userId },

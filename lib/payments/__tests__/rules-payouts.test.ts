@@ -1,11 +1,7 @@
-import { addDays, subDays } from "date-fns";
+import { subDays } from "date-fns";
 import { describe, expect, it } from "vitest";
 
-import {
-  MIN_EXCHANGE_POINTS,
-  REWARD_COOLDOWN_DAYS,
-  STARTER_POINTS,
-} from "@/config/rules";
+import { REWARD_COOLDOWN_DAYS, STARTER_POINTS } from "@/config/rules";
 import {
   AMOUNT_TOLERANCE,
   decideBountyClaim,
@@ -204,158 +200,27 @@ describe("decideBountyClaim", () => {
   });
 });
 
-describe("decideExchangeReserve", () => {
-  it("reserves a valid exchange with the floored amount", () => {
-    const snapshot = makeExchangeReserveSnapshot();
-    const lastExchange = snapshot.user!.lastExchangeAt;
-    const result = decideExchangeReserve(snapshot, NOW);
+describe("decideExchangeReserve (sunset)", () => {
+  const SUNSET_MESSAGE =
+    "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.";
 
-    expect(result).toEqual({
-      action: "reserve",
-      amount: floorToStroops(
-        (snapshot.user!.points - STARTER_POINTS) *
-          (snapshot.potBalance / snapshot.totalUserPoints),
+  it("always rejects eligible and ineligible snapshots with 410 exchange_sunset", () => {
+    expect(decideExchangeReserve(makeExchangeReserveSnapshot(), NOW)).toEqual({
+      action: "reject",
+      code: "exchange_sunset",
+      status: 410,
+      message: SUNSET_MESSAGE,
+    });
+    expect(
+      decideExchangeReserve(
+        { ...makeExchangeReserveSnapshot(), user: null },
+        NOW,
       ),
-      pointsTraded: snapshot.user!.points - STARTER_POINTS,
-      lastExchange,
-      type: "PLANTER_VERIFIER",
-    });
-    if (result.action === "reserve") {
-      expect(result.amount).toBe(20);
-    }
-  });
-
-  it("uses createdAt as the last exchange when no exchange exists", () => {
-    const snapshot = makeExchangeReserveSnapshot();
-    const createdAt = subDays(NOW, 100);
-    const user = snapshot.user as unknown as {
-      createdAt: Date;
-      lastExchangeAt: Date | null;
-    };
-    user.createdAt = createdAt;
-    user.lastExchangeAt = null;
-
-    const result = decideExchangeReserve(snapshot, NOW);
-    expect(result.action).toBe("reserve");
-    if (result.action === "reserve") {
-      expect(result.lastExchange).toEqual(
-        subDays(addDays(createdAt, REWARD_COOLDOWN_DAYS), REWARD_COOLDOWN_DAYS),
-      );
-    }
-  });
-
-  it("rejects a missing user", () => {
-    const result = decideExchangeReserve(
-      { ...makeExchangeReserveSnapshot(), user: null },
-      NOW,
-    );
-    expect(result).toMatchObject({
+    ).toEqual({
       action: "reject",
-      code: "not_found",
-      status: 404,
-    });
-  });
-
-  it("rejects insufficient points", () => {
-    const snapshot = makeExchangeReserveSnapshot();
-    (snapshot.user as { points: number }).points = MIN_EXCHANGE_POINTS - 1;
-    const result = decideExchangeReserve(snapshot, NOW);
-    expect(result).toMatchObject({
-      action: "reject",
-      code: "insufficient_points",
-      status: 400,
-    });
-  });
-
-  it("rejects a pending exchange", () => {
-    const result = decideExchangeReserve(
-      { ...makeExchangeReserveSnapshot(), pendingExchangeCount: 1 },
-      NOW,
-    );
-    expect(result).toMatchObject({
-      action: "reject",
-      code: "pending_exchange",
-      status: 409,
-    });
-  });
-
-  it("rejects while in the reward cooldown", () => {
-    const snapshot = makeExchangeReserveSnapshot();
-    (snapshot.user as { lastExchangeAt: Date | null }).lastExchangeAt = subDays(
-      NOW,
-      REWARD_COOLDOWN_DAYS - 1,
-    );
-    const result = decideExchangeReserve(snapshot, NOW);
-    expect(result).toMatchObject({
-      action: "reject",
-      code: "cooldown",
-      status: 409,
-    });
-  });
-
-  it("allows a request exactly at the end of the cooldown", () => {
-    const snapshot = makeExchangeReserveSnapshot();
-    (snapshot.user as { lastExchangeAt: Date | null }).lastExchangeAt = subDays(
-      NOW,
-      REWARD_COOLDOWN_DAYS,
-    );
-    expect(decideExchangeReserve(snapshot, NOW).action).toBe("reserve");
-  });
-
-  it("rejects when there are no eligible authentic trees", () => {
-    const snapshot = makeExchangeReserveSnapshot();
-    (snapshot.user as { eligibleAuthTrees: number }).eligibleAuthTrees = 0;
-    const result = decideExchangeReserve(snapshot, NOW);
-    expect(result).toMatchObject({
-      action: "reject",
-      code: "no_eligible_trees",
-      status: 400,
-    });
-  });
-
-  it("rejects when the pot is empty or below 1 Pi", () => {
-    for (const potBalance of [0, 0.5]) {
-      const result = decideExchangeReserve(
-        { ...makeExchangeReserveSnapshot(), potBalance },
-        NOW,
-      );
-      expect(result).toMatchObject({
-        action: "reject",
-        code: "invalid_amount",
-        status: 400,
-      });
-    }
-  });
-
-  it("rejects when total user points are zero or missing", () => {
-    for (const totalUserPoints of [0, Number.NaN]) {
-      const result = decideExchangeReserve(
-        { ...makeExchangeReserveSnapshot(), totalUserPoints },
-        NOW,
-      );
-      expect(result).toMatchObject({
-        action: "reject",
-        code: "invalid_amount",
-        status: 400,
-      });
-    }
-  });
-
-  it("rejects when the floored amount rounds down to zero", () => {
-    const snapshot = makeExchangeReserveSnapshot();
-    (snapshot.user as { points: number }).points = MIN_EXCHANGE_POINTS;
-    const result = decideExchangeReserve(
-      {
-        ...snapshot,
-        potBalance: 1,
-        totalUserPoints: 1e12,
-      },
-      NOW,
-    );
-    expect(result).toMatchObject({
-      action: "reject",
-      code: "invalid_amount",
-      status: 400,
+      code: "exchange_sunset",
+      status: 410,
+      message: SUNSET_MESSAGE,
     });
   });
 });

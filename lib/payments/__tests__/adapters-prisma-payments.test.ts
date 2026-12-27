@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   localBountyLogicConfig,
+  operationalPointsConfig,
   subscriptionConfig,
 } from "@/config/rules";
 import { floorToStroops } from "@/lib/payments/rules";
-import { makeSnapshot, setupStores } from "./fixtures";
+import { NOW, makeSnapshot, setupStores } from "./fixtures";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe("createPrismaPaymentStores — payments", () => {
   it("maps findById, findActiveByPurpose, and getCompleted", async () => {
@@ -104,13 +107,14 @@ describe("createPrismaPaymentStores — payments", () => {
   });
 
   it("completes SUBSCRIBE payments in one interactive transaction", async () => {
-    const { stores, prisma } = setupStores();
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
       type: "SUBSCRIBE",
       purposeId: "user-1",
       amount: 1,
     });
+    prisma.user.findUnique.mockResolvedValueOnce({ supporterUntil: null });
 
     const result = await stores.payments.completeU2A({
       paymentId: "pay-1",
@@ -129,13 +133,26 @@ describe("createPrismaPaymentStores — payments", () => {
       where: { paymentId: "pay-1", status: "INITIALIZED" },
       data: { status: "COMPLETED", txId: "tx-1" },
     });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      select: { supporterUntil: true },
+    });
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
       where: { id: "user-1" },
       data: {
         points: { increment: subscriptionConfig.userPointsPerPi },
+        supporterUntil: new Date(
+          NOW.getTime() +
+            operationalPointsConfig.supporterDurationDays * DAY_MS,
+        ),
+        freeAiRecsRemaining: {
+          increment: operationalPointsConfig.supporterFreeAiRecs,
+        },
       },
     });
     expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(prisma.epochShare.create).not.toHaveBeenCalled();
+    expect(prisma.epochShare.createMany).not.toHaveBeenCalled();
   });
 
   it("completes LOCAL_BOUNTY payments and books the floored tax + creator bonus", async () => {
@@ -183,7 +200,7 @@ describe("createPrismaPaymentStores — payments", () => {
   });
 
   it("rolls back when a SUBSCRIBE user row is missing", async () => {
-    const { stores, prisma } = setupStores();
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
       type: "SUBSCRIBE",
@@ -203,6 +220,13 @@ describe("createPrismaPaymentStores — payments", () => {
       where: { id: "missing-user" },
       data: {
         points: { increment: subscriptionConfig.userPointsPerPi },
+        supporterUntil: new Date(
+          NOW.getTime() +
+            operationalPointsConfig.supporterDurationDays * DAY_MS,
+        ),
+        freeAiRecsRemaining: {
+          increment: operationalPointsConfig.supporterFreeAiRecs,
+        },
       },
     });
   });

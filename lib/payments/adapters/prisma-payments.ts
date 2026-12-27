@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { PiTransactionType } from "@/generated/prisma/enums";
+import { operationalPointsConfig } from "@/config/rules";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
 import {
@@ -24,7 +25,10 @@ export type PrismaPaymentStoreOptions = Readonly<{
   localBountyTax: number;
   minCreatorPoints: number;
   subscriptionPoints: number;
+  now?: () => Date;
 }>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const PAYMENT_SELECT = {
   paymentId: true,
@@ -67,6 +71,7 @@ export function createPrismaPaymentPorts(
     minCreatorPoints,
     subscriptionPoints,
   } = options;
+  const clock = options.now ?? (() => new Date());
 
   const payments: PiPaymentStorePort = {
     async findById(paymentId: string): Promise<StoredPayment | null> {
@@ -184,9 +189,28 @@ export function createPrismaPaymentPorts(
         }
 
         if (payment.type === "SUBSCRIBE") {
+          const currentUser = await tx.user.findUnique({
+            where: { id: payment.purposeId },
+            select: { supporterUntil: true },
+          });
+          const currentNow = clock();
+          const supporterBase = Math.max(
+            currentNow.getTime(),
+            currentUser?.supporterUntil?.getTime() ?? 0,
+          );
+          const supporterUntil = new Date(
+            supporterBase +
+              operationalPointsConfig.supporterDurationDays * DAY_MS,
+          );
           const userUpdated = await tx.user.updateMany({
             where: { id: payment.purposeId },
-            data: { points: { increment: subscriptionPoints } },
+            data: {
+              points: { increment: subscriptionPoints },
+              supporterUntil,
+              freeAiRecsRemaining: {
+                increment: operationalPointsConfig.supporterFreeAiRecs,
+              },
+            },
           });
           if (userUpdated.count !== 1) {
             throw new PaymentPortError(

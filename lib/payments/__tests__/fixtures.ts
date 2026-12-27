@@ -14,6 +14,7 @@ import {
   type InMemoryClaim,
   type InMemoryExchange,
   type InMemoryPaymentStoreSeed,
+  type InMemoryTrancheReward,
   type InMemoryUser,
 } from "@/lib/payments/testing";
 import type {
@@ -263,6 +264,22 @@ export function makeClaim(overrides: Partial<InMemoryClaim> = {}): InMemoryClaim
   };
 }
 
+export function makeTranche(
+  overrides: Partial<InMemoryTrancheReward> = {},
+): InMemoryTrancheReward {
+  return {
+    id: "tranche-1",
+    localBountyId: "bounty-1",
+    userId: CALLER.id,
+    stage: "PLANTING",
+    treesPlanted: 1,
+    treesVerified: 0,
+    isClaimed: false,
+    claimedAmount: null,
+    ...overrides,
+  };
+}
+
 export function makeExchange(overrides: Partial<InMemoryExchange> = {}): InMemoryExchange {
   return {
     id: "exchange-1",
@@ -393,6 +410,7 @@ export function payoutCalls(
 export type FakePrisma = {
   payment: {
     findUnique: ReturnType<typeof vi.fn>;
+    findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
@@ -409,12 +427,22 @@ export type FakePrisma = {
   };
   localBounty: {
     findUnique: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
   };
   participantReward: {
     findUnique: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
+  };
+  bountyTrancheReward: {
+    findUnique: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+  };
+  epochShare: {
+    create: ReturnType<typeof vi.fn>;
+    createMany: ReturnType<typeof vi.fn>;
   };
   pointsForPiExchange: {
     findUnique: ReturnType<typeof vi.fn>;
@@ -441,6 +469,7 @@ export function createFakePrisma(): FakePrisma {
   const delegates = {
     payment: {
       findUnique: mockAsync<unknown>(null),
+      findFirst: mockAsync<unknown>(null),
       findMany: mockAsync<unknown[]>([]),
       create: mockAsync<unknown>({}),
       updateMany: mockAsync<{ count: number }>({ count: 0 }),
@@ -457,12 +486,22 @@ export function createFakePrisma(): FakePrisma {
     },
     localBounty: {
       findUnique: mockAsync<unknown>(null),
+      findMany: mockAsync<unknown[]>([]),
       updateMany: mockAsync<{ count: number }>({ count: 1 }),
       update: mockAsync<unknown>({}),
     },
     participantReward: {
       findUnique: mockAsync<unknown>(null),
       updateMany: mockAsync<{ count: number }>({ count: 1 }),
+    },
+    bountyTrancheReward: {
+      findUnique: mockAsync<unknown>(null),
+      findMany: mockAsync<unknown[]>([]),
+      updateMany: mockAsync<{ count: number }>({ count: 1 }),
+    },
+    epochShare: {
+      create: mockAsync<unknown>({}),
+      createMany: mockAsync<unknown>({ count: 0 }),
     },
     pointsForPiExchange: {
       findUnique: mockAsync<unknown>(null),
@@ -486,7 +525,10 @@ export function createFakePrisma(): FakePrisma {
   return { ...delegates, $transaction, transactionCalls };
 }
 
-export function setupStores(prisma: FakePrisma = createFakePrisma()) {
+export function setupStores(
+  prisma: FakePrisma = createFakePrisma(),
+  options: { now?: () => Date } = {},
+) {
   const stores = createPrismaPaymentStores(
     prisma as unknown as PrismaClient,
     {
@@ -495,6 +537,7 @@ export function setupStores(prisma: FakePrisma = createFakePrisma()) {
       localBountyTax: localBountyLogicConfig.tax,
       minCreatorPoints: localBountyLogicConfig.minCreatorPoints,
       subscriptionPoints: subscriptionConfig.userPointsPerPi,
+      ...(options.now ? { now: options.now } : {}),
     },
   );
   return { stores, prisma };

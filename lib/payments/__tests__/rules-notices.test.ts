@@ -55,6 +55,7 @@ describe("payment display labels and notices", () => {
     );
     expect(getPaymentDisplayLabel("CLAIM_REWARD")).toBe("Reward Claim");
     expect(getPaymentDisplayLabel("POINTS_EXCHANGE")).toBe("Points Exchange");
+    expect(getPaymentDisplayLabel("EPOCH_PAYOUT")).toBe("Epoch Payout");
     expect(getPaymentDisplayLabel("UNKNOWN")).toBe("Payment");
   });
 

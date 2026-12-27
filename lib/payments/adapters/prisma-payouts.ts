@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
+import { AMOUNT_TOLERANCE, withinStroopTolerance } from "../rules";
 import {
   PaymentPortError,
   type BountyClaimSnapshot,
@@ -9,6 +10,7 @@ import {
   type ExchangeSettleSnapshot,
   type PaymentStores,
   type PointsExchangeStorePort,
+  type SurvivalTrancheClaimSnapshot,
 } from "../types";
 import type { PrismaPaymentStoreOptions } from "./prisma-payments";
 
@@ -42,6 +44,7 @@ export function createPrismaPayoutPorts(
                     totalBounty: true,
                     bountyClaimed: true,
                     paymentId: true,
+                    mode: true,
                     endDate: true,
                     participantRewards: {
                       where: { isClaimed: false },
@@ -67,6 +70,9 @@ export function createPrismaPayoutPorts(
                       totalBounty: reward.localBounty.totalBounty,
                       bountyClaimed: reward.localBounty.bountyClaimed,
                       paymentId: reward.localBounty.paymentId,
+                      ...(reward.localBounty.mode
+                        ? { mode: reward.localBounty.mode }
+                        : {}),
                       endDate: reward.localBounty.endDate,
                       unclaimed: reward.localBounty.participantRewards.map(
                         (item) => ({
@@ -105,6 +111,198 @@ export function createPrismaPayoutPorts(
               });
             }
             return decision;
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
+
+    async claimTranche(trancheRewardId, callerId, now, decide) {
+      void now;
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx) => {
+            const reward = await tx.bountyTrancheReward.findUnique({
+              where: { id: trancheRewardId },
+              select: {
+                id: true,
+                userId: true,
+                stage: true,
+                isClaimed: true,
+                claimedAmount: true,
+                treesPlanted: true,
+                treesVerified: true,
+                user: { select: { uid: true } },
+                localBounty: {
+                  select: {
+                    id: true,
+                    totalBounty: true,
+                    bountyClaimed: true,
+                    paymentId: true,
+                    mode: true,
+                    endDate: true,
+                    survival90SweptAt: true,
+                    survival365SweptAt: true,
+                  },
+                },
+              },
+            });
+
+            let snapshot: SurvivalTrancheClaimSnapshot = { reward: null };
+            if (reward) {
+              const stageRewards = await tx.bountyTrancheReward.findMany({
+                where: {
+                  localBountyId: reward.localBounty.id,
+                  stage: reward.stage,
+                },
+                orderBy: { id: "asc" },
+                select: {
+                  userId: true,
+                  treesPlanted: true,
+                  treesVerified: true,
+                  isClaimed: true,
+                  claimedAmount: true,
+                },
+              });
+              snapshot = {
+                reward: {
+                  id: reward.id,
+                  userId: reward.userId,
+                  uid: reward.user?.uid ?? "",
+                  stage: reward.stage,
+                  isClaimed: reward.isClaimed,
+                  treesPlanted: reward.treesPlanted,
+                  treesVerified: reward.treesVerified,
+                  claimedAmount: reward.claimedAmount,
+                  bounty: {
+                    id: reward.localBounty.id,
+                    totalBounty: reward.localBounty.totalBounty,
+                    bountyClaimed: reward.localBounty.bountyClaimed,
+                    paymentId: reward.localBounty.paymentId,
+                    mode: reward.localBounty.mode,
+                    endDate: reward.localBounty.endDate,
+                    survival90SweptAt: reward.localBounty.survival90SweptAt,
+                    survival365SweptAt: reward.localBounty.survival365SweptAt,
+                    stageRewards,
+                  },
+                },
+              };
+            }
+
+            const decision = decide(snapshot);
+            if (decision.action === "reject") {
+              return decision;
+            }
+
+            const updated = await tx.bountyTrancheReward.updateMany({
+              where: {
+                id: trancheRewardId,
+                userId: callerId,
+                isClaimed: false,
+              },
+              data: {
+                isClaimed: true,
+                claimedAmount: decision.amount,
+              },
+            });
+            if (updated.count !== 1) {
+              throw new PaymentPortError(
+                "store",
+                "conflict",
+                "Reward claim conflict",
+              );
+            }
+
+            if (!snapshot.reward) {
+              throw new PaymentPortError(
+                "store",
+                "not_found",
+                "Reward not found",
+              );
+            }
+            const bountyUpdated = await tx.localBounty.updateMany({
+              where: { id: snapshot.reward.bounty.id },
+              data: { bountyClaimed: { increment: decision.amount } },
+            });
+            if (bountyUpdated.count !== 1) {
+              throw new PaymentPortError(
+                "store",
+                "conflict",
+                "Local bounty not found during tranche claim",
+              );
+            }
+
+            return decision;
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
+
+    async rollbackTrancheClaim(input) {
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx) => {
+            const activePayment = await tx.payment.findFirst({
+              where: {
+                type: "CLAIM_REWARD",
+                purposeId: input.trancheRewardId,
+                status: { not: "CANCELLED" },
+              },
+              select: { paymentId: true },
+            });
+            if (activePayment) {
+              return { rolledBack: false };
+            }
+
+            const reward = await tx.bountyTrancheReward.findUnique({
+              where: { id: input.trancheRewardId },
+              select: {
+                id: true,
+                userId: true,
+                localBountyId: true,
+                isClaimed: true,
+                claimedAmount: true,
+              },
+            });
+            if (
+              !reward ||
+              !reward.isClaimed ||
+              reward.userId !== input.callerId ||
+              !withinStroopTolerance(
+                reward.claimedAmount ?? 0,
+                input.amount,
+                AMOUNT_TOLERANCE,
+              )
+            ) {
+              return { rolledBack: false };
+            }
+
+            const reverted = await tx.bountyTrancheReward.updateMany({
+              where: {
+                id: input.trancheRewardId,
+                userId: input.callerId,
+                isClaimed: true,
+              },
+              data: { isClaimed: false, claimedAmount: null },
+            });
+            if (reverted.count !== 1) {
+              return { rolledBack: false };
+            }
+
+            const bountyUpdated = await tx.localBounty.updateMany({
+              where: { id: reward.localBountyId },
+              data: { bountyClaimed: { decrement: input.amount } },
+            });
+            if (bountyUpdated.count !== 1) {
+              throw new PaymentPortError(
+                "store",
+                "conflict",
+                "Local bounty not found during tranche rollback",
+              );
+            }
+
+            return { rolledBack: true };
           },
           { isolationLevel: "Serializable" },
         ),

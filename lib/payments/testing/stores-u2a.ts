@@ -1,3 +1,5 @@
+import { operationalPointsConfig } from "@/config/rules";
+
 import { floorToStroops } from "../rules";
 import {
   PaymentPortError,
@@ -8,6 +10,8 @@ import {
   type PiPaymentStorePort,
   type StoredPayment,
 } from "../types";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 import {
   cloneStoredPayment,
   type InMemoryStoreState,
@@ -24,15 +28,27 @@ export function createInMemoryU2APorts(
     minCreatorPoints,
     localBountyTax,
     amountTolerance,
+    clock,
   } = state;
 
   function applyU2AFulfillment(payment: StoredPayment): void {
     if (payment.type === "SUBSCRIBE") {
       const user = users.get(payment.purposeId);
       if (user) {
+        const supporterBase = Math.max(
+          clock().getTime(),
+          user.supporterUntil?.getTime() ?? 0,
+        );
         users.set(user.id, {
           ...user,
           points: user.points + subscriptionPoints,
+          supporterUntil: new Date(
+            supporterBase +
+              operationalPointsConfig.supporterDurationDays * DAY_MS,
+          ),
+          freeAiRecsRemaining:
+            (user.freeAiRecsRemaining ?? 0) +
+            operationalPointsConfig.supporterFreeAiRecs,
         });
       }
     }

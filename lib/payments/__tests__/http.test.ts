@@ -36,6 +36,7 @@ function createFakeSettlement(): FakeSettlement {
     cancelU2A: vi.fn(),
     recoverIncomplete: vi.fn(),
     claimReward: vi.fn(),
+    claimBountyTranche: vi.fn(),
     initiateExchange: vi.fn(),
   };
 }

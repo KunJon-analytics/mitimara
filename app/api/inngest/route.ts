@@ -29,6 +29,7 @@ import { deleteUploadThingFile } from "@/inngest/functions/uploadthing/delete-fi
 import { deleteCloudinaryFile } from "@/inngest/functions/cloudinary/delete-file";
 import { closeRewardEpoch } from "@/inngest/functions/epochs/close-reward-epoch";
 import { expireUnclaimedPayouts } from "@/inngest/functions/epochs/expire-unclaimed-payouts";
+import { sweepEmptyBountyTranches } from "@/inngest/functions/bounties/sweep-empty-tranches";
 
 export const maxDuration = 60;
 
@@ -65,5 +66,6 @@ export const { GET, POST, PUT } = serve({
     deleteCloudinaryFile,
     closeRewardEpoch,
     expireUnclaimedPayouts,
+    sweepEmptyBountyTranches,
   ],
 });

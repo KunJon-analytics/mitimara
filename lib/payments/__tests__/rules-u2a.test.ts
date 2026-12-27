@@ -60,6 +60,7 @@ describe("payment type guards", () => {
   it("recognizes A2U payment types", () => {
     expect(isA2UPaymentType("CLAIM_REWARD")).toBe(true);
     expect(isA2UPaymentType("POINTS_EXCHANGE")).toBe(true);
+    expect(isA2UPaymentType("EPOCH_PAYOUT")).toBe(true);
     expect(isA2UPaymentType("DONATE")).toBe(false);
     expect(isA2UPaymentType("UNKNOWN")).toBe(false);
   });
@@ -146,7 +147,7 @@ describe("verifyU2AApproval", () => {
     expect(result).toMatchObject({ ok: false, failure: "forbidden", status: 403 });
   });
 
-  it.each(["CLAIM_REWARD", "POINTS_EXCHANGE", "UNKNOWN"])(
+  it.each(["CLAIM_REWARD", "POINTS_EXCHANGE", "EPOCH_PAYOUT", "UNKNOWN"])(
     "rejects non-U2A type %s",
     (type) => {
       const result = verifyU2AApproval({

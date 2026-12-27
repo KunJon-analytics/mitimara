@@ -41,6 +41,8 @@ export function getPaymentDisplayLabel(type: string): string {
       return "Reward Claim";
     case "POINTS_EXCHANGE":
       return "Points Exchange";
+    case "EPOCH_PAYOUT":
+      return "Epoch Payout";
     default:
       return "Payment";
   }
