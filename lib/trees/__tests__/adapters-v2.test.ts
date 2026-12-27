@@ -29,7 +29,7 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
     return mock;
   }
 
-  it("uses the Postgres bit_count pHash duplicate guard and writes AI_SCREENING media", async () => {
+  it("uses the Postgres 13+ compatible pHash duplicate guard and writes AI_SCREENING media", async () => {
     const mock = setupEvidenceMock();
     const stores = createPrismaTreeStores(mock.prisma);
 
@@ -65,7 +65,8 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
       values: unknown[];
     };
     const sql = rawArgs.strings.join(" ");
-    expect(sql).toContain("bit_count");
+    expect(sql).toContain("length(replace(");
+    expect(sql).toContain("::bit(64) #");
     expect(sql).toContain("~ '^[0-9a-fA-F]{16}$'");
     expect(rawArgs.values).toContain(PHASH);
     expect(rawArgs.values).toContain(6);
@@ -98,7 +99,7 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
     expect(treeUpdate.data).toEqual({ status: "LISTED", updatedAt: NOW });
   });
 
-  it("rejects duplicate pHash rows returned by the bit_count query without creating media", async () => {
+  it("rejects duplicate pHash rows returned by the Hamming SQL query without creating media", async () => {
     const mock = setupEvidenceMock();
     mock.on("$queryRaw", () => [{ duplicate: true }]);
     const stores = createPrismaTreeStores(mock.prisma);

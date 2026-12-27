@@ -56,7 +56,7 @@ async function hasDuplicateMediaPhash(
       FROM "Media"
       WHERE "phash" IS NOT NULL
         AND "phash" ~ '^[0-9a-fA-F]{16}$'
-        AND bit_count(('x' || "phash")::bit(64) # ('x' || ${phash})::bit(64)) <= ${maxDistance}
+        AND length(replace((('x' || "phash")::bit(64) # ('x' || ${phash})::bit(64))::text, '0', '')) <= ${maxDistance}
     ) AS "duplicate"
   `;
   return rows[0]?.duplicate === true;
