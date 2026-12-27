@@ -201,7 +201,11 @@ function reportDenialFailure(reason: string): TreeFailure {
 
 export function evaluateTreeReportEligibility(
   tree:
-    | (ReportableTree & { status?: TreeStatus; archivedAt?: Date | null })
+    | (ReportableTree & {
+        status?: TreeStatus;
+        archivedAt?: Date | null;
+        verifiedMilestoneCount?: number;
+      })
     | null,
   user: Reporter,
 ):
@@ -215,8 +219,31 @@ export function evaluateTreeReportEligibility(
     return failure("not_found", 404, "Tree not found");
   }
 
-  if (tree.status !== undefined && tree.status !== "MATURED") {
+  if (tree.report) {
+    return failure(
+      "already_reported",
+      409,
+      "This tree has already been reported",
+    );
+  }
+
+  if (
+    tree.status !== undefined &&
+    tree.status !== "MATURED" &&
+    tree.status !== "ESTABLISHED"
+  ) {
     return failure("forbidden", 403, "Only matured trees can be reported");
+  }
+
+  if (
+    tree.verifiedMilestoneCount !== undefined &&
+    tree.verifiedMilestoneCount < 1
+  ) {
+    return failure(
+      "forbidden",
+      403,
+      "Only trees with a verified milestone can be reported",
+    );
   }
 
   const authorization = getTreeReportAuthorization(tree, user);

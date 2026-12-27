@@ -23,6 +23,8 @@ export const buildTreeEventId = {
   treeReported: (reportId: string) => `tree/tree.reported:${reportId}`,
   reportResolved: (reportId: string) =>
     `tree/report.resolved:${reportId}`,
+  milestoneScreen: (milestoneId: string) =>
+    `tree/milestone.screen:${milestoneId}`,
   tgTreePlanted: (treeId: string) =>
     `notifications/telegram.post:tree-planted:${treeId}`,
   tgTreeInfoUpdated: (treeId: string, updatedAt: Date | string) =>
@@ -37,6 +39,14 @@ export const buildTreeEventId = {
     `notifications/telegram.post:tree-reported:${reportId}`,
   tgReportResolved: (reportId: string) =>
     `notifications/telegram.post:report-resolved:${reportId}`,
+  tgMilestoneVerified: (milestoneId: string) =>
+    `notifications/telegram.post:milestone-verified:${milestoneId}`,
+  tgMilestoneRejected: (milestoneId: string) =>
+    `notifications/telegram.post:milestone-rejected:${milestoneId}`,
+  tgDisputePanelResolved: (reportId: string) =>
+    `notifications/telegram.post:dispute-panel-resolved:${reportId}`,
+  tgDisputePanelEscalated: (reportId: string) =>
+    `notifications/telegram.post:dispute-panel-escalated:${reportId}`,
 } as const;
 
 export function formatTreePlantedNotice(

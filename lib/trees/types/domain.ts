@@ -1,8 +1,33 @@
-import type { MediaType, TreeReportStatus, TreeStatus } from "@/generated/prisma/enums";
+import type {
+  ExifStatus,
+  JuryAssignmentStatus,
+  MediaType,
+  MilestoneStage,
+  MilestoneStatus,
+  TrustTier,
+  TreeReportStatus,
+  TreeStatus,
+  VerificationChannel,
+} from "@/generated/prisma/enums";
 import type { Caller } from "@/lib/auth/core";
 import type { MediaDeleteEvent } from "@/lib/media/types";
 
-export type { MediaType, TreeReportStatus, TreeStatus };
+export type {
+  ExifStatus,
+  JuryAssignmentStatus,
+  MediaType,
+  MilestoneStage,
+  MilestoneStatus,
+  TrustTier,
+  TreeReportStatus,
+  TreeStatus,
+  VerificationChannel,
+};
+
+export type Coords = Readonly<{
+  latitude: number;
+  longitude: number;
+}>;
 
 export type TreeCaller = Readonly<Pick<Caller, "id" | "username">>;
 
@@ -22,6 +47,9 @@ export type TreeFailureCode =
   | "insufficient_points"
   | "wrong_tree_code"
   | "self_verification"
+  | "referral_collusion_blocked"
+  | "collusion_pair_limit"
+  | "outside_physical_radius"
   | "already_verified"
   | "verification_closed"
   | "insufficient_policing_points"
@@ -90,6 +118,10 @@ export type ReportResolvedEventData = Readonly<{
   treeWasAuthentic?: boolean;
 }>;
 
+export type TreeMilestoneScreenEventData = Readonly<{
+  milestoneId: string;
+}>;
+
 export type TreeTelegramEventData = Readonly<{
   message: string;
   type: TreeTelegramEventType;
@@ -130,6 +162,11 @@ export type TreeEvent =
       id: string;
       name: "tree/report.resolved";
       data: ReportResolvedEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "tree/milestone.screen";
+      data: TreeMilestoneScreenEventData;
     }>
   | MediaDeleteEvent
   | Readonly<{
@@ -288,4 +325,71 @@ export type ReportResolutionPlan = Readonly<{
   verifierRewards: readonly VerifierClaimUpdate[];
   bountyRewards: readonly BountyRewardAdjustment[];
   adminLog: AdminLogEntry;
+}>;
+
+export type MilestoneSettlementOutcome =
+  | "VERIFIED_AUTHENTIC"
+  | "VERIFIED_FAKE";
+
+export type SurvivalMilestoneStage = "SURVIVAL_90D" | "SURVIVAL_365D";
+
+export type MilestoneSettlementSnapshot = Readonly<{
+  milestone: Readonly<{
+    id: string;
+    treeId: string;
+    stage: MilestoneStage;
+    status: MilestoneSettlementOutcome;
+  }>;
+  tree: Readonly<{
+    id: string;
+    planterId: string;
+    status: TreeStatus;
+    isAuthentic: boolean;
+    dateVerified: Date | null;
+    localBountyId: string | null;
+    bountyMode: "QUICK_PLANTING" | "SURVIVAL_ESCROW" | null;
+  }>;
+  verifications: readonly Readonly<{
+    id: string;
+    verifierId: string;
+    treeIsAuthentic: boolean;
+    channel: VerificationChannel;
+    rewardSettled: boolean;
+  }>[];
+}>;
+
+export type MilestoneSettlementTrustUpdate = Readonly<{
+  userId: string;
+  delta: number;
+}>;
+
+export type MilestoneVerifierSettlement = Readonly<{
+  verificationId: string;
+  verifierId: string;
+  rewardSettled: true;
+}>;
+
+export type ScheduledMilestoneWindow = Readonly<{
+  stage: SurvivalMilestoneStage;
+  opensAt: Date;
+  closesAt: Date;
+}>;
+
+export type MilestoneSettlementPlan = Readonly<{
+  milestoneId: string;
+  treeId: string;
+  milestonePatch: Readonly<{
+    status: MilestoneSettlementOutcome;
+    verifiedAt: Date;
+  }>;
+  treePatch: Readonly<{
+    status?: TreeStatus;
+    isAuthentic?: boolean;
+    dateVerified?: Date | null;
+  }>;
+  userPoints: readonly UserPointAdjustment[];
+  trustUpdates: readonly MilestoneSettlementTrustUpdate[];
+  verifierRewards: readonly MilestoneVerifierSettlement[];
+  bountyRewards: readonly BountyRewardAdjustment[];
+  nextMilestoneWindow: ScheduledMilestoneWindow | null;
 }>;

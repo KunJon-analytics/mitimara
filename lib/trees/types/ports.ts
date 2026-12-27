@@ -111,6 +111,7 @@ export type TreePolicingStorePort = Readonly<{
       callerId: string;
       treeId: string;
       report: string;
+      milestoneId?: string;
     },
     now: Date,
   ): Promise<
@@ -267,7 +268,7 @@ export type TreeLifecycle = Readonly<{
 export type TreePolicing = Readonly<{
   createTreeReport(
     caller: TreeCaller,
-    input: { treeId: string; report: string },
+    input: { treeId: string; report: string; milestoneId?: string },
   ): Promise<TreeResult<{ reportId: string }>>;
   resolveReport(
     admin: TreeAdminCaller,
