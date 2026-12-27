@@ -70,7 +70,10 @@ export async function submitJuryVote(params: unknown) {
   return {
     success: true as const,
     assignmentId: result.assignmentId,
-    outcome: result.outcome,
+    outcome:
+      result.outcome === "honeypot_scored"
+        ? ("submitted" as const)
+        : result.outcome,
     suspendedUntil: result.suspendedUntil,
     settled: result.settled,
     milestoneStatus: result.milestoneStatus,

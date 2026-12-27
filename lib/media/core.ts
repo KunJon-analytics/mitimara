@@ -64,7 +64,44 @@ export function createMediaStorage(deps: MediaDeps): MediaStorage {
         };
       }
 
-      return validateCaptureIntegrity({
+      if (
+        input.expectedFolder !== undefined &&
+        inspection.assetFolder !== null &&
+        inspection.assetFolder !== undefined &&
+        inspection.assetFolder !== input.expectedFolder
+      ) {
+        return {
+          ok: false,
+          failure: "invalid_media_folder",
+          status: 400,
+          message: "Photo was uploaded to an unexpected folder",
+        };
+      }
+
+      if (input.submittedUrl !== undefined) {
+        if (!input.submittedUrl.startsWith("https://")) {
+          return {
+            ok: false,
+            failure: "invalid_media_url",
+            status: 400,
+            message: "Media URL must use HTTPS",
+          };
+        }
+        if (
+          inspection.secureUrl !== null &&
+          inspection.secureUrl !== undefined &&
+          input.submittedUrl !== inspection.secureUrl
+        ) {
+          return {
+            ok: false,
+            failure: "media_url_mismatch",
+            status: 400,
+            message: "Media URL does not match the uploaded asset",
+          };
+        }
+      }
+
+      const validated = validateCaptureIntegrity({
         purpose: input.purpose,
         treeLatitude: input.treeLatitude,
         treeLongitude: input.treeLongitude,
@@ -77,6 +114,13 @@ export function createMediaStorage(deps: MediaDeps): MediaStorage {
         planterPhashes: input.planterPhashes,
         now: now(),
       });
+      if (!validated.ok) {
+        return validated;
+      }
+      return {
+        ...validated,
+        secureUrl: inspection.secureUrl ?? null,
+      };
     },
     validateTreeEvidence(input) {
       return validateTreeEvidenceMedia(input, deps.config.cloudinaryCloudName);

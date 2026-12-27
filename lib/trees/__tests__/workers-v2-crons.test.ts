@@ -382,6 +382,97 @@ describe("TreeWorkers v2 screenMilestone", () => {
     ]);
     expect(input.imageUrls).toEqual(["https://cdn.example.com/day90.jpg"]);
   });
+
+  it("screens only the replacement mediaId while still sending prior verified-stage images", async () => {
+    const capturedInputs: unknown[] = [];
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            code: CODE,
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-90),
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-planting",
+            treeId: "tree-1",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-90),
+          }),
+          makeMilestone({
+            id: "milestone-90",
+            treeId: "tree-1",
+            stage: "SURVIVAL_90D",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-planting",
+            url: "https://cdn.example.com/planting.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-planting",
+            phash: PHASH_A,
+            exifStatus: "VERIFIED",
+          },
+          {
+            id: "media-old",
+            url: "https://cdn.example.com/old-rejected.jpg",
+            type: "IMAGE",
+            handle: "handle-old",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-90",
+            phash: "000000000000000f",
+            exifStatus: "STRIPPED",
+          },
+          {
+            id: "media-new",
+            url: "https://cdn.example.com/replacement.jpg",
+            type: "IMAGE",
+            handle: "handle-new",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-90",
+            phash: PHASH_B,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone(input) {
+            capturedInputs.push(input);
+            return {
+              verdict: "PASS",
+              routeTo: "OPEN_LOCAL",
+              confidence: 0.95,
+              summary: "Looks healthy",
+            };
+          },
+        },
+      },
+    );
+
+    await harness.workers.screenMilestone(
+      "milestone-90",
+      createSimulatedTreeStepPort(),
+      "media-new",
+    );
+    const input = capturedInputs[0] as Record<string, unknown>;
+    expect(input.imageUrls).toEqual(["https://cdn.example.com/replacement.jpg"]);
+    expect(input.priorImageUrls).toEqual([
+      "https://cdn.example.com/planting.jpg",
+    ]);
+  });
 });
 
 describe("TreeWorkers v2 survival windows and crons", () => {

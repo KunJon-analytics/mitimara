@@ -8,6 +8,8 @@ export type CloudinaryAssetInspection = Readonly<{
   publicId: string;
   phash: string | null;
   imageMetadata: Readonly<Record<string, unknown>>;
+  secureUrl?: string | null;
+  assetFolder?: string | null;
 }>;
 
 export type CloudinaryInspectorPort = Readonly<{
@@ -39,7 +41,10 @@ export type CaptureValidationFailure =
   | "capture_timestamp_invalid"
   | "duplicate_evidence"
   | "verifier_photo_not_distinct"
-  | "asset_not_found";
+  | "asset_not_found"
+  | "invalid_media_folder"
+  | "invalid_media_url"
+  | "media_url_mismatch";
 
 export type CaptureValidationResult =
   | Readonly<{
@@ -49,6 +54,7 @@ export type CaptureValidationResult =
       exifTakenAt: Date | null;
       exifLat: number | null;
       exifLng: number | null;
+      secureUrl?: string | null;
     }>
   | Readonly<{
       ok: false;
@@ -65,6 +71,8 @@ export type InspectAndValidateUploadInput = Readonly<
     treeLongitude: number;
     existingPhashes?: readonly string[];
     planterPhashes?: readonly string[];
+    expectedFolder?: string;
+    submittedUrl?: string;
   }
 >;
 

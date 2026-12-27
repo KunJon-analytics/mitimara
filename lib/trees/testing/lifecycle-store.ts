@@ -225,9 +225,10 @@ export function createInMemoryLifecycleStore(
 
   async function getEvidenceAuthSnapshot(
     treeId: string,
+    now: Date = new Date(),
   ): Promise<EvidenceAuthSnapshot | null> {
     const tree = state.trees.get(treeId);
-    return tree ? buildEvidenceSnapshot(state, tree) : null;
+    return tree ? buildEvidenceSnapshot(state, tree, now) : null;
   }
 
   async function addEvidence(
@@ -250,11 +251,24 @@ export function createInMemoryLifecycleStore(
             return failure("not_found", 404, "Tree not found");
           }
           const authorization = getTreeEvidenceAuthorization(
-            buildEvidenceSnapshot(state, tree),
+            buildEvidenceSnapshot(state, tree, now),
             input.callerId,
           );
           if (!authorization.ok) {
             return authorization;
+          }
+
+          if (
+            input.type === "IMAGE" &&
+            [...state.milestones.values()].some(
+              (milestone) => milestone.treeId === tree.id,
+            )
+          ) {
+            return failure(
+              "verification_v2_required",
+              409,
+              "Upload photo evidence through the active milestone",
+            );
           }
 
           for (const item of state.media.values()) {
@@ -393,6 +407,17 @@ export function createInMemoryLifecycleStore(
           const tree = state.trees.get(input.treeId);
           if (!tree || tree.archivedAt !== null) {
             return failure("not_found", 404, "Tree not found");
+          }
+          if (
+            [...state.milestones.values()].some(
+              (milestone) => milestone.treeId === tree.id,
+            )
+          ) {
+            return failure(
+              "verification_v2_required",
+              409,
+              "Use v2 local or jury verification for this tree",
+            );
           }
           if (!isVerifiableStatus(tree.status)) {
             return failure(

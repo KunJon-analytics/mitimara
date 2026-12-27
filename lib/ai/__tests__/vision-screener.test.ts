@@ -323,6 +323,35 @@ describe("createTreeVisionScreener", () => {
     expect(result.confidence).toBeUndefined();
   });
 
+  it("emits concrete image/* media types inferred from URL extensions", async () => {
+    const model = createMockStructuredOutputModel(makeOutput());
+    const screener = createTreeVisionScreener({ model });
+    const result = await screener.screenMilestone(
+      makeInput({
+        imageUrls: [
+          "https://res.cloudinary.com/demo/image/upload/v1/photo.jpg",
+          "https://res.cloudinary.com/demo/image/upload/v1/photo.png",
+          "https://res.cloudinary.com/demo/image/upload/v1/photo.webp",
+          "https://res.cloudinary.com/demo/image/upload/v1/photo",
+        ],
+      }),
+    );
+    expect(result.routeTo).toBe("OPEN_LOCAL");
+    const promptText = serializePrompt(model);
+    const mediaTypes = [...promptText.matchAll(/"mediaType":"([^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(mediaTypes).toEqual([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/jpeg",
+    ]);
+    for (const mediaType of mediaTypes) {
+      expect(mediaType?.startsWith("image/")).toBe(true);
+    }
+  });
+
   it("fails open when the model returns schema-invalid structured output", async () => {
     const model = createMockStructuredOutputModel({
       verdict: "REJECT",

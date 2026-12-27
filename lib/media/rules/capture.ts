@@ -436,6 +436,16 @@ export function validateCaptureIntegrity(
         message: "Photo EXIF timestamp is older than 24 hours",
       };
     }
+    const maxFutureMs =
+      verificationV2Config.maxCaptureSkewMinutes * 60 * 1000;
+    if (exifTakenAt.getTime() - now.getTime() > maxFutureMs) {
+      return {
+        ok: false,
+        failure: "capture_timestamp_invalid",
+        status: 400,
+        message: "Photo EXIF timestamp is in the future",
+      };
+    }
   }
 
   if (exifGps) {

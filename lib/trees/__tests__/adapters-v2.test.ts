@@ -160,6 +160,97 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
     expect(mock.callsFor("tree.updateMany")).toHaveLength(0);
   });
 
+  it("unlinks prior rejected IMAGE media when attaching an AI_REJECTED free re-upload", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      treeId: "tree-1",
+      status: "AI_REJECTED",
+      aiReuploadUsed: false,
+      updatedAt: NOW,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "PLANTED",
+        archivedAt: null,
+      },
+    }));
+    mock.on("$queryRaw", () => [{ duplicate: false }]);
+    mock.on("media.updateMany", () => ({ count: 1 }));
+    mock.on("media.create", () => ({ id: "media-2" }));
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("tree.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    const result = await stores.lifecycle.attachMilestoneEvidence(
+      {
+        callerId: "planter-1",
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/replacement.jpg",
+        type: "IMAGE",
+        handle: "handle-2",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW,
+        phash: PHASH,
+        exifStatus: "STRIPPED",
+        exifTakenAt: null,
+        exifLat: null,
+        exifLng: null,
+      },
+      NOW,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      milestoneId: "milestone-1",
+      treeId: "tree-1",
+      mediaId: "media-2",
+    });
+    expect(argsAt(mock, "media.updateMany")).toEqual({
+      where: { milestoneId: "milestone-1", type: "IMAGE" },
+      data: { milestoneId: null },
+    });
+    const updateManyIndex = mock.calls.findIndex(
+      (call) => call.path === "media.updateMany",
+    );
+    const createIndex = mock.calls.findIndex(
+      (call) => call.path === "media.create",
+    );
+    expect(updateManyIndex).toBeGreaterThan(-1);
+    expect(updateManyIndex).toBeLessThan(createIndex);
+  });
+
+  it("filters screening media by mediaId while retaining prior-stage lookups", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      treeId: "tree-1",
+      stage: "PLANTING",
+      status: "AI_SCREENING",
+      aiSummary: null,
+      tree: {
+        id: "tree-1",
+        code: "CODE123",
+        latitude: 1.5,
+        longitude: 2.5,
+      },
+      media: [{ url: "https://cdn.example.com/new.jpg", exifStatus: "STRIPPED" }],
+    }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    const context = await stores.workers.loadMilestoneForScreening(
+      "milestone-1",
+      "media-new",
+    );
+    expect(context?.imageUrls).toEqual(["https://cdn.example.com/new.jpg"]);
+    expect(argsAt(mock, "treeMilestone.findUnique").select).toMatchObject({
+      media: {
+        where: { type: "IMAGE", id: "media-new" },
+      },
+    });
+  });
+
   it("throws to roll back contestAiRejection when the guarded milestone update misses", async () => {
     const mock = createPrismaMock();
     mock.on("treeMilestone.findUnique", () => ({
@@ -261,6 +352,7 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
         archivedAt: null,
       },
     }));
+    mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("milestoneVerification.findMany", () => []);
     mock.on("milestoneVerification.create", () => ({ id: "mver-new" }));
     mock.on("juryAssignment.updateMany", () => ({ count: 0 }));

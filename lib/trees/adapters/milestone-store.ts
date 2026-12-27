@@ -5,6 +5,7 @@ import { isP2002Error } from "@/lib/shared/prisma-errors";
 import {
   checkMilestoneQuorum,
   computeEffectiveStake,
+  evaluateCollusionGuards,
   planR1MilestoneSettlement,
 } from "../rules";
 import type {
@@ -43,12 +44,12 @@ function priorStagesForStage(stage: MilestoneStage): MilestoneStage[] {
 
 async function hasDuplicateMediaPhash(
   tx: Prisma.TransactionClient,
-  phash: string,
+  phash: string | null,
+  maxDistance: number = verificationV2Config.phashDuplicateMaxDistance,
 ): Promise<boolean> {
-  if (!PHASH_HEX_PATTERN.test(phash)) {
+  if (typeof phash !== "string" || !PHASH_HEX_PATTERN.test(phash)) {
     return false;
   }
-  const maxDistance = verificationV2Config.phashDuplicateMaxDistance;
   const rows = await tx.$queryRaw<Array<{ duplicate: boolean }>>`
     SELECT EXISTS (
       SELECT 1
@@ -196,6 +197,7 @@ export function createMilestoneStore(
 
   async function getMilestoneScreeningContext(
     milestoneId: string,
+    mediaId?: string,
   ): Promise<MilestoneScreeningContext | null> {
     const milestone = await prisma.treeMilestone.findUnique({
       where: { id: milestoneId },
@@ -214,7 +216,10 @@ export function createMilestoneStore(
           },
         },
         media: {
-          where: { type: "IMAGE" },
+          where: {
+            type: "IMAGE",
+            ...(mediaId !== undefined ? { id: mediaId } : {}),
+          },
           orderBy: { id: "asc" },
           select: { url: true, exifStatus: true },
         },
@@ -327,13 +332,24 @@ export function createMilestoneStore(
 
         if (
           input.phash &&
-          (await hasDuplicateMediaPhash(tx, input.phash))
+          (await hasDuplicateMediaPhash(
+            tx,
+            input.phash,
+            verificationV2Config.phashDuplicateMaxDistance,
+          ))
         ) {
           return failure(
             "duplicate_evidence",
             409,
             "Photo matches existing evidence",
           );
+        }
+
+        if (milestone.status === "AI_REJECTED") {
+          await tx.media.updateMany({
+            where: { milestoneId: milestone.id, type: "IMAGE" },
+            data: { milestoneId: null },
+          });
         }
 
         const media = await tx.media.create({
@@ -612,6 +628,7 @@ export function createMilestoneStore(
                 dateVerified: true,
                 localBountyId: true,
                 archivedAt: true,
+                planter: { select: { username: true, referrer: true } },
               },
             },
           },
@@ -652,10 +669,56 @@ export function createMilestoneStore(
         }
         const user = await tx.user.findUnique({
           where: { id: input.callerId },
-          select: { points: true, trustTier: true },
+          select: {
+            points: true,
+            trustTier: true,
+            username: true,
+            referrer: true,
+          },
         });
         if (!user) {
           return failure("not_found", 404, "User not found");
+        }
+        if (user.trustTier === "RESTRICTED") {
+          return failure(
+            "forbidden",
+            403,
+            "Restricted accounts cannot verify trees",
+          );
+        }
+        const windowStart = new Date(now.getTime() - 30 * DAY_MS);
+        const pairwiseCount30d = await tx.milestoneVerification.count({
+          where: {
+            verifierId: input.callerId,
+            createdAt: { gte: windowStart },
+            milestone: { tree: { planterId: tree.planterId } },
+          },
+        });
+        const collusion = evaluateCollusionGuards({
+          planterId: tree.planterId,
+          planterUsername: tree.planter.username,
+          planterReferrer: tree.planter.referrer,
+          verifierId: input.callerId,
+          verifierUsername: user.username,
+          verifierReferrer: user.referrer,
+          pairwiseCount30d,
+        });
+        if (!collusion.ok) {
+          return collusion;
+        }
+        if (
+          input.phash &&
+          (await hasDuplicateMediaPhash(
+            tx,
+            input.phash,
+            verificationV2Config.phashDuplicateMaxDistance,
+          ))
+        ) {
+          return failure(
+            "duplicate_evidence",
+            409,
+            "Photo matches existing evidence",
+          );
         }
         const stake = computeEffectiveStake(
           trustTierConfig.baseStakes.LOCAL_VERIFY,

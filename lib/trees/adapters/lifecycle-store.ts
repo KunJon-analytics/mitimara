@@ -1,4 +1,4 @@
-import { trustTierConfig } from "@/config/rules";
+import { treeLogicConfig, trustTierConfig } from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 
@@ -206,6 +206,7 @@ export function createLifecycleStore(
 
   async function getEvidenceAuthSnapshot(
     treeId: string,
+    now: Date = new Date(),
   ): Promise<EvidenceAuthSnapshot | null> {
     const tree = await prisma.tree.findUnique({
       where: { id: treeId },
@@ -215,11 +216,41 @@ export function createLifecycleStore(
         status: true,
         archivedAt: true,
         _count: { select: { mediaEvidence: true } },
+        milestones: {
+          where: { status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] } },
+          select: {
+            status: true,
+            windowOpensAt: true,
+            windowClosesAt: true,
+            aiReuploadUsed: true,
+            media: {
+              where: { type: "IMAGE" },
+              select: { id: true },
+            },
+          },
+        },
       },
     });
     if (!tree) {
       return null;
     }
+
+    const hasUploadableMilestone = tree.milestones.some((milestone) => {
+      if (milestone.status === "AI_REJECTED") {
+        return !milestone.aiReuploadUsed;
+      }
+      const opensOk =
+        milestone.windowOpensAt === null ||
+        milestone.windowOpensAt.getTime() <= now.getTime();
+      const closesOk =
+        milestone.windowClosesAt === null ||
+        milestone.windowClosesAt.getTime() >= now.getTime();
+      return (
+        opensOk &&
+        closesOk &&
+        milestone.media.length < treeLogicConfig.maxNoOfTreeEvidences
+      );
+    });
 
     return {
       treeId: tree.id,
@@ -227,6 +258,7 @@ export function createLifecycleStore(
       status: tree.status,
       archivedAt: tree.archivedAt,
       mediaCount: tree._count.mediaEvidence,
+      hasUploadableMilestone,
     };
   }
 

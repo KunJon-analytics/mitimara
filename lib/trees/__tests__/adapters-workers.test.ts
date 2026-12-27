@@ -31,6 +31,7 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
         },
       ],
     }));
+    mock.on("treeMilestone.count", () => 0);
     mock.on("participantReward.findMany", () => [
       {
         userId: "planter-1",
@@ -126,6 +127,7 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
         },
       ],
     }));
+    mock.on("treeMilestone.count", () => 0);
     mock.on("participantReward.findMany", () => [
       {
         userId: "planter-1",
@@ -189,6 +191,28 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       treesVerified: 0,
       updatedAt: NOW,
     });
+  });
+
+  it("completeVerification ignores any Tree that has a TreeMilestone", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({
+      id: "tree-1",
+      status: "VERIFIED",
+      isAuthentic: true,
+      planterId: "planter-1",
+      localBountyId: null,
+      rewardClaimed: false,
+      mediaEvidence: [],
+      verifications: [],
+    }));
+    mock.on("treeMilestone.count", () => 1);
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    await expect(
+      stores.workers.completeVerification("tree-1", NOW),
+    ).resolves.toEqual({ outcome: "ignored" });
+    expect(mock.callsFor("tree.updateMany")).toHaveLength(0);
+    expect(mock.callsFor("user.updateMany")).toHaveLength(0);
   });
 
   it("archiveOutdated excludes trees with pending reports and combines status clauses inside AND with a single cutoff", async () => {

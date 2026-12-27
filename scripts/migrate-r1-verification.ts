@@ -1,3 +1,6 @@
+// CUTOVER-ONLY BACKFILL — run once during the R1 cutover before live v2 traffic.
+// Do NOT re-run trust seeding after v2 verification traffic starts; use
+// --force-reseed-trust only if you intentionally need to overwrite v2 trust state.
 import { pathToFileURL } from "node:url";
 
 import { computeTrustTier } from "@/lib/trees/rules/trust";
@@ -19,6 +22,7 @@ const R1_TRUST_FAKE_PLANTED_PENALTY = 15;
 export type R1MigrationOptions = Readonly<{
   dryRun: boolean;
   now?: Date;
+  forceReseedTrust?: boolean;
 }>;
 
 export type R1MigrationReport = Readonly<{
@@ -26,6 +30,7 @@ export type R1MigrationReport = Readonly<{
   treesScanned: number;
   milestonesCreated: number;
   milestonesSkipped: number;
+  mediaLinked: number;
   legacyVerificationsCopied: number;
   legacyVerificationsSkipped: number;
   usersScanned: number;
@@ -77,10 +82,18 @@ export type R1MigrationDb = Readonly<{
   treeMilestone: {
     findUnique(args: unknown): Promise<unknown>;
     create(args: unknown): Promise<unknown>;
+    count?(args: unknown): Promise<number>;
   };
   milestoneVerification: {
     findUnique(args: unknown): Promise<unknown>;
     create(args: unknown): Promise<unknown>;
+  };
+  media?: {
+    updateMany?(args: unknown): Promise<{ count: number }>;
+    count?(args: unknown): Promise<number>;
+  };
+  juryAssignment?: {
+    count(args: unknown): Promise<number>;
   };
 }>;
 
@@ -94,8 +107,8 @@ type PlannedMilestone =
     }>
   | Readonly<{
       kind: "skip";
-      reason: "pending_drain" | "unsupported";
-      warning: string;
+      reason: "pending_drain" | "unsupported" | "already_migrated";
+      warning?: string;
     }>;
 
 function toDate(value: Date | string): Date {
@@ -138,6 +151,11 @@ function planMilestoneForTree(tree: MigrationTree): PlannedMilestone {
         kind: "skip",
         reason: "pending_drain",
         warning: `Tree ${tree.id} is VERIFIED and must be drained by legacy verification-completed before R1 cutover; skipped.`,
+      };
+    case "ESTABLISHED":
+      return {
+        kind: "skip",
+        reason: "already_migrated",
       };
     default:
       return {
@@ -183,6 +201,7 @@ export async function runR1VerificationMigration(
   options: R1MigrationOptions,
 ): Promise<R1MigrationReport> {
   const dryRun = options.dryRun === true;
+  const forceReseedTrust = options.forceReseedTrust === true;
   const now = options.now ? toDate(options.now) : new Date();
 
   const trees = (await db.tree.findMany({
@@ -225,6 +244,7 @@ export async function runR1VerificationMigration(
     treesScanned: trees.length,
     milestonesCreated: 0,
     milestonesSkipped: 0,
+    mediaLinked: 0,
     legacyVerificationsCopied: 0,
     legacyVerificationsSkipped: 0,
     usersScanned: users.length,
@@ -241,6 +261,31 @@ export async function runR1VerificationMigration(
     votesByTree.set(verification.treeId, list);
   }
 
+  async function linkLegacyMedia(
+    treeId: string,
+    milestoneId: string | null,
+  ): Promise<void> {
+    const where = {
+      treeId,
+      treeVerificationId: null,
+      milestoneId: null,
+    };
+    if (dryRun) {
+      if (db.media?.count) {
+        report.mediaLinked += await db.media.count({ where });
+      }
+      return;
+    }
+    if (milestoneId === null || !db.media?.updateMany) {
+      return;
+    }
+    const updated = await db.media.updateMany({
+      where,
+      data: { milestoneId },
+    });
+    report.mediaLinked += updated.count;
+  }
+
   for (const tree of trees) {
     const plan = planMilestoneForTree(tree);
     if (plan.kind === "skip") {
@@ -248,7 +293,18 @@ export async function runR1VerificationMigration(
       if (plan.reason === "pending_drain") {
         report.pendingDrainSkipped += 1;
       }
-      report.warnings.push(plan.warning);
+      if (plan.warning) {
+        report.warnings.push(plan.warning);
+      }
+      if (plan.reason === "already_migrated") {
+        const existingMilestone = (await db.treeMilestone.findUnique({
+          where: { treeId_stage: { treeId: tree.id, stage: "PLANTING" } },
+          select: { id: true },
+        })) as { id: string } | null;
+        if (existingMilestone) {
+          await linkLegacyMedia(tree.id, existingMilestone.id);
+        }
+      }
       continue;
     }
 
@@ -279,6 +335,8 @@ export async function runR1VerificationMigration(
         milestoneId = created.id;
       }
     }
+
+    await linkLegacyMedia(tree.id, milestoneId);
 
     if (plan.status !== "OPEN_LOCAL") {
       continue;
@@ -349,16 +407,15 @@ export async function runR1VerificationMigration(
   const totalVerificationsByUser = new Map<string, number>();
   const accurateVerificationsByUser = new Map<string, number>();
   for (const verification of legacyVerifications) {
+    const tree = treesById.get(verification.treeId);
+    if (!tree || tree.status !== "MATURED") {
+      continue;
+    }
     totalVerificationsByUser.set(
       verification.verifierId,
       (totalVerificationsByUser.get(verification.verifierId) ?? 0) + 1,
     );
-    const tree = treesById.get(verification.treeId);
-    if (
-      tree &&
-      tree.status === "MATURED" &&
-      verification.treeIsAuthentic === tree.isAuthentic
-    ) {
+    if (verification.treeIsAuthentic === tree.isAuthentic) {
       accurateVerificationsByUser.set(
         verification.verifierId,
         (accurateVerificationsByUser.get(verification.verifierId) ?? 0) + 1,
@@ -366,53 +423,80 @@ export async function runR1VerificationMigration(
     }
   }
 
-  for (const user of users) {
-    const verifiedPlanted = verifiedPlantedByUser.get(user.id) ?? 0;
-    const fakePlanted = fakePlantedByUser.get(user.id) ?? 0;
-    const accurateVerifications =
-      accurateVerificationsByUser.get(user.id) ?? 0;
-    const totalVerifications = totalVerificationsByUser.get(user.id) ?? 0;
+  const liveJuryAssignments = db.juryAssignment?.count
+    ? await db.juryAssignment.count({ where: {} })
+    : 0;
+  const nonPlantingMilestones = db.treeMilestone.count
+    ? await db.treeMilestone.count({
+        where: { stage: { not: "PLANTING" } },
+      })
+    : 0;
+  const hasLiveV2Rows =
+    liveJuryAssignments > 0 || nonPlantingMilestones > 0;
 
-    const trustScore = seedR1TrustScore({
-      verifiedPlanted,
-      accurateVerifications,
-      fakePlanted,
-    });
-    const trustTier = computeTrustTier({
-      trustScore,
-      accurateVerifications,
-      totalVerifications,
-      verifiedTrees: verifiedPlanted,
-      accountCreatedAt: toDate(user.createdAt),
-      stewardSuspendedUntil: user.stewardSuspendedUntil
-        ? toDate(user.stewardSuspendedUntil)
-        : null,
-      now,
-    });
+  if (hasLiveV2Rows && !forceReseedTrust) {
+    report.usersSkipped += users.length;
+    report.warnings.push(
+      `Skipped trust re-seeding for ${users.length} users because live v2 rows exist; pass --force-reseed-trust to override.`,
+    );
+  } else {
+    for (const user of users) {
+      const verifiedPlanted = verifiedPlantedByUser.get(user.id) ?? 0;
+      const fakePlanted = fakePlantedByUser.get(user.id) ?? 0;
+      const accurateVerifications =
+        accurateVerificationsByUser.get(user.id) ?? 0;
+      const totalVerifications = totalVerificationsByUser.get(user.id) ?? 0;
 
-    const unchanged =
-      user.trustScore === trustScore &&
-      user.trustTier === trustTier &&
-      user.accurateVerifications === accurateVerifications &&
-      user.totalVerifications === totalVerifications;
+      if (
+        !forceReseedTrust &&
+        (user.totalVerifications > totalVerifications ||
+          user.accurateVerifications > accurateVerifications)
+      ) {
+        report.usersSkipped += 1;
+        continue;
+      }
 
-    if (unchanged) {
-      report.usersSkipped += 1;
-      continue;
-    }
-
-    report.usersUpdated += 1;
-    if (!dryRun) {
-      await db.user.update({
-        where: { id: user.id },
-        data: {
-          trustScore,
-          trustTier,
-          accurateVerifications,
-          totalVerifications,
-        },
-        select: { id: true },
+      const trustScore = seedR1TrustScore({
+        verifiedPlanted,
+        accurateVerifications,
+        fakePlanted,
       });
+      const trustTier = computeTrustTier({
+        trustScore,
+        accurateVerifications,
+        totalVerifications,
+        verifiedTrees: verifiedPlanted,
+        accountCreatedAt: toDate(user.createdAt),
+        stewardSuspendedUntil: user.stewardSuspendedUntil
+          ? toDate(user.stewardSuspendedUntil)
+          : null,
+        now,
+      });
+
+      const unchanged =
+        user.trustScore === trustScore &&
+        user.trustTier === trustTier &&
+        user.accurateVerifications === accurateVerifications &&
+        user.totalVerifications === totalVerifications;
+
+      if (unchanged) {
+        report.usersSkipped += 1;
+        continue;
+      }
+
+      report.usersUpdated += 1;
+      if (!dryRun) {
+        await db.user.update({
+          where: { id: user.id },
+          data: {
+            trustScore,
+            trustTier,
+            accurateVerifications,
+            totalVerifications,
+          },
+          select: { id: true },
+        });
+      }
     }
   }
 
@@ -422,6 +506,7 @@ export async function runR1VerificationMigration(
 export type ParsedR1MigrationArgs = Readonly<{
   dryRun: boolean;
   help: boolean;
+  forceReseedTrust: boolean;
 }>;
 
 export function parseR1MigrationArgs(
@@ -431,6 +516,7 @@ export function parseR1MigrationArgs(
   let sawApply = false;
   let sawDryRun = false;
   let help = false;
+  let forceReseedTrust = false;
 
   for (const arg of argv) {
     if (arg === "--apply") {
@@ -438,6 +524,8 @@ export function parseR1MigrationArgs(
       dryRun = false;
     } else if (arg === "--dry-run") {
       sawDryRun = true;
+    } else if (arg === "--force-reseed-trust") {
+      forceReseedTrust = true;
     } else if (arg === "--help" || arg === "-h") {
       help = true;
     } else {
@@ -449,17 +537,19 @@ export function parseR1MigrationArgs(
     return null;
   }
 
-  return { dryRun, help };
+  return { dryRun, help, forceReseedTrust };
 }
 
-const USAGE = `Usage: pnpm exec tsx scripts/migrate-r1-verification.ts [--dry-run | --apply]
+const USAGE = `Usage: pnpm exec tsx scripts/migrate-r1-verification.ts [--dry-run | --apply] [--force-reseed-trust]
 
 Backfills MitiMara Release 1 TreeMilestone, MilestoneVerification, and User
 trust fields from legacy Tree and TreeVerification rows.
 
-  --dry-run   Plan and print the report without writing (default).
-  --apply     Write the backfill to the configured database.
-  --help      Show this message.
+  --dry-run            Plan and print the report without writing (default).
+  --apply              Write the backfill to the configured database.
+  --force-reseed-trust Override the cutover guard and re-seed trust even when
+                       live v2 rows exist or users have higher v2 counters.
+  --help               Show this message.
 `;
 
 async function main(): Promise<number> {
@@ -478,7 +568,11 @@ async function main(): Promise<number> {
   try {
     const report = await runR1VerificationMigration(
       prisma as unknown as R1MigrationDb,
-      { dryRun: parsed.dryRun, now: new Date() },
+      {
+        dryRun: parsed.dryRun,
+        now: new Date(),
+        forceReseedTrust: parsed.forceReseedTrust,
+      },
     );
     console.log(JSON.stringify(report, null, 2));
     return 0;

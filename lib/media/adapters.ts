@@ -95,8 +95,18 @@ export function createCloudinaryAssetInspector(
           ? record.phash
           : null;
       const imageMetadata = asRecord(record.image_metadata) ?? {};
+      const secureUrl =
+        typeof record.secure_url === "string" &&
+        record.secure_url.startsWith("https://")
+          ? record.secure_url
+          : null;
+      const rawAssetFolder = record.asset_folder ?? record.folder;
+      const assetFolder =
+        typeof rawAssetFolder === "string" && rawAssetFolder.length > 0
+          ? rawAssetFolder
+          : null;
 
-      return { publicId, phash, imageMetadata };
+      return { publicId, phash, imageMetadata, secureUrl, assetFolder };
     },
   };
 }

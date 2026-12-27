@@ -1,8 +1,14 @@
 import CloudinaryButton from "./cloudinary-button";
 
-type AddImageEvidenceFormProps = { treeId: string };
+type AddImageEvidenceFormProps = {
+  treeId: string;
+  milestoneId?: string;
+};
 
-const AddImageEvidenceForm = ({ treeId }: AddImageEvidenceFormProps) => {
+const AddImageEvidenceForm = ({
+  treeId,
+  milestoneId,
+}: AddImageEvidenceFormProps) => {
   return (
     <div className="space-y-3 rounded-sm border border-border bg-background p-4">
       <div className="space-y-1">
@@ -14,7 +20,7 @@ const AddImageEvidenceForm = ({ treeId }: AddImageEvidenceFormProps) => {
           camera. JPG, PNG, or WebP up to 8 MB.
         </p>
       </div>
-      <CloudinaryButton treeId={treeId} />
+      <CloudinaryButton treeId={treeId} milestoneId={milestoneId} />
     </div>
   );
 };

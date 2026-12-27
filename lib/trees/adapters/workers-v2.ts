@@ -53,6 +53,7 @@ export function createWorkersV2Store(
 > {
   async function loadMilestoneForScreening(
     milestoneId: string,
+    mediaId?: string,
   ): Promise<MilestoneScreeningContext | null> {
     const milestone = await prisma.treeMilestone.findUnique({
       where: { id: milestoneId },
@@ -71,7 +72,10 @@ export function createWorkersV2Store(
           },
         },
         media: {
-          where: { type: "IMAGE" },
+          where: {
+            type: "IMAGE",
+            ...(mediaId !== undefined ? { id: mediaId } : {}),
+          },
           orderBy: { id: "asc" },
           select: { url: true, exifStatus: true },
         },

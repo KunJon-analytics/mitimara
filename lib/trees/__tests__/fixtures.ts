@@ -375,6 +375,7 @@ export function createPrismaMock(): PrismaMock {
       "findUnique",
       "findFirst",
       "create",
+      "updateMany",
       "delete",
       "deleteMany",
       "count",

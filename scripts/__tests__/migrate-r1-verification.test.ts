@@ -72,18 +72,30 @@ type MilestoneVerificationRow = {
   updatedAt: Date;
 };
 
+type MediaRow = {
+  id: string;
+  treeId: string;
+  treeVerificationId: string | null;
+  milestoneId: string | null;
+  url?: string;
+  type?: string;
+};
+
 type Seed = {
   users: UserRow[];
   trees: TreeRow[];
   verifications: LegacyVerificationRow[];
+  media?: MediaRow[];
 };
 
 function createInMemoryR1Db(seed: Seed) {
   const users = structuredClone(seed.users);
   const trees = structuredClone(seed.trees);
   const treeVerifications = structuredClone(seed.verifications);
+  const media = structuredClone(seed.media ?? []);
   const milestones: MilestoneRow[] = [];
   const milestoneVerifications: MilestoneVerificationRow[] = [];
+  const juryAssignments: unknown[] = [];
   let milestoneSeq = 0;
   let voteSeq = 0;
 
@@ -91,8 +103,10 @@ function createInMemoryR1Db(seed: Seed) {
     users,
     trees,
     treeVerifications,
+    mediaRows: media,
     milestones,
     milestoneVerifications,
+    juryAssignments,
     tree: {
       async findMany(args?: { where?: Record<string, unknown> }) {
         const archivedFilter = args?.where?.archivedAt;
@@ -155,6 +169,55 @@ function createInMemoryR1Db(seed: Seed) {
         milestones.push(row);
         return row;
       },
+      async count(args?: { where?: { stage?: { not?: string } } }) {
+        const notStage = args?.where?.stage?.not;
+        if (notStage !== undefined) {
+          return milestones.filter((row) => row.stage !== notStage).length;
+        }
+        return milestones.length;
+      },
+    },
+    media: {
+      async count(args: {
+        where: {
+          treeId: string;
+          treeVerificationId: null;
+          milestoneId: null;
+        };
+      }) {
+        return media.filter(
+          (row) =>
+            row.treeId === args.where.treeId &&
+            row.treeVerificationId === null &&
+            row.milestoneId === null,
+        ).length;
+      },
+      async updateMany(args: {
+        where: {
+          treeId: string;
+          treeVerificationId: null;
+          milestoneId: null;
+        };
+        data: { milestoneId: string };
+      }) {
+        let count = 0;
+        for (const row of media) {
+          if (
+            row.treeId === args.where.treeId &&
+            row.treeVerificationId === null &&
+            row.milestoneId === null
+          ) {
+            row.milestoneId = args.data.milestoneId;
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    },
+    juryAssignment: {
+      async count() {
+        return juryAssignments.length;
+      },
     },
     milestoneVerification: {
       async findUnique(args: {
@@ -198,6 +261,7 @@ function createInMemoryR1Db(seed: Seed) {
         users,
         trees,
         treeVerifications,
+        media,
         milestones,
         milestoneVerifications,
       });
@@ -491,13 +555,13 @@ describe("runR1VerificationMigration", () => {
       trustScore: 44,
       trustTier: "SEEDLING",
       accurateVerifications: 2,
-      totalVerifications: 3,
+      totalVerifications: 2,
     });
     expect(users.get("u_c")).toMatchObject({
       trustScore: 50,
       trustTier: "PLANTER",
       accurateVerifications: 1,
-      totalVerifications: 2,
+      totalVerifications: 1,
     });
 
     // Re-running on the same fixtures is 100% idempotent.
@@ -585,24 +649,223 @@ describe("runR1VerificationMigration", () => {
     expect(report.milestonesCreated).toBe(1);
     expect(db.milestones.map((row) => row.treeId)).toEqual(["active_listed"]);
   });
+
+  it("links legacy planter media to the PLANTING milestone idempotently in dry-run and apply", async () => {
+    const seed = {
+      users: [baseUser("u_1")],
+      trees: [
+        baseTree("t_listed", "u_1", {
+          status: "LISTED",
+          updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+        }),
+      ],
+      verifications: [],
+      media: [
+        {
+          id: "m-legacy-1",
+          treeId: "t_listed",
+          treeVerificationId: null,
+          milestoneId: null,
+        },
+        {
+          id: "m-verification",
+          treeId: "t_listed",
+          treeVerificationId: "tv-1",
+          milestoneId: null,
+        },
+        {
+          id: "m-legacy-2",
+          treeId: "t_listed",
+          treeVerificationId: null,
+          milestoneId: null,
+        },
+      ],
+    };
+    const dryDb = createInMemoryR1Db(seed);
+    const dryReport = await runR1VerificationMigration(
+      dryDb as unknown as R1MigrationDb,
+      { dryRun: true, now: NOW },
+    );
+    expect(dryReport.mediaLinked).toBe(2);
+    expect(dryDb.mediaRows.every((row) => row.milestoneId === null)).toBe(true);
+
+    const db = createInMemoryR1Db(seed);
+    const first = await runR1VerificationMigration(
+      db as unknown as R1MigrationDb,
+      { dryRun: false, now: NOW },
+    );
+    expect(first.mediaLinked).toBe(2);
+    const listedMilestone = db.milestones.find(
+      (row) => row.treeId === "t_listed",
+    );
+    expect(listedMilestone?.id).toBeDefined();
+    const mediaById = new Map(db.mediaRows.map((row) => [row.id, row]));
+    expect(mediaById.get("m-legacy-1")?.milestoneId).toBe(listedMilestone?.id);
+    expect(mediaById.get("m-legacy-2")?.milestoneId).toBe(listedMilestone?.id);
+    expect(mediaById.get("m-verification")?.milestoneId).toBeNull();
+
+    const beforeRepeat = db.snapshot();
+    const second = await runR1VerificationMigration(
+      db as unknown as R1MigrationDb,
+      { dryRun: false, now: new Date(NOW.getTime() + 60_000) },
+    );
+    expect(second.mediaLinked).toBe(0);
+    expect(db.snapshot()).toEqual(beforeRepeat);
+  });
+
+  it("treats ESTABLISHED trees as already-migrated without an unsupported warning", async () => {
+    const db = createInMemoryR1Db({
+      users: [baseUser("u_1")],
+      trees: [
+        baseTree("t_established", "u_1", {
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: isoDaysAgo(90),
+        }),
+      ],
+      verifications: [],
+    });
+    const report = await runR1VerificationMigration(
+      db as unknown as R1MigrationDb,
+      { dryRun: true, now: NOW },
+    );
+    expect(report.treesScanned).toBe(1);
+    expect(report.milestonesSkipped).toBe(1);
+    expect(report.warnings.join("\n")).not.toContain("t_established");
+    expect(report.warnings.join("\n")).not.toContain("no R1 milestone");
+  });
+
+  it("excludes VERIFYING-tree votes from totalVerifications", async () => {
+    const db = createInMemoryR1Db({
+      users: [baseUser("u_v"), baseUser("u_listed_only")],
+      trees: [
+        baseTree("t_verifying", "u_1", { status: "VERIFYING" }),
+        baseTree("t_matured", "u_1", {
+          status: "MATURED",
+          isAuthentic: true,
+          dateVerified: isoDaysAgo(20),
+        }),
+      ],
+      verifications: [
+        baseLegacyVote("lv_verifying", "t_verifying", "u_v"),
+        baseLegacyVote("lv_matured", "t_matured", "u_v"),
+        baseLegacyVote("lv_listed_only", "t_verifying", "u_listed_only"),
+      ],
+    });
+    await runR1VerificationMigration(db as unknown as R1MigrationDb, {
+      dryRun: false,
+      now: NOW,
+    });
+    const users = new Map(db.users.map((user) => [user.id, user]));
+    expect(users.get("u_v")).toMatchObject({
+      totalVerifications: 1,
+      accurateVerifications: 1,
+    });
+    expect(users.get("u_listed_only")).toMatchObject({
+      totalVerifications: 0,
+      accurateVerifications: 0,
+    });
+  });
+
+  it("skips trust re-seeding for higher v2 counters and live v2 rows unless forced", async () => {
+    const higherSeed = {
+      users: [
+        baseUser("u_v2", {
+          totalVerifications: 7,
+          accurateVerifications: 6,
+          trustScore: 91,
+          trustTier: "GUARDIAN",
+        }),
+      ],
+      trees: [baseTree("t_matured", "u_1", {
+        status: "MATURED",
+        isAuthentic: true,
+      })],
+      verifications: [baseLegacyVote("lv_1", "t_matured", "u_v2")],
+    };
+    const guardedDb = createInMemoryR1Db(higherSeed);
+    const guarded = await runR1VerificationMigration(
+      guardedDb as unknown as R1MigrationDb,
+      { dryRun: false, now: NOW },
+    );
+    expect(guarded.usersUpdated).toBe(0);
+    expect(guarded.usersSkipped).toBe(1);
+    expect(guardedDb.users[0]).toMatchObject({
+      totalVerifications: 7,
+      accurateVerifications: 6,
+      trustScore: 91,
+      trustTier: "GUARDIAN",
+    });
+
+    const forcedDb = createInMemoryR1Db(higherSeed);
+    const forced = await runR1VerificationMigration(
+      forcedDb as unknown as R1MigrationDb,
+      { dryRun: false, now: NOW, forceReseedTrust: true },
+    );
+    expect(forced.usersUpdated).toBe(1);
+    expect(forcedDb.users[0]).toMatchObject({
+      totalVerifications: 1,
+      accurateVerifications: 1,
+    });
+
+    const liveSeed = {
+      users: [baseUser("u_1"), baseUser("u_2")],
+      trees: [baseTree("t_listed", "u_1", { status: "LISTED" })],
+      verifications: [],
+    };
+    const liveDb = createInMemoryR1Db(liveSeed);
+    liveDb.juryAssignments.push({ id: "jury-live" });
+    const skipped = await runR1VerificationMigration(
+      liveDb as unknown as R1MigrationDb,
+      { dryRun: false, now: NOW },
+    );
+    expect(skipped.usersUpdated).toBe(0);
+    expect(skipped.usersSkipped).toBe(2);
+    expect(skipped.warnings.join("\n")).toContain("Skipped trust re-seeding");
+
+    const forcedLiveDb = createInMemoryR1Db(liveSeed);
+    forcedLiveDb.juryAssignments.push({ id: "jury-live" });
+    const forcedLive = await runR1VerificationMigration(
+      forcedLiveDb as unknown as R1MigrationDb,
+      { dryRun: false, now: NOW, forceReseedTrust: true },
+    );
+    expect(forcedLive.warnings.join("\n")).not.toContain(
+      "Skipped trust re-seeding",
+    );
+    expect(forcedLive.usersSkipped + forcedLive.usersUpdated).toBe(2);
+  });
 });
 
 describe("parseR1MigrationArgs", () => {
   it("defaults to dry-run and only allows writes with explicit --apply", () => {
-    expect(parseR1MigrationArgs([])).toEqual({ dryRun: true, help: false });
+    expect(parseR1MigrationArgs([])).toEqual({
+      dryRun: true,
+      help: false,
+      forceReseedTrust: false,
+    });
     expect(parseR1MigrationArgs(["--dry-run"])).toEqual({
       dryRun: true,
       help: false,
+      forceReseedTrust: false,
     });
     expect(parseR1MigrationArgs(["--apply"])).toEqual({
       dryRun: false,
       help: false,
+      forceReseedTrust: false,
     });
+    expect(parseR1MigrationArgs(["--apply", "--force-reseed-trust"])).toEqual(
+      {
+        dryRun: false,
+        help: false,
+        forceReseedTrust: true,
+      },
+    );
     expect(parseR1MigrationArgs(["--apply", "--dry-run"])).toBeNull();
     expect(parseR1MigrationArgs(["--unknown"])).toBeNull();
     expect(parseR1MigrationArgs(["--help"])).toEqual({
       dryRun: true,
       help: true,
+      forceReseedTrust: false,
     });
   });
 });

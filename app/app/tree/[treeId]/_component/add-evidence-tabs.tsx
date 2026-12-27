@@ -2,9 +2,32 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AddImageEvidenceForm from "./add-image-evidence-form";
 import AddVideoEvidenceForm from "./add-video-evidence-form";
 
-type AddEvidenceTabsProps = { treeId: string };
+type AddEvidenceTabsProps = {
+  treeId: string;
+  milestoneId?: string;
+  showPhotoTab?: boolean;
+};
 
-const AddEvidenceTabs = ({ treeId }: AddEvidenceTabsProps) => {
+const AddEvidenceTabs = ({
+  treeId,
+  milestoneId,
+  showPhotoTab = true,
+}: AddEvidenceTabsProps) => {
+  if (!showPhotoTab) {
+    return (
+      <Tabs defaultValue="add-video" className="space-y-3">
+        <TabsList className="grid h-auto w-full grid-cols-1 gap-1 p-1">
+          <TabsTrigger value="add-video" className="min-h-10 rounded-sm">
+            Add YouTube Video
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="add-video" className="mt-0">
+          <AddVideoEvidenceForm treeId={treeId} />
+        </TabsContent>
+      </Tabs>
+    );
+  }
+
   return (
     <Tabs defaultValue="add-image" className="space-y-3">
       <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1">
@@ -16,7 +39,7 @@ const AddEvidenceTabs = ({ treeId }: AddEvidenceTabsProps) => {
         </TabsTrigger>
       </TabsList>
       <TabsContent value="add-image" className="mt-0">
-        <AddImageEvidenceForm treeId={treeId} />
+        <AddImageEvidenceForm treeId={treeId} milestoneId={milestoneId} />
       </TabsContent>
       <TabsContent value="add-video" className="mt-0">
         <AddVideoEvidenceForm treeId={treeId} />

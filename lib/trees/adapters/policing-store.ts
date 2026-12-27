@@ -1,10 +1,12 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { MIN_POLICING_POINTS, verificationV2Config } from "@/config/rules";
+import { isP2002Error } from "@/lib/shared/prisma-errors";
 
 import {
   evaluateDisputePanelVote,
   evaluateTreeReportEligibility,
   planReportResolution,
+  planReportResolutionTrust,
 } from "../rules";
 import type {
   DisputePanelAssignmentDto,
@@ -26,6 +28,98 @@ import {
   loadBountyRewards,
   type SerializableRunner,
 } from "./shared";
+import { applyUserTrustUpdates } from "./milestone-settlement";
+
+async function applyReportResolutionTrustAdjustments(
+  tx: Prisma.TransactionClient,
+  input: {
+    treeId: string;
+    reporterId: string;
+    resolution: "AGREED" | "DECLINED";
+    milestoneId: string | null;
+  },
+  now: Date,
+): Promise<void> {
+  let targetMilestone: {
+    id: string;
+    status: string;
+  } | null = null;
+  if (input.resolution === "AGREED") {
+    if (input.milestoneId !== null) {
+      targetMilestone = await tx.treeMilestone.findFirst({
+        where: {
+          id: input.milestoneId,
+          treeId: input.treeId,
+        },
+        select: { id: true, status: true },
+      });
+    } else {
+      targetMilestone = await tx.treeMilestone.findFirst({
+        where: {
+          treeId: input.treeId,
+          status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+        },
+        orderBy: [{ verifiedAt: "desc" }, { createdAt: "desc" }],
+        select: { id: true, status: true },
+      });
+    }
+  }
+
+  const settledTarget =
+    targetMilestone &&
+    (targetMilestone.status === "VERIFIED_AUTHENTIC" ||
+      targetMilestone.status === "VERIFIED_FAKE")
+      ? {
+          id: targetMilestone.id,
+          status: targetMilestone.status as
+            | "VERIFIED_AUTHENTIC"
+            | "VERIFIED_FAKE",
+        }
+      : null;
+
+  let milestoneVerifications: Array<{
+    verifierId: string;
+    treeIsAuthentic: boolean;
+  }> = [];
+  if (input.resolution === "AGREED" && settledTarget) {
+    milestoneVerifications = await tx.milestoneVerification.findMany({
+      where: { milestoneId: settledTarget.id },
+      select: { verifierId: true, treeIsAuthentic: true },
+    });
+  }
+
+  const plan = planReportResolutionTrust({
+    resolution: input.resolution,
+    reporterId: input.reporterId,
+    milestone: settledTarget,
+    verifications: milestoneVerifications,
+  });
+
+  if (plan.milestoneFlip && settledTarget) {
+    const flipped = await tx.treeMilestone.updateMany({
+      where: { id: settledTarget.id, status: settledTarget.status },
+      data: { status: plan.milestoneFlip.nextStatus, updatedAt: now },
+    });
+    if (flipped.count !== 1) {
+      throw new Error("Milestone status changed during report resolution");
+    }
+  }
+
+  const deltas = new Map<string, number>();
+  const addDelta = (userId: string, delta: number) => {
+    deltas.set(userId, (deltas.get(userId) ?? 0) + delta);
+  };
+  addDelta(input.reporterId, plan.reporterDelta);
+  for (const update of plan.verifierUpdates) {
+    addDelta(update.userId, update.delta);
+  }
+  const trustUpdates = [...deltas.entries()]
+    .filter(([, delta]) => delta !== 0)
+    .map(([userId, delta]) => ({ userId, delta }));
+  if (trustUpdates.length > 0) {
+    await applyUserTrustUpdates(tx, trustUpdates, null, now);
+  }
+}
 
 function dedupeUrls(urls: readonly string[]): string[] {
   const seen = new Set<string>();
@@ -58,33 +152,39 @@ export function createPolicingStore(
       treeIsAuthentic: boolean;
     }>
   > {
-    return runSerializable<
-      TreeResult<{
-        reportId: string;
-        reporterUsername: string;
-        treeIsAuthentic: boolean;
-      }>
-    >(async (tx) => {
-      const tree = await tx.tree.findFirst({
-        where: {
-          id: input.treeId,
-          archivedAt: null,
-          status: { in: ["ESTABLISHED", "MATURED"] },
-        },
-        select: {
-          id: true,
-          status: true,
-          archivedAt: true,
-          isAuthentic: true,
-          planter: { select: { id: true } },
-          verifications: { select: { verifierId: true } },
-          reports: {
-            where: { status: "PENDING" },
-            select: { id: true },
-            take: 1,
+    try {
+      return await runSerializable<
+        TreeResult<{
+          reportId: string;
+          reporterUsername: string;
+          treeIsAuthentic: boolean;
+        }>
+      >(async (tx) => {
+        const tree = await tx.tree.findFirst({
+          where: {
+            id: input.treeId,
+            archivedAt: null,
+            status: { in: ["ESTABLISHED", "MATURED"] },
           },
-        },
-      });
+          select: {
+            id: true,
+            status: true,
+            archivedAt: true,
+            isAuthentic: true,
+            planter: { select: { id: true } },
+            verifications: { select: { verifierId: true } },
+            milestones: {
+              select: {
+                verifications: { select: { verifierId: true } },
+              },
+            },
+            reports: {
+              where: { status: "PENDING" },
+              select: { id: true },
+              take: 1,
+            },
+          },
+        });
 
       if (!tree) {
         const existing = await tx.tree.findFirst({
@@ -104,91 +204,126 @@ export function createPolicingStore(
         }
       }
 
-      const user = await tx.user.findUnique({
-        where: { id: input.callerId },
-        select: { id: true, username: true, policingPoints: true },
-      });
+        const user = await tx.user.findUnique({
+          where: { id: input.callerId },
+          select: { id: true, username: true, policingPoints: true },
+        });
 
-      const verifiedMilestones = tree
-        ? await tx.treeMilestone.count({
-            where: { treeId: tree.id, status: "VERIFIED_AUTHENTIC" },
-          })
-        : 0;
-      const verifiedMilestoneCount =
-        tree &&
-        (verifiedMilestones > 0 ||
-          (tree.status === "MATURED" && tree.isAuthentic))
-          ? Math.max(1, verifiedMilestones)
-          : verifiedMilestones;
-
-      const reportable:
-        | (ReportableTree & {
-            status?: TreeStatus;
-            archivedAt?: Date | null;
-            verifiedMilestoneCount?: number;
-          })
-        | null = tree
-        ? {
-            isAuthentic: tree.isAuthentic,
-            planter: { id: tree.planter.id },
-            verifications: tree.verifications.map((verification) => ({
-              verifierId: verification.verifierId,
-            })),
-            report: tree.reports[0] ?? null,
-            status: tree.status,
-            archivedAt: tree.archivedAt,
-            verifiedMilestoneCount,
+        if (
+          tree &&
+          input.milestoneId !== undefined &&
+          input.milestoneId.length > 0
+        ) {
+          const milestone = await tx.treeMilestone.findFirst({
+            where: { id: input.milestoneId, treeId: tree.id },
+            select: { id: true },
+          });
+          if (!milestone) {
+            return failure("invalid_milestone", 400, "Invalid milestone");
           }
-        : null;
-      const reporter: Reporter = user
-        ? { id: user.id, policingPoints: user.policingPoints }
-        : null;
+        }
 
-      const eligibility = evaluateTreeReportEligibility(reportable, reporter);
-      if (!eligibility.ok) {
-        return eligibility;
-      }
-      if (!tree || !user) {
-        return failure("not_found", 404, "Tree not found");
-      }
+        const verifiedMilestones = tree
+          ? await tx.treeMilestone.count({
+              where: {
+                treeId: tree.id,
+                status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+              },
+            })
+          : 0;
+        const verifiedMilestoneCount =
+          tree && (verifiedMilestones > 0 || tree.status === "MATURED")
+            ? Math.max(1, verifiedMilestones)
+            : verifiedMilestones;
 
-      const debit = await tx.user.updateMany({
-        where: {
-          id: user.id,
-          policingPoints: { gte: MIN_POLICING_POINTS },
-        },
-        data: {
-          policingPoints: { decrement: MIN_POLICING_POINTS },
-        },
+        const reportable:
+          | (ReportableTree & {
+              status?: TreeStatus;
+              archivedAt?: Date | null;
+              verifiedMilestoneCount?: number;
+            })
+          | null = tree
+          ? {
+              isAuthentic: tree.isAuthentic,
+              planter: { id: tree.planter.id },
+              verifications: [
+                ...tree.verifications.map((verification) => ({
+                  verifierId: verification.verifierId,
+                })),
+                ...(tree.milestones ?? []).flatMap((milestone) =>
+                  milestone.verifications.map((verification) => ({
+                    verifierId: verification.verifierId,
+                  })),
+                ),
+              ],
+              report: tree.reports[0] ?? null,
+              status: tree.status,
+              archivedAt: tree.archivedAt,
+              verifiedMilestoneCount,
+            }
+          : null;
+        const reporter: Reporter = user
+          ? { id: user.id, policingPoints: user.policingPoints }
+          : null;
+
+        const eligibility = evaluateTreeReportEligibility(
+          reportable,
+          reporter,
+        );
+        if (!eligibility.ok) {
+          return eligibility;
+        }
+        if (!tree || !user) {
+          return failure("not_found", 404, "Tree not found");
+        }
+
+        const debit = await tx.user.updateMany({
+          where: {
+            id: user.id,
+            policingPoints: { gte: MIN_POLICING_POINTS },
+          },
+          data: {
+            policingPoints: { decrement: MIN_POLICING_POINTS },
+          },
+        });
+        if (debit.count !== 1) {
+          return failure(
+            "insufficient_policing_points",
+            400,
+            `You don't have enough policing points (minimum ${MIN_POLICING_POINTS} required)`,
+          );
+        }
+
+        const report = await tx.treeReport.create({
+          data: {
+            treeId: tree.id,
+            reporterId: user.id,
+            report: input.report,
+            status: "PENDING",
+            ...(input.milestoneId ? { milestoneId: input.milestoneId } : {}),
+            createdAt: now,
+            updatedAt: now,
+          },
+          select: { id: true },
+        });
+
+        return {
+          ok: true as const,
+          reportId: report.id,
+          reporterUsername: user.username,
+          treeIsAuthentic: tree.isAuthentic,
+        };
       });
-      if (debit.count !== 1) {
+    } catch (error) {
+      if (isP2002Error(error)) {
         return failure(
-          "insufficient_policing_points",
-          400,
-          `You don't have enough policing points (minimum ${MIN_POLICING_POINTS} required)`,
+          "already_reported",
+          409,
+          "This tree has already been reported",
         );
       }
-
-      const report = await tx.treeReport.create({
-        data: {
-          treeId: tree.id,
-          reporterId: user.id,
-          report: input.report,
-          status: "PENDING",
-          ...(input.milestoneId ? { milestoneId: input.milestoneId } : {}),
-          createdAt: now,
-          updatedAt: now,
-        },
-        select: { id: true },
-      });
-
-      return {
-        ok: true as const,
-        reportId: report.id,
-        reporterUsername: user.username,
-        treeIsAuthentic: tree.isAuthentic,
-      };
-    });
+      throw error;
+    }
   }
 
   async function resolveReport(
@@ -223,6 +358,7 @@ export function createPolicingStore(
           id: true,
           status: true,
           reporterId: true,
+          milestoneId: true,
           reporter: { select: { policingPoints: true } },
           tree: {
             select: {
@@ -332,6 +468,17 @@ export function createPolicingStore(
         },
         select: { id: true },
       });
+
+      await applyReportResolutionTrustAdjustments(
+        tx,
+        {
+          treeId: plan.treeId,
+          reporterId: report.reporterId,
+          resolution: input.resolution,
+          milestoneId: report.milestoneId ?? null,
+        },
+        now,
+      );
 
       return {
         ok: true as const,
@@ -729,6 +876,16 @@ export function createPolicingStore(
         },
         select: { id: true },
       });
+      await applyReportResolutionTrustAdjustments(
+        tx,
+        {
+          treeId: tree.id,
+          reporterId: report.reporterId,
+          resolution: verdict.resolution,
+          milestoneId: report.milestoneId ?? null,
+        },
+        now,
+      );
       return {
         ok: true as const,
         reportId: report.id,

@@ -212,6 +212,8 @@ describe("createPrismaPaymentStores — exchanges", () => {
     expect(prisma.milestoneVerification.count).toHaveBeenCalledWith({
       where: {
         verifierId: "user-1",
+        treeIsAuthentic: true,
+        rewardSettled: true,
         milestone: { status: "VERIFIED_AUTHENTIC" },
         updatedAt: { gt: lastExchangeAt },
       },
@@ -274,6 +276,8 @@ describe("createPrismaPaymentStores — exchanges", () => {
     expect(prisma.milestoneVerification.count).toHaveBeenCalledWith({
       where: {
         verifierId: "user-1",
+        treeIsAuthentic: true,
+        rewardSettled: true,
         milestone: { status: "VERIFIED_AUTHENTIC" },
         updatedAt: { gt: lastExchangeAt },
       },
@@ -284,6 +288,64 @@ describe("createPrismaPaymentStores — exchanges", () => {
       }),
     );
     expect(result).toEqual({ ...reserveDecision, exchangeId: "ex-r1" });
+  });
+
+  it("requires settled authentic milestone verifications to satisfy eligibleAuthTrees", async () => {
+    const runReserve = async (
+      rows: Array<{ treeIsAuthentic: boolean; rewardSettled: boolean }>,
+    ) => {
+      const { stores, prisma } = setupStores();
+      const createdAt = new Date(NOW.getTime() - 100 * 60 * 60 * 1000);
+      const lastExchangeAt = new Date(NOW.getTime() - 40 * 60 * 60 * 1000);
+      prisma.user.findUnique.mockResolvedValueOnce({
+        points: 200,
+        createdAt,
+      });
+      prisma.pot.findUnique.mockResolvedValueOnce({ balance: 50 });
+      prisma.user.aggregate.mockResolvedValueOnce({ _sum: { points: 500 } });
+      prisma.pointsForPiExchange.findFirst.mockResolvedValueOnce({
+        updatedAt: lastExchangeAt,
+      });
+      prisma.pointsForPiExchange.count.mockResolvedValueOnce(0);
+      prisma.tree.count.mockResolvedValueOnce(0);
+      prisma.treeVerification.count.mockResolvedValueOnce(0);
+      prisma.milestoneVerification.count.mockImplementation(
+        async (args: unknown) => {
+          const where = (args as { where: Record<string, unknown> }).where;
+          return rows.filter(
+            (row) =>
+              row.treeIsAuthentic === where.treeIsAuthentic &&
+              row.rewardSettled === where.rewardSettled,
+          ).length;
+        },
+      );
+      const reject: ExchangeReserveDecision = {
+        action: "reject",
+        code: "no_eligible_trees",
+        status: 400,
+        message: "No authentic tree planted or verified!",
+      };
+      const snapshots: unknown[] = [];
+      const decide = vi.fn((snapshot: unknown) => {
+        snapshots.push(snapshot);
+        return reject;
+      });
+      await stores.exchanges.reserve("user-1", NOW, decide);
+      const snapshot = snapshots[0] as {
+        user: { eligibleAuthTrees: number } | null;
+      };
+      return snapshot.user?.eligibleAuthTrees ?? -1;
+    };
+
+    expect(
+      await runReserve([
+        { treeIsAuthentic: false, rewardSettled: true },
+        { treeIsAuthentic: true, rewardSettled: false },
+      ]),
+    ).toBe(0);
+    expect(
+      await runReserve([{ treeIsAuthentic: true, rewardSettled: true }]),
+    ).toBe(1);
   });
 
   it("handles reserve rejection and missing users without creating exchanges", async () => {

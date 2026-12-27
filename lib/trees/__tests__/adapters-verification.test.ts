@@ -16,6 +16,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       status: "LISTED",
       archivedAt: null,
     }));
+    mock.on("treeMilestone.count", () => 0);
     mock.on("treeVerification.findMany", () => []);
     mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
@@ -83,6 +84,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       status: "VERIFYING",
       archivedAt: null,
     }));
+    mock.on("treeMilestone.count", () => 0);
     mock.on("treeVerification.findMany", () => [{ treeIsAuthentic: true }]);
     mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
@@ -125,6 +127,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       status: "LISTED",
       archivedAt: null,
     }));
+    duplicateMock.on("treeMilestone.count", () => 0);
     duplicateMock.on("treeVerification.findMany", () => []);
     duplicateMock.on("user.updateMany", () => ({ count: 1 }));
     duplicateMock.on("tree.update", () => ({ id: "tree-1" }));
@@ -151,5 +154,38 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       status: 409,
       message: "Media with this URL already exists",
     });
+  });
+
+  it("submitVerification returns 409 verification_v2_required when the tree has any TreeMilestone", async () => {
+    const mock = createPrismaMock();
+    mock.on("user.findUnique", () => ({ id: "verifier-1", points: 10 }));
+    mock.on("tree.findFirst", () => ({
+      id: "tree-1",
+      code: TREE_CODE,
+      planterId: "planter-1",
+      status: "LISTED",
+      archivedAt: null,
+    }));
+    mock.on("treeMilestone.count", () => 1);
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.lifecycle.submitVerification(
+      {
+        callerId: "verifier-1",
+        treeId: "tree-1",
+        code: "174abc",
+        isAuthentic: true,
+      },
+      NOW,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      failure: "verification_v2_required",
+      status: 409,
+      message: "Use v2 local or jury verification for this tree",
+    });
+    expect(mock.callsFor("user.updateMany")).toHaveLength(0);
+    expect(mock.callsFor("treeVerification.create")).toHaveLength(0);
   });
 });

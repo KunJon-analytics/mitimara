@@ -101,6 +101,13 @@ export type NearbyTree = {
   milestones: { id: string; stage: $Enums.MilestoneStage }[];
 };
 
+export type TreeMilestoneVerificationSummary = {
+  id: string;
+  createdAt: Date;
+  rewardSettled: boolean;
+  verifier: { username: string };
+};
+
 export type TreeMilestoneSummary = {
   id: string;
   stage: $Enums.MilestoneStage;
@@ -116,6 +123,7 @@ export type TreeMilestoneSummary = {
   legacyGrandfathered: boolean;
   createdAt: Date;
   updatedAt: Date;
+  verifications?: TreeMilestoneVerificationSummary[];
 };
 
 export type TreeDetail = {

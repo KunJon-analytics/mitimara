@@ -123,8 +123,8 @@ export const treeWorkers: TreeWorkers = {
     getTreeWorkers().notifyTreeReported(payload, steps),
   notifyReportResolved: (payload, steps) =>
     getTreeWorkers().notifyReportResolved(payload, steps),
-  screenMilestone: (milestoneId, steps) =>
-    getTreeWorkers().screenMilestone(milestoneId, steps),
+  screenMilestone: (milestoneId, steps, mediaId) =>
+    getTreeWorkers().screenMilestone(milestoneId, steps, mediaId),
   escalateUnverifiedMilestones: (steps) =>
     getTreeWorkers().escalateUnverifiedMilestones(steps),
   openSurvivalWindows: (steps) =>

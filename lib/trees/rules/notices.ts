@@ -223,6 +223,22 @@ export function formatTreeReportedNotice(
     `;
 }
 
+export function formatDisputePanelEscalatedNotice(
+  report: Readonly<{ reportId: string }>,
+  config: Pick<TreeConfig, "appUrl">,
+): string {
+  const baseUrl = trimTrailingSlashes(config.appUrl);
+  const reportUrl = `${baseUrl}/app/reports/${report.reportId}`;
+
+  return `
+<b>⚖️ DISPUTE PANEL ESCALATED</b>
+
+<b>Report:</b> <a href="${reportUrl}">Report #${report.reportId.slice(-6)}</a>
+
+This dispute requires admin review.
+`;
+}
+
 export function formatReportResolvedNotice(
   report: Readonly<{
     reportId: string;

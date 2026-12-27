@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { POLICING_REWARDS } from "@/config/rules";
 import { createPrismaTreeStores } from "@/lib/trees/adapters";
 
-import { NOW, argsAt, createPrismaMock } from "./fixtures";
+import { NOW, P2002, argsAt, createPrismaMock } from "./fixtures";
 
 describe("createPrismaTreeStores — TreePolicing", () => {
   it("createReport runs Serializable, queries archivedAt: null + status MATURED, and debits policing points >= 1", async () => {
@@ -134,6 +134,8 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     ]);
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
+    mock.on("treeMilestone.findFirst", () => null);
+    mock.on("tree.count", () => 0);
     mock.on("user.findUnique", (args) => {
       const id = (args as { where: { id: string } }).where.id;
       if (id === "planter-1") {
@@ -141,6 +143,17 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       }
       if (id === "verifier-1" || id === "verifier-2") {
         return { points: 2, policingPoints: 0 };
+      }
+      if (id === "reporter-1") {
+        return {
+          id: "reporter-1",
+          trustScore: 40,
+          trustTier: "SEEDLING",
+          accurateVerifications: 0,
+          totalVerifications: 0,
+          stewardSuspendedUntil: null,
+          createdAt: NOW,
+        };
       }
       throw new Error(`unexpected user lookup: ${id}`);
     });
@@ -218,20 +231,32 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     });
 
     const userUpdates = mock.callsFor("user.updateMany");
-    const updatesByUser = new Map(
-      userUpdates.map((call) => {
-        const args = call.args as {
-          where: { id: string };
-          data: Record<string, unknown>;
-        };
-        return [args.where.id, args.data];
-      }),
-    );
+    const userUpdateEntries = userUpdates.map((call) => {
+      const args = call.args as {
+        where: { id: string };
+        data: Record<string, unknown>;
+      };
+      return [args.where.id, args.data] as const;
+    });
+    const updatesByUser = new Map(userUpdateEntries);
     expect(updatesByUser.get("planter-1")).toEqual({ points: 0 });
     expect(updatesByUser.get("verifier-1")).toEqual({ points: 0 });
     expect(updatesByUser.get("verifier-2")).toEqual({ points: 0 });
-    expect(updatesByUser.get("reporter-1")).toEqual({
-      policingPoints: { increment: POLICING_REWARDS },
+    expect(
+      userUpdateEntries.find(
+        ([id, data]) =>
+          id === "reporter-1" &&
+          JSON.stringify(data) ===
+            JSON.stringify({
+              policingPoints: { increment: POLICING_REWARDS },
+            }),
+      ),
+    ).toBeDefined();
+    expect(updatesByUser.get("reporter-1")).toMatchObject({
+      trustScore: 46,
+      trustTier: "SEEDLING",
+      accurateVerifications: 0,
+      totalVerifications: 0,
     });
 
     expect(mock.callsFor("treeVerification.updateMany")).toHaveLength(2);
@@ -306,7 +331,18 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     ]);
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
-    mock.on("user.findUnique", () => ({ points: 100, policingPoints: 0 }));
+    mock.on("treeMilestone.findFirst", () => null);
+    mock.on("tree.count", () => 0);
+    mock.on("user.findUnique", () => ({
+      points: 100,
+      policingPoints: 0,
+      trustScore: 40,
+      trustTier: "SEEDLING",
+      accurateVerifications: 0,
+      totalVerifications: 0,
+      stewardSuspendedUntil: null,
+      createdAt: NOW,
+    }));
     mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("treeVerification.updateMany", () => ({ count: 1 }));
     mock.on("participantReward.findUnique", (args) => {
@@ -371,5 +407,199 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       treesVerified: 0,
       updatedAt: NOW,
     });
+  });
+
+  it("rejects report creation with a foreign milestoneId and maps P2002 to 409 already_reported", async () => {
+    const foreign = createPrismaMock();
+    foreign.on("tree.findFirst", () => ({
+      id: "tree-1",
+      status: "MATURED",
+      archivedAt: null,
+      isAuthentic: true,
+      planter: { id: "planter-1" },
+      verifications: [{ verifierId: "verifier-1" }],
+      milestones: [],
+      reports: [],
+    }));
+    foreign.on("user.findUnique", () => ({
+      id: "reporter-1",
+      username: "reporter",
+      policingPoints: 2,
+    }));
+    foreign.on("treeMilestone.findFirst", () => null);
+    const foreignStores = createPrismaTreeStores(foreign.prisma);
+    expect(
+      await foreignStores.policing.createReport(
+        {
+          callerId: "reporter-1",
+          treeId: "tree-1",
+          report: "Foreign milestone",
+          milestoneId: "milestone-foreign",
+        },
+        NOW,
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "invalid_milestone",
+      status: 400,
+      message: "Invalid milestone",
+    });
+    expect(foreign.callsFor("user.updateMany")).toHaveLength(0);
+
+    const duplicate = createPrismaMock();
+    duplicate.on("tree.findFirst", () => ({
+      id: "tree-1",
+      status: "MATURED",
+      archivedAt: null,
+      isAuthentic: true,
+      planter: { id: "planter-1" },
+      verifications: [{ verifierId: "verifier-1" }],
+      milestones: [],
+      reports: [],
+    }));
+    duplicate.on("user.findUnique", () => ({
+      id: "reporter-1",
+      username: "reporter",
+      policingPoints: 2,
+    }));
+    duplicate.on("treeMilestone.count", () => 1);
+    duplicate.on("user.updateMany", () => ({ count: 1 }));
+    duplicate.on("treeReport.create", () => {
+      throw P2002();
+    });
+    const duplicateStores = createPrismaTreeStores(duplicate.prisma);
+    expect(
+      await duplicateStores.policing.createReport(
+        {
+          callerId: "reporter-1",
+          treeId: "tree-1",
+          report: "Duplicate",
+        },
+        NOW,
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "already_reported",
+      status: 409,
+      message: "This tree has already been reported",
+    });
+  });
+
+  it("resolveReport flips the settled milestone and applies reporter/verifier trust deltas", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.findUnique", () => ({
+      id: "report-1",
+      status: "PENDING",
+      reporterId: "reporter-1",
+      milestoneId: "milestone-1",
+      reporter: { policingPoints: 1 },
+      tree: {
+        id: "tree-1",
+        isAuthentic: true,
+        archivedAt: null,
+        planterId: "planter-1",
+        localBountyId: null,
+        rewardClaimed: false,
+        planter: { points: 10 },
+        verifications: [],
+      },
+    }));
+    mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("tree.update", () => ({ id: "tree-1" }));
+    mock.on("treeMilestone.findFirst", () => ({
+      id: "milestone-1",
+      status: "VERIFIED_AUTHENTIC",
+    }));
+    mock.on("milestoneVerification.findMany", () => [
+      { verifierId: "v-true", treeIsAuthentic: true },
+    ]);
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("tree.count", () => 0);
+    mock.on("user.findUnique", (args) => {
+      const id = (args as { where: { id: string } }).where.id;
+      if (id === "planter-1") {
+        return { points: 10, policingPoints: 0 };
+      }
+      if (id === "reporter-1" || id === "v-true") {
+        return {
+          id,
+          points: 10,
+          trustScore: 40,
+          trustTier: "SEEDLING",
+          accurateVerifications: 0,
+          totalVerifications: 0,
+          stewardSuspendedUntil: null,
+          createdAt: NOW,
+        };
+      }
+      throw new Error(`unexpected user lookup: ${id}`);
+    });
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("adminLogAction.create", () => ({ id: "admin-log-1" }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "AGREED",
+        notes: "Looks fake",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({ ok: true, reportId: "report-1" });
+
+    expect(argsAt(mock, "treeMilestone.updateMany")).toEqual({
+      where: { id: "milestone-1", status: "VERIFIED_AUTHENTIC" },
+      data: { status: "VERIFIED_FAKE", updatedAt: NOW },
+    });
+    const updatesByUser = new Map(
+      mock.callsFor("user.updateMany").map((call) => {
+        const args = call.args as {
+          where: { id: string };
+          data: Record<string, unknown>;
+        };
+        return [args.where.id, args.data];
+      }),
+    );
+    expect(updatesByUser.get("reporter-1")).toMatchObject({
+      trustScore: 46,
+      trustTier: "SEEDLING",
+    });
+    expect(updatesByUser.get("v-true")).toMatchObject({
+      trustScore: 35,
+      trustTier: "SEEDLING",
+    });
+  });
+
+  it("blocks v2 milestone verifiers in createReport", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findFirst", () => ({
+      id: "tree-1",
+      status: "ESTABLISHED",
+      archivedAt: null,
+      isAuthentic: true,
+      planter: { id: "planter-1" },
+      verifications: [],
+      milestones: [{ verifications: [{ verifierId: "reporter-1" }] }],
+      reports: [],
+    }));
+    mock.on("user.findUnique", () => ({
+      id: "reporter-1",
+      username: "reporter",
+      policingPoints: 2,
+    }));
+    mock.on("treeMilestone.count", () => 1);
+    const stores = createPrismaTreeStores(mock.prisma);
+    expect(
+      await stores.policing.createReport(
+        {
+          callerId: "reporter-1",
+          treeId: "tree-1",
+          report: "Verifier trying to report",
+        },
+        NOW,
+      ),
+    ).toMatchObject({ ok: false, failure: "forbidden", status: 403 });
   });
 });

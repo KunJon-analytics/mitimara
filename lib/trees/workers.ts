@@ -409,10 +409,11 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
   async function screenMilestone(
     milestoneId: string,
     steps: TreeStepPort,
+    mediaId?: string,
   ): Promise<MilestoneScreenApplyResult> {
     const context = await steps.run(
       treeStepId.screenMilestone.load(milestoneId),
-      () => stores.workers.loadMilestoneForScreening(milestoneId),
+      () => stores.workers.loadMilestoneForScreening(milestoneId, mediaId),
     );
     if (!context || context.status !== "AI_SCREENING") {
       return { outcome: "ignored" };

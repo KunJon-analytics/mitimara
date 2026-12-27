@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/credenza";
 import { treeLogicConfig } from "@/config/rules";
 import type * as $Enums from "@/generated/prisma/enums";
+import type { TreeMilestoneSummary } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
 import AddEvidenceTabs from "./add-evidence-tabs";
 import DeleteEvidenceForm from "./delete-evidence-form";
@@ -53,11 +54,37 @@ function EvidencePreview({
   );
 }
 
+function findUploadablePlantingMilestone(
+  milestones: readonly TreeMilestoneSummary[],
+): TreeMilestoneSummary | null {
+  const planting = milestones.find(
+    (milestone) => milestone.stage === "PLANTING",
+  );
+  if (!planting) {
+    return null;
+  }
+  if (planting.status === "AI_REJECTED") {
+    return planting.aiReuploadUsed ? null : planting;
+  }
+  if (planting.status !== "AWAITING_EVIDENCE") {
+    return null;
+  }
+  const now = Date.now();
+  const opensOk =
+    planting.windowOpensAt === null ||
+    new Date(planting.windowOpensAt).getTime() <= now;
+  const closesOk =
+    planting.windowClosesAt === null ||
+    new Date(planting.windowClosesAt).getTime() >= now;
+  return opensOk && closesOk ? planting : null;
+}
+
 type TreeEvidenceSectionProps = {
   treeId: string;
   evidences: Evidence[];
   planterId: string;
   verificationStarted: boolean;
+  milestones?: readonly TreeMilestoneSummary[];
   className?: string;
 };
 
@@ -66,6 +93,7 @@ export function TreeEvidenceSection({
   evidences,
   planterId,
   verificationStarted,
+  milestones = [],
   className,
 }: TreeEvidenceSectionProps) {
   const { session } = useCurrentSession();
@@ -75,6 +103,10 @@ export function TreeEvidenceSection({
     !verificationStarted;
   const canAddEvidence =
     isAuthorized && evidences.length < treeLogicConfig.maxNoOfTreeEvidences;
+  const hasMilestones = milestones.length > 0;
+  const uploadablePlanting = findUploadablePlantingMilestone(milestones);
+  const showPhotoTab = !hasMilestones || uploadablePlanting !== null;
+  const milestoneId = hasMilestones ? uploadablePlanting?.id : undefined;
 
   return (
     <section
@@ -130,7 +162,11 @@ export function TreeEvidenceSection({
       {canAddEvidence ? (
         <div className="space-y-4 border-t border-border pt-4">
           <TreeCode treeId={treeId} />
-          <AddEvidenceTabs treeId={treeId} />
+          <AddEvidenceTabs
+            treeId={treeId}
+            milestoneId={milestoneId}
+            showPhotoTab={showPhotoTab}
+          />
         </div>
       ) : null}
     </section>
@@ -142,6 +178,7 @@ type EvidenceModalProps = ButtonProps & {
   evidences: Evidence[];
   planterId: string;
   verificationStarted: boolean;
+  milestones?: readonly TreeMilestoneSummary[];
 };
 
 export function EvidenceModal({
@@ -149,6 +186,7 @@ export function EvidenceModal({
   evidences,
   planterId,
   verificationStarted,
+  milestones = [],
   className,
   ...props
 }: EvidenceModalProps) {
@@ -162,6 +200,10 @@ export function EvidenceModal({
     !verificationStarted;
   const canAddEvidence =
     isAuthorized && evidences.length < treeLogicConfig.maxNoOfTreeEvidences;
+  const hasMilestones = milestones.length > 0;
+  const uploadablePlanting = findUploadablePlantingMilestone(milestones);
+  const showPhotoTab = !hasMilestones || uploadablePlanting !== null;
+  const milestoneId = hasMilestones ? uploadablePlanting?.id : undefined;
   const isVerificationPage = pathname.includes("verify");
 
   return (
@@ -205,7 +247,11 @@ export function EvidenceModal({
           {canAddEvidence ? (
             <>
               <TreeCode treeId={treeId} />
-              <AddEvidenceTabs treeId={treeId} />
+              <AddEvidenceTabs
+                treeId={treeId}
+                milestoneId={milestoneId}
+                showPhotoTab={showPhotoTab}
+              />
             </>
           ) : null}
         </div>

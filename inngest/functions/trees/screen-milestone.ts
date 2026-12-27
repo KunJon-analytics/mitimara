@@ -11,12 +11,16 @@ export const screenMilestoneEvent = inngest.createFunction(
     triggers: [{ event: "tree/milestone.screen" }],
   },
   async ({ event, step }) => {
-    const { milestoneId } = event.data as { milestoneId: string };
+    const { milestoneId, mediaId } = event.data as {
+      milestoneId: string;
+      mediaId?: string;
+    };
     return treeWorkers.screenMilestone(
       milestoneId,
       createInngestTreeStepPort(
         step as unknown as Parameters<typeof createInngestTreeStepPort>[0],
       ),
+      mediaId,
     );
   },
 );

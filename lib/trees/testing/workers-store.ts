@@ -54,6 +54,13 @@ export function createInMemoryWorkersStore(
         if (!tree) {
           return { outcome: "ignored" };
         }
+        if (
+          [...state.milestones.values()].some(
+            (milestone) => milestone.treeId === tree.id,
+          )
+        ) {
+          return { outcome: "ignored" };
+        }
         const planterReward =
           tree.localBountyId !== null
             ? findReward(state, tree.localBountyId, tree.planterId)

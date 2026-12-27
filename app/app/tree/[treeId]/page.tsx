@@ -15,7 +15,10 @@ import {
 import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
-import { deriveTreeVerificationBadge } from "@/lib/queries/trees";
+import {
+  deriveTreeVerificationBadge,
+  mergeTreeVerifications,
+} from "@/lib/queries/trees";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 import { TreeEvidenceSection } from "./_component/evidence-modal";
 import MilestoneTimeline from "./_component/milestone-timeline";
@@ -40,7 +43,8 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
   const verificationStarted = !verificationNotStartedStatus.includes(
     tree.status,
   );
-  const verifierUsernames = tree.verifications.map(
+  const treeVerifications = mergeTreeVerifications(tree);
+  const verifierUsernames = treeVerifications.map(
     (verification) => verification.verifier.username,
   );
   const milestones = tree.milestones ?? [];
@@ -63,7 +67,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
       />
 
       <StalledQuorumStrip
-        currentCount={tree.verifications.length}
+        currentCount={treeVerifications.length}
         quorumCount={CUTOFF_VERIFICATIONS}
         maxCount={treeLogicConfig.maxNoOfTreeVerifications}
         statusLabel={stageMeta.label}
@@ -124,6 +128,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
         planterId={tree.planter.id}
         verificationStarted={verificationStarted}
         evidences={tree.mediaEvidence}
+        milestones={milestones}
       />
 
       <Card>
@@ -139,7 +144,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
         </CardHeader>
         <CardContent>
           <VerificationTable
-            verifications={tree.verifications}
+            verifications={treeVerifications}
             maxVerifications={treeLogicConfig.maxNoOfTreeVerifications}
             quorumCount={CUTOFF_VERIFICATIONS}
           />

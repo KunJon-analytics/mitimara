@@ -220,6 +220,45 @@ describe("validateCaptureIntegrity", () => {
     });
   });
 
+  it("rejects future EXIF timestamps beyond +15m with capture_timestamp_invalid", () => {
+    const plus15 = new Date(NOW.getTime() + 15 * 60 * 1000);
+    const accepted = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: { DateTimeOriginal: exifTimestamp(plus15.getTime()) },
+      }),
+    );
+    expect(accepted).toMatchObject({
+      ok: true,
+      exifStatus: "VERIFIED",
+      exifTakenAt: plus15,
+    });
+
+    const plus16 = new Date(NOW.getTime() + 16 * 60 * 1000);
+    const rejected = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: { DateTimeOriginal: exifTimestamp(plus16.getTime()) },
+      }),
+    );
+    expect(rejected).toEqual({
+      ok: false,
+      failure: "capture_timestamp_invalid",
+      status: 400,
+      message: "Photo EXIF timestamp is in the future",
+    });
+  });
+
+  it("keeps INVALID EXIF soft-passing without rejecting future-looking malformed values", () => {
+    const result = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: { DateTimeOriginal: "not-a-date" },
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      exifStatus: "INVALID",
+    });
+  });
+
   it("rejects EXIF GPS more than 250 m from the tree coordinates", () => {
     const result = validateCaptureIntegrity(
       baseCaptureInput({

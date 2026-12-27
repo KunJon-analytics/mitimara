@@ -4,6 +4,7 @@ import { isDuplicatePhash } from "@/lib/media/rules";
 import {
   checkMilestoneQuorum,
   computeEffectiveStake,
+  evaluateCollusionGuards,
   planR1MilestoneSettlement,
 } from "../rules";
 import type {
@@ -150,6 +151,7 @@ export function createInMemoryMilestoneStore(
 
   async function getMilestoneScreeningContext(
     milestoneId: string,
+    mediaId?: string,
   ): Promise<MilestoneScreeningContext | null> {
     const milestone = state.milestones.get(milestoneId);
     if (!milestone) {
@@ -164,7 +166,8 @@ export function createInMemoryMilestoneStore(
         (item) =>
           item.milestoneId === milestone.id &&
           item.type === "IMAGE" &&
-          item.url,
+          item.url &&
+          (mediaId === undefined || item.id === mediaId),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
     const exifStatus: ExifStatus = images[0]?.exifStatus ?? "UNKNOWN";
@@ -219,6 +222,7 @@ export function createInMemoryMilestoneStore(
           );
         }
         let aiReuploadUsed = milestone.aiReuploadUsed;
+        const wasAiRejected = milestone.status === "AI_REJECTED";
         if (milestone.status === "AI_REJECTED") {
           if (milestone.aiReuploadUsed) {
             return failure(
@@ -271,11 +275,19 @@ export function createInMemoryMilestoneStore(
           }
         }
 
-        const mediaId = state.nextId("media", (candidate) =>
+        if (wasAiRejected) {
+          for (const item of [...state.media.values()]) {
+            if (item.milestoneId === milestone.id && item.type === "IMAGE") {
+              state.media.set(item.id, { ...item, milestoneId: null });
+            }
+          }
+        }
+
+        const newMediaId = state.nextId("media", (candidate) =>
           state.media.has(candidate),
         );
         const mediaRecord: InMemoryMedia = {
-          id: mediaId,
+          id: newMediaId,
           url: input.url,
           type: input.type,
           handle: input.handle ?? null,
@@ -292,7 +304,7 @@ export function createInMemoryMilestoneStore(
           capturedLongitude: input.capturedLng,
           capturedAt: cloneDate(input.capturedAt),
         };
-        state.media.set(mediaId, mediaRecord);
+        state.media.set(newMediaId, mediaRecord);
 
         state.milestones.set(milestone.id, {
           ...milestone,
@@ -315,7 +327,12 @@ export function createInMemoryMilestoneStore(
           state.trees.set(tree.id, { ...tree, updatedAt: cloneDate(now) });
         }
 
-        return { ok: true, milestoneId: milestone.id, treeId: tree.id, mediaId };
+        return {
+          ok: true,
+          milestoneId: milestone.id,
+          treeId: tree.id,
+          mediaId: newMediaId,
+        };
       },
       (result) => result.ok,
     );
@@ -513,6 +530,61 @@ export function createInMemoryMilestoneStore(
         const user = state.users.get(input.callerId);
         if (!user) {
           return failure("not_found", 404, "User not found");
+        }
+        if (userTrustTier(user) === "RESTRICTED") {
+          return failure(
+            "forbidden",
+            403,
+            "Restricted accounts cannot verify trees",
+          );
+        }
+        const planter = state.users.get(tree.planterId);
+        const pairwiseWindowStart = now.getTime() - 30 * DAY_MS;
+        let pairwiseCount30d = 0;
+        for (const verification of state.milestoneVerifications.values()) {
+          if (
+            verification.verifierId !== input.callerId ||
+            verification.createdAt.getTime() < pairwiseWindowStart
+          ) {
+            continue;
+          }
+          const otherMilestone = state.milestones.get(
+            verification.milestoneId,
+          );
+          if (!otherMilestone) {
+            continue;
+          }
+          const otherTree = state.trees.get(otherMilestone.treeId);
+          if (otherTree && otherTree.planterId === tree.planterId) {
+            pairwiseCount30d += 1;
+          }
+        }
+        const collusion = evaluateCollusionGuards({
+          planterId: tree.planterId,
+          planterUsername: planter?.username ?? "",
+          planterReferrer: planter?.referrer ?? null,
+          verifierId: input.callerId,
+          verifierUsername: user.username,
+          verifierReferrer: user.referrer ?? null,
+          pairwiseCount30d,
+        });
+        if (!collusion.ok) {
+          return collusion;
+        }
+        if (input.phash) {
+          const existingPhashes: string[] = [];
+          for (const item of state.media.values()) {
+            if (typeof item.phash === "string" && item.phash.length > 0) {
+              existingPhashes.push(item.phash);
+            }
+          }
+          if (isDuplicatePhash(input.phash, existingPhashes)) {
+            return failure(
+              "duplicate_evidence",
+              409,
+              "Photo matches existing evidence",
+            );
+          }
         }
         const stake = computeEffectiveStake(
           trustTierConfig.baseStakes.LOCAL_VERIFY,

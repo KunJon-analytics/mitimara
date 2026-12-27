@@ -3,6 +3,7 @@ import {
   PLANTER_ECOSYSTEM_REWARD,
   POLICING_REWARDS,
   VERIFIER_ECOSYSTEM_REWARD,
+  trustTierConfig,
 } from "@/config/rules";
 
 import type {
@@ -99,6 +100,61 @@ export function planVerificationMaturity(
     userPoints,
     verifierRewards,
     bountyRewards,
+  };
+}
+
+export type ReportResolutionTrustInput = Readonly<{
+  resolution: "AGREED" | "DECLINED";
+  reporterId: string;
+  milestone: Readonly<{
+    id: string;
+    status: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+  }> | null;
+  verifications: readonly Readonly<{
+    verifierId: string;
+    treeIsAuthentic: boolean;
+  }>[];
+}>;
+
+export type ReportResolutionTrustPlan = Readonly<{
+  reporterDelta: number;
+  milestoneFlip: Readonly<{
+    milestoneId: string;
+    nextStatus: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+  }> | null;
+  verifierUpdates: readonly Readonly<{ userId: string; delta: number }>[];
+}>;
+
+export function planReportResolutionTrust(
+  input: ReportResolutionTrustInput,
+): ReportResolutionTrustPlan {
+  const { deltas } = trustTierConfig;
+  const reporterDelta =
+    input.resolution === "AGREED"
+      ? deltas.reportUpheldReporter
+      : deltas.reportDeclinedReporter;
+
+  if (input.resolution !== "AGREED" || input.milestone === null) {
+    return { reporterDelta, milestoneFlip: null, verifierUpdates: [] };
+  }
+
+  const nextStatus: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE" =
+    input.milestone.status === "VERIFIED_AUTHENTIC"
+      ? "VERIFIED_FAKE"
+      : "VERIFIED_AUTHENTIC";
+  const nextIsAuthentic = nextStatus === "VERIFIED_AUTHENTIC";
+  const verifierUpdates = input.verifications.map((verification) => ({
+    userId: verification.verifierId,
+    delta:
+      verification.treeIsAuthentic === nextIsAuthentic
+        ? deltas.verificationMatch
+        : deltas.verificationMiss,
+  }));
+
+  return {
+    reporterDelta,
+    milestoneFlip: { milestoneId: input.milestone.id, nextStatus },
+    verifierUpdates,
   };
 }
 

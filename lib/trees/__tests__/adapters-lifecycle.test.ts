@@ -108,6 +108,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       archivedAt: null,
       _count: { mediaEvidence: 1 },
     }));
+    mock.on("treeMilestone.count", () => 0);
     mock.on("media.create", () => ({ id: "media-new" }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
 
@@ -192,6 +193,7 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       archivedAt: null,
       _count: { mediaEvidence: 0 },
     }));
+    mock.on("treeMilestone.count", () => 0);
     mock.on("media.create", () => {
       throw P2002();
     });
@@ -215,6 +217,38 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       message: "Media with this URL already exists",
     });
     expect(mock.callsFor("tree.update")).toHaveLength(0);
+  });
+
+  it("addEvidence rejects legacy IMAGE uploads when the tree has any TreeMilestone", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({
+      id: "tree-1",
+      planterId: "planter-1",
+      status: "PLANTED",
+      archivedAt: null,
+      _count: { mediaEvidence: 0 },
+    }));
+    mock.on("treeMilestone.count", () => 1);
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.lifecycle.addEvidence(
+      {
+        callerId: "planter-1",
+        treeId: "tree-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+      },
+      NOW,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      failure: "verification_v2_required",
+      status: 409,
+      message: "Upload photo evidence through the active milestone",
+    });
+    expect(mock.callsFor("media.create")).toHaveLength(0);
   });
 
   it("deleteEvidence includes archivedAt: null, counts remaining, and flips LISTED → PLANTED conditionally", async () => {

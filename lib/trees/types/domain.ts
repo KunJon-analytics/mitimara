@@ -70,7 +70,13 @@ export type TreeFailureCode =
   | "ai_not_rejected"
   | "assignment_not_active"
   | "already_voted"
-  | "invalid_vote";
+  | "invalid_vote"
+  | "verification_v2_required"
+  | "invalid_milestone"
+  | "invalid_media_folder"
+  | "invalid_media_url"
+  | "media_url_mismatch"
+  | "active_assignment_exists";
 
 export type TreeFailure = Readonly<{
   ok: false;
@@ -341,6 +347,7 @@ export type EvidenceAuthSnapshot = Readonly<{
   status: TreeStatus;
   archivedAt: Date | null;
   mediaCount: number;
+  hasUploadableMilestone?: boolean;
 }>;
 
 export type VerificationSubmissionSnapshot = Readonly<{

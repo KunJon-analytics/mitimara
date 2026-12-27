@@ -170,6 +170,8 @@ export function createPrismaPayoutPorts(
               await tx.milestoneVerification.count({
                 where: {
                   verifierId: callerId,
+                  treeIsAuthentic: true,
+                  rewardSettled: true,
                   milestone: { status: "VERIFIED_AUTHENTIC" },
                   updatedAt: { gt: baseLastExchange },
                 },

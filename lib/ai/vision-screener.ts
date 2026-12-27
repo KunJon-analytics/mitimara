@@ -146,9 +146,29 @@ type VisionUserContentPart =
   | Readonly<{ type: "text"; text: string }>
   | Readonly<{
       type: "file";
-      mediaType: "image";
+      mediaType: string;
       data: Readonly<{ type: "url"; url: URL }>;
     }>;
+
+function inferImageMediaType(url: string): string {
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname.toLowerCase();
+  } catch {
+    return "image/jpeg";
+  }
+  const match = /\.([a-z0-9]+)$/.exec(pathname);
+  switch (match?.[1]) {
+    case "png":
+      return "image/png";
+    case "webp":
+      return "image/webp";
+    case "gif":
+      return "image/gif";
+    default:
+      return "image/jpeg";
+  }
+}
 
 function buildVisionMessages(input: SanitizedVisionScreenInput) {
   const content: VisionUserContentPart[] = [
@@ -158,14 +178,14 @@ function buildVisionMessages(input: SanitizedVisionScreenInput) {
   for (const url of input.priorImageUrls) {
     content.push({
       type: "file",
-      mediaType: "image",
+      mediaType: inferImageMediaType(url),
       data: { type: "url", url: new URL(url) },
     });
   }
   for (const url of input.imageUrls) {
     content.push({
       type: "file",
-      mediaType: "image",
+      mediaType: inferImageMediaType(url),
       data: { type: "url", url: new URL(url) },
     });
   }

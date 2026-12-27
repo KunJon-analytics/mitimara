@@ -18,8 +18,58 @@ import type {
   TreeMapItem,
   TreeMapItemWithDistance,
   TreeMapQueryParams,
+  TreeMilestoneSummary,
+  TreeMilestoneVerificationSummary,
   UnverifiedTreeSummary,
 } from "./types";
+
+export const SETTLED_MILESTONE_STATUSES = [
+  "VERIFIED_AUTHENTIC",
+  "VERIFIED_FAKE",
+] as const;
+
+export type TreeVerificationView = TreeDetail["verifications"][number];
+
+export function mergeTreeVerifications(tree: {
+  verifications?: readonly TreeVerificationView[];
+  milestones?: readonly Readonly<{
+    status: string;
+    verifications?: readonly TreeMilestoneVerificationSummary[];
+  }>[];
+}): TreeVerificationView[] {
+  const seen = new Set<string>();
+  const merged: TreeVerificationView[] = [];
+  const add = (verification: TreeVerificationView) => {
+    const username = verification.verifier.username;
+    if (seen.has(username)) {
+      return;
+    }
+    seen.add(username);
+    merged.push(verification);
+  };
+
+  for (const verification of tree.verifications ?? []) {
+    add(verification);
+  }
+  for (const milestone of tree.milestones ?? []) {
+    if (
+      !(SETTLED_MILESTONE_STATUSES as readonly string[]).includes(
+        milestone.status,
+      )
+    ) {
+      continue;
+    }
+    for (const verification of milestone.verifications ?? []) {
+      add({
+        id: verification.id,
+        createdAt: verification.createdAt,
+        rewardClaimed: verification.rewardSettled,
+        verifier: { username: verification.verifier.username },
+      });
+    }
+  }
+  return merged;
+}
 
 type TreeQueryDb = {
   tree: {
@@ -275,6 +325,20 @@ export async function queryTreeById(
           legacyGrandfathered: true,
           createdAt: true,
           updatedAt: true,
+          verifications: {
+            where: {
+              milestone: {
+                status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+              },
+            },
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              createdAt: true,
+              rewardSettled: true,
+              verifier: { select: { username: true } },
+            },
+          },
         },
       },
       verifications: {
@@ -286,14 +350,42 @@ export async function queryTreeById(
         },
       },
     },
-  })) as (Omit<TreeDetail, "report"> & { reports: { id: string }[] }) | null;
+  })) as
+    | (Omit<TreeDetail, "report"> & {
+        reports: { id: string }[];
+        milestones?: TreeMilestoneSummary[];
+      })
+    | null;
 
   if (!tree) {
     return null;
   }
 
-  const { reports, ...rest } = tree;
-  return { ...rest, report: reports[0] ?? null };
+  const { reports, milestones: rawMilestones, ...rest } = tree;
+  const milestones = rawMilestones?.map((milestone) => {
+    if (
+      (SETTLED_MILESTONE_STATUSES as readonly string[]).includes(
+        milestone.status,
+      )
+    ) {
+      return milestone;
+    }
+    const withoutVerifications = { ...milestone };
+    delete (withoutVerifications as { verifications?: unknown }).verifications;
+    return withoutVerifications as TreeMilestoneSummary;
+  });
+  const hasVerificationData =
+    Array.isArray(rest.verifications) || Array.isArray(rawMilestones);
+  const mergedVerifications = mergeTreeVerifications({
+    verifications: rest.verifications ?? [],
+    milestones: milestones ?? [],
+  });
+  return {
+    ...rest,
+    ...(milestones !== undefined ? { milestones } : {}),
+    ...(hasVerificationData ? { verifications: mergedVerifications } : {}),
+    report: reports[0] ?? null,
+  } as TreeDetail;
 }
 
 export async function queryTreesAwaitingVerification(
@@ -348,6 +440,13 @@ export async function queryTreeForReport(
             verifierId: true,
           },
         },
+        milestones: {
+          select: {
+            verifications: {
+              select: { verifierId: true },
+            },
+          },
+        },
         reports: {
           where: { status: "PENDING" },
           select: { id: true },
@@ -357,6 +456,7 @@ export async function queryTreeForReport(
     })) as
       | (Omit<TreeForReportRecord, "report"> & {
           reports: { id: string }[];
+          milestones?: { verifications: { verifierId: string }[] }[];
         })
       | null;
 
@@ -364,8 +464,20 @@ export async function queryTreeForReport(
       return null;
     }
 
-    const { reports, ...rest } = tree;
-    return { ...rest, report: reports[0] ?? null };
+    const { reports, milestones, ...rest } = tree;
+    const mergedVerifications = milestones
+      ? [
+          ...(rest.verifications ?? []),
+          ...milestones.flatMap((milestone) => milestone.verifications),
+        ]
+      : rest.verifications;
+    return {
+      ...rest,
+      ...(mergedVerifications !== undefined
+        ? { verifications: mergedVerifications }
+        : {}),
+      report: reports[0] ?? null,
+    };
   } catch (error) {
     console.error("Error fetching tree for report:", error);
     return null;

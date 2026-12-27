@@ -118,7 +118,15 @@ export function getTreeEvidenceAuthorization(
     );
   }
 
-  if (snapshot.archivedAt !== null || !isEditableTreeStatus(snapshot.status)) {
+  if (snapshot.archivedAt !== null) {
+    return failure("tree_not_editable", 409, "Tree is not editable");
+  }
+
+  if (snapshot.hasUploadableMilestone === true) {
+    return { ok: true, treeId: snapshot.treeId };
+  }
+
+  if (!isEditableTreeStatus(snapshot.status)) {
     return failure("tree_not_editable", 409, "Tree is not editable");
   }
 

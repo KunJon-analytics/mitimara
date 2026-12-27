@@ -384,6 +384,7 @@ describe("createMediaStorage.inspectAndValidateUpload", () => {
       exifTakenAt: null,
       exifLat: null,
       exifLng: null,
+      secureUrl: null,
     });
     expect(inspector.calls).toEqual([HANDLE]);
   });
@@ -429,6 +430,70 @@ describe("createMediaStorage.inspectAndValidateUpload", () => {
       status: 409,
       message: "Verification photo must be distinct from planter evidence",
     });
+  });
+
+  it("enforces expectedFolder and canonical submittedUrl against the inspected asset", async () => {
+    const secureUrl =
+      "https://res.cloudinary.com/demo-cloud/image/upload/v1/mitimara/tree-evidence/tree-123/canonical.jpg";
+    const inspection = {
+      publicId: HANDLE,
+      phash: PHASH_DISTINCT,
+      imageMetadata: {},
+      secureUrl,
+      assetFolder: "mitimara/tree-evidence/tree-123",
+    };
+    const harness = createHarness({
+      cloudinaryInspector: createFakeCloudinaryInspector(inspection),
+    });
+
+    expect(
+      await harness.storage.inspectAndValidateUpload(
+        captureInput(harness.now(), {
+          expectedFolder: "mitimara/tree-evidence/other-tree",
+          submittedUrl: secureUrl,
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "invalid_media_folder",
+      status: 400,
+      message: "Photo was uploaded to an unexpected folder",
+    });
+
+    expect(
+      await harness.storage.inspectAndValidateUpload(
+        captureInput(harness.now(), {
+          submittedUrl: "http://res.cloudinary.com/demo-cloud/image/upload/x.jpg",
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "invalid_media_url",
+      status: 400,
+      message: "Media URL must use HTTPS",
+    });
+
+    expect(
+      await harness.storage.inspectAndValidateUpload(
+        captureInput(harness.now(), {
+          submittedUrl:
+            "https://res.cloudinary.com/demo-cloud/image/upload/v1/mitimara/tree-evidence/tree-123/different.jpg",
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "media_url_mismatch",
+      status: 400,
+      message: "Media URL does not match the uploaded asset",
+    });
+
+    const ok = await harness.storage.inspectAndValidateUpload(
+      captureInput(harness.now(), {
+        expectedFolder: "mitimara/tree-evidence/tree-123",
+        submittedUrl: secureUrl,
+      }),
+    );
+    expect(ok).toMatchObject({ ok: true, secureUrl });
   });
 
   it("propagates Cloudinary inspector MediaPortError failures", async () => {
@@ -481,6 +546,8 @@ describe("createCloudinaryAssetInspector", () => {
         Format: "JPEG",
         DateTimeOriginal: "2026:12:21 10:00:00",
       },
+      secureUrl: null,
+      assetFolder: null,
     });
     expect(resource).toHaveBeenCalledTimes(1);
     expect(resource).toHaveBeenCalledWith(HANDLE, {
@@ -498,6 +565,36 @@ describe("createCloudinaryAssetInspector", () => {
       publicId: HANDLE,
       phash: null,
       imageMetadata: {},
+      secureUrl: null,
+      assetFolder: null,
+    });
+  });
+
+  it("extracts https secure_url and asset_folder/folder metadata", async () => {
+    const secureUrl =
+      "https://res.cloudinary.com/demo/image/upload/v1/mitimara/tree-evidence/tree-1/photo.jpg";
+    const withAssetFolder = createCloudinaryAssetInspector({
+      resource: async () => ({
+        public_id: HANDLE,
+        secure_url: secureUrl,
+        asset_folder: "mitimara/tree-evidence/tree-1",
+      }),
+    });
+    await expect(withAssetFolder.inspectImage(HANDLE)).resolves.toMatchObject({
+      secureUrl,
+      assetFolder: "mitimara/tree-evidence/tree-1",
+    });
+
+    const withFolder = createCloudinaryAssetInspector({
+      resource: async () => ({
+        public_id: HANDLE,
+        secure_url: "http://insecure.example/photo.jpg",
+        folder: "mitimara/tree-evidence/tree-2",
+      }),
+    });
+    await expect(withFolder.inspectImage(HANDLE)).resolves.toMatchObject({
+      secureUrl: null,
+      assetFolder: "mitimara/tree-evidence/tree-2",
     });
   });
 

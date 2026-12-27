@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  buildTreeEvidenceAssetFolder,
+  buildTreeVerificationAssetFolder,
+} from "@/lib/media/rules";
 import { createTestMediaHarness } from "@/lib/media/testing";
 import { r1BridgePoints } from "@/config/rules";
 import { buildTreeEventId } from "@/lib/trees/rules";
-import { createTestTreeHarness } from "@/lib/trees/testing";
+import {
+  createSimulatedTreeStepPort,
+  createTestTreeHarness,
+} from "@/lib/trees/testing";
 
 import {
   NOW,
@@ -737,6 +744,140 @@ describe("TreeLifecycle v2 local verification", () => {
       rewardSettled: true,
     });
   });
+
+  it("validates verification media canonical URL and folder and persists secureUrl", async () => {
+    const wrongFolder = setup(localSeed());
+    wrongFolder.mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-1",
+      phash: PHASH_DISTINCT,
+      imageMetadata: {},
+      secureUrl:
+        "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+      assetFolder: "mitimara/tree-verifications/other-tree",
+    });
+    expect(await submit(wrongFolder.harness)).toMatchObject({
+      ok: false,
+      failure: "invalid_media_folder",
+      status: 400,
+    });
+
+    const canonical = setup(localSeed());
+    const canonicalUrl =
+      "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/canonical.jpg";
+    canonical.mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-1",
+      phash: PHASH_DISTINCT,
+      imageMetadata: {},
+      secureUrl: canonicalUrl,
+      assetFolder: buildTreeVerificationAssetFolder("tree-1"),
+    });
+    const result = await submit(canonical.harness, {
+      mediaUrl: canonicalUrl,
+    });
+    expect(result.ok).toBe(true);
+    expect(
+      [...canonical.harness.stores.media.values()].some(
+        (media) =>
+          media.url === canonicalUrl &&
+          media.milestoneVerificationId !== null &&
+          media.milestoneVerificationId !== undefined,
+      ),
+    ).toBe(true);
+  });
+
+  it("re-checks RESTRICTED tier, collusion, and duplicate pHash inside the submitLocalVerification transaction", async () => {
+    const directInput = (overrides: Record<string, unknown> = {}) => ({
+      callerId: VERIFIER.id,
+      milestoneId: "milestone-1",
+      latitude: 0,
+      longitude: 0,
+      isAuthentic: true,
+      mediaUrl:
+        "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+      mediaHandle: "handle-1",
+      capturedLat: 0,
+      capturedLng: 0,
+      capturedAt: NOW,
+      phash: PHASH_DISTINCT,
+      exifStatus: "STRIPPED" as const,
+      exifTakenAt: null,
+      exifLat: null,
+      exifLng: null,
+      distanceMeters: 0,
+      ...overrides,
+    });
+
+    const restricted = setup(
+      localSeed({
+        users: [
+          makeUser({ points: 10 }),
+          makeUser({
+            id: VERIFIER.id,
+            username: VERIFIER.username,
+            points: 20,
+            trustTier: "RESTRICTED",
+          }),
+        ],
+      }),
+    );
+    expect(
+      await restricted.harness.stores.ports.lifecycle.submitLocalVerification(
+        directInput(),
+        NOW,
+      ),
+    ).toMatchObject({ ok: false, failure: "forbidden", status: 403 });
+    expect(restricted.harness.stores.users.get(VERIFIER.id)?.points).toBe(20);
+
+    const colluding = setup(
+      localSeed({
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            status: "OPEN_LOCAL",
+            openedLocalAt: NOW,
+          }),
+          makeMilestone({ id: "m-old-1", treeId: "tree-old-1", status: "VERIFIED_AUTHENTIC" }),
+          makeMilestone({ id: "m-old-2", treeId: "tree-old-2", status: "VERIFIED_AUTHENTIC" }),
+          makeMilestone({ id: "m-old-3", treeId: "tree-old-3", status: "VERIFIED_AUTHENTIC" }),
+        ],
+        trees: [
+          makeTree({ id: "tree-1", latitude: 0, longitude: 0, status: "LISTED" }),
+          makeTree({ id: "tree-old-1", status: "ESTABLISHED", isAuthentic: true }),
+          makeTree({ id: "tree-old-2", status: "ESTABLISHED", isAuthentic: true }),
+          makeTree({ id: "tree-old-3", status: "ESTABLISHED", isAuthentic: true }),
+        ],
+        milestoneVerifications: [
+          makeMilestoneVerification({ id: "mver-old-1", milestoneId: "m-old-1", verifierId: VERIFIER.id, createdAt: daysFromNow(-1) }),
+          makeMilestoneVerification({ id: "mver-old-2", milestoneId: "m-old-2", verifierId: VERIFIER.id, createdAt: daysFromNow(-2) }),
+          makeMilestoneVerification({ id: "mver-old-3", milestoneId: "m-old-3", verifierId: VERIFIER.id, createdAt: daysFromNow(-3) }),
+        ],
+      }),
+    );
+    expect(
+      await colluding.harness.stores.ports.lifecycle.submitLocalVerification(
+        directInput(),
+        NOW,
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "collusion_pair_limit",
+      status: 409,
+    });
+    expect(colluding.harness.stores.users.get(VERIFIER.id)?.points).toBe(20);
+
+    const duplicate = setup(localSeed());
+    expect(
+      await duplicate.harness.stores.ports.lifecycle.submitLocalVerification(
+        directInput({ phash: "000000000000003f" }),
+        NOW,
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "duplicate_evidence",
+      status: 409,
+    });
+    expect(duplicate.harness.stores.users.get(VERIFIER.id)?.points).toBe(20);
+  });
 });
 
 describe("TreePolicing v2 report eligibility", () => {
@@ -805,5 +946,471 @@ describe("TreePolicing v2 report eligibility", () => {
         report: "No verified milestone",
       }),
     ).toMatchObject({ ok: false, failure: "forbidden", status: 403 });
+  });
+});
+
+describe("TreeLifecycle v2 evidence signing gate", () => {
+  const dayZeroMedia = [
+    {
+      id: "media-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/day0-a.jpg",
+      type: "IMAGE" as const,
+      handle: "day0-a",
+      treeId: "tree-1",
+      treeVerificationId: null,
+    },
+    {
+      id: "media-2",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/day0-b.jpg",
+      type: "IMAGE" as const,
+      handle: "day0-b",
+      treeId: "tree-1",
+      treeVerificationId: null,
+    },
+  ];
+
+  it("authorizes an ESTABLISHED tree with an open SURVIVAL_90D window and Day-0 media", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: daysFromNow(-80),
+        }),
+      ],
+      media: dayZeroMedia,
+      milestones: [
+        makeMilestone({
+          id: "milestone-90",
+          stage: "SURVIVAL_90D",
+          status: "AWAITING_EVIDENCE",
+          windowOpensAt: daysFromNow(-2),
+          windowClosesAt: daysFromNow(10),
+        }),
+      ],
+    });
+    expect(
+      await harness.lifecycle.authorizeEvidenceUpload(PLANTER, "tree-1"),
+    ).toEqual({ ok: true, treeId: "tree-1" });
+  });
+
+  it("authorizes an AI_REJECTED milestone with a free re-upload even at the legacy media cap", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "ESTABLISHED", isAuthentic: true })],
+      media: dayZeroMedia,
+      milestones: [
+        makeMilestone({
+          status: "AI_REJECTED",
+          aiReuploadUsed: false,
+          updatedAt: new Date(NOW.getTime() - HOUR_MS),
+        }),
+      ],
+    });
+    expect(
+      await harness.lifecycle.authorizeEvidenceUpload(PLANTER, "tree-1"),
+    ).toEqual({ ok: true, treeId: "tree-1" });
+  });
+
+  it("rejects AI_REJECTED after the free re-upload was used and SURVIVAL_90D outside its window", async () => {
+    const used = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "ESTABLISHED", isAuthentic: true })],
+      media: dayZeroMedia,
+      milestones: [
+        makeMilestone({
+          status: "AI_REJECTED",
+          aiReuploadUsed: true,
+          updatedAt: new Date(NOW.getTime() - HOUR_MS),
+        }),
+      ],
+    });
+    expect(
+      await used.harness.lifecycle.authorizeEvidenceUpload(PLANTER, "tree-1"),
+    ).toMatchObject({ ok: false, status: 409 });
+
+    const closed = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "ESTABLISHED", isAuthentic: true })],
+      media: dayZeroMedia,
+      milestones: [
+        makeMilestone({
+          id: "milestone-90",
+          stage: "SURVIVAL_90D",
+          status: "AWAITING_EVIDENCE",
+          windowOpensAt: daysFromNow(-20),
+          windowClosesAt: daysFromNow(-1),
+        }),
+      ],
+    });
+    expect(
+      await closed.harness.lifecycle.authorizeEvidenceUpload(PLANTER, "tree-1"),
+    ).toMatchObject({ ok: false, status: 409 });
+  });
+});
+
+describe("TreeLifecycle v2 legacy bypass closure", () => {
+  it("rejects legacy IMAGE addTreeEvidence and submitVerification on Tree with a milestone while allowing VIDEO", async () => {
+    const { harness } = setup({
+      users: [
+        makeUser({ points: 10 }),
+        makeUser({
+          id: VERIFIER.id,
+          username: VERIFIER.username,
+          points: 10,
+        }),
+      ],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone()],
+    });
+
+    expect(
+      await harness.lifecycle.addTreeEvidence(PLANTER, {
+        treeId: "tree-1",
+        url: "https://res.cloudinary.com/demo/image/upload/legacy-handle.jpg",
+        type: "IMAGE",
+        handle: "legacy-handle",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "verification_v2_required",
+      status: 409,
+    });
+
+    expect(
+      await harness.lifecycle.addTreeEvidence(PLANTER, {
+        treeId: "tree-1",
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        type: "VIDEO",
+      }),
+    ).toEqual({ ok: true, treeId: "tree-1", evidenceId: expect.any(String) });
+
+    expect(
+      await harness.lifecycle.submitVerification(VERIFIER, {
+        treeId: "tree-1",
+        code: "174abc",
+        isAuthentic: true,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "verification_v2_required",
+      status: 409,
+    });
+  });
+
+  it("skips legacy completeVerification for any Tree that has a milestone", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({
+          status: "VERIFIED",
+          isAuthentic: true,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          status: "VERIFIED_AUTHENTIC",
+        }),
+      ],
+    });
+    const result = await harness.workers.completeVerification(
+      "tree-1",
+      createSimulatedTreeStepPort(),
+    );
+    expect(result).toEqual({ outcome: "ignored" });
+    expect(harness.stores.trees.get("tree-1")?.status).toBe("VERIFIED");
+    expect(harness.stores.users.get(PLANTER.id)?.points).toBe(10);
+    expect(harness.events.sent).toEqual([]);
+  });
+});
+
+describe("TreeLifecycle v2 milestone evidence hardening", () => {
+  const canonicalUrl =
+    "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/canonical.jpg";
+
+  it("rejects VIDEO milestone evidence with 400", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    expect(
+      await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-1",
+        url: canonicalUrl,
+        type: "VIDEO",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it("rejects http URLs, mismatched secure_url, and wrong Cloudinary folders", async () => {
+    const httpCase = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    expect(
+      await httpCase.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-1",
+        url: "http://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "invalid_media_url",
+      status: 400,
+    });
+
+    const mismatchCase = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    mismatchCase.mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-1",
+      phash: PHASH_DISTINCT,
+      imageMetadata: {},
+      secureUrl: canonicalUrl,
+      assetFolder: buildTreeEvidenceAssetFolder("tree-1"),
+    });
+    expect(
+      await mismatchCase.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/other.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "media_url_mismatch",
+      status: 400,
+    });
+
+    const folderCase = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    folderCase.mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-1",
+      phash: PHASH_DISTINCT,
+      imageMetadata: {},
+      secureUrl: canonicalUrl,
+      assetFolder: "mitimara/tree-evidence/other-tree",
+    });
+    expect(
+      await folderCase.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-1",
+        url: canonicalUrl,
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "invalid_media_folder",
+      status: 400,
+    });
+  });
+
+  it("persists the Cloudinary secure_url as the canonical media URL", async () => {
+    const { harness, mediaHarness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-1",
+      phash: PHASH_DISTINCT,
+      imageMetadata: {},
+      secureUrl: canonicalUrl,
+      assetFolder: buildTreeEvidenceAssetFolder("tree-1"),
+    });
+    const result = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: canonicalUrl,
+      type: "IMAGE",
+      handle: "handle-1",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(harness.stores.media.get(result.mediaId)?.url).toBe(canonicalUrl);
+  });
+
+  it("unlinks the prior rejected photo on AI_REJECTED free re-upload while retaining phash and treeId", async () => {
+    const { harness, mediaHarness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    const first = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/first.jpg",
+      type: "IMAGE",
+      handle: "handle-1",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+
+    const milestone = harness.stores.milestones.get("milestone-1");
+    harness.stores.milestones.set("milestone-1", {
+      ...milestone!,
+      status: "AI_REJECTED",
+      aiReuploadUsed: false,
+      updatedAt: NOW,
+    });
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-2",
+      phash: "00000000ffffffff",
+      imageMetadata: {},
+    });
+    const second = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/second.jpg",
+      type: "IMAGE",
+      handle: "handle-2",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+    });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+
+    const oldMedia = harness.stores.media.get(first.mediaId);
+    expect(oldMedia).toMatchObject({
+      milestoneId: null,
+      treeId: "tree-1",
+      phash: PHASH_DISTINCT,
+    });
+    expect(harness.stores.media.get(second.mediaId)).toMatchObject({
+      milestoneId: "milestone-1",
+      treeId: "tree-1",
+    });
+  });
+});
+
+describe("TreePolicing v2 report eligibility hardening", () => {
+  it("allows the planter to contest a VERIFIED_FAKE matured tree", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10, policingPoints: 5 })],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          status: "MATURED",
+          isAuthentic: false,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          status: "VERIFIED_FAKE",
+          verifiedAt: NOW,
+        }),
+      ],
+    });
+    expect(
+      await harness.policing.createTreeReport(PLANTER, {
+        treeId: "tree-1",
+        report: "My tree is authentic",
+      }),
+    ).toEqual({ ok: true, reportId: expect.any(String) });
+  });
+
+  it("blocks v2 milestone verifiers from reporting and rejects foreign milestone ids", async () => {
+    const verifier = { id: "v2-verifier", username: "v2-verifier" };
+    const blocked = setup({
+      users: [
+        makeUser({ points: 10 }),
+        makeUser({
+          id: verifier.id,
+          username: verifier.username,
+          points: 10,
+          policingPoints: 2,
+        }),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          status: "VERIFIED_AUTHENTIC",
+        }),
+      ],
+      milestoneVerifications: [
+        makeMilestoneVerification({
+          id: "mver-1",
+          milestoneId: "milestone-1",
+          verifierId: verifier.id,
+        }),
+      ],
+    });
+    expect(
+      await blocked.harness.policing.createTreeReport(verifier, {
+        treeId: "tree-1",
+        report: "Verifier cannot report",
+      }),
+    ).toMatchObject({ ok: false, failure: "forbidden", status: 403 });
+
+    const outsider = { id: "outsider-1", username: "outsider" };
+    const foreign = setup({
+      users: [
+        makeUser({ points: 10 }),
+        makeUser({
+          id: outsider.id,
+          username: outsider.username,
+          points: 10,
+          policingPoints: 2,
+        }),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          status: "MATURED",
+          isAuthentic: true,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          status: "VERIFIED_AUTHENTIC",
+        }),
+      ],
+    });
+    expect(
+      await foreign.harness.policing.createTreeReport(outsider, {
+        treeId: "tree-1",
+        report: "Foreign milestone",
+        milestoneId: "foreign-milestone",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "invalid_milestone",
+      status: 400,
+    });
   });
 });

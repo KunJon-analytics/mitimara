@@ -1,3 +1,5 @@
+import { treeLogicConfig } from "@/config/rules";
+
 import type {
   BountyRewardAdjustment,
   EvidenceAuthSnapshot,
@@ -41,13 +43,42 @@ export function countTreeMedia(
 export function buildEvidenceSnapshot(
   state: InMemoryTreeState,
   tree: InMemoryTree,
+  now: Date = new Date(),
 ): EvidenceAuthSnapshot {
+  const hasUploadableMilestone = treeMilestones(state, tree.id).some(
+    (milestone) => {
+      if (
+        milestone.status !== "AWAITING_EVIDENCE" &&
+        milestone.status !== "AI_REJECTED"
+      ) {
+        return false;
+      }
+      if (milestone.status === "AI_REJECTED") {
+        return !milestone.aiReuploadUsed;
+      }
+      const opensOk =
+        milestone.windowOpensAt === null ||
+        milestone.windowOpensAt.getTime() <= now.getTime();
+      const closesOk =
+        milestone.windowClosesAt === null ||
+        milestone.windowClosesAt.getTime() >= now.getTime();
+      if (!opensOk || !closesOk) {
+        return false;
+      }
+      const imageCount = [...state.media.values()].filter(
+        (item) =>
+          item.milestoneId === milestone.id && item.type === "IMAGE",
+      ).length;
+      return imageCount < treeLogicConfig.maxNoOfTreeEvidences;
+    },
+  );
   return {
     treeId: tree.id,
     planterId: tree.planterId,
     status: tree.status,
     archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
     mediaCount: countTreeMedia(state, tree.id),
+    hasUploadableMilestone,
   };
 }
 
@@ -111,7 +142,11 @@ export function countVerifiedMilestonesForTree(
 ): number {
   let count = 0;
   for (const milestone of state.milestones.values()) {
-    if (milestone.treeId === treeId && milestone.status === "VERIFIED_AUTHENTIC") {
+    if (
+      milestone.treeId === treeId &&
+      (milestone.status === "VERIFIED_AUTHENTIC" ||
+        milestone.status === "VERIFIED_FAKE")
+    ) {
       count += 1;
     }
   }

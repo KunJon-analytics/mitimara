@@ -1,9 +1,15 @@
 import { verificationV2Config } from "@/config/rules";
+import {
+  buildTreeEvidenceAssetFolder,
+  buildTreeVerificationAssetFolder,
+} from "@/lib/media/rules";
 
 import {
   buildTreeEventId,
   checkPhysicalProximity,
   evaluateCollusionGuards,
+  formatDisputePanelEscalatedNotice,
+  formatReportResolvedNotice,
   getTreeEvidenceAuthorization,
   getTreeVerificationUploadAuthorization,
 } from "./rules";
@@ -160,7 +166,10 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     treeId: string,
   ): Promise<TreeResult<{ treeId: string }>> {
     try {
-      const snapshot = await stores.lifecycle.getEvidenceAuthSnapshot(treeId);
+      const snapshot = await stores.lifecycle.getEvidenceAuthSnapshot(
+        treeId,
+        now(),
+      );
       const authorization = getTreeEvidenceAuthorization(
         snapshot,
         caller.id,
@@ -225,7 +234,10 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
 
     let snapshot: EvidenceAuthSnapshot | null;
     try {
-      snapshot = await stores.lifecycle.getEvidenceAuthSnapshot(input.treeId);
+      snapshot = await stores.lifecycle.getEvidenceAuthSnapshot(
+        input.treeId,
+        now(),
+      );
     } catch {
       return;
     }
@@ -417,6 +429,22 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           message: "You can only submit evidence for trees you planted",
         };
       }
+      if (input.type !== "IMAGE") {
+        return {
+          ok: false,
+          failure: "invalid_media",
+          status: 400,
+          message: "Milestone evidence must be an image",
+        };
+      }
+      if (!input.handle || input.handle.trim().length === 0) {
+        return {
+          ok: false,
+          failure: "invalid_media",
+          status: 400,
+          message: "A media handle is required",
+        };
+      }
       if (context.status === "AI_REJECTED") {
         if (context.aiReuploadUsed) {
           return {
@@ -472,13 +500,15 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
       let capture;
       try {
         capture = await deps.media.inspectAndValidateUpload({
-          handle: input.handle ?? "",
+          handle: input.handle,
           purpose: "evidence",
           treeLatitude: context.treeLatitude,
           treeLongitude: context.treeLongitude,
           capturedLat: input.capturedLat,
           capturedLng: input.capturedLng,
           capturedAt,
+          expectedFolder: buildTreeEvidenceAssetFolder(context.treeId),
+          submittedUrl: input.url,
         });
       } catch (error) {
         return storeUnavailable(error);
@@ -496,7 +526,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
         {
           callerId: caller.id,
           milestoneId: input.milestoneId,
-          url: input.url,
+          url: capture.secureUrl ?? input.url,
           type: input.type,
           handle: input.handle,
           capturedLat: input.capturedLat,
@@ -675,6 +705,8 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           capturedLng: input.capturedLng,
           capturedAt,
           planterPhashes: context.planterPhashes,
+          expectedFolder: buildTreeVerificationAssetFolder(context.treeId),
+          submittedUrl: input.mediaUrl,
         });
       } catch (error) {
         return storeUnavailable(error);
@@ -696,7 +728,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
             latitude: input.latitude,
             longitude: input.longitude,
             isAuthentic: input.isAuthentic,
-            mediaUrl: input.mediaUrl,
+            mediaUrl: capture.secureUrl ?? input.mediaUrl,
             mediaHandle: input.mediaHandle,
             capturedLat: input.capturedLat,
             capturedLng: input.capturedLng,
@@ -913,6 +945,59 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
       if (!result.ok) {
         return result;
       }
+
+      if (result.autoResolved) {
+        let context: Awaited<
+          ReturnType<TreeDeps["stores"]["workers"]["getReportResolutionContext"]>
+        > = null;
+        try {
+          context = await stores.workers.getReportResolutionContext(
+            result.reportId,
+          );
+        } catch (error) {
+          reportError(deps, error, "tree/report.resolved");
+        }
+        if (context) {
+          const treeWasAuthentic =
+            context.resolution === "AGREED"
+              ? !context.treeIsAuthentic
+              : context.treeIsAuthentic;
+          const payload = {
+            reportId: result.reportId,
+            notes: context.notes || input.notes,
+            treeId: context.treeId,
+            resolution: context.resolution,
+            resolver: context.resolver,
+            treeWasAuthentic,
+          };
+          await emitSafely(deps, {
+            id: buildTreeEventId.reportResolved(result.reportId),
+            name: "tree/report.resolved",
+            data: payload,
+          });
+          await emitSafely(deps, {
+            id: buildTreeEventId.tgDisputePanelResolved(result.reportId),
+            name: "notifications/telegram.post",
+            data: {
+              message: formatReportResolvedNotice(payload, deps.config),
+              type: "BUG_REPORT",
+            },
+          });
+        }
+      } else if (result.escalatedToAdmin) {
+        await emitSafely(deps, {
+          id: buildTreeEventId.tgDisputePanelEscalated(result.reportId),
+          name: "notifications/telegram.post",
+          data: {
+            message: formatDisputePanelEscalatedNotice(
+              { reportId: result.reportId },
+              deps.config,
+            ),
+            type: "BUG_REPORT",
+          },
+        });
+      }
+
       await revalidateSafely(deps, "tree/report.resolved");
       return result;
     } catch (error) {

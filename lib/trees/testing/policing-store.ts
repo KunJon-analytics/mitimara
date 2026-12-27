@@ -7,6 +7,7 @@ import {
   evaluateDisputePanelVote,
   evaluateTreeReportEligibility,
   planReportResolution,
+  planReportResolutionTrust,
 } from "../rules";
 import type {
   DisputePanelAssignmentDto,
@@ -27,12 +28,104 @@ import {
 import {
   applyReportResolutionPlan,
   applyUserPoints,
+  applyUserTrustUpdates,
   countVerifiedMilestonesForTree,
   findPendingReportByTreeId,
   findReward,
+  treeMilestones,
   treeVerifications,
   userTrustTier,
 } from "./state-ops";
+
+function settleStatus(
+  status: string,
+): status is "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE" {
+  return status === "VERIFIED_AUTHENTIC" || status === "VERIFIED_FAKE";
+}
+
+function applyReportResolutionTrustMirror(
+  state: InMemoryTreeState,
+  input: {
+    treeId: string;
+    reporterId: string;
+    resolution: "AGREED" | "DECLINED";
+    milestoneId: string | null;
+  },
+  now: Date,
+): void {
+  let target: {
+    id: string;
+    status: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+  } | null = null;
+  if (input.milestoneId !== null) {
+    const milestone = state.milestones.get(input.milestoneId);
+    if (
+      milestone &&
+      milestone.treeId === input.treeId &&
+      settleStatus(milestone.status)
+    ) {
+      target = { id: milestone.id, status: milestone.status };
+    }
+  } else {
+    const candidates = treeMilestones(state, input.treeId)
+      .filter((milestone) => settleStatus(milestone.status))
+      .sort((a, b) => {
+        const aTime = (a.verifiedAt ?? a.createdAt).getTime();
+        const bTime = (b.verifiedAt ?? b.createdAt).getTime();
+        if (aTime !== bTime) {
+          return bTime - aTime;
+        }
+        return b.id.localeCompare(a.id);
+      });
+    const latest = candidates[0];
+    if (latest && settleStatus(latest.status)) {
+      target = { id: latest.id, status: latest.status };
+    }
+  }
+
+  const verifications =
+    input.resolution === "AGREED" && target
+      ? [...state.milestoneVerifications.values()]
+          .filter((verification) => verification.milestoneId === target.id)
+          .map((verification) => ({
+            verifierId: verification.verifierId,
+            treeIsAuthentic: verification.treeIsAuthentic,
+          }))
+      : [];
+
+  const plan = planReportResolutionTrust({
+    resolution: input.resolution,
+    reporterId: input.reporterId,
+    milestone: target,
+    verifications,
+  });
+
+  if (plan.milestoneFlip && target) {
+    const milestone = state.milestones.get(target.id);
+    if (milestone) {
+      state.milestones.set(milestone.id, {
+        ...milestone,
+        status: plan.milestoneFlip.nextStatus,
+        updatedAt: cloneDate(now),
+      });
+    }
+  }
+
+  const deltas = new Map<string, number>();
+  const addDelta = (userId: string, delta: number) => {
+    deltas.set(userId, (deltas.get(userId) ?? 0) + delta);
+  };
+  addDelta(input.reporterId, plan.reporterDelta);
+  for (const update of plan.verifierUpdates) {
+    addDelta(update.userId, update.delta);
+  }
+  const trustUpdates = [...deltas.entries()]
+    .filter(([, delta]) => delta !== 0)
+    .map(([userId, delta]) => ({ userId, delta }));
+  if (trustUpdates.length > 0) {
+    applyUserTrustUpdates(state, trustUpdates, undefined, now);
+  }
+}
 
 function dedupeUrls(urls: readonly string[]): string[] {
   const seen = new Set<string>();
@@ -83,16 +176,53 @@ export function createInMemoryPolicingStore(
     >(
       () => {
         const tree = state.trees.get(input.treeId);
+        if (
+          tree &&
+          input.milestoneId !== undefined &&
+          input.milestoneId.length > 0
+        ) {
+          const milestone = state.milestones.get(input.milestoneId);
+          if (!milestone || milestone.treeId !== tree.id) {
+            return failure("invalid_milestone", 400, "Invalid milestone");
+          }
+        }
         const reportRow = tree
           ? findPendingReportByTreeId(state, tree.id)
           : undefined;
         const user = state.users.get(input.callerId);
+        if (
+          tree &&
+          input.milestoneId !== undefined &&
+          input.milestoneId.length > 0 &&
+          [...state.reports.values()].some(
+            (report) =>
+              report.milestoneId === input.milestoneId &&
+              report.reporterId === input.callerId,
+          )
+        ) {
+          return failure(
+            "already_reported",
+            409,
+            "This tree has already been reported",
+          );
+        }
         const verifiedMilestoneCount = tree
           ? countVerifiedMilestonesForTree(state, tree.id) > 0 ||
-            (tree.status === "MATURED" && tree.isAuthentic)
+            tree.status === "MATURED"
             ? Math.max(1, countVerifiedMilestonesForTree(state, tree.id))
             : 0
           : 0;
+        const milestoneVerifierIds = tree
+          ? treeMilestones(state, tree.id).flatMap((milestone) =>
+              [...state.milestoneVerifications.values()]
+                .filter(
+                  (verification) => verification.milestoneId === milestone.id,
+                )
+                .map((verification) => ({
+                  verifierId: verification.verifierId,
+                })),
+            )
+          : [];
         const reportable: (ReportableTree & {
           status?: TreeStatus;
           archivedAt?: Date | null;
@@ -101,11 +231,14 @@ export function createInMemoryPolicingStore(
           ? {
               isAuthentic: tree.isAuthentic,
               planter: { id: tree.planterId },
-              verifications: treeVerifications(state, tree.id).map(
-                (verification) => ({
-                  verifierId: verification.verifierId,
-                }),
-              ),
+              verifications: [
+                ...treeVerifications(state, tree.id).map(
+                  (verification) => ({
+                    verifierId: verification.verifierId,
+                  }),
+                ),
+                ...milestoneVerifierIds,
+              ],
               report: reportRow ? { id: reportRow.id } : null,
               status: tree.status,
               archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
@@ -270,6 +403,16 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        applyReportResolutionTrustMirror(
+          state,
+          {
+            treeId: tree.id,
+            reporterId: report.reporterId,
+            resolution: input.resolution,
+            milestoneId: report.milestoneId ?? null,
+          },
+          now,
+        );
 
         return {
           ok: true,
@@ -581,6 +724,16 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        applyReportResolutionTrustMirror(
+          state,
+          {
+            treeId: tree.id,
+            reporterId: report.reporterId,
+            resolution: verdict.resolution,
+            milestoneId: report.milestoneId ?? null,
+          },
+          now,
+        );
         const panelistIds = [
           ...priorVotes.map((vote) => vote.panelistId),
           user.id,

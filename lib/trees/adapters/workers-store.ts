@@ -68,6 +68,12 @@ export function createWorkersStore(
         if (!tree) {
           return { outcome: "ignored" as const };
         }
+        const milestoneCount = await tx.treeMilestone.count({
+          where: { treeId: tree.id },
+        });
+        if (milestoneCount > 0) {
+          return { outcome: "ignored" as const };
+        }
 
         const rewards = await loadBountyRewards(tx, tree.localBountyId);
         const evidence = tree.mediaEvidence.map((item) => ({

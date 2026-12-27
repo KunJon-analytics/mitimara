@@ -154,12 +154,46 @@ export function createInMemoryJuryStore(
           );
         }
 
+        const hasActiveAssignment = [...state.juryAssignments.values()].some(
+          (assignment) =>
+            assignment.stewardId === user.id &&
+            assignment.status === "ASSIGNED" &&
+            assignment.expiresAt.getTime() > now.getTime(),
+        );
+        if (hasActiveAssignment) {
+          return failure(
+            "active_assignment_exists",
+            409,
+            "You already have an active jury assignment",
+          );
+        }
+
+        const assignedMilestoneIds = new Set<string>();
+        for (const assignment of state.juryAssignments.values()) {
+          if (
+            assignment.stewardId !== user.id ||
+            (assignment.status !== "ASSIGNED" &&
+              assignment.status !== "SUBMITTED")
+          ) {
+            continue;
+          }
+          if (assignment.milestoneId !== null) {
+            assignedMilestoneIds.add(assignment.milestoneId);
+          }
+          if (assignment.honeypotMilestoneId !== null) {
+            assignedMilestoneIds.add(assignment.honeypotMilestoneId);
+          }
+        }
+
         const resolvedMilestones = [...state.milestones.values()]
           .filter((milestone) => {
             if (
               milestone.status !== "VERIFIED_AUTHENTIC" &&
               milestone.status !== "VERIFIED_FAKE"
             ) {
+              return false;
+            }
+            if (assignedMilestoneIds.has(milestone.id)) {
               return false;
             }
             const tree = state.trees.get(milestone.treeId);
@@ -208,14 +242,35 @@ export function createInMemoryJuryStore(
               if (milestone.status !== "OPEN_JURY") {
                 return false;
               }
+              if (assignedMilestoneIds.has(milestone.id)) {
+                return false;
+              }
               const tree = state.trees.get(milestone.treeId);
               if (!tree || tree.archivedAt !== null) {
                 return false;
               }
+              const submitted = milestoneVerificationsFor(
+                state,
+                milestone.id,
+              );
               if (
-                milestoneVerificationsFor(state, milestone.id).some(
+                submitted.some(
                   (verification) => verification.verifierId === user.id,
                 )
+              ) {
+                return false;
+              }
+              const activeAssignedCount = [
+                ...state.juryAssignments.values(),
+              ].filter(
+                (assignment) =>
+                  assignment.milestoneId === milestone.id &&
+                  assignment.status === "ASSIGNED" &&
+                  assignment.expiresAt.getTime() > now.getTime(),
+              ).length;
+              if (
+                submitted.length + activeAssignedCount >=
+                verificationV2Config.juryQuorumMaxVerifications
               ) {
                 return false;
               }
@@ -251,7 +306,6 @@ export function createInMemoryJuryStore(
         if (user.points < stake) {
           return failure("insufficient_points", 400, "Insufficient points");
         }
-        state.users.set(user.id, { ...user, points: user.points - stake });
 
         const assignmentId = state.nextId("jury", (candidate) =>
           state.juryAssignments.has(candidate),
@@ -365,13 +419,15 @@ export function createInMemoryJuryStore(
             trustTierConfig.baseStakes.JURY_VERIFY,
             userTrustTier(user),
           );
+          if (user.points < stake) {
+            return failure("insufficient_points", 400, "Insufficient points");
+          }
           const nextSuspendedUntil =
             outcome.suspendUntil ?? user.stewardSuspendedUntil ?? null;
           const nextPoints =
-            user.points +
-            (outcome.refundStake
-              ? stake + r1BridgePoints.juryVerify
-              : 0);
+            user.points -
+            stake +
+            (passed ? r1BridgePoints.juryVerify : 0);
           const nextTier = computeTrustTier({
             trustScore: outcome.nextScore,
             accurateVerifications: user.accurateVerifications ?? 0,
@@ -439,6 +495,10 @@ export function createInMemoryJuryStore(
           trustTierConfig.baseStakes.JURY_VERIFY,
           userTrustTier(user),
         );
+        if (user.points < stake) {
+          return failure("insufficient_points", 400, "Insufficient points");
+        }
+        state.users.set(user.id, { ...user, points: user.points - stake });
         const verificationId = state.nextId("mver", (candidate) =>
           state.milestoneVerifications.has(candidate),
         );

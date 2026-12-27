@@ -11,6 +11,7 @@ import {
 } from "@/lib/queries/bounties";
 import {
   deriveTreeVerificationBadge,
+  mergeTreeVerifications,
   queryNearbyTree,
   queryPublicTreeSitemapItems,
   queryRecentVerifiedTrees,
@@ -249,6 +250,181 @@ describe("tree single and list queries", () => {
       where: { status: "PENDING" },
       select: { id: true },
       take: 1,
+    });
+  });
+
+  it("queryTreeById merges settled milestone verifications with legacy votes and never surfaces open-milestone verifications", async () => {
+    const db = createFakeDb();
+    const createdAt = new Date("2026-12-20T00:00:00.000Z");
+    db.tree.findUnique.mockResolvedValue({
+      id: "t1",
+      verifications: [
+        {
+          id: "legacy-1",
+          createdAt,
+          rewardClaimed: false,
+          verifier: { username: "alice" },
+        },
+      ],
+      milestones: [
+        {
+          id: "m-local",
+          status: "OPEN_LOCAL",
+          verifications: [
+            {
+              id: "mv-local",
+              createdAt,
+              rewardSettled: false,
+              verifier: { username: "local-user" },
+            },
+          ],
+        },
+        {
+          id: "m-jury",
+          status: "OPEN_JURY",
+          verifications: [
+            {
+              id: "mv-jury",
+              createdAt,
+              rewardSettled: false,
+              verifier: { username: "jury-user" },
+            },
+          ],
+        },
+        {
+          id: "m-fake",
+          status: "VERIFIED_FAKE",
+          verifications: [
+            {
+              id: "mv-duplicate",
+              createdAt,
+              rewardSettled: true,
+              verifier: { username: "alice" },
+            },
+            {
+              id: "mv-bob",
+              createdAt,
+              rewardSettled: true,
+              verifier: { username: "bob" },
+            },
+          ],
+        },
+        {
+          id: "m-auth",
+          status: "VERIFIED_AUTHENTIC",
+          verifications: [
+            {
+              id: "mv-carol",
+              createdAt,
+              rewardSettled: true,
+              verifier: { username: "carol" },
+            },
+          ],
+        },
+      ],
+      reports: [],
+    });
+
+    const result = await queryTreeById(db, "t1");
+    expect(result?.verifications.map((verification) => verification.id)).toEqual(
+      ["legacy-1", "mv-bob", "mv-carol"],
+    );
+    expect(
+      result?.verifications.find((verification) => verification.id === "mv-bob"),
+    ).toMatchObject({ rewardClaimed: true, createdAt });
+    const openMilestone = result?.milestones.find(
+      (milestone) => milestone.id === "m-local",
+    );
+    expect(openMilestone).toBeDefined();
+    expect("verifications" in (openMilestone as object)).toBe(false);
+    const juryMilestone = result?.milestones.find(
+      (milestone) => milestone.id === "m-jury",
+    );
+    expect("verifications" in (juryMilestone as object)).toBe(false);
+
+    const args = lastArgs(db.tree.findUnique);
+    expect(args.select.milestones.select.verifications).toMatchObject({
+      where: {
+        milestone: {
+          status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+        },
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        rewardSettled: true,
+        verifier: { select: { username: true } },
+      },
+    });
+  });
+
+  it("mergeTreeVerifications deduplicates settled milestone votes by username and ignores open milestones", () => {
+    const createdAt = new Date("2026-12-20T00:00:00.000Z");
+    const merged = mergeTreeVerifications({
+      verifications: [
+        {
+          id: "legacy-1",
+          createdAt,
+          rewardClaimed: false,
+          verifier: { username: "alice" },
+        },
+      ],
+      milestones: [
+        {
+          status: "OPEN_LOCAL",
+          verifications: [
+            {
+              id: "mv-open",
+              createdAt,
+              rewardSettled: false,
+              verifier: { username: "open-user" },
+            },
+          ],
+        },
+        {
+          status: "VERIFIED_FAKE",
+          verifications: [
+            {
+              id: "mv-duplicate",
+              createdAt,
+              rewardSettled: true,
+              verifier: { username: "alice" },
+            },
+            {
+              id: "mv-dave",
+              createdAt,
+              rewardSettled: true,
+              verifier: { username: "dave" },
+            },
+          ],
+        },
+      ],
+    });
+    expect(merged.map((verification) => verification.id)).toEqual([
+      "legacy-1",
+      "mv-dave",
+    ]);
+  });
+
+  it("queryTreeForReport includes milestone verification verifier ids", async () => {
+    const db = createFakeDb();
+    db.tree.findUnique.mockResolvedValue({
+      id: "t1",
+      verifications: [{ verifierId: "legacy-verifier" }],
+      milestones: [
+        { verifications: [{ verifierId: "v2-verifier" }] },
+      ],
+      reports: [],
+    });
+    const result = await queryTreeForReport(db, "t1");
+    expect(result?.verifications).toEqual([
+      { verifierId: "legacy-verifier" },
+      { verifierId: "v2-verifier" },
+    ]);
+    expect(lastArgs(db.tree.findUnique).select.milestones).toEqual({
+      select: {
+        verifications: { select: { verifierId: true } },
+      },
     });
   });
 

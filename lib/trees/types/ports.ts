@@ -79,6 +79,7 @@ export type TreeLifecycleStorePort = Readonly<{
   ): Promise<TreeResult<{ treeId: string; updatedAt: Date }>>;
   getEvidenceAuthSnapshot(
     treeId: string,
+    now?: Date,
   ): Promise<EvidenceAuthSnapshot | null>;
   addEvidence(
     input: {
@@ -131,6 +132,7 @@ export type TreeLifecycleStorePort = Readonly<{
   ): Promise<MilestoneEvidenceContext | null>;
   getMilestoneScreeningContext(
     milestoneId: string,
+    mediaId?: string,
   ): Promise<MilestoneScreeningContext | null>;
   attachMilestoneEvidence(
     input: {
@@ -320,6 +322,7 @@ export type TreeWorkerStorePort = Readonly<{
   }> | null>;
   loadMilestoneForScreening(
     milestoneId: string,
+    mediaId?: string,
   ): Promise<MilestoneScreeningContext | null>;
   applyMilestoneScreen(
     milestoneId: string,
@@ -495,6 +498,7 @@ export type TreeWorkers = Readonly<{
   screenMilestone(
     milestoneId: string,
     steps: TreeStepPort,
+    mediaId?: string,
   ): Promise<MilestoneScreenApplyResult>;
   escalateUnverifiedMilestones(
     steps: TreeStepPort,

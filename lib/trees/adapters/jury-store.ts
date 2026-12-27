@@ -74,6 +74,38 @@ export function createJuryStore(
         );
       }
 
+      const activeAssigned = await tx.juryAssignment.count({
+        where: {
+          stewardId: user.id,
+          status: "ASSIGNED",
+          expiresAt: { gt: now },
+        },
+      });
+      if (activeAssigned > 0) {
+        return failure(
+          "active_assignment_exists",
+          409,
+          "You already have an active jury assignment",
+        );
+      }
+
+      const priorAssignments = await tx.juryAssignment.findMany({
+        where: {
+          stewardId: user.id,
+          status: { in: ["ASSIGNED", "SUBMITTED"] },
+        },
+        select: { milestoneId: true, honeypotMilestoneId: true },
+      });
+      const assignedMilestoneIds = new Set<string>();
+      for (const prior of priorAssignments) {
+        if (prior.milestoneId !== null) {
+          assignedMilestoneIds.add(prior.milestoneId);
+        }
+        if (prior.honeypotMilestoneId !== null) {
+          assignedMilestoneIds.add(prior.honeypotMilestoneId);
+        }
+      }
+
       const windowStart = new Date(now.getTime() - 30 * DAY_MS);
       const recentVerifications = await tx.milestoneVerification.findMany({
         where: {
@@ -185,6 +217,7 @@ export function createJuryStore(
         const match = candidates.find(
           (candidate) =>
             !usedHoneypotIds.has(candidate.id) &&
+            !assignedMilestoneIds.has(candidate.id) &&
             isCandidateEligible(candidate),
         );
         if (match) {
@@ -222,13 +255,31 @@ export function createJuryStore(
             },
           },
         });
-        const match = candidates.find(
-          (candidate) =>
-            !votedMilestoneIds.has(candidate.id) &&
-            isCandidateEligible(candidate),
-        );
-        if (match) {
-          selected = match;
+        for (const candidate of candidates) {
+          if (
+            votedMilestoneIds.has(candidate.id) ||
+            assignedMilestoneIds.has(candidate.id) ||
+            !isCandidateEligible(candidate)
+          ) {
+            continue;
+          }
+          const submittedCount = await tx.milestoneVerification.count({
+            where: { milestoneId: candidate.id },
+          });
+          const activeAssignedCount = await tx.juryAssignment.count({
+            where: {
+              milestoneId: candidate.id,
+              status: "ASSIGNED",
+              expiresAt: { gt: now },
+            },
+          });
+          if (
+            submittedCount + activeAssignedCount <
+            verificationV2Config.juryQuorumMaxVerifications
+          ) {
+            selected = candidate;
+            break;
+          }
         }
       }
 
@@ -241,13 +292,6 @@ export function createJuryStore(
         tier,
       );
       if (user.points < stake) {
-        return failure("insufficient_points", 400, "Insufficient points");
-      }
-      const debited = await tx.user.updateMany({
-        where: { id: user.id, points: { gte: stake } },
-        data: { points: { decrement: stake } },
-      });
-      if (debited.count !== 1) {
         return failure("insufficient_points", 400, "Insufficient points");
       }
 
@@ -429,6 +473,13 @@ export function createJuryStore(
               stewardSuspendedUntil: nextSuspendedUntil,
               now,
             });
+            const debit = await tx.user.updateMany({
+              where: { id: user.id, points: { gte: stake } },
+              data: { points: { decrement: stake } },
+            });
+            if (debit.count !== 1) {
+              return failure("insufficient_points", 400, "Insufficient points");
+            }
             const updatedAssignment = await tx.juryAssignment.updateMany({
               where: { id: assignment.id, status: "ASSIGNED" },
               data: {
@@ -439,11 +490,7 @@ export function createJuryStore(
               },
             });
             if (updatedAssignment.count !== 1) {
-              return failure(
-                "assignment_not_active",
-                409,
-                "This jury assignment is no longer active",
-              );
+              throw new Error("Jury assignment changed during submission");
             }
             await tx.user.updateMany({
               where: { id: user.id },
@@ -451,10 +498,10 @@ export function createJuryStore(
                 trustScore: outcome.nextScore,
                 trustTier: nextTier,
                 stewardSuspendedUntil: nextSuspendedUntil,
-                ...(outcome.refundStake
+                ...(passed
                   ? {
                       points: {
-                        increment: stake + r1BridgePoints.juryVerify,
+                        increment: r1BridgePoints.juryVerify,
                       },
                     }
                   : {}),
@@ -527,6 +574,13 @@ export function createJuryStore(
             trustTierConfig.baseStakes.JURY_VERIFY,
             user.trustTier ?? "SEEDLING",
           );
+          const stakeDebit = await tx.user.updateMany({
+            where: { id: user.id, points: { gte: stake } },
+            data: { points: { decrement: stake } },
+          });
+          if (stakeDebit.count !== 1) {
+            return failure("insufficient_points", 400, "Insufficient points");
+          }
           await tx.milestoneVerification.create({
             data: {
               milestoneId: milestone.id,

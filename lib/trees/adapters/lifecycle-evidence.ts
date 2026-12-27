@@ -67,6 +67,19 @@ export function createLifecycleEvidenceStore(
           return authorization;
         }
 
+        if (input.type === "IMAGE") {
+          const milestoneCount = await tx.treeMilestone.count({
+            where: { treeId: tree.id },
+          });
+          if (milestoneCount > 0) {
+            return failure(
+              "verification_v2_required",
+              409,
+              "Upload photo evidence through the active milestone",
+            );
+          }
+        }
+
         const media = await tx.media.create({
           data: {
             url: input.url,
@@ -233,6 +246,16 @@ export function createLifecycleEvidenceStore(
         });
         if (!tree) {
           return failure("not_found", 404, "Tree not found");
+        }
+        const milestoneCount = await tx.treeMilestone.count({
+          where: { treeId: tree.id },
+        });
+        if (milestoneCount > 0) {
+          return failure(
+            "verification_v2_required",
+            409,
+            "Use v2 local or jury verification for this tree",
+          );
         }
         if (!isVerifiableStatus(tree.status)) {
           return failure(

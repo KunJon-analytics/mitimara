@@ -42,6 +42,7 @@ export function createInMemoryWorkersV2Store(
 > {
   async function loadMilestoneForScreening(
     milestoneId: string,
+    mediaId?: string,
   ): Promise<MilestoneScreeningContext | null> {
     const milestone = state.milestones.get(milestoneId);
     if (!milestone) {
@@ -56,7 +57,8 @@ export function createInMemoryWorkersV2Store(
         (item) =>
           item.milestoneId === milestone.id &&
           item.type === "IMAGE" &&
-          item.url,
+          item.url &&
+          (mediaId === undefined || item.id === mediaId),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
     const priorStages: ("PLANTING" | "SURVIVAL_90D")[] =

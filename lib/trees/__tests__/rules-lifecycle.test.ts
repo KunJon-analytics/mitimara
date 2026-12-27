@@ -240,4 +240,60 @@ describe("getTreeEvidenceAuthorization", () => {
       }
     }
   });
+
+  it("authorizes a planter with an uploadable milestone even on ESTABLISHED trees at the legacy media cap", () => {
+    expect(
+      getTreeEvidenceAuthorization(
+        {
+          ...snapshot,
+          status: "ESTABLISHED",
+          mediaCount: 2,
+          hasUploadableMilestone: true,
+        },
+        "planter-1",
+      ),
+    ).toEqual({ ok: true, treeId: "tree-1" });
+    expect(
+      getTreeEvidenceAuthorization(
+        {
+          ...snapshot,
+          status: "LISTED",
+          mediaCount: 5,
+          hasUploadableMilestone: true,
+        },
+        "planter-1",
+      ),
+    ).toEqual({ ok: true, treeId: "tree-1" });
+  });
+
+  it("still rejects archived trees and non-planters before the milestone bypass", () => {
+    expect(
+      getTreeEvidenceAuthorization(
+        {
+          ...snapshot,
+          archivedAt: new Date(),
+          hasUploadableMilestone: true,
+        },
+        "planter-1",
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "tree_not_editable",
+      status: 409,
+    });
+    expect(
+      getTreeEvidenceAuthorization(
+        {
+          ...snapshot,
+          status: "ESTABLISHED",
+          hasUploadableMilestone: true,
+        },
+        "outsider-1",
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "forbidden",
+      status: 403,
+    });
+  });
 });
