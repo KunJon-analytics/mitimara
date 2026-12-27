@@ -1,7 +1,7 @@
 # MitiMara v2 Core — Economic Model & Verification Mechanism Design Spec
 
 **Date:** 2026-12-27
-**Status:** Ready for Founder Approval (Builder Check Passed)
+**Status:** Approved (Multi-File Prisma Schema Required)
 **Target Branch Strategy:** Phased off `develop` (Testnet first → Mainnet `main` only after verification)
 **Scope:** Release 1 (Verification & dMRV Engine) + Release 2 (Non-Dilutive Epoch Economy & Full Pot Payouts)
 **Follow-on Scope (Separate Spec):** Release 3 (Adopt/Gift-a-Tree, Sponsor Groves, Pi Ad Network Integration)
@@ -308,7 +308,16 @@ At the opening of each 28-day `RewardEpoch` (`startsAt`, `endsAt = startsAt + 28
 
 ## 7. Prisma Schema Additions (Summary for Implementation Planning)
 
-All changes are non-destructive (zero dropped columns or lost data; one constraint widening on `TreeReport.treeId` replacing its single-column `@unique` with a Postgres partial unique index for active reports):
+**Multi-File Prisma Schema Layout *(Founder Requirement)*:** Refactor single-file `prisma/schema.prisma` into a Prisma 7 multi-file directory `prisma/schema/` wired via `schema: "prisma/schema"` in `prisma.config.ts` (keeping `migrations.path: "prisma/migrations"` and updating `generator client` `output` to `"../../generated/prisma"`):
+- `prisma/schema/schema.prisma` — `generator client` + `datasource db`
+- `prisma/schema/user.prisma` — `User`, `TrustTier`, `AdminLogAction`, `TreeRecommendation`
+- `prisma/schema/tree.prisma` — `Tree`, `TreeMilestone`, `TreeVerification`, `MilestoneVerification`, `JuryAssignment`, `Media`
+- `prisma/schema/policing.prisma` — `TreeReport`, `DisputePanelVote`
+- `prisma/schema/bounty.prisma` — `LocalBounty`, `ParticipantReward`, `BountyTrancheReward`
+- `prisma/schema/payments.prisma` — `Pot`, `Payment`, `PointsForPiExchange`
+- `prisma/schema/epochs.prisma` *(Release 2)* — `RewardEpoch`, `EpochShare`, `EpochPayoutClaim`
+
+All schema changes are non-destructive (zero dropped columns or lost data; one constraint widening on `TreeReport.treeId` replacing its single-column `@unique` with a Postgres partial unique index for active reports):
 - **`User` additions:** `trustScore Int @default(40)`, `trustTier TrustTier @default(SEEDLING)`, `accurateVerifications Int @default(0)`, `totalVerifications Int @default(0)`, `stewardSuspendedUntil DateTime?`, `supporterUntil DateTime?`, `freeAiRecsRemaining Int @default(0)`, `lastOperationalRefillAt DateTime?`, `referralActivatedAt DateTime?`, `referralSurvivalBonusAt DateTime?`.
 - **`Tree` additions:** `speciesName String?`, `milestones TreeMilestone[]`; add `ESTABLISHED` and `FLAGGED` to `TreeStatus`.
 - **`Media` additions:** `phash String?` (`@@index([phash])`), `exifStatus ExifStatus @default(UNKNOWN)`, `exifTakenAt DateTime?`, `exifLatitude Float?`, `exifLongitude Float?`, `capturedLatitude Float?`, `capturedLongitude Float?`, `capturedAt DateTime?`, `milestoneId String?`, `milestoneVerificationId String?`.
