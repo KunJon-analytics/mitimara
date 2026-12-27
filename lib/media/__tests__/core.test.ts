@@ -1,14 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
+import { describe, expect, it, vi } from "vitest";
+
+import { createCloudinaryAssetInspector } from "@/lib/media/adapters";
 import {
+  buildTreeVerificationAssetFolder,
   TREE_EVIDENCE_FOLDER_BASE,
   TREE_EVIDENCE_UPLOAD_PRESET,
 } from "@/lib/media/rules";
 import {
+  createFakeCloudinaryInspector,
   createFakeUploadSigner,
   createTestMediaHarness,
   DEFAULT_TEST_MEDIA_CONFIG,
 } from "@/lib/media/testing";
+import { MediaPortError } from "@/lib/media/types";
 import {
   CLOUD_NAME,
   HANDLE,
@@ -16,7 +23,9 @@ import {
   NOW,
   NOW_SEC,
   TREE_ID,
+  captureError,
   createHarness,
+  expectMediaPortError,
   validSignInput,
 } from "./fixtures";
 
@@ -267,5 +276,336 @@ describe("createMediaStorage validation and deletion planning", () => {
     expect(DEFAULT_TEST_MEDIA_CONFIG).toEqual({
       cloudinaryCloudName: "demo",
     });
+  });
+});
+
+describe("createMediaStorage.signTreeEvidenceUpload verification purpose", () => {
+  it("signs verification uploads under the tree-verifications folder", async () => {
+    const harness = createHarness();
+
+    const result = await harness.storage.signTreeEvidenceUpload({
+      treeId: TREE_ID,
+      purpose: "verification",
+      paramsToSign: {
+        timestamp: String(NOW_SEC),
+        source: "uw",
+        upload_preset: TREE_EVIDENCE_UPLOAD_PRESET,
+        asset_folder: buildTreeVerificationAssetFolder(TREE_ID),
+      },
+    });
+
+    expect(result).toEqual({ ok: true, signature: "test-signature" });
+    expect(harness.signer.recordedParams).toEqual([
+      {
+        timestamp: String(NOW_SEC),
+        source: "uw",
+        upload_preset: TREE_EVIDENCE_UPLOAD_PRESET,
+        asset_folder: `mitimara/tree-verifications/${TREE_ID}`,
+      },
+    ]);
+  });
+
+  it("rejects evidence folders for verification uploads without calling the signer", async () => {
+    const harness = createHarness();
+
+    const result = await harness.storage.signTreeEvidenceUpload({
+      treeId: TREE_ID,
+      purpose: "verification",
+      paramsToSign: {
+        timestamp: String(NOW_SEC),
+        source: "uw",
+        upload_preset: TREE_EVIDENCE_UPLOAD_PRESET,
+        asset_folder: `${TREE_EVIDENCE_FOLDER_BASE}/${TREE_ID}`,
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      failure: "invalid_upload_params",
+      status: 400,
+      message: "Invalid upload parameters",
+    });
+    expect(harness.signer.recordedParams).toEqual([]);
+  });
+});
+
+describe("createMediaStorage.inspectAndValidateUpload", () => {
+  const PHASH_ZERO = "0000000000000000";
+  const PHASH_DUPLICATE = "000000000000003f";
+  const PHASH_DISTINCT = "000000000000007f";
+  const PHASH_VERIFIER_TOO_CLOSE = "00000000000003ff";
+
+  function captureInput(now: Date, overrides: Record<string, unknown> = {}) {
+    return {
+      handle: HANDLE,
+      treeLatitude: 0,
+      treeLongitude: 0,
+      capturedLat: 0,
+      capturedLng: 0,
+      capturedAt: now.toISOString(),
+      existingPhashes: [] as string[],
+      ...overrides,
+    };
+  }
+
+  it("maps a missing Cloudinary asset to asset_not_found without validation", async () => {
+    const inspector = createFakeCloudinaryInspector(null);
+    const harness = createHarness({ cloudinaryInspector: inspector });
+
+    const result = await harness.storage.inspectAndValidateUpload(
+      captureInput(harness.now()),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      failure: "asset_not_found",
+      status: 404,
+      message: "Uploaded asset not found",
+    });
+    expect(inspector.calls).toEqual([HANDLE]);
+  });
+
+  it("passes stripped EXIF through soft-safely and returns the inspected phash", async () => {
+    const inspector = createFakeCloudinaryInspector({
+      publicId: HANDLE,
+      phash: PHASH_DISTINCT,
+      imageMetadata: { Format: "JPEG", Width: 1200 },
+    });
+    const harness = createHarness({ cloudinaryInspector: inspector });
+
+    const result = await harness.storage.inspectAndValidateUpload(
+      captureInput(harness.now()),
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      phash: PHASH_DISTINCT,
+      exifStatus: "STRIPPED",
+      exifTakenAt: null,
+      exifLat: null,
+      exifLng: null,
+    });
+    expect(inspector.calls).toEqual([HANDLE]);
+  });
+
+  it("rejects duplicate evidence from existing phashes", async () => {
+    const inspector = createFakeCloudinaryInspector({
+      publicId: HANDLE,
+      phash: PHASH_DUPLICATE,
+      imageMetadata: {},
+    });
+    const harness = createHarness({ cloudinaryInspector: inspector });
+
+    const result = await harness.storage.inspectAndValidateUpload(
+      captureInput(harness.now(), { existingPhashes: [PHASH_ZERO] }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      failure: "duplicate_evidence",
+      status: 409,
+      message: "Photo matches existing evidence",
+    });
+  });
+
+  it("rejects verifier photos not distinct from planter phashes", async () => {
+    const inspector = createFakeCloudinaryInspector({
+      publicId: HANDLE,
+      phash: PHASH_VERIFIER_TOO_CLOSE,
+      imageMetadata: {},
+    });
+    const harness = createHarness({ cloudinaryInspector: inspector });
+
+    const result = await harness.storage.inspectAndValidateUpload(
+      captureInput(harness.now(), {
+        purpose: "verification",
+        planterPhashes: [PHASH_ZERO],
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      failure: "verifier_photo_not_distinct",
+      status: 409,
+      message: "Verification photo must be distinct from planter evidence",
+    });
+  });
+
+  it("propagates Cloudinary inspector MediaPortError failures", async () => {
+    const inspector = createFakeCloudinaryInspector(null);
+    const failure = new MediaPortError(
+      "cloudinary",
+      "unavailable",
+      "Cloudinary asset inspection unavailable",
+    );
+    inspector.failNext(failure);
+    const harness = createHarness({ cloudinaryInspector: inspector });
+
+    const error = await captureError(
+      harness.storage.inspectAndValidateUpload(captureInput(harness.now())),
+    );
+
+    expect(error).toBe(failure);
+    expectMediaPortError(
+      error,
+      "cloudinary",
+      "unavailable",
+      "Cloudinary asset inspection unavailable",
+    );
+  });
+});
+
+describe("createCloudinaryAssetInspector", () => {
+  it("requests image metadata and phash and maps the response", async () => {
+    const resource = vi.fn(
+      async (
+        publicId: string,
+        options?: Readonly<Record<string, unknown>>,
+      ) => {
+        void options;
+        return {
+          public_id: publicId,
+          phash: "000000000000007f",
+          image_metadata: { Format: "JPEG", DateTimeOriginal: "2026:12:21 10:00:00" },
+        };
+      },
+    );
+    const inspector = createCloudinaryAssetInspector({ resource });
+
+    const result = await inspector.inspectImage(HANDLE);
+
+    expect(result).toEqual({
+      publicId: HANDLE,
+      phash: "000000000000007f",
+      imageMetadata: {
+        Format: "JPEG",
+        DateTimeOriginal: "2026:12:21 10:00:00",
+      },
+    });
+    expect(resource).toHaveBeenCalledTimes(1);
+    expect(resource).toHaveBeenCalledWith(HANDLE, {
+      image_metadata: true,
+      phash: true,
+    });
+  });
+
+  it("defaults missing phash and image_metadata fields cleanly", async () => {
+    const inspector = createCloudinaryAssetInspector({
+      resource: async () => ({ public_id: HANDLE }),
+    });
+
+    await expect(inspector.inspectImage(HANDLE)).resolves.toEqual({
+      publicId: HANDLE,
+      phash: null,
+      imageMetadata: {},
+    });
+  });
+
+  it("maps missing 404 assets to null", async () => {
+    for (const error of [
+      { error: { http_code: 404 } },
+      { http_code: 404 },
+      { error: { code: "not_found" } },
+      new Error("Resource not found - mitimara/tree-evidence/missing"),
+      { error: { message: "Resource not found" } },
+    ]) {
+      const inspector = createCloudinaryAssetInspector({
+        resource: async () => {
+          throw error;
+        },
+      });
+
+      await expect(inspector.inspectImage("missing")).resolves.toBeNull();
+    }
+  });
+
+  it("wraps transient Cloudinary failures in MediaPortError", async () => {
+    for (const failure of [
+      { error: { http_code: 500, message: "Internal secret detail" } },
+      new Error("socket hang up api_secret=super-secret"),
+    ]) {
+      const inspector = createCloudinaryAssetInspector({
+        resource: async () => {
+          throw failure;
+        },
+      });
+
+      const error = await captureError(inspector.inspectImage(HANDLE));
+      expectMediaPortError(
+        error,
+        "cloudinary",
+        "unavailable",
+        "Cloudinary asset inspection unavailable",
+      );
+      expect(JSON.stringify(error)).not.toContain("super-secret");
+      expect(String(error)).not.toContain("super-secret");
+    }
+  });
+
+  it("returns null when the resource response is absent", async () => {
+    const inspector = createCloudinaryAssetInspector({
+      resource: async () => undefined,
+    });
+
+    await expect(inspector.inspectImage(HANDLE)).resolves.toBeNull();
+  });
+});
+
+describe("zero-env isolation for all non-composition lib/media files", () => {
+  const mediaRoot = join(process.cwd(), "lib", "media");
+
+  function collectSourceFiles(dir: string): string[] {
+    const files: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "__tests__") {
+          continue;
+        }
+        files.push(...collectSourceFiles(full));
+      } else if (entry.name.endsWith(".ts")) {
+        files.push(full);
+      }
+    }
+    return files;
+  }
+
+  function importSpecifiers(source: string): string[] {
+    const specifiers: string[] = [];
+    const importRe =
+      /(?:^|\n)[ \t]*(?:import|export)\s+(?:type\s+)?(?:[^;]*?\s+from\s+)?["']([^"']+)["']/g;
+    let match: RegExpExecArray | null;
+    while ((match = importRe.exec(source)) !== null) {
+      specifiers.push(match[1]);
+    }
+    return specifiers;
+  }
+
+  it("only lib/media/index.ts imports env, prisma, cloudinary, uploadthing, or next", () => {
+    const files = collectSourceFiles(mediaRoot).filter(
+      (file) => file !== join(mediaRoot, "index.ts"),
+    );
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const file of files) {
+      const specifiers = importSpecifiers(readFileSync(file, "utf8"));
+      const forbidden = specifiers.filter((item) =>
+        /^@\/env\.mjs$|^@\/lib\/prisma$|^@\/inngest\/client$|^cloudinary(?:\/|$)|^uploadthing(?:\/|$)|^next(?:\/|$)/.test(
+          item,
+        ),
+      );
+      expect(forbidden, file).toEqual([]);
+    }
+  });
+
+  it("keeps the composition root as the lazy dependency wiring point", () => {
+    const source = readFileSync(join(mediaRoot, "index.ts"), "utf8");
+    const specifiers = importSpecifiers(source);
+    expect(specifiers).toContain("cloudinary");
+    expect(specifiers).toContain("@/env.mjs");
+    expect(specifiers).toContain("@/lib/prisma");
+    expect(source).toMatch(
+      /createCloudinaryAssetInspector\s*\(\s*cloudinary\.api\s*\)/,
+    );
   });
 });

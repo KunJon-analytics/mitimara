@@ -1,13 +1,23 @@
 export {
   ALLOWED_CLOUDINARY_SIGN_KEYS,
   buildTreeEvidenceAssetFolder,
+  buildTreeVerificationAssetFolder,
   DEFAULT_SIGN_MAX_FUTURE_SECONDS,
   DEFAULT_SIGN_MAX_PAST_SECONDS,
   isSafeTreeIdSegment,
   TREE_EVIDENCE_FOLDER_BASE,
   TREE_EVIDENCE_UPLOAD_PRESET,
+  TREE_VERIFICATION_FOLDER_BASE,
   validateUploadSignParams,
 } from "./signing";
+export {
+  computePhashHammingDistance,
+  isDistinctFromPlanterPhashes,
+  isDuplicatePhash,
+  parseCloudinaryExifDate,
+  parseCloudinaryExifGps,
+  validateCaptureIntegrity,
+} from "./capture";
 export {
   buildMediaDeleteEventId,
   detectMediaProvider,

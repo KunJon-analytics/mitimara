@@ -5,6 +5,7 @@ import { env } from "@/env.mjs";
 import { prisma } from "@/lib/prisma";
 
 import {
+  createCloudinaryAssetInspector,
   createCloudinaryFileDeleter,
   createCloudinaryUploadSigner,
   createInngestMediaStepPort,
@@ -36,6 +37,7 @@ function getMediaDeps(): MediaDeps {
         cloudinary.utils,
         env.CLOUDINARY_API_SECRET,
       ),
+      cloudinaryInspector: createCloudinaryAssetInspector(cloudinary.api),
       cloudinaryDeleter: createCloudinaryFileDeleter(cloudinary.uploader),
       uploadThingDeleter: createUploadThingFileDeleter(utapi),
       references: createPrismaMediaReferences(prisma),
@@ -61,6 +63,8 @@ export function getMediaWorkers(): MediaWorkers {
 export const mediaStorage: MediaStorage = {
   signTreeEvidenceUpload: (input) =>
     getMediaStorage().signTreeEvidenceUpload(input),
+  inspectAndValidateUpload: (input) =>
+    getMediaStorage().inspectAndValidateUpload(input),
   validateTreeEvidence: (input) =>
     getMediaStorage().validateTreeEvidence(input),
   planEvidenceDeletion: (input) =>

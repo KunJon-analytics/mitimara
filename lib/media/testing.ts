@@ -1,6 +1,8 @@
 import { createMediaStorage } from "./core";
 import type {
+  CloudinaryAssetInspection,
   CloudinaryDeletePort,
+  CloudinaryInspectorPort,
   CloudinarySignParams,
   MediaConfig,
   MediaDeps,
@@ -70,6 +72,45 @@ export function createInMemoryMediaReferences(
         throw failures.shift();
       }
       return counts.get(handle) ?? 0;
+    },
+  };
+}
+
+export type FakeCloudinaryInspector = CloudinaryInspectorPort & {
+  calls: string[];
+  queueInspection(inspection: CloudinaryAssetInspection | null): void;
+  setDefaultInspection(inspection: CloudinaryAssetInspection | null): void;
+  failNext(error?: unknown): void;
+};
+
+export function createFakeCloudinaryInspector(
+  defaultInspection: CloudinaryAssetInspection | null = null,
+): FakeCloudinaryInspector {
+  const calls: string[] = [];
+  const queued: (CloudinaryAssetInspection | null)[] = [];
+  const failures: unknown[] = [];
+  let fallback: CloudinaryAssetInspection | null = defaultInspection;
+
+  return {
+    calls,
+    queueInspection(inspection) {
+      queued.push(inspection);
+    },
+    setDefaultInspection(inspection) {
+      fallback = inspection;
+    },
+    failNext(error) {
+      failures.push(error ?? new Error("Cloudinary asset inspection failed"));
+    },
+    async inspectImage(handle) {
+      calls.push(handle);
+      if (failures.length > 0) {
+        throw failures.shift();
+      }
+      if (queued.length > 0) {
+        return queued.shift() as CloudinaryAssetInspection | null;
+      }
+      return fallback;
     },
   };
 }
@@ -236,10 +277,12 @@ export type TestMediaHarnessOverrides<
   TSigner extends UploadSignerPort = FakeUploadSigner,
   TCloudinaryDeleter extends CloudinaryDeletePort = FakeCloudinaryDeleter,
   TUploadThingDeleter extends UploadThingDeletePort = FakeUploadThingDeleter,
+  TCloudinaryInspector extends CloudinaryInspectorPort = FakeCloudinaryInspector,
 > = Readonly<{
   config?: Partial<MediaConfig>;
   references?: TReferences;
   signer?: TSigner;
+  cloudinaryInspector?: TCloudinaryInspector;
   cloudinaryDeleter?: TCloudinaryDeleter;
   uploadThingDeleter?: TUploadThingDeleter;
   now?: Date;
@@ -250,12 +293,14 @@ export function createTestMediaHarness<
   TSigner extends UploadSignerPort = FakeUploadSigner,
   TCloudinaryDeleter extends CloudinaryDeletePort = FakeCloudinaryDeleter,
   TUploadThingDeleter extends UploadThingDeletePort = FakeUploadThingDeleter,
+  TCloudinaryInspector extends CloudinaryInspectorPort = FakeCloudinaryInspector,
 >(
   overrides: TestMediaHarnessOverrides<
     TReferences,
     TSigner,
     TCloudinaryDeleter,
-    TUploadThingDeleter
+    TUploadThingDeleter,
+    TCloudinaryInspector
   > = {},
 ) {
   let currentNow = new Date(
@@ -273,6 +318,8 @@ export function createTestMediaHarness<
   const references = (overrides.references ??
     createInMemoryMediaReferences()) as TReferences;
   const signer = (overrides.signer ?? createFakeUploadSigner()) as TSigner;
+  const cloudinaryInspector = (overrides.cloudinaryInspector ??
+    createFakeCloudinaryInspector()) as TCloudinaryInspector;
   const cloudinaryDeleter = (overrides.cloudinaryDeleter ??
     createFakeCloudinaryDeleter()) as TCloudinaryDeleter;
   const uploadThingDeleter = (overrides.uploadThingDeleter ??
@@ -281,6 +328,7 @@ export function createTestMediaHarness<
   const deps: MediaDeps = {
     config,
     signer,
+    cloudinaryInspector,
     cloudinaryDeleter,
     uploadThingDeleter,
     references,
@@ -296,6 +344,7 @@ export function createTestMediaHarness<
     config,
     references,
     signer,
+    cloudinaryInspector,
     cloudinaryDeleter,
     uploadThingDeleter,
     now,
@@ -309,6 +358,7 @@ export type TestMediaHarness = ReturnType<
     InMemoryMediaReferences,
     FakeUploadSigner,
     FakeCloudinaryDeleter,
-    FakeUploadThingDeleter
+    FakeUploadThingDeleter,
+    FakeCloudinaryInspector
   >
 >;

@@ -1,9 +1,10 @@
 import { isPlainRecord } from "@/lib/shared/guards";
 
-import type { CloudinarySignParams } from "../types";
+import type { CloudinarySignParams, UploadSignPurpose } from "../types";
 
 export const TREE_EVIDENCE_UPLOAD_PRESET = "mitimara";
 export const TREE_EVIDENCE_FOLDER_BASE = "mitimara/tree-evidence";
+export const TREE_VERIFICATION_FOLDER_BASE = "mitimara/tree-verifications";
 export const DEFAULT_SIGN_MAX_PAST_SECONDS = 300;
 export const DEFAULT_SIGN_MAX_FUTURE_SECONDS = 60;
 export const ALLOWED_CLOUDINARY_SIGN_KEYS = [
@@ -23,6 +24,16 @@ export function isSafeTreeIdSegment(treeId: string): boolean {
 export function buildTreeEvidenceAssetFolder(
   treeId: string,
   folderBase = TREE_EVIDENCE_FOLDER_BASE,
+): string {
+  if (!isSafeTreeIdSegment(treeId)) {
+    throw new RangeError("Unsafe tree id segment");
+  }
+  return `${folderBase}/${treeId}`;
+}
+
+export function buildTreeVerificationAssetFolder(
+  treeId: string,
+  folderBase = TREE_VERIFICATION_FOLDER_BASE,
 ): string {
   if (!isSafeTreeIdSegment(treeId)) {
     throw new RangeError("Unsafe tree id segment");
@@ -51,11 +62,13 @@ export function validateUploadSignParams(
   input: Readonly<{
     treeId: string;
     paramsToSign: Readonly<Record<string, unknown>>;
+    purpose?: UploadSignPurpose;
   }>,
   options?: Readonly<{
     now?: Date;
     uploadPreset?: string;
     folderBase?: string;
+    verificationFolderBase?: string;
     maxPastSkewSeconds?: number;
     maxFutureSkewSeconds?: number;
   }>,
@@ -76,6 +89,16 @@ export function validateUploadSignParams(
       failure: "invalid_tree_id",
       status: 400,
       message: "Invalid tree id",
+    };
+  }
+
+  const purpose: UploadSignPurpose = input.purpose ?? "evidence";
+  if (purpose !== "evidence" && purpose !== "verification") {
+    return {
+      ok: false,
+      failure: "invalid_upload_params",
+      status: 400,
+      message: "Invalid upload parameters",
     };
   }
 
@@ -149,10 +172,16 @@ export function validateUploadSignParams(
 
   const assetFolder = rawParams.asset_folder;
   if (assetFolder !== undefined) {
-    const expectedFolder = buildTreeEvidenceAssetFolder(
-      input.treeId,
-      options?.folderBase ?? TREE_EVIDENCE_FOLDER_BASE,
-    );
+    const expectedFolder =
+      purpose === "verification"
+        ? buildTreeVerificationAssetFolder(
+            input.treeId,
+            options?.verificationFolderBase ?? TREE_VERIFICATION_FOLDER_BASE,
+          )
+        : buildTreeEvidenceAssetFolder(
+            input.treeId,
+            options?.folderBase ?? TREE_EVIDENCE_FOLDER_BASE,
+          );
     if (typeof assetFolder !== "string" || assetFolder !== expectedFolder) {
       return {
         ok: false,

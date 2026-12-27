@@ -1,6 +1,72 @@
-import type { MediaType } from "@/generated/prisma/enums";
+import type { ExifStatus, MediaType } from "@/generated/prisma/enums";
 
-export type { MediaType };
+export type { ExifStatus, MediaType };
+
+export type UploadSignPurpose = "evidence" | "verification";
+
+export type CloudinaryAssetInspection = Readonly<{
+  publicId: string;
+  phash: string | null;
+  imageMetadata: Readonly<Record<string, unknown>>;
+}>;
+
+export type CloudinaryInspectorPort = Readonly<{
+  inspectImage(handle: string): Promise<CloudinaryAssetInspection | null>;
+}>;
+
+export type CaptureMetadataInput = Readonly<{
+  capturedLat: number;
+  capturedLng: number;
+  capturedAt: Date | string;
+}>;
+
+export type CaptureValidationInput = Readonly<
+  CaptureMetadataInput & {
+    purpose?: UploadSignPurpose;
+    treeLatitude: number;
+    treeLongitude: number;
+    imageMetadata: Readonly<Record<string, unknown>>;
+    phash: string | null;
+    existingPhashes?: readonly string[];
+    planterPhashes?: readonly string[];
+    now?: Date;
+  }
+>;
+
+export type CaptureValidationFailure =
+  | "stale_photo"
+  | "exif_location_mismatch"
+  | "capture_timestamp_invalid"
+  | "duplicate_evidence"
+  | "verifier_photo_not_distinct"
+  | "asset_not_found";
+
+export type CaptureValidationResult =
+  | Readonly<{
+      ok: true;
+      phash: string | null;
+      exifStatus: ExifStatus;
+      exifTakenAt: Date | null;
+      exifLat: number | null;
+      exifLng: number | null;
+    }>
+  | Readonly<{
+      ok: false;
+      failure: CaptureValidationFailure;
+      status: 400 | 404 | 409;
+      message: string;
+    }>;
+
+export type InspectAndValidateUploadInput = Readonly<
+  CaptureMetadataInput & {
+    handle: string;
+    purpose?: UploadSignPurpose;
+    treeLatitude: number;
+    treeLongitude: number;
+    existingPhashes?: readonly string[];
+    planterPhashes?: readonly string[];
+  }
+>;
 
 export type MediaProvider = "cloudinary" | "uploadthing";
 
@@ -138,6 +204,7 @@ export type MediaConfig = Readonly<{
 export type MediaDeps = Readonly<{
   config: MediaConfig;
   signer: UploadSignerPort;
+  cloudinaryInspector: CloudinaryInspectorPort;
   cloudinaryDeleter: CloudinaryDeletePort;
   uploadThingDeleter: UploadThingDeletePort;
   references: MediaReferenceStorePort;
@@ -149,8 +216,12 @@ export type MediaStorage = Readonly<{
     input: Readonly<{
       treeId: string;
       paramsToSign: Readonly<Record<string, unknown>>;
+      purpose?: UploadSignPurpose;
     }>,
   ): Promise<UploadSignResult>;
+  inspectAndValidateUpload(
+    input: InspectAndValidateUploadInput,
+  ): Promise<CaptureValidationResult>;
   validateTreeEvidence(
     input: TreeEvidenceMediaInput,
   ): EvidenceMediaValidationResult;
