@@ -250,6 +250,25 @@ export async function queryTreeById(
         select: { id: true },
         take: 1,
       },
+      milestones: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          stage: true,
+          status: true,
+          windowOpensAt: true,
+          windowClosesAt: true,
+          openedLocalAt: true,
+          verifiedAt: true,
+          aiVerdict: true,
+          aiConfidence: true,
+          aiSummary: true,
+          aiReuploadUsed: true,
+          legacyGrandfathered: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
       verifications: {
         select: {
           id: true,

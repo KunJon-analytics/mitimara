@@ -101,6 +101,23 @@ export type NearbyTree = {
   milestones: { id: string; stage: $Enums.MilestoneStage }[];
 };
 
+export type TreeMilestoneSummary = {
+  id: string;
+  stage: $Enums.MilestoneStage;
+  status: $Enums.MilestoneStatus;
+  windowOpensAt: Date | null;
+  windowClosesAt: Date | null;
+  openedLocalAt: Date | null;
+  verifiedAt: Date | null;
+  aiVerdict: $Enums.AiScreenVerdict | null;
+  aiConfidence: number | null;
+  aiSummary: string | null;
+  aiReuploadUsed: boolean;
+  legacyGrandfathered: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type TreeDetail = {
   id: string;
   status: $Enums.TreeStatus;
@@ -114,6 +131,7 @@ export type TreeDetail = {
   planter: { id: string; username: string };
   mediaEvidence: { id: string; type: $Enums.MediaType; url: string }[];
   report: { id: string } | null;
+  milestones: TreeMilestoneSummary[];
   verifications: {
     id: string;
     createdAt: Date;
@@ -149,6 +167,11 @@ export type UserProfile = {
   noOfReferrals: number;
   points: number;
   policingPoints: number;
+  trustScore: number;
+  trustTier: $Enums.TrustTier;
+  accurateVerifications: number;
+  totalVerifications: number;
+  stewardSuspendedUntil: Date | null;
   _count: { plantedTrees: number; treeVerifications: number };
   bountyRewards: {
     id: string;

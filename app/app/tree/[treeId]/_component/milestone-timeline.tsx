@@ -1,0 +1,419 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  CheckCircle2,
+  Clock,
+  Leaf,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { contestAiRejection } from "@/actions/tree/contest-ai-rejection";
+import { submitMilestoneEvidence } from "@/actions/tree/submit-milestone-evidence";
+import CameraCaptureButton from "@/components/app/camera-capture-button";
+import { StatusBadge } from "@/components/app/operate-primitives";
+import useCurrentSession from "@/components/providers/session-provider";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { verificationV2Config } from "@/config/rules";
+import type { MilestoneStage } from "@/generated/prisma/enums";
+import { getMilestoneStatusMeta } from "@/lib/app/status-mappers";
+import type { TreeMilestoneSummary } from "@/lib/queries/types";
+import useProfile from "@/hooks/queries/use-profile";
+
+const STAGE_ORDER: readonly MilestoneStage[] = [
+  "PLANTING",
+  "SURVIVAL_90D",
+  "SURVIVAL_365D",
+];
+
+const STAGE_LABELS: Readonly<Record<MilestoneStage, string>> = {
+  PLANTING: "Planted",
+  SURVIVAL_90D: "90-Day Proven",
+  SURVIVAL_365D: "1-Year Proven",
+};
+
+const HOUR_MS = 60 * 60 * 1000;
+
+type MilestoneTimelineProps = {
+  treeId: string;
+  planterId: string;
+  milestones: TreeMilestoneSummary[];
+  nowIso: string;
+};
+
+function StageIcon({ status }: { status: string }) {
+  if (status === "VERIFIED_AUTHENTIC") {
+    return <CheckCircle2 aria-hidden="true" />;
+  }
+  if (status === "VERIFIED_FAKE") {
+    return <XCircle aria-hidden="true" />;
+  }
+  if (status === "AI_REJECTED") {
+    return <AlertTriangle aria-hidden="true" />;
+  }
+  if (status === "OPEN_JURY") {
+    return <ShieldCheck aria-hidden="true" />;
+  }
+  if (status === "OPEN_LOCAL" || status === "AI_SCREENING") {
+    return <Clock aria-hidden="true" />;
+  }
+  return <Leaf aria-hidden="true" />;
+}
+
+function formatDate(value: Date | string | null): string | null {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) {
+    return null;
+  }
+  return date.toLocaleDateString();
+}
+
+type MilestoneCardProps = {
+  stage: MilestoneStage;
+  milestone: TreeMilestoneSummary | null;
+  treeId: string;
+  isPlanter: boolean;
+  accessToken: string;
+  sessionId: string;
+  policingPoints: number;
+  nowIso: string;
+};
+
+function MilestoneCard({
+  stage,
+  milestone,
+  treeId,
+  isPlanter,
+  accessToken,
+  sessionId,
+  policingPoints,
+  nowIso,
+}: MilestoneCardProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [contestReason, setContestReason] = useState("");
+  const [isContesting, startContest] = useTransition();
+  const stageLabel = STAGE_LABELS[stage];
+
+  if (!milestone) {
+    return (
+      <article className="flex flex-col gap-2 rounded-sm border border-dashed border-border bg-background p-4">
+        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          {stageLabel}
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          {stage === "PLANTING"
+            ? "Awaiting the initial planting record."
+            : "Not yet opened. This survival window unlocks after the prior stage is verified."}
+        </p>
+      </article>
+    );
+  }
+
+  const activeMilestone = milestone;
+  const statusMeta = getMilestoneStatusMeta(activeMilestone.status);
+  const now = new Date(nowIso).getTime();
+  const opensAt = milestone.windowOpensAt
+    ? new Date(milestone.windowOpensAt)
+    : null;
+  const closesAt = milestone.windowClosesAt
+    ? new Date(milestone.windowClosesAt)
+    : null;
+  const windowOpen =
+    Number.isFinite(now) &&
+    (opensAt === null || now >= opensAt.getTime()) &&
+    (closesAt === null || now <= closesAt.getTime());
+  const verifiedLabel = formatDate(milestone.verifiedAt);
+  const opensLabel = formatDate(opensAt);
+  const rejectedAt = new Date(milestone.updatedAt);
+  const graceEndsAt = Number.isFinite(rejectedAt.getTime())
+    ? new Date(
+        rejectedAt.getTime() +
+          verificationV2Config.aiRejectGraceHours * HOUR_MS,
+      )
+    : null;
+  const canFreeReupload =
+    isPlanter &&
+    milestone.status === "AI_REJECTED" &&
+    !milestone.aiReuploadUsed &&
+    graceEndsAt !== null &&
+    Number.isFinite(now) &&
+    now < graceEndsAt.getTime();
+
+  const canUploadAwaiting =
+    isPlanter &&
+    milestone.status === "AWAITING_EVIDENCE" &&
+    (stage === "PLANTING" || windowOpen);
+
+  async function handleEvidenceUploaded(photo: {
+    url: string;
+    handle: string;
+    capturedLat: number;
+    capturedLng: number;
+    capturedAt: string;
+  }) {
+    const result = await submitMilestoneEvidence({
+      accessToken,
+      milestoneId: activeMilestone.id,
+      url: photo.url,
+      handle: photo.handle,
+      type: "IMAGE",
+      capturedLat: photo.capturedLat,
+      capturedLng: photo.capturedLng,
+      capturedAt: photo.capturedAt,
+    });
+
+    if (!result.success) {
+      toast.error(result.error || "Unable to submit milestone evidence");
+      return;
+    }
+
+    toast.success(
+      activeMilestone.status === "AI_REJECTED"
+        ? "Re-uploaded photo sent for screening"
+        : "Milestone evidence sent for screening",
+    );
+    queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
+    router.refresh();
+  }
+
+  function handleContest() {
+    const trimmed = contestReason.trim();
+    if (trimmed.length < 10) {
+      toast.error("Explain why this photo is authentic (at least 10 characters).");
+      return;
+    }
+
+    startContest(async () => {
+      const result = await contestAiRejection({
+        accessToken,
+        milestoneId: activeMilestone.id,
+        reason: trimmed,
+      });
+
+      if (!result.success) {
+        toast.error(result.error || "Unable to contest this rejection");
+        return;
+      }
+
+      toast.success("Contest submitted to Steward Jury");
+      setContestReason("");
+      queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
+      router.refresh();
+    });
+  }
+
+  return (
+    <article className="flex h-full flex-col gap-3 rounded-sm border border-border bg-background p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          {stageLabel}
+        </h3>
+        <StatusBadge
+          tone={statusMeta.tone}
+          icon={<StageIcon status={milestone.status} />}
+        >
+          {statusMeta.label}
+        </StatusBadge>
+      </div>
+
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        {statusMeta.description}
+      </p>
+
+      {verifiedLabel ? (
+        <p className="text-xs tabular-nums text-muted-foreground">
+          Verified {verifiedLabel}
+        </p>
+      ) : null}
+
+      {milestone.status === "AWAITING_EVIDENCE" &&
+      stage !== "PLANTING" &&
+      opensLabel &&
+      opensAt !== null &&
+      Number.isFinite(now) &&
+      now < opensAt.getTime() ? (
+        <p className="text-xs tabular-nums text-muted-foreground">
+          Check-in opens {opensLabel}.
+        </p>
+      ) : null}
+
+      {milestone.status === "AI_REJECTED" && milestone.aiSummary ? (
+        <p className="rounded-sm border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
+          Screening note: {milestone.aiSummary}
+        </p>
+      ) : null}
+
+      {canUploadAwaiting ? (
+        <div className="space-y-1.5 border-t border-border pt-3">
+          <CameraCaptureButton
+            treeId={treeId}
+            purpose="evidence"
+            accessToken={accessToken}
+            label={
+              stage === "PLANTING"
+                ? "Capture Planting Photo"
+                : "Capture Survival Photo"
+            }
+            workingLabel="Uploading Photo..."
+            variant="outline"
+            className="w-full"
+            onUploaded={handleEvidenceUploaded}
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Live camera only. Photos must be captured on site (within 150 m for
+            survival check-ins).
+          </p>
+        </div>
+      ) : null}
+
+      {isPlanter && milestone.status === "AI_REJECTED" ? (
+        <div className="space-y-3 border-t border-border pt-3">
+          {canFreeReupload ? (
+            <div className="space-y-1.5">
+              <CameraCaptureButton
+                treeId={treeId}
+                purpose="evidence"
+                accessToken={accessToken}
+                label="Re-upload Photo (Free)"
+                workingLabel="Uploading Photo..."
+                variant="outline"
+                className="w-full"
+                onUploaded={handleEvidenceUploaded}
+              />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                One free re-upload is available within{" "}
+                {verificationV2Config.aiRejectGraceHours} hours.
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {milestone.aiReuploadUsed
+                ? "Free re-upload already used."
+                : "Free re-upload window has expired."}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            <label
+              htmlFor={`contest-${milestone.id}`}
+              className="text-sm font-medium leading-none text-foreground"
+            >
+              Contest with 1 Policing Point
+            </label>
+            <Textarea
+              id={`contest-${milestone.id}`}
+              value={contestReason}
+              maxLength={500}
+              disabled={isContesting}
+              placeholder="Explain why this photo is authentic..."
+              onChange={(event) => setContestReason(event.target.value)}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs tabular-nums text-muted-foreground">
+                {contestReason.trim().length}/10 min · {policingPoints}{" "}
+                Policing Points
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 shrink-0"
+                disabled={
+                  isContesting ||
+                  contestReason.trim().length < 10 ||
+                  policingPoints < 1
+                }
+                onClick={handleContest}
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                {isContesting ? "Submitting..." : "Contest"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+export default function MilestoneTimeline({
+  treeId,
+  planterId,
+  milestones,
+  nowIso,
+}: MilestoneTimelineProps) {
+  const { session, accessToken } = useCurrentSession();
+  const { data: profile } = useProfile();
+  const isPlanter = session.isLoggedIn && session.id === planterId;
+  const legacyMilestone = milestones.find(
+    (milestone) => milestone.legacyGrandfathered,
+  );
+  const byStage = new Map<MilestoneStage, TreeMilestoneSummary>();
+  for (const milestone of milestones) {
+    byStage.set(milestone.stage, milestone);
+  }
+
+  return (
+    <section
+      aria-labelledby="milestone-timeline-heading"
+      className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5"
+    >
+      <div className="space-y-1.5">
+        <h2
+          id="milestone-timeline-heading"
+          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+        >
+          Verification Milestones
+        </h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Each Tree progresses through three verification stages: Planted,
+          90-Day Proven, and 1-Year Proven.
+        </p>
+      </div>
+
+      {legacyMilestone ? (
+        <div className="flex items-start gap-3 rounded-sm border border-success/40 bg-success/10 p-4">
+          <BadgeCheck
+            className="mt-0.5 h-5 w-5 shrink-0 text-success"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+              Legacy Verified
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              This Tree was verified under the original MitiMara process and is
+              excluded from new survival check-ins.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-3">
+          {STAGE_ORDER.map((stage) => (
+            <MilestoneCard
+              key={stage}
+              stage={stage}
+              milestone={byStage.get(stage) ?? null}
+              treeId={treeId}
+              isPlanter={isPlanter}
+              accessToken={accessToken}
+              sessionId={session.id}
+              policingPoints={profile?.policingPoints ?? 0}
+              nowIso={nowIso}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

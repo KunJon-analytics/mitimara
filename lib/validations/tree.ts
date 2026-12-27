@@ -109,11 +109,121 @@ export type NearbyTreeReturnType = NearbyTree | null;
 
 export type UnverifiedTrees = UnverifiedTreeSummary[];
 
+const captureTimestampSchema = z
+  .string()
+  .min(1, { message: "Capture timestamp is required" })
+  .refine((value) => Number.isFinite(Date.parse(value)), {
+    message: "Capture timestamp must be a valid ISO date",
+  });
+
+export const milestoneEvidenceSubmissionSchema = z.object({
+  accessToken: z.string().min(1),
+  milestoneId: z.string().min(1),
+  url: z.string().url(),
+  handle: z.string().min(1),
+  type: z.nativeEnum($Enums.MediaType).optional(),
+  capturedLat: z.number().min(-90).max(90),
+  capturedLng: z.number().min(-180).max(180),
+  capturedAt: captureTimestampSchema,
+});
+
+export type MilestoneEvidenceSubmissionSchema = z.infer<
+  typeof milestoneEvidenceSubmissionSchema
+>;
+
+export const contestAiRejectionSchema = z.object({
+  accessToken: z.string().min(1),
+  milestoneId: z.string().min(1),
+  reason: z
+    .string()
+    .trim()
+    .min(10, { message: "Explain why your photo is authentic (min 10 characters)" })
+    .max(500, { message: "Contest reason must not exceed 500 characters" }),
+});
+
+export type ContestAiRejectionSchema = z.infer<
+  typeof contestAiRejectionSchema
+>;
+
+export const localVerificationSubmissionSchema = z
+  .object({
+    accessToken: z.string().min(1),
+    milestoneId: z.string().min(1),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    isAuthentic: z.boolean(),
+    mediaUrl: z.string().url(),
+    mediaHandle: z.string().min(1),
+    capturedLat: z.number().min(-90).max(90),
+    capturedLng: z.number().min(-180).max(180),
+    capturedAt: captureTimestampSchema,
+    additionalInfo: z.string().trim().max(200).optional(),
+    videoUrl: z.string().url().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.videoUrl) {
+        return Boolean(validateYouTubeUrl(data.videoUrl));
+      }
+      return true;
+    },
+    {
+      message: "Invalid YouTube URL",
+      path: ["videoUrl"],
+    }
+  );
+
+export type LocalVerificationSubmissionSchema = z.infer<
+  typeof localVerificationSubmissionSchema
+>;
+
+export const juryClaimSchema = z.object({
+  accessToken: z.string().min(1),
+});
+
+export type JuryClaimSchema = z.infer<typeof juryClaimSchema>;
+
+export const juryVoteSchema = z.object({
+  accessToken: z.string().min(1),
+  assignmentId: z.string().min(1),
+  isAuthentic: z.boolean(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export type JuryVoteSchema = z.infer<typeof juryVoteSchema>;
+
+export const disputePanelClaimSchema = z.object({
+  accessToken: z.string().min(1),
+});
+
+export type DisputePanelClaimSchema = z.infer<typeof disputePanelClaimSchema>;
+
+export const disputePanelVoteSchema = z.object({
+  accessToken: z.string().min(1),
+  reportId: z.string().min(1),
+  vote: z.enum(["AGREED", "DECLINED"]),
+  notes: z
+    .string()
+    .trim()
+    .min(10, { message: "Notes must be at least 10 characters" })
+    .max(500, { message: "Notes must not exceed 500 characters" }),
+});
+
+export type DisputePanelVoteSchema = z.infer<typeof disputePanelVoteSchema>;
+
+export type VerifyTreePhoto = {
+  url: string;
+  handle: string;
+  capturedLat: number;
+  capturedLng: number;
+  capturedAt: string;
+};
+
 export type VerifyTreeFormState = {
   videoUrl: string;
   isAuthentic: boolean | null;
   additionalInfo: string;
-  code: string;
+  photo: VerifyTreePhoto | null;
 };
 
 export const treeReportFormSchema = z.object({

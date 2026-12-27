@@ -15,8 +15,10 @@ import {
 import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
+import { deriveTreeVerificationBadge } from "@/lib/queries/trees";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 import { TreeEvidenceSection } from "./_component/evidence-modal";
+import MilestoneTimeline from "./_component/milestone-timeline";
 import TreeInfoCard from "./_component/tree-info-card";
 import { VerificationTable } from "./_component/verification-table";
 
@@ -40,6 +42,12 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
   );
   const verifierUsernames = tree.verifications.map(
     (verification) => verification.verifier.username,
+  );
+  const milestones = tree.milestones ?? [];
+  const verificationBadge = deriveTreeVerificationBadge(
+    tree.status,
+    milestones,
+    tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
 
   return (
@@ -72,6 +80,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
           treeIsAuthentic={tree.isAuthentic}
           localBounty={tree.localBounty}
           verifierUsernames={verifierUsernames}
+          verificationBadge={verificationBadge}
         />
 
         <Card className="flex h-full flex-col">
@@ -99,6 +108,13 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
           </CardContent>
         </Card>
       </div>
+
+      <MilestoneTimeline
+        treeId={tree.id}
+        planterId={tree.planter.id}
+        milestones={milestones}
+        nowIso={new Date().toISOString()}
+      />
 
       <TreeEvidenceSection
         treeId={tree.id}

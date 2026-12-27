@@ -1,4 +1,6 @@
 import type {
+  MilestoneStage,
+  MilestoneStatus,
   PointsExchangeStatus,
   TreeRecommendationStatus,
   TreeStatus,
@@ -74,6 +76,21 @@ export function getTreeStageMeta(
           "Planter and verifier rewards are settled in Ecosystem Points.",
         tone: "success",
       };
+    case "ESTABLISHED":
+      return {
+        label: "Established",
+        shortLabel: "Established",
+        description:
+          "This Tree passed Planting verification and is progressing through survival milestones.",
+        tone: "success",
+      };
+    case "FLAGGED":
+      return {
+        label: "Flagged",
+        shortLabel: "Flagged",
+        description: "This Tree is under review after a Tree Report.",
+        tone: "destructive",
+      };
     case "MATURED":
       if (isAuthentic === true) {
         return {
@@ -104,6 +121,83 @@ export function getTreeStageMeta(
         shortLabel: "Unknown",
         description: "This Tree status is not recognized.",
         tone: "neutral",
+      };
+  }
+}
+
+export const MILESTONE_STAGE_LABELS: Readonly<
+  Record<MilestoneStage, string>
+> = Object.freeze({
+  PLANTING: "Planted",
+  SURVIVAL_90D: "90-Day Proven",
+  SURVIVAL_365D: "1-Year Proven",
+});
+
+export function getMilestoneStatusMeta(
+  status: MilestoneStatus,
+): StatusMeta {
+  switch (status) {
+    case "AWAITING_EVIDENCE":
+      return {
+        label: "Awaiting Evidence",
+        tone: "warning",
+        description: "Waiting for the planter to submit a live photo.",
+      };
+    case "AI_SCREENING":
+      return {
+        label: "AI Screening",
+        tone: "info",
+        description: "The photo is being screened for planting integrity.",
+      };
+    case "AI_REJECTED":
+      return {
+        label: "AI Rejected",
+        tone: "destructive",
+        description:
+          "AI screening flagged this photo. Use the free re-upload or contest it with a Policing Point.",
+      };
+    case "OPEN_LOCAL":
+      return {
+        label: "Open for Local Verification",
+        tone: "info",
+        description:
+          "Nearby Users within 150 m can verify this milestone.",
+      };
+    case "OPEN_JURY":
+      return {
+        label: "Steward Jury",
+        tone: "info",
+        description: "Blind Steward Jury review is in progress.",
+      };
+    case "VERIFIED_AUTHENTIC":
+      return {
+        label: "Verified Authentic",
+        tone: "success",
+        description: "This milestone passed verification.",
+      };
+    case "VERIFIED_FAKE":
+      return {
+        label: "Marked Fake",
+        tone: "destructive",
+        description: "This milestone was rejected as fraudulent.",
+      };
+    case "EXPIRED_DEAD":
+      return {
+        label: "Expired Dead",
+        tone: "neutral",
+        description: "The survival window closed without evidence.",
+      };
+    case "EXPIRED_UNRESOLVED":
+      return {
+        label: "Expired Unresolved",
+        tone: "neutral",
+        description: "The jury window closed without a quorum.",
+      };
+    default:
+      return {
+        label: String(status),
+        tone: "neutral",
+        description: "This milestone status is not recognized.",
       };
   }
 }

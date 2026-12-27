@@ -1,168 +1,52 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { MapPin, Scale, ShieldCheck } from "lucide-react";
 
-import { submitVerification } from "@/actions/tree/submit-verification";
 import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
-import { treeLogicConfig } from "@/config/rules";
+import { ErrorStateCard } from "@/components/app/operate-primitives";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { treeLogicConfig, trustTierConfig } from "@/config/rules";
 import useFindNearbyTree from "@/hooks/queries/use-find-nearby-tree";
 import useProfile from "@/hooks/queries/use-profile";
-import {
-  treeVerificationSchema,
-  type VerifyTreeFormState,
-} from "@/lib/validations/tree";
+import { computeEffectiveStake } from "@/lib/trees/rules/trust";
+import type { ProfileData } from "@/lib/validations/profile";
 import InsufficientPoints from "../../_components/insufficient-points";
 import LocationErrorCard from "../../_components/location-error-card";
+import DisputePanelTab from "./dispute-panel-tab";
+import JuryTab from "./jury-tab";
 import { LoadingSkeleton } from "./loading";
 import NoNearbyTree from "./no-nearby-tree";
-import VerifyTreeForm, {
-  type VerifyTreeFieldErrors,
-} from "./verify-tree-form";
+import VerifyTreeForm from "./verify-tree-form";
 
-const defaultFormState: VerifyTreeFormState = {
-  additionalInfo: "",
-  isAuthentic: null,
-  videoUrl: "",
-  code: "",
+type LocalVerificationTabProps = {
+  accessToken: string;
+  sessionId: string;
+  profile: NonNullable<ProfileData>;
 };
 
-export default function VerifyTreeClient() {
-  const [formState, setFormState] =
-    useState<VerifyTreeFormState>(defaultFormState);
-  const [fieldErrors, setFieldErrors] = useState<VerifyTreeFieldErrors>({});
-  const [isSubmitting, startTransition] = useTransition();
-
+function LocalVerificationTab({
+  accessToken,
+  sessionId,
+  profile,
+}: LocalVerificationTabProps) {
   const {
     state: { latitude, longitude, error, loading },
   } = useCurrentLocation();
-
-  const queryClient = useQueryClient();
-
-  const {
-    accessToken,
-    session,
-    isPending: isSessionPending,
-  } = useCurrentSession();
   const { data: nearbyTree, isLoading: isFetchingData } = useFindNearbyTree({
     accessToken,
     latitude,
     longitude,
   });
-  const { data: profile, isLoading: isProfileLoading } = useProfile();
 
   const userLocated = latitude !== null && longitude !== null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nearbyTree) return;
-
-    const { additionalInfo, isAuthentic, videoUrl, code } = formState;
-    const nextErrors: VerifyTreeFieldErrors = {};
-    const trimmedCode = code.trim();
-
-    if (!trimmedCode) {
-      nextErrors.code = "Enter the Tree Code shown on the Tree Evidence media.";
-    }
-    if (isAuthentic === null) {
-      nextErrors.isAuthentic = "Select Authentic (Real) or Fraudulent (Fake).";
-    }
-
-    const validatedFields = treeVerificationSchema.safeParse({
-      treeId: nearbyTree.id,
-      type: "VIDEO",
-      accessToken,
-      isAuthentic,
-      code: trimmedCode,
-      url: videoUrl.trim() ? videoUrl.trim() : undefined,
-      additionalInfo: additionalInfo.trim() ? additionalInfo.trim() : undefined,
-    });
-
-    if (!validatedFields.success) {
-      for (const issue of validatedFields.error.issues) {
-        const field = issue.path[0];
-        if (field === "code" && !nextErrors.code) {
-          nextErrors.code =
-            "Enter the Tree Code shown on the Tree Evidence media.";
-        } else if (field === "isAuthentic") {
-          nextErrors.isAuthentic =
-            "Select Authentic (Real) or Fraudulent (Fake).";
-        } else if (field === "url") {
-          nextErrors.url =
-            issue.message === "Invalid YouTube URL"
-              ? "Enter a valid YouTube URL, or leave this field blank."
-              : "Enter a valid URL, or leave this field blank.";
-        } else if (field === "additionalInfo") {
-          nextErrors.additionalInfo = issue.message;
-        } else if (!nextErrors.form) {
-          nextErrors.form = issue.message;
-        }
-      }
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFieldErrors(nextErrors);
-      return;
-    }
-
-    if (!validatedFields.success) {
-      setFieldErrors(nextErrors);
-      return;
-    }
-
-    setFieldErrors({});
-    const payload = validatedFields.data;
-
-    startTransition(async () => {
-      const result = await submitVerification(payload);
-
-      if (result.success) {
-        toast.success("Tree Verification submitted", {
-          description:
-            "Thank you for contributing to the Verification Quorum.",
-        });
-        setFormState(defaultFormState);
-      } else {
-        toast.error("Verification not submitted", {
-          description: result.error,
-        });
-      }
-      queryClient.invalidateQueries({ queryKey: ["nearby-tree"] });
-      queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
-      queryClient.invalidateQueries({ queryKey: ["my-trees"] });
-      queryClient.invalidateQueries({ queryKey: ["tree-code"] });
-    });
-  };
-
-  const clearFieldError = (field: keyof VerifyTreeFieldErrors) => {
-    setFieldErrors((prevValue) => {
-      if (!prevValue[field]) return prevValue;
-      const nextValue = { ...prevValue };
-      delete nextValue[field];
-      return nextValue;
-    });
-  };
-
-  if (isSessionPending) {
-    return <LoadingSkeleton loadingText="Checking your session..." />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <NoNearbyTree
-        title="Sign in to Verify Trees"
-        description={`Sign in to inspect nearby Tree Evidence within ${treeLogicConfig.maxVerifierDistance} km and submit Tree Verification.`}
-        showAuth={true}
-      />
-    );
-  }
+  const stake = computeEffectiveStake(
+    trustTierConfig.baseStakes.LOCAL_VERIFY,
+    profile.trustTier,
+  );
 
   if (loading) {
-    return (
-      <LocationErrorCard className="mx-auto w-full max-w-md" />
-    );
+    return <LocationErrorCard className="mx-auto w-full max-w-md" />;
   }
 
   if (error) {
@@ -186,22 +70,32 @@ export default function VerifyTreeClient() {
     return (
       <NoNearbyTree
         title="No Trees Nearby"
-        description={`There are no unverified Trees within ${treeLogicConfig.maxVerifierDistance} km of your location.`}
+        description={`There are no open Tree Milestones within ${treeLogicConfig.maxVerifierDistance} km of your location.`}
         showAuth={false}
       />
     );
   }
 
-  if (isProfileLoading) {
-    return <LoadingSkeleton loadingText="Checking Ecosystem Points..." />;
+  if (profile.trustTier === "RESTRICTED") {
+    return (
+      <section className="mx-auto w-full max-w-xl rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground">
+        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          Nearby (Local)
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Restricted accounts cannot submit local Tree Verification. Build your
+          Trust Score with accurate participation to regain access.
+        </p>
+      </section>
+    );
   }
 
-  if (!profile || profile.points < treeLogicConfig.minVerifierPoints) {
+  if (profile.points < stake) {
     return (
       <InsufficientPoints
         bodyText="Verify Trees"
-        minPoints={treeLogicConfig.minVerifierPoints}
-        pointsBalance={profile?.points || 0}
+        minPoints={stake}
+        pointsBalance={profile.points}
         title="Insufficient Points"
       />
     );
@@ -209,13 +103,110 @@ export default function VerifyTreeClient() {
 
   return (
     <VerifyTreeForm
-      isLoading={isSubmitting}
-      handleSubmit={handleSubmit}
       nearbyTree={nearbyTree}
-      formState={formState}
-      setFormState={setFormState}
-      fieldErrors={fieldErrors}
-      onClearFieldError={clearFieldError}
+      accessToken={accessToken}
+      sessionId={sessionId}
+      profile={profile}
+      latitude={latitude as number}
+      longitude={longitude as number}
     />
+  );
+}
+
+export default function VerifyTreeClient({ nowIso }: { nowIso: string }) {
+  const {
+    accessToken,
+    session,
+    isPending: isSessionPending,
+  } = useCurrentSession();
+  const {
+    data: profile,
+    isLoading: isProfileLoading,
+    error: profileError,
+    refetch,
+  } = useProfile();
+
+  if (isSessionPending) {
+    return <LoadingSkeleton loadingText="Checking your session..." />;
+  }
+
+  if (!session.isLoggedIn) {
+    return (
+      <NoNearbyTree
+        title="Sign in to Verify Trees"
+        description={`Sign in to inspect nearby Tree Evidence within ${treeLogicConfig.maxVerifierDistance} km and submit Tree Verification.`}
+        showAuth={true}
+      />
+    );
+  }
+
+  if (isProfileLoading) {
+    return <LoadingSkeleton loadingText="Checking your Trust Tier..." />;
+  }
+
+  if (profileError || !profile) {
+    return (
+      <ErrorStateCard
+        title="Unable to load your Trust Tier"
+        description="We could not load your Trust Score and Trust Tier. Check your connection and try again."
+        retryLabel="Reload trust profile"
+        onRetry={() => void refetch()}
+        className="mx-auto max-w-xl"
+      />
+    );
+  }
+
+  return (
+    <Tabs defaultValue="local" className="mx-auto w-full max-w-3xl space-y-4">
+      <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-sm p-1">
+        <TabsTrigger
+          value="local"
+          className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+        >
+          <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Nearby (Local)
+        </TabsTrigger>
+        <TabsTrigger
+          value="jury"
+          className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+        >
+          <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Steward Jury
+        </TabsTrigger>
+        <TabsTrigger
+          value="dispute"
+          className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+        >
+          <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Dispute Panel
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="local" className="mt-0">
+        <LocalVerificationTab
+          accessToken={accessToken}
+          sessionId={session.id}
+          profile={profile}
+        />
+      </TabsContent>
+
+      <TabsContent value="jury" className="mt-0">
+        <JuryTab
+          accessToken={accessToken}
+          sessionId={session.id}
+          profile={profile}
+          nowIso={nowIso}
+        />
+      </TabsContent>
+
+      <TabsContent value="dispute" className="mt-0">
+        <DisputePanelTab
+          accessToken={accessToken}
+          sessionId={session.id}
+          profile={profile}
+          nowIso={nowIso}
+        />
+      </TabsContent>
+    </Tabs>
   );
 }

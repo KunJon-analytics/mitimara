@@ -6,6 +6,11 @@ export const profileSchema = z
     points: z.number(),
     policingPoints: z.number(),
     noOfReferrals: z.number(),
+    trustScore: z.number(),
+    trustTier: z.nativeEnum($Enums.TrustTier),
+    accurateVerifications: z.number(),
+    totalVerifications: z.number(),
+    stewardSuspendedUntil: z.coerce.date().nullable(),
     _count: z.object({
       plantedTrees: z.number(),
       treeVerifications: z.number(),

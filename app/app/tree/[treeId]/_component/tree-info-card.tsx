@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
-import { Calendar, Leaf, Target, User } from "lucide-react";
+import { BadgeCheck, Calendar, Leaf, Target, User } from "lucide-react";
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
@@ -26,6 +26,7 @@ interface TreeInfoCardProps {
   treeIsAuthentic: boolean;
   localBounty: BountyHuntModalParam | null;
   verifierUsernames?: string[];
+  verificationBadge?: string | null;
 }
 
 export default function TreeInfoCard({
@@ -38,6 +39,7 @@ export default function TreeInfoCard({
   treeIsAuthentic,
   report,
   verifierUsernames,
+  verificationBadge,
 }: TreeInfoCardProps) {
   const stageMeta = getTreeStageMeta(
     treeStatus,
@@ -55,10 +57,16 @@ export default function TreeInfoCard({
             Tree #{treeId.slice(-6)}
           </CardTitle>
           <StatusBadge
-            tone={stageMeta.tone}
-            icon={<Leaf aria-hidden="true" />}
+            tone={verificationBadge ? "success" : stageMeta.tone}
+            icon={
+              verificationBadge ? (
+                <BadgeCheck aria-hidden="true" />
+              ) : (
+                <Leaf aria-hidden="true" />
+              )
+            }
           >
-            {stageMeta.label}
+            {verificationBadge ?? stageMeta.label}
           </StatusBadge>
         </div>
       </CardHeader>

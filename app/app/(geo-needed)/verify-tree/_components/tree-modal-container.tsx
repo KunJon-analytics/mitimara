@@ -15,7 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { treeLogicConfig } from "@/config/rules";
+import { treeLogicConfig, verificationV2Config } from "@/config/rules";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
 import { calculateDistance } from "@/lib/utils";
 import type { NearbyTreeReturnType } from "@/lib/validations/tree";
@@ -113,7 +113,9 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
             <StatusBadge tone="info">
               <span className="tabular-nums">{distanceLabel}</span>
               <span aria-hidden="true">·</span>
-              <span>Within {treeLogicConfig.maxVerifierDistance} km radius</span>
+              <span>
+                Within {treeLogicConfig.maxVerifierDistance} km discovery
+              </span>
             </StatusBadge>
           ) : null}
           {localBounty ? (
@@ -184,8 +186,9 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
           )}
 
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Find the 6-character Tree Code shown on the Tree Evidence media, then
-            record your assessment below.
+            Inspect the Tree Evidence, then capture a live verification photo
+            within {verificationV2Config.maxPhysicalVerifyMeters} m using the
+            form below.
           </p>
         </div>
 
@@ -198,8 +201,8 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
           ) : null}
           <p className="text-xs leading-relaxed text-muted-foreground">
             Confirm this Tree is within{" "}
-            {treeLogicConfig.maxVerifierDistance} km of your location before
-            submitting Tree Verification.
+            {verificationV2Config.maxPhysicalVerifyMeters} m of your location
+            before submitting Tree Verification.
           </p>
         </div>
       </div>

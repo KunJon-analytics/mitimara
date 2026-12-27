@@ -1,0 +1,420 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  CheckCircle2,
+  Clock,
+  Scale,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import {
+  claimJuryAssignment,
+  submitJuryVote,
+} from "@/actions/tree/jury";
+import { LoadingAnimation } from "@/components/common/loading-animation";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { verificationV2Config } from "@/config/rules";
+import { MILESTONE_STAGE_LABELS } from "@/lib/app/status-mappers";
+import type { ProfileData } from "@/lib/validations/profile";
+import { cn } from "@/lib/utils";
+import TrustGate from "./trust-gate";
+
+type JuryTabProps = {
+  accessToken: string;
+  sessionId: string;
+  profile: NonNullable<ProfileData>;
+  nowIso: string;
+};
+
+type JuryAssignment = {
+  assignmentId: string;
+  stage: keyof typeof MILESTONE_STAGE_LABELS;
+  expiresAt: Date | string;
+  mediaUrls: string[];
+  priorMediaUrls: string[];
+  latitude: number;
+  longitude: number;
+  exifStatus: string;
+  aiSummary: string | null;
+};
+
+const JuryTab = ({
+  accessToken,
+  sessionId,
+  profile,
+  nowIso,
+}: JuryTabProps) => {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const canJudge =
+    profile.trustTier === "STEWARD" || profile.trustTier === "GUARDIAN";
+  const suspendedUntil = profile.stewardSuspendedUntil;
+  const nowMs = new Date(nowIso).getTime();
+  const isSuspended =
+    suspendedUntil !== null &&
+    Number.isFinite(nowMs) &&
+    new Date(suspendedUntil).getTime() > nowMs;
+
+  const [assignment, setAssignment] = useState<JuryAssignment | null>(null);
+  const [isAuthentic, setIsAuthentic] = useState<boolean | null>(null);
+  const [notes, setNotes] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [emptyMessage, setEmptyMessage] = useState(false);
+  const [isClaiming, startClaim] = useTransition();
+  const [isSubmitting, startSubmit] = useTransition();
+
+  if (!canJudge) {
+    return (
+      <TrustGate
+        title="Steward Jury"
+        description="Blindly inspect rural or escalated Tree Milestones and vote toward the 3-of-5 jury quorum. Available to STEWARD and GUARDIAN Trust Tiers."
+        trustTier={profile.trustTier}
+        trustScore={profile.trustScore}
+      />
+    );
+  }
+
+  if (isSuspended) {
+    return (
+      <section className="rounded-sm border border-destructive/40 bg-card p-4 text-card-foreground sm:p-5">
+        <div className="flex items-start gap-3">
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-destructive/40 bg-destructive/10 text-destructive"
+            aria-hidden="true"
+          >
+            <Clock className="h-5 w-5" />
+          </span>
+          <div className="space-y-1.5">
+            <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+              Steward Jury
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Your Steward privileges are suspended until{" "}
+              <span className="font-medium tabular-nums text-foreground">
+                {new Date(suspendedUntil).toLocaleDateString()}
+              </span>
+              .
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  function handleClaim() {
+    startClaim(async () => {
+      setFormError(null);
+      const result = await claimJuryAssignment({ accessToken });
+      if (!result.success) {
+        setAssignment(null);
+        if ("empty" in result && result.empty) {
+          setEmptyMessage(true);
+          return;
+        }
+        setEmptyMessage(false);
+        setFormError(result.error);
+        return;
+      }
+
+      setEmptyMessage(false);
+      setAssignment(result.assignment as JuryAssignment);
+      setIsAuthentic(null);
+      setNotes("");
+    });
+  }
+
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!assignment) {
+      return;
+    }
+    if (isAuthentic === null) {
+      setFormError("Select Authentic (Real) or Fraudulent (Fake).");
+      return;
+    }
+
+    setFormError(null);
+    startSubmit(async () => {
+      const result = await submitJuryVote({
+        accessToken,
+        assignmentId: assignment.assignmentId,
+        isAuthentic,
+        notes: notes.trim() ? notes.trim() : undefined,
+      });
+      if (!result.success) {
+        setFormError(result.error);
+        return;
+      }
+      toast.success("Jury vote submitted");
+      if (result.suspendedUntil) {
+        toast.error(
+          `Steward privileges suspended until ${new Date(
+            result.suspendedUntil,
+          ).toLocaleDateString()}`,
+        );
+      }
+      setAssignment(null);
+      setIsAuthentic(null);
+      setNotes("");
+      queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
+      router.refresh();
+    });
+  }
+
+  return (
+    <section className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5">
+      <div className="space-y-1.5">
+        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          Steward Jury
+        </h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Claim a blind case to inspect a Tree Milestone and vote toward the
+          3-of-5 jury quorum. Assignments expire after{" "}
+          {verificationV2Config.juryAssignmentTtlMinutes} minutes.
+        </p>
+      </div>
+
+      {!assignment ? (
+        <div className="space-y-3">
+          <Button
+            type="button"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={isClaiming}
+            onClick={handleClaim}
+          >
+            {isClaiming ? (
+              <>
+                <LoadingAnimation />
+                Claiming Case...
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                Claim Next Case
+              </>
+            )}
+          </Button>
+
+          {emptyMessage ? (
+            <p
+              role="status"
+              className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+            >
+              No jury assignments are available right now. Check back soon.
+            </p>
+          ) : null}
+
+          {formError ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {formError}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
+            <div className="space-y-1">
+              <h3 className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground tabular-nums">
+                Case #{assignment.assignmentId.slice(-6)}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {MILESTONE_STAGE_LABELS[assignment.stage]} milestone
+              </p>
+            </div>
+            <p className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              Expires{" "}
+              {new Date(assignment.expiresAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
+          </div>
+
+          <dl className="grid gap-2 text-xs sm:grid-cols-3">
+            <div className="rounded-sm border border-border bg-background px-3 py-2.5">
+              <dt className="text-muted-foreground">Exif Status</dt>
+              <dd className="mt-1 font-medium text-foreground">
+                {assignment.exifStatus}
+              </dd>
+            </div>
+            <div className="rounded-sm border border-border bg-background px-3 py-2.5">
+              <dt className="text-muted-foreground">Tree Coordinates</dt>
+              <dd className="mt-1 font-mono text-foreground tabular-nums">
+                {assignment.latitude.toFixed(5)},{" "}
+                {assignment.longitude.toFixed(5)}
+              </dd>
+            </div>
+            <div className="rounded-sm border border-border bg-background px-3 py-2.5">
+              <dt className="text-muted-foreground">Evidence Photos</dt>
+              <dd className="mt-1 font-medium tabular-nums text-foreground">
+                {assignment.mediaUrls.length}
+              </dd>
+            </div>
+          </dl>
+
+          {assignment.aiSummary ? (
+            <p className="rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
+              Screening note: {assignment.aiSummary}
+            </p>
+          ) : null}
+
+          <div className="space-y-2">
+            <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+              Milestone Evidence
+            </h3>
+            {assignment.mediaUrls.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {assignment.mediaUrls.map((url, index) => (
+                  <figure
+                    key={url}
+                    className="overflow-hidden rounded-sm border border-border bg-background"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`Assigned milestone evidence ${index + 1}`}
+                      className="aspect-video w-full object-cover"
+                      loading="lazy"
+                    />
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                No evidence photos are attached to this case.
+              </p>
+            )}
+          </div>
+
+          {assignment.priorMediaUrls.length > 0 ? (
+            <div className="space-y-2">
+              <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+                Earlier Milestone Photos
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {assignment.priorMediaUrls.map((url, index) => (
+                  <figure
+                    key={url}
+                    className="overflow-hidden rounded-sm border border-border bg-background"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`Earlier milestone photo ${index + 1}`}
+                      className="aspect-video w-full object-cover"
+                      loading="lazy"
+                    />
+                  </figure>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium leading-none">
+              Is this milestone authentic?
+            </legend>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={isAuthentic === true ? "success" : "outline"}
+                aria-pressed={isAuthentic === true}
+                disabled={isSubmitting}
+                className={cn(
+                  "min-h-11 w-full",
+                  isAuthentic === true ? "border-success" : "border-border",
+                )}
+                onClick={() => {
+                  setIsAuthentic(true);
+                  setFormError(null);
+                }}
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                Authentic (Real)
+              </Button>
+              <Button
+                type="button"
+                variant={isAuthentic === false ? "destructive" : "outline"}
+                aria-pressed={isAuthentic === false}
+                disabled={isSubmitting}
+                className={cn(
+                  "min-h-11 w-full",
+                  isAuthentic === false
+                    ? "border-destructive"
+                    : "border-border",
+                )}
+                onClick={() => {
+                  setIsAuthentic(false);
+                  setFormError(null);
+                }}
+              >
+                <XCircle className="h-4 w-4" aria-hidden="true" />
+                Fraudulent (Fake)
+              </Button>
+            </div>
+          </fieldset>
+
+          <div className="space-y-2">
+            <Label htmlFor="jury-notes">Notes (Optional)</Label>
+            <Textarea
+              id="jury-notes"
+              value={notes}
+              maxLength={500}
+              disabled={isSubmitting}
+              placeholder="Share what you observed in the evidence..."
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </div>
+
+          {formError ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {formError}
+            </p>
+          ) : null}
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              type="submit"
+              className="min-h-11 w-full sm:flex-1"
+              disabled={isSubmitting || isAuthentic === null}
+            >
+              {isSubmitting ? (
+                <>
+                  <LoadingAnimation />
+                  Submitting Vote...
+                </>
+              ) : (
+                <>
+                  <Scale className="h-4 w-4" aria-hidden="true" />
+                  Submit Jury Vote
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full sm:w-auto"
+              disabled={isSubmitting}
+              onClick={() => {
+                setAssignment(null);
+                setFormError(null);
+              }}
+            >
+              Close Case
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+};
+
+export default JuryTab;

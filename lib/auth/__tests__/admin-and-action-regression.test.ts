@@ -194,17 +194,18 @@ describe("client-auth hygiene regression", () => {
         "cloudinary-button.tsx",
       ),
     );
+    const captureSource = readSource(
+      join(projectRoot, "components", "app", "camera-capture-button.tsx"),
+    );
 
     expect(source).not.toMatch(/signatureEndpoint\s*=/);
-    expect(source).toContain("uploadSignature");
-    const uploadSignatureSource = source.slice(
-      source.indexOf("uploadSignature"),
-    );
-    expect(uploadSignatureSource).toContain("Authorization");
-    expect(uploadSignatureSource).toMatch(/Bearer\s+\$\{/);
+    expect(captureSource).not.toMatch(/signatureEndpoint\s*=/);
+    expect(captureSource).toContain("/api/sign-cloudinary-params");
+    expect(captureSource).toContain("Authorization");
+    expect(captureSource).toMatch(/Bearer\s+\$\{/);
   });
 
-  it("reads the live access token via ref in both Cloudinary uploadSignature and addTreeEvidence callbacks", () => {
+  it("uses the live session access token for both capture signing and addTreeEvidence", () => {
     const source = readSource(
       join(
         projectRoot,
@@ -216,22 +217,21 @@ describe("client-auth hygiene regression", () => {
         "cloudinary-button.tsx",
       ),
     );
-
-    const uploadSignatureStart = source.indexOf("uploadSignature");
-    const uploadSignatureBlock = source.slice(
-      uploadSignatureStart,
-      source.indexOf("onSuccess", uploadSignatureStart),
+    const captureSource = readSource(
+      join(projectRoot, "components", "app", "camera-capture-button.tsx"),
     );
+
+    expect(source).toContain("useCurrentSession()");
+    expect(source).toMatch(/accessToken=\{accessToken\}/);
     const addTreeEvidenceStart = source.indexOf("addTreeEvidence(");
     const addTreeEvidenceBlock = source.slice(
       addTreeEvidenceStart,
-      source.indexOf(")", addTreeEvidenceStart),
+      source.indexOf("});", addTreeEvidenceStart),
     );
-
-    expect(uploadSignatureBlock).toContain("accessTokenRef.current");
-    expect(addTreeEvidenceBlock).toContain(
-      "accessToken: accessTokenRef.current",
+    expect(addTreeEvidenceBlock).toContain("accessToken,");
+    expect(captureSource).toMatch(
+      /Authorization:\s*`Bearer\s*\$\{accessToken\}`/,
     );
-    expect(addTreeEvidenceBlock).not.toMatch(/\baccessToken\s*,/);
+    expect(captureSource).toContain("capture=\"environment\"");
   });
 });

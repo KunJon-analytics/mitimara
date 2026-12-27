@@ -25,13 +25,14 @@ export function TreeMarkerWithPopup({
   const status = getTreeMarkerStatus(tree);
   const markerColor = getTreeMarkerColor(status);
   const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
+  const badgeLabel = tree.verificationBadge ?? stage.label;
 
   return (
     <MapPin
       latitude={tree.latitude}
       longitude={tree.longitude}
       color={markerColor}
-      label={`Tree #${tree.id.slice(-6)} — ${stage.label}`}
+      label={`Tree #${tree.id.slice(-6)} — ${badgeLabel}`}
       onClick={() =>
         onSelect({
           tree,

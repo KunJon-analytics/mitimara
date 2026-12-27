@@ -25,6 +25,7 @@ import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
+import { deriveTreeVerificationBadge } from "@/lib/queries/trees";
 import { buildTreeDetailJsonLd } from "@/lib/seo/json-ld";
 import { cn } from "@/lib/utils";
 import { EvidenceImageLightbox } from "./_components/evidence-image-lightbox";
@@ -63,7 +64,12 @@ export async function generateMetadata({
     tree.status,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
-  const title = `Tree #${shortId} — ${stageMeta.label}`;
+  const verificationBadge = deriveTreeVerificationBadge(
+    tree.status,
+    tree.milestones ?? [],
+    tree.status === "MATURED" ? tree.isAuthentic : undefined,
+  );
+  const title = `Tree #${shortId} — ${verificationBadge ?? stageMeta.label}`;
   const description = `Planted by @${tree.planter.username} (${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}). ${tree.verifications.length} of ${treeLogicConfig.maxNoOfTreeVerifications} Tree Verifications recorded on MitiMara (Pi Mainnet).`;
 
   const firstImage = tree.mediaEvidence.find((item) => item.type === "IMAGE")?.url;
@@ -106,6 +112,11 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
     tree.status,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
+  const verificationBadge = deriveTreeVerificationBadge(
+    tree.status,
+    tree.milestones ?? [],
+    tree.status === "MATURED" ? tree.isAuthentic : undefined,
+  );
   const firstImage = tree.mediaEvidence.find((item) => item.type === "IMAGE")?.url;
   const canVerifyStage = tree.status === "LISTED" || tree.status === "VERIFYING";
 
@@ -118,7 +129,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
           longitude: tree.longitude,
           createdAt: tree.createdAt,
           planterUsername: tree.planter.username,
-          statusLabel: stageMeta.label,
+          statusLabel: verificationBadge ?? stageMeta.label,
           verificationCount: tree.verifications.length,
           imageUrl: firstImage,
         })}
@@ -157,7 +168,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
             currentCount={tree.verifications.length}
             quorumCount={CUTOFF_VERIFICATIONS}
             maxCount={treeLogicConfig.maxNoOfTreeVerifications}
-            statusLabel={stageMeta.label}
+            statusLabel={verificationBadge ?? stageMeta.label}
             isAuthentic={
               tree.status === "MATURED" ? tree.isAuthentic : undefined
             }
@@ -195,7 +206,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
                     Verification Status
                   </dt>
                   <dd className="depot-label text-xs font-bold text-[var(--depot-green)] dark:text-[var(--depot-yellow)]">
-                    {stageMeta.label}
+                    {verificationBadge ?? stageMeta.label}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-4 py-3">

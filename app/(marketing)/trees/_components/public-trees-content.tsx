@@ -187,6 +187,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ledgerTrees.map((tree) => {
               const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
+              const badgeLabel = tree.verificationBadge ?? stage.shortLabel;
               const shortId = tree.id.slice(-6);
               return (
                 <li
@@ -199,7 +200,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                         Tree #{shortId}
                       </h3>
                       <span className="depot-label shrink-0 border border-[#ffd200]/45 px-2 py-0.5 text-xs font-bold text-[var(--depot-yellow)]">
-                        {stage.shortLabel}
+                        {badgeLabel}
                       </span>
                     </div>
 

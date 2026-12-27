@@ -10,8 +10,8 @@ const AddImageEvidenceForm = ({ treeId }: AddImageEvidenceFormProps) => {
           Add Photo
         </h3>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Capture the Tree, its Tree Code, and a nearby landmark. JPG, PNG, or
-          WebP up to 1 MB.
+          Capture the Tree, its Tree Code, and a nearby landmark with your live
+          camera. JPG, PNG, or WebP up to 8 MB.
         </p>
       </div>
       <CloudinaryButton treeId={treeId} />

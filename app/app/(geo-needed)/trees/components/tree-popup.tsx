@@ -18,6 +18,7 @@ const TreePopup = ({ popupInfo, onClose }: TreePopupProps) => {
     popupInfo.tree.status,
     popupInfo.tree.isAuthentic,
   );
+  const badgeLabel = popupInfo.tree.verificationBadge ?? stage.label;
   const distanceLabel = formatDistanceKm(popupInfo.tree.distance);
 
   return (
@@ -33,7 +34,7 @@ const TreePopup = ({ popupInfo, onClose }: TreePopupProps) => {
           <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] tabular-nums text-foreground">
             Tree #{popupInfo.tree.id.slice(-6)}
           </h3>
-          <StatusBadge tone={stage.tone}>{stage.label}</StatusBadge>
+          <StatusBadge tone={stage.tone}>{badgeLabel}</StatusBadge>
         </div>
 
         <dl className="space-y-1.5 text-xs">

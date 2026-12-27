@@ -167,31 +167,38 @@ describe("lib/trees provider decoupling", () => {
   });
 });
 
-describe("cloudinary upload widget wiring", () => {
-  const source = readSource(
+describe("native live camera upload wiring", () => {
+  const buttonSource = readSource(
     "app/app/tree/[treeId]/_component/cloudinary-button.tsx",
   );
+  const captureSource = readSource("components/app/camera-capture-button.tsx");
 
   it("uses shared preset and asset folder helpers from lib/media/rules", () => {
-    expect(source).toMatch(
+    expect(captureSource).toMatch(
       /import\s*\{[^}]*\bTREE_EVIDENCE_UPLOAD_PRESET\b[^}]*\}\s*from\s*["']@\/lib\/media\/rules["']/,
     );
-    expect(source).toMatch(
+    expect(captureSource).toMatch(
       /import\s*\{[^}]*\bbuildTreeEvidenceAssetFolder\b[^}]*\}\s*from\s*["']@\/lib\/media\/rules["']/,
     );
-    expect(source).toMatch(
-      /uploadPreset=\{TREE_EVIDENCE_UPLOAD_PRESET\}/,
+    expect(captureSource).toMatch(
+      /import\s*\{[^}]*\bbuildTreeVerificationAssetFolder\b[^}]*\}\s*from\s*["']@\/lib\/media\/rules["']/,
     );
-    expect(source).toMatch(
-      /asset_folder:\s*buildTreeEvidenceAssetFolder\s*\(\s*treeId\s*\)/,
-    );
+    expect(captureSource).toContain("upload_preset");
+    expect(captureSource).toContain("asset_folder");
+    expect(buttonSource).toContain("CameraCaptureButton");
+    expect(buttonSource).toContain('purpose="evidence"');
   });
 
-  it("preserves bearer upload signature and live ref contracts", () => {
-    expect(source).toContain("uploadSignature");
-    expect(source).toContain("Authorization: `Bearer ${accessTokenRef.current}`");
-    expect(source).toMatch(
-      /addTreeEvidence\s*\(\s*\{[\s\S]*?accessToken:\s*accessTokenRef\.current/,
+  it("preserves native capture, bearer signing, and live token contracts", () => {
+    expect(captureSource).toContain('capture="environment"');
+    expect(captureSource).toContain('accept="image/*"');
+    expect(captureSource).toContain("8 * 1024 * 1024");
+    expect(captureSource).toContain("/api/sign-cloudinary-params");
+    expect(captureSource).toContain("Authorization: `Bearer ${accessToken}`");
+    expect(captureSource).toContain("https://api.cloudinary.com/v1_1/");
+    expect(buttonSource).toMatch(/accessToken=\{accessToken\}/);
+    expect(buttonSource).toMatch(
+      /addTreeEvidence\s*\(\s*\{[\s\S]*?accessToken,/,
     );
   });
 });

@@ -38,6 +38,11 @@ export async function queryUserProfile(
       noOfReferrals: true,
       points: true,
       policingPoints: true,
+      trustScore: true,
+      trustTier: true,
+      accurateVerifications: true,
+      totalVerifications: true,
+      stewardSuspendedUntil: true,
       bountyRewards: {
         where: { isClaimed: false },
         select: {
