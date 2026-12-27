@@ -34,7 +34,10 @@ vi.mock("@/lib/ai", () => ({
   treeRecommender: { request: mocks.treeRequest },
 }));
 
-import { localBountyLogicConfig } from "@/config/rules";
+import {
+  localBountyLogicConfig,
+  TREE_RECOMMENDATION_COST,
+} from "@/config/rules";
 import { createBounty } from "@/actions/local-bounty/create-bounty";
 import { recommendTree } from "@/actions/tree/recommend-tree";
 
@@ -123,22 +126,27 @@ describe("atomic point debits and P2025 handling", () => {
     expect(mocks.inngestSend).not.toHaveBeenCalled();
   });
 
-  it("recommendTree rejects insufficient points before calling treeRecommender", async () => {
+  it("recommendTree delegates to treeRecommender.request even when caller.points is below cost", async () => {
+    const successResult = {
+      success: true as const,
+      message: "Your tree recommendation is being processed",
+      requestId: "req-supporter-free-rec",
+    };
     mocks.requireCaller.mockResolvedValueOnce({
       ok: true,
-      caller: { ...CALLER, points: 0 },
+      caller: { ...CALLER, points: TREE_RECOMMENDATION_COST - 1 },
     });
+    mocks.treeRequest.mockResolvedValueOnce(successResult);
 
     const result = await recommendTree(TREE_PARAMS);
 
     expect(mocks.requireCaller).toHaveBeenCalledWith("tok-1");
-    expect(mocks.treeRequest).not.toHaveBeenCalled();
+    expect(mocks.treeRequest).toHaveBeenCalledTimes(1);
+    expect(mocks.treeRequest).toHaveBeenCalledWith(EXPECTED_TREE_REQUEST);
     expect(mocks.userUpdate).not.toHaveBeenCalled();
-    expect(mocks.revalidatePath).not.toHaveBeenCalled();
-    expect(result).toEqual({
-      success: false,
-      error: "Insufficient points",
-    });
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(1);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app");
+    expect(result).toEqual(successResult);
   });
 
   it("recommendTree delegates atomic debit and dispatch to treeRecommender.request", async () => {

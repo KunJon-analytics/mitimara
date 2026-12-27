@@ -85,16 +85,15 @@ describe("tree recommendation action wiring", () => {
     );
   });
 
-  it("revalidates /app strictly on success true and preserves Insufficient points behavior", () => {
+  it("revalidates /app strictly on success true and delegates the points/free-rec gate to the recommender", () => {
     const source = readSource(actionPath);
 
     expect(source).toMatch(
       /if\s*\(\s*result\.success\s*===\s*true\s*\)\s*\{\s*revalidatePath\(\s*["']\/app["']\s*\)\s*;?\s*\}/,
     );
     expect((source.match(/revalidatePath\(/g) ?? []).length).toBe(1);
-    expect(source).toMatch(
-      /if\s*\(\s*caller\.points\s*<\s*TREE_RECOMMENDATION_COST\s*\)\s*\{\s*return\s*\{\s*success:\s*false\s*,\s*error:\s*["']Insufficient points["']\s*\}\s*;?\s*\}/,
-    );
+    expect(source).not.toMatch(/TREE_RECOMMENDATION_COST/);
+    expect(source).not.toMatch(/caller\.points\s*<\s*TREE_RECOMMENDATION_COST/);
   });
 
   it("wraps treeRecommender.request in a try/catch returning a generic failure message", () => {

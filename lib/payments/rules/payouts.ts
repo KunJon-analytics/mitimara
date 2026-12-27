@@ -308,6 +308,9 @@ function exchangeReserveReject(
   return { action: "reject", code, status, message };
 }
 
+export const LEGACY_EXCHANGE_SUNSET_MESSAGE =
+  "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.";
+
 /**
  * Legacy `PointsForPiExchange` has been sunset in favor of 28-day Reward
  * Epoch payouts. Historical in-flight rows still settle via
@@ -322,7 +325,7 @@ export function decideExchangeReserve(
   return exchangeReserveReject(
     "exchange_sunset",
     410,
-    "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.",
+    LEGACY_EXCHANGE_SUNSET_MESSAGE,
   );
 }
 

@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { TREE_RECOMMENDATION_COST } from "@/config/rules";
 import { treeRecommender } from "@/lib/ai";
 import { requireCaller } from "@/lib/auth";
 import { createTreeSchema, CreateTreeSchema } from "@/lib/validations/tree";
@@ -22,10 +21,8 @@ export async function recommendTree(params: CreateTreeSchema) {
   }
   const { caller } = auth;
 
-  if (caller.points < TREE_RECOMMENDATION_COST) {
-    return { success: false, error: "Insufficient points" };
-  }
-
+  // The recommender atomically consumes an active supporter's free AI rec or
+  // debits operational points, so no pre-check on caller.points is performed.
   try {
     const result = await treeRecommender.request({
       userId: caller.id,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { REWARD_COOLDOWN_DAYS } from "@/config/rules";
 import { buildEventId } from "@/lib/payments/rules";
@@ -231,8 +231,9 @@ describe("PaymentSettlement.initiateExchange (sunset)", () => {
     };
   }
 
-  it("returns the 410 sunset notice without creating exchanges, events, or revalidating", async () => {
+  it("returns the 410 sunset notice without touching the reserve port, creating exchanges, events, or revalidating", async () => {
     const harness = createTestPaymentHarness({ seed: exchangeSeed() });
+    const reserveSpy = vi.spyOn(harness.stores.ports.exchanges, "reserve");
 
     const result = await harness.settlement.initiateExchange(CALLER);
 
@@ -242,6 +243,7 @@ describe("PaymentSettlement.initiateExchange (sunset)", () => {
       status: 410,
       message: SUNSET_MESSAGE,
     });
+    expect(reserveSpy).not.toHaveBeenCalled();
     expect(harness.stores.exchanges.size).toBe(0);
     expect(harness.events.sent).toHaveLength(0);
     expect(harness.revalidatedCount).toBe(0);

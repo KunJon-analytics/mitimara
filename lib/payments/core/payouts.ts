@@ -3,6 +3,7 @@ import {
   decideBountyClaim,
   decideExchangeReserve,
   decideSurvivalTrancheClaim,
+  LEGACY_EXCHANGE_SUNSET_MESSAGE,
 } from "../rules";
 import type {
   PaymentCaller,
@@ -148,14 +149,21 @@ export function createPayoutSettlementMethods(
   }
 
   async function initiateExchange(
-    caller: PaymentCaller,
+    _caller: PaymentCaller,
   ): Promise<Settled<{ exchangeId: string }>> {
+    void _caller;
     try {
-      const currentNow = now();
-      const decision = await stores.exchanges.reserve(
-        caller.id,
-        currentNow,
-        (snapshot) => decideExchangeReserve(snapshot, currentNow),
+      // Legacy exchange reserves are permanently sunset. Decide against an
+      // empty snapshot without opening a Serializable DB transaction or
+      // reading eligibility data.
+      const decision = decideExchangeReserve(
+        {
+          user: null,
+          pendingExchangeCount: 0,
+          potBalance: 0,
+          totalUserPoints: 0,
+        },
+        now(),
       );
 
       if (decision.action === "reject") {
@@ -166,24 +174,11 @@ export function createPayoutSettlementMethods(
         );
       }
 
-      const exchangeId = decision.exchangeId;
-      if (!exchangeId) {
-        return paymentFailure(
-          "provider_unavailable",
-          503,
-          "Exchange was not created",
-          { retryable: true },
-        );
-      }
-
-      await emitSafely({
-        id: buildEventId.exchangeAdded(exchangeId),
-        name: "points/exchange.added",
-        data: { id: exchangeId },
-      });
-      await revalidateAppSafely();
-
-      return { ok: true, exchangeId };
+      return paymentFailure(
+        "exchange_sunset",
+        410,
+        LEGACY_EXCHANGE_SUNSET_MESSAGE,
+      );
     } catch (error) {
       return mapPortError(error);
     }
