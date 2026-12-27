@@ -34,6 +34,7 @@ export const env = createEnv({
     OPENROUTER_API_KEY: z.string().min(1),
     OPENROUTER_CHAT_MODEL: z.string().optional(),
     OPENROUTER_RECOMMENDATION_MODEL: z.string().optional(),
+    OPENROUTER_VISION_MODEL: z.string().optional(),
 
     // PINECONE
     PINECONE_API_KEY: z.string().min(1),
@@ -105,6 +106,7 @@ export const env = createEnv({
     OPENROUTER_CHAT_MODEL: process.env.OPENROUTER_CHAT_MODEL,
     OPENROUTER_RECOMMENDATION_MODEL:
       process.env.OPENROUTER_RECOMMENDATION_MODEL,
+    OPENROUTER_VISION_MODEL: process.env.OPENROUTER_VISION_MODEL,
 
     // PINECONE
     PINECONE_API_KEY: process.env.PINECONE_API_KEY,

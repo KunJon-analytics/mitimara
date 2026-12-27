@@ -18,13 +18,16 @@ import {
   DEFAULT_CHAT_MODEL,
   DEFAULT_PINECONE_NAMESPACE,
   DEFAULT_RECOMMENDATION_MODEL,
+  DEFAULT_VISION_MODEL,
 } from "./rules";
 import type {
   KnowledgeIndexer,
   MaraAssistant,
   TreeRecommendationWorkers,
   TreeRecommender,
+  TreeVisionScreener,
 } from "./types";
+import { createTreeVisionScreener } from "./vision-screener";
 import { createTreeRecommendationWorkers } from "./workers";
 
 type Env = (typeof import("@/env.mjs"))["env"];
@@ -191,6 +194,24 @@ async function getTreeRecommendationWorkers(): Promise<TreeRecommendationWorkers
   return treeRecommendationWorkersPromise;
 }
 
+let treeVisionScreenerPromise: Promise<TreeVisionScreener> | undefined;
+
+async function getTreeVisionScreener(): Promise<TreeVisionScreener> {
+  if (!treeVisionScreenerPromise) {
+    treeVisionScreenerPromise = (async () => {
+      const [openRouter, env] = await Promise.all([getOpenRouter(), getEnv()]);
+      const model = openRouter.chat(
+        env.OPENROUTER_VISION_MODEL?.trim() || DEFAULT_VISION_MODEL,
+      );
+      return createTreeVisionScreener({ model });
+    })().catch((error: unknown) => {
+      treeVisionScreenerPromise = undefined;
+      throw error;
+    });
+  }
+  return treeVisionScreenerPromise;
+}
+
 let knowledgeIndexerPromise: Promise<KnowledgeIndexer> | undefined;
 
 async function getKnowledgeIndexer(): Promise<KnowledgeIndexer> {
@@ -239,6 +260,13 @@ export const treeRecommendationWorkers: TreeRecommendationWorkers = {
   async fail(requestId, steps) {
     const workers = await getTreeRecommendationWorkers();
     return workers.fail(requestId, steps);
+  },
+};
+
+export const treeVisionScreener: TreeVisionScreener = {
+  async screenMilestone(input) {
+    const screener = await getTreeVisionScreener();
+    return screener.screenMilestone(input);
   },
 };
 

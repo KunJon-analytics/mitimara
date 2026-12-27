@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 
 import type { UIMessage } from "ai";
 import { z } from "zod";
+import { verificationV2Config } from "@/config/rules";
 import { isPlainRecord } from "@/lib/shared/guards";
 
 import type {
+  AiVisionScreenOutput,
   MaraFailureCode,
   MaraParseResult,
   MaraPolicy,
@@ -14,6 +16,7 @@ import type {
 
 export const DEFAULT_CHAT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 export const DEFAULT_RECOMMENDATION_MODEL = "z-ai/glm-5.3:free";
+export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
 export const DEFAULT_PINECONE_NAMESPACE = "mitimura-testnet";
 
 export const DEFAULT_MARA_POLICY: MaraPolicy = Object.freeze({
@@ -59,6 +62,50 @@ export const recommendationSchema: z.ZodType<TreeRecommendationFields> =
       .string()
       .describe("Why this tree is recommended for this location"),
   });
+
+export const aiVisionScreenSchema: z.ZodType<AiVisionScreenOutput> = z.object({
+  verdict: z
+    .enum(["PASS", "NEEDS_REVIEW", "REJECT"])
+    .describe("Overall AI pre-screen verdict"),
+  confidence: z
+    .number()
+    .min(0)
+    .max(1)
+    .describe("Confidence in the verdict, from 0 to 1"),
+  hasSaplingInSoil: z
+    .boolean()
+    .describe("Whether a real sapling is visible in soil"),
+  visibleCodeMatches: z
+    .boolean()
+    .nullable()
+    .describe("Whether the visible tree code matches, or null if not shown"),
+  matchesPriorLandmark: z
+    .boolean()
+    .nullable()
+    .describe("Whether the landmark matches the prior image, or null"),
+  suspectedScreenOrStock: z
+    .boolean()
+    .describe("Whether the image looks like a screenshot or stock photo"),
+  summary: z
+    .string()
+    .max(240)
+    .describe("Short explanation of the verdict, at most 240 characters"),
+});
+
+export function decideAiScreenRouting(
+  result: AiVisionScreenOutput | null,
+  threshold: number = verificationV2Config.aiRejectConfidenceThreshold,
+): "OPEN_LOCAL" | "AI_REJECTED" {
+  if (
+    result?.verdict === "REJECT" &&
+    typeof result.confidence === "number" &&
+    Number.isFinite(result.confidence) &&
+    result.confidence >= threshold
+  ) {
+    return "AI_REJECTED";
+  }
+  return "OPEN_LOCAL";
+}
 
 const UTF8_ENCODER = new TextEncoder();
 

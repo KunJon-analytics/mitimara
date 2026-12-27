@@ -1,5 +1,11 @@
 import type { LanguageModel, UIMessage } from "ai";
 
+import type {
+  AiScreenVerdict,
+  ExifStatus,
+  MilestoneStage,
+} from "@/generated/prisma/enums";
+
 export type AiPortName =
   | "retriever"
   | "embedder"
@@ -286,4 +292,44 @@ export type KnowledgeIndexerDeps = Readonly<{
   chunkSize?: number;
   chunkOverlap?: number;
   batchSize?: number;
+}>;
+
+export type AiVisionScreenOutput = Readonly<{
+  verdict: "PASS" | "NEEDS_REVIEW" | "REJECT";
+  confidence: number;
+  hasSaplingInSoil: boolean;
+  visibleCodeMatches: boolean | null;
+  matchesPriorLandmark: boolean | null;
+  suspectedScreenOrStock: boolean;
+  summary: string;
+}>;
+
+export type VisionScreenRoute = "OPEN_LOCAL" | "AI_REJECTED";
+
+export type VisionScreenInput = Readonly<{
+  imageUrls: readonly string[];
+  stage: MilestoneStage;
+  priorImageUrls?: readonly string[];
+  expectedTreeCode?: string;
+  exifStatus: ExifStatus;
+  coarseClimateZone: string;
+}>;
+
+export type VisionScreenResult = Readonly<{
+  verdict: AiScreenVerdict;
+  routeTo: VisionScreenRoute;
+  summary: string;
+  confidence?: number | null;
+  hasSaplingInSoil?: boolean | null;
+  visibleCodeMatches?: boolean | null;
+  matchesPriorLandmark?: boolean | null;
+  suspectedScreenOrStock?: boolean | null;
+}>;
+
+export type TreeVisionScreener = Readonly<{
+  screenMilestone(input: VisionScreenInput): Promise<VisionScreenResult>;
+}>;
+
+export type TreeVisionScreenerDeps = Readonly<{
+  model: LanguageModel;
 }>;

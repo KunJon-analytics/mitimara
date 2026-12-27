@@ -117,6 +117,12 @@ type TreeRecommendationRequested = {
     requestId: string;
   };
 };
+
+type TreeMilestoneScreen = {
+  data: {
+    milestoneId: string;
+  };
+};
 // type TreeRecommendationCompleted = {
 //   data: {
 //     requestId: string;
@@ -150,6 +156,7 @@ export type Events = {
   "tree/tree.reported": TreeReported;
   "tree/report.resolved": ReportResolved;
   "tree.recommendation.requested": TreeRecommendationRequested;
+  "tree/milestone.screen": TreeMilestoneScreen;
   // "tree.recommendation.completed": TreeRecommendationCompleted;
   // "tree.recommendation.failed": TreeRecommendationFailed;
 };
