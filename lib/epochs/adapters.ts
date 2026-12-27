@@ -1,0 +1,411 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { withSerializableRetry } from "@/lib/shared/prisma-errors";
+
+import {
+  EPOCH_POOL_POT_NAME,
+  piToStroopInteger,
+  planDueEpochClose,
+  stroopIntegerToPi,
+} from "./core";
+import {
+  EPOCH_POOLS,
+  type EpochClaimDecision,
+  type EpochClaimSnapshot,
+  type EpochCloseDueResult,
+  type EpochEvent,
+  type EpochEventPort,
+  type EpochExpiryResult,
+  type EpochPool,
+  type EpochStore,
+  type EpochStepPort,
+} from "./types";
+
+const EPOCH_SELECT = {
+  id: true,
+  epochNumber: true,
+  status: true,
+  startsAt: true,
+  endsAt: true,
+  workBudgetPi: true,
+  policingBudgetPi: true,
+  referralBudgetPi: true,
+} as const;
+
+const EPOCH_POT_NAMES = EPOCH_POOLS.map((pool) => EPOCH_POOL_POT_NAME[pool]);
+
+export type InngestEpochStepLike = {
+  run<T>(id: string, fn: () => Promise<T>): Promise<T>;
+  sendEvent(id: string, payload: EpochEvent): Promise<unknown>;
+};
+
+type InngestEpochRuntimeStepLike = {
+  run(id: string, fn: () => Promise<unknown>): Promise<unknown>;
+  sendEvent(id: string, payload: EpochEvent): Promise<unknown>;
+};
+
+export function createInngestEpochEvents(
+  send: (event: EpochEvent) => Promise<unknown>,
+): EpochEventPort {
+  return {
+    async send(event: EpochEvent): Promise<void> {
+      await send(event);
+    },
+  };
+}
+
+export function createInngestEpochStepPort(
+  step: InngestEpochStepLike,
+): EpochStepPort {
+  const runtime = step as InngestEpochRuntimeStepLike;
+  return {
+    async run<T>(id: string, fn: () => Promise<T>): Promise<T> {
+      return (await runtime.run(id, fn)) as T;
+    },
+    async emit(stepId: string, event: EpochEvent): Promise<void> {
+      const payload = {
+        id: event.id,
+        name: event.name,
+        data: event.data,
+      } as EpochEvent;
+      await runtime.sendEvent(stepId, payload);
+    },
+  };
+}
+
+export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
+  return {
+    async getActiveEpochSnapshot(userId) {
+      const epoch = await prisma.rewardEpoch.findFirst({
+        where: { status: "OPEN" },
+        orderBy: { epochNumber: "desc" },
+        select: {
+          id: true,
+          epochNumber: true,
+          startsAt: true,
+          endsAt: true,
+          workBudgetPi: true,
+          policingBudgetPi: true,
+          referralBudgetPi: true,
+        },
+      });
+
+      if (!epoch) {
+        return { epoch: null, shares: [], userClaims: [] };
+      }
+
+      const [shares, userClaims] = await Promise.all([
+        prisma.epochShare.findMany({
+          where: { epochId: epoch.id, status: "ACTIVE" },
+          select: { userId: true, pool: true, shares: true },
+        }),
+        userId
+          ? prisma.epochPayoutClaim.findMany({
+              where: { userId },
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              select: {
+                id: true,
+                epochId: true,
+                pool: true,
+                shares: true,
+                amountPi: true,
+                status: true,
+                expiresAt: true,
+                claimedAt: true,
+                createdAt: true,
+              },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      return { epoch, shares, userClaims };
+    },
+
+    async claimPayout(claimId, callerId, now, decide) {
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx) => {
+            const claim = await tx.epochPayoutClaim.findUnique({
+              where: { id: claimId },
+              select: {
+                id: true,
+                userId: true,
+                status: true,
+                expiresAt: true,
+                amountPi: true,
+              },
+            });
+            const snapshot: EpochClaimSnapshot = {
+              claim: claim
+                ? {
+                    id: claim.id,
+                    userId: claim.userId,
+                    status: claim.status,
+                    expiresAt: claim.expiresAt,
+                    amountPi: claim.amountPi,
+                  }
+                : null,
+            };
+            const decision = decide(snapshot);
+            if (decision.action === "reject") {
+              return decision;
+            }
+
+            const updated = await tx.epochPayoutClaim.updateMany({
+              where: {
+                id: claimId,
+                userId: callerId,
+                status: "CLAIMABLE",
+                expiresAt: { gt: now },
+              },
+              data: { status: "CLAIMED", claimedAt: now },
+            });
+            if (updated.count !== 1) {
+              return {
+                action: "reject",
+                code: "not_claimable",
+                status: 409,
+                message: "Epoch payout claim conflict",
+              } satisfies EpochClaimDecision;
+            }
+
+            return decision;
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
+
+    async closeDueEpoch(now): Promise<EpochCloseDueResult> {
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx): Promise<EpochCloseDueResult> => {
+            const due = await tx.rewardEpoch.findFirst({
+              where: { status: "OPEN", endsAt: { lte: now } },
+              orderBy: { epochNumber: "asc" },
+              select: EPOCH_SELECT,
+            });
+            if (!due) {
+              return { outcome: "noop" };
+            }
+
+            const epoch = await tx.rewardEpoch.findUnique({
+              where: { id: due.id },
+              select: EPOCH_SELECT,
+            });
+            if (
+              !epoch ||
+              epoch.status !== "OPEN" ||
+              epoch.endsAt.getTime() > now.getTime()
+            ) {
+              return { outcome: "noop" };
+            }
+
+            const transitioned = await tx.rewardEpoch.updateMany({
+              where: { id: epoch.id, status: "OPEN" },
+              data: { status: "SETTLING" },
+            });
+            if (transitioned.count !== 1) {
+              return { outcome: "noop" };
+            }
+
+            const [shares, potRows] = await Promise.all([
+              tx.epochShare.findMany({
+                where: { epochId: epoch.id, status: "ACTIVE" },
+                select: { userId: true, pool: true, shares: true },
+              }),
+              tx.pot.findMany({
+                where: { name: { in: EPOCH_POT_NAMES } },
+                select: { name: true, balance: true },
+              }),
+            ]);
+
+            const balanceByName = new Map(
+              potRows.map((row) => [row.name, row.balance]),
+            );
+            const potBalances: Record<EpochPool, number> = {
+              WORK: balanceByName.get(EPOCH_POOL_POT_NAME.WORK) ?? 0,
+              POLICING:
+                balanceByName.get(EPOCH_POOL_POT_NAME.POLICING) ?? 0,
+              REFERRAL:
+                balanceByName.get(EPOCH_POOL_POT_NAME.REFERRAL) ?? 0,
+            };
+
+            const plan = planDueEpochClose({
+              epoch,
+              shares,
+              potBalances,
+              now,
+            });
+
+            if (plan.claims.length > 0) {
+              await tx.epochPayoutClaim.createMany({
+                data: plan.claims.map((claim) => ({
+                  epochId: plan.epochId,
+                  userId: claim.userId,
+                  pool: claim.pool,
+                  shares: claim.shares,
+                  amountPi: claim.amountPi,
+                  status: "CLAIMABLE",
+                  expiresAt: claim.expiresAt,
+                })),
+                skipDuplicates: true,
+              });
+            }
+
+            for (const pool of EPOCH_POOLS) {
+              const poolPlan = plan.pools[pool];
+              if (poolPlan.totalAllocatedPi <= 0) {
+                continue;
+              }
+              const updated = await tx.pot.updateMany({
+                where: {
+                  name: poolPlan.potName,
+                  balance: { gte: poolPlan.totalAllocatedPi },
+                },
+                data: {
+                  balance: { decrement: poolPlan.totalAllocatedPi },
+                },
+              });
+              if (updated.count !== 1) {
+                throw new Error(
+                  `Pot balance guard failed while settling ${pool}`,
+                );
+              }
+            }
+
+            const nextEpoch = await tx.rewardEpoch.create({
+              data: {
+                epochNumber: plan.nextEpoch.epochNumber,
+                status: "OPEN",
+                startsAt: plan.nextEpoch.startsAt,
+                endsAt: plan.nextEpoch.endsAt,
+                workBudgetPi: plan.nextEpoch.workBudgetPi,
+                policingBudgetPi: plan.nextEpoch.policingBudgetPi,
+                referralBudgetPi: plan.nextEpoch.referralBudgetPi,
+              },
+              select: { id: true },
+            });
+
+            if (plan.rollovers.length > 0) {
+              await tx.epochShare.createMany({
+                data: plan.rollovers.map((rollover) => ({
+                  epochId: nextEpoch.id,
+                  userId: rollover.userId,
+                  pool: rollover.pool,
+                  sourceType: "ROLLOVER",
+                  sourceId: plan.epochId,
+                  shares: rollover.shares,
+                  status: "ACTIVE",
+                })),
+                skipDuplicates: true,
+              });
+            }
+
+            const settled = await tx.rewardEpoch.updateMany({
+              where: { id: plan.epochId, status: "SETTLING" },
+              data: { status: "SETTLED", settledAt: now },
+            });
+            if (settled.count !== 1) {
+              throw new Error("Failed to mark epoch SETTLED");
+            }
+
+            return {
+              outcome: "settled",
+              epochId: plan.epochId,
+              epochNumber: plan.epochNumber,
+              nextEpochId: nextEpoch.id,
+              nextEpochNumber: plan.nextEpoch.epochNumber,
+              claimsCreated: plan.claims.length,
+              rolloversCreated: plan.rollovers.length,
+              totalAllocatedPi: {
+                WORK: plan.pools.WORK.totalAllocatedPi,
+                POLICING: plan.pools.POLICING.totalAllocatedPi,
+                REFERRAL: plan.pools.REFERRAL.totalAllocatedPi,
+              },
+              nextBudgets: {
+                workBudgetPi: plan.nextEpoch.workBudgetPi,
+                policingBudgetPi: plan.nextEpoch.policingBudgetPi,
+                referralBudgetPi: plan.nextEpoch.referralBudgetPi,
+              },
+            };
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
+
+    async expireUnclaimedPayouts(now, take): Promise<EpochExpiryResult> {
+      const limit =
+        Number.isFinite(take) && take > 0 ? Math.floor(take) : 0;
+      const emptyResult: EpochExpiryResult = {
+        expiredCount: 0,
+        returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+      };
+      if (limit === 0) {
+        return emptyResult;
+      }
+
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx): Promise<EpochExpiryResult> => {
+            const due = await tx.epochPayoutClaim.findMany({
+              where: { status: "CLAIMABLE", expiresAt: { lte: now } },
+              orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
+              take: limit,
+              select: { id: true, pool: true, amountPi: true },
+            });
+
+            const poolStroops: Record<EpochPool, number> = {
+              WORK: 0,
+              POLICING: 0,
+              REFERRAL: 0,
+            };
+            let expiredCount = 0;
+
+            for (const claim of due) {
+              const updated = await tx.epochPayoutClaim.updateMany({
+                where: {
+                  id: claim.id,
+                  status: "CLAIMABLE",
+                  expiresAt: { lte: now },
+                },
+                data: { status: "EXPIRED" },
+              });
+              if (updated.count !== 1) {
+                continue;
+              }
+              expiredCount += 1;
+              poolStroops[claim.pool] += piToStroopInteger(claim.amountPi);
+            }
+
+            for (const pool of EPOCH_POOLS) {
+              const returnedPi = stroopIntegerToPi(poolStroops[pool]);
+              if (returnedPi <= 0) {
+                continue;
+              }
+              const updated = await tx.pot.updateMany({
+                where: { name: EPOCH_POOL_POT_NAME[pool] },
+                data: { balance: { increment: returnedPi } },
+              });
+              if (updated.count !== 1) {
+                throw new Error(
+                  `Pot not found while returning expired claims for ${pool}`,
+                );
+              }
+            }
+
+            return {
+              expiredCount,
+              returnedPi: {
+                WORK: stroopIntegerToPi(poolStroops.WORK),
+                POLICING: stroopIntegerToPi(poolStroops.POLICING),
+                REFERRAL: stroopIntegerToPi(poolStroops.REFERRAL),
+              },
+            };
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
+  };
+}

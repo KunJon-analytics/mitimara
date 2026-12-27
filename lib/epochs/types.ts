@@ -5,6 +5,11 @@ import type {
   EpochShareStatus,
   EpochStatus,
 } from "@/generated/prisma/enums";
+import type {
+  PaymentCaller,
+  PaymentFailure,
+  Settled,
+} from "@/lib/payments/types";
 
 export type {
   EpochPayoutStatus,
@@ -13,6 +18,8 @@ export type {
   EpochShareStatus,
   EpochStatus,
 };
+
+export const EPOCH_POOLS = ["WORK", "POLICING", "REFERRAL"] as const;
 
 export const EPOCH_GENESIS_SOURCE_ID = "genesis-v2" as const;
 
@@ -82,3 +89,224 @@ export type EpochEventIds = Readonly<{
   claimPayout: (claimId: string) => string;
   tgEpochSettled: (epochNumber: number) => string;
 }>;
+
+export type EpochPoolTotals = Readonly<Record<EpochPool, number>>;
+
+export type EpochEvent =
+  | Readonly<{
+      id: string;
+      name: "payments/app-to-user";
+      data: Readonly<{
+        memo: string;
+        amount: number;
+        purpose: string;
+        uid: string;
+        type: "EPOCH_PAYOUT";
+      }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "notifications/telegram.post";
+      data: Readonly<{
+        message: string;
+        type: "BROADCAST";
+      }>;
+    }>;
+
+export type EpochEventPort = Readonly<{
+  send(event: EpochEvent): Promise<void>;
+}>;
+
+export type EpochStepPort = Readonly<{
+  run<T>(id: string, fn: () => Promise<T>): Promise<T>;
+  emit(stepId: string, event: EpochEvent): Promise<void>;
+}>;
+
+export type EpochActiveEpochSnapshot = Readonly<{
+  id: string;
+  epochNumber: number;
+  startsAt: Date;
+  endsAt: Date;
+  workBudgetPi: number;
+  policingBudgetPi: number;
+  referralBudgetPi: number;
+}>;
+
+export type EpochActiveSummaryClaim = Readonly<{
+  id: string;
+  epochId: string;
+  pool: EpochPool;
+  shares: number;
+  amountPi: number;
+  status: EpochPayoutStatus;
+  expiresAt: Date;
+  claimedAt: Date | null;
+  createdAt: Date;
+}>;
+
+export type EpochSummarySnapshot = Readonly<{
+  epoch: EpochActiveEpochSnapshot | null;
+  shares: readonly Readonly<{
+    userId: string;
+    pool: EpochPool;
+    shares: number;
+  }>[];
+  userClaims: readonly EpochActiveSummaryClaim[];
+}>;
+
+export type EpochActiveEpochSummary = Readonly<{
+  epochId: string;
+  epochNumber: number;
+  startsAt: Date;
+  endsAt: Date;
+  workBudgetPi: number;
+  policingBudgetPi: number;
+  referralBudgetPi: number;
+  totalShares: EpochPoolTotals;
+  user: null | Readonly<{
+    shares: EpochPoolTotals;
+    estimatedPayoutPi: EpochPoolTotals;
+    claims: readonly EpochActiveSummaryClaim[];
+  }>;
+}>;
+
+export type EpochClaimSnapshot = Readonly<{
+  claim: null | Readonly<{
+    id: string;
+    userId: string;
+    status: EpochPayoutStatus;
+    expiresAt: Date;
+    amountPi: number;
+  }>;
+}>;
+
+export type EpochClaimFailureCode = Extract<
+  PaymentFailure["failure"],
+  "not_found" | "forbidden" | "not_claimable"
+>;
+
+export type EpochClaimDecision =
+  | Readonly<{ action: "claim"; amountPi: number }>
+  | Readonly<{
+      action: "reject";
+      code: EpochClaimFailureCode;
+      status: 403 | 404 | 409;
+      message: string;
+    }>;
+
+export type EpochDueEpochRecord = Readonly<{
+  id: string;
+  epochNumber: number;
+  status: EpochStatus;
+  startsAt: Date;
+  endsAt: Date;
+  workBudgetPi: number;
+  policingBudgetPi: number;
+  referralBudgetPi: number;
+}>;
+
+export type EpochActiveShareRecord = Readonly<{
+  userId: string;
+  pool: EpochPool;
+  shares: number;
+}>;
+
+export type EpochPoolClosePlan = Readonly<{
+  pool: EpochPool;
+  potName: string;
+  declaredBudgetPi: number;
+  budgetPi: number;
+  potBalanceBeforePi: number;
+  potBalanceAfterPi: number;
+  totalAllocatedPi: number;
+  claims: readonly EpochPayoutClaimPlan[];
+  rollovers: readonly EpochRolloverPlan[];
+}>;
+
+export type EpochNextEpochPlan = Readonly<{
+  epochNumber: number;
+  startsAt: Date;
+  endsAt: Date;
+  workBudgetPi: number;
+  policingBudgetPi: number;
+  referralBudgetPi: number;
+}>;
+
+export type EpochClosePlan = Readonly<{
+  epochId: string;
+  epochNumber: number;
+  expiresAt: Date;
+  pools: Readonly<Record<EpochPool, EpochPoolClosePlan>>;
+  claims: readonly (EpochPayoutClaimPlan & {
+    readonly pool: EpochPool;
+  })[];
+  rollovers: readonly (EpochRolloverPlan & {
+    readonly pool: EpochPool;
+  })[];
+  nextEpoch: EpochNextEpochPlan;
+}>;
+
+export type EpochCloseDueResult =
+  | Readonly<{ outcome: "noop" }>
+  | Readonly<{
+      outcome: "settled";
+      epochId: string;
+      epochNumber: number;
+      nextEpochId: string;
+      nextEpochNumber: number;
+      claimsCreated: number;
+      rolloversCreated: number;
+      totalAllocatedPi: EpochPoolTotals;
+      nextBudgets: Readonly<{
+        workBudgetPi: number;
+        policingBudgetPi: number;
+        referralBudgetPi: number;
+      }>;
+    }>;
+
+export type EpochExpiryResult = Readonly<{
+  expiredCount: number;
+  returnedPi: EpochPoolTotals;
+}>;
+
+export type EpochStore = {
+  getActiveEpochSnapshot(userId?: string): Promise<EpochSummarySnapshot>;
+  claimPayout(
+    claimId: string,
+    callerId: string,
+    now: Date,
+    decide: (snapshot: EpochClaimSnapshot) => EpochClaimDecision,
+  ): Promise<EpochClaimDecision>;
+  closeDueEpoch(now: Date): Promise<EpochCloseDueResult>;
+  expireUnclaimedPayouts(
+    now: Date,
+    take: number,
+  ): Promise<EpochExpiryResult>;
+};
+
+export type EpochServiceDeps = {
+  stores: EpochStore;
+  events: EpochEventPort;
+  now?: () => Date;
+  onEventError?: (error: unknown, eventName: EpochEvent["name"]) => void;
+};
+
+export type EpochService = {
+  claimEpochPayout(
+    caller: PaymentCaller,
+    claimId: string,
+  ): Promise<Settled<{ claimId: string; amountPi: number }>>;
+  getActiveEpochSummary(
+    userId?: string,
+  ): Promise<EpochActiveEpochSummary | null>;
+};
+
+export type EpochWorkersDeps = {
+  stores: EpochStore;
+  now?: () => Date;
+};
+
+export type EpochWorkers = {
+  closeDueEpoch(steps: EpochStepPort): Promise<EpochCloseDueResult>;
+  expireUnclaimedPayouts(steps: EpochStepPort): Promise<EpochExpiryResult>;
+};
