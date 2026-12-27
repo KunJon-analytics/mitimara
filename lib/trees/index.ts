@@ -94,6 +94,8 @@ export const treeLifecycle: TreeLifecycle = {
     getTreeLifecycle().claimNextJuryAssignment(caller),
   submitJuryVote: (caller, input) =>
     getTreeLifecycle().submitJuryVote(caller, input),
+  claimOperationalRefill: (caller) =>
+    getTreeLifecycle().claimOperationalRefill(caller),
 };
 
 export const treePolicing: TreePolicing = {
@@ -133,6 +135,8 @@ export const treeWorkers: TreeWorkers = {
     getTreeWorkers().expireStaleJuryAssignments(steps),
   expireAiRejectedMilestones: (steps) =>
     getTreeWorkers().expireAiRejectedMilestones(steps),
+  escalateTimedOutDisputes: (steps) =>
+    getTreeWorkers().escalateTimedOutDisputes(steps),
 };
 
 export { createInngestTreeStepPort };

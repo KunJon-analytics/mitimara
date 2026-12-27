@@ -19,6 +19,7 @@ import { escalateUnverifiedMilestones } from "@/inngest/functions/trees/escalate
 import { expireAiRejected } from "@/inngest/functions/trees/expire-ai-rejected";
 import { expireStaleJuryAssignments } from "@/inngest/functions/trees/expire-stale-jury-assignments";
 import { openSurvivalWindows } from "@/inngest/functions/trees/open-survival-windows";
+import { escalateTimedOutDisputes } from "@/inngest/functions/trees/escalate-timed-out-disputes";
 import { screenMilestoneEvent } from "@/inngest/functions/trees/screen-milestone";
 import { treeReportedEvent } from "@/inngest/functions/trees/new-report";
 import { reportResolvedEvent } from "@/inngest/functions/trees/report-resolved";
@@ -55,6 +56,7 @@ export const { GET, POST, PUT } = serve({
     screenMilestoneEvent,
     escalateUnverifiedMilestones,
     openSurvivalWindows,
+    escalateTimedOutDisputes,
     expireStaleJuryAssignments,
     expireAiRejected,
     treeReportedEvent,

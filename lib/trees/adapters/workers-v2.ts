@@ -7,7 +7,7 @@ import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import {
   computeEffectiveStake,
   computeSurvivalWindow,
-  planR1MilestoneSettlement,
+  planMilestoneSettlement,
 } from "../rules";
 import type {
   ExpireAiRejectedResult,
@@ -22,7 +22,9 @@ import type {
 } from "../types";
 import { applyMilestoneSettlementPlan } from "./milestone-settlement";
 import {
+  getOpenEpochId,
   loadBountyRewards,
+  loadBountyTrancheRewards,
   type SerializableRunner,
 } from "./shared";
 
@@ -50,6 +52,7 @@ export function createWorkersV2Store(
   | "openSurvivalWindows"
   | "expireStaleJuryAssignments"
   | "expireAiRejectedMilestones"
+  | "escalateTimedOutDisputes"
 > {
   async function loadMilestoneForScreening(
     milestoneId: string,
@@ -386,6 +389,7 @@ export function createWorkersV2Store(
           updatedAt: { lte: screeningCutoff },
         },
         select: { id: true },
+        take: 100,
       });
       for (const milestone of stalledScreening) {
         await tx.treeMilestone.updateMany({
@@ -416,6 +420,16 @@ export function createWorkersV2Store(
               isAuthentic: true,
               dateVerified: true,
               localBountyId: true,
+              localBounty: { select: { mode: true } },
+              planter: {
+                select: {
+                  points: true,
+                  trustTier: true,
+                  referrer: true,
+                  referralActivatedAt: true,
+                  referralSurvivalBonusAt: true,
+                },
+              },
             },
           },
           verifications: {
@@ -425,9 +439,12 @@ export function createWorkersV2Store(
               treeIsAuthentic: true,
               channel: true,
               rewardSettled: true,
+              stakeDebited: true,
+              verifier: { select: { points: true } },
             },
           },
         },
+        take: 100,
       });
       for (const milestone of rejected) {
         if (!milestone.tree) {
@@ -435,11 +452,22 @@ export function createWorkersV2Store(
         }
         const tree = milestone.tree;
         const rewards = await loadBountyRewards(tx, tree.localBountyId);
+        const trancheRewards = await loadBountyTrancheRewards(
+          tx,
+          tree.localBountyId,
+          milestone.stage,
+        );
+        const openEpochId = await getOpenEpochId(tx);
         const planterReward =
           tree.localBountyId !== null
             ? rewards.get(tree.planterId)
             : undefined;
+        const planterTranche =
+          tree.localBountyId !== null
+            ? trancheRewards.get(tree.planterId)
+            : undefined;
         const snapshot: MilestoneSettlementSnapshot = {
+          openEpochId,
           milestone: {
             id: milestone.id,
             treeId: milestone.treeId,
@@ -453,8 +481,19 @@ export function createWorkersV2Store(
             isAuthentic: tree.isAuthentic,
             dateVerified: tree.dateVerified,
             localBountyId: tree.localBountyId,
+            bountyMode: tree.localBounty?.mode ?? null,
+            planterPoints: tree.planter.points,
+            planterTrustTier: tree.planter.trustTier,
+            planterReferrer: tree.planter.referrer,
+            planterReferralActivatedAt:
+              tree.planter.referralActivatedAt ?? null,
+            planterReferralSurvivalBonusAt:
+              tree.planter.referralSurvivalBonusAt ?? null,
             planterBountyReward: planterReward
               ? { isClaimed: planterReward.isClaimed }
+              : null,
+            planterTrancheReward: planterTranche
+              ? { isClaimed: planterTranche.isClaimed }
               : null,
           },
           verifications: milestone.verifications.map((verification) => {
@@ -462,13 +501,21 @@ export function createWorkersV2Store(
               tree.localBountyId !== null
                 ? rewards.get(verification.verifierId)
                 : undefined;
+            const tranche =
+              tree.localBountyId !== null
+                ? trancheRewards.get(verification.verifierId)
+                : undefined;
             return {
               ...verification,
+              verifierPoints: verification.verifier.points,
               bountyReward: reward ? { isClaimed: reward.isClaimed } : null,
+              trancheReward: tranche
+                ? { isClaimed: tranche.isClaimed }
+                : null,
             };
           }),
         };
-        const plan = planR1MilestoneSettlement(snapshot, now);
+        const plan = planMilestoneSettlement(snapshot, now);
         const updated = await tx.treeMilestone.updateMany({
           where: { id: milestone.id, status: "AI_REJECTED" },
           data: {
@@ -506,6 +553,7 @@ export function createWorkersV2Store(
             },
           },
         },
+        take: 100,
       });
       for (const milestone of unresolved) {
         if (!milestone.tree) {
@@ -537,6 +585,29 @@ export function createWorkersV2Store(
     });
   }
 
+  async function escalateTimedOutDisputes(
+    now: Date,
+  ): Promise<{ escalatedCount: number }> {
+    return runSerializable<{ escalatedCount: number }>(async (tx) => {
+      const cutoff = new Date(
+        now.getTime() -
+          verificationV2Config.disputePanelTimeoutHours * HOUR_MS,
+      );
+      const updated = await tx.treeReport.updateMany({
+        where: {
+          status: "PENDING",
+          escalatedToAdmin: false,
+          createdAt: { lte: cutoff },
+        },
+        data: {
+          escalatedToAdmin: true,
+          updatedAt: now,
+        },
+      });
+      return { escalatedCount: updated.count };
+    });
+  }
+
   return {
     loadMilestoneForScreening,
     applyMilestoneScreen,
@@ -544,5 +615,6 @@ export function createWorkersV2Store(
     openSurvivalWindows,
     expireStaleJuryAssignments,
     expireAiRejectedMilestones,
+    escalateTimedOutDisputes,
   };
 }

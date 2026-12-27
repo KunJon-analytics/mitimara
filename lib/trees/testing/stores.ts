@@ -36,6 +36,9 @@ export function createInMemoryTreeStores(
     milestoneVerifications: state.milestoneVerifications,
     juryAssignments: state.juryAssignments,
     disputePanelVotes: state.disputePanelVotes,
+    rewardEpochs: state.rewardEpochs,
+    epochShares: state.epochShares,
+    bountyTrancheRewards: state.bountyTrancheRewards,
     ports,
     stats: state.stats,
     failNextWithP2034(count) {

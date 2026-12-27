@@ -171,40 +171,31 @@ export function validateUploadSignParams(
   }
 
   const assetFolder = rawParams.asset_folder;
-  if (assetFolder !== undefined) {
-    const expectedFolder =
-      purpose === "verification"
-        ? buildTreeVerificationAssetFolder(
-            input.treeId,
-            options?.verificationFolderBase ?? TREE_VERIFICATION_FOLDER_BASE,
-          )
-        : buildTreeEvidenceAssetFolder(
-            input.treeId,
-            options?.folderBase ?? TREE_EVIDENCE_FOLDER_BASE,
-          );
-    if (typeof assetFolder !== "string" || assetFolder !== expectedFolder) {
-      return {
-        ok: false,
-        failure: "invalid_upload_params",
-        status: 400,
-        message: "Invalid upload parameters",
-      };
-    }
+  const expectedFolder =
+    purpose === "verification"
+      ? buildTreeVerificationAssetFolder(
+          input.treeId,
+          options?.verificationFolderBase ?? TREE_VERIFICATION_FOLDER_BASE,
+        )
+      : buildTreeEvidenceAssetFolder(
+          input.treeId,
+          options?.folderBase ?? TREE_EVIDENCE_FOLDER_BASE,
+        );
+  if (typeof assetFolder !== "string" || assetFolder !== expectedFolder) {
+    return {
+      ok: false,
+      failure: "invalid_upload_params",
+      status: 400,
+      message: "Invalid upload parameters",
+    };
   }
 
-  const params: CloudinarySignParams =
-    assetFolder !== undefined
-      ? {
-          timestamp: String(timestampSeconds),
-          source: "uw",
-          upload_preset: expectedPreset,
-          asset_folder: assetFolder,
-        }
-      : {
-          timestamp: String(timestampSeconds),
-          source: "uw",
-          upload_preset: expectedPreset,
-        };
+  const params: CloudinarySignParams = {
+    timestamp: String(timestampSeconds),
+    source: "uw",
+    upload_preset: expectedPreset,
+    asset_folder: assetFolder,
+  };
 
   return { ok: true, params };
 }

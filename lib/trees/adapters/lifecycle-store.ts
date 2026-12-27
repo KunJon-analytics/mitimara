@@ -1,4 +1,8 @@
-import { treeLogicConfig, trustTierConfig } from "@/config/rules";
+import {
+  operationalPointsConfig,
+  treeLogicConfig,
+  trustTierConfig,
+} from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 
@@ -12,6 +16,8 @@ import type {
 import { createLifecycleEvidenceStore } from "./lifecycle-evidence";
 import { failure, type SerializableRunner } from "./shared";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export function createLifecycleStore(
   prisma: PrismaClient,
   runSerializable: SerializableRunner,
@@ -23,6 +29,7 @@ export function createLifecycleStore(
   | "addEvidence"
   | "deleteEvidence"
   | "submitVerification"
+  | "claimOperationalRefill"
 > {
   async function createTree(
     input: {
@@ -262,10 +269,96 @@ export function createLifecycleStore(
     };
   }
 
+  async function claimOperationalRefill(
+    input: { callerId: string },
+    now: Date,
+  ): Promise<TreeResult<{ points: number }>> {
+    return runSerializable<TreeResult<{ points: number }>>(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: input.callerId },
+        select: {
+          id: true,
+          points: true,
+          trustTier: true,
+          lastOperationalRefillAt: true,
+        },
+      });
+      if (!user) {
+        return failure("not_found", 404, "User not found");
+      }
+      if (user.trustTier === "RESTRICTED") {
+        return failure(
+          "forbidden",
+          403,
+          "Restricted accounts cannot claim operational refills",
+        );
+      }
+      const amount = operationalPointsConfig.rescueRefillAmount;
+      if (user.points >= amount) {
+        return failure(
+          "refill_not_eligible",
+          409,
+          `Operational refill is only available below ${amount} points`,
+        );
+      }
+      const pendingTrees = await tx.tree.count({
+        where: {
+          planterId: user.id,
+          archivedAt: null,
+          status: { in: ["PLANTED", "LISTED", "VERIFYING"] },
+        },
+      });
+      if (pendingTrees > 0) {
+        return failure(
+          "refill_not_eligible",
+          409,
+          "Finish or archive pending trees before claiming an operational refill",
+        );
+      }
+      const cooldownMs =
+        operationalPointsConfig.rescueRefillCooldownDays * DAY_MS;
+      if (
+        user.lastOperationalRefillAt !== null &&
+        now.getTime() - user.lastOperationalRefillAt.getTime() < cooldownMs
+      ) {
+        return failure(
+          "refill_not_eligible",
+          409,
+          "Operational refill cooldown is still active",
+        );
+      }
+      const cutoff = new Date(now.getTime() - cooldownMs);
+      const updated = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          points: { lt: amount },
+          trustTier: { not: "RESTRICTED" },
+          OR: [
+            { lastOperationalRefillAt: null },
+            { lastOperationalRefillAt: { lte: cutoff } },
+          ],
+        },
+        data: {
+          points: { increment: amount },
+          lastOperationalRefillAt: now,
+        },
+      });
+      if (updated.count !== 1) {
+        return failure(
+          "refill_not_eligible",
+          409,
+          "Operational refill is not available",
+        );
+      }
+      return { ok: true as const, points: user.points + amount };
+    });
+  }
+
   return {
     createTree,
     editTreeInfo,
     getEvidenceAuthSnapshot,
+    claimOperationalRefill,
     ...createLifecycleEvidenceStore(runSerializable),
   };
 }

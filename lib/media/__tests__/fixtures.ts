@@ -36,6 +36,7 @@ export function validSignInput(
       timestamp: String(NOW_SEC),
       source: "uw",
       upload_preset: TREE_EVIDENCE_UPLOAD_PRESET,
+      asset_folder: `mitimara/tree-evidence/${TREE_ID}`,
       ...overrides,
     },
   };

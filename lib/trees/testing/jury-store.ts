@@ -1,4 +1,9 @@
-import { r1BridgePoints, trustTierConfig, verificationV2Config } from "@/config/rules";
+import {
+  epochShareWeights,
+  operationalPointsConfig,
+  trustTierConfig,
+  verificationV2Config,
+} from "@/config/rules";
 
 import {
   checkMilestoneQuorum,
@@ -6,7 +11,7 @@ import {
   computeTrustTier,
   evaluateCollusionGuards,
   evaluateHoneypotOutcome,
-  planR1MilestoneSettlement,
+  planMilestoneSettlement,
 } from "../rules";
 import type {
   ExifStatus,
@@ -17,9 +22,11 @@ import type {
   TreeResult,
 } from "../types";
 import {
+  applyEpochShares,
   applyMilestoneSettlementPlan,
   buildMilestoneSettlementSnapshot,
   countVerifiedTreesForUser,
+  findOpenEpoch,
   milestoneVerificationsFor,
   treeMilestones,
   userTrustTier,
@@ -424,10 +431,18 @@ export function createInMemoryJuryStore(
           }
           const nextSuspendedUntil =
             outcome.suspendUntil ?? user.stewardSuspendedUntil ?? null;
-          const nextPoints =
-            user.points -
-            stake +
-            (passed ? r1BridgePoints.juryVerify : 0);
+          const remainingAfterStake = user.points - stake;
+          const refund = passed ? stake : 0;
+          const refill = passed
+            ? Math.min(
+                operationalPointsConfig.verifyRefill,
+                Math.max(
+                  0,
+                  operationalPointsConfig.activitySoftCap - user.points,
+                ),
+              )
+            : 0;
+          const nextPoints = remainingAfterStake + refund + refill;
           const nextTier = computeTrustTier({
             trustScore: outcome.nextScore,
             accurateVerifications: user.accurateVerifications ?? 0,
@@ -451,6 +466,25 @@ export function createInMemoryJuryStore(
             passedHoneypot: passed,
             updatedAt: cloneDate(now),
           });
+          if (passed) {
+            const openEpoch = findOpenEpoch(state);
+            if (openEpoch) {
+              applyEpochShares(
+                state,
+                [
+                  {
+                    epochId: openEpoch.id,
+                    userId: user.id,
+                    pool: "WORK",
+                    sourceType: "HONEYPOT_PASS",
+                    sourceId: assignment.id,
+                    shares: epochShareWeights.honeypotPass,
+                  },
+                ],
+                now,
+              );
+            }
+          }
           return {
             ok: true,
             assignmentId: assignment.id,
@@ -548,7 +582,7 @@ export function createInMemoryJuryStore(
           tree,
           outcomeStatus,
         );
-        const plan = planR1MilestoneSettlement(snapshot, now);
+        const plan = planMilestoneSettlement(snapshot, now);
         state.milestones.set(milestone.id, {
           ...milestone,
           status: outcomeStatus,

@@ -25,6 +25,7 @@ describe("createCloudinaryUploadSigner", () => {
       timestamp: "1800000000",
       source: "uw",
       upload_preset: "mitimara",
+      asset_folder: "mitimara/tree-evidence/tree-123",
     });
 
     return Promise.resolve(signer.sign(params)).then((signature) => {

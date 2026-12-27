@@ -1,4 +1,8 @@
-import { treeLogicConfig, trustTierConfig } from "@/config/rules";
+import {
+  operationalPointsConfig,
+  treeLogicConfig,
+  trustTierConfig,
+} from "@/config/rules";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import {
   createPrismaCodeError,
@@ -33,6 +37,8 @@ import {
   userTrustTier,
 } from "./state-ops";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export function createInMemoryLifecycleStore(
   state: InMemoryTreeState,
 ): Pick<
@@ -43,6 +49,7 @@ export function createInMemoryLifecycleStore(
   | "addEvidence"
   | "deleteEvidence"
   | "submitVerification"
+  | "claimOperationalRefill"
 > {
   async function createTree(
     input: {
@@ -250,8 +257,16 @@ export function createInMemoryLifecycleStore(
           if (!tree) {
             return failure("not_found", 404, "Tree not found");
           }
+          const snapshot = buildEvidenceSnapshot(state, tree, now);
           const authorization = getTreeEvidenceAuthorization(
-            buildEvidenceSnapshot(state, tree, now),
+            {
+              treeId: snapshot.treeId,
+              planterId: snapshot.planterId,
+              status: snapshot.status,
+              archivedAt: snapshot.archivedAt,
+              mediaCount: snapshot.mediaCount,
+              hasUploadableMilestone: false,
+            },
             input.callerId,
           );
           if (!authorization.ok) {
@@ -534,6 +549,74 @@ export function createInMemoryLifecycleStore(
     }
   }
 
+  async function claimOperationalRefill(
+    input: { callerId: string },
+    now: Date,
+  ): Promise<TreeResult<{ points: number }>> {
+    return state.runSerializable<TreeResult<{ points: number }>>(
+      () => {
+        const user = state.users.get(input.callerId);
+        if (!user) {
+          return failure("not_found", 404, "User not found");
+        }
+        if (userTrustTier(user) === "RESTRICTED") {
+          return failure(
+            "forbidden",
+            403,
+            "Restricted accounts cannot claim operational refills",
+          );
+        }
+        const amount = operationalPointsConfig.rescueRefillAmount;
+        if (user.points >= amount) {
+          return failure(
+            "refill_not_eligible",
+            409,
+            `Operational refill is only available below ${amount} points`,
+          );
+        }
+        let pendingTrees = 0;
+        for (const tree of state.trees.values()) {
+          if (
+            tree.planterId === user.id &&
+            tree.archivedAt === null &&
+            (tree.status === "PLANTED" ||
+              tree.status === "LISTED" ||
+              tree.status === "VERIFYING")
+          ) {
+            pendingTrees += 1;
+          }
+        }
+        if (pendingTrees > 0) {
+          return failure(
+            "refill_not_eligible",
+            409,
+            "Finish or archive pending trees before claiming an operational refill",
+          );
+        }
+        const cooldownMs =
+          operationalPointsConfig.rescueRefillCooldownDays * DAY_MS;
+        if (
+          user.lastOperationalRefillAt !== null &&
+          user.lastOperationalRefillAt !== undefined &&
+          now.getTime() - user.lastOperationalRefillAt.getTime() < cooldownMs
+        ) {
+          return failure(
+            "refill_not_eligible",
+            409,
+            "Operational refill cooldown is still active",
+          );
+        }
+        state.users.set(user.id, {
+          ...user,
+          points: user.points + amount,
+          lastOperationalRefillAt: cloneDate(now),
+        });
+        return { ok: true as const, points: user.points + amount };
+      },
+      (result) => result.ok,
+    );
+  }
+
   return {
     createTree,
     editTreeInfo,
@@ -541,5 +624,6 @@ export function createInMemoryLifecycleStore(
     addEvidence,
     deleteEvidence,
     submitVerification,
+    claimOperationalRefill,
   };
 }

@@ -1,5 +1,6 @@
 import {
   MIN_POLICING_POINTS,
+  epochShareWeights,
   verificationV2Config,
 } from "@/config/rules";
 
@@ -12,6 +13,7 @@ import {
 import type {
   DisputePanelAssignmentDto,
   DisputePanelVoteResult,
+  EpochShareMint,
   ReportResolutionSnapshot,
   ReportableTree,
   Reporter,
@@ -26,12 +28,17 @@ import {
   type InMemoryTreeUser,
 } from "./state";
 import {
+  applyEpochShareRevocations,
+  applyEpochShares,
   applyReportResolutionPlan,
   applyUserPoints,
   applyUserTrustUpdates,
   countVerifiedMilestonesForTree,
+  findOpenEpoch,
   findPendingReportByTreeId,
   findReward,
+  findTrancheReward,
+  milestoneVerificationsFor,
   treeMilestones,
   treeVerifications,
   userTrustTier,
@@ -41,6 +48,46 @@ function settleStatus(
   status: string,
 ): status is "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE" {
   return status === "VERIFIED_AUTHENTIC" || status === "VERIFIED_FAKE";
+}
+
+function findSettledTarget(
+  state: InMemoryTreeState,
+  treeId: string,
+  milestoneId: string | null,
+): {
+  id: string;
+  status: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+  stage: string;
+} | null {
+  if (milestoneId !== null) {
+    const milestone = state.milestones.get(milestoneId);
+    if (
+      milestone &&
+      milestone.treeId === treeId &&
+      settleStatus(milestone.status)
+    ) {
+      return {
+        id: milestone.id,
+        status: milestone.status,
+        stage: milestone.stage,
+      };
+    }
+    return null;
+  }
+  const candidates = treeMilestones(state, treeId)
+    .filter((milestone) => settleStatus(milestone.status))
+    .sort((a, b) => {
+      const aTime = (a.verifiedAt ?? a.createdAt).getTime();
+      const bTime = (b.verifiedAt ?? b.createdAt).getTime();
+      if (aTime !== bTime) {
+        return bTime - aTime;
+      }
+      return b.id.localeCompare(a.id);
+    });
+  const latest = candidates[0];
+  return latest && settleStatus(latest.status)
+    ? { id: latest.id, status: latest.status, stage: latest.stage }
+    : null;
 }
 
 function applyReportResolutionTrustMirror(
@@ -53,35 +100,10 @@ function applyReportResolutionTrustMirror(
   },
   now: Date,
 ): void {
-  let target: {
-    id: string;
-    status: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
-  } | null = null;
-  if (input.milestoneId !== null) {
-    const milestone = state.milestones.get(input.milestoneId);
-    if (
-      milestone &&
-      milestone.treeId === input.treeId &&
-      settleStatus(milestone.status)
-    ) {
-      target = { id: milestone.id, status: milestone.status };
-    }
-  } else {
-    const candidates = treeMilestones(state, input.treeId)
-      .filter((milestone) => settleStatus(milestone.status))
-      .sort((a, b) => {
-        const aTime = (a.verifiedAt ?? a.createdAt).getTime();
-        const bTime = (b.verifiedAt ?? b.createdAt).getTime();
-        if (aTime !== bTime) {
-          return bTime - aTime;
-        }
-        return b.id.localeCompare(a.id);
-      });
-    const latest = candidates[0];
-    if (latest && settleStatus(latest.status)) {
-      target = { id: latest.id, status: latest.status };
-    }
-  }
+  const target =
+    input.resolution === "AGREED"
+      ? findSettledTarget(state, input.treeId, input.milestoneId)
+      : null;
 
   const verifications =
     input.resolution === "AGREED" && target
@@ -109,6 +131,7 @@ function applyReportResolutionTrustMirror(
         updatedAt: cloneDate(now),
       });
     }
+    applyEpochShareRevocations(state, target.id, now);
   }
 
   const deltas = new Map<string, number>();
@@ -125,6 +148,38 @@ function applyReportResolutionTrustMirror(
   if (trustUpdates.length > 0) {
     applyUserTrustUpdates(state, trustUpdates, undefined, now);
   }
+}
+
+function buildMilestoneTrancheVerifications(
+  state: InMemoryTreeState,
+  tree: { localBountyId: string | null },
+  milestoneId: string | null,
+  stage: "PLANTING" | "SURVIVAL_90D" | "SURVIVAL_365D" | null,
+) {
+  if (milestoneId === null) {
+    return [];
+  }
+  return milestoneVerificationsFor(state, milestoneId).map((verification) => {
+    const tranche =
+      tree.localBountyId !== null && stage !== null
+        ? findTrancheReward(
+            state,
+            tree.localBountyId,
+            verification.verifierId,
+            stage,
+          )
+        : undefined;
+    return {
+      verifierId: verification.verifierId,
+      treeIsAuthentic: verification.treeIsAuthentic,
+      trancheReward: tranche
+        ? {
+            isClaimed: tranche.isClaimed,
+            treesVerified: tranche.treesVerified,
+          }
+        : null,
+    };
+  });
 }
 
 function dedupeUrls(urls: readonly string[]): string[] {
@@ -260,6 +315,31 @@ export function createInMemoryPolicingStore(
           return failure("not_found", 404, "Tree not found");
         }
 
+        let resolvedMilestoneId =
+          input.milestoneId && input.milestoneId.length > 0
+            ? input.milestoneId
+            : null;
+        if (resolvedMilestoneId === null) {
+          const latest = treeMilestones(state, tree.id)
+            .filter(
+              (milestone) =>
+                milestone.status === "VERIFIED_AUTHENTIC" ||
+                milestone.status === "VERIFIED_FAKE",
+            )
+            .sort((a, b) => {
+              const aTime = (a.verifiedAt ?? a.createdAt).getTime();
+              const bTime = (b.verifiedAt ?? b.createdAt).getTime();
+              if (aTime !== bTime) {
+                return bTime - aTime;
+              }
+              if (a.createdAt.getTime() !== b.createdAt.getTime()) {
+                return b.createdAt.getTime() - a.createdAt.getTime();
+              }
+              return b.id.localeCompare(a.id);
+            })[0];
+          resolvedMilestoneId = latest?.id ?? null;
+        }
+
         state.users.set(user.id, {
           ...user,
           policingPoints: Math.max(
@@ -277,9 +357,14 @@ export function createInMemoryPolicingStore(
           report: input.report,
           status: "PENDING",
           resolver: null,
-          milestoneId: input.milestoneId ?? null,
+          milestoneId: resolvedMilestoneId,
           escalatedToAdmin: false,
           createdAt: cloneDate(now),
+          updatedAt: cloneDate(now),
+        });
+        state.trees.set(tree.id, {
+          ...tree,
+          status: "FLAGGED",
           updatedAt: cloneDate(now),
         });
 
@@ -340,24 +425,57 @@ export function createInMemoryPolicingStore(
         const treeWasAuthentic = tree.isAuthentic;
         const reporterUser = state.users.get(report.reporterId);
         const planterUser = state.users.get(tree.planterId);
+        const openEpoch = findOpenEpoch(state);
+        const targetMilestone =
+          input.resolution === "AGREED"
+            ? findSettledTarget(
+                state,
+                tree.id,
+                report.milestoneId ?? null,
+              )
+            : null;
+        const targetStage = targetMilestone
+          ? (targetMilestone.stage as
+              | "PLANTING"
+              | "SURVIVAL_90D"
+              | "SURVIVAL_365D")
+          : null;
         const planterReward =
           tree.localBountyId !== null
             ? findReward(state, tree.localBountyId, tree.planterId)
             : undefined;
+        const planterTranche =
+          tree.localBountyId !== null && targetStage !== null
+            ? findTrancheReward(
+                state,
+                tree.localBountyId,
+                tree.planterId,
+                targetStage,
+              )
+            : undefined;
+        const bounty =
+          tree.localBountyId !== null
+            ? state.localBounties.get(tree.localBountyId)
+            : undefined;
         const snapshot: ReportResolutionSnapshot = {
+          openEpochId: openEpoch?.id ?? null,
           report: {
             id: report.id,
             status: report.status,
             reporterId: report.reporterId,
             reporterPolicingPoints: reporterUser?.policingPoints ?? 0,
+            milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
+            milestoneStage: targetStage,
           },
           tree: {
             id: tree.id,
+            status: tree.status,
             isAuthentic: tree.isAuthentic,
             archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
             planterId: tree.planterId,
             planterPoints: planterUser?.points ?? 0,
             localBountyId: tree.localBountyId,
+            bountyMode: bounty?.mode ?? null,
             rewardClaimed: tree.rewardClaimed,
             planterBountyReward: planterReward
               ? {
@@ -365,11 +483,31 @@ export function createInMemoryPolicingStore(
                   treesPlanted: planterReward.treesPlanted,
                 }
               : null,
+            planterTrancheReward: planterTranche
+              ? {
+                  isClaimed: planterTranche.isClaimed,
+                  treesPlanted: planterTranche.treesPlanted,
+                }
+              : null,
+            milestones: treeMilestones(state, tree.id).map((milestone) => ({
+              stage: milestone.stage,
+              status: milestone.status,
+              legacyGrandfathered: milestone.legacyGrandfathered,
+            })),
           },
           verifications: treeVerifications(state, tree.id).map((verification) => {
             const reward =
               tree.localBountyId !== null
                 ? findReward(state, tree.localBountyId, verification.verifierId)
+                : undefined;
+            const tranche =
+              tree.localBountyId !== null && targetStage !== null
+                ? findTrancheReward(
+                    state,
+                    tree.localBountyId,
+                    verification.verifierId,
+                    targetStage,
+                  )
                 : undefined;
             return {
               id: verification.id,
@@ -384,8 +522,20 @@ export function createInMemoryPolicingStore(
                     treesVerified: reward.treesVerified,
                   }
                 : null,
+              trancheReward: tranche
+                ? {
+                    isClaimed: tranche.isClaimed,
+                    treesVerified: tranche.treesVerified,
+                  }
+                : null,
             };
           }),
+          milestoneVerifications: buildMilestoneTrancheVerifications(
+            state,
+            tree,
+            targetMilestone?.id ?? null,
+            targetStage,
+          ),
         };
 
         const plan = planReportResolution(
@@ -403,6 +553,25 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        if (openEpoch) {
+          const alignedShares: EpochShareMint[] = [
+            ...state.disputePanelVotes.values(),
+          ]
+            .filter(
+              (vote) =>
+                vote.reportId === report.id &&
+                vote.vote === plan.resolution,
+            )
+            .map((vote) => ({
+              epochId: openEpoch.id,
+              userId: vote.panelistId,
+              pool: "POLICING" as const,
+              sourceType: "DISPUTE_PANEL" as const,
+              sourceId: report.id,
+              shares: epochShareWeights.disputePanel,
+            }));
+          applyEpochShares(state, alignedShares, now);
+        }
         applyReportResolutionTrustMirror(
           state,
           {
@@ -657,24 +826,54 @@ export function createInMemoryPolicingStore(
 
         const reporterUser = state.users.get(report.reporterId);
         const planterUser = state.users.get(tree.planterId);
+        const openEpoch = findOpenEpoch(state);
+        const targetMilestone = findSettledTarget(
+          state,
+          tree.id,
+          report.milestoneId ?? null,
+        );
+        const targetStage = targetMilestone
+          ? (targetMilestone.stage as
+              | "PLANTING"
+              | "SURVIVAL_90D"
+              | "SURVIVAL_365D")
+          : null;
         const planterReward =
           tree.localBountyId !== null
             ? findReward(state, tree.localBountyId, tree.planterId)
             : undefined;
+        const planterTranche =
+          tree.localBountyId !== null && targetStage !== null
+            ? findTrancheReward(
+                state,
+                tree.localBountyId,
+                tree.planterId,
+                targetStage,
+              )
+            : undefined;
+        const localBountyRecord =
+          tree.localBountyId !== null
+            ? state.localBounties.get(tree.localBountyId)
+            : undefined;
         const snapshot: ReportResolutionSnapshot = {
+          openEpochId: openEpoch?.id ?? null,
           report: {
             id: report.id,
             status: report.status,
             reporterId: report.reporterId,
             reporterPolicingPoints: reporterUser?.policingPoints ?? 0,
+            milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
+            milestoneStage: targetStage,
           },
           tree: {
             id: tree.id,
+            status: tree.status,
             isAuthentic: tree.isAuthentic,
             archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
             planterId: tree.planterId,
             planterPoints: planterUser?.points ?? 0,
             localBountyId: tree.localBountyId,
+            bountyMode: localBountyRecord?.mode ?? null,
             rewardClaimed: tree.rewardClaimed,
             planterBountyReward: planterReward
               ? {
@@ -682,6 +881,17 @@ export function createInMemoryPolicingStore(
                   treesPlanted: planterReward.treesPlanted,
                 }
               : null,
+            planterTrancheReward: planterTranche
+              ? {
+                  isClaimed: planterTranche.isClaimed,
+                  treesPlanted: planterTranche.treesPlanted,
+                }
+              : null,
+            milestones: treeMilestones(state, tree.id).map((milestone) => ({
+              stage: milestone.stage,
+              status: milestone.status,
+              legacyGrandfathered: milestone.legacyGrandfathered,
+            })),
           },
           verifications: treeVerifications(state, tree.id).map(
             (verification) => {
@@ -691,6 +901,15 @@ export function createInMemoryPolicingStore(
                       state,
                       tree.localBountyId,
                       verification.verifierId,
+                    )
+                  : undefined;
+              const tranche =
+                tree.localBountyId !== null && targetStage !== null
+                  ? findTrancheReward(
+                      state,
+                      tree.localBountyId,
+                      verification.verifierId,
+                      targetStage,
                     )
                   : undefined;
               return {
@@ -706,8 +925,20 @@ export function createInMemoryPolicingStore(
                       treesVerified: reward.treesVerified,
                     }
                   : null,
+                trancheReward: tranche
+                  ? {
+                      isClaimed: tranche.isClaimed,
+                      treesVerified: tranche.treesVerified,
+                    }
+                  : null,
               };
             },
+          ),
+          milestoneVerifications: buildMilestoneTrancheVerifications(
+            state,
+            tree,
+            targetMilestone?.id ?? null,
+            targetStage,
           ),
         };
         const plan = planReportResolution(
@@ -724,6 +955,36 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        const panelistVotes = [
+          ...priorVotes,
+          { panelistId: user.id, vote: input.vote },
+        ];
+        const alignedPanelistIds = panelistVotes
+          .filter((vote) => vote.vote === verdict.resolution)
+          .map((vote) => vote.panelistId);
+        if (openEpoch) {
+          applyEpochShares(
+            state,
+            alignedPanelistIds.map((panelistId) => ({
+              epochId: openEpoch.id,
+              userId: panelistId,
+              pool: "POLICING" as const,
+              sourceType: "DISPUTE_PANEL" as const,
+              sourceId: report.id,
+              shares: epochShareWeights.disputePanel,
+            })),
+            now,
+          );
+        } else {
+          applyUserPoints(
+            state,
+            alignedPanelistIds.map((panelistId) => ({
+              userId: panelistId,
+              ecosystemDelta: 0,
+              policingDelta: 1,
+            })),
+          );
+        }
         applyReportResolutionTrustMirror(
           state,
           {
@@ -733,18 +994,6 @@ export function createInMemoryPolicingStore(
             milestoneId: report.milestoneId ?? null,
           },
           now,
-        );
-        const panelistIds = [
-          ...priorVotes.map((vote) => vote.panelistId),
-          user.id,
-        ];
-        applyUserPoints(
-          state,
-          panelistIds.map((panelistId) => ({
-            userId: panelistId,
-            ecosystemDelta: 0,
-            policingDelta: 1,
-          })),
         );
         return {
           ok: true,

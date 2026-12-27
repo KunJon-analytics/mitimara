@@ -421,7 +421,7 @@ export async function queryTreeForReport(
       where: {
         id: treeId,
         archivedAt: null,
-        status: { in: ["ESTABLISHED", "MATURED"] },
+        status: { in: ["ESTABLISHED", "MATURED", "FLAGGED"] },
       },
       select: {
         id: true,

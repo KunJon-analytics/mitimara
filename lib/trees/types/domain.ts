@@ -1,7 +1,10 @@
 import type {
   AiScreenVerdict,
+  EpochPool,
+  EpochShareSource,
   ExifStatus,
   JuryAssignmentStatus,
+  LocalBountyMode,
   MediaType,
   MilestoneStage,
   MilestoneStatus,
@@ -15,8 +18,11 @@ import type { MediaDeleteEvent } from "@/lib/media/types";
 
 export type {
   AiScreenVerdict,
+  EpochPool,
+  EpochShareSource,
   ExifStatus,
   JuryAssignmentStatus,
+  LocalBountyMode,
   MediaType,
   MilestoneStage,
   MilestoneStatus,
@@ -76,7 +82,8 @@ export type TreeFailureCode =
   | "invalid_media_folder"
   | "invalid_media_url"
   | "media_url_mismatch"
-  | "active_assignment_exists";
+  | "active_assignment_exists"
+  | "refill_not_eligible";
 
 export type TreeFailure = Readonly<{
   ok: false;
@@ -376,6 +383,35 @@ export type BountyRewardAdjustment = Readonly<{
   createIfMissing: boolean;
 }>;
 
+export type BountyTrancheRewardAdjustment = Readonly<{
+  userId: string;
+  localBountyId: string;
+  stage: MilestoneStage;
+  field: "treesPlanted" | "treesVerified";
+  delta: 1 | -1;
+  createIfMissing: boolean;
+}>;
+
+export type EpochShareMint = Readonly<{
+  epochId: string;
+  userId: string;
+  pool: EpochPool;
+  sourceType: EpochShareSource;
+  sourceId: string;
+  shares: number;
+}>;
+
+export type ReferralActivationPlan = Readonly<{
+  epochId: string;
+  planterId: string;
+  referrerUsername: string;
+  field: "referralActivatedAt" | "referralSurvivalBonusAt";
+  pool: "REFERRAL";
+  sourceType: "REFERRAL_ACTIVATE" | "REFERRAL_90D";
+  sourceId: string;
+  shares: number;
+}>;
+
 export type VerifierClaimUpdate = Readonly<{
   verificationId: string;
   verifierId: string;
@@ -428,24 +464,38 @@ export type VerificationMaturityPlan = Readonly<{
 }>;
 
 export type ReportResolutionSnapshot = Readonly<{
+  openEpochId?: string | null;
   report: Readonly<{
     id: string;
     status: TreeReportStatus;
     reporterId: string;
     reporterPolicingPoints: number;
+    milestoneId?: string | null;
+    milestoneStage?: MilestoneStage | null;
   }>;
   tree: Readonly<{
     id: string;
+    status?: TreeStatus;
     isAuthentic: boolean;
     archivedAt: Date | null;
     planterId: string;
     planterPoints: number;
     localBountyId: string | null;
+    bountyMode?: LocalBountyMode | null;
     rewardClaimed: boolean;
     planterBountyReward: Readonly<{
       isClaimed: boolean;
       treesPlanted: number;
     }> | null;
+    planterTrancheReward?: Readonly<{
+      isClaimed: boolean;
+      treesPlanted: number;
+    }> | null;
+    milestones?: readonly Readonly<{
+      stage: MilestoneStage;
+      status: MilestoneStatus;
+      legacyGrandfathered: boolean;
+    }>[];
   }>;
   verifications: readonly Readonly<{
     id: string;
@@ -454,6 +504,18 @@ export type ReportResolutionSnapshot = Readonly<{
     rewardClaimed: boolean;
     verifierPoints: number;
     bountyReward: Readonly<{
+      isClaimed: boolean;
+      treesVerified: number;
+    }> | null;
+    trancheReward?: Readonly<{
+      isClaimed: boolean;
+      treesVerified: number;
+    }> | null;
+  }>[];
+  milestoneVerifications?: readonly Readonly<{
+    verifierId: string;
+    treeIsAuthentic: boolean;
+    trancheReward?: Readonly<{
       isClaimed: boolean;
       treesVerified: number;
     }> | null;
@@ -468,6 +530,7 @@ export type ReportResolutionPlan = Readonly<{
     resolver: string;
   }>;
   treePatch: Readonly<{
+    status?: TreeStatus;
     isAuthentic?: boolean;
     archivedAt?: Date | null;
     rewardClaimed?: boolean;
@@ -475,6 +538,8 @@ export type ReportResolutionPlan = Readonly<{
   userPoints: readonly UserPointAdjustment[];
   verifierRewards: readonly VerifierClaimUpdate[];
   bountyRewards: readonly BountyRewardAdjustment[];
+  trancheRewards: readonly BountyTrancheRewardAdjustment[];
+  epochShares: readonly EpochShareMint[];
   adminLog: AdminLogEntry;
 }>;
 
@@ -485,6 +550,7 @@ export type MilestoneSettlementOutcome =
 export type SurvivalMilestoneStage = "SURVIVAL_90D" | "SURVIVAL_365D";
 
 export type MilestoneSettlementSnapshot = Readonly<{
+  openEpochId?: string | null;
   milestone: Readonly<{
     id: string;
     treeId: string;
@@ -499,7 +565,13 @@ export type MilestoneSettlementSnapshot = Readonly<{
     dateVerified: Date | null;
     localBountyId: string | null;
     bountyMode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW" | null;
+    planterPoints?: number;
+    planterTrustTier?: TrustTier | null;
+    planterReferrer?: string | null;
+    planterReferralActivatedAt?: Date | null;
+    planterReferralSurvivalBonusAt?: Date | null;
     planterBountyReward?: Readonly<{ isClaimed: boolean }> | null;
+    planterTrancheReward?: Readonly<{ isClaimed: boolean }> | null;
   }>;
   verifications: readonly Readonly<{
     id: string;
@@ -507,7 +579,10 @@ export type MilestoneSettlementSnapshot = Readonly<{
     treeIsAuthentic: boolean;
     channel: VerificationChannel;
     rewardSettled: boolean;
+    stakeDebited?: number;
+    verifierPoints?: number;
     bountyReward?: Readonly<{ isClaimed: boolean }> | null;
+    trancheReward?: Readonly<{ isClaimed: boolean }> | null;
   }>[];
 }>;
 
@@ -544,5 +619,8 @@ export type MilestoneSettlementPlan = Readonly<{
   trustUpdates: readonly MilestoneSettlementTrustUpdate[];
   verifierRewards: readonly MilestoneVerifierSettlement[];
   bountyRewards: readonly BountyRewardAdjustment[];
+  trancheRewards: readonly BountyTrancheRewardAdjustment[];
+  epochShares: readonly EpochShareMint[];
+  referralActivation: ReferralActivationPlan | null;
   nextMilestoneWindow: ScheduledMilestoneWindow | null;
 }>;

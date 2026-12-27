@@ -61,6 +61,12 @@ const actionCases: readonly ActionCase[] = [
     successPattern: /return\s*\{\s*success:\s*true\s*\}/,
     requireAdmin: true,
   },
+  {
+    file: "actions/rewards/claim-operational-refill.ts",
+    name: "claimOperationalRefill",
+    method: /treeLifecycle\.claimOperationalRefill\s*\(/,
+    successPattern: /success:\s*true,\s*points:\s*result\.points/,
+  },
 ];
 
 type WorkerCase = Readonly<{
@@ -109,6 +115,11 @@ const workerCases: readonly WorkerCase[] = [
     file: "inngest/functions/trees/archive-outdated-trees.ts",
     exportName: "archiveOutdatedTrees",
     delegate: /treeWorkers\.archiveOutdated\s*\(/,
+  },
+  {
+    file: "inngest/functions/trees/escalate-timed-out-disputes.ts",
+    exportName: "escalateTimedOutDisputes",
+    delegate: /treeWorkers\.escalateTimedOutDisputes\s*\(/,
   },
 ];
 

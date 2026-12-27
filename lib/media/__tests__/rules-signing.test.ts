@@ -116,6 +116,7 @@ describe("validateUploadSignParams", () => {
         timestamp: String(NOW_SEC),
         source: "uw",
         upload_preset: "mitimara",
+        asset_folder: "mitimara/tree-evidence/tree-123",
       },
     });
     if (!result.ok) {
@@ -126,7 +127,25 @@ describe("validateUploadSignParams", () => {
       "timestamp",
       "source",
       "upload_preset",
+      "asset_folder",
     ]);
+  });
+
+  it("rejects missing or non-string asset_folder values", () => {
+    const withoutFolder: Record<string, unknown> = {
+      ...validSignInput().paramsToSign,
+    };
+    delete withoutFolder.asset_folder;
+    expect(
+      validateUploadSignParams(
+        { treeId: TREE_ID, paramsToSign: withoutFolder },
+        { now: NOW },
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "invalid_upload_params",
+      status: 400,
+    });
   });
 
   it("accepts the default and a custom asset_folder", () => {

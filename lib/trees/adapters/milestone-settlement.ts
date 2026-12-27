@@ -8,7 +8,13 @@ import type {
   MilestoneVerifierSettlement,
   UserPointAdjustment,
 } from "../types";
-import { applyBountyRewards, applyUserPoints } from "./shared";
+import {
+  applyBountyRewards,
+  applyEpochShares,
+  applyReferralActivation,
+  applyTrancheRewards,
+  applyUserPoints,
+} from "./shared";
 
 type Tx = Prisma.TransactionClient;
 
@@ -158,6 +164,9 @@ export async function applyMilestoneSettlementPlan(
   await applyUserPoints(tx, userPoints);
   await applyMilestoneVerifierRewards(tx, plan.verifierRewards, now);
   await applyBountyRewards(tx, plan.bountyRewards, now);
+  await applyTrancheRewards(tx, plan.trancheRewards, now);
+  await applyEpochShares(tx, plan.epochShares, now);
+  await applyReferralActivation(tx, plan.referralActivation, now);
 
   const authentic = snapshot.milestone.status === "VERIFIED_AUTHENTIC";
   const increments = buildVerificationCountIncrements(snapshot, authentic);

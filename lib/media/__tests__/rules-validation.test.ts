@@ -367,5 +367,6 @@ const _signParamsCheck: CloudinarySignParams = {
   timestamp: "1",
   source: "uw",
   upload_preset: "mitimara",
+  asset_folder: "mitimara/tree-evidence/tree-123",
 };
 void _signParamsCheck;

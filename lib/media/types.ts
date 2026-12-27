@@ -96,7 +96,7 @@ export type CloudinarySignParams = Readonly<{
   timestamp: string;
   source: "uw";
   upload_preset: string;
-  asset_folder?: string;
+  asset_folder: string;
 }>;
 
 export type UploadSignFailureCode =

@@ -75,6 +75,7 @@ export const treeStepId = {
   openSurvivalWindows: "open-survival-windows.run",
   expireStaleJuryAssignments: "expire-stale-jury-assignments.run",
   expireAiRejected: "expire-ai-rejected.run",
+  escalateTimedOutDisputes: "escalate-timed-out-disputes.run",
 } as const;
 
 export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
@@ -514,6 +515,14 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     );
   }
 
+  async function escalateTimedOutDisputes(
+    steps: TreeStepPort,
+  ): Promise<{ escalatedCount: number }> {
+    return steps.run(treeStepId.escalateTimedOutDisputes, () =>
+      stores.workers.escalateTimedOutDisputes(now()),
+    );
+  }
+
   return {
     completeVerification,
     archiveOutdated,
@@ -528,5 +537,6 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     openSurvivalWindows,
     expireStaleJuryAssignments,
     expireAiRejectedMilestones,
+    escalateTimedOutDisputes,
   };
 }

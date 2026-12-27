@@ -19,6 +19,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       reports: [],
     }));
     mock.on("treeMilestone.count", () => 1);
+    mock.on("treeMilestone.findFirst", () => ({ id: "milestone-1" }));
     mock.on("user.findUnique", () => ({
       id: "reporter-1",
       username: "reporter",
@@ -26,6 +27,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     }));
     mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("treeReport.create", () => ({ id: "report-1" }));
+    mock.on("tree.update", () => ({ id: "tree-1" }));
 
     const stores = createPrismaTreeStores(mock.prisma);
     const result = await stores.policing.createReport(
@@ -51,7 +53,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     expect(treeQuery.where).toEqual({
       id: "tree-1",
       archivedAt: null,
-      status: { in: ["ESTABLISHED", "MATURED"] },
+      status: { in: ["ESTABLISHED", "MATURED", "FLAGGED"] },
     });
     expect(treeQuery.select).toMatchObject({
       reports: {
@@ -74,8 +76,15 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       reporterId: "reporter-1",
       report: "This tree looks fake",
       status: "PENDING",
+      milestoneId: "milestone-1",
       createdAt: NOW,
       updatedAt: NOW,
+    });
+    const flaggedUpdate = argsAt(mock, "tree.update");
+    expect(flaggedUpdate).toEqual({
+      where: { id: "tree-1" },
+      data: { status: "FLAGGED", updatedAt: NOW },
+      select: { id: true },
     });
   });
 
@@ -135,6 +144,8 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
     mock.on("treeMilestone.findFirst", () => null);
+    mock.on("rewardEpoch.findFirst", () => null);
+    mock.on("bountyTrancheReward.findMany", () => []);
     mock.on("tree.count", () => 0);
     mock.on("user.findUnique", (args) => {
       const id = (args as { where: { id: string } }).where.id;
@@ -332,6 +343,8 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
     mock.on("treeMilestone.findFirst", () => null);
+    mock.on("rewardEpoch.findFirst", () => null);
+    mock.on("bountyTrancheReward.findMany", () => []);
     mock.on("tree.count", () => 0);
     mock.on("user.findUnique", () => ({
       points: 100,
@@ -463,6 +476,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       policingPoints: 2,
     }));
     duplicate.on("treeMilestone.count", () => 1);
+    duplicate.on("treeMilestone.findFirst", () => ({ id: "milestone-1" }));
     duplicate.on("user.updateMany", () => ({ count: 1 }));
     duplicate.on("treeReport.create", () => {
       throw P2002();
@@ -514,6 +528,9 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       { verifierId: "v-true", treeIsAuthentic: true },
     ]);
     mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("rewardEpoch.findFirst", () => null);
+    mock.on("bountyTrancheReward.findMany", () => []);
+    mock.on("epochShare.updateMany", () => ({ count: 0 }));
     mock.on("tree.count", () => 0);
     mock.on("user.findUnique", (args) => {
       const id = (args as { where: { id: string } }).where.id;

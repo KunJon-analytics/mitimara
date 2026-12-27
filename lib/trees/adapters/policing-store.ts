@@ -1,5 +1,10 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { MIN_POLICING_POINTS, verificationV2Config } from "@/config/rules";
+import type { MilestoneStage } from "@/generated/prisma/enums";
+import {
+  MIN_POLICING_POINTS,
+  epochShareWeights,
+  verificationV2Config,
+} from "@/config/rules";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
 import {
@@ -11,6 +16,7 @@ import {
 import type {
   DisputePanelAssignmentDto,
   DisputePanelVoteResult,
+  EpochShareMint,
   ReportResolutionSnapshot,
   ReportableTree,
   Reporter,
@@ -21,14 +27,60 @@ import type {
 } from "../types";
 import {
   applyBountyRewards,
+  applyEpochShareRevocations,
+  applyEpochShares,
+  applyTrancheRewards,
   applyTreePatch,
   applyUserPoints,
   applyVerifierRewards,
   failure,
+  getOpenEpochId,
   loadBountyRewards,
+  loadBountyTrancheRewards,
   type SerializableRunner,
 } from "./shared";
 import { applyUserTrustUpdates } from "./milestone-settlement";
+
+type SettledTargetMilestone = Readonly<{
+  id: string;
+  status: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+  stage: MilestoneStage;
+}>;
+
+async function loadSettledTargetMilestone(
+  tx: Prisma.TransactionClient,
+  treeId: string,
+  milestoneId: string | null,
+): Promise<SettledTargetMilestone | null> {
+  const target =
+    milestoneId !== null
+      ? await tx.treeMilestone.findFirst({
+          where: { id: milestoneId, treeId },
+          select: { id: true, status: true, stage: true },
+        })
+      : await tx.treeMilestone.findFirst({
+          where: {
+            treeId,
+            status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+          },
+          orderBy: [{ verifiedAt: "desc" }, { createdAt: "desc" }],
+          select: { id: true, status: true, stage: true },
+        });
+  if (!target) {
+    return null;
+  }
+  if (
+    target.status !== "VERIFIED_AUTHENTIC" &&
+    target.status !== "VERIFIED_FAKE"
+  ) {
+    return null;
+  }
+  return {
+    id: target.id,
+    status: target.status,
+    stage: target.stage,
+  };
+}
 
 async function applyReportResolutionTrustAdjustments(
   tx: Prisma.TransactionClient,
@@ -37,45 +89,11 @@ async function applyReportResolutionTrustAdjustments(
     reporterId: string;
     resolution: "AGREED" | "DECLINED";
     milestoneId: string | null;
+    targetMilestone: SettledTargetMilestone | null;
   },
   now: Date,
 ): Promise<void> {
-  let targetMilestone: {
-    id: string;
-    status: string;
-  } | null = null;
-  if (input.resolution === "AGREED") {
-    if (input.milestoneId !== null) {
-      targetMilestone = await tx.treeMilestone.findFirst({
-        where: {
-          id: input.milestoneId,
-          treeId: input.treeId,
-        },
-        select: { id: true, status: true },
-      });
-    } else {
-      targetMilestone = await tx.treeMilestone.findFirst({
-        where: {
-          treeId: input.treeId,
-          status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
-        },
-        orderBy: [{ verifiedAt: "desc" }, { createdAt: "desc" }],
-        select: { id: true, status: true },
-      });
-    }
-  }
-
-  const settledTarget =
-    targetMilestone &&
-    (targetMilestone.status === "VERIFIED_AUTHENTIC" ||
-      targetMilestone.status === "VERIFIED_FAKE")
-      ? {
-          id: targetMilestone.id,
-          status: targetMilestone.status as
-            | "VERIFIED_AUTHENTIC"
-            | "VERIFIED_FAKE",
-        }
-      : null;
+  const settledTarget = input.targetMilestone;
 
   let milestoneVerifications: Array<{
     verifierId: string;
@@ -103,6 +121,7 @@ async function applyReportResolutionTrustAdjustments(
     if (flipped.count !== 1) {
       throw new Error("Milestone status changed during report resolution");
     }
+    await applyEpochShareRevocations(tx, settledTarget.id, now);
   }
 
   const deltas = new Map<string, number>();
@@ -164,7 +183,7 @@ export function createPolicingStore(
           where: {
             id: input.treeId,
             archivedAt: null,
-            status: { in: ["ESTABLISHED", "MATURED"] },
+            status: { in: ["ESTABLISHED", "MATURED", "FLAGGED"] },
           },
           select: {
             id: true,
@@ -194,7 +213,8 @@ export function createPolicingStore(
         if (
           existing &&
           existing.status !== "ESTABLISHED" &&
-          existing.status !== "MATURED"
+          existing.status !== "MATURED" &&
+          existing.status !== "FLAGGED"
         ) {
           return failure(
             "forbidden",
@@ -277,6 +297,22 @@ export function createPolicingStore(
           return failure("not_found", 404, "Tree not found");
         }
 
+        let resolvedMilestoneId: string | null =
+          input.milestoneId && input.milestoneId.length > 0
+            ? input.milestoneId
+            : null;
+        if (resolvedMilestoneId === null) {
+          const latestMilestone = await tx.treeMilestone.findFirst({
+            where: {
+              treeId: tree.id,
+              status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+            },
+            orderBy: [{ verifiedAt: "desc" }, { createdAt: "desc" }],
+            select: { id: true },
+          });
+          resolvedMilestoneId = latestMilestone?.id ?? null;
+        }
+
         const debit = await tx.user.updateMany({
           where: {
             id: user.id,
@@ -300,10 +336,18 @@ export function createPolicingStore(
             reporterId: user.id,
             report: input.report,
             status: "PENDING",
-            ...(input.milestoneId ? { milestoneId: input.milestoneId } : {}),
+            ...(resolvedMilestoneId !== null
+              ? { milestoneId: resolvedMilestoneId }
+              : {}),
             createdAt: now,
             updatedAt: now,
           },
+          select: { id: true },
+        });
+
+        await tx.tree.update({
+          where: { id: tree.id },
+          data: { status: "FLAGGED", updatedAt: now },
           select: { id: true },
         });
 
@@ -360,15 +404,25 @@ export function createPolicingStore(
           reporterId: true,
           milestoneId: true,
           reporter: { select: { policingPoints: true } },
+          panelVotes: { select: { panelistId: true, vote: true } },
           tree: {
             select: {
               id: true,
+              status: true,
               isAuthentic: true,
               archivedAt: true,
               planterId: true,
               localBountyId: true,
+              localBounty: { select: { mode: true } },
               rewardClaimed: true,
               planter: { select: { points: true } },
+              milestones: {
+                select: {
+                  stage: true,
+                  status: true,
+                  legacyGrandfathered: true,
+                },
+              },
               verifications: {
                 select: {
                   id: true,
@@ -401,22 +455,52 @@ export function createPolicingStore(
 
       const treeWasAuthentic = tree.isAuthentic;
       const rewards = await loadBountyRewards(tx, tree.localBountyId);
+      const openEpochId = await getOpenEpochId(tx);
+      const targetMilestone =
+        input.resolution === "AGREED"
+          ? await loadSettledTargetMilestone(
+              tx,
+              tree.id,
+              report.milestoneId ?? null,
+            )
+          : null;
+      const trancheRewards = await loadBountyTrancheRewards(
+        tx,
+        tree.localBountyId,
+        targetMilestone?.stage ?? null,
+      );
+      const milestoneVerificationRows =
+        targetMilestone !== null &&
+        tree.localBountyId !== null &&
+        tree.localBounty?.mode === "SURVIVAL_ESCROW"
+          ? await tx.milestoneVerification.findMany({
+              where: { milestoneId: targetMilestone.id },
+              select: { verifierId: true, treeIsAuthentic: true },
+            })
+          : [];
       const snapshot: ReportResolutionSnapshot = {
+        openEpochId,
         report: {
           id: report.id,
           status: report.status,
           reporterId: report.reporterId,
           reporterPolicingPoints: report.reporter.policingPoints,
+          milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
+          milestoneStage: targetMilestone?.stage ?? null,
         },
         tree: {
           id: tree.id,
+          status: tree.status,
           isAuthentic: tree.isAuthentic,
           archivedAt: tree.archivedAt,
           planterId: tree.planterId,
           planterPoints: tree.planter.points,
           localBountyId: tree.localBountyId,
+          bountyMode: tree.localBounty?.mode ?? null,
           rewardClaimed: tree.rewardClaimed,
           planterBountyReward: rewards.get(tree.planterId) ?? null,
+          planterTrancheReward: trancheRewards.get(tree.planterId) ?? null,
+          milestones: tree.milestones ?? [],
         },
         verifications: tree.verifications.map((verification) => ({
           id: verification.id,
@@ -425,7 +509,23 @@ export function createPolicingStore(
           rewardClaimed: verification.rewardClaimed,
           verifierPoints: verification.verifier.points,
           bountyReward: rewards.get(verification.verifierId) ?? null,
+          trancheReward: trancheRewards.get(verification.verifierId) ?? null,
         })),
+        milestoneVerifications: milestoneVerificationRows.map(
+          (verification) => {
+            const tranche = trancheRewards.get(verification.verifierId);
+            return {
+              verifierId: verification.verifierId,
+              treeIsAuthentic: verification.treeIsAuthentic,
+              trancheReward: tranche
+                ? {
+                    isClaimed: tranche.isClaimed,
+                    treesVerified: tranche.treesVerified,
+                  }
+                : null,
+            };
+          },
+        ),
       };
 
       const plan = planReportResolution(
@@ -457,6 +557,26 @@ export function createPolicingStore(
       await applyUserPoints(tx, plan.userPoints);
       await applyVerifierRewards(tx, plan.verifierRewards, now);
       await applyBountyRewards(tx, plan.bountyRewards, now);
+      await applyTrancheRewards(tx, plan.trancheRewards, now);
+
+      const alignedPanelistShares: EpochShareMint[] =
+        openEpochId === null
+          ? []
+          : (report.panelVotes ?? [])
+              .filter((vote) => vote.vote === plan.resolution)
+              .map((vote) => ({
+                epochId: openEpochId,
+                userId: vote.panelistId,
+                pool: "POLICING" as const,
+                sourceType: "DISPUTE_PANEL" as const,
+                sourceId: report.id,
+                shares: epochShareWeights.disputePanel,
+              }));
+      await applyEpochShares(
+        tx,
+        [...plan.epochShares, ...alignedPanelistShares],
+        now,
+      );
 
       await tx.adminLogAction.create({
         data: {
@@ -476,6 +596,7 @@ export function createPolicingStore(
           reporterId: report.reporterId,
           resolution: input.resolution,
           milestoneId: report.milestoneId ?? null,
+          targetMilestone,
         },
         now,
       );
@@ -531,15 +652,6 @@ export function createPolicingStore(
         if (!eligibility.ok) {
           return eligibility;
         }
-        const milestoneTrees = await tx.milestoneVerification.findMany({
-          where: { verifierId: input.panelistId },
-          select: { milestone: { select: { treeId: true } } },
-        });
-        const involvedMilestoneTrees = new Set(
-          milestoneTrees
-            .map((row) => row.milestone?.treeId)
-            .filter((treeId): treeId is string => typeof treeId === "string"),
-        );
         const reports = await tx.treeReport.findMany({
           where: { status: "PENDING", escalatedToAdmin: false },
           orderBy: { createdAt: "asc" },
@@ -574,6 +686,24 @@ export function createPolicingStore(
             },
           },
         });
+        const candidateTreeIds = [
+          ...new Set(reports.map((report) => report.treeId)),
+        ];
+        const milestoneTrees =
+          candidateTreeIds.length === 0
+            ? []
+            : await tx.milestoneVerification.findMany({
+                where: {
+                  verifierId: input.panelistId,
+                  milestone: { treeId: { in: candidateTreeIds } },
+                },
+                select: { milestone: { select: { treeId: true } } },
+              });
+        const involvedMilestoneTrees = new Set(
+          milestoneTrees
+            .map((row) => row.milestone?.treeId)
+            .filter((treeId): treeId is string => typeof treeId === "string"),
+        );
         const report = reports.find((candidate) => {
           if (!candidate.tree) {
             return false;
@@ -673,12 +803,21 @@ export function createPolicingStore(
           tree: {
             select: {
               id: true,
+              status: true,
               isAuthentic: true,
               archivedAt: true,
               planterId: true,
               localBountyId: true,
+              localBounty: { select: { mode: true } },
               rewardClaimed: true,
               planter: { select: { points: true } },
+              milestones: {
+                select: {
+                  stage: true,
+                  status: true,
+                  legacyGrandfathered: true,
+                },
+              },
               verifications: {
                 select: {
                   id: true,
@@ -807,22 +946,49 @@ export function createPolicingStore(
       }
 
       const rewards = await loadBountyRewards(tx, tree.localBountyId);
+      const openEpochId = await getOpenEpochId(tx);
+      const targetMilestone = await loadSettledTargetMilestone(
+        tx,
+        tree.id,
+        report.milestoneId ?? null,
+      );
+      const trancheRewards = await loadBountyTrancheRewards(
+        tx,
+        tree.localBountyId,
+        targetMilestone?.stage ?? null,
+      );
+      const milestoneVerificationRows =
+        targetMilestone !== null &&
+        tree.localBountyId !== null &&
+        tree.localBounty?.mode === "SURVIVAL_ESCROW"
+          ? await tx.milestoneVerification.findMany({
+              where: { milestoneId: targetMilestone.id },
+              select: { verifierId: true, treeIsAuthentic: true },
+            })
+          : [];
       const snapshot: ReportResolutionSnapshot = {
+        openEpochId,
         report: {
           id: report.id,
           status: report.status,
           reporterId: report.reporterId,
           reporterPolicingPoints: report.reporter.policingPoints,
+          milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
+          milestoneStage: targetMilestone?.stage ?? null,
         },
         tree: {
           id: tree.id,
+          status: tree.status,
           isAuthentic: tree.isAuthentic,
           archivedAt: tree.archivedAt,
           planterId: tree.planterId,
           planterPoints: tree.planter.points,
           localBountyId: tree.localBountyId,
+          bountyMode: tree.localBounty?.mode ?? null,
           rewardClaimed: tree.rewardClaimed,
           planterBountyReward: rewards.get(tree.planterId) ?? null,
+          planterTrancheReward: trancheRewards.get(tree.planterId) ?? null,
+          milestones: tree.milestones ?? [],
         },
         verifications: tree.verifications.map((verification) => ({
           id: verification.id,
@@ -831,7 +997,23 @@ export function createPolicingStore(
           rewardClaimed: verification.rewardClaimed,
           verifierPoints: verification.verifier.points,
           bountyReward: rewards.get(verification.verifierId) ?? null,
+          trancheReward: trancheRewards.get(verification.verifierId) ?? null,
         })),
+        milestoneVerifications: milestoneVerificationRows.map(
+          (verification) => {
+            const tranche = trancheRewards.get(verification.verifierId);
+            return {
+              verifierId: verification.verifierId,
+              treeIsAuthentic: verification.treeIsAuthentic,
+              trancheReward: tranche
+                ? {
+                    isClaimed: tranche.isClaimed,
+                    treesVerified: tranche.treesVerified,
+                  }
+                : null,
+            };
+          },
+        ),
       };
       const plan = planReportResolution(
         snapshot,
@@ -852,20 +1034,45 @@ export function createPolicingStore(
         throw new Error("Report changed during dispute resolution");
       }
       await applyTreePatch(tx, plan.treeId, plan.treePatch, now);
-      const panelistIds = [
-        ...report.panelVotes.map((vote) => vote.panelistId),
-        input.panelistId,
+      const panelistVotes = [
+        ...report.panelVotes.map((vote) => ({
+          panelistId: vote.panelistId,
+          vote: vote.vote as "AGREED" | "DECLINED",
+        })),
+        { panelistId: input.panelistId, vote: input.vote },
       ];
+      const alignedPanelistIds = panelistVotes
+        .filter((vote) => vote.vote === verdict.resolution)
+        .map((vote) => vote.panelistId);
+      const alignedPanelistShares: EpochShareMint[] =
+        openEpochId === null
+          ? []
+          : alignedPanelistIds.map((panelistId) => ({
+              epochId: openEpochId,
+              userId: panelistId,
+              pool: "POLICING" as const,
+              sourceType: "DISPUTE_PANEL" as const,
+              sourceId: report.id,
+              shares: epochShareWeights.disputePanel,
+            }));
       await applyUserPoints(tx, [
         ...plan.userPoints,
-        ...panelistIds.map((panelistId) => ({
-          userId: panelistId,
-          ecosystemDelta: 0,
-          policingDelta: 1,
-        })),
+        ...(openEpochId === null
+          ? alignedPanelistIds.map((panelistId) => ({
+              userId: panelistId,
+              ecosystemDelta: 0,
+              policingDelta: 1,
+            }))
+          : []),
       ]);
       await applyVerifierRewards(tx, plan.verifierRewards, now);
       await applyBountyRewards(tx, plan.bountyRewards, now);
+      await applyTrancheRewards(tx, plan.trancheRewards, now);
+      await applyEpochShares(
+        tx,
+        [...plan.epochShares, ...alignedPanelistShares],
+        now,
+      );
       await tx.adminLogAction.create({
         data: {
           action: plan.adminLog.action,
@@ -883,6 +1090,7 @@ export function createPolicingStore(
           reporterId: report.reporterId,
           resolution: verdict.resolution,
           milestoneId: report.milestoneId ?? null,
+          targetMilestone,
         },
         now,
       );

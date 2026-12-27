@@ -8,10 +8,13 @@ import type {
 } from "../types";
 import {
   applyBountyRewards,
+  applyEpochShares,
+  applyTrancheRewards,
   applyTreePatch,
   applyUserPoints,
   applyVerifierRewards,
   loadBountyRewards,
+  loadBountyTrancheRewards,
   type SerializableRunner,
 } from "./shared";
 
@@ -156,6 +159,11 @@ export function createWorkersSettlementStore(
       }
 
       const rewards = await loadBountyRewards(tx, tree.localBountyId);
+      const trancheRewards = await loadBountyTrancheRewards(
+        tx,
+        tree.localBountyId,
+        null,
+      );
       const snapshot: ReportResolutionSnapshot = {
         report: {
           id: report.id,
@@ -172,6 +180,7 @@ export function createWorkersSettlementStore(
           localBountyId: tree.localBountyId,
           rewardClaimed: tree.rewardClaimed,
           planterBountyReward: rewards.get(tree.planterId) ?? null,
+          planterTrancheReward: trancheRewards.get(tree.planterId) ?? null,
         },
         verifications: tree.verifications.map((verification) => ({
           id: verification.id,
@@ -180,6 +189,7 @@ export function createWorkersSettlementStore(
           rewardClaimed: verification.rewardClaimed,
           verifierPoints: verification.verifier.points,
           bountyReward: rewards.get(verification.verifierId) ?? null,
+          trancheReward: trancheRewards.get(verification.verifierId) ?? null,
         })),
       };
       const plan = planReportResolution(
@@ -194,6 +204,8 @@ export function createWorkersSettlementStore(
       await applyUserPoints(tx, plan.userPoints);
       await applyVerifierRewards(tx, plan.verifierRewards, now);
       await applyBountyRewards(tx, plan.bountyRewards, now);
+      await applyTrancheRewards(tx, plan.trancheRewards, now);
+      await applyEpochShares(tx, plan.epochShares, now);
       await tx.adminLogAction.create({
         data: {
           action: plan.adminLog.action,

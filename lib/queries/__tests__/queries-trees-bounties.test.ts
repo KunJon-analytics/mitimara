@@ -460,7 +460,7 @@ describe("tree single and list queries", () => {
     expect(args.where).toEqual({
       id: "t1",
       archivedAt: null,
-      status: { in: ["ESTABLISHED", "MATURED"] },
+      status: { in: ["ESTABLISHED", "MATURED", "FLAGGED"] },
     });
     expect(args.select.reports).toEqual({
       where: { status: "PENDING" },

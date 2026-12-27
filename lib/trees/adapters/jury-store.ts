@@ -1,5 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { r1BridgePoints, trustTierConfig, verificationV2Config } from "@/config/rules";
+import {
+  epochShareWeights,
+  operationalPointsConfig,
+  trustTierConfig,
+  verificationV2Config,
+} from "@/config/rules";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
 import {
@@ -8,7 +13,7 @@ import {
   computeTrustTier,
   evaluateCollusionGuards,
   evaluateHoneypotOutcome,
-  planR1MilestoneSettlement,
+  planMilestoneSettlement,
 } from "../rules";
 import type {
   ExifStatus,
@@ -21,8 +26,11 @@ import type {
 } from "../types";
 import { applyMilestoneSettlementPlan } from "./milestone-settlement";
 import {
+  applyEpochShares,
   failure,
+  getOpenEpochId,
   loadBountyRewards,
+  loadBountyTrancheRewards,
   type SerializableRunner,
 } from "./shared";
 
@@ -120,13 +128,6 @@ export function createJuryStore(
       const votedMilestoneIds = new Set(
         recentVerifications.map((verification) => verification.milestoneId),
       );
-      const allVoted = await tx.milestoneVerification.findMany({
-        where: { verifierId: user.id },
-        select: { milestoneId: true },
-      });
-      for (const vote of allVoted) {
-        votedMilestoneIds.add(vote.milestoneId);
-      }
       const pairwiseByPlanter = new Map<string, number>();
       for (const verification of recentVerifications) {
         const planterId = verification.milestone.tree.planterId;
@@ -214,10 +215,24 @@ export function createJuryStore(
             },
           },
         });
+        const honeypotCandidateIds = candidates.map((candidate) => candidate.id);
+        if (honeypotCandidateIds.length > 0) {
+          const honeypotVotes = await tx.milestoneVerification.findMany({
+            where: {
+              verifierId: user.id,
+              milestoneId: { in: honeypotCandidateIds },
+            },
+            select: { milestoneId: true },
+          });
+          for (const vote of honeypotVotes) {
+            votedMilestoneIds.add(vote.milestoneId);
+          }
+        }
         const match = candidates.find(
           (candidate) =>
             !usedHoneypotIds.has(candidate.id) &&
             !assignedMilestoneIds.has(candidate.id) &&
+            !votedMilestoneIds.has(candidate.id) &&
             isCandidateEligible(candidate),
         );
         if (match) {
@@ -255,6 +270,19 @@ export function createJuryStore(
             },
           },
         });
+        const openCandidateIds = candidates.map((candidate) => candidate.id);
+        if (openCandidateIds.length > 0) {
+          const openVotes = await tx.milestoneVerification.findMany({
+            where: {
+              verifierId: user.id,
+              milestoneId: { in: openCandidateIds },
+            },
+            select: { milestoneId: true },
+          });
+          for (const vote of openVotes) {
+            votedMilestoneIds.add(vote.milestoneId);
+          }
+        }
         for (const candidate of candidates) {
           if (
             votedMilestoneIds.has(candidate.id) ||
@@ -492,6 +520,15 @@ export function createJuryStore(
             if (updatedAssignment.count !== 1) {
               throw new Error("Jury assignment changed during submission");
             }
+            const refill = passed
+              ? Math.min(
+                  operationalPointsConfig.verifyRefill,
+                  Math.max(
+                    0,
+                    operationalPointsConfig.activitySoftCap - user.points,
+                  ),
+                )
+              : 0;
             await tx.user.updateMany({
               where: { id: user.id },
               data: {
@@ -501,12 +538,31 @@ export function createJuryStore(
                 ...(passed
                   ? {
                       points: {
-                        increment: r1BridgePoints.juryVerify,
+                        increment: stake + refill,
                       },
                     }
                   : {}),
               },
             });
+            if (passed) {
+              const openEpochId = await getOpenEpochId(tx);
+              if (openEpochId !== null) {
+                await applyEpochShares(
+                  tx,
+                  [
+                    {
+                      epochId: openEpochId,
+                      userId: user.id,
+                      pool: "WORK",
+                      sourceType: "HONEYPOT_PASS",
+                      sourceId: assignment.id,
+                      shares: epochShareWeights.honeypotPass,
+                    },
+                  ],
+                  now,
+                );
+              }
+            }
             return {
               ok: true as const,
               assignmentId: assignment.id,
@@ -533,7 +589,17 @@ export function createJuryStore(
                       isAuthentic: true,
                       dateVerified: true,
                       localBountyId: true,
+                      localBounty: { select: { mode: true } },
                       archivedAt: true,
+                      planter: {
+                        select: {
+                          points: true,
+                          trustTier: true,
+                          referrer: true,
+                          referralActivatedAt: true,
+                          referralSurvivalBonusAt: true,
+                        },
+                      },
                     },
                   },
                 },
@@ -637,14 +703,27 @@ export function createJuryStore(
               treeIsAuthentic: true,
               channel: true,
               rewardSettled: true,
+              stakeDebited: true,
+              verifier: { select: { points: true } },
             },
           });
           const rewards = await loadBountyRewards(tx, tree.localBountyId);
+          const trancheRewards = await loadBountyTrancheRewards(
+            tx,
+            tree.localBountyId,
+            milestone.stage,
+          );
+          const openEpochId = await getOpenEpochId(tx);
           const planterReward =
             tree.localBountyId !== null
               ? rewards.get(tree.planterId)
               : undefined;
+          const planterTranche =
+            tree.localBountyId !== null
+              ? trancheRewards.get(tree.planterId)
+              : undefined;
           const snapshot: MilestoneSettlementSnapshot = {
+            openEpochId,
             milestone: {
               id: milestone.id,
               treeId: milestone.treeId,
@@ -658,8 +737,19 @@ export function createJuryStore(
               isAuthentic: tree.isAuthentic,
               dateVerified: tree.dateVerified,
               localBountyId: tree.localBountyId,
+              bountyMode: tree.localBounty?.mode ?? null,
+              planterPoints: tree.planter.points,
+              planterTrustTier: tree.planter.trustTier,
+              planterReferrer: tree.planter.referrer,
+              planterReferralActivatedAt:
+                tree.planter.referralActivatedAt ?? null,
+              planterReferralSurvivalBonusAt:
+                tree.planter.referralSurvivalBonusAt ?? null,
               planterBountyReward: planterReward
                 ? { isClaimed: planterReward.isClaimed }
+                : null,
+              planterTrancheReward: planterTranche
+                ? { isClaimed: planterTranche.isClaimed }
                 : null,
             },
             verifications: allVerifications.map((item) => {
@@ -667,19 +757,28 @@ export function createJuryStore(
                 tree.localBountyId !== null
                   ? rewards.get(item.verifierId)
                   : undefined;
+              const tranche =
+                tree.localBountyId !== null
+                  ? trancheRewards.get(item.verifierId)
+                  : undefined;
               return {
                 id: item.id,
                 verifierId: item.verifierId,
                 treeIsAuthentic: item.treeIsAuthentic,
                 channel: item.channel,
                 rewardSettled: item.rewardSettled,
+                stakeDebited: item.stakeDebited,
+                verifierPoints: item.verifier.points,
                 bountyReward: reward
                   ? { isClaimed: reward.isClaimed }
+                  : null,
+                trancheReward: tranche
+                  ? { isClaimed: tranche.isClaimed }
                   : null,
               };
             }),
           };
-          const plan = planR1MilestoneSettlement(snapshot, now);
+          const plan = planMilestoneSettlement(snapshot, now);
           await applyMilestoneSettlementPlan(tx, plan, snapshot, now);
           return {
             ok: true as const,

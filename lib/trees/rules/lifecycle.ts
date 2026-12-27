@@ -282,7 +282,8 @@ export function evaluateTreeReportEligibility(
   if (
     tree.status !== undefined &&
     tree.status !== "MATURED" &&
-    tree.status !== "ESTABLISHED"
+    tree.status !== "ESTABLISHED" &&
+    tree.status !== "FLAGGED"
   ) {
     return failure("forbidden", 403, "Only matured trees can be reported");
   }

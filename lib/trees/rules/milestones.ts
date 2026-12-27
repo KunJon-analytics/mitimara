@@ -1,6 +1,7 @@
 import {
+  epochShareWeights,
   getVerificationQuorum,
-  r1BridgePoints,
+  operationalPointsConfig,
   survivalWindowConfig,
   treeLogicConfig,
   trustTierConfig,
@@ -10,18 +11,23 @@ import { calculateDistance } from "@/lib/utils";
 
 import type {
   BountyRewardAdjustment,
+  BountyTrancheRewardAdjustment,
   Coords,
+  EpochShareMint,
   MilestoneSettlementPlan,
   MilestoneSettlementSnapshot,
   MilestoneSettlementTrustUpdate,
   MilestoneVerifierSettlement,
+  ReferralActivationPlan,
   ScheduledMilestoneWindow,
   SurvivalMilestoneStage,
+  TrustTier,
   TreeFailure,
   TreeStatus,
   UserPointAdjustment,
 } from "../types";
 import type { VerificationResult } from "./lifecycle";
+import { computeEffectiveStake } from "./trust";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -192,18 +198,37 @@ export function checkMilestoneQuorum(
   return { status: "incomplete" };
 }
 
-export function planR1MilestoneSettlement(
+function softCappedRefill(
+  requestedRefill: number,
+  currentPoints: number,
+  stakeRefund: number,
+): number {
+  const cap = operationalPointsConfig.activitySoftCap;
+  const headroom = Math.max(
+    0,
+    cap - (Math.max(0, currentPoints) + Math.max(0, stakeRefund)),
+  );
+  return Math.min(Math.max(0, requestedRefill), headroom);
+}
+
+export function planMilestoneSettlement(
   snapshot: MilestoneSettlementSnapshot,
   now: Date,
 ): MilestoneSettlementPlan {
   const { milestone, tree } = snapshot;
   const authentic = milestone.status === "VERIFIED_AUTHENTIC";
   const { deltas } = trustTierConfig;
+  const openEpochId = snapshot.openEpochId ?? null;
+  const isOpenWorld = tree.localBountyId === null;
+  const bountyMode = tree.bountyMode ?? "QUICK_PLANTING";
 
   const userPoints: UserPointAdjustment[] = [];
   const trustByUser = new Map<string, number>();
   const verifierRewards: MilestoneVerifierSettlement[] = [];
   const bountyRewards: BountyRewardAdjustment[] = [];
+  const trancheRewards: BountyTrancheRewardAdjustment[] = [];
+  const epochShares: EpochShareMint[] = [];
+  let referralActivation: ReferralActivationPlan | null = null;
 
   const addTrust = (userId: string, delta: number): void => {
     if (delta === 0) {
@@ -215,34 +240,113 @@ export function planR1MilestoneSettlement(
   const isQuickPlantingPlanting =
     milestone.stage === "PLANTING" &&
     tree.localBountyId !== null &&
-    (tree.bountyMode ?? "QUICK_PLANTING") === "QUICK_PLANTING";
+    bountyMode === "QUICK_PLANTING";
 
   if (authentic) {
-    const planterBridgePoints =
+    const planterTier: TrustTier = tree.planterTrustTier ?? "SEEDLING";
+    const stakeRefund =
       milestone.stage === "PLANTING"
-        ? r1BridgePoints.planting
-        : milestone.stage === "SURVIVAL_90D"
-          ? r1BridgePoints.survival90d
-          : r1BridgePoints.survival365d;
-    userPoints.push({
-      userId: tree.planterId,
-      ecosystemDelta: planterBridgePoints,
-      policingDelta: 0,
-    });
+        ? computeEffectiveStake(
+            trustTierConfig.baseStakes.PLANTING,
+            planterTier,
+          )
+        : 0;
+    const requestedRefill =
+      milestone.stage === "PLANTING"
+        ? operationalPointsConfig.plantingRefill
+        : 0;
+    const refill = softCappedRefill(
+      requestedRefill,
+      tree.planterPoints ?? 0,
+      stakeRefund,
+    );
+    const planterDelta = stakeRefund + refill;
+    if (planterDelta > 0) {
+      userPoints.push({
+        userId: tree.planterId,
+        ecosystemDelta: planterDelta,
+        policingDelta: 0,
+      });
+    }
     addTrust(tree.planterId, deltas.planterAuthentic[milestone.stage]);
 
-    if (
-      isQuickPlantingPlanting &&
-      tree.localBountyId !== null &&
-      tree.planterBountyReward?.isClaimed !== true
-    ) {
-      bountyRewards.push({
+    if (isOpenWorld && openEpochId !== null) {
+      const sourceType =
+        milestone.stage === "PLANTING"
+          ? "MILESTONE_PLANTING"
+          : milestone.stage === "SURVIVAL_90D"
+            ? "MILESTONE_90D"
+            : "MILESTONE_365D";
+      const shares =
+        milestone.stage === "PLANTING"
+          ? epochShareWeights.planting
+          : milestone.stage === "SURVIVAL_90D"
+            ? epochShareWeights.survival90d
+            : epochShareWeights.survival365d;
+      epochShares.push({
+        epochId: openEpochId,
         userId: tree.planterId,
-        localBountyId: tree.localBountyId,
-        field: "treesPlanted",
-        delta: 1,
-        createIfMissing: true,
+        pool: "WORK",
+        sourceType,
+        sourceId: milestone.id,
+        shares,
       });
+    }
+
+    if (
+      openEpochId !== null &&
+      (milestone.stage === "PLANTING" ||
+        milestone.stage === "SURVIVAL_90D")
+    ) {
+      const referrerUsername = (tree.planterReferrer ?? "").trim();
+      const isPlanting = milestone.stage === "PLANTING";
+      const alreadyActivated = isPlanting
+        ? tree.planterReferralActivatedAt != null
+        : tree.planterReferralSurvivalBonusAt != null;
+      if (referrerUsername.length > 0 && !alreadyActivated) {
+        referralActivation = {
+          epochId: openEpochId,
+          planterId: tree.planterId,
+          referrerUsername,
+          field: isPlanting
+            ? "referralActivatedAt"
+            : "referralSurvivalBonusAt",
+          pool: "REFERRAL",
+          sourceType: isPlanting ? "REFERRAL_ACTIVATE" : "REFERRAL_90D",
+          sourceId: tree.planterId,
+          shares: isPlanting
+            ? epochShareWeights.referralActivate
+            : epochShareWeights.referral90d,
+        };
+      }
+    }
+
+    if (tree.localBountyId !== null) {
+      if (
+        isQuickPlantingPlanting &&
+        tree.planterBountyReward?.isClaimed !== true
+      ) {
+        bountyRewards.push({
+          userId: tree.planterId,
+          localBountyId: tree.localBountyId,
+          field: "treesPlanted",
+          delta: 1,
+          createIfMissing: true,
+        });
+      }
+      if (
+        bountyMode === "SURVIVAL_ESCROW" &&
+        tree.planterTrancheReward?.isClaimed !== true
+      ) {
+        trancheRewards.push({
+          userId: tree.planterId,
+          localBountyId: tree.localBountyId,
+          stage: milestone.stage,
+          field: "treesPlanted",
+          delta: 1,
+          createIfMissing: true,
+        });
+      }
     }
   } else {
     addTrust(tree.planterId, deltas.milestoneFakePlanter);
@@ -265,33 +369,66 @@ export function planR1MilestoneSettlement(
     }
 
     addTrust(verification.verifierId, deltas.verificationMatch);
-    const verifierBridgePoints =
-      verification.channel === "LOCAL_PHYSICAL"
-        ? r1BridgePoints.localVerify
-        : r1BridgePoints.juryVerify;
-    userPoints.push({
-      userId: verification.verifierId,
-      ecosystemDelta: verifierBridgePoints,
-      policingDelta: 0,
-    });
+    const stakeRefund = Math.max(0, verification.stakeDebited ?? 0);
+    const refill = softCappedRefill(
+      operationalPointsConfig.verifyRefill,
+      verification.verifierPoints ?? 0,
+      stakeRefund,
+    );
+    const verifierDelta = stakeRefund + refill;
+    if (verifierDelta > 0) {
+      userPoints.push({
+        userId: verification.verifierId,
+        ecosystemDelta: verifierDelta,
+        policingDelta: 0,
+      });
+    }
     verifierRewards.push({
       verificationId: verification.id,
       verifierId: verification.verifierId,
       rewardSettled: true,
     });
 
-    if (
-      isQuickPlantingPlanting &&
-      tree.localBountyId !== null &&
-      verification.bountyReward?.isClaimed !== true
-    ) {
-      bountyRewards.push({
+    if (isOpenWorld && openEpochId !== null) {
+      const isLocal = verification.channel === "LOCAL_PHYSICAL";
+      epochShares.push({
+        epochId: openEpochId,
         userId: verification.verifierId,
-        localBountyId: tree.localBountyId,
-        field: "treesVerified",
-        delta: 1,
-        createIfMissing: true,
+        pool: "WORK",
+        sourceType: isLocal ? "LOCAL_VERIFY" : "JURY_VERIFY",
+        sourceId: milestone.id,
+        shares: isLocal
+          ? epochShareWeights.localVerify
+          : epochShareWeights.juryVerify,
       });
+    }
+
+    if (authentic && tree.localBountyId !== null) {
+      if (
+        isQuickPlantingPlanting &&
+        verification.bountyReward?.isClaimed !== true
+      ) {
+        bountyRewards.push({
+          userId: verification.verifierId,
+          localBountyId: tree.localBountyId,
+          field: "treesVerified",
+          delta: 1,
+          createIfMissing: true,
+        });
+      }
+      if (
+        bountyMode === "SURVIVAL_ESCROW" &&
+        verification.trancheReward?.isClaimed !== true
+      ) {
+        trancheRewards.push({
+          userId: verification.verifierId,
+          localBountyId: tree.localBountyId,
+          stage: milestone.stage,
+          field: "treesVerified",
+          delta: 1,
+          createIfMissing: true,
+        });
+      }
     }
   }
 
@@ -344,6 +481,11 @@ export function planR1MilestoneSettlement(
     trustUpdates,
     verifierRewards,
     bountyRewards,
+    trancheRewards,
+    epochShares,
+    referralActivation,
     nextMilestoneWindow,
   };
 }
+
+export const planR1MilestoneSettlement = planMilestoneSettlement;

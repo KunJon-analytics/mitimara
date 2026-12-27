@@ -6,7 +6,7 @@ import {
   checkMilestoneQuorum,
   computeEffectiveStake,
   evaluateCollusionGuards,
-  planR1MilestoneSettlement,
+  planMilestoneSettlement,
 } from "../rules";
 import type {
   ExifStatus,
@@ -24,7 +24,9 @@ import type {
 import { applyMilestoneSettlementPlan } from "./milestone-settlement";
 import {
   failure,
+  getOpenEpochId,
   loadBountyRewards,
+  loadBountyTrancheRewards,
   type SerializableRunner,
 } from "./shared";
 
@@ -627,8 +629,18 @@ export function createMilestoneStore(
                 isAuthentic: true,
                 dateVerified: true,
                 localBountyId: true,
+                localBounty: { select: { mode: true } },
                 archivedAt: true,
-                planter: { select: { username: true, referrer: true } },
+                planter: {
+                  select: {
+                    username: true,
+                    referrer: true,
+                    points: true,
+                    trustTier: true,
+                    referralActivatedAt: true,
+                    referralSurvivalBonusAt: true,
+                  },
+                },
               },
             },
           },
@@ -829,14 +841,27 @@ export function createMilestoneStore(
             treeIsAuthentic: true,
             channel: true,
             rewardSettled: true,
+            stakeDebited: true,
+            verifier: { select: { points: true } },
           },
         });
         const rewards = await loadBountyRewards(tx, tree.localBountyId);
+        const trancheRewards = await loadBountyTrancheRewards(
+          tx,
+          tree.localBountyId,
+          milestone.stage,
+        );
+        const openEpochId = await getOpenEpochId(tx);
         const planterReward =
           tree.localBountyId !== null
             ? rewards.get(tree.planterId)
             : undefined;
+        const planterTranche =
+          tree.localBountyId !== null
+            ? trancheRewards.get(tree.planterId)
+            : undefined;
         const snapshot: MilestoneSettlementSnapshot = {
+          openEpochId,
           milestone: {
             id: milestone.id,
             treeId: milestone.treeId,
@@ -850,8 +875,19 @@ export function createMilestoneStore(
             isAuthentic: tree.isAuthentic,
             dateVerified: tree.dateVerified,
             localBountyId: tree.localBountyId,
+            bountyMode: tree.localBounty?.mode ?? null,
+            planterPoints: tree.planter.points,
+            planterTrustTier: tree.planter.trustTier,
+            planterReferrer: tree.planter.referrer,
+            planterReferralActivatedAt:
+              tree.planter.referralActivatedAt ?? null,
+            planterReferralSurvivalBonusAt:
+              tree.planter.referralSurvivalBonusAt ?? null,
             planterBountyReward: planterReward
               ? { isClaimed: planterReward.isClaimed }
+              : null,
+            planterTrancheReward: planterTranche
+              ? { isClaimed: planterTranche.isClaimed }
               : null,
           },
           verifications: allVerifications.map((item) => {
@@ -859,19 +895,28 @@ export function createMilestoneStore(
               tree.localBountyId !== null
                 ? rewards.get(item.verifierId)
                 : undefined;
+            const tranche =
+              tree.localBountyId !== null
+                ? trancheRewards.get(item.verifierId)
+                : undefined;
             return {
               id: item.id,
               verifierId: item.verifierId,
               treeIsAuthentic: item.treeIsAuthentic,
               channel: item.channel,
               rewardSettled: item.rewardSettled,
+              stakeDebited: item.stakeDebited,
+              verifierPoints: item.verifier.points,
               bountyReward: reward
                 ? { isClaimed: reward.isClaimed }
+                : null,
+              trancheReward: tranche
+                ? { isClaimed: tranche.isClaimed }
                 : null,
             };
           }),
         };
-        const plan = planR1MilestoneSettlement(snapshot, now);
+        const plan = planMilestoneSettlement(snapshot, now);
         await applyMilestoneSettlementPlan(tx, plan, snapshot, now);
 
         return {

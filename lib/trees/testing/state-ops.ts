@@ -2,9 +2,12 @@ import { treeLogicConfig } from "@/config/rules";
 
 import type {
   BountyRewardAdjustment,
+  BountyTrancheRewardAdjustment,
+  EpochShareMint,
   EvidenceAuthSnapshot,
   MilestoneSettlementPlan,
   MilestoneSettlementSnapshot,
+  ReferralActivationPlan,
   ReportResolutionPlan,
   TrustTier,
   UserPointAdjustment,
@@ -17,9 +20,11 @@ import {
 } from "../rules";
 import {
   cloneDate,
+  type InMemoryBountyTrancheReward,
   type InMemoryMedia,
   type InMemoryMilestoneVerification,
   type InMemoryParticipantReward,
+  type InMemoryRewardEpoch,
   type InMemoryTree,
   type InMemoryTreeMilestone,
   type InMemoryTreeReport,
@@ -217,6 +222,221 @@ export function applyUserTrustUpdates(
   }
 }
 
+export function findOpenEpoch(
+  state: InMemoryTreeState,
+): InMemoryRewardEpoch | undefined {
+  let latest: InMemoryRewardEpoch | undefined;
+  for (const epoch of state.rewardEpochs.values()) {
+    if (epoch.status !== "OPEN") {
+      continue;
+    }
+    if (!latest || epoch.epochNumber > latest.epochNumber) {
+      latest = epoch;
+    }
+  }
+  return latest;
+}
+
+export function applyEpochShares(
+  state: InMemoryTreeState,
+  shares: readonly EpochShareMint[],
+  now: Date,
+): void {
+  for (const share of shares) {
+    let duplicate = false;
+    for (const existing of state.epochShares.values()) {
+      if (
+        existing.pool === share.pool &&
+        existing.sourceType === share.sourceType &&
+        existing.sourceId === share.sourceId &&
+        existing.userId === share.userId
+      ) {
+        duplicate = true;
+        break;
+      }
+    }
+    if (duplicate) {
+      continue;
+    }
+    const id = state.nextId("epoch-share", (candidate) =>
+      state.epochShares.has(candidate),
+    );
+    state.epochShares.set(id, {
+      id,
+      epochId: share.epochId,
+      userId: share.userId,
+      pool: share.pool,
+      sourceType: share.sourceType,
+      sourceId: share.sourceId,
+      shares: share.shares,
+      status: "ACTIVE",
+      createdAt: cloneDate(now),
+      updatedAt: cloneDate(now),
+    });
+  }
+}
+
+export function applyReferralActivation(
+  state: InMemoryTreeState,
+  activation: ReferralActivationPlan | null,
+  now: Date,
+): void {
+  if (activation === null) {
+    return;
+  }
+  const planter = state.users.get(activation.planterId);
+  if (!planter) {
+    return;
+  }
+  const existingFlag =
+    activation.field === "referralActivatedAt"
+      ? planter.referralActivatedAt
+      : planter.referralSurvivalBonusAt;
+  if (existingFlag !== null && existingFlag !== undefined) {
+    return;
+  }
+  state.users.set(planter.id, {
+    ...planter,
+    [activation.field]: cloneDate(now),
+  });
+  let referrer: InMemoryTreeUser | undefined;
+  for (const user of state.users.values()) {
+    if (user.username === activation.referrerUsername) {
+      referrer = user;
+      break;
+    }
+  }
+  if (!referrer || referrer.id === planter.id) {
+    return;
+  }
+  applyEpochShares(
+    state,
+    [
+      {
+        epochId: activation.epochId,
+        userId: referrer.id,
+        pool: activation.pool,
+        sourceType: activation.sourceType,
+        sourceId: activation.sourceId,
+        shares: activation.shares,
+      },
+    ],
+    now,
+  );
+}
+
+export function applyEpochShareRevocations(
+  state: InMemoryTreeState,
+  milestoneId: string,
+  now: Date,
+): void {
+  const revocableTypes = new Set([
+    "MILESTONE_PLANTING",
+    "MILESTONE_90D",
+    "MILESTONE_365D",
+    "LOCAL_VERIFY",
+    "JURY_VERIFY",
+  ]);
+  for (const share of [...state.epochShares.values()]) {
+    if (
+      share.sourceId !== milestoneId ||
+      share.status !== "ACTIVE" ||
+      !revocableTypes.has(share.sourceType)
+    ) {
+      continue;
+    }
+    const epoch = state.rewardEpochs.get(share.epochId);
+    if (!epoch || epoch.status !== "OPEN") {
+      continue;
+    }
+    state.epochShares.set(share.id, {
+      ...share,
+      status: "REVOKED",
+      updatedAt: cloneDate(now),
+    });
+  }
+}
+
+export function findTrancheReward(
+  state: InMemoryTreeState,
+  localBountyId: string,
+  userId: string,
+  stage: InMemoryTreeMilestone["stage"],
+): InMemoryBountyTrancheReward | undefined {
+  for (const reward of state.bountyTrancheRewards.values()) {
+    if (
+      reward.localBountyId === localBountyId &&
+      reward.userId === userId &&
+      reward.stage === stage
+    ) {
+      return reward;
+    }
+  }
+  return undefined;
+}
+
+export function applyTrancheRewards(
+  state: InMemoryTreeState,
+  adjustments: readonly BountyTrancheRewardAdjustment[],
+  now: Date,
+): void {
+  for (const adjustment of adjustments) {
+    const existing = findTrancheReward(
+      state,
+      adjustment.localBountyId,
+      adjustment.userId,
+      adjustment.stage,
+    );
+    if (adjustment.delta > 0) {
+      if (existing) {
+        if (existing.isClaimed) {
+          continue;
+        }
+        state.bountyTrancheRewards.set(existing.id, {
+          ...existing,
+          [adjustment.field]: Math.max(
+            0,
+            existing[adjustment.field] + adjustment.delta,
+          ),
+          updatedAt: cloneDate(now),
+        });
+      } else if (adjustment.createIfMissing) {
+        const id = state.nextId("tranche", (candidate) =>
+          state.bountyTrancheRewards.has(candidate),
+        );
+        state.bountyTrancheRewards.set(id, {
+          id,
+          localBountyId: adjustment.localBountyId,
+          userId: adjustment.userId,
+          stage: adjustment.stage,
+          treesPlanted:
+            adjustment.field === "treesPlanted" ? adjustment.delta : 0,
+          treesVerified:
+            adjustment.field === "treesVerified" ? adjustment.delta : 0,
+          isClaimed: false,
+          claimedAmount: null,
+          createdAt: cloneDate(now),
+          updatedAt: cloneDate(now),
+        });
+      }
+      continue;
+    }
+    if (adjustment.delta < 0) {
+      if (!existing || existing.isClaimed) {
+        continue;
+      }
+      state.bountyTrancheRewards.set(existing.id, {
+        ...existing,
+        [adjustment.field]: Math.max(
+          0,
+          existing[adjustment.field] + adjustment.delta,
+        ),
+        updatedAt: cloneDate(now),
+      });
+    }
+  }
+}
+
 export function applyMilestoneSettlementPlan(
   state: InMemoryTreeState,
   plan: MilestoneSettlementPlan,
@@ -273,6 +493,9 @@ export function applyMilestoneSettlementPlan(
     });
   }
   applyBountyRewards(state, plan.bountyRewards, now);
+  applyTrancheRewards(state, plan.trancheRewards, now);
+  applyEpochShares(state, plan.epochShares, now);
+  applyReferralActivation(state, plan.referralActivation, now);
 
   const authentic = snapshot.milestone.status === "VERIFIED_AUTHENTIC";
   const increments = new Map<string, { accurate: number; total: number }>();
@@ -299,11 +522,26 @@ export function buildMilestoneSettlementSnapshot(
   tree: InMemoryTree,
   outcome: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE",
 ): MilestoneSettlementSnapshot {
+  const planter = state.users.get(tree.planterId);
   const planterReward =
     tree.localBountyId !== null
       ? findReward(state, tree.localBountyId, tree.planterId)
       : undefined;
+  const planterTranche =
+    tree.localBountyId !== null
+      ? findTrancheReward(
+          state,
+          tree.localBountyId,
+          tree.planterId,
+          milestone.stage,
+        )
+      : undefined;
+  const bounty = tree.localBountyId
+    ? state.localBounties.get(tree.localBountyId)
+    : undefined;
+  const openEpoch = findOpenEpoch(state);
   return {
+    openEpochId: openEpoch?.id ?? null,
     milestone: {
       id: milestone.id,
       treeId: milestone.treeId,
@@ -317,8 +555,18 @@ export function buildMilestoneSettlementSnapshot(
       isAuthentic: tree.isAuthentic,
       dateVerified: tree.dateVerified ? cloneDate(tree.dateVerified) : null,
       localBountyId: tree.localBountyId,
+      bountyMode: bounty?.mode ?? null,
+      planterPoints: planter?.points ?? 0,
+      planterTrustTier: planter ? userTrustTier(planter) : "SEEDLING",
+      planterReferrer: planter?.referrer ?? null,
+      planterReferralActivatedAt: planter?.referralActivatedAt ?? null,
+      planterReferralSurvivalBonusAt:
+        planter?.referralSurvivalBonusAt ?? null,
       planterBountyReward: planterReward
         ? { isClaimed: planterReward.isClaimed }
+        : null,
+      planterTrancheReward: planterTranche
+        ? { isClaimed: planterTranche.isClaimed }
         : null,
     },
     verifications: milestoneVerificationsFor(state, milestone.id).map(
@@ -327,13 +575,28 @@ export function buildMilestoneSettlementSnapshot(
           tree.localBountyId !== null
             ? findReward(state, tree.localBountyId, verification.verifierId)
             : undefined;
+        const tranche =
+          tree.localBountyId !== null
+            ? findTrancheReward(
+                state,
+                tree.localBountyId,
+                verification.verifierId,
+                milestone.stage,
+              )
+            : undefined;
+        const verifier = state.users.get(verification.verifierId);
         return {
           id: verification.id,
           verifierId: verification.verifierId,
           treeIsAuthentic: verification.treeIsAuthentic,
           channel: verification.channel,
           rewardSettled: verification.rewardSettled,
+          stakeDebited: verification.stakeDebited,
+          verifierPoints: verifier?.points ?? 0,
           bountyReward: reward ? { isClaimed: reward.isClaimed } : null,
+          trancheReward: tranche
+            ? { isClaimed: tranche.isClaimed }
+            : null,
         };
       },
     ),
@@ -479,6 +742,7 @@ export function applyReportResolutionPlan(
   now: Date,
 ): void {
   const hasTreePatch =
+    plan.treePatch.status !== undefined ||
     plan.treePatch.isAuthentic !== undefined ||
     plan.treePatch.archivedAt !== undefined ||
     plan.treePatch.rewardClaimed !== undefined;
@@ -488,6 +752,9 @@ export function applyReportResolutionPlan(
       ...tree,
       updatedAt: cloneDate(now),
     };
+    if (plan.treePatch.status !== undefined) {
+      updated.status = plan.treePatch.status;
+    }
     if (plan.treePatch.isAuthentic !== undefined) {
       updated.isAuthentic = plan.treePatch.isAuthentic;
     }
@@ -506,6 +773,8 @@ export function applyReportResolutionPlan(
   applyUserPoints(state, plan.userPoints);
   applyVerifierRewards(state, plan.verifierRewards, now);
   applyBountyRewards(state, plan.bountyRewards, now);
+  applyTrancheRewards(state, plan.trancheRewards, now);
+  applyEpochShares(state, plan.epochShares, now);
 
   const logId = state.nextId("admin-log", (candidate) => state.adminLogs.has(candidate));
   state.adminLogs.set(logId, {

@@ -117,18 +117,20 @@ export default function CameraCaptureButton({
 
       const position = await getShutterPosition();
 
-      const assetFolder = isSafeTreeIdSegment(treeId)
-        ? purpose === "verification"
+      if (!isSafeTreeIdSegment(treeId)) {
+        throw new Error("Invalid tree id for photo upload.");
+      }
+      const assetFolder =
+        purpose === "verification"
           ? buildTreeVerificationAssetFolder(treeId)
-          : buildTreeEvidenceAssetFolder(treeId)
-        : undefined;
+          : buildTreeEvidenceAssetFolder(treeId);
 
       const timestamp = String(Math.floor(Date.now() / 1000));
       const paramsToSign: Record<string, string> = {
         timestamp,
         source: "uw",
         upload_preset: TREE_EVIDENCE_UPLOAD_PRESET,
-        ...(assetFolder ? { asset_folder: assetFolder } : {}),
+        asset_folder: assetFolder,
       };
 
       const signResponse = await fetch(
@@ -155,9 +157,7 @@ export default function CameraCaptureButton({
       formData.append("timestamp", timestamp);
       formData.append("source", "uw");
       formData.append("upload_preset", TREE_EVIDENCE_UPLOAD_PRESET);
-      if (assetFolder) {
-        formData.append("asset_folder", assetFolder);
-      }
+      formData.append("asset_folder", assetFolder);
       formData.append("signature", signPayload.signature);
 
       const uploadResponse = await fetch(

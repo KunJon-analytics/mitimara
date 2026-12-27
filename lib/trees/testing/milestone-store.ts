@@ -5,7 +5,7 @@ import {
   checkMilestoneQuorum,
   computeEffectiveStake,
   evaluateCollusionGuards,
-  planR1MilestoneSettlement,
+  planMilestoneSettlement,
 } from "../rules";
 import type {
   ExifStatus,
@@ -700,7 +700,7 @@ export function createInMemoryMilestoneStore(
           tree,
           outcome,
         );
-        const plan = planR1MilestoneSettlement(snapshot, now);
+        const plan = planMilestoneSettlement(snapshot, now);
 
         if (milestone.status !== "OPEN_LOCAL") {
           return failure(

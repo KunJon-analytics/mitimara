@@ -41,6 +41,9 @@ export type InMemoryTreeUser = {
   accurateVerifications?: number;
   totalVerifications?: number;
   stewardSuspendedUntil?: Date | null;
+  referralActivatedAt?: Date | null;
+  referralSurvivalBonusAt?: Date | null;
+  lastOperationalRefillAt?: Date | null;
   createdAt?: Date;
 };
 
@@ -54,6 +57,58 @@ export type InMemoryLocalBounty = {
   startDate: Date;
   endDate: Date;
   paymentId: string | null;
+  mode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
+};
+
+export type InMemoryRewardEpoch = {
+  id: string;
+  epochNumber: number;
+  status: "OPEN" | "SETTLING" | "SETTLED";
+  startsAt: Date;
+  endsAt: Date;
+  workBudgetPi: number;
+  policingBudgetPi: number;
+  referralBudgetPi: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type InMemoryEpochShare = {
+  id: string;
+  epochId: string;
+  userId: string;
+  pool: "WORK" | "POLICING" | "REFERRAL";
+  sourceType:
+    | "MILESTONE_PLANTING"
+    | "MILESTONE_90D"
+    | "MILESTONE_365D"
+    | "LOCAL_VERIFY"
+    | "JURY_VERIFY"
+    | "HONEYPOT_PASS"
+    | "POLICING_REPORT"
+    | "DISPUTE_PANEL"
+    | "REFERRAL_ACTIVATE"
+    | "REFERRAL_90D"
+    | "ROLLOVER"
+    | "GENESIS_MIGRATION";
+  sourceId: string;
+  shares: number;
+  status: "ACTIVE" | "REVOKED";
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type InMemoryBountyTrancheReward = {
+  id: string;
+  localBountyId: string;
+  userId: string;
+  stage: MilestoneStage;
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+  claimedAmount: number | null;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 export type InMemoryTree = {
@@ -210,6 +265,9 @@ export type InMemoryTreeStoreSeed = {
   milestoneVerifications?: readonly InMemoryMilestoneVerification[];
   juryAssignments?: readonly InMemoryJuryAssignment[];
   disputePanelVotes?: readonly InMemoryDisputePanelVote[];
+  rewardEpochs?: readonly InMemoryRewardEpoch[];
+  epochShares?: readonly InMemoryEpochShare[];
+  bountyTrancheRewards?: readonly InMemoryBountyTrancheReward[];
 };
 
 export type InMemoryTreeStoresSnapshot = {
@@ -225,6 +283,9 @@ export type InMemoryTreeStoresSnapshot = {
   milestoneVerifications: InMemoryMilestoneVerification[];
   juryAssignments: InMemoryJuryAssignment[];
   disputePanelVotes: InMemoryDisputePanelVote[];
+  rewardEpochs: InMemoryRewardEpoch[];
+  epochShares: InMemoryEpochShare[];
+  bountyTrancheRewards: InMemoryBountyTrancheReward[];
 };
 
 export type InMemoryTreeStores = {
@@ -240,6 +301,9 @@ export type InMemoryTreeStores = {
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
+  rewardEpochs: Map<string, InMemoryRewardEpoch>;
+  epochShares: Map<string, InMemoryEpochShare>;
+  bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
   ports: TreeStores;
   stats: {
     p2034Injected: number;
@@ -271,6 +335,18 @@ function cloneUser(user: InMemoryTreeUser): InMemoryTreeUser {
       user.stewardSuspendedUntil instanceof Date
         ? cloneDate(user.stewardSuspendedUntil)
         : (user.stewardSuspendedUntil ?? null),
+    referralActivatedAt:
+      user.referralActivatedAt instanceof Date
+        ? cloneDate(user.referralActivatedAt)
+        : (user.referralActivatedAt ?? null),
+    referralSurvivalBonusAt:
+      user.referralSurvivalBonusAt instanceof Date
+        ? cloneDate(user.referralSurvivalBonusAt)
+        : (user.referralSurvivalBonusAt ?? null),
+    lastOperationalRefillAt:
+      user.lastOperationalRefillAt instanceof Date
+        ? cloneDate(user.lastOperationalRefillAt)
+        : (user.lastOperationalRefillAt ?? null),
     createdAt:
       user.createdAt instanceof Date ? cloneDate(user.createdAt) : user.createdAt,
   };
@@ -279,8 +355,37 @@ function cloneUser(user: InMemoryTreeUser): InMemoryTreeUser {
 function cloneBounty(bounty: InMemoryLocalBounty): InMemoryLocalBounty {
   return {
     ...bounty,
+    mode: bounty.mode ?? "QUICK_PLANTING",
     startDate: cloneDate(bounty.startDate),
     endDate: cloneDate(bounty.endDate),
+  };
+}
+
+function cloneRewardEpoch(epoch: InMemoryRewardEpoch): InMemoryRewardEpoch {
+  return {
+    ...epoch,
+    startsAt: cloneDate(epoch.startsAt),
+    endsAt: cloneDate(epoch.endsAt),
+    createdAt: epoch.createdAt ? cloneDate(epoch.createdAt) : cloneDate(epoch.startsAt),
+    updatedAt: epoch.updatedAt ? cloneDate(epoch.updatedAt) : cloneDate(epoch.startsAt),
+  };
+}
+
+function cloneEpochShare(share: InMemoryEpochShare): InMemoryEpochShare {
+  return {
+    ...share,
+    createdAt: share.createdAt ? cloneDate(share.createdAt) : new Date(0),
+    updatedAt: share.updatedAt ? cloneDate(share.updatedAt) : new Date(0),
+  };
+}
+
+function cloneTrancheReward(
+  reward: InMemoryBountyTrancheReward,
+): InMemoryBountyTrancheReward {
+  return {
+    ...reward,
+    createdAt: reward.createdAt ? cloneDate(reward.createdAt) : new Date(0),
+    updatedAt: reward.updatedAt ? cloneDate(reward.updatedAt) : new Date(0),
   };
 }
 
@@ -429,6 +534,9 @@ type TreeStateBackup = {
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
+  rewardEpochs: Map<string, InMemoryRewardEpoch>;
+  epochShares: Map<string, InMemoryEpochShare>;
+  bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
 };
 
 function restoreMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
@@ -451,6 +559,9 @@ export type InMemoryTreeState = {
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
+  rewardEpochs: Map<string, InMemoryRewardEpoch>;
+  epochShares: Map<string, InMemoryEpochShare>;
+  bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
   stats: {
     p2034Injected: number;
     p2034Retries: number;
@@ -483,6 +594,9 @@ export function createInMemoryState(
   >();
   const juryAssignments = new Map<string, InMemoryJuryAssignment>();
   const disputePanelVotes = new Map<string, InMemoryDisputePanelVote>();
+  const rewardEpochs = new Map<string, InMemoryRewardEpoch>();
+  const epochShares = new Map<string, InMemoryEpochShare>();
+  const bountyTrancheRewards = new Map<string, InMemoryBountyTrancheReward>();
   const stats = { p2034Injected: 0, p2034Retries: 0 };
   const counters = new Map<string, number>();
   let pendingP2034 = 0;
@@ -526,6 +640,15 @@ export function createInMemoryState(
   }
   for (const vote of seed.disputePanelVotes ?? []) {
     disputePanelVotes.set(vote.id, cloneDisputePanelVote(vote));
+  }
+  for (const epoch of seed.rewardEpochs ?? []) {
+    rewardEpochs.set(epoch.id, cloneRewardEpoch(epoch));
+  }
+  for (const share of seed.epochShares ?? []) {
+    epochShares.set(share.id, cloneEpochShare(share));
+  }
+  for (const reward of seed.bountyTrancheRewards ?? []) {
+    bountyTrancheRewards.set(reward.id, cloneTrancheReward(reward));
   }
 
   function nextId(prefix: string, exists: (id: string) => boolean): string {
@@ -619,6 +742,24 @@ export function createInMemoryState(
           cloneDisputePanelVote(vote),
         ]),
       ),
+      rewardEpochs: new Map(
+        [...rewardEpochs.entries()].map(([id, epoch]) => [
+          id,
+          cloneRewardEpoch(epoch),
+        ]),
+      ),
+      epochShares: new Map(
+        [...epochShares.entries()].map(([id, share]) => [
+          id,
+          cloneEpochShare(share),
+        ]),
+      ),
+      bountyTrancheRewards: new Map(
+        [...bountyTrancheRewards.entries()].map(([id, reward]) => [
+          id,
+          cloneTrancheReward(reward),
+        ]),
+      ),
     };
   }
 
@@ -635,6 +776,9 @@ export function createInMemoryState(
     restoreMap(milestoneVerifications, backup.milestoneVerifications);
     restoreMap(juryAssignments, backup.juryAssignments);
     restoreMap(disputePanelVotes, backup.disputePanelVotes);
+    restoreMap(rewardEpochs, backup.rewardEpochs);
+    restoreMap(epochShares, backup.epochShares);
+    restoreMap(bountyTrancheRewards, backup.bountyTrancheRewards);
   }
 
   function injectP2034IfPending(): void {
@@ -684,6 +828,9 @@ export function createInMemoryState(
     milestoneVerifications,
     juryAssignments,
     disputePanelVotes,
+    rewardEpochs,
+    epochShares,
+    bountyTrancheRewards,
     stats,
     nextId,
     nextTreeCode,
@@ -729,6 +876,15 @@ export function createInMemoryState(
           .sort((a, b) => a.id.localeCompare(b.id)),
         disputePanelVotes: [...disputePanelVotes.values()]
           .map(cloneDisputePanelVote)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        rewardEpochs: [...rewardEpochs.values()]
+          .map(cloneRewardEpoch)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        epochShares: [...epochShares.values()]
+          .map(cloneEpochShare)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        bountyTrancheRewards: [...bountyTrancheRewards.values()]
+          .map(cloneTrancheReward)
           .sort((a, b) => a.id.localeCompare(b.id)),
       };
     },

@@ -5,7 +5,6 @@ import {
   buildTreeVerificationAssetFolder,
 } from "@/lib/media/rules";
 import { createTestMediaHarness } from "@/lib/media/testing";
-import { r1BridgePoints } from "@/config/rules";
 import { buildTreeEventId } from "@/lib/trees/rules";
 import {
   createSimulatedTreeStepPort,
@@ -725,11 +724,11 @@ describe("TreeLifecycle v2 local verification", () => {
       dateVerified: NOW,
     });
     expect(snapshot.users.find((user) => user.id === PLANTER.id)).toMatchObject({
-      points: 10 + r1BridgePoints.planting,
+      points: 10 + 5 + 5,
       trustScore: 44,
     });
     expect(snapshot.users.find((user) => user.id === VERIFIER.id)).toMatchObject({
-      points: 20 - 3 + r1BridgePoints.localVerify,
+      points: 20 - 3 + 3 + 1,
       trustScore: 42,
       accurateVerifications: 1,
       totalVerifications: 1,

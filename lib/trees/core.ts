@@ -9,7 +9,6 @@ import {
   checkPhysicalProximity,
   evaluateCollusionGuards,
   formatDisputePanelEscalatedNotice,
-  formatReportResolvedNotice,
   getTreeEvidenceAuthorization,
   getTreeVerificationUploadAuthorization,
 } from "./rules";
@@ -802,6 +801,19 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     }
   }
 
+  async function claimOperationalRefill(
+    caller: TreeCaller,
+  ): Promise<TreeResult<{ points: number }>> {
+    try {
+      return await stores.lifecycle.claimOperationalRefill(
+        { callerId: caller.id },
+        now(),
+      );
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
   return {
     createTree,
     editTreeInfo,
@@ -815,6 +827,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     submitLocalVerification,
     claimNextJuryAssignment,
     submitJuryVote,
+    claimOperationalRefill,
   };
 }
 
@@ -974,14 +987,6 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
             id: buildTreeEventId.reportResolved(result.reportId),
             name: "tree/report.resolved",
             data: payload,
-          });
-          await emitSafely(deps, {
-            id: buildTreeEventId.tgDisputePanelResolved(result.reportId),
-            name: "notifications/telegram.post",
-            data: {
-              message: formatReportResolvedNotice(payload, deps.config),
-              type: "BUG_REPORT",
-            },
           });
         }
       } else if (result.escalatedToAdmin) {

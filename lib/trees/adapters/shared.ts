@@ -1,4 +1,10 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import type {
+  EpochPool,
+  EpochShareSource,
+  LocalBountyMode,
+  MilestoneStage,
+} from "@/generated/prisma/enums";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 import {
@@ -7,6 +13,9 @@ import {
 } from "../rules";
 import type {
   BountyRewardAdjustment,
+  BountyTrancheRewardAdjustment,
+  EpochShareMint,
+  ReferralActivationPlan,
   ReportResolutionPlan,
   TreeFailure,
   TreeFailureCode,
@@ -95,6 +104,254 @@ export async function loadBountyRewards(
   return rewards;
 }
 
+export async function loadLocalBountyMode(
+  tx: Prisma.TransactionClient,
+  localBountyId: string | null,
+): Promise<LocalBountyMode | null> {
+  if (localBountyId === null) {
+    return null;
+  }
+  const bounty = await tx.localBounty.findUnique({
+    where: { id: localBountyId },
+    select: { mode: true },
+  });
+  return bounty?.mode ?? null;
+}
+
+export type BountyTrancheRewardSnapshot = Readonly<{
+  isClaimed: boolean;
+  treesPlanted: number;
+  treesVerified: number;
+}>;
+
+export async function loadBountyTrancheRewards(
+  tx: Prisma.TransactionClient,
+  localBountyId: string | null,
+  stage: MilestoneStage | null,
+): Promise<Map<string, BountyTrancheRewardSnapshot>> {
+  const rewards = new Map<string, BountyTrancheRewardSnapshot>();
+  if (localBountyId === null || stage === null) {
+    return rewards;
+  }
+  const rows = await tx.bountyTrancheReward.findMany({
+    where: { localBountyId, stage },
+    select: {
+      userId: true,
+      isClaimed: true,
+      treesPlanted: true,
+      treesVerified: true,
+    },
+  });
+  for (const row of rows) {
+    rewards.set(row.userId, {
+      isClaimed: row.isClaimed,
+      treesPlanted: row.treesPlanted,
+      treesVerified: row.treesVerified,
+    });
+  }
+  return rewards;
+}
+
+export async function getOpenEpochId(
+  tx: Prisma.TransactionClient,
+): Promise<string | null> {
+  const epoch = await tx.rewardEpoch.findFirst({
+    where: { status: "OPEN" },
+    orderBy: { epochNumber: "desc" },
+    select: { id: true },
+  });
+  return epoch?.id ?? null;
+}
+
+export async function applyEpochShares(
+  tx: Prisma.TransactionClient,
+  shares: readonly EpochShareMint[],
+  now: Date,
+): Promise<void> {
+  if (shares.length === 0) {
+    return;
+  }
+  const data: Array<{
+    epochId: string;
+    userId: string;
+    pool: EpochPool;
+    sourceType: EpochShareSource;
+    sourceId: string;
+    shares: number;
+    status: "ACTIVE";
+    createdAt: Date;
+    updatedAt: Date;
+  }> = shares.map((share) => ({
+    epochId: share.epochId,
+    userId: share.userId,
+    pool: share.pool,
+    sourceType: share.sourceType,
+    sourceId: share.sourceId,
+    shares: share.shares,
+    status: "ACTIVE",
+    createdAt: now,
+    updatedAt: now,
+  }));
+  await tx.epochShare.createMany({
+    data,
+    skipDuplicates: true,
+  });
+}
+
+export async function applyReferralActivation(
+  tx: Prisma.TransactionClient,
+  activation: ReferralActivationPlan | null,
+  now: Date,
+): Promise<void> {
+  if (activation === null) {
+    return;
+  }
+  const claimed =
+    activation.field === "referralActivatedAt"
+      ? await tx.user.updateMany({
+          where: { id: activation.planterId, referralActivatedAt: null },
+          data: { referralActivatedAt: now },
+        })
+      : await tx.user.updateMany({
+          where: {
+            id: activation.planterId,
+            referralSurvivalBonusAt: null,
+          },
+          data: { referralSurvivalBonusAt: now },
+        });
+  if (claimed.count !== 1) {
+    return;
+  }
+  const referrer = await tx.user.findFirst({
+    where: { username: activation.referrerUsername },
+    select: { id: true },
+  });
+  if (!referrer || referrer.id === activation.planterId) {
+    return;
+  }
+  await applyEpochShares(
+    tx,
+    [
+      {
+        epochId: activation.epochId,
+        userId: referrer.id,
+        pool: activation.pool,
+        sourceType: activation.sourceType,
+        sourceId: activation.sourceId,
+        shares: activation.shares,
+      },
+    ],
+    now,
+  );
+}
+
+export async function applyEpochShareRevocations(
+  tx: Prisma.TransactionClient,
+  milestoneId: string,
+  now: Date,
+): Promise<number> {
+  const revoked = await tx.epochShare.updateMany({
+    where: {
+      sourceId: milestoneId,
+      sourceType: {
+        in: [
+          "MILESTONE_PLANTING",
+          "MILESTONE_90D",
+          "MILESTONE_365D",
+          "LOCAL_VERIFY",
+          "JURY_VERIFY",
+        ],
+      },
+      status: "ACTIVE",
+      epoch: { status: "OPEN" },
+    },
+    data: {
+      status: "REVOKED",
+      updatedAt: now,
+    },
+  });
+  return revoked.count;
+}
+
+export async function applyTrancheRewards(
+  tx: Prisma.TransactionClient,
+  adjustments: readonly BountyTrancheRewardAdjustment[],
+  now: Date,
+): Promise<void> {
+  for (const adjustment of adjustments) {
+    const existing = await tx.bountyTrancheReward.findUnique({
+      where: {
+        localBountyId_userId_stage: {
+          localBountyId: adjustment.localBountyId,
+          userId: adjustment.userId,
+          stage: adjustment.stage,
+        },
+      },
+      select: {
+        id: true,
+        isClaimed: true,
+        treesPlanted: true,
+        treesVerified: true,
+      },
+    });
+
+    if (adjustment.delta > 0) {
+      if (existing) {
+        if (existing.isClaimed) {
+          continue;
+        }
+        const next = Math.max(
+          0,
+          existing[adjustment.field] + adjustment.delta,
+        );
+        const data =
+          adjustment.field === "treesPlanted"
+            ? { treesPlanted: next, updatedAt: now }
+            : { treesVerified: next, updatedAt: now };
+        await tx.bountyTrancheReward.updateMany({
+          where: { id: existing.id, isClaimed: false },
+          data,
+        });
+      } else if (adjustment.createIfMissing) {
+        await tx.bountyTrancheReward.create({
+          data: {
+            localBountyId: adjustment.localBountyId,
+            userId: adjustment.userId,
+            stage: adjustment.stage,
+            treesPlanted:
+              adjustment.field === "treesPlanted" ? adjustment.delta : 0,
+            treesVerified:
+              adjustment.field === "treesVerified" ? adjustment.delta : 0,
+            isClaimed: false,
+            createdAt: now,
+            updatedAt: now,
+          },
+          select: { id: true },
+        });
+      }
+      continue;
+    }
+
+    if (adjustment.delta < 0) {
+      if (!existing || existing.isClaimed) {
+        continue;
+      }
+      const next = Math.max(
+        0,
+        existing[adjustment.field] + adjustment.delta,
+      );
+      const data =
+        adjustment.field === "treesPlanted"
+          ? { treesPlanted: next, updatedAt: now }
+          : { treesVerified: next, updatedAt: now };
+      await tx.bountyTrancheReward.updateMany({
+        where: { id: existing.id, isClaimed: false },
+        data,
+      });
+    }
+  }
+}
+
 export async function applyUserPoints(
   tx: Prisma.TransactionClient,
   adjustments: readonly UserPointAdjustment[],
@@ -158,6 +415,7 @@ export async function applyTreePatch(
   now: Date,
 ): Promise<void> {
   const hasTreePatch =
+    treePatch.status !== undefined ||
     treePatch.isAuthentic !== undefined ||
     treePatch.archivedAt !== undefined ||
     treePatch.rewardClaimed !== undefined;
@@ -165,11 +423,15 @@ export async function applyTreePatch(
     return;
   }
   const treeData: {
+    status?: ReportResolutionPlan["treePatch"]["status"];
     isAuthentic?: boolean;
     archivedAt?: Date | null;
     rewardClaimed?: boolean;
     updatedAt: Date;
   } = { updatedAt: now };
+  if (treePatch.status !== undefined) {
+    treeData.status = treePatch.status;
+  }
   if (treePatch.isAuthentic !== undefined) {
     treeData.isAuthentic = treePatch.isAuthentic;
   }

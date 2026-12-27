@@ -734,7 +734,6 @@ describe("notices v2 event IDs", () => {
     const tgBuilders = [
       () => buildTreeEventId.tgMilestoneVerified("m-1"),
       () => buildTreeEventId.tgMilestoneRejected("m-1"),
-      () => buildTreeEventId.tgDisputePanelResolved("report-1"),
       () => buildTreeEventId.tgDisputePanelEscalated("report-1"),
     ];
     for (const buildId of tgBuilders) {
@@ -785,6 +784,8 @@ describe("planR1MilestoneSettlement", () => {
             treeIsAuthentic: true,
             channel: "LOCAL_PHYSICAL",
             rewardSettled: false,
+            stakeDebited: 3,
+            verifierPoints: 20,
           },
           {
             id: "v-true-jury",
@@ -792,6 +793,8 @@ describe("planR1MilestoneSettlement", () => {
             treeIsAuthentic: true,
             channel: "STEWARD_JURY",
             rewardSettled: false,
+            stakeDebited: 2,
+            verifierPoints: 10,
           },
           {
             id: "v-false",
@@ -818,8 +821,8 @@ describe("planR1MilestoneSettlement", () => {
     });
     expect(plan.userPoints).toEqual([
       { userId: "planter-1", ecosystemDelta: 10, policingDelta: 0 },
-      { userId: "verifier-true", ecosystemDelta: 6, policingDelta: 0 },
-      { userId: "verifier-jury", ecosystemDelta: 4, policingDelta: 0 },
+      { userId: "verifier-true", ecosystemDelta: 4, policingDelta: 0 },
+      { userId: "verifier-jury", ecosystemDelta: 3, policingDelta: 0 },
     ]);
     expect(plan.trustUpdates).toEqual([
       { userId: "planter-1", delta: 4 },
@@ -907,6 +910,8 @@ describe("planR1MilestoneSettlement", () => {
             treeIsAuthentic: false,
             channel: "LOCAL_PHYSICAL",
             rewardSettled: false,
+            stakeDebited: 3,
+            verifierPoints: 10,
           },
         ],
       }),
@@ -922,7 +927,7 @@ describe("planR1MilestoneSettlement", () => {
       isAuthentic: false,
     });
     expect(plan.userPoints).toEqual([
-      { userId: "verifier-false", ecosystemDelta: 6, policingDelta: 0 },
+      { userId: "verifier-false", ecosystemDelta: 4, policingDelta: 0 },
     ]);
     expect(plan.trustUpdates).toEqual([
       { userId: "planter-1", delta: -25 },
@@ -937,15 +942,7 @@ describe("planR1MilestoneSettlement", () => {
         rewardSettled: true,
       },
     ]);
-    expect(plan.bountyRewards).toEqual([
-      {
-        userId: "verifier-false",
-        localBountyId: "bounty-1",
-        field: "treesVerified",
-        delta: 1,
-        createIfMissing: true,
-      },
-    ]);
+    expect(plan.bountyRewards).toEqual([]);
     expect(plan.nextMilestoneWindow).toBeNull();
   });
 
@@ -966,6 +963,8 @@ describe("planR1MilestoneSettlement", () => {
             treeIsAuthentic: true,
             channel: "STEWARD_JURY",
             rewardSettled: false,
+            stakeDebited: 2,
+            verifierPoints: 10,
           },
         ],
       }),
@@ -974,8 +973,7 @@ describe("planR1MilestoneSettlement", () => {
 
     expect(plan.treePatch).toEqual({ status: "ESTABLISHED" });
     expect(plan.userPoints).toEqual([
-      { userId: "planter-1", ecosystemDelta: 10, policingDelta: 0 },
-      { userId: "verifier-1", ecosystemDelta: 4, policingDelta: 0 },
+      { userId: "verifier-1", ecosystemDelta: 3, policingDelta: 0 },
     ]);
     expect(plan.trustUpdates).toEqual([
       { userId: "planter-1", delta: 6 },
@@ -1062,6 +1060,8 @@ describe("planR1MilestoneSettlement", () => {
             treeIsAuthentic: true,
             channel: "LOCAL_PHYSICAL",
             rewardSettled: false,
+            stakeDebited: 3,
+            verifierPoints: 20,
             bountyReward: { isClaimed: true },
           },
         ],
@@ -1072,7 +1072,7 @@ describe("planR1MilestoneSettlement", () => {
     expect(plan.bountyRewards).toEqual([]);
     expect(plan.userPoints).toEqual([
       { userId: "planter-1", ecosystemDelta: 10, policingDelta: 0 },
-      { userId: "verifier-1", ecosystemDelta: 6, policingDelta: 0 },
+      { userId: "verifier-1", ecosystemDelta: 4, policingDelta: 0 },
     ]);
     expect(plan.trustUpdates).toEqual([
       { userId: "planter-1", delta: 4 },
@@ -1098,9 +1098,7 @@ describe("planR1MilestoneSettlement", () => {
     });
     expect(plan.trustUpdates).toEqual([{ userId: "planter-1", delta: 8 }]);
     expect(plan.nextMilestoneWindow).toBeNull();
-    expect(plan.userPoints).toEqual([
-      { userId: "planter-1", ecosystemDelta: 10, policingDelta: 0 },
-    ]);
+    expect(plan.userPoints).toEqual([]);
   });
 
   it("is idempotent for already-settled verifier rows", () => {

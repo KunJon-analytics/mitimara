@@ -3,7 +3,7 @@ import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import {
   computeEffectiveStake,
   computeSurvivalWindow,
-  planR1MilestoneSettlement,
+  planMilestoneSettlement,
 } from "../rules";
 import type {
   EscalateUnverifiedResult,
@@ -39,6 +39,7 @@ export function createInMemoryWorkersV2Store(
   | "openSurvivalWindows"
   | "expireStaleJuryAssignments"
   | "expireAiRejectedMilestones"
+  | "escalateTimedOutDisputes"
 > {
   async function loadMilestoneForScreening(
     milestoneId: string,
@@ -385,7 +386,7 @@ export function createInMemoryWorkersV2Store(
             tree,
             "VERIFIED_FAKE",
           );
-          const plan = planR1MilestoneSettlement(snapshot, now);
+          const plan = planMilestoneSettlement(snapshot, now);
           state.milestones.set(milestone.id, {
             ...milestone,
             status: "VERIFIED_FAKE",
@@ -436,6 +437,33 @@ export function createInMemoryWorkersV2Store(
     });
   }
 
+  async function escalateTimedOutDisputes(
+    now: Date,
+  ): Promise<{ escalatedCount: number }> {
+    return state.runSerializable<{ escalatedCount: number }>(() => {
+      const cutoff = new Date(
+        now.getTime() -
+          verificationV2Config.disputePanelTimeoutHours * HOUR_MS,
+      );
+      let escalatedCount = 0;
+      for (const report of [...state.reports.values()]) {
+        if (
+          report.status === "PENDING" &&
+          report.escalatedToAdmin !== true &&
+          report.createdAt.getTime() <= cutoff.getTime()
+        ) {
+          state.reports.set(report.id, {
+            ...report,
+            escalatedToAdmin: true,
+            updatedAt: cloneDate(now),
+          });
+          escalatedCount += 1;
+        }
+      }
+      return { escalatedCount };
+    });
+  }
+
   return {
     loadMilestoneForScreening,
     applyMilestoneScreen,
@@ -443,5 +471,6 @@ export function createInMemoryWorkersV2Store(
     openSurvivalWindows,
     expireStaleJuryAssignments,
     expireAiRejectedMilestones,
+    escalateTimedOutDisputes,
   };
 }

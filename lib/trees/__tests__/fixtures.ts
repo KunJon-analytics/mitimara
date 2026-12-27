@@ -153,6 +153,7 @@ export function makeBounty(
   return {
     id: "bounty-1",
     title: "Bounty",
+    mode: "QUICK_PLANTING",
     centerLatitude: 1.5,
     centerLongitude: 2.5,
     radius: 5,
@@ -370,7 +371,7 @@ export function createPrismaMock(): PrismaMock {
       "updateMany",
       "count",
     ],
-    user: ["findUnique", "update", "updateMany"],
+    user: ["findUnique", "findFirst", "update", "updateMany"],
     media: [
       "findUnique",
       "findFirst",
@@ -439,6 +440,14 @@ export function createPrismaMock(): PrismaMock {
     ],
     adminLogAction: ["findUnique", "findFirst", "create"],
     localBounty: ["findUnique"],
+    rewardEpoch: ["findFirst", "findUnique"],
+    epochShare: ["createMany", "updateMany", "findMany"],
+    bountyTrancheReward: [
+      "findUnique",
+      "findMany",
+      "create",
+      "updateMany",
+    ],
   };
 
   const tx: Record<string, Record<string, ReturnType<typeof vi.fn>>> = {};

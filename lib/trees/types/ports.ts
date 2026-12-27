@@ -197,6 +197,10 @@ export type TreeLifecycleStorePort = Readonly<{
     },
     now: Date,
   ): Promise<TreeResult<JuryVoteResult>>;
+  claimOperationalRefill(
+    input: { callerId: string },
+    now: Date,
+  ): Promise<TreeResult<{ points: number }>>;
 }>;
 
 export type TreePolicingStorePort = Readonly<{
@@ -339,6 +343,7 @@ export type TreeWorkerStorePort = Readonly<{
   openSurvivalWindows(now: Date): Promise<OpenSurvivalWindowsResult>;
   expireStaleJuryAssignments(now: Date): Promise<ExpireStaleJuryResult>;
   expireAiRejectedMilestones(now: Date): Promise<ExpireAiRejectedResult>;
+  escalateTimedOutDisputes(now: Date): Promise<{ escalatedCount: number }>;
 }>;
 
 export type TreeStores = Readonly<{
@@ -437,6 +442,9 @@ export type TreeLifecycle = Readonly<{
     caller: TreeCaller,
     input: { assignmentId: string; isAuthentic: boolean; notes?: string },
   ): Promise<TreeResult<JuryVoteResult>>;
+  claimOperationalRefill(
+    caller: TreeCaller,
+  ): Promise<TreeResult<{ points: number }>>;
 }>;
 
 export type TreePolicing = Readonly<{
@@ -510,6 +518,9 @@ export type TreeWorkers = Readonly<{
   expireAiRejectedMilestones(
     steps: TreeStepPort,
   ): Promise<ExpireAiRejectedResult>;
+  escalateTimedOutDisputes(
+    steps: TreeStepPort,
+  ): Promise<{ escalatedCount: number }>;
 }>;
 
 export type TreeDeps = Readonly<{

@@ -43,8 +43,6 @@ export const buildTreeEventId = {
     `notifications/telegram.post:milestone-verified:${milestoneId}`,
   tgMilestoneRejected: (milestoneId: string) =>
     `notifications/telegram.post:milestone-rejected:${milestoneId}`,
-  tgDisputePanelResolved: (reportId: string) =>
-    `notifications/telegram.post:dispute-panel-resolved:${reportId}`,
   tgDisputePanelEscalated: (reportId: string) =>
     `notifications/telegram.post:dispute-panel-escalated:${reportId}`,
 } as const;

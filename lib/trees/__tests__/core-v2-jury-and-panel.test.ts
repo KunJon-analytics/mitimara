@@ -197,8 +197,8 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
     });
     const user = harness.stores.users.get(STEWARD.id);
     expect(user).toMatchObject({
-      // 20 - 1 stake + 4 jury bridge points
-      points: 23,
+      // 20 - 1 stake + 1 stake refund + 1 verify refill
+      points: 21,
       trustScore: 93,
     });
     expect(harness.stores.juryAssignments.get(claimed.assignmentId)).toMatchObject({
@@ -547,8 +547,8 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
     })).toMatchObject({ ok: true, settled: true });
     const realPoints = realHarness.stores.users.get(STEWARD.id)?.points ?? 0;
 
-    expect(honeypotPoints).toBe(23);
-    expect(realPoints).toBe(23);
+    expect(honeypotPoints).toBe(21);
+    expect(realPoints).toBe(21);
     expect(honeypotPoints).toBe(realPoints);
   });
 
@@ -619,7 +619,7 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
       ),
     ).toBe(true);
     expect(snapshot.users.find((user) => user.id === STEWARD.id)).toMatchObject({
-      points: 20 - 1 + 4,
+      points: 20 - 1 + 1 + 1,
       trustScore: 92,
     });
   });
@@ -1026,7 +1026,7 @@ describe("TreePolicing v2 Dispute Panel", () => {
           event.id ===
             `notifications/telegram.post:dispute-panel-resolved:report-1`,
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("emits a dispute panel escalation Telegram notice when a panel splits", async () => {
