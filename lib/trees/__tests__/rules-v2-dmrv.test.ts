@@ -923,8 +923,8 @@ describe("planR1MilestoneSettlement", () => {
     ]);
     expect(plan.trustUpdates).toEqual([
       { userId: "planter-1", delta: -25 },
-      // miss (-5) + colluding authentic verifier (-12)
-      { userId: "verifier-true", delta: -17 },
+      // colluding authentic verifier receives only -12 (no stacked -5 miss)
+      { userId: "verifier-true", delta: -12 },
       { userId: "verifier-false", delta: 2 },
     ]);
     expect(plan.verifierRewards).toEqual([
@@ -934,18 +934,27 @@ describe("planR1MilestoneSettlement", () => {
         rewardSettled: true,
       },
     ]);
-    expect(plan.bountyRewards).toEqual([]);
+    expect(plan.bountyRewards).toEqual([
+      {
+        userId: "verifier-false",
+        localBountyId: "bounty-1",
+        field: "treesVerified",
+        delta: 1,
+        createIfMissing: true,
+      },
+    ]);
     expect(plan.nextMilestoneWindow).toBeNull();
   });
 
-  it("settles SURVIVAL_90D authentic with +6 planter trust, Day-365 window, and no QUICK_PLANTING increments", () => {
+  it("settles SURVIVAL_90D authentic with +6 planter trust, Day-365 window anchored at plantedVerifiedAt, and no QUICK_PLANTING increments", () => {
+    const plantedVerifiedAt = daysBefore(90);
     const plan = planR1MilestoneSettlement(
       makeSnapshot({
         milestone: { stage: "SURVIVAL_90D" },
         tree: {
           status: "ESTABLISHED",
           isAuthentic: true,
-          dateVerified: daysBefore(90),
+          dateVerified: plantedVerifiedAt,
         },
         verifications: [
           {
@@ -972,9 +981,100 @@ describe("planR1MilestoneSettlement", () => {
     expect(plan.bountyRewards).toEqual([]);
     expect(plan.nextMilestoneWindow).toEqual({
       stage: "SURVIVAL_365D",
-      opensAt: new Date(NOW.getTime() + 335 * DAY_MS),
-      closesAt: new Date(NOW.getTime() + 410 * DAY_MS),
+      opensAt: new Date(plantedVerifiedAt.getTime() + 335 * DAY_MS),
+      closesAt: new Date(plantedVerifiedAt.getTime() + 410 * DAY_MS),
     });
+  });
+
+  it("schedules SURVIVAL_365D from plantedVerifiedAt + 335d..+410d when SURVIVAL_90D verifies at Day 90", () => {
+    const plantedVerifiedAt = new Date("2026-01-01T00:00:00.000Z");
+    const day90 = new Date(plantedVerifiedAt.getTime() + 90 * DAY_MS);
+
+    const plan = planR1MilestoneSettlement(
+      makeSnapshot({
+        milestone: { stage: "SURVIVAL_90D" },
+        tree: {
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: plantedVerifiedAt,
+        },
+      }),
+      day90,
+    );
+
+    expect(plan.milestonePatch.verifiedAt).toBe(day90);
+    expect(plan.nextMilestoneWindow).toEqual({
+      stage: "SURVIVAL_365D",
+      opensAt: new Date(plantedVerifiedAt.getTime() + 335 * DAY_MS),
+      closesAt: new Date(plantedVerifiedAt.getTime() + 410 * DAY_MS),
+    });
+    expect(plan.nextMilestoneWindow?.opensAt).not.toEqual(
+      new Date(day90.getTime() + 335 * DAY_MS),
+    );
+  });
+
+  it("defaults a missing bountyMode to QUICK_PLANTING when a local bounty is linked", () => {
+    const plan = planR1MilestoneSettlement(
+      makeSnapshot({
+        tree: { localBountyId: "bounty-1", bountyMode: undefined },
+        verifications: [
+          {
+            id: "v-1",
+            verifierId: "verifier-1",
+            treeIsAuthentic: true,
+            channel: "LOCAL_PHYSICAL",
+            rewardSettled: false,
+          },
+        ],
+      }),
+      NOW,
+    );
+
+    expect(plan.bountyRewards).toEqual([
+      {
+        userId: "planter-1",
+        localBountyId: "bounty-1",
+        field: "treesPlanted",
+        delta: 1,
+        createIfMissing: true,
+      },
+      {
+        userId: "verifier-1",
+        localBountyId: "bounty-1",
+        field: "treesVerified",
+        delta: 1,
+        createIfMissing: true,
+      },
+    ]);
+  });
+
+  it("skips QUICK_PLANTING bounty increments when the participant reward is already claimed but keeps points and trust", () => {
+    const plan = planR1MilestoneSettlement(
+      makeSnapshot({
+        tree: { planterBountyReward: { isClaimed: true } },
+        verifications: [
+          {
+            id: "v-1",
+            verifierId: "verifier-1",
+            treeIsAuthentic: true,
+            channel: "LOCAL_PHYSICAL",
+            rewardSettled: false,
+            bountyReward: { isClaimed: true },
+          },
+        ],
+      }),
+      NOW,
+    );
+
+    expect(plan.bountyRewards).toEqual([]);
+    expect(plan.userPoints).toEqual([
+      { userId: "planter-1", ecosystemDelta: 10, policingDelta: 0 },
+      { userId: "verifier-1", ecosystemDelta: 6, policingDelta: 0 },
+    ]);
+    expect(plan.trustUpdates).toEqual([
+      { userId: "planter-1", delta: 4 },
+      { userId: "verifier-1", delta: 2 },
+    ]);
   });
 
   it("settles SURVIVAL_365D authentic to MATURED with +8 planter trust and no next window", () => {

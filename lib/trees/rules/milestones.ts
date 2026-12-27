@@ -215,7 +215,7 @@ export function planR1MilestoneSettlement(
   const isQuickPlantingPlanting =
     milestone.stage === "PLANTING" &&
     tree.localBountyId !== null &&
-    tree.bountyMode === "QUICK_PLANTING";
+    (tree.bountyMode ?? "QUICK_PLANTING") === "QUICK_PLANTING";
 
   if (authentic) {
     const planterBridgePoints =
@@ -231,7 +231,11 @@ export function planR1MilestoneSettlement(
     });
     addTrust(tree.planterId, deltas.planterAuthentic[milestone.stage]);
 
-    if (isQuickPlantingPlanting && tree.localBountyId !== null) {
+    if (
+      isQuickPlantingPlanting &&
+      tree.localBountyId !== null &&
+      tree.planterBountyReward?.isClaimed !== true
+    ) {
       bountyRewards.push({
         userId: tree.planterId,
         localBountyId: tree.localBountyId,
@@ -251,13 +255,12 @@ export function planR1MilestoneSettlement(
 
     const matchesFinalVerdict = verification.treeIsAuthentic === authentic;
     if (!matchesFinalVerdict) {
-      addTrust(verification.verifierId, deltas.verificationMiss);
-      if (!authentic && verification.treeIsAuthentic) {
-        addTrust(
-          verification.verifierId,
-          deltas.milestoneFakeColludingVerifier,
-        );
-      }
+      addTrust(
+        verification.verifierId,
+        !authentic && verification.treeIsAuthentic
+          ? deltas.milestoneFakeColludingVerifier
+          : deltas.verificationMiss,
+      );
       continue;
     }
 
@@ -278,9 +281,9 @@ export function planR1MilestoneSettlement(
     });
 
     if (
-      authentic &&
       isQuickPlantingPlanting &&
-      tree.localBountyId !== null
+      tree.localBountyId !== null &&
+      verification.bountyReward?.isClaimed !== true
     ) {
       bountyRewards.push({
         userId: verification.verifierId,
@@ -322,9 +325,10 @@ export function planR1MilestoneSettlement(
       ...computeSurvivalWindow(now, "SURVIVAL_90D"),
     };
   } else if (authentic && milestone.stage === "SURVIVAL_90D") {
+    const plantedVerifiedAt = tree.dateVerified ?? now;
     nextMilestoneWindow = {
       stage: "SURVIVAL_365D",
-      ...computeSurvivalWindow(now, "SURVIVAL_365D"),
+      ...computeSurvivalWindow(plantedVerifiedAt, "SURVIVAL_365D"),
     };
   }
 

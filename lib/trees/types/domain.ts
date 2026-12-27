@@ -347,7 +347,8 @@ export type MilestoneSettlementSnapshot = Readonly<{
     isAuthentic: boolean;
     dateVerified: Date | null;
     localBountyId: string | null;
-    bountyMode: "QUICK_PLANTING" | "SURVIVAL_ESCROW" | null;
+    bountyMode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW" | null;
+    planterBountyReward?: Readonly<{ isClaimed: boolean }> | null;
   }>;
   verifications: readonly Readonly<{
     id: string;
@@ -355,6 +356,7 @@ export type MilestoneSettlementSnapshot = Readonly<{
     treeIsAuthentic: boolean;
     channel: VerificationChannel;
     rewardSettled: boolean;
+    bountyReward?: Readonly<{ isClaimed: boolean }> | null;
   }>[];
 }>;
 
