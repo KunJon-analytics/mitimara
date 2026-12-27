@@ -36,6 +36,13 @@ export async function claimDisputeCase(params: unknown) {
     assignment: {
       reportId: result.reportId,
       expiresAt: result.expiresAt,
+      treeId: result.treeId,
+      reportText: result.reportText,
+      treeIsAuthentic: result.treeIsAuthentic,
+      milestoneStage: result.milestoneStage,
+      latitude: result.latitude,
+      longitude: result.longitude,
+      mediaUrls: result.mediaUrls,
     },
   };
 }

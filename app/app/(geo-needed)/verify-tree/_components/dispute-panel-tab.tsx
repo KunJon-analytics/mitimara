@@ -9,11 +9,14 @@ import {
   claimDisputeCase,
   submitDisputeVote,
 } from "@/actions/tree/dispute-panel";
+import { StatusBadge } from "@/components/app/operate-primitives";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
+import type { MilestoneStage } from "@/generated/prisma/enums";
+import { MILESTONE_STAGE_LABELS } from "@/lib/app/status-mappers";
 import type { ProfileData } from "@/lib/validations/profile";
 import { cn } from "@/lib/utils";
 import TrustGate from "./trust-gate";
@@ -28,6 +31,13 @@ type DisputePanelTabProps = {
 type DisputeAssignment = {
   reportId: string;
   expiresAt: Date | string;
+  treeId: string;
+  reportText: string;
+  treeIsAuthentic: boolean;
+  milestoneStage: MilestoneStage | null;
+  latitude: number;
+  longitude: number;
+  mediaUrls: string[];
 };
 
 const DisputePanelTab = ({
@@ -53,6 +63,9 @@ const DisputePanelTab = ({
   const [emptyMessage, setEmptyMessage] = useState(false);
   const [isClaiming, startClaim] = useTransition();
   const [isSubmitting, startSubmit] = useTransition();
+  const safeMediaUrls = (assignment?.mediaUrls ?? []).filter((url) =>
+    url.startsWith("https://"),
+  );
 
   if (!canJudge) {
     return (
@@ -229,6 +242,104 @@ const DisputePanelTab = ({
               })}
             </p>
           </div>
+
+          <section
+            aria-labelledby="dispute-case-facts-heading"
+            className="space-y-4 rounded-sm border border-border bg-background p-4"
+          >
+            <div className="space-y-1.5">
+              <h3
+                id="dispute-case-facts-heading"
+                className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+              >
+                Tree Report
+              </h3>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
+                {assignment.reportText}
+              </p>
+            </div>
+
+            <dl className="grid gap-2 sm:grid-cols-2">
+              <div className="rounded-sm border border-border bg-card px-3 py-2.5">
+                <dt className="text-xs text-muted-foreground">Tree</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+                  <span className="tabular-nums">
+                    Tree #{assignment.treeId.slice(-6)}
+                  </span>
+                  <StatusBadge
+                    tone={
+                      assignment.treeIsAuthentic ? "success" : "destructive"
+                    }
+                    icon={
+                      assignment.treeIsAuthentic ? (
+                        <CheckCircle2 aria-hidden="true" />
+                      ) : (
+                        <XCircle aria-hidden="true" />
+                      )
+                    }
+                  >
+                    {assignment.treeIsAuthentic
+                      ? "Authentic"
+                      : "Marked Fake"}
+                  </StatusBadge>
+                </dd>
+              </div>
+              <div className="rounded-sm border border-border bg-card px-3 py-2.5">
+                <dt className="text-xs text-muted-foreground">
+                  Tree Milestone
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-foreground">
+                  {assignment.milestoneStage
+                    ? MILESTONE_STAGE_LABELS[assignment.milestoneStage]
+                    : "No milestone linked"}
+                </dd>
+              </div>
+              <div className="rounded-sm border border-border bg-card px-3 py-2.5 sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">
+                  Tree Coordinates
+                </dt>
+                <dd className="mt-1 font-mono text-sm text-foreground tabular-nums">
+                  {assignment.latitude.toFixed(5)},{" "}
+                  {assignment.longitude.toFixed(5)}
+                </dd>
+              </div>
+            </dl>
+
+            {safeMediaUrls.length > 0 ? (
+              <div className="space-y-2">
+                <h4 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+                  Evidence Photos
+                </h4>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {safeMediaUrls.map((url, index) => (
+                    <figure
+                      key={`${url}-${index}`}
+                      className="overflow-hidden rounded-sm border border-border bg-card"
+                    >
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`Dispute evidence photo ${index + 1}`}
+                          className="aspect-video w-full object-cover"
+                          loading="lazy"
+                        />
+                      </a>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-sm border border-dashed border-border bg-card p-3 text-sm text-muted-foreground">
+                No image evidence is attached to this case.
+              </p>
+            )}
+          </section>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium leading-none">

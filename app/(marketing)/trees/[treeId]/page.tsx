@@ -64,9 +64,12 @@ export async function generateMetadata({
     tree.status,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
+  const verifiedMilestones = (tree.milestones ?? []).filter(
+    (milestone) => milestone.status === "VERIFIED_AUTHENTIC",
+  );
   const verificationBadge = deriveTreeVerificationBadge(
     tree.status,
-    tree.milestones ?? [],
+    verifiedMilestones,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
   const title = `Tree #${shortId} — ${verificationBadge ?? stageMeta.label}`;
@@ -112,9 +115,12 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
     tree.status,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
+  const verifiedMilestones = (tree.milestones ?? []).filter(
+    (milestone) => milestone.status === "VERIFIED_AUTHENTIC",
+  );
   const verificationBadge = deriveTreeVerificationBadge(
     tree.status,
-    tree.milestones ?? [],
+    verifiedMilestones,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
   const firstImage = tree.mediaEvidence.find((item) => item.type === "IMAGE")?.url;

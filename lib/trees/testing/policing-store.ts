@@ -34,6 +34,19 @@ import {
   userTrustTier,
 } from "./state-ops";
 
+function dedupeUrls(urls: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const url of urls) {
+    if (seen.has(url)) {
+      continue;
+    }
+    seen.add(url);
+    result.push(url);
+  }
+  return result;
+}
+
 function isEligiblePanelist(user: InMemoryTreeUser, now: Date): boolean {
   const tier = userTrustTier(user);
   if (tier !== "STEWARD" && tier !== "GUARDIAN") {
@@ -333,11 +346,44 @@ export function createInMemoryPolicingStore(
     if (!report) {
       return failure("not_found", 404, "No dispute panel cases available");
     }
+    const tree = state.trees.get(report.treeId);
+    if (!tree) {
+      return failure("not_found", 404, "No dispute panel cases available");
+    }
+    const milestone = report.milestoneId
+      ? state.milestones.get(report.milestoneId)
+      : undefined;
+    const media = [...state.media.values()];
+    const milestoneMediaUrls = milestone
+      ? media
+          .filter(
+            (item) =>
+              item.type === "IMAGE" && item.milestoneId === milestone.id,
+          )
+          .map((item) => item.url)
+      : [];
+    const treeMediaUrls = media
+      .filter((item) => item.type === "IMAGE" && item.treeId === tree.id)
+      .map((item) => item.url);
+    const mediaUrls = dedupeUrls(
+      milestoneMediaUrls.length > 0 ? milestoneMediaUrls : treeMediaUrls,
+    );
     const expiresAt = new Date(
       now.getTime() +
         verificationV2Config.disputePanelTimeoutHours * 60 * 60 * 1000,
     );
-    return { ok: true, reportId: report.id, expiresAt };
+    return {
+      ok: true,
+      reportId: report.id,
+      expiresAt,
+      treeId: tree.id,
+      reportText: report.report,
+      treeIsAuthentic: tree.isAuthentic,
+      milestoneStage: milestone?.stage ?? null,
+      latitude: tree.latitude,
+      longitude: tree.longitude,
+      mediaUrls,
+    };
   }
 
   async function submitDisputePanelVote(

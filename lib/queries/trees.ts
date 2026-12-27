@@ -46,6 +46,7 @@ const TREE_MAP_SELECT = {
 
 type MilestoneBadgeInput = Readonly<{
   stage: string;
+  status?: string;
   legacyGrandfathered?: boolean;
 }>;
 
@@ -54,10 +55,17 @@ export function deriveTreeVerificationBadge(
   milestones: readonly MilestoneBadgeInput[] = [],
   isAuthentic = true,
 ): string | null {
-  if (milestones.some((milestone) => milestone.legacyGrandfathered)) {
+  const verifiedMilestones = milestones.filter(
+    (milestone) =>
+      milestone.status === undefined ||
+      milestone.status === "VERIFIED_AUTHENTIC",
+  );
+  if (verifiedMilestones.some((milestone) => milestone.legacyGrandfathered)) {
     return "Legacy Verified";
   }
-  const stages = new Set(milestones.map((milestone) => milestone.stage));
+  const stages = new Set(
+    verifiedMilestones.map((milestone) => milestone.stage),
+  );
   if (stages.has("SURVIVAL_365D")) {
     return "1-Year Proven";
   }

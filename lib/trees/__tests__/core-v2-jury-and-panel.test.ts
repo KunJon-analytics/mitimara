@@ -6,6 +6,7 @@ import {
   NOW,
   PLANTER,
   daysFromNow,
+  makeMedia,
   makeMilestone,
   makeMilestoneVerification,
   makeReport,
@@ -457,6 +458,94 @@ describe("TreePolicing v2 Dispute Panel", () => {
   const PANELIST_1 = { id: "steward-1", username: "steward-1" };
   const PANELIST_2 = { id: "steward-2", username: "steward-2" };
   const PANELIST_3 = { id: "steward-3", username: "steward-3" };
+
+  it("returns anonymized case facts on claim with zero identity or vote keys", async () => {
+    const harness = setup(
+      disputeSeed({
+        media: [
+          makeMedia({
+            id: "milestone-media",
+            url: "https://cdn.example.com/milestone-evidence.jpg",
+            type: "IMAGE",
+            treeId: "tree-1",
+            milestoneId: "milestone-1",
+          }),
+          makeMedia({
+            id: "tree-media",
+            url: "https://cdn.example.com/tree-evidence.jpg",
+            type: "IMAGE",
+            treeId: "tree-1",
+            milestoneId: null,
+          }),
+        ],
+      }),
+    );
+    const claim = await harness.policing.claimNextDisputePanelAssignment(
+      PANELIST_2,
+    );
+
+    expect(claim).toEqual({
+      ok: true,
+      reportId: "report-1",
+      expiresAt: new Date(NOW.getTime() + 72 * 60 * 60 * 1000),
+      treeId: "tree-1",
+      reportText: "This tree looks fake",
+      treeIsAuthentic: true,
+      milestoneStage: "PLANTING",
+      latitude: 1.5,
+      longitude: 2.5,
+      mediaUrls: ["https://cdn.example.com/milestone-evidence.jpg"],
+    });
+    expect(Object.keys(claim).sort()).toEqual([
+      "expiresAt",
+      "latitude",
+      "longitude",
+      "mediaUrls",
+      "milestoneStage",
+      "ok",
+      "reportId",
+      "reportText",
+      "treeId",
+      "treeIsAuthentic",
+    ]);
+    for (const forbidden of [
+      "reporterId",
+      "planterId",
+      "username",
+      "panelVotes",
+      "verifications",
+      "reporterUsername",
+      "planterUsername",
+      "verifierId",
+    ]) {
+      expect(claim, forbidden).not.toHaveProperty(forbidden);
+    }
+  });
+
+  it("falls back to tree evidence images when the linked milestone has no images", async () => {
+    const harness = setup(
+      disputeSeed({
+        media: [
+          makeMedia({
+            id: "tree-media",
+            url: "https://cdn.example.com/tree-evidence.jpg",
+            type: "IMAGE",
+            treeId: "tree-1",
+            milestoneId: null,
+          }),
+        ],
+      }),
+    );
+
+    const claim = await harness.policing.claimNextDisputePanelAssignment(
+      PANELIST_2,
+    );
+
+    expect(claim).toMatchObject({
+      ok: true,
+      mediaUrls: ["https://cdn.example.com/tree-evidence.jpg"],
+    });
+  });
 
   it("auto-resolves 3-of-3 unanimous votes with resolver DISPUTE_PANEL and credits aligned panelists", async () => {
     const harness = setup(disputeSeed());

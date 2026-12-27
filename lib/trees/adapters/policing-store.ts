@@ -27,6 +27,19 @@ import {
   type SerializableRunner,
 } from "./shared";
 
+function dedupeUrls(urls: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const url of urls) {
+    if (seen.has(url)) {
+      continue;
+    }
+    seen.add(url);
+    result.push(url);
+  }
+  return result;
+}
+
 export function createPolicingStore(
   runSerializable: SerializableRunner,
 ): TreePolicingStorePort {
@@ -388,10 +401,27 @@ export function createPolicingStore(
             id: true,
             reporterId: true,
             treeId: true,
+            report: true,
+            milestone: {
+              select: {
+                stage: true,
+                media: {
+                  where: { type: "IMAGE" },
+                  select: { url: true },
+                },
+              },
+            },
             panelVotes: { select: { panelistId: true } },
             tree: {
               select: {
                 planterId: true,
+                isAuthentic: true,
+                latitude: true,
+                longitude: true,
+                mediaEvidence: {
+                  where: { type: "IMAGE" },
+                  select: { url: true },
+                },
                 verifications: { select: { verifierId: true } },
               },
             },
@@ -426,14 +456,35 @@ export function createPolicingStore(
           }
           return true;
         });
-        if (!report) {
+        if (!report || !report.tree) {
           return failure("not_found", 404, "No dispute panel cases available");
         }
         const expiresAt = new Date(
           now.getTime() +
             verificationV2Config.disputePanelTimeoutHours * 60 * 60 * 1000,
         );
-        return { ok: true, reportId: report.id, expiresAt };
+        const milestoneMediaUrls =
+          report.milestone?.media.map((item) => item.url) ?? [];
+        const treeMediaUrls = report.tree.mediaEvidence.map(
+          (item) => item.url,
+        );
+        const mediaUrls = dedupeUrls(
+          milestoneMediaUrls.length > 0
+            ? milestoneMediaUrls
+            : treeMediaUrls,
+        );
+        return {
+          ok: true,
+          reportId: report.id,
+          expiresAt,
+          treeId: report.treeId,
+          reportText: report.report,
+          treeIsAuthentic: report.tree.isAuthentic,
+          milestoneStage: report.milestone?.stage ?? null,
+          latitude: report.tree.latitude,
+          longitude: report.tree.longitude,
+          mediaUrls,
+        };
       },
     );
   }

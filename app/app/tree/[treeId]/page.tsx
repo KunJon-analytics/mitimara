@@ -44,9 +44,12 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
     (verification) => verification.verifier.username,
   );
   const milestones = tree.milestones ?? [];
+  const verifiedMilestones = milestones.filter(
+    (milestone) => milestone.status === "VERIFIED_AUTHENTIC",
+  );
   const verificationBadge = deriveTreeVerificationBadge(
     tree.status,
-    milestones,
+    verifiedMilestones,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
 

@@ -10,6 +10,7 @@ import {
   queryOpenBountyContests,
 } from "@/lib/queries/bounties";
 import {
+  deriveTreeVerificationBadge,
   queryNearbyTree,
   queryPublicTreeSitemapItems,
   queryRecentVerifiedTrees,
@@ -20,6 +21,60 @@ import {
   queryTreesAwaitingVerification,
 } from "@/lib/queries/trees";
 import { createFakeDb, lastArgs } from "./fixtures";
+
+describe("deriveTreeVerificationBadge", () => {
+  it("ignores unverified milestone statuses when deriving proof tiers", () => {
+    for (const status of ["AWAITING_EVIDENCE", "OPEN_LOCAL", "EXPIRED_DEAD"]) {
+      expect(
+        deriveTreeVerificationBadge(
+          "ESTABLISHED",
+          [
+            { stage: "PLANTING", status: "VERIFIED_AUTHENTIC" },
+            { stage: "SURVIVAL_90D", status },
+          ],
+          true,
+        ),
+        status,
+      ).toBe("Planted");
+    }
+
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [
+          { stage: "PLANTING", status: "VERIFIED_AUTHENTIC" },
+          { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" },
+          { stage: "SURVIVAL_365D", status: "AWAITING_EVIDENCE" },
+        ],
+        true,
+      ),
+    ).toBe("90-Day Proven");
+  });
+
+  it("returns null for unverified-only milestones and only applies legacy fallback to matured authentic trees", () => {
+    expect(
+      deriveTreeVerificationBadge(
+        "PLANTED",
+        [{ stage: "PLANTING", status: "AWAITING_EVIDENCE" }],
+        false,
+      ),
+    ).toBeNull();
+    expect(
+      deriveTreeVerificationBadge(
+        "MATURED",
+        [{ stage: "PLANTING", status: "AWAITING_EVIDENCE" }],
+        true,
+      ),
+    ).toBe("Legacy Verified");
+    expect(
+      deriveTreeVerificationBadge(
+        "MATURED",
+        [{ stage: "PLANTING", status: "AWAITING_EVIDENCE" }],
+        false,
+      ),
+    ).toBeNull();
+  });
+});
 
 describe("queryTrees", () => {
   it("selects map fields without verifications and maps status filters", async () => {
