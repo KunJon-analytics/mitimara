@@ -24,6 +24,22 @@ _Avoid_: Moderator, staff, operator
 The strict majority of verifier assessments required to resolve a tree's authenticity (more than half of the maximum verifications), keeping ties unresolved until additional assessments break the tie.
 _Avoid_: Cutoff half, verification threshold, simple tie
 
+**Tree Milestone**:
+One of three verification stages for a **Tree** (`PLANTING`, `SURVIVAL_90D`, `SURVIVAL_365D`), each with its own evidence, verification round, and reward tranche.
+_Avoid_: Checkpoint, phase, milestone task
+
+**Trust Score / Trust Tier**:
+A non-cashable `0–100` reliability score and derived tier (`RESTRICTED`, `SEEDLING`, `PLANTER`, `STEWARD`, `GUARDIAN`) earned from accurate planting, verification, and policing; governs daily limits, stake multipliers, and jury eligibility.
+_Avoid_: Reputation points, level, rank
+
+**Steward / Steward Jury**:
+A `STEWARD`- or `GUARDIAN`-tier **User** eligible to blindly verify rural or escalated **Tree Milestones** (`3`-of-`5` quorum) and arbitrate **Tree Reports** (`3`-of-`3` unanimous first-level panel).
+_Avoid_: Moderator, reviewer, arbitrator
+
+**Honeypot Audit**:
+An anonymized, known-outcome calibration case injected transparently (`10%`) into the **Steward Jury** queue to detect rubber-stamping and reward careful inspection.
+_Avoid_: Trap, test case, audit task
+
 **Tree**:
 A geolocated planting recorded by a **User** that progresses from planted through evidence listing, verification, reward settlement, and maturation (or archival).
 _Avoid_: Planting, sapling, submission

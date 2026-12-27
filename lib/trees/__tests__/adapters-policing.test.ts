@@ -16,7 +16,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       isAuthentic: true,
       planter: { id: "planter-1" },
       verifications: [{ verifierId: "verifier-1" }],
-      report: null,
+      reports: [],
     }));
     mock.on("user.findUnique", () => ({
       id: "reporter-1",
@@ -51,6 +51,13 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       id: "tree-1",
       archivedAt: null,
       status: "MATURED",
+    });
+    expect(treeQuery.select).toMatchObject({
+      reports: {
+        where: { status: "PENDING" },
+        select: { id: true },
+        take: 1,
+      },
     });
 
     const debit = argsAt(mock, "user.updateMany");

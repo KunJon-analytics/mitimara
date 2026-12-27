@@ -137,14 +137,26 @@ describe("queryNearbyTree", () => {
 });
 
 describe("tree single and list queries", () => {
-  it("queryTreeById filters by id and archivedAt", async () => {
+  it("queryTreeById filters by id and archivedAt and maps the pending report", async () => {
     const db = createFakeDb();
-    db.tree.findUnique.mockResolvedValue({ id: "t1" });
+    db.tree.findUnique.mockResolvedValue({
+      id: "t1",
+      reports: [{ id: "report-1" }],
+    });
 
-    await expect(queryTreeById(db, "t1")).resolves.toEqual({ id: "t1" });
-    expect(lastArgs(db.tree.findUnique).where).toEqual({
+    await expect(queryTreeById(db, "t1")).resolves.toEqual({
+      id: "t1",
+      report: { id: "report-1" },
+    });
+    const args = lastArgs(db.tree.findUnique);
+    expect(args.where).toEqual({
       id: "t1",
       archivedAt: null,
+    });
+    expect(args.select.reports).toEqual({
+      where: { status: "PENDING" },
+      select: { id: true },
+      take: 1,
     });
   });
 
@@ -168,15 +180,24 @@ describe("tree single and list queries", () => {
     expect(args.orderBy).toEqual({ updatedAt: "desc" });
   });
 
-  it("queryTreeForReport filters matured trees and catches rejections", async () => {
+  it("queryTreeForReport filters matured trees, maps the pending report, and catches rejections", async () => {
     const db = createFakeDb();
-    db.tree.findUnique.mockResolvedValue({ id: "t1" });
+    db.tree.findUnique.mockResolvedValue({ id: "t1", reports: [] });
 
-    await queryTreeForReport(db, "t1");
-    expect(lastArgs(db.tree.findUnique).where).toEqual({
+    await expect(queryTreeForReport(db, "t1")).resolves.toEqual({
+      id: "t1",
+      report: null,
+    });
+    const args = lastArgs(db.tree.findUnique);
+    expect(args.where).toEqual({
       id: "t1",
       status: "MATURED",
       archivedAt: null,
+    });
+    expect(args.select.reports).toEqual({
+      where: { status: "PENDING" },
+      select: { id: true },
+      take: 1,
     });
 
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});

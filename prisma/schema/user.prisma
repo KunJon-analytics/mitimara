@@ -1,0 +1,124 @@
+model User {
+  id String @id @default(cuid())
+
+  // pi network platform user credentials
+  username    String
+  accessToken String
+  uid         String @unique
+
+  isActive       Boolean @default(true)
+  /// points accrued for active ecosystem participation / bought
+  points         Float   @default(10)
+  /// username of user's referrer
+  referrer       String?
+  /// no of users referred
+  noOfReferrals  Int     @default(0)
+  /// no of users referred
+  policingPoints Int     @default(1)
+
+  // Release 1 trust & governance state
+  trustScore              Int       @default(40)
+  trustTier               TrustTier @default(SEEDLING)
+  accurateVerifications   Int       @default(0)
+  totalVerifications      Int       @default(0)
+  stewardSuspendedUntil   DateTime?
+  supporterUntil          DateTime?
+  freeAiRecsRemaining     Int       @default(0)
+  lastOperationalRefillAt DateTime?
+  referralActivatedAt     DateTime?
+  referralSurvivalBonusAt DateTime?
+
+  // Relationships
+  plantedTrees           Tree[]
+  treeVerifications      TreeVerification[]
+  milestoneVerifications MilestoneVerification[]
+  juryAssignments        JuryAssignment[]
+  disputePanelVotes      DisputePanelVote[]
+  createdBounties        LocalBounty[]           @relation("CreatedBounties")
+  bountyRewards          ParticipantReward[]
+  pointsExchanges        PointsForPiExchange[]
+  treeReports            TreeReport[]
+  treeRecommendations    TreeRecommendation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AdminLogAction {
+  id     String @id @default(cuid())
+  /// username of admin that took action
+  admin  String
+  /// reason for action (additional info)
+  reason String
+  /// dynamic action done e.g action for reward user: `${input.action}_${input.amount}_${input.pointType}_points_from_${userId}`
+  action String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TreeRecommendation {
+  id        String                   @id @default(cuid())
+  requestId String                   @unique
+  status    TreeRecommendationStatus @default(PENDING)
+  userId    String
+  user      User                     @relation(fields: [userId], references: [id])
+
+  // Tree species information
+  commonName     String?
+  scientificName String?
+  description    String? @db.Text
+  imageUrl       String?
+
+  // Planting guidance
+  plantingSeason String?
+  plantingDepth  String?
+  spacing        String?
+
+  // Care instructions
+  wateringNeeds    String?
+  sunlightNeeds    String?
+  soilRequirements String?
+  growthRate       String?
+  matureHeight     String?
+  matureWidth      String?
+
+  // Location suitability
+  recommendedClimate String?
+  nativeToRegion     Boolean @default(false)
+  indigenousUses     String? @db.Text
+
+  // Environmental benefits
+  carbonSequestration String?
+  wildlifeValue       String?
+  otherBenefits       String? @db.Text
+
+  // Additional resources
+  plantingTutorialUrl String?
+  localNurseries      Json? // Stores array of nearby nurseries where this tree can be purchased
+
+  // Recommendation metadata
+  recommendationReason String?  @db.Text
+  recommendedAt        DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  // Location data that generated this recommendation
+  latitude  Float
+  longitude Float
+
+  error String? @db.Text
+}
+
+enum TrustTier {
+  RESTRICTED
+  SEEDLING
+  PLANTER
+  STEWARD
+  GUARDIAN
+}
+
+enum TreeRecommendationStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}

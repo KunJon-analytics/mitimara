@@ -29,3 +29,89 @@ export type LocalBountyLogicConfig = {
   minCreatorPoints: number;
   tax: number;
 };
+
+export type TrustTierName =
+  | "RESTRICTED"
+  | "SEEDLING"
+  | "PLANTER"
+  | "STEWARD"
+  | "GUARDIAN";
+
+export type MilestoneStageName =
+  | "PLANTING"
+  | "SURVIVAL_90D"
+  | "SURVIVAL_365D";
+
+export type VerificationV2Config = {
+  maxPhysicalVerifyMeters: number;
+  maxExifDistanceMeters: number;
+  maxExifAgeHours: number;
+  maxCaptureSkewMinutes: number;
+  phashDuplicateMaxDistance: number;
+  phashVerifierMinDistance: number;
+  localVerificationWindowDays: number;
+  juryQuorumMaxVerifications: number;
+  juryAssignmentTtlMinutes: number;
+  honeypotRate: number;
+  honeypotSuspensionThreshold: number;
+  honeypotSuspensionDays: number;
+  maxPairwiseVerifications30d: number;
+  aiRejectConfidenceThreshold: number;
+  aiRejectGraceHours: number;
+  unresolvedJuryExpiryDays: number;
+  disputePanelSize: number;
+  disputePanelTimeoutHours: number;
+  highValueBountyAdminThresholdPi: number;
+};
+
+export type SurvivalWindowConfig = {
+  day90OpenDays: number;
+  day90CloseDays: number;
+  day365OpenDays: number;
+  day365CloseDays: number;
+};
+
+export type MilestoneWeights = Record<MilestoneStageName, number>;
+
+export type R1BridgePoints = {
+  planting: number;
+  survival90d: number;
+  survival365d: number;
+  localVerify: number;
+  juryVerify: number;
+};
+
+export type TrustTierRule = {
+  minScore: number;
+  maxScore: number;
+  stakeMultiplier: number;
+  dailyPlantCap: number;
+  minAccurateVerifications: number;
+  minAccuracy: number;
+  minAccountAgeDays: number;
+};
+
+export type TrustTierConfig = {
+  defaultScore: number;
+  minScore: number;
+  maxScore: number;
+  tiers: Record<TrustTierName, TrustTierRule>;
+  baseStakes: {
+    PLANTING: number;
+    SURVIVAL_90D: number;
+    SURVIVAL_365D: number;
+    LOCAL_VERIFY: number;
+    JURY_VERIFY: number;
+  };
+  deltas: {
+    planterAuthentic: Record<MilestoneStageName, number>;
+    verificationMatch: number;
+    verificationMiss: number;
+    honeypotPass: number;
+    honeypotFail: number;
+    milestoneFakePlanter: number;
+    milestoneFakeColludingVerifier: number;
+    reportUpheldReporter: number;
+    reportDeclinedReporter: number;
+  };
+};

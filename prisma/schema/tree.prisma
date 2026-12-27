@@ -1,0 +1,214 @@
+model Tree {
+  id             String     @id @default(cuid())
+  code           String     @unique @default(uuid())
+  speciesName    String?
+  additionalInfo String?
+  latitude       Float
+  longitude      Float
+  status         TreeStatus @default(PLANTED)
+
+  isAuthentic   Boolean   @default(false)
+  rewardClaimed Boolean   @default(false)
+  dateVerified  DateTime?
+
+  planter   User   @relation(fields: [planterId], references: [id])
+  planterId String
+
+  mediaEvidence Media[]
+  verifications TreeVerification[]
+  milestones    TreeMilestone[]
+  localBounty   LocalBounty?       @relation(fields: [localBountyId], references: [id])
+  localBountyId String?
+  reports       TreeReport[]
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  archivedAt DateTime?
+}
+
+model TreeMilestone {
+  id     String          @id @default(cuid())
+  treeId String
+  stage  MilestoneStage
+  status MilestoneStatus @default(AWAITING_EVIDENCE)
+
+  windowOpensAt   DateTime?
+  windowClosesAt  DateTime?
+  openedLocalAt   DateTime?
+  escalatedJuryAt DateTime?
+  verifiedAt      DateTime?
+
+  aiVerdict           AiScreenVerdict?
+  aiConfidence        Float?
+  aiSummary           String?
+  aiRawSignals        Json?
+  aiReuploadUsed      Boolean          @default(false)
+  legacyGrandfathered Boolean          @default(false)
+
+  tree                    Tree                    @relation(fields: [treeId], references: [id])
+  verifications           MilestoneVerification[]
+  juryAssignments         JuryAssignment[]        @relation("JuryAssignmentMilestone")
+  honeypotJuryAssignments JuryAssignment[]        @relation("JuryAssignmentHoneypotMilestone")
+  media                   Media[]
+  reports                 TreeReport[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([treeId, stage])
+  @@index([status, windowClosesAt])
+  @@index([status, openedLocalAt])
+}
+
+model TreeVerification {
+  id              String  @id @default(cuid())
+  rewardClaimed   Boolean @default(false)
+  treeIsAuthentic Boolean
+  additionalInfo  String?
+
+  mediaEvidence Media[]
+
+  tree       Tree   @relation(fields: [treeId], references: [id])
+  treeId     String
+  verifier   User   @relation(fields: [verifierId], references: [id])
+  verifierId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([treeId, verifierId])
+}
+
+model MilestoneVerification {
+  id                String              @id @default(cuid())
+  milestoneId       String
+  verifierId        String
+  channel           VerificationChannel
+  treeIsAuthentic   Boolean
+  verifierLatitude  Float?
+  verifierLongitude Float?
+  distanceMeters    Float?
+  stakeDebited      Int
+  additionalInfo    String?
+  rewardSettled     Boolean             @default(false)
+
+  milestone TreeMilestone @relation(fields: [milestoneId], references: [id])
+  verifier  User          @relation(fields: [verifierId], references: [id])
+  media     Media[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([milestoneId, verifierId])
+  @@index([verifierId, createdAt])
+}
+
+model JuryAssignment {
+  id                  String               @id @default(cuid())
+  stewardId           String
+  milestoneId         String?
+  honeypotMilestoneId String?
+  isHoneypot          Boolean              @default(false)
+  status              JuryAssignmentStatus @default(ASSIGNED)
+  assignedAt          DateTime             @default(now())
+  expiresAt           DateTime
+  submittedAt         DateTime?
+  passedHoneypot      Boolean?
+
+  steward           User           @relation(fields: [stewardId], references: [id])
+  milestone         TreeMilestone? @relation("JuryAssignmentMilestone", fields: [milestoneId], references: [id])
+  honeypotMilestone TreeMilestone? @relation("JuryAssignmentHoneypotMilestone", fields: [honeypotMilestoneId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([stewardId, status])
+  @@index([status, expiresAt])
+}
+
+model Media {
+  id     String    @id @default(cuid())
+  url    String    @unique
+  type   MediaType
+  handle String?
+
+  phash                   String?
+  exifStatus              ExifStatus @default(UNKNOWN)
+  exifTakenAt             DateTime?
+  exifLatitude            Float?
+  exifLongitude           Float?
+  capturedLatitude        Float?
+  capturedLongitude       Float?
+  capturedAt              DateTime?
+  milestoneId             String?
+  milestoneVerificationId String?
+
+  treeVerification      TreeVerification?      @relation(fields: [treeVerificationId], references: [id])
+  treeVerificationId    String?
+  tree                  Tree?                  @relation(fields: [treeId], references: [id])
+  treeId                String?
+  milestone             TreeMilestone?         @relation(fields: [milestoneId], references: [id])
+  milestoneVerification MilestoneVerification? @relation(fields: [milestoneVerificationId], references: [id])
+
+  @@index([phash])
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum ExifStatus {
+  UNKNOWN
+  VERIFIED
+  STRIPPED
+  INVALID
+}
+
+enum TreeStatus {
+  PLANTED
+  LISTED
+  VERIFYING
+  VERIFIED
+  PLANTERS_PAID
+  VERIFIERS_PAID
+  MATURED
+  ESTABLISHED
+  FLAGGED
+}
+
+enum MilestoneStage {
+  PLANTING
+  SURVIVAL_90D
+  SURVIVAL_365D
+}
+
+enum MilestoneStatus {
+  AWAITING_EVIDENCE
+  AI_SCREENING
+  AI_REJECTED
+  OPEN_LOCAL
+  OPEN_JURY
+  VERIFIED_AUTHENTIC
+  VERIFIED_FAKE
+  EXPIRED_DEAD
+  EXPIRED_UNRESOLVED
+}
+
+enum AiScreenVerdict {
+  PASS
+  NEEDS_REVIEW
+  REJECT
+  ERROR
+}
+
+enum VerificationChannel {
+  LOCAL_PHYSICAL
+  STEWARD_JURY
+}
+
+enum JuryAssignmentStatus {
+  ASSIGNED
+  SUBMITTED
+  EXPIRED
+}

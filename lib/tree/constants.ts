@@ -67,4 +67,16 @@ export const mitimaraTreeStages: TreeStages = {
     nextStep: "",
     icon: "coins",
   },
+  ESTABLISHED: {
+    description:
+      "The planting milestone is verified and the tree is eligible for survival check-ins.",
+    nextStep: "Submit survival evidence when the next milestone window opens.",
+    icon: "sprout",
+  },
+  FLAGGED: {
+    description:
+      "A pending Tree Report is open against this verified tree.",
+    nextStep: "Await dispute resolution from the Steward panel or an Admin.",
+    icon: "siren",
+  },
 };

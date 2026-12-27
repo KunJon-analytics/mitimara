@@ -124,10 +124,7 @@ export function createWorkersStore(
           updatedAt: { lt: cutoff },
           AND: [
             {
-              OR: [
-                { report: { is: null } },
-                { report: { is: { status: { not: "PENDING" } } } },
-              ],
+              reports: { none: { status: "PENDING" } },
             },
             {
               OR: [
@@ -277,7 +274,9 @@ export function createWorkersStore(
       select: {
         id: true,
         isAuthentic: true,
-        report: {
+        reports: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
           select: {
             id: true,
             report: true,
@@ -286,14 +285,15 @@ export function createWorkersStore(
         },
       },
     });
-    if (!tree || !tree.report) {
+    const report = tree?.reports[0];
+    if (!tree || !report) {
       return null;
     }
     return {
-      reportId: tree.report.id,
+      reportId: report.id,
       treeId: tree.id,
-      report: tree.report.report,
-      reporterUsername: tree.report.reporter.username,
+      report: report.report,
+      reporterUsername: report.reporter.username,
       treeIsAuthentic: tree.isAuthentic,
     };
   }

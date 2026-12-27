@@ -1,7 +1,12 @@
 import type {
   LocalBountyLogicConfig,
+  MilestoneWeights,
+  R1BridgePoints,
   SubscriptionConfig,
+  SurvivalWindowConfig,
   TreeLogicConfig,
+  TrustTierConfig,
+  VerificationV2Config,
 } from "@/types/config";
 
 export const subscriptionConfig: Readonly<SubscriptionConfig> = Object.freeze({
@@ -60,3 +65,123 @@ export const PLANTER_ECOSYSTEM_REWARD =
 
 export const VERIFIER_ECOSYSTEM_REWARD =
   treeLogicConfig.minVerifierPoints * treeLogicConfig.verifierRewardFactor;
+
+export const verificationV2Config: Readonly<VerificationV2Config> =
+  Object.freeze({
+    maxPhysicalVerifyMeters: 150,
+    maxExifDistanceMeters: 250,
+    maxExifAgeHours: 24,
+    maxCaptureSkewMinutes: 15,
+    phashDuplicateMaxDistance: 6,
+    phashVerifierMinDistance: 10,
+    localVerificationWindowDays: 7,
+    juryQuorumMaxVerifications: 5,
+    juryAssignmentTtlMinutes: 20,
+    honeypotRate: 0.1,
+    honeypotSuspensionThreshold: 2,
+    honeypotSuspensionDays: 30,
+    maxPairwiseVerifications30d: 3,
+    aiRejectConfidenceThreshold: 0.85,
+    aiRejectGraceHours: 48,
+    unresolvedJuryExpiryDays: 90,
+    disputePanelSize: 3,
+    disputePanelTimeoutHours: 72,
+    highValueBountyAdminThresholdPi: 5,
+  });
+
+export const survivalWindowConfig: Readonly<SurvivalWindowConfig> =
+  Object.freeze({
+    day90OpenDays: 75,
+    day90CloseDays: 120,
+    day365OpenDays: 335,
+    day365CloseDays: 410,
+  });
+
+export const milestoneWeights: Readonly<MilestoneWeights> = Object.freeze({
+  PLANTING: 0.3,
+  SURVIVAL_90D: 0.35,
+  SURVIVAL_365D: 0.35,
+});
+
+export const r1BridgePoints: Readonly<R1BridgePoints> = Object.freeze({
+  planting: 10,
+  survival90d: 10,
+  survival365d: 10,
+  localVerify: 6,
+  juryVerify: 4,
+});
+
+export const trustTierConfig: Readonly<TrustTierConfig> = Object.freeze({
+  defaultScore: 40,
+  minScore: 0,
+  maxScore: 100,
+  tiers: Object.freeze({
+    RESTRICTED: Object.freeze({
+      minScore: 0,
+      maxScore: 24,
+      stakeMultiplier: 2.0,
+      dailyPlantCap: 1,
+      minAccurateVerifications: 0,
+      minAccuracy: 0,
+      minAccountAgeDays: 0,
+    }),
+    SEEDLING: Object.freeze({
+      minScore: 25,
+      maxScore: 49,
+      stakeMultiplier: 1.0,
+      dailyPlantCap: 3,
+      minAccurateVerifications: 0,
+      minAccuracy: 0,
+      minAccountAgeDays: 0,
+    }),
+    PLANTER: Object.freeze({
+      minScore: 50,
+      maxScore: 74,
+      stakeMultiplier: 1.0,
+      dailyPlantCap: 5,
+      minAccurateVerifications: 0,
+      minAccuracy: 0,
+      minAccountAgeDays: 0,
+    }),
+    STEWARD: Object.freeze({
+      minScore: 75,
+      maxScore: 89,
+      stakeMultiplier: 0.6,
+      dailyPlantCap: 10,
+      minAccurateVerifications: 5,
+      minAccuracy: 0.85,
+      minAccountAgeDays: 14,
+    }),
+    GUARDIAN: Object.freeze({
+      minScore: 90,
+      maxScore: 100,
+      stakeMultiplier: 0.4,
+      dailyPlantCap: 20,
+      minAccurateVerifications: 15,
+      minAccuracy: 0.92,
+      minAccountAgeDays: 30,
+    }),
+  }),
+  baseStakes: Object.freeze({
+    PLANTING: 5,
+    SURVIVAL_90D: 0,
+    SURVIVAL_365D: 0,
+    LOCAL_VERIFY: 3,
+    JURY_VERIFY: 2,
+  }),
+  deltas: Object.freeze({
+    planterAuthentic: Object.freeze({
+      PLANTING: 4,
+      SURVIVAL_90D: 6,
+      SURVIVAL_365D: 8,
+    }),
+    verificationMatch: 2,
+    verificationMiss: -5,
+    honeypotPass: 3,
+    honeypotFail: -15,
+    milestoneFakePlanter: -25,
+    milestoneFakeColludingVerifier: -12,
+    reportUpheldReporter: 6,
+    reportDeclinedReporter: -6,
+  }),
+});

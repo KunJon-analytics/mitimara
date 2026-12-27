@@ -191,7 +191,7 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
     });
   });
 
-  it("archiveOutdated combines report and status OR clauses inside AND with a single cutoff", async () => {
+  it("archiveOutdated excludes trees with pending reports and combines status clauses inside AND with a single cutoff", async () => {
     const mock = createPrismaMock();
     mock.on("tree.updateMany", () => ({ count: 2 }));
 
@@ -210,12 +210,7 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
         lt: subMonths(NOW, MONTHS_BEFORE_TREES_ARCHIVE),
       },
       AND: [
-        {
-          OR: [
-            { report: { is: null } },
-            { report: { is: { status: { not: "PENDING" } } } },
-          ],
-        },
+        { reports: { none: { status: "PENDING" } } },
         {
           OR: [
             { status: { in: ["PLANTED", "LISTED"] } },
@@ -225,6 +220,53 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       ],
     });
     expect(update.data).toEqual({ archivedAt: NOW, updatedAt: NOW });
+  });
+
+  it("getReportContext reads the latest report from reports", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({
+      id: "tree-1",
+      isAuthentic: true,
+      reports: [
+        {
+          id: "report-2",
+          report: "Latest report",
+          reporter: { username: "reporter" },
+        },
+      ],
+    }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const context = await stores.workers.getReportContext("tree-1");
+
+    expect(context).toEqual({
+      reportId: "report-2",
+      treeId: "tree-1",
+      report: "Latest report",
+      reporterUsername: "reporter",
+      treeIsAuthentic: true,
+    });
+    const treeQuery = argsAt(mock, "tree.findUnique");
+    expect(treeQuery.select).toMatchObject({
+      reports: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    });
+  });
+
+  it("getReportContext returns null when the tree has no reports", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({
+      id: "tree-1",
+      isAuthentic: true,
+      reports: [],
+    }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    await expect(
+      stores.workers.getReportContext("tree-1"),
+    ).resolves.toBeNull();
   });
 
   it("getReportResolutionContext reads notes from AdminLogAction and returns post-flip tree.isAuthentic", async () => {

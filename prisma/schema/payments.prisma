@@ -1,0 +1,67 @@
+model Pot {
+  id              String  @id @default(cuid())
+  name            String  @unique
+  balance         Float   @default(0)
+  revenueFraction Float   @default(0)
+  walletAddress   String?
+  isPublic        Boolean @default(true)
+  isOpen          Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Payment {
+  amount     Float
+  txId       String?
+  paymentId  String              @unique
+  isRefunded Boolean             @default(false)
+  type       PiTransactionType
+  status     PiTransactionStatus @default(INITIALIZED)
+  purposeId  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PointsForPiExchange {
+  id String @id @default(cuid())
+
+  amount       Float
+  pointsTraded Float
+  status       PointsExchangeStatus @default(INITIATED)
+  lastExchange DateTime
+  type         PointsExchangeType
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum PiTransactionType {
+  DONATE
+  SUBSCRIBE
+  LOCAL_BOUNTY
+  CLAIM_REWARD
+  POINTS_EXCHANGE
+}
+
+enum PiTransactionStatus {
+  INITIALIZED
+  COMPLETED
+  CANCELLED
+}
+
+enum PointsExchangeStatus {
+  INITIATED
+  VERIFIED
+  PAYMENT_CREATED
+  DENIED
+}
+
+enum PointsExchangeType {
+  PLANTER_VERIFIER
+  REFERRAL
+}

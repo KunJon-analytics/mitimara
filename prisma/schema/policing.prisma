@@ -1,0 +1,48 @@
+// TreeReport allows multiple historical reports per Tree (one per milestone/reporter).
+// The active-report uniqueness is enforced by a companion partial unique index in the
+// SQL migration (Prisma cannot express partial indexes):
+//   CREATE UNIQUE INDEX "TreeReport_one_pending_per_tree" ON "TreeReport" ("treeId") WHERE "status" = 'PENDING';
+model TreeReport {
+  id               String           @id @default(cuid())
+  /// extra information (including links) to help with report
+  report           String
+  status           TreeReportStatus @default(PENDING)
+  /// username of resolver
+  resolver         String?
+  milestoneId      String?
+  escalatedToAdmin Boolean          @default(false)
+
+  tree       Tree           @relation(fields: [treeId], references: [id])
+  treeId     String
+  milestone  TreeMilestone? @relation(fields: [milestoneId], references: [id])
+  reporter   User           @relation(fields: [reporterId], references: [id])
+  reporterId String
+
+  panelVotes DisputePanelVote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([milestoneId, reporterId])
+  @@index([treeId])
+}
+
+model DisputePanelVote {
+  id         String           @id @default(cuid())
+  reportId   String
+  panelistId String
+  vote       TreeReportStatus
+  notes      String
+  createdAt  DateTime         @default(now())
+
+  report   TreeReport @relation(fields: [reportId], references: [id])
+  panelist User       @relation(fields: [panelistId], references: [id])
+
+  @@unique([reportId, panelistId])
+}
+
+enum TreeReportStatus {
+  PENDING
+  AGREED
+  DECLINED
+}

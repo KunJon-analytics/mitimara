@@ -10,7 +10,7 @@ const databaseUrl = process.env.DATABASE_URL ?? "";
 const migrationUrl = databaseUrl.replace(/(@[^/:?]+)-pooler\./i, "$1.");
 
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema: "prisma/schema",
   migrations: {
     path: "prisma/migrations",
     seed: "tsx prisma/seed.ts",

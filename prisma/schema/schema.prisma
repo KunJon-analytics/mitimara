@@ -1,0 +1,11 @@
+// Prisma multi-file schema entrypoint (generator + datasource).
+// All models and enums live in sibling prisma/schema/*.prisma files.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -161,7 +161,7 @@ export async function queryTreeById(
   db: TreeQueryDb,
   id: string,
 ): Promise<TreeDetail | null> {
-  return (await db.tree.findUnique({
+  const tree = (await db.tree.findUnique({
     where: { id, archivedAt: null },
     select: {
       localBounty: {
@@ -188,7 +188,11 @@ export async function queryTreeById(
       mediaEvidence: { select: { id: true, type: true, url: true } },
       latitude: true,
       longitude: true,
-      report: { select: { id: true } },
+      reports: {
+        where: { status: "PENDING" },
+        select: { id: true },
+        take: 1,
+      },
       verifications: {
         select: {
           id: true,
@@ -198,7 +202,14 @@ export async function queryTreeById(
         },
       },
     },
-  })) as TreeDetail | null;
+  })) as (Omit<TreeDetail, "report"> & { reports: { id: string }[] }) | null;
+
+  if (!tree) {
+    return null;
+  }
+
+  const { reports, ...rest } = tree;
+  return { ...rest, report: reports[0] ?? null };
 }
 
 export async function queryTreesAwaitingVerification(
@@ -230,7 +241,7 @@ export async function queryTreeForReport(
   treeId: string,
 ): Promise<TreeForReportRecord | null> {
   try {
-    return (await db.tree.findUnique({
+    const tree = (await db.tree.findUnique({
       where: { id: treeId, status: "MATURED", archivedAt: null },
       select: {
         id: true,
@@ -249,9 +260,24 @@ export async function queryTreeForReport(
             verifierId: true,
           },
         },
-        report: { select: { id: true } },
+        reports: {
+          where: { status: "PENDING" },
+          select: { id: true },
+          take: 1,
+        },
       },
-    })) as TreeForReportRecord | null;
+    })) as
+      | (Omit<TreeForReportRecord, "report"> & {
+          reports: { id: string }[];
+        })
+      | null;
+
+    if (!tree) {
+      return null;
+    }
+
+    const { reports, ...rest } = tree;
+    return { ...rest, report: reports[0] ?? null };
   } catch (error) {
     console.error("Error fetching tree for report:", error);
     return null;

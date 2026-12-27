@@ -59,7 +59,11 @@ export function createPolicingStore(
           isAuthentic: true,
           planter: { select: { id: true } },
           verifications: { select: { verifierId: true } },
-          report: { select: { id: true } },
+          reports: {
+            where: { status: "PENDING" },
+            select: { id: true },
+            take: 1,
+          },
         },
       });
 
@@ -94,7 +98,7 @@ export function createPolicingStore(
             verifications: tree.verifications.map((verification) => ({
               verifierId: verification.verifierId,
             })),
-            report: tree.report ? { id: tree.report.id } : null,
+            report: tree.reports[0] ?? null,
             status: tree.status,
             archivedAt: tree.archivedAt,
           }
