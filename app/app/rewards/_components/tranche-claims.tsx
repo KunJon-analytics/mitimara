@@ -1,0 +1,212 @@
+"use client";
+
+import { format } from "date-fns";
+import {
+  CheckCircle2,
+  Clock,
+  Loader2,
+  ShieldCheck,
+  Sprout,
+  TreePine,
+} from "lucide-react";
+
+import { StatusBadge } from "@/components/app/operate-primitives";
+import { Button } from "@/components/ui/button";
+import {
+  survivalEscrowConfig,
+  localBountyLogicConfig,
+} from "@/config/rules";
+import type { TrancheRewardData } from "@/lib/validations/epoch-rewards";
+import {
+  formatPiAmount,
+  TRANCHE_STAGE_META,
+} from "./rewards-format";
+
+type TrancheClaimsProps = {
+  trancheRewards: readonly TrancheRewardData[];
+  claimingTrancheId: string | null;
+  onClaimTranche: (trancheRewardId: string) => void;
+};
+
+function trancheStatusMeta(reward: TrancheRewardData) {
+  switch (reward.status) {
+    case "CLAIMABLE":
+      return { label: "Claimable", tone: "success" as const };
+    case "LOCKED":
+      return { label: "Locked", tone: "warning" as const };
+    case "SWEPT":
+      return { label: "Swept to Pot", tone: "neutral" as const };
+    case "CLAIMED":
+      return { label: "Claimed", tone: "info" as const };
+    default:
+      return { label: "Unavailable", tone: "neutral" as const };
+  }
+}
+
+export function TrancheClaims({
+  trancheRewards,
+  claimingTrancheId,
+  onClaimTranche,
+}: TrancheClaimsProps) {
+  const plantingPct = Math.round(
+    survivalEscrowConfig.trancheFractions.PLANTING * 100,
+  );
+  const survival90Pct = Math.round(
+    survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100,
+  );
+  const survival365Pct = Math.round(
+    survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100,
+  );
+  const taxPct = Math.round(localBountyLogicConfig.tax * 100);
+
+  return (
+    <section
+      aria-labelledby="tranche-claims-heading"
+      className="space-y-4 rounded-sm border border-border bg-card p-5 text-card-foreground"
+    >
+      <div className="space-y-1">
+        <h2
+          id="tranche-claims-heading"
+          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+        >
+          Survival Escrow Tranche Claims
+        </h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Local Bounties of{" "}
+          {survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow
+          mode. After the {taxPct}% deposit fee, escrow splits{" "}
+          {plantingPct}% / {survival90Pct}% / {survival365Pct}% across
+          planting, 90-day survival, and 1-year survival tranches that unlock
+          at the Local Bounty end date, +
+          {survivalEscrowConfig.day90UnlockOffsetDays} days, and +
+          {survivalEscrowConfig.day365UnlockOffsetDays} days.
+        </p>
+      </div>
+
+      {trancheRewards.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-border bg-background px-6 py-10 text-center">
+          <div
+            className="flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground"
+            aria-hidden="true"
+          >
+            <Sprout className="h-5 w-5" />
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+              No Survival Escrow tranches yet
+            </h3>
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
+              Join or create a Survival Escrow Local Bounty to earn staged Pi
+              tranches tied to planting and verified tree survival.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {trancheRewards.map((reward) => {
+            const stageMeta = TRANCHE_STAGE_META[reward.stage];
+            const statusMeta = trancheStatusMeta(reward);
+            const isClaiming = claimingTrancheId === reward.id;
+            const displayAmount = reward.isClaimed
+              ? (reward.claimedAmount ?? reward.estimatedAmountPi)
+              : reward.estimatedAmountPi;
+
+            return (
+              <li
+                key={reward.id}
+                className="space-y-4 rounded-sm border border-border bg-background p-4"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                        {stageMeta.label}
+                      </h3>
+                      <StatusBadge
+                        tone={statusMeta.tone}
+                        icon={
+                          reward.status === "CLAIMED" ? (
+                            <CheckCircle2 />
+                          ) : reward.status === "CLAIMABLE" ? (
+                            <ShieldCheck />
+                          ) : (
+                            <Clock />
+                          )
+                        }
+                      >
+                        {statusMeta.label}
+                      </StatusBadge>
+                    </div>
+                    <p className="text-sm font-medium text-foreground">
+                      {reward.bountyTitle}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                      <span className="inline-flex items-center gap-1">
+                        <TreePine className="h-3.5 w-3.5" aria-hidden="true" />
+                        {reward.treesPlanted} planted · {reward.treesVerified}{" "}
+                        verified
+                      </span>
+                      <span>
+                        Unlocks {format(reward.unlockDate, "PPP")}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="shrink-0 sm:text-right">
+                    <p className="text-xs text-muted-foreground">
+                      {reward.isClaimed ? "Claimed amount" : "Estimated tranche"}
+                    </p>
+                    <p className="font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+                      π {formatPiAmount(displayAmount)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                      Tranche budget π {formatPiAmount(reward.trancheBudgetPi)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {reward.claimable
+                      ? "Ready to claim. Signed Pi payment settles to your wallet."
+                      : reward.status === "LOCKED"
+                        ? `${stageMeta.description} Unlocks ${format(
+                            reward.unlockDate,
+                            "PPP",
+                          )}.`
+                        : reward.status === "SWEPT"
+                          ? "This tranche had no surviving trees and was swept to the Planter / Verifier Rewards Pot."
+                          : reward.status === "CLAIMED"
+                            ? "Claimed. The Pi payout has been submitted to your wallet."
+                            : (reward.reason ??
+                              "This tranche is not claimable right now.")}
+                  </p>
+                  {reward.claimable ? (
+                    <Button
+                      type="button"
+                      className="min-h-11 w-full shrink-0 sm:w-auto"
+                      disabled={claimingTrancheId !== null}
+                      onClick={() => onClaimTranche(reward.id)}
+                    >
+                      {isClaiming ? (
+                        <>
+                          <Loader2
+                            className="h-4 w-4 animate-spin"
+                            aria-hidden="true"
+                          />
+                          Claiming tranche...
+                        </>
+                      ) : (
+                        "Claim Tranche"
+                      )}
+                    </Button>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

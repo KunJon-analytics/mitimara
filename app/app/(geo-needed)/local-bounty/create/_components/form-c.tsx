@@ -14,7 +14,11 @@ import useCurrentSession from "@/components/providers/session-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { localBountyLogicConfig } from "@/config/rules";
+import { localBountyLogicConfig, survivalEscrowConfig } from "@/config/rules";
+import {
+  getTrancheBudgetPi,
+  getTrancheUnlockDate,
+} from "@/lib/local-bounty/utils";
 import {
   createBountySchema,
   CreateBountySchema,
@@ -63,6 +67,7 @@ export function FormC() {
     control: form.control,
     name: "totalBounty",
   });
+  const watchedMode = useWatch({ control: form.control, name: "mode" });
 
   const latitude = watchedLatitude ?? formState.centerLatitude;
   const longitude = watchedLongitude ?? formState.centerLongitude;
@@ -70,10 +75,37 @@ export function FormC() {
   const totalBounty = Number.isFinite(watchedTotalBounty)
     ? watchedTotalBounty
     : formState.totalBounty;
+  const mode =
+    totalBounty >= survivalEscrowConfig.defaultMinPi
+      ? "SURVIVAL_ESCROW"
+      : (watchedMode ?? formState.mode ?? "QUICK_PLANTING");
+  const isSurvivalEscrow = mode === "SURVIVAL_ESCROW";
   const feePercent = Math.round(localBountyLogicConfig.tax * 100);
   const feeAmount = Number.isFinite(totalBounty)
     ? (totalBounty * localBountyLogicConfig.tax).toFixed(2)
     : "0.00";
+  const trancheRows = isSurvivalEscrow
+    ? (["PLANTING", "SURVIVAL_90D", "SURVIVAL_365D"] as const).map(
+        (stage) => ({
+          stage,
+          label:
+            stage === "PLANTING"
+              ? "Planting"
+              : stage === "SURVIVAL_90D"
+                ? "90-day survival"
+                : "1-year survival",
+          budgetPi: getTrancheBudgetPi(
+            Number.isFinite(totalBounty) ? totalBounty : 0,
+            localBountyLogicConfig.tax,
+            stage,
+          ),
+          unlockDate:
+            watchedEndDate instanceof Date
+              ? getTrancheUnlockDate(watchedEndDate, stage)
+              : null,
+        }),
+      )
+    : [];
 
   const rangeInvalid =
     watchedStartDate instanceof Date &&
@@ -93,6 +125,7 @@ export function FormC() {
       try {
         const result = await createBounty({
           ...values,
+          mode,
         });
         if (result.success) {
           toast.success("Local Bounty created successfully");
@@ -163,7 +196,7 @@ export function FormC() {
             </div>
           </dl>
 
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid gap-3 sm:grid-cols-3">
             <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
               <dt className="text-sm font-medium text-foreground">
                 Total Bounty
@@ -180,7 +213,52 @@ export function FormC() {
                 π {feeAmount}
               </dd>
             </div>
+            <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
+              <dt className="text-sm text-muted-foreground">Bounty mode</dt>
+              <dd className="text-sm font-semibold text-foreground">
+                {isSurvivalEscrow ? "Survival Escrow" : "Quick Planting"}
+              </dd>
+            </div>
           </dl>
+
+          {isSurvivalEscrow && trancheRows.length > 0 ? (
+            <div className="space-y-2 rounded-sm border border-border bg-background p-4">
+              <p className="text-sm font-semibold text-foreground">
+                Survival Escrow tranche schedule
+              </p>
+              <ul className="space-y-2">
+                {trancheRows.map((row) => (
+                  <li
+                    key={row.stage}
+                    className="flex flex-col gap-1 rounded-sm border border-border bg-card px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <span className="font-medium text-foreground">
+                      {row.label}
+                    </span>
+                    <span className="text-muted-foreground tabular-nums">
+                      π {row.budgetPi.toFixed(2)} ·{" "}
+                      {row.unlockDate
+                        ? `unlocks ${format(row.unlockDate, "PPP")}`
+                        : "unlocks after the bounty ends"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                After the {feePercent}% deposit fee, net escrow splits{" "}
+                {Math.round(survivalEscrowConfig.trancheFractions.PLANTING * 100)}
+                % planting /{" "}
+                {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100)}
+                % 90-day survival /{" "}
+                {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}
+                % 1-year survival. Tranches unlock at the Local Bounty end date, +
+                {survivalEscrowConfig.day90UnlockOffsetDays} days, and +
+                {survivalEscrowConfig.day365UnlockOffsetDays} days. Empty
+                survival tranches sweep back to the Planter / Verifier Rewards
+                Pot.
+              </p>
+            </div>
+          ) : null}
 
           <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
             <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

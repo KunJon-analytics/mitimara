@@ -13,7 +13,7 @@ import CTA from "./_components/cta";
 
 const title = "Revenue Pots";
 const description =
-  "Explore how MitiMara shares revenue from Pi donations, subscriptions, and future initiatives to support tree planting and verification.";
+  "Explore live Revenue Pot balances, 70/5/5/20 inbound splits, and the 28-day Reward Epoch that releases up to 25% of each active pool.";
 
 export const revalidate = 7200;
 

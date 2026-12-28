@@ -229,6 +229,64 @@ export type PublicPot = {
   revenueFraction: number;
 };
 
+export type PublicActiveRewardEpoch = {
+  id: string;
+  epochNumber: number;
+  startsAt: Date;
+  endsAt: Date;
+  workBudgetPi: number;
+  policingBudgetPi: number;
+  referralBudgetPi: number;
+};
+
+export type EpochTrancheStageRewardQueryRow = {
+  userId: string;
+  stage: $Enums.MilestoneStage;
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+  claimedAmount: number | null;
+};
+
+export type EpochTrancheRewardQueryRow = {
+  id: string;
+  localBountyId: string;
+  userId: string;
+  stage: $Enums.MilestoneStage;
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+  claimedAmount: number | null;
+  createdAt: Date;
+  localBounty: {
+    id: string;
+    title: string;
+    endDate: Date;
+    totalBounty: number;
+    bountyClaimed: number;
+    mode: $Enums.LocalBountyMode;
+    paymentId: string | null;
+    survival90SweptAt: Date | null;
+    survival365SweptAt: Date | null;
+    trancheRewards: EpochTrancheStageRewardQueryRow[];
+  };
+};
+
+export type EpochAccountQueryRow = {
+  trustScore: number;
+  trustTier: $Enums.TrustTier;
+  points: number;
+  supporterUntil: Date | null;
+  freeAiRecsRemaining: number;
+  lastOperationalRefillAt: Date | null;
+};
+
+export type EpochRewardsSummaryQueryData = {
+  trancheRewards: EpochTrancheRewardQueryRow[];
+  account: EpochAccountQueryRow | null;
+  pendingTrees: number;
+};
+
 export type SiteStats = {
   users: number;
   trees: number;

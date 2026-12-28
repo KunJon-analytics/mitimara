@@ -29,8 +29,8 @@ export function MarketingFooter({ className }: Props) {
             <BrandName variant="depot" />
             <p className="max-w-sm text-sm leading-relaxed text-[var(--depot-on-green-muted)]">
               Peer-verified tree planting on Pi Mainnet. Plant geotagged Trees,
-              complete 2-of-3 verifications within 2 km, and earn Pi backed by
-              open Revenue Pots.
+              complete 2-of-3 local checks within 150 m, and earn Pi from
+              28-day Reward Epochs backed by open Revenue Pots.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {socialsConfig.map(({ title, href, icon }) => (

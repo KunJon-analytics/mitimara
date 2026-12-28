@@ -33,6 +33,7 @@ export const createDefaultValues = {
   startDate: new Date(),
   endDate: new Date(new Date().setMonth(new Date().getMonth() + 1)), // Default to one month from now
   totalBounty: 100,
+  mode: "SURVIVAL_ESCROW" as const,
 };
 
 export const createBountySchema = z

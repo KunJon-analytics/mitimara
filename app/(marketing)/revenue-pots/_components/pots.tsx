@@ -1,15 +1,62 @@
-import { Coins } from "lucide-react";
+import { format } from "date-fns";
+import { CalendarClock, Coins } from "lucide-react";
 
-import { getPublicOpenPots } from "@/lib/queries";
+import { getActiveRewardEpoch, getPublicOpenPots } from "@/lib/queries";
 import { computePotProgressPercent } from "@/lib/queries/rules";
 import { DepotCourse } from "@/components/marketing/depot-primitives";
+import { epochEconomyConfig } from "@/config/rules";
+import {
+  policingRewardPot,
+  referralRewardPot,
+  treeRewardPot,
+} from "@/lib/pots/constants";
+import { EpochCountdown } from "./epoch-countdown";
+
+function formatBudget(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) {
+    return "0.00";
+  }
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  });
+}
 
 export default async function Pots() {
-  const pots = await getPublicOpenPots();
+  const [pots, activeEpoch] = await Promise.all([
+    getPublicOpenPots(),
+    getActiveRewardEpoch(),
+  ]);
   const sortedPots = [...pots].sort(
     (a, b) => b.revenueFraction - a.revenueFraction
   );
   const totalBalance = sortedPots.reduce((sum, pot) => sum + pot.balance, 0);
+  const releasePct = Math.round(
+    epochEconomyConfig.potReleaseFraction * 100,
+  );
+
+  const epochPools = activeEpoch
+    ? [
+        {
+          key: "WORK",
+          label: "Planter / Verifier",
+          potName: treeRewardPot.name as string,
+          budgetPi: activeEpoch.workBudgetPi,
+        },
+        {
+          key: "POLICING",
+          label: "Community Policing",
+          potName: policingRewardPot.name as string,
+          budgetPi: activeEpoch.policingBudgetPi,
+        },
+        {
+          key: "REFERRAL",
+          label: "Referral",
+          potName: referralRewardPot.name as string,
+          budgetPi: activeEpoch.referralBudgetPi,
+        },
+      ]
+    : [];
 
   return (
     <>
@@ -21,7 +68,8 @@ export default async function Pots() {
             </h1>
             <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-[var(--depot-calico-muted)] sm:text-base">
               Public Pi Revenue Pots, live balances, and exact inbound revenue
-              splits funding verified planting rewards.
+              splits funding verified planting rewards and 28-day Reward
+              Epochs.
             </p>
           </div>
 
@@ -38,6 +86,68 @@ export default async function Pots() {
       </DepotCourse>
 
       <DepotCourse tone="green" className="py-10 sm:py-14">
+        <section
+          aria-labelledby="active-reward-epoch-heading"
+          className="mb-6 border border-[#ffd200]/45 bg-[#09271f]/60 p-5"
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <CalendarClock
+                  aria-hidden="true"
+                  className="h-5 w-5 shrink-0 text-[var(--depot-yellow)]"
+                />
+                <h2
+                  id="active-reward-epoch-heading"
+                  className="depot-display text-2xl font-bold text-[var(--depot-on-green)] sm:text-3xl"
+                >
+                  {activeEpoch
+                    ? `Reward Epoch #${activeEpoch.epochNumber}`
+                    : "Reward Epoch #1 has not opened yet"}
+                </h2>
+              </div>
+              <p className="max-w-[62ch] text-sm leading-relaxed text-[var(--depot-on-green-muted)]">
+                {activeEpoch
+                  ? `Each ${epochEconomyConfig.epochDurationDays}-day Reward Epoch releases up to ${releasePct}% of each active pool pot, capped by the minimum active pot balance and per-share ceilings.`
+                  : `Reward Epochs open after the Mainnet Genesis migration. Once Epoch #1 starts, each ${epochEconomyConfig.epochDurationDays}-day Epoch releases up to ${releasePct}% of each active pool pot based on locked shares.`}
+              </p>
+            </div>
+
+            {activeEpoch ? (
+              <div className="shrink-0 border border-[#ffd200]/45 px-4 py-3 text-[var(--depot-on-green)]">
+                <p className="depot-label text-xs font-bold text-[var(--depot-on-green-muted)] tabular-nums">
+                  Epoch #{activeEpoch.epochNumber} ends{" "}
+                  {format(activeEpoch.endsAt, "PPP p")}
+                </p>
+                <p className="depot-display mt-1 text-3xl font-extrabold text-[var(--depot-yellow)]">
+                  <EpochCountdown endsAt={activeEpoch.endsAt.toISOString()} />
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {activeEpoch ? (
+            <dl className="mt-5 grid gap-3 sm:grid-cols-3">
+              {epochPools.map((pool) => (
+                <div
+                  key={pool.key}
+                  className="border border-[#ffd200]/30 bg-[#071b15] p-4"
+                >
+                  <dt className="depot-label text-xs font-bold text-[var(--depot-on-green-muted)]">
+                    {pool.label} Epoch budget
+                  </dt>
+                  <dd className="depot-display mt-1 text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums">
+                    π {formatBudget(pool.budgetPi)}
+                  </dd>
+                  <dd className="mt-1 text-xs text-[var(--depot-on-green-muted)] tabular-nums">
+                    {releasePct}% cap on {pool.potName}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </section>
+
         {sortedPots.length > 0 ? (
           <ul className="grid gap-4 md:grid-cols-2">
             {sortedPots.map((pot) => {

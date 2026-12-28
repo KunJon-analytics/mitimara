@@ -5,12 +5,12 @@ import { ArrowRight, Check, MapPin, ShieldCheck, Coins } from "lucide-react";
 
 import {
   CUTOFF_VERIFICATIONS,
-  MIN_EXCHANGE_POINTS,
-  PLANTER_ECOSYSTEM_REWARD,
-  REWARD_COOLDOWN_DAYS,
-  STARTER_POINTS,
-  VERIFIER_ECOSYSTEM_REWARD,
+  epochEconomyConfig,
+  epochShareWeights,
+  getVerificationQuorum,
+  operationalPointsConfig,
   treeLogicConfig,
+  verificationV2Config,
 } from "@/config/rules";
 import { cn } from "@/lib/utils";
 import {
@@ -18,6 +18,15 @@ import {
   DepotCourse,
   depotPrimaryBtnClass,
 } from "@/components/marketing/depot-primitives";
+
+const releasePct = Math.round(epochEconomyConfig.potReleaseFraction * 100);
+const workConcentrationPct = Math.round(
+  epochEconomyConfig.workConcentrationCap * 100,
+);
+const juryQuorum = getVerificationQuorum(
+  verificationV2Config.juryQuorumMaxVerifications,
+);
+const maxPiPerShare = epochEconomyConfig.maxPiPerShare;
 
 type CourseStage = {
   code: string;
@@ -32,33 +41,33 @@ const stages: CourseStage[] = [
   {
     code: "01",
     label: "Plant & Tag",
-    summary: `Stake ${treeLogicConfig.minPlanterPoints} Ecosystem Points`,
-    meta: "Unique Code · Photo or Video Tree Evidence",
-    detail: `Plant a real Tree, lock its GPS pin, upload up to ${treeLogicConfig.maxNoOfTreeEvidences} photo or YouTube Tree Evidence items, and publish its unique code for local verifiers.`,
-    actionLabel: "Advance to Pending Verification",
+    summary: `Stake ${treeLogicConfig.minPlanterPoints} Operational Points`,
+    meta: `Locked GPS · Up to ${treeLogicConfig.maxNoOfTreeEvidences} Evidence Items`,
+    detail: `Plant a real Tree, lock its GPS pin, upload up to ${treeLogicConfig.maxNoOfTreeEvidences} photo or YouTube Tree Evidence items showing its 6-character Tree Code, and open the PLANTING Milestone. Authentic milestones refund the stake and add +${operationalPointsConfig.plantingRefill} operational points.`,
+    actionLabel: "Advance to Local Verification",
   },
   {
     code: "02",
-    label: "Pending Quorum",
+    label: "Local Verify",
     summary: `1 of ${treeLogicConfig.maxNoOfTreeVerifications} Verified · Halted Mid-Step`,
-    meta: `Within ${treeLogicConfig.maxVerifierDistance} km · Needs ${CUTOFF_VERIFICATIONS} Matching Verifications`,
-    detail: `Users within ${treeLogicConfig.maxVerifierDistance} km stake ${treeLogicConfig.minVerifierPoints} Ecosystem Points to inspect the Tree and submit its code. Progress halts until ${CUTOFF_VERIFICATIONS} matching verifications complete quorum.`,
+    meta: `Within ${verificationV2Config.maxPhysicalVerifyMeters} m · Needs ${CUTOFF_VERIFICATIONS} Matching Verifications`,
+    detail: `Nearby Users within ${treeLogicConfig.maxVerifierDistance} km discover the Tree and inspect it from within ${verificationV2Config.maxPhysicalVerifyMeters} m using a fresh photo, staking ${treeLogicConfig.minVerifierPoints} operational points. After ${verificationV2Config.localVerificationWindowDays} days without local quorum, it escalates to a blind Steward Jury (${juryQuorum} of ${verificationV2Config.juryQuorumMaxVerifications}).`,
     actionLabel: "Resolve Quorum",
   },
   {
     code: "03",
     label: "Verified 2 of 3",
-    summary: `+${PLANTER_ECOSYSTEM_REWARD} pts Planter · +${VERIFIER_ECOSYSTEM_REWARD} pts Verifier`,
-    meta: "Strict Majority Quorum Settled",
-    detail: `When ${CUTOFF_VERIFICATIONS} of ${treeLogicConfig.maxNoOfTreeVerifications} assessments match, the Tree matures: planters earn +${PLANTER_ECOSYSTEM_REWARD} and matching verifiers earn +${VERIFIER_ECOSYSTEM_REWARD} Ecosystem Points.`,
-    actionLabel: "Advance to Pi Exchange",
+    summary: `+${epochShareWeights.planting} / ${epochShareWeights.survival90d} / ${epochShareWeights.survival365d} Epoch Shares`,
+    meta: `Local Verify ${epochShareWeights.localVerify} · Jury ${epochShareWeights.juryVerify} · Honeypot ${epochShareWeights.honeypotPass}`,
+    detail: `Authentic milestones earn non-transferable Epoch Shares: ${epochShareWeights.planting} at PLANTING, ${epochShareWeights.survival90d} at 90-day survival, and ${epochShareWeights.survival365d} at 1-year survival. Aligned local verifiers earn ${epochShareWeights.localVerify} shares; Steward Jury and honeypot passes earn ${epochShareWeights.juryVerify}. Local Bounty Trees earn Survival Escrow tranches instead of open-world WORK shares.`,
+    actionLabel: "Advance to Reward Epoch",
   },
   {
     code: "04",
-    label: "Points Exchange",
-    summary: `${MIN_EXCHANGE_POINTS}+ pts Eligible for Pi`,
-    meta: `${REWARD_COOLDOWN_DAYS}-Day Cooldown · Funded by Revenue Pots`,
-    detail: `Above the ${STARTER_POINTS}-point starter reserve, convert Ecosystem Points to Pi from open Revenue Pots on a ${REWARD_COOLDOWN_DAYS}-day cycle.`,
+    label: "Reward Epoch",
+    summary: `${epochEconomyConfig.epochDurationDays}-Day Cycle · ${releasePct}% Pot Cap`,
+    meta: `π ${maxPiPerShare.WORK} / ${maxPiPerShare.POLICING} / ${maxPiPerShare.REFERRAL} per Share Cap`,
+    detail: `Each ${epochEconomyConfig.epochDurationDays}-day Reward Epoch budgets up to ${releasePct}% of each active Revenue Pot (minimum ${epochEconomyConfig.minActivePotPi} Pi pot). Payouts start at ${epochEconomyConfig.minClaimPi} Pi, expire after ${epochEconomyConfig.claimExpiryDays} days, and dust rolls over. WORK caps any single User at ${workConcentrationPct}% when ${epochEconomyConfig.workConcentrationMinEarners}+ earners hold shares.`,
     actionLabel: "Restart Roll",
   },
 ];
@@ -104,8 +113,9 @@ export default function HowItWorks() {
           </h2>
           <p className="mt-2 max-w-[56ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
             Four stages from planting to Pi payout. Pending Trees halt mid-step
-            until nearby Users lock the {CUTOFF_VERIFICATIONS}-of-
-            {treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum.
+            until nearby Users complete the {CUTOFF_VERIFICATIONS}-of-
+            {treeLogicConfig.maxNoOfTreeVerifications} Local Verification
+            Quorum or the Tree escalates to a blind Steward Jury.
           </p>
         </div>
 
@@ -181,7 +191,7 @@ export default function HowItWorks() {
                   01 · Plant &amp; Tag
                 </p>
                 <p className="mt-1.5 text-sm font-semibold text-[var(--depot-on-green)] tabular-nums">
-                  Stake {treeLogicConfig.minPlanterPoints} Ecosystem Points ·
+                  Stake {treeLogicConfig.minPlanterPoints} Operational Points ·
                   Up to {treeLogicConfig.maxNoOfTreeEvidences} Evidence Items
                 </p>
               </div>
@@ -193,9 +203,11 @@ export default function HowItWorks() {
 
             <div className="depot-seam-on-green pt-4">
               <p className="max-w-[60ch] text-sm text-[var(--depot-on-green-muted)]">
-                GPS coordinates lock the Tree on the public map. Posting photo
-                or video Tree Evidence reveals its unique code so nearby Users
-                can verify it.
+                GPS coordinates lock the Tree on the public map. Posting live
+                photo or video Tree Evidence reveals its 6-character Tree Code
+                so nearby Users can inspect it. Authentic milestones refund the
+                stake and add +{operationalPointsConfig.plantingRefill}{" "}
+                operational points.
               </p>
             </div>
           </div>
@@ -217,15 +229,17 @@ export default function HowItWorks() {
               className="flex items-center border-y-2 border-[var(--depot-yellow)] bg-[var(--depot-yellow)] px-4 py-1.5 text-[var(--depot-yellow-ink)] sm:px-7"
             >
               <span className="depot-label text-xs font-extrabold tracking-[0.06em]">
-                Pending Quorum · Awaiting Next Verifier Within{" "}
-                {treeLogicConfig.maxVerifierDistance} km
+                Pending Quorum · Discover Within{" "}
+                {treeLogicConfig.maxVerifierDistance} km · Inspect Within{" "}
+                {verificationV2Config.maxPhysicalVerifyMeters} m
               </span>
             </div>
 
             <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-4 sm:px-7">
               <p className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] sm:text-3xl">
                 02 · {CUTOFF_VERIFICATIONS} of{" "}
-                {treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum
+                {treeLogicConfig.maxNoOfTreeVerifications} Local Verification
+                Quorum
               </p>
 
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums sm:gap-3">
@@ -241,6 +255,14 @@ export default function HowItWorks() {
                   Slot 03 Tie-Breaker
                 </span>
               </div>
+
+              <p className="text-xs leading-relaxed text-[var(--depot-on-green-muted)] tabular-nums">
+                Fresh photo required within{" "}
+                {verificationV2Config.maxPhysicalVerifyMeters} m. After{" "}
+                {verificationV2Config.localVerificationWindowDays} days
+                without quorum, blind Steward Jury review requires {juryQuorum}{" "}
+                of {verificationV2Config.juryQuorumMaxVerifications}.
+              </p>
             </div>
           </div>
 
@@ -253,8 +275,9 @@ export default function HowItWorks() {
                   {treeLogicConfig.maxNoOfTreeVerifications}
                 </p>
                 <p className="mt-1.5 text-sm font-semibold text-[var(--depot-on-green)] tabular-nums">
-                  +{PLANTER_ECOSYSTEM_REWARD} pts Planter · +
-                  {VERIFIER_ECOSYSTEM_REWARD} pts Matching Verifier
+                  +{epochShareWeights.planting} Planting · +
+                  {epochShareWeights.survival90d} 90-Day · +
+                  {epochShareWeights.survival365d} 1-Year Epoch Shares
                 </p>
               </div>
               <ShieldCheck
@@ -264,10 +287,13 @@ export default function HowItWorks() {
             </div>
 
             <div className="depot-seam-on-green pt-4">
-              <p className="max-w-[60ch] text-sm text-[var(--depot-on-green-muted)]">
-                Quorum locks the Tree as matured. Ties stay unresolved until a
-                final verifier breaks the split, protecting both planters and
-                verifiers.
+              <p className="max-w-[62ch] text-sm text-[var(--depot-on-green-muted)]">
+                Quorum settles the milestone: authentic planters and aligned
+                verifiers keep their stake plus small operational refills, and
+                earn Epoch Shares ({epochShareWeights.localVerify} local
+                verify, {epochShareWeights.juryVerify} jury or honeypot).
+                Fake milestones forfeit stakes. Local Bounty Trees earn
+                Survival Escrow tranches instead of WORK shares.
               </p>
             </div>
           </div>
@@ -277,11 +303,12 @@ export default function HowItWorks() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="depot-display text-3xl font-extrabold text-[var(--depot-yellow)] sm:text-4xl">
-                  04 · Points Exchange
+                  04 · {epochEconomyConfig.epochDurationDays}-Day Reward Epoch
                 </p>
                 <p className="mt-1.5 text-sm font-semibold text-[var(--depot-on-green)] tabular-nums">
-                  Minimum {MIN_EXCHANGE_POINTS} pts · {REWARD_COOLDOWN_DAYS}-Day
-                  Cycle
+                  Up to {releasePct}% of Active Revenue Pots · π{" "}
+                  {maxPiPerShare.WORK} / {maxPiPerShare.POLICING} /{" "}
+                  {maxPiPerShare.REFERRAL} per Share Caps
                 </p>
               </div>
               <Coins
@@ -291,10 +318,16 @@ export default function HowItWorks() {
             </div>
 
             <div className="depot-seam-on-green pt-4">
-              <p className="max-w-[60ch] text-sm text-[var(--depot-on-green-muted)]">
-                Ecosystem Points above the {STARTER_POINTS}-point starter
-                reserve convert to Pi payouts funded directly by open public
-                Revenue Pots.
+              <p className="max-w-[64ch] text-sm text-[var(--depot-on-green-muted)]">
+                Each {epochEconomyConfig.epochDurationDays}-day Epoch budgets
+                up to {releasePct}% of each active pool (minimum{" "}
+                {epochEconomyConfig.minActivePotPi} Pi pot). Payouts of at
+                least {epochEconomyConfig.minClaimPi} Pi are claimable for{" "}
+                {epochEconomyConfig.claimExpiryDays} days; dust rolls over to
+                the next Epoch. WORK caps any single User at{" "}
+                {workConcentrationPct}% when{" "}
+                {epochEconomyConfig.workConcentrationMinEarners}+ earners hold
+                shares.
               </p>
             </div>
           </div>

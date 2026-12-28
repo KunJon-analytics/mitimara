@@ -1,0 +1,341 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { format } from "date-fns";
+import {
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  Coins,
+} from "lucide-react";
+
+import { StatusBadge } from "@/components/app/operate-primitives";
+import { Button } from "@/components/ui/button";
+import { epochEconomyConfig } from "@/config/rules";
+import type {
+  EpochClaimData,
+  EpochRewardsData,
+} from "@/lib/validations/epoch-rewards";
+import {
+  EPOCH_POOL_META,
+  formatCountdown,
+  formatPiAmount,
+  type EpochPoolKey,
+} from "./rewards-format";
+
+const EPOCH_POOLS: readonly EpochPoolKey[] = [
+  "WORK",
+  "POLICING",
+  "REFERRAL",
+];
+
+type EpochPanelProps = {
+  epoch: EpochRewardsData["epoch"];
+  claimingClaimId: string | null;
+  onClaimEpoch: (claimId: string) => void;
+};
+
+function useCountdown(target: Date): number {
+  const targetMs = target.getTime();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const tick = () => setNowMs(Date.now());
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [targetMs]);
+
+  return Math.max(0, targetMs - nowMs);
+}
+
+function claimStatus(claim: EpochClaimData, nowMs: number) {
+  if (claim.status === "CLAIMED") {
+    return { label: "Claimed", tone: "success" as const };
+  }
+  if (
+    claim.status === "EXPIRED" ||
+    claim.expiresAt.getTime() <= nowMs
+  ) {
+    return { label: "Expired", tone: "neutral" as const };
+  }
+  return { label: "Claimable", tone: "info" as const };
+}
+
+function EpochOverview({
+  epoch,
+  claims,
+  claimingClaimId,
+  onClaimEpoch,
+}: {
+  epoch: NonNullable<EpochRewardsData["epoch"]>;
+  claims: readonly EpochClaimData[];
+  claimingClaimId: string | null;
+  onClaimEpoch: (claimId: string) => void;
+}) {
+  const msRemaining = useCountdown(epoch.endsAt);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const budgets: Record<EpochPoolKey, number> = {
+    WORK: epoch.workBudgetPi,
+    POLICING: epoch.policingBudgetPi,
+    REFERRAL: epoch.referralBudgetPi,
+  };
+  const totalBudget = budgets.WORK + budgets.POLICING + budgets.REFERRAL;
+
+  return (
+    <div className="space-y-4">
+      <section
+        aria-labelledby="reward-epoch-heading"
+        className="space-y-5 rounded-sm border border-border bg-card p-5 text-card-foreground"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="reward-epoch-heading"
+                className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground sm:text-2xl"
+              >
+                Reward Epoch #{epoch.epochNumber}
+              </h2>
+              <StatusBadge tone="success">Open</StatusBadge>
+            </div>
+            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+              A {epochEconomyConfig.epochDurationDays}-day Reward Epoch releases
+              up to {Math.round(epochEconomyConfig.potReleaseFraction * 100)}%
+              of each active Revenue Pot. Shares settle when the Epoch closes.
+            </p>
+          </div>
+
+          <div className="shrink-0 rounded-sm border border-border bg-background px-4 py-3 sm:text-right">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:justify-end">
+              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+              Epoch ends {format(epoch.endsAt, "PPP p")}
+            </p>
+            <p
+              className="mt-1 font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
+              aria-live="off"
+            >
+              {formatCountdown(msRemaining)}
+            </p>
+          </div>
+        </div>
+
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {EPOCH_POOLS.map((pool) => {
+            const meta = EPOCH_POOL_META[pool];
+            const userShares = epoch.user?.shares[pool] ?? 0;
+            const estimatedPayout = epoch.user?.estimatedPayoutPi[pool] ?? 0;
+            return (
+              <div
+                key={pool}
+                className="space-y-3 rounded-sm border border-border bg-background p-4"
+              >
+                <div className="space-y-0.5">
+                  <dt className="font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                    {meta.label}
+                  </dt>
+                  <dd className="text-xs text-muted-foreground">
+                    {meta.code} pool
+                  </dd>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      Epoch budget
+                    </span>
+                    <span className="font-display text-lg font-extrabold text-foreground tabular-nums">
+                      π {formatPiAmount(budgets[pool])}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      Active shares
+                    </span>
+                    <span className="text-sm font-semibold text-foreground tabular-nums">
+                      {epoch.totalShares[pool].toLocaleString("en-US")}
+                    </span>
+                  </div>
+                  <div className="border-t border-border pt-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        Your shares
+                      </span>
+                      <span className="text-sm font-semibold text-foreground tabular-nums">
+                        {userShares.toLocaleString("en-US")}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        Estimated payout
+                      </span>
+                      <span className="text-sm font-semibold text-foreground tabular-nums">
+                        π {formatPiAmount(estimatedPayout)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </dl>
+
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Total scheduled across the three pools:{" "}
+          <span className="font-semibold text-foreground tabular-nums">
+            π {formatPiAmount(totalBudget)}
+          </span>
+          . Claims below the {formatPiAmount(epochEconomyConfig.minClaimPi)} Pi
+          minimum roll over into the next Epoch.
+        </p>
+      </section>
+
+      <section
+        aria-labelledby="epoch-claims-heading"
+        className="space-y-4 rounded-sm border border-border bg-card p-5 text-card-foreground"
+      >
+        <div className="space-y-1">
+          <h2
+            id="epoch-claims-heading"
+            className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+          >
+            Epoch Payout Claims
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Closed Epoch payouts are claimable for{" "}
+            {epochEconomyConfig.claimExpiryDays} days. Unclaimed payouts return
+            to their originating Revenue Pot after expiry.
+          </p>
+        </div>
+
+        {claims.length === 0 ? (
+          <div className="rounded-sm border border-dashed border-border bg-background p-5 text-sm text-muted-foreground">
+            No Epoch payout claims yet. Claims appear here after a Reward Epoch
+            closes.
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {claims.map((claim) => {
+              const status = claimStatus(claim, nowMs);
+              const isClaiming = claimingClaimId === claim.id;
+              const canClaim = claim.status === "CLAIMABLE" &&
+                claim.expiresAt.getTime() > nowMs;
+              return (
+                <li
+                  key={claim.id}
+                  className="flex flex-col gap-3 rounded-sm border border-border bg-background p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                        {EPOCH_POOL_META[claim.pool].label} payout
+                      </p>
+                      <StatusBadge
+                        tone={status.tone}
+                        icon={
+                          claim.status === "CLAIMED" ? (
+                            <CheckCircle2 />
+                          ) : (
+                            <Clock />
+                          )
+                        }
+                      >
+                        {status.label}
+                      </StatusBadge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {claim.shares.toLocaleString("en-US")} shares · Expires{" "}
+                      {format(claim.expiresAt, "PPP p")}
+                      {claim.claimedAt
+                        ? ` · Claimed ${format(claim.claimedAt, "PPP p")}`
+                        : ""}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:items-end">
+                    <p className="font-display text-xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+                      π {formatPiAmount(claim.amountPi)}
+                    </p>
+                    {canClaim ? (
+                      <Button
+                        type="button"
+                        className="min-h-11 w-full sm:w-auto"
+                        disabled={claimingClaimId !== null}
+                        onClick={() => onClaimEpoch(claim.id)}
+                      >
+                        {isClaiming ? (
+                          <>
+                            <Loader2
+                              className="h-4 w-4 animate-spin"
+                              aria-hidden="true"
+                            />
+                            Claiming payout...
+                          </>
+                        ) : (
+                          "Claim Epoch Payout"
+                        )}
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function EpochPanel({
+  epoch,
+  claimingClaimId,
+  onClaimEpoch,
+}: EpochPanelProps) {
+  if (!epoch) {
+    return (
+      <section
+        aria-labelledby="reward-epoch-empty-heading"
+        className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-border bg-card px-6 py-10 text-center"
+      >
+        <div
+          className="flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground"
+          aria-hidden="true"
+        >
+          <CalendarClock className="h-5 w-5" />
+        </div>
+        <div className="space-y-1.5">
+          <h2
+            id="reward-epoch-empty-heading"
+            className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+          >
+            Reward Epoch #1 has not opened yet
+          </h2>
+          <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
+            The 28-day Reward Epoch cycle begins after the Mainnet Genesis
+            migration. Pool budgets, countdowns, and your shares will appear
+            here as soon as Epoch #1 is open.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const claims = epoch.user?.claims ?? [];
+
+  return (
+    <EpochOverview
+      epoch={epoch}
+      claims={claims}
+      claimingClaimId={claimingClaimId}
+      onClaimEpoch={onClaimEpoch}
+    />
+  );
+}

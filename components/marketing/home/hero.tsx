@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
 import { ACTIVE_COUNTRIES } from "@/config/site";
 import {
   CUTOFF_VERIFICATIONS,
-  PLANTER_ECOSYSTEM_REWARD,
+  epochShareWeights,
   treeLogicConfig,
+  verificationV2Config,
 } from "@/config/rules";
 import {
   DepotButtonLabel,
@@ -41,12 +42,16 @@ export function Hero() {
             <strong className="font-semibold text-[var(--depot-calico-ink)] tabular-nums">
               {treeLogicConfig.maxVerifierDistance} km
             </strong>{" "}
-            complete{" "}
+            inspect from within{" "}
+            <strong className="font-semibold text-[var(--depot-calico-ink)] tabular-nums">
+              {verificationV2Config.maxPhysicalVerifyMeters} m
+            </strong>{" "}
+            and complete{" "}
             <strong className="font-semibold text-[var(--depot-calico-ink)] tabular-nums">
               {CUTOFF_VERIFICATIONS}-of-{treeLogicConfig.maxNoOfTreeVerifications}
             </strong>{" "}
-            Tree Verifications to earn Ecosystem Points backed by open Pi Revenue
-            Pots.
+            Tree Verifications to earn Reward Epoch shares backed by open Pi
+            Revenue Pots.
           </p>
 
           <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -109,10 +114,18 @@ export function Hero() {
             <dl className="divide-y divide-dashed divide-[#ffd200]/30 py-2 text-sm">
               <div className="flex items-baseline justify-between gap-4 py-3">
                 <dt className="text-[var(--depot-on-green-muted)]">
-                  Verifier Radius
+                  Discovery Radius
                 </dt>
                 <dd className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
                   {treeLogicConfig.maxVerifierDistance} km
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <dt className="text-[var(--depot-on-green-muted)]">
+                  Physical Check
+                </dt>
+                <dd className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
+                  {verificationV2Config.maxPhysicalVerifyMeters} m
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4 py-3">
@@ -126,11 +139,11 @@ export function Hero() {
               </div>
               <div className="flex items-baseline justify-between gap-4 py-3">
                 <dt className="text-[var(--depot-on-green-muted)]">
-                  Planter Yield
+                  Planter Shares
                 </dt>
                 <dd className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
-                  {treeLogicConfig.minPlanterPoints} → +
-                  {PLANTER_ECOSYSTEM_REWARD} pts
+                  {epochShareWeights.planting} / {epochShareWeights.survival90d} /{" "}
+                  {epochShareWeights.survival365d}
                 </dd>
               </div>
             </dl>

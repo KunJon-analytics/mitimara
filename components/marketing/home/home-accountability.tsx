@@ -5,6 +5,7 @@ import {
   MIN_POLICING_POINTS,
   POLICING_REWARDS,
   TREE_RECOMMENDATION_COST,
+  epochShareWeights,
   treeLogicConfig,
 } from "@/config/rules";
 import { getSiteStats } from "@/lib/queries";
@@ -29,7 +30,7 @@ export async function HomeAccountability() {
           <div>
             <div className="flex items-center justify-between gap-2 pb-4">
               <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-calico-ink)] sm:text-4xl">
-                Dual Points &amp; Community Policing
+                Operational Points &amp; Community Policing
               </h2>
               <ShieldCheck
                 aria-hidden="true"
@@ -40,9 +41,9 @@ export async function HomeAccountability() {
             <div className="depot-seam-on-calico pt-4" />
 
             <p className="text-sm leading-relaxed text-[var(--depot-calico-muted)] sm:text-base">
-              Two separate balances guard every planting. Ecosystem Points pay
-              for verified trees; Policing Points reward catching fraud on
-              matured Trees.
+              Operational Ecosystem Points cover planting and verification
+              stakes, while non-transferable Reward Epoch shares settle into Pi
+              payouts. Policing Points reward catching fraud on verified Trees.
             </p>
 
             <dl className="mt-5 divide-y divide-dashed divide-[#0e3a2e]/25 text-sm">
@@ -72,6 +73,15 @@ export async function HomeAccountability() {
               </div>
               <div className="flex items-baseline justify-between gap-4 py-2.5">
                 <dt className="font-medium text-[var(--depot-calico-ink)]">
+                  Authentic milestone shares
+                </dt>
+                <dd className="font-bold text-[var(--depot-green)] tabular-nums">
+                  {epochShareWeights.planting} / {epochShareWeights.survival90d} /{" "}
+                  {epochShareWeights.survival365d}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="font-medium text-[var(--depot-calico-ink)]">
                   File a Tree Report
                 </dt>
                 <dd className="font-bold text-[var(--depot-green)] tabular-nums">
@@ -87,7 +97,7 @@ export async function HomeAccountability() {
               href="/blog/mitimara-dual-point-system"
               className="depot-label inline-flex items-center gap-1 text-[var(--depot-green)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-green)]"
             >
-              <span>Dual-Point Guide</span>
+              <span>Points Guide</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
@@ -107,7 +117,8 @@ export async function HomeAccountability() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--depot-on-green-muted)] sm:text-base">
               Inbound Pi donations and subscriptions split openly across public
-              Revenue Pots funding Points Exchanges and operations.
+              Revenue Pots funding 28-day Reward Epochs, Survival Escrow
+              bounties, and operations.
             </p>
 
             {sortedPots.length > 0 ? (

@@ -9,6 +9,10 @@ import {
   queryOpenBountyContests,
 } from "./bounties";
 import {
+  queryActivePublicRewardEpoch,
+  queryEpochRewardsSummaryData,
+} from "./epochs";
+import {
   queryReferralLeaderboard,
   queryReferrer,
   queryUserProfile,
@@ -89,6 +93,12 @@ export const getReferralLeaderboard = (limit?: number) =>
   queryReferralLeaderboard(prisma, limit);
 
 export const getPublicOpenPots = () => queryPublicOpenPots(prisma);
+
+export const getActiveRewardEpoch = () =>
+  queryActivePublicRewardEpoch(prisma);
+
+export const getEpochRewardsSummaryData = (userId: string) =>
+  queryEpochRewardsSummaryData(prisma, userId);
 
 export const getSiteStats = () => querySiteStats(prisma);
 

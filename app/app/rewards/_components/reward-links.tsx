@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, Coins } from "lucide-react";
+import { Archive, ArrowRight, Coins } from "lucide-react";
 
 import useCurrentSession from "@/components/providers/session-provider";
 import {
@@ -17,20 +17,20 @@ import useProfile from "@/hooks/queries/use-profile";
 
 const links = [
   {
-    icon: ArrowLeftRight,
-    title: "Points Exchange",
+    icon: Archive,
+    title: "Points Exchange Archive",
     description:
-      "Convert eligible Ecosystem Points above your starter reserve into an outbound Pi Payment.",
+      "Review your historical Points Exchange records. Legacy Points Exchanges have ended and payouts now run through 28-day Reward Epochs.",
     href: "/app/exchange/ecosystem",
-    cta: "Open Points Exchange",
+    cta: "Open Points Exchange Archive",
   },
   {
     icon: Coins,
-    title: "Bounty Claims",
+    title: "Legacy Bounty Claims",
     description:
-      "View and claim your share of ended Local Bounty Pi reward pools.",
+      "View and claim your share of ended QUICK_PLANTING Local Bounty Pi reward pools.",
     href: "/app/rewards/bounty-contest",
-    cta: "View Bounty Claims",
+    cta: "View Legacy Bounty Claims",
   },
 ] as const;
 
@@ -47,8 +47,8 @@ export default function RewardLinks() {
         const Icon = link.icon;
         const metric =
           index === 0
-            ? session.isLoggedIn && data
-              ? `${data.points} Ecosystem Points`
+            ? session.isLoggedIn
+              ? "Read-only archive"
               : undefined
             : session.isLoggedIn && data
               ? `${data.bountyRewards.length} ${
@@ -92,7 +92,7 @@ export default function RewardLinks() {
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  Sign in with Pi Browser to view your balance and claims.
+                  Sign in with Pi Browser to view your history and claims.
                 </p>
               )}
             </CardContent>
