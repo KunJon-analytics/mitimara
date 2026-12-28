@@ -51,8 +51,8 @@ describe("loadRepoKnowledgeDocuments", () => {
       app: docs.filter((doc) => doc.layer === "app").length,
     };
 
-    expect(byLayer).toEqual({ plain: 11, technical: 6, app: 3 });
-    expect(docs).toHaveLength(20);
+    expect(byLayer).toEqual({ plain: 14, technical: 6, app: 3 });
+    expect(docs).toHaveLength(23);
 
     const sources = docs.map((doc) => doc.source);
     expect(sources).toEqual(
@@ -74,6 +74,9 @@ describe("loadRepoKnowledgeDocuments", () => {
         "/blog/mitimara-dual-point-system",
         "/blog/mitimara-economic-model",
         "/blog/mitimara-v2-dmrv-and-reward-epochs",
+        "/blog/planting-trees-on-your-farm-or-yard",
+        "/blog/earn-pi-checking-nearby-trees",
+        "/blog/sponsor-a-local-tree-drive-with-pi",
       ]),
     );
 

@@ -20,7 +20,7 @@ import {
 } from "@/components/marketing/depot-primitives";
 import { cn } from "@/lib/utils";
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 24;
 
 export const revalidate = 36000;
 
