@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { localBountyLogicConfig } from "@/config/rules";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 import {
@@ -30,11 +31,162 @@ export type ReconcileUncreditedPotsResult = Readonly<{
   skippedCount: number;
 }>;
 
+export type CreditOpenPotsInput = Readonly<{
+  amount: number;
+  paymentId?: string;
+  localBountyTax?: number;
+  now?: () => Date;
+}>;
+
+export type CreditOpenPotsResult =
+  | Readonly<{
+      status: "credited";
+      message: string;
+      creditedAmount: number;
+    }>
+  | Readonly<{
+      status: "skipped";
+      skipped: true;
+      reason: "already_credited_or_ineligible";
+    }>
+  | Readonly<{
+      status: "no_open_pots";
+      message: string;
+    }>;
+
 function isReconcilableType(value: string): value is ReconcilableType {
   return (
     value === "DONATE" ||
     value === "SUBSCRIBE" ||
     value === "LOCAL_BOUNTY"
+  );
+}
+
+function resolveCreditAmount(
+  type: string,
+  amount: number,
+  localBountyTax: number,
+): number {
+  return type === "LOCAL_BOUNTY"
+    ? floorToStroops(amount * localBountyTax)
+    : amount;
+}
+
+/**
+ * Credits an event's amount across all open pots with stroop-exact splits.
+ * When `paymentId` is provided the payment row is the source of truth:
+ * eligibility is checked, the credit amount is derived from the immutable
+ * `Payment.amount`, and `potCreditedAt` is stamped via compare-and-set inside
+ * the same Serializable transaction so duplicate events are strict no-ops.
+ */
+export async function creditOpenPots(
+  prisma: PrismaClient,
+  input: CreditOpenPotsInput,
+): Promise<CreditOpenPotsResult> {
+  const paymentId = input.paymentId;
+  const localBountyTax =
+    input.localBountyTax ?? localBountyLogicConfig.tax;
+  const clock = input.now ?? (() => new Date());
+
+  return withSerializableRetry(() =>
+    prisma.$transaction(
+      async (tx): Promise<CreditOpenPotsResult> => {
+        const now = clock();
+        let creditAmountPi = input.amount;
+
+        if (paymentId) {
+          const payment = await tx.payment.findUnique({
+            where: { paymentId },
+            select: {
+              status: true,
+              isRefunded: true,
+              potCreditedAt: true,
+              type: true,
+              amount: true,
+            },
+          });
+
+          if (
+            !payment ||
+            payment.status !== "COMPLETED" ||
+            payment.isRefunded ||
+            payment.potCreditedAt !== null
+          ) {
+            return {
+              status: "skipped",
+              skipped: true,
+              reason: "already_credited_or_ineligible",
+            };
+          }
+
+          creditAmountPi = resolveCreditAmount(
+            payment.type,
+            payment.amount,
+            localBountyTax,
+          );
+        }
+
+        const openPots = await tx.pot.findMany({
+          where: { isOpen: true },
+          orderBy: { id: "asc" },
+          select: { id: true, name: true, revenueFraction: true },
+        });
+
+        if (openPots.length === 0) {
+          if (paymentId) {
+            throw new Error(
+              `No open pots available to credit payment ${paymentId}`,
+            );
+          }
+          return { status: "no_open_pots", message: "No open pots" };
+        }
+
+        const allocations = splitAmountAcrossOpenPots(
+          creditAmountPi,
+          openPots,
+        );
+
+        if (paymentId) {
+          const claimed = await tx.payment.updateMany({
+            where: {
+              paymentId,
+              status: "COMPLETED",
+              isRefunded: false,
+              potCreditedAt: null,
+            },
+            data: { potCreditedAt: now },
+          });
+          if (claimed.count !== 1) {
+            return {
+              status: "skipped",
+              skipped: true,
+              reason: "already_credited_or_ineligible",
+            };
+          }
+        }
+
+        for (const allocation of allocations) {
+          const updated = await tx.pot.updateMany({
+            where: { id: allocation.id },
+            data: { balance: { increment: allocation.amountPi } },
+          });
+          if (updated.count !== 1) {
+            throw new Error(
+              paymentId
+                ? `Pot "${allocation.id}" not found while crediting payment ${paymentId}`
+                : `Pot "${allocation.id}" not found while crediting pots`,
+            );
+          }
+        }
+
+        return {
+          status: "credited",
+          message: `All ${allocations.length} open pots have received share of: ${creditAmountPi} payment`,
+          creditedAmount: creditAmountPi,
+        };
+      },
+      { isolationLevel: "Serializable" },
+    ),
   );
 }
 
@@ -99,6 +251,7 @@ export async function reconcileUncreditedPots(
                 status: true,
                 isRefunded: true,
                 potCreditedAt: true,
+                updatedAt: true,
               },
             });
 
@@ -107,28 +260,17 @@ export async function reconcileUncreditedPots(
               payment.status !== "COMPLETED" ||
               payment.isRefunded ||
               payment.potCreditedAt !== null ||
-              !isReconcilableType(payment.type)
+              !isReconcilableType(payment.type) ||
+              payment.updatedAt.getTime() > cutoff.getTime()
             ) {
               return null;
             }
 
-            let creditAmountPi: number;
-            if (payment.type === "LOCAL_BOUNTY") {
-              const bounty = await tx.localBounty.findUnique({
-                where: { id: payment.purposeId },
-                select: { totalBounty: true },
-              });
-              if (!bounty) {
-                throw new Error(
-                  `Local bounty "${payment.purposeId}" not found while reconciling pot credit for ${payment.paymentId}`,
-                );
-              }
-              creditAmountPi = floorToStroops(
-                bounty.totalBounty * options.localBountyTax,
-              );
-            } else {
-              creditAmountPi = payment.amount;
-            }
+            const creditAmountPi = resolveCreditAmount(
+              payment.type,
+              payment.amount,
+              options.localBountyTax,
+            );
 
             const openPots = await tx.pot.findMany({
               where: { isOpen: true },

@@ -160,7 +160,11 @@ export function createPrismaPaymentPorts(
           async (tx): Promise<CompleteU2AResult> => {
             const transitioned = await tx.payment.updateMany({
               where: { paymentId: input.paymentId, status: "INITIALIZED" },
-              data: { status: "COMPLETED", txId: input.txid },
+              data: {
+                status: "COMPLETED",
+                txId: input.txid,
+                updatedAt: clock(),
+              },
             });
 
             if (transitioned.count === 0) {
@@ -428,7 +432,7 @@ export function createPrismaPaymentPorts(
     async markCompleted(paymentId: string, txid: string): Promise<void> {
       const updated = await prisma.payment.updateMany({
         where: { paymentId },
-        data: { status: "COMPLETED", txId: txid },
+        data: { status: "COMPLETED", txId: txid, updatedAt: clock() },
       });
       if (updated.count === 0) {
         throw new PaymentPortError("store", "not_found", "Payment not found");

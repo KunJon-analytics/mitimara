@@ -137,7 +137,7 @@ describe("createPrismaPaymentStores — payments", () => {
     });
     expect(prisma.payment.updateMany).toHaveBeenCalledWith({
       where: { paymentId: "pay-1", status: "INITIALIZED" },
-      data: { status: "COMPLETED", txId: "tx-1" },
+      data: { status: "COMPLETED", txId: "tx-1", updatedAt: NOW },
     });
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
       where: { id: "user-1" },
@@ -419,7 +419,7 @@ describe("createPrismaPaymentStores — payments", () => {
   });
 
   it("inserts, syncs, marks submitted/completed payments", async () => {
-    const { stores, prisma } = setupStores();
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
 
     prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-1" });
     await stores.payments.insertA2U({
@@ -492,7 +492,7 @@ describe("createPrismaPaymentStores — payments", () => {
     await stores.payments.markCompleted("pay-2", "tx-done");
     expect(prisma.payment.updateMany).toHaveBeenCalledWith({
       where: { paymentId: "pay-2" },
-      data: { status: "COMPLETED", txId: "tx-done" },
+      data: { status: "COMPLETED", txId: "tx-done", updatedAt: NOW },
     });
 
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 0 });

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "@/generated/prisma/client";
-import { reconcileUncreditedPots } from "@/lib/payments/adapters/prisma-pot-reconcile";
+import {
+  creditOpenPots,
+  reconcileUncreditedPots,
+} from "@/lib/payments/adapters/prisma-pot-reconcile";
 import { STROOP_SCALE, floorToStroops } from "@/lib/payments/rules";
 
 const NOW = new Date("2027-03-01T12:00:00.000Z");
@@ -53,6 +56,7 @@ function eligiblePayment(overrides: Record<string, unknown>) {
     status: "COMPLETED",
     isRefunded: false,
     potCreditedAt: null,
+    updatedAt: new Date(CUTOFF.getTime()),
     ...overrides,
   };
 }
@@ -105,9 +109,6 @@ describe("reconcileUncreditedPots", () => {
           purposeId: "bounty-1",
         }),
       );
-    prisma.localBounty.findUnique.mockResolvedValueOnce({
-      totalBounty: 29.99,
-    });
     prisma.pot.findMany.mockResolvedValue(POTS);
 
     const result = await reconcileUncreditedPots(
@@ -160,11 +161,7 @@ describe("reconcileUncreditedPots", () => {
       });
     }
 
-    expect(prisma.localBounty.findUnique).toHaveBeenCalledTimes(1);
-    expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
-      where: { id: "bounty-1" },
-      select: { totalBounty: true },
-    });
+    expect(prisma.localBounty.findUnique).not.toHaveBeenCalled();
 
     expect(prisma.pot.findMany).toHaveBeenCalledTimes(3);
     expect(prisma.pot.findMany).toHaveBeenCalledWith({
@@ -260,6 +257,57 @@ describe("reconcileUncreditedPots", () => {
       },
       data: { potCreditedAt: NOW },
     });
+    expect(prisma.pot.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("re-checks payment.updatedAt against the cutoff inside the transaction", async () => {
+    const prisma = createFakePrisma();
+    prisma.payment.findMany.mockResolvedValueOnce([
+      {
+        paymentId: "pay-too-fresh",
+        type: "DONATE",
+        amount: 10,
+        purposeId: "user-1",
+      },
+    ]);
+    prisma.payment.findUnique.mockResolvedValueOnce(
+      eligiblePayment({
+        paymentId: "pay-too-fresh",
+        type: "DONATE",
+        amount: 10,
+        purposeId: "user-1",
+        updatedAt: new Date(CUTOFF.getTime() + 1),
+      }),
+    );
+
+    const result = await reconcileUncreditedPots(
+      prisma as unknown as PrismaClient,
+      {
+        localBountyTax: 0.1,
+        graceMinutes: GRACE_MINUTES,
+        now: () => NOW,
+      },
+    );
+
+    expect(result).toEqual({
+      creditedCount: 0,
+      totalCreditedPi: 0,
+      skippedCount: 1,
+    });
+    expect(prisma.payment.findUnique).toHaveBeenCalledWith({
+      where: { paymentId: "pay-too-fresh" },
+      select: {
+        paymentId: true,
+        type: true,
+        amount: true,
+        purposeId: true,
+        status: true,
+        isRefunded: true,
+        potCreditedAt: true,
+        updatedAt: true,
+      },
+    });
+    expect(prisma.payment.updateMany).not.toHaveBeenCalled();
     expect(prisma.pot.updateMany).not.toHaveBeenCalled();
   });
 
@@ -367,5 +415,171 @@ describe("reconcileUncreditedPots", () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+});
+
+describe("creditOpenPots", () => {
+  it("stamps potCreditedAt once, credits exact stroop-conserved shares, and treats duplicates as strict no-ops", async () => {
+    const prisma = createFakePrisma();
+    const paymentRow: {
+      paymentId: string;
+      type: string;
+      amount: number;
+      status: string;
+      isRefunded: boolean;
+      potCreditedAt: Date | null;
+    } = {
+      paymentId: "pay-1",
+      type: "DONATE",
+      amount: 10,
+      status: "COMPLETED",
+      isRefunded: false,
+      potCreditedAt: null,
+    };
+    prisma.payment.findUnique.mockImplementation(async () => ({
+      ...paymentRow,
+    }));
+    prisma.payment.updateMany.mockImplementation(async (args: unknown) => {
+      const { where, data } = args as {
+        where: {
+          paymentId: string;
+          status: string;
+          isRefunded: boolean;
+          potCreditedAt: Date | null;
+        };
+        data: { potCreditedAt: Date };
+      };
+      if (
+        paymentRow.potCreditedAt === null &&
+        where.paymentId === paymentRow.paymentId &&
+        where.status === "COMPLETED" &&
+        where.isRefunded === false &&
+        where.potCreditedAt === null
+      ) {
+        paymentRow.potCreditedAt = data.potCreditedAt;
+        return { count: 1 };
+      }
+      return { count: 0 };
+    });
+    prisma.pot.findMany.mockResolvedValue(POTS);
+
+    const first = await creditOpenPots(prisma as unknown as PrismaClient, {
+      amount: 999,
+      paymentId: "pay-1",
+      now: () => NOW,
+    });
+
+    expect(first).toEqual({
+      status: "credited",
+      message: "All 2 open pots have received share of: 10 payment",
+      creditedAmount: 10,
+    });
+    expect(paymentRow.potCreditedAt).toEqual(NOW);
+    expect(prisma.payment.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: {
+        paymentId: "pay-1",
+        status: "COMPLETED",
+        isRefunded: false,
+        potCreditedAt: null,
+      },
+      data: { potCreditedAt: NOW },
+    });
+    expect(prisma.pot.updateMany).toHaveBeenCalledTimes(2);
+    expect(prisma.pot.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: "pot-a" },
+      data: { balance: { increment: 6 } },
+    });
+    expect(prisma.pot.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { id: "pot-b" },
+      data: { balance: { increment: 4 } },
+    });
+
+    const increments = prisma.pot.updateMany.mock.calls.map((call) => {
+      const args = call[0] as { data: { balance: { increment: number } } };
+      return Math.round(
+        floorToStroops(args.data.balance.increment) * STROOP_SCALE,
+      );
+    });
+    expect(increments).toEqual([60_000_000, 40_000_000]);
+
+    prisma.pot.updateMany.mockClear();
+    const duplicate = await creditOpenPots(
+      prisma as unknown as PrismaClient,
+      {
+        amount: 10,
+        paymentId: "pay-1",
+        now: () => NOW,
+      },
+    );
+    expect(duplicate).toEqual({
+      status: "skipped",
+      skipped: true,
+      reason: "already_credited_or_ineligible",
+    });
+    expect(prisma.pot.updateMany).not.toHaveBeenCalled();
+    expect(prisma.payment.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("derives LOCAL_BOUNTY tax from immutable Payment.amount even when the event amount drifted", async () => {
+    const prisma = createFakePrisma();
+    prisma.payment.findUnique.mockResolvedValueOnce(
+      eligiblePayment({
+        paymentId: "pay-bounty",
+        type: "LOCAL_BOUNTY",
+        amount: 29.99,
+        purposeId: "bounty-1",
+      }),
+    );
+    prisma.pot.findMany.mockResolvedValue(POTS);
+
+    const result = await creditOpenPots(prisma as unknown as PrismaClient, {
+      amount: 999,
+      paymentId: "pay-bounty",
+      localBountyTax: 0.1,
+      now: () => NOW,
+    });
+
+    const tax = floorToStroops(29.99 * 0.1);
+    expect(tax).toBe(2.999);
+    expect(result).toEqual({
+      status: "credited",
+      message: "All 2 open pots have received share of: 2.999 payment",
+      creditedAmount: tax,
+    });
+    expect(prisma.localBounty.findUnique).not.toHaveBeenCalled();
+
+    const taxStroops = Math.round(tax * STROOP_SCALE);
+    const increments = prisma.pot.updateMany.mock.calls.map((call) => {
+      const args = call[0] as { data: { balance: { increment: number } } };
+      return Math.round(args.data.balance.increment * STROOP_SCALE);
+    });
+    expect(increments).toEqual([
+      Math.floor(taxStroops * 0.6),
+      taxStroops - Math.floor(taxStroops * 0.6),
+    ]);
+  });
+
+  it("throws and does not stamp potCreditedAt when paymentId has no open pots", async () => {
+    const prisma = createFakePrisma();
+    prisma.payment.findUnique.mockResolvedValueOnce(
+      eligiblePayment({
+        paymentId: "pay-no-pots",
+        type: "DONATE",
+        amount: 10,
+        purposeId: "user-1",
+      }),
+    );
+    prisma.pot.findMany.mockResolvedValueOnce([]);
+
+    await expect(
+      creditOpenPots(prisma as unknown as PrismaClient, {
+        amount: 10,
+        paymentId: "pay-no-pots",
+        now: () => NOW,
+      }),
+    ).rejects.toThrow("No open pots available to credit payment pay-no-pots");
+    expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+    expect(prisma.pot.updateMany).not.toHaveBeenCalled();
   });
 });
