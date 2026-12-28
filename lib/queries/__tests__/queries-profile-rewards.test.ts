@@ -167,7 +167,7 @@ describe("profile queries", () => {
     expect(lastArgs(db.user.groupBy)).toEqual({
       by: ["referrer"],
       where: {
-        referrer: { not: null },
+        referrer: { not: null, notIn: [""] },
         referralActivatedAt: { not: null },
       },
       _count: { _all: true },
@@ -233,15 +233,16 @@ describe("stats queries", () => {
     });
   });
 
-  it("queryReservedEpochClaimsPi sums CLAIMABLE epoch claim amounts", async () => {
+  it("queryReservedEpochClaimsPi sums unexpired CLAIMABLE epoch claim amounts", async () => {
     const db = createFakeDb();
+    const now = new Date("2026-12-28T12:00:00.000Z");
     db.epochPayoutClaim.aggregate.mockResolvedValue({
       _sum: { amountPi: 1.75 },
     });
 
-    await expect(queryReservedEpochClaimsPi(db)).resolves.toBe(1.75);
+    await expect(queryReservedEpochClaimsPi(db, now)).resolves.toBe(1.75);
     expect(lastArgs(db.epochPayoutClaim.aggregate)).toEqual({
-      where: { status: "CLAIMABLE" },
+      where: { status: "CLAIMABLE", expiresAt: { gt: now } },
       _sum: { amountPi: true },
     });
   });

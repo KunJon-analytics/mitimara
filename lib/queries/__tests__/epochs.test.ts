@@ -203,7 +203,7 @@ describe("queryEpochRewardsSummaryData", () => {
       {
         id: "claim-2",
         paymentStatus: "INITIALIZED",
-        piTransactionLink: "https://explorer.example/tx/tx-2",
+        piTransactionLink: null,
       },
       {
         id: "claim-3",

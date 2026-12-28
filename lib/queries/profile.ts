@@ -169,7 +169,7 @@ export async function queryReferralLeaderboard(
   const rows = (await db.user.groupBy({
     by: ["referrer"],
     where: {
-      referrer: { not: null },
+      referrer: { not: null, notIn: [""] },
       referralActivatedAt: { not: null },
     },
     _count: { _all: true },

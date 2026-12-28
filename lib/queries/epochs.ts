@@ -232,10 +232,10 @@ export async function queryEpochRewardsSummaryData(
       return {
         ...base,
         paymentStatus: payment?.status ?? null,
-        piTransactionLink: formatPiExplorerTxLink(
-          explorerBaseUrl,
-          payment?.txId,
-        ),
+        piTransactionLink:
+          payment?.status === "COMPLETED"
+            ? formatPiExplorerTxLink(explorerBaseUrl, payment.txId)
+            : null,
       };
     },
   );

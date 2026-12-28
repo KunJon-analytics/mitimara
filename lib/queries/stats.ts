@@ -47,6 +47,7 @@ export async function queryPublicOpenPots(
 
 export async function queryReservedEpochClaimsPi(
   db: ReservedEpochClaimsQueryDb,
+  now: Date = new Date(),
 ): Promise<number> {
   if (
     !db.epochPayoutClaim ||
@@ -56,7 +57,7 @@ export async function queryReservedEpochClaimsPi(
   }
   try {
     const result = (await db.epochPayoutClaim.aggregate({
-      where: { status: "CLAIMABLE" },
+      where: { status: "CLAIMABLE", expiresAt: { gt: now } },
       _sum: { amountPi: true },
     })) as { _sum?: { amountPi?: number | null } } | null;
     const total = result?._sum?.amountPi;
