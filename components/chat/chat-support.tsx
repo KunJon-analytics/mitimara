@@ -1,30 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import React, { useEffect, useRef, useState } from "react";
-import { Bot } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { AnimatePresence, motion } from "framer-motion";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isTextUIPart, isToolUIPart } from "ai";
+import {
+  Bot,
+  Check,
+  ChevronRight,
+  Copy,
+  Loader2,
+  RotateCcw,
+  Search,
+  SendHorizontal,
+  ShieldCheck,
+  Square,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  ChatBubble,
-  ChatBubbleAvatar,
-  ChatBubbleMessage,
-} from "@/components/ui/chat/chat-bubble";
-import { ChatMessageList } from "@/components/ui/chat/chat-message-list";
+  Message,
+  MessageAvatar,
+  MessageContent,
+  MessageFooter,
+} from "@/components/ui/message";
 import {
-  ExpandableChat,
-  ExpandableChatHeader,
-  ExpandableChatBody,
-  ExpandableChatFooter,
-} from "@/components/ui/chat/expandable-chat";
-import CodeDisplayBlock from "./code-display-block";
-import { MemoizedMarkdown } from "./memoized-markdown";
-import ChatInputForm from "./chat-input-form";
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
+import {
+  Bubble,
+  BubbleContent,
+} from "@/components/ui/bubble";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
+import {
+  Marker,
+  MarkerContent,
+  MarkerIcon,
+} from "@/components/ui/marker";
+import { cn } from "@/lib/utils";
 import useCurrentSession from "../providers/session-provider";
+import { MemoizedMarkdown } from "./memoized-markdown";
 
 const STARTER_PROMPTS = [
   "How do I plant a tree and earn Pi?",
@@ -32,11 +64,25 @@ const STARTER_PROMPTS = [
   "How do donations and local tree drives work?",
 ] as const;
 
+// Mirrors DEFAULT_MARA_POLICY.maxMessageChars (4000) and
+// GUEST_MARA_POLICY.maxMessageChars (600) in lib/ai/rules.ts without pulling
+// server-only modules into the client bundle.
+const SIGNED_IN_MAX_MESSAGE_CHARS = 4000;
+const GUEST_MAX_MESSAGE_CHARS = 600;
+
 export default function ChatSupport() {
+  const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const copyResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const panelId = useId();
   const { session, accessToken } = useCurrentSession();
 
-  const { messages, sendMessage, status } = useChat({
+  const { messages, sendMessage, status, stop, setMessages } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/ai-chat",
     }),
@@ -51,21 +97,58 @@ export default function ChatSupport() {
   });
 
   const isLoading = status === "submitted" || status === "streaming";
+  const maxMessageChars = session.isLoggedIn
+    ? SIGNED_IN_MAX_MESSAGE_CHARS
+    : GUEST_MAX_MESSAGE_CHARS;
 
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const closePanel = useCallback(() => {
+    setIsOpen(false);
+    launcherRef.current?.focus();
+  }, []);
+
+  const closeOnMobile = useCallback(() => {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 639px)").matches
+    ) {
+      setIsOpen(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTop =
-        messagesContainerRef.current.scrollHeight;
-    }
-  }, [messages]);
+    if (!isOpen) return;
 
-  const handleInputChange = (
-    e:
-      | React.ChangeEvent<HTMLInputElement>
-      | React.ChangeEvent<HTMLTextAreaElement>
-  ) => {
+    const frame = requestAnimationFrame(() => {
+      composerRef.current?.focus();
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closePanel();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, closePanel]);
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimeoutRef.current) {
+        clearTimeout(copyResetTimeoutRef.current);
+        copyResetTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
   };
 
@@ -89,187 +172,417 @@ export default function ChatSupport() {
     setInput("");
   };
 
-  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     submitMessage();
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
+      if (e.nativeEvent.isComposing) return;
       e.preventDefault();
       submitMessage();
     }
   };
 
+  const startNewChat = () => {
+    stop();
+    setMessages([]);
+    setInput("");
+    setCopiedMessageId(null);
+    composerRef.current?.focus();
+  };
+
+  const copyReply = async (messageId: string, text: string) => {
+    try {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.clipboard?.writeText
+      ) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(text);
+      setCopiedMessageId(messageId);
+      if (copyResetTimeoutRef.current) {
+        clearTimeout(copyResetTimeoutRef.current);
+      }
+      copyResetTimeoutRef.current = setTimeout(() => {
+        setCopiedMessageId(null);
+        copyResetTimeoutRef.current = null;
+      }, 1500);
+    } catch {
+      toast.error("Couldn't copy reply");
+    }
+  };
+
+  const togglePanel = () => {
+    if (isOpen) {
+      closePanel();
+    } else {
+      setIsOpen(true);
+    }
+  };
+
   return (
-    <ExpandableChat
-      icon={<Bot className="h-6 w-6" />}
-      size="md"
-      position="bottom-right"
-    >
-      <ExpandableChatHeader className="flex-col justify-center gap-1 text-center">
-        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
-          Mara Assistant
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Ask about planting trees, checking nearby trees, or funding with Pi.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          <Button variant="secondary" asChild>
-            <Link href={"/docs"}>Docs</Link>
-          </Button>
-          <Button variant="secondary" asChild>
-            <Link href={"/#faq"}>See FAQ</Link>
-          </Button>
-          <Button variant="secondary" asChild>
-            <Link href={"/telegram"}>Telegram</Link>
-          </Button>
-        </div>
-      </ExpandableChatHeader>
-      <ExpandableChatBody>
-        <ChatMessageList
-          ref={messagesContainerRef}
-          className="dark:bg-muted/40"
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-50 size-14 lg:bottom-6 lg:right-6">
+      <button
+        ref={launcherRef}
+        type="button"
+        onClick={togglePanel}
+        aria-label={isOpen ? "Close Mara Assistant" : "Open Mara Assistant"}
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-50 flex size-14 items-center justify-center rounded-sm border-[1.5px] border-[var(--depot-yellow)] bg-[var(--depot-green)] text-[var(--depot-yellow)] transition-colors hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:bottom-6 lg:right-6"
+      >
+        {isOpen ? (
+          <X className="size-6" aria-hidden="true" />
+        ) : (
+          <Bot className="size-6" aria-hidden="true" />
+        )}
+      </button>
+
+      {isOpen ? (
+        <section
+          id={panelId}
+          role="dialog"
+          aria-label="Mara Assistant"
+          className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col bg-background sm:absolute sm:inset-auto sm:bottom-[calc(100%+12px)] sm:right-0 sm:h-[min(640px,80vh)] sm:w-[420px] sm:rounded-sm sm:border-[1.5px] sm:border-border"
         >
-          {messages.length === 0 ? (
-            <div className="space-y-3 p-4">
-              <p className="text-sm text-muted-foreground">
-                Start with a question or pick a topic:
-              </p>
-              <div className="flex flex-col items-stretch gap-2">
-                {STARTER_PROMPTS.map((prompt) => (
+          <header className="shrink-0 border-b border-[var(--depot-yellow)]/30 bg-[var(--depot-green-deep)] px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] text-[var(--depot-on-green)] sm:pt-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h2 className="depot-display text-xl font-extrabold tracking-[-0.015em] text-[var(--depot-on-green)]">
+                  Mara Assistant
+                </h2>
+                <p className="mt-1 text-xs text-[var(--depot-on-green-muted)]">
+                  Ask about planting trees, verifying nearby, or funding with
+                  Pi.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                {messages.length > 0 ? (
                   <button
-                    key={prompt}
                     type="button"
-                    onClick={() => sendPrompt(prompt)}
-                    disabled={isLoading}
-                    className="flex min-h-11 w-full items-center rounded-sm border border-border bg-card px-3 py-2 text-left text-sm font-medium text-card-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50"
+                    onClick={startNewChat}
+                    aria-label="Start new chat"
+                    title="New chat"
+                    className="inline-flex size-9 items-center justify-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
                   >
-                    {prompt}
+                    <RotateCcw className="size-4" aria-hidden="true" />
                   </button>
-                ))}
+                ) : null}
+                <button
+                  type="button"
+                  onClick={closePanel}
+                  aria-label="Close Mara Assistant"
+                  className="inline-flex size-9 items-center justify-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
-          ) : null}
-          <AnimatePresence>
-            {messages.map((message, index) => {
-              const textContent = message.parts
-                .filter(isTextUIPart)
-                .map((part) => part.text)
-                .join("");
-
-              const toolPart = message.parts.find(isToolUIPart);
-              const isStreamingThisAssistant =
-                isLoading &&
-                message.role === "assistant" &&
-                index === messages.length - 1;
-
-              return (
-                <motion.div
-                  key={`motion-div-${index}`}
-                  layout
-                  initial={{ opacity: 0, scale: 1, y: 10, x: 0 }}
-                  animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-                  exit={{ opacity: 0, scale: 1, y: 1, x: 0 }}
-                  transition={{
-                    opacity: { duration: 0.1 },
-                    layout: {
-                      type: "spring",
-                      bounce: 0.3,
-                      duration: index * 0.05 + 0.2,
-                    },
-                  }}
-                  style={{ originX: 0.5, originY: 0.5 }}
-                  className="flex flex-col"
-                >
-                  <ChatBubble
-                    key={message.id}
-                    variant={message.role === "user" ? "sent" : "received"}
-                  >
-                    <ChatBubbleAvatar
-                      fallback={message.role === "user" ? "U" : "M"}
-                    />
-                    <ChatBubbleMessage
-                      isLoading={
-                        isStreamingThisAssistant && !textContent && !toolPart
-                      }
-                    >
-                      {textContent ? (
-                        textContent
-                          .split("```")
-                          .map((part: string, index: number) => {
-                            if (index % 2 === 0) {
-                              return (
-                                <MemoizedMarkdown
-                                  id={`${message.id}-index_${index}`}
-                                  key={`${message.id}-index_${index}`}
-                                  content={part}
-                                />
-                              );
-                            } else {
-                              return (
-                                <pre
-                                  className="whitespace-pre-wrap pt-2"
-                                  key={index}
-                                >
-                                  <CodeDisplayBlock code={part} />
-                                </pre>
-                              );
-                            }
-                          })
-                      ) : toolPart ? (
-                        <span className="font-light italic">
-                          Searching MitiMara documentation...
-                        </span>
-                      ) : message.role === "assistant" &&
-                        !isStreamingThisAssistant ? (
-                        <span className="text-sm text-muted-foreground">
-                          I couldn&apos;t finish that reply. Please try asking
-                          again or open{" "}
-                          <Link
-                            href="/docs"
-                            className="underline underline-offset-2"
-                          >
-                            /docs
-                          </Link>
-                          .
-                        </span>
-                      ) : null}
-                    </ChatBubbleMessage>
-                  </ChatBubble>
-                </motion.div>
-              );
-            })}
-            {status === "submitted" &&
-            (messages.length === 0 ||
-              messages[messages.length - 1]?.role === "user") ? (
-              <motion.div
-                key="motion-div-pending-assistant"
-                layout
-                initial={{ opacity: 0, scale: 1, y: 10, x: 0 }}
-                animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-                exit={{ opacity: 0, scale: 1, y: 1, x: 0 }}
-                style={{ originX: 0.5, originY: 0.5 }}
-                className="flex flex-col"
+            <nav
+              aria-label="Mara quick links"
+              className="flex flex-wrap items-center gap-2 pt-2.5"
+            >
+              <Link
+                href="/docs"
+                onClick={closeOnMobile}
+                className="inline-flex items-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] px-2.5 py-1 text-xs font-medium text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
               >
-                <ChatBubble variant="received">
-                  <ChatBubbleAvatar fallback="M" />
-                  <ChatBubbleMessage isLoading />
-                </ChatBubble>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </ChatMessageList>
-      </ExpandableChatBody>
-      <ExpandableChatFooter>
-        <ChatInputForm
-          handleInputChange={handleInputChange}
-          input={input}
-          isLoading={isLoading}
-          onKeyDown={onKeyDown}
-          onSubmit={onSubmit}
-        />
-      </ExpandableChatFooter>
-    </ExpandableChat>
+                Docs
+              </Link>
+              <Link
+                href="/#faq"
+                onClick={closeOnMobile}
+                className="inline-flex items-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] px-2.5 py-1 text-xs font-medium text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
+              >
+                FAQ
+              </Link>
+              <Link
+                href="/telegram"
+                onClick={closeOnMobile}
+                className="inline-flex items-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] px-2.5 py-1 text-xs font-medium text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
+              >
+                Telegram
+              </Link>
+            </nav>
+          </header>
+
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <MessageScrollerProvider autoScroll>
+              <MessageScroller>
+                <MessageScrollerViewport className="px-4 py-4">
+                  <MessageScrollerContent className="gap-4">
+                    {messages.length === 0 ? (
+                      <MessageScrollerItem messageId="empty-state">
+                        <div className="flex flex-col gap-3">
+                          <p className="text-sm text-muted-foreground">
+                            Start with a question or pick a topic:
+                          </p>
+                          <div className="flex flex-col items-stretch gap-2">
+                            {STARTER_PROMPTS.map((prompt) => (
+                              <button
+                                key={prompt}
+                                type="button"
+                                onClick={() => sendPrompt(prompt)}
+                                disabled={isLoading}
+                                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-sm border border-border bg-card px-3 py-2 text-left text-sm font-medium text-card-foreground transition-colors hover:border-primary hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50"
+                              >
+                                <span>{prompt}</span>
+                                <ChevronRight
+                                  className="size-4 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                          {!session.isLoggedIn ? (
+                            <Marker className="pt-1 text-xs">
+                              <MarkerIcon>
+                                <ShieldCheck />
+                              </MarkerIcon>
+                              <MarkerContent>
+                                Guest mode · Sign in with Pi for longer chats
+                              </MarkerContent>
+                            </Marker>
+                          ) : null}
+                        </div>
+                      </MessageScrollerItem>
+                    ) : null}
+
+                    {messages.map((message, index) => {
+                      const isUser = message.role === "user";
+                      const textContent = message.parts
+                        .filter(isTextUIPart)
+                        .map((part) => part.text)
+                        .join("");
+                      const toolPart = message.parts.find(isToolUIPart);
+                      const isStreamingThisAssistant =
+                        isLoading &&
+                        message.role === "assistant" &&
+                        index === messages.length - 1;
+
+                      return (
+                        <MessageScrollerItem
+                          key={message.id}
+                          messageId={message.id}
+                          scrollAnchor={isUser}
+                        >
+                          <Message align={isUser ? "end" : "start"}>
+                            <MessageAvatar
+                              className={cn(
+                                "size-8 rounded-sm border",
+                                isUser
+                                  ? "border-border bg-secondary text-secondary-foreground"
+                                  : "border-[var(--depot-yellow)]/60 bg-[var(--depot-green)] text-[var(--depot-yellow)]"
+                              )}
+                            >
+                              {isUser ? (
+                                <span className="text-xs font-bold">U</span>
+                              ) : (
+                                <Bot
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </MessageAvatar>
+                            <MessageContent className="gap-1.5">
+                              <Bubble
+                                variant={isUser ? "default" : "secondary"}
+                                align={isUser ? "end" : "start"}
+                                className="max-w-[88%]"
+                              >
+                                <BubbleContent
+                                  className={cn(
+                                    "rounded-sm border",
+                                    isUser
+                                      ? "border-primary/20"
+                                      : "border-border bg-card text-card-foreground"
+                                  )}
+                                >
+                                  {textContent ? (
+                                    isUser ? (
+                                      <span className="block whitespace-pre-wrap">
+                                        {textContent}
+                                      </span>
+                                    ) : (
+                                      <MemoizedMarkdown
+                                        id={message.id}
+                                        content={textContent}
+                                        onNavigate={closeOnMobile}
+                                      />
+                                    )
+                                  ) : toolPart ? (
+                                    <Marker className="text-xs">
+                                      <MarkerIcon>
+                                        <Search />
+                                      </MarkerIcon>
+                                      <MarkerContent>
+                                        Searching MitiMara docs...
+                                      </MarkerContent>
+                                    </Marker>
+                                  ) : isStreamingThisAssistant ? (
+                                    <Marker className="text-xs">
+                                      <MarkerIcon>
+                                        <Loader2 className="animate-spin motion-reduce:animate-none" />
+                                      </MarkerIcon>
+                                      <MarkerContent>
+                                        Mara is writing...
+                                      </MarkerContent>
+                                    </Marker>
+                                  ) : !isUser && !isStreamingThisAssistant ? (
+                                    <span className="text-sm text-muted-foreground">
+                                      I couldn&apos;t finish that reply. Please
+                                      try asking again or open{" "}
+                                      <Link
+                                        href="/docs"
+                                        onClick={closeOnMobile}
+                                        className="font-medium underline underline-offset-2 hover:opacity-80"
+                                      >
+                                        /docs
+                                      </Link>
+                                      .
+                                    </span>
+                                  ) : null}
+                                </BubbleContent>
+                              </Bubble>
+                              {!isUser &&
+                              textContent &&
+                              !isStreamingThisAssistant ? (
+                                <MessageFooter className="px-0">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      copyReply(message.id, textContent)
+                                    }
+                                    aria-label={
+                                      copiedMessageId === message.id
+                                        ? "Copied"
+                                        : "Copy reply"
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-sm border border-transparent px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                                  >
+                                    {copiedMessageId === message.id ? (
+                                      <Check
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <Copy
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    <span>
+                                      {copiedMessageId === message.id
+                                        ? "Copied"
+                                        : "Copy"}
+                                    </span>
+                                  </button>
+                                </MessageFooter>
+                              ) : null}
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      );
+                    })}
+
+                    {status === "submitted" &&
+                    (messages.length === 0 ||
+                      messages[messages.length - 1]?.role === "user") ? (
+                      <MessageScrollerItem messageId="pending-assistant">
+                        <Message align="start">
+                          <MessageAvatar className="size-8 rounded-sm border border-[var(--depot-yellow)]/60 bg-[var(--depot-green)] text-[var(--depot-yellow)]">
+                            <Bot className="size-4" aria-hidden="true" />
+                          </MessageAvatar>
+                          <MessageContent className="gap-1.5">
+                            <Bubble
+                              variant="secondary"
+                              align="start"
+                              className="max-w-[88%]"
+                            >
+                              <BubbleContent className="rounded-sm border border-border bg-card text-card-foreground">
+                                <Marker className="text-xs">
+                                  <MarkerIcon>
+                                    <Loader2 className="animate-spin motion-reduce:animate-none" />
+                                  </MarkerIcon>
+                                  <MarkerContent>
+                                    Mara is writing...
+                                  </MarkerContent>
+                                </Marker>
+                              </BubbleContent>
+                            </Bubble>
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    ) : null}
+                  </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton className="rounded-sm border-[1.5px] border-border bg-card text-card-foreground hover:bg-muted" />
+              </MessageScroller>
+            </MessageScrollerProvider>
+          </div>
+
+          <footer className="shrink-0 border-t border-border bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3">
+            <form onSubmit={onSubmit} className="flex flex-col gap-2">
+              <InputGroup className="items-end rounded-sm border-[1.5px] border-input bg-card">
+                <InputGroupTextarea
+                  ref={composerRef}
+                  value={input}
+                  onChange={handleInputChange}
+                  onKeyDown={onKeyDown}
+                  placeholder="Ask Mara anything about MitiMara..."
+                  rows={1}
+                  maxLength={maxMessageChars}
+                  disabled={isLoading}
+                  aria-label="Message Mara Assistant"
+                  className="min-h-11 max-h-28 text-sm shadow-none"
+                />
+                <InputGroupAddon
+                  align="inline-end"
+                  className="pb-1.5 pr-1.5"
+                >
+                  {isLoading ? (
+                    <InputGroupButton
+                      type="button"
+                      variant="destructive"
+                      size="icon-sm"
+                      onClick={() => stop()}
+                      aria-label="Stop response"
+                      className="rounded-sm"
+                    >
+                      <Square
+                        className="size-3.5"
+                        aria-hidden="true"
+                      />
+                    </InputGroupButton>
+                  ) : (
+                    <InputGroupButton
+                      type="submit"
+                      variant="default"
+                      size="icon-sm"
+                      disabled={!input.trim()}
+                      aria-label="Send message"
+                      className="rounded-sm"
+                    >
+                      <SendHorizontal
+                        className="size-4"
+                        aria-hidden="true"
+                      />
+                    </InputGroupButton>
+                  )}
+                </InputGroupAddon>
+              </InputGroup>
+              {!session.isLoggedIn && messages.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Guest chat · Sign in with Pi for longer replies.
+                </p>
+              ) : null}
+            </form>
+          </footer>
+        </section>
+      ) : null}
+    </div>
   );
 }
