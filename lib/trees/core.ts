@@ -805,12 +805,21 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           nowDate,
         );
       if (!submitted.ok) {
-        await emitRejectedUploadCleanup({
-          type: "IMAGE",
-          url: capture.secureUrl ?? input.mediaUrl,
-          handle: input.mediaHandle,
-          dedupeKey: `rejected-verification:${input.milestoneId}:${input.mediaHandle}`,
-        });
+        // The media/file.delete worker independently verifies countByHandle(handle) === 0
+        // before calling Cloudinary destroy. Only emit cleanup on failures where this new
+        // upload cannot be attached; skip already_verified/auth/collusion/not_found.
+        if (
+          submitted.failure === "duplicate_evidence" ||
+          submitted.failure === "verification_closed" ||
+          submitted.failure === "insufficient_points"
+        ) {
+          await emitRejectedUploadCleanup({
+            type: "IMAGE",
+            url: capture.secureUrl ?? input.mediaUrl,
+            handle: input.mediaHandle,
+            dedupeKey: `rejected-verification:${input.milestoneId}:${input.mediaHandle}`,
+          });
+        }
         return submitted;
       }
 

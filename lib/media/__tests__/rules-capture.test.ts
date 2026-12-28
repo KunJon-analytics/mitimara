@@ -815,6 +815,39 @@ describe("validateCaptureIntegrity", () => {
     });
   });
 
+  it("scans past an earlier naive date tag to prefer a later offset_verified tag", () => {
+    const result = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          DateTimeOriginal: "2026:12:21 13:00:00",
+          CreateDate: "2026-12-21T13:00:00+01:00",
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      phash: null,
+      exifStatus: "VERIFIED",
+      exifTimestampPrecision: "offset_verified",
+      exifTakenAt: new Date("2026-12-21T12:00:00.000Z"),
+      exifLat: null,
+      exifLng: null,
+    });
+  });
+
+  it("rejects :60 seconds instead of rolling into the next minute", () => {
+    expect(
+      parseCloudinaryExifDate({ DateTimeOriginal: "2026:12:21 11:59:60" }),
+    ).toBeNull();
+    expect(
+      parseCloudinaryExifDate({
+        GPSDateStamp: "2026:12:21",
+        GPSTimeStamp: "11:59:60",
+      }),
+    ).toBeNull();
+  });
+
   it("throws RangeError for a malformed candidate phash", () => {
     expect(() =>
       validateCaptureIntegrity(

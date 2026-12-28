@@ -420,9 +420,9 @@ describe("milestone evidence orphan cleanup", () => {
         media: [
           makeMedia({
             id: "existing",
-            url: MILESTONE_URL,
-            handle: "handle-1",
-            phash: null,
+            url: "https://res.cloudinary.com/demo/image/upload/existing-other.jpg",
+            handle: "handle-existing",
+            phash: PHASH_DISTINCT,
           }),
         ],
       }),
@@ -801,5 +801,52 @@ describe("local verification orphan cleanup", () => {
         testCase.label,
       ).toEqual([]);
     }
+  });
+
+  it("never deletes when store rejects verification with already_verified", async () => {
+    const stores = createInMemoryTreeStores(verificationSeed());
+    const mediaHarness = createTestMediaHarness({
+      now: NOW,
+      config: { cloudinaryCloudName: "demo" },
+    });
+    mediaHarness.cloudinaryInspector.setDefaultInspection(defaultInspection());
+    const wrappedMedia = {
+      ...mediaHarness.storage,
+      inspectAndValidateUpload: async (
+        input: Parameters<
+          typeof mediaHarness.storage.inspectAndValidateUpload
+        >[0],
+      ) => {
+        const result =
+          await mediaHarness.storage.inspectAndValidateUpload(input);
+        stores.milestoneVerifications.set("existing-verification", {
+          id: "existing-verification",
+          milestoneId: "milestone-1",
+          verifierId: VERIFIER.id,
+          channel: "LOCAL_PHYSICAL",
+          treeIsAuthentic: true,
+          verifierLatitude: 0,
+          verifierLongitude: 0,
+          distanceMeters: 0,
+          stakeDebited: 3,
+          additionalInfo: null,
+          rewardSettled: false,
+          createdAt: NOW,
+          updatedAt: NOW,
+        });
+        return result;
+      },
+    };
+    const harness = createTestTreeHarness({
+      now: NOW,
+      stores,
+      media: wrappedMedia,
+    });
+    const result = await submitVerification(harness);
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "already_verified",
+    });
+    expect(eventsNamed(harness.events.sent, "media/file.delete")).toEqual([]);
   });
 });

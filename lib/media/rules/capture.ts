@@ -396,7 +396,7 @@ function parseWallClockParts(match: RegExpExecArray): WallClockParts | null {
     minute < 0 ||
     minute > 59 ||
     second < 0 ||
-    second > 60
+    second > 59
   ) {
     return null;
   }
@@ -537,7 +537,7 @@ function validateGpsTimeParts(
     minute > 59 ||
     !Number.isFinite(second) ||
     second < 0 ||
-    second > 60 ||
+    second > 59 ||
     !Number.isFinite(millisecond) ||
     millisecond < 0 ||
     millisecond > 999
@@ -715,8 +715,9 @@ export function parseCloudinaryExifTimestamp(
     if (parsed.precision === "offset_verified") {
       return parsed;
     }
-    naiveCandidate = parsed;
-    break;
+    if (naiveCandidate === null) {
+      naiveCandidate = parsed;
+    }
   }
 
   const gpsTimestamp = parseGpsUtcTimestamp(scopes);

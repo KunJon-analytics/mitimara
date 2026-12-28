@@ -138,17 +138,34 @@ export default function CameraCaptureButton({
         asset_folder: assetFolder,
       };
 
-      const signResponse = await fetch(
-        `/api/sign-cloudinary-params?treeId=${encodeURIComponent(treeId)}&purpose=${purpose}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
+      const signController = new AbortController();
+      const signTimeoutId = setTimeout(() => signController.abort(), 20_000);
+      let signResponse: Response;
+      try {
+        signResponse = await fetch(
+          `/api/sign-cloudinary-params?treeId=${encodeURIComponent(treeId)}&purpose=${purpose}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ paramsToSign }),
+            signal: signController.signal,
           },
-          body: JSON.stringify({ paramsToSign }),
-        },
-      );
+        );
+      } catch {
+        if (signController.signal.aborted) {
+          throw new Error(
+            "Upload authorization timed out after 20 seconds. Check your connection and try again.",
+          );
+        }
+        throw new Error(
+          "Could not authorize the photo upload. Check your internet connection and try again.",
+        );
+      } finally {
+        clearTimeout(signTimeoutId);
+      }
       const signPayload = (await signResponse.json().catch(() => null)) as
         | { signature?: string; error?: string }
         | null;

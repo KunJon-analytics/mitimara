@@ -139,6 +139,12 @@ const JuryTab = ({
   const [emptyMessage, setEmptyMessage] = useState(false);
   const [isClaiming, startClaim] = useTransition();
   const [isSubmitting, startSubmit] = useTransition();
+  const safeMediaUrls = (assignment?.mediaUrls ?? []).filter((url) =>
+    url.startsWith("https://"),
+  );
+  const safePriorMediaUrls = (assignment?.priorMediaUrls ?? []).filter((url) =>
+    url.startsWith("https://"),
+  );
 
   if (!canJudge) {
     return (
@@ -325,7 +331,7 @@ const JuryTab = ({
             <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
               <dt className="text-muted-foreground">Evidence Photos</dt>
               <dd className="mt-1 font-medium tabular-nums text-foreground">
-                {assignment.mediaUrls.length}
+                {safeMediaUrls.length}
               </dd>
             </div>
           </dl>
@@ -340,9 +346,9 @@ const JuryTab = ({
             <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
               Milestone Evidence
             </h3>
-            {assignment.mediaUrls.length > 0 ? (
+            {safeMediaUrls.length > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                {assignment.mediaUrls.map((url, index) => (
+                {safeMediaUrls.map((url, index) => (
                   <EvidencePhoto
                     key={`${url}-${index}`}
                     url={url}
@@ -358,13 +364,13 @@ const JuryTab = ({
             )}
           </div>
 
-          {assignment.priorMediaUrls.length > 0 ? (
+          {safePriorMediaUrls.length > 0 ? (
             <div className="space-y-2">
               <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
                 Earlier Milestone Photos
               </h3>
               <div className="grid gap-3 sm:grid-cols-3">
-                {assignment.priorMediaUrls.map((url, index) => (
+                {safePriorMediaUrls.map((url, index) => (
                   <EvidencePhoto
                     key={`${url}-${index}`}
                     url={url}
