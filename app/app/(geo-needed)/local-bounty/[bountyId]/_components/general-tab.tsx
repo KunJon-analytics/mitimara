@@ -31,13 +31,14 @@ import { GeneralInfo } from "./general-info";
 
 type GeneralTabProps = {
   bountyHunt: GetBountyHuntDetail;
+  onDraftUpdated?: () => void;
 };
 
 function isTimestampPast(value: Date | string): boolean {
   return new Date(value).getTime() <= Date.now();
 }
 
-export function GeneralTab({ bountyHunt }: GeneralTabProps) {
+export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
   const { session, isPending: isSessionPending, accessToken, logout } =
     useCurrentSession();
   const [isEditing, setIsEditing] = useState(false);
@@ -267,6 +268,7 @@ export function GeneralTab({ bountyHunt }: GeneralTabProps) {
               }}
               onCancel={() => setIsEditing(false)}
               onSaved={() => setIsEditing(false)}
+              onDraftUpdated={onDraftUpdated}
             />
           ) : (
             <GeneralInfo localHunt={bountyHunt} />

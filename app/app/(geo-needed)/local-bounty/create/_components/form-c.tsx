@@ -131,6 +131,9 @@ export function FormC() {
           toast.success("Local Bounty created successfully");
           router.push(`/app/local-bounty/${result.localBountyId}`);
           queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
+          queryClient.invalidateQueries({
+            queryKey: ["my-bounty-drafts", session.id],
+          });
         } else {
           toast.error(result.error);
         }

@@ -6,6 +6,7 @@ import {
   queryActiveContest,
   queryBountiesByCreator,
   queryBountyHuntById,
+  queryDraftBountiesByCreator,
   queryOpenBountyContests,
 } from "./bounties";
 import {
@@ -80,6 +81,9 @@ export const getOpenBountyContests = (now?: Date) =>
 
 export const getBountiesByCreator = (creatorId: string) =>
   queryBountiesByCreator(prisma, creatorId);
+
+export const getDraftBountiesByCreator = (creatorId: string) =>
+  queryDraftBountiesByCreator(prisma, creatorId);
 
 export const getUserProfile = (userId: string) =>
   queryUserProfile(prisma, userId);

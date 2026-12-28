@@ -46,6 +46,12 @@ type RequestTreeRecommendationProps = {
   redirectToRecommendations?: boolean;
 };
 
+function parseStrictNumber(raw: string): number {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return Number.NaN;
+  return Number(trimmed);
+}
+
 function isValidCoordinates(latitude: number, longitude: number): boolean {
   return (
     Number.isFinite(latitude) &&
@@ -124,8 +130,8 @@ export function RequestTreeRecommendation({
       }
     : gpsCoordinates;
 
-  const parsedLatitude = Number.parseFloat(manualLatitude);
-  const parsedLongitude = Number.parseFloat(manualLongitude);
+  const parsedLatitude = parseStrictNumber(manualLatitude);
+  const parsedLongitude = parseStrictNumber(manualLongitude);
   const manualCoordinatesValid = isValidCoordinates(
     parsedLatitude,
     parsedLongitude,

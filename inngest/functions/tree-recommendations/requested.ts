@@ -36,26 +36,20 @@ export const treeRecommendationRequested = inngest.createFunction(
     id: "process-tree-recommendation",
     triggers: [{ event: "tree.recommendation.requested" }],
     onFailure: async ({ event, step }) => {
-      const rawRequestId: unknown =
+      const eventData =
         isRecord(event.data) &&
         isRecord(event.data.event) &&
         isRecord(event.data.event.data)
-          ? event.data.event.data.requestId
+          ? event.data.event.data
           : undefined;
-      const rawDebitKind: unknown =
-        isRecord(event.data) &&
-        isRecord(event.data.event) &&
-        isRecord(event.data.event.data)
-          ? event.data.event.data.debitKind
-          : undefined;
-      const requestId = readRequestId(rawRequestId);
+      const requestId = readRequestId(eventData);
       if (requestId === null) {
         console.warn(
           "Skipping tree recommendation failure handling: invalid requestId",
         );
         return;
       }
-      const debitKind = readDebitKind(rawDebitKind);
+      const debitKind = readDebitKind(eventData?.debitKind);
       await treeRecommendationWorkers.fail(
         requestId,
         createInngestAiStepPort(

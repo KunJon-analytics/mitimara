@@ -55,6 +55,12 @@ const DeleteBountyModal = ({
           queryClient.invalidateQueries({
             queryKey: ["epoch-rewards", session.id],
           });
+          queryClient.invalidateQueries({
+            queryKey: ["my-bounty-drafts", session.id],
+          });
+          queryClient.invalidateQueries({
+            queryKey: ["bounty-draft", bountyId, session.id],
+          });
           setOpen(false);
           router.push(`/app/local-bounty/creator/${session.id}`);
         } else {

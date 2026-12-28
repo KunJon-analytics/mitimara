@@ -46,9 +46,11 @@ export function RewardItem({
           <CardTitle className="line-clamp-2 font-display text-lg font-bold uppercase leading-tight tracking-[-0.01em]">
             {bountyTitle}
           </CardTitle>
-          <StatusBadge tone={ended ? "neutral" : "success"}>
-            {ended ? "Ended" : "Live"}
-          </StatusBadge>
+          {endDate != null ? (
+            <StatusBadge tone={ended ? "neutral" : "success"}>
+              {ended ? "Ended" : "Live"}
+            </StatusBadge>
+          ) : null}
         </div>
       </CardHeader>
       <CardContent className="flex-1 space-y-2 text-sm">

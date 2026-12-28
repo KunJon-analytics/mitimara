@@ -7,6 +7,7 @@ import {
   queryActiveContest,
   queryBountiesByCreator,
   queryBountyHuntById,
+  queryDraftBountiesByCreator,
   queryOpenBountyContests,
 } from "@/lib/queries/bounties";
 import {
@@ -621,7 +622,21 @@ describe("bounty queries", () => {
 
     await queryBountiesByCreator(db, "c1");
     args = lastArgs(db.localBounty.findMany);
-    expect(args.where).toEqual({ creatorId: "c1" });
+    expect(args.where).toEqual({
+      creatorId: "c1",
+      paymentId: { not: null },
+    });
+    expect(args.orderBy).toEqual({ createdAt: "desc" });
+    expect(args.select).toEqual(BOUNTY_CARD_SELECT);
+  });
+
+  it("queryDraftBountiesByCreator returns only unfunded drafts with the card select", async () => {
+    const db = createFakeDb();
+    db.localBounty.findMany.mockResolvedValue([]);
+
+    await queryDraftBountiesByCreator(db, "c1");
+    const args = lastArgs(db.localBounty.findMany);
+    expect(args.where).toEqual({ creatorId: "c1", paymentId: null });
     expect(args.orderBy).toEqual({ createdAt: "desc" });
     expect(args.select).toEqual(BOUNTY_CARD_SELECT);
   });
@@ -660,7 +675,7 @@ describe("bounty queries", () => {
       where: {
         type: "LOCAL_BOUNTY",
         purposeId: "b1",
-        status: "INITIALIZED",
+        status: { not: "CANCELLED" },
       },
       select: { paymentId: true },
     });

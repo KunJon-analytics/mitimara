@@ -95,7 +95,7 @@ export async function queryBountyHuntById(
         where: {
           type: "LOCAL_BOUNTY",
           purposeId: id,
-          status: "INITIALIZED",
+          status: { not: "CANCELLED" },
         },
         select: { paymentId: true },
       })
@@ -174,7 +174,18 @@ export async function queryBountiesByCreator(
   creatorId: string,
 ): Promise<BountyCardItem[]> {
   return (await db.localBounty.findMany({
-    where: { creatorId },
+    where: { creatorId, paymentId: { not: null } },
+    orderBy: { createdAt: "desc" },
+    select: BOUNTY_CARD_SELECT,
+  })) as BountyCardItem[];
+}
+
+export async function queryDraftBountiesByCreator(
+  db: BountyQueryDb,
+  creatorId: string,
+): Promise<BountyCardItem[]> {
+  return (await db.localBounty.findMany({
+    where: { creatorId, paymentId: null },
     orderBy: { createdAt: "desc" },
     select: BOUNTY_CARD_SELECT,
   })) as BountyCardItem[];

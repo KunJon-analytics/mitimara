@@ -2,6 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { isPast } from "date-fns";
 import { Info, Sprout, Timer } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
@@ -9,6 +10,7 @@ import { toast } from "sonner";
 
 import { updateBountyHunt } from "@/actions/local-bounty/update-bounty";
 import { LoadingAnimation } from "@/components/common/loading-animation";
+import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -40,15 +42,19 @@ type EditGeneralInfoProps = {
   defaultValues: UpdateBountySchema;
   onCancel?: () => void;
   onSaved?: () => void;
+  onDraftUpdated?: () => void;
 };
 
 export function EditGeneralInfo({
   defaultValues,
   onCancel,
   onSaved,
+  onDraftUpdated,
 }: EditGeneralInfoProps) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { session } = useCurrentSession();
   const hasExpiredDate = isPast(new Date(defaultValues.endDate));
   const totalBountyLabel = Number.isFinite(defaultValues.totalBounty)
     ? defaultValues.totalBounty
@@ -96,7 +102,14 @@ export function EditGeneralInfo({
         });
         if (result.success) {
           toast.success("Local Bounty updated");
+          queryClient.invalidateQueries({
+            queryKey: ["my-bounty-drafts", session.id],
+          });
+          queryClient.invalidateQueries({
+            queryKey: ["bounty-draft", defaultValues.id, session.id],
+          });
           onSaved?.();
+          onDraftUpdated?.();
           router.refresh();
         } else {
           toast.error(result.error);

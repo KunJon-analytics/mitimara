@@ -134,11 +134,14 @@ describe("tree recommendation Inngest wiring", () => {
     );
   });
 
-  it("reads nested event.data.event.data.requestId in onFailure and never the top-level payload", () => {
+  it("reads nested event.data.event.data in onFailure and never the top-level payload", () => {
     const source = readSource(functionPath);
 
     expect(source).toMatch(/onFailure\s*:/);
-    expect(source).toMatch(/event\s*\.data\s*\.event\s*\.data\s*\.requestId/);
+    expect(source).toMatch(
+      /isRecord\(\s*event\.data\s*\)\s*&&\s*isRecord\(\s*event\.data\.event\s*\)\s*&&\s*isRecord\(\s*event\.data\.event\.data\s*\)/,
+    );
+    expect(source).toMatch(/readRequestId\(\s*eventData\s*\)/);
     expect(source).not.toMatch(/(?<![.\w])event\s*\.data\s*\.requestId\b/);
     expect(source).toMatch(/treeRecommendationWorkers\.fail\s*\(\s*requestId\b/);
   });

@@ -251,6 +251,77 @@ describe("Pi client payment callbacks", () => {
     expect(onCompleted).not.toHaveBeenCalled();
   });
 
+  it("toasts a custom successMessage when provided", async () => {
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-custom", {
+      successMessage: "Local Bounty deposit confirmed.",
+    });
+
+    await piCallbacks.onReadyForServerCompletion("pay-custom", "tx-custom");
+
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "Local Bounty deposit confirmed.",
+    );
+    expect(mocks.toastError).not.toHaveBeenCalled();
+  });
+
+  it("isolates onCompleted hook errors so a settled payment is not misreported", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const onCompleted = vi.fn(() => {
+      throw new Error("UI callback failed");
+    });
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-hook", {
+      onCompleted,
+      successMessage: "Payment confirmed",
+    });
+
+    await expect(
+      piCallbacks.onReadyForServerCompletion("pay-hook", "tx-hook"),
+    ).resolves.toBeUndefined();
+
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+    expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(mocks.toastSuccess).toHaveBeenCalledWith("Payment confirmed");
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      "onCompleted hook failed",
+      expect.any(Error),
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("isolates onCancelled hook errors while still cancelling the payment", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const onCancelled = vi.fn(() => {
+      throw new Error("cancel UI callback failed");
+    });
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-hook", {
+      onCancelled,
+    });
+
+    await piCallbacks.onCancel("pay-cancel-hook-error");
+
+    expect(onCancelled).toHaveBeenCalledTimes(1);
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/payments/cancel",
+      { paymentId: "pay-cancel-hook-error" },
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: "Bearer token-hook",
+        }),
+      }),
+    );
+    expect(mocks.toastError).toHaveBeenCalledWith("Payment was cancelled");
+    expect(errorSpy).toHaveBeenCalledWith(
+      "onCancelled hook failed",
+      expect.any(Error),
+    );
+    errorSpy.mockRestore();
+  });
+
   it("has zero remaining legacy singleton callback references under app, components, hooks, and lib", () => {
     const token = ["piPayment", "Callbacks"].join("");
     const roots = ["app", "components", "hooks", "lib"];

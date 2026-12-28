@@ -146,6 +146,27 @@ describe("updateBountyHunt lifecycle hardening", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("retries a P2034 serialization conflict and succeeds on a later attempt", async () => {
+    const conflict = Object.assign(new Error("write conflict"), {
+      code: "P2034",
+    });
+    mocks.transaction.mockRejectedValueOnce(conflict);
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "QUICK_PLANTING",
+    });
+    mocks.payment.findFirst.mockResolvedValue(null);
+    mocks.localBounty.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await updateBountyHunt(baseUpdate({ totalBounty: 5 }));
+
+    expect(result).toEqual({ success: true });
+    expect(mocks.transaction).toHaveBeenCalledTimes(2);
+    expect(mocks.localBounty.updateMany).toHaveBeenCalledTimes(1);
+  });
+
   it("blocks editing a funded or non-owned draft", async () => {
     mocks.localBounty.findUnique.mockResolvedValue({
       id: "bounty-1",
@@ -228,6 +249,26 @@ describe("deleteBountyHunt lifecycle hardening", () => {
     });
     expect(mocks.localBounty.deleteMany).not.toHaveBeenCalled();
     expect(mocks.user.update).not.toHaveBeenCalled();
+  });
+
+  it("retries a P2034 serialization conflict when deleting a draft", async () => {
+    const conflict = Object.assign(new Error("write conflict"), {
+      code: "P2034",
+    });
+    mocks.transaction.mockRejectedValueOnce(conflict);
+    mocks.payment.findFirst.mockResolvedValue(null);
+    mocks.tree.count.mockResolvedValue(0);
+    mocks.localBounty.deleteMany.mockResolvedValue({ count: 1 });
+    mocks.user.update.mockResolvedValue({ id: CALLER.id });
+
+    const result = await deleteBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(mocks.transaction).toHaveBeenCalledTimes(2);
+    expect(mocks.localBounty.deleteMany).toHaveBeenCalledTimes(1);
   });
 
   it("refunds the creation stake when deleting an unfunded draft", async () => {

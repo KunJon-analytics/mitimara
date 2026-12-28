@@ -101,16 +101,18 @@ const DepositBountyModal = ({
         };
 
         const onCompleted = () => {
-          toast.success("Local Bounty deposit submitted", {
-            description:
-              "Your Local Bounty will activate after Payment Settlement completes.",
-          });
           setOpen(false);
           queryClient.invalidateQueries({
             queryKey: ["profile", session.id],
           });
           queryClient.invalidateQueries({
             queryKey: ["epoch-rewards", session.id],
+          });
+          queryClient.invalidateQueries({
+            queryKey: ["my-bounty-drafts", session.id],
+          });
+          queryClient.invalidateQueries({
+            queryKey: ["bounty-draft", bountyId, session.id],
           });
           router.refresh();
         };
@@ -120,6 +122,8 @@ const DepositBountyModal = ({
           createPiPaymentCallbacks(accessToken, {
             onCompleted,
             onCancelled: () => setOpen(false),
+            successMessage:
+              "Local Bounty deposit confirmed. Your Local Bounty is activating.",
           }),
         );
       } catch (error) {

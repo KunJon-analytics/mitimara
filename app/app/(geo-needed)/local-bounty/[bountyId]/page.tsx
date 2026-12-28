@@ -7,6 +7,7 @@ import {
   getLocalBountyStatusMeta,
 } from "@/lib/app/status-mappers";
 import { getBountyHuntById } from "@/lib/queries";
+import { BountyDraftShell } from "./_components/bounty-draft-shell";
 import { GeneralTab } from "./_components/general-tab";
 import { LocationTab } from "./_components/location-tab";
 import { StatsTab } from "./_components/stats-tab";
@@ -20,6 +21,10 @@ export default async function BountyHuntDetailPage({
 
   if (!bountyHunt) {
     notFound();
+  }
+
+  if (bountyHunt.paymentId === null) {
+    return <BountyDraftShell bountyId={bountyHunt.id} />;
   }
 
   const statusInput = {
