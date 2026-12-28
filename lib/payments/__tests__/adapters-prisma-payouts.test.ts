@@ -76,11 +76,60 @@ describe("createPrismaPaymentStores — claims", () => {
     });
     expect(prisma.participantReward.updateMany).toHaveBeenCalledWith({
       where: { id: "reward-1", userId: "user-1", isClaimed: false },
-      data: { isClaimed: true, claimedAmount: 7.5 },
+      data: { isClaimed: true, claimedAmount: 7.5, updatedAt: NOW },
     });
     expect(prisma.localBounty.update).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
       data: { bountyClaimed: { increment: 7.5 } },
+    });
+  });
+
+  it("stamps updatedAt: now when claiming a survival tranche reward", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.bountyTrancheReward.findUnique.mockResolvedValueOnce({
+      id: "tranche-1",
+      userId: "user-1",
+      stage: "SURVIVAL_90D",
+      isClaimed: false,
+      claimedAmount: null,
+      treesPlanted: 1,
+      treesVerified: 0,
+      user: { uid: "uid-1" },
+      localBounty: {
+        id: "bounty-1",
+        totalBounty: 100,
+        bountyClaimed: 10,
+        paymentId: "pay-1",
+        mode: "SURVIVAL_ESCROW",
+        endDate: NOW,
+        survival90SweptAt: null,
+        survival365SweptAt: null,
+      },
+    });
+    prisma.bountyTrancheReward.findMany.mockResolvedValueOnce([
+      {
+        userId: "user-1",
+        treesPlanted: 1,
+        treesVerified: 0,
+        isClaimed: false,
+        claimedAmount: null,
+      },
+    ]);
+    prisma.bountyTrancheReward.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+    const decision = { action: "claim" as const, amount: 7.5, uid: "uid-1" };
+
+    const result = await stores.claims.claimTranche(
+      "tranche-1",
+      "user-1",
+      NOW,
+      () => decision,
+    );
+
+    expect(result).toEqual(decision);
+    expect(prisma.bountyTrancheReward.updateMany).toHaveBeenCalledWith({
+      where: { id: "tranche-1", userId: "user-1", isClaimed: false },
+      data: { isClaimed: true, claimedAmount: 7.5, updatedAt: NOW },
     });
   });
 
@@ -149,7 +198,7 @@ describe("createPrismaPaymentStores — claims", () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
   });
 
-  it("rolls back quick claims through the Prisma adapter with payment, amount, and floored bounty guards", async () => {
+  it("rolls back quick claims through the Prisma adapter with payment, amount, and funded tax-floor guards", async () => {
     const { stores, prisma } = setupStores();
     prisma.payment.findFirst.mockResolvedValueOnce(null);
     prisma.participantReward.findUnique.mockResolvedValueOnce({
@@ -161,7 +210,9 @@ describe("createPrismaPaymentStores — claims", () => {
     });
     prisma.participantReward.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 100,
       bountyClaimed: 2,
+      paymentId: "pay-fund",
     });
     prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
 
@@ -197,19 +248,120 @@ describe("createPrismaPaymentStores — claims", () => {
     });
     expect(prisma.participantReward.updateMany).toHaveBeenCalledWith({
       where: { id: "reward-1", userId: "user-1", isClaimed: true },
-      data: { isClaimed: false, claimedAmount: null },
+      data: {
+        isClaimed: false,
+        claimedAmount: null,
+        updatedAt: expect.any(Date),
+      },
     });
     expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
-      select: { bountyClaimed: true },
+      select: { totalBounty: true, bountyClaimed: true, paymentId: true },
     });
+    expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      data: { bountyClaimed: 10 },
+    });
+  });
+
+  it("clamps quick-claim reversal at zero for unfunded bounties without a tax floor", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+    prisma.participantReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      userId: "user-1",
+      localBountyId: "bounty-1",
+      isClaimed: true,
+      claimedAmount: 7.5,
+    });
+    prisma.participantReward.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 100,
+      bountyClaimed: 2,
+      paymentId: null,
+    });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "reward-1",
+        callerId: "user-1",
+        amount: 7.5,
+      }),
+    ).resolves.toEqual({ rolledBack: true });
+
     expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
       data: { bountyClaimed: 0 },
     });
   });
 
-  it("refuses Prisma quick-claim rollback for active payments, wrong owners, claimedAmount mismatches, and guard misses", async () => {
+  it("rolls back tranche claims with the same funded tax-floor and unfunded zero-floor clamping", async () => {
+    const cases = [
+      {
+        localBounty: {
+          totalBounty: 100,
+          bountyClaimed: 25.75,
+          paymentId: "pay-fund",
+        },
+        expectedBountyClaimed: 10,
+      },
+      {
+        localBounty: {
+          totalBounty: 100,
+          bountyClaimed: 5,
+          paymentId: null,
+        },
+        expectedBountyClaimed: 0,
+      },
+    ];
+
+    for (const testCase of cases) {
+      const { stores, prisma } = setupStores();
+      prisma.payment.findFirst.mockResolvedValueOnce(null);
+      prisma.bountyTrancheReward.findUnique.mockResolvedValueOnce({
+        id: "tranche-1",
+        userId: "user-1",
+        localBountyId: "bounty-1",
+        isClaimed: true,
+        claimedAmount: 15.75,
+      });
+      prisma.bountyTrancheReward.updateMany.mockResolvedValueOnce({ count: 1 });
+      prisma.localBounty.findUnique.mockResolvedValueOnce(testCase.localBounty);
+      prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      await expect(
+        stores.claims.rollbackTrancheClaim({
+          trancheRewardId: "tranche-1",
+          callerId: "user-1",
+          amount: 15.75,
+        }),
+      ).resolves.toEqual({ rolledBack: true });
+
+      expect(prisma.bountyTrancheReward.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: "tranche-1",
+          userId: "user-1",
+          isClaimed: true,
+        },
+        data: {
+          isClaimed: false,
+          claimedAmount: null,
+          updatedAt: expect.any(Date),
+        },
+      });
+      expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
+        where: { id: "bounty-1" },
+        select: { totalBounty: true, bountyClaimed: true, paymentId: true },
+      });
+      expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
+        where: { id: "bounty-1" },
+        data: { bountyClaimed: testCase.expectedBountyClaimed },
+      });
+    }
+  });
+
+  it("refuses Prisma quick-claim rollback for active payments, wrong owners, claimedAmount mismatches, null legacy amounts, and guard misses", async () => {
     const { stores, prisma } = setupStores();
     prisma.payment.findFirst.mockResolvedValueOnce({ paymentId: "pay-1" });
     await expect(
@@ -259,6 +411,22 @@ describe("createPrismaPaymentStores — claims", () => {
         amount: 7.5,
       }),
     ).resolves.toEqual({ rolledBack: false });
+
+    prisma.participantReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      userId: "user-1",
+      localBountyId: "bounty-1",
+      isClaimed: true,
+      claimedAmount: null,
+    });
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "reward-1",
+        callerId: "user-1",
+        amount: 0,
+      }),
+    ).resolves.toEqual({ rolledBack: false });
+    expect(prisma.participantReward.updateMany).not.toHaveBeenCalled();
 
     prisma.participantReward.findUnique.mockResolvedValueOnce({
       id: "reward-1",

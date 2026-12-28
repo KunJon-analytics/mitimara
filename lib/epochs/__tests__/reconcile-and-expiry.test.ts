@@ -40,8 +40,8 @@ function settledEpochSeed(): InMemoryEpochStoreSeed["epochs"] {
 }
 
 describe("expireUnclaimedPayouts pagination and completed reconciliation", () => {
-  it("paginates past more than 100 INITIALIZED-blocked claims and expires unblocked overdue claims behind them", async () => {
-    const blockedCount = 130;
+  it("expires unblocked overdue claims behind 600 INITIALIZED-blocked claims in one pass", async () => {
+    const blockedCount = 600;
     const base = new Date(NOW.getTime() - 10 * DAY).getTime();
     const blockedClaims = Array.from({ length: blockedCount }, (_, index) => {
       const suffix = String(index + 1).padStart(3, "0");
@@ -174,6 +174,68 @@ describe("expireUnclaimedPayouts pagination and completed reconciliation", () =>
     expect(harness.store.getClaim("claim-initialized")?.status).toBe(
       "CLAIMABLE",
     );
+    expect(harness.store.getClaim("claim-unblocked")?.status).toBe("EXPIRED");
+  });
+
+  it("reconciles a CLAIMABLE claim with both COMPLETED and INITIALIZED payments to CLAIMED without returning Pi", async () => {
+    const completedAt = new Date(NOW.getTime() - 2 * DAY);
+    const seed: InMemoryEpochStoreSeed = {
+      epochs: settledEpochSeed(),
+      claims: [
+        {
+          id: "claim-both",
+          epochId: "epoch-1",
+          userId: "user-1",
+          pool: "WORK",
+          amountPi: 0.75,
+          status: "CLAIMABLE",
+          expiresAt: new Date(NOW.getTime() - DAY),
+        },
+        {
+          id: "claim-unblocked",
+          epochId: "epoch-1",
+          userId: "user-2",
+          pool: "WORK",
+          amountPi: 0.25,
+          status: "CLAIMABLE",
+          expiresAt: new Date(NOW.getTime() - 2 * DAY),
+        },
+      ],
+      // COMPLETED is listed first to pin that a later INITIALIZED row cannot
+      // overwrite it in the status map, and vice versa.
+      payments: [
+        {
+          id: "completed-payment",
+          type: "EPOCH_PAYOUT",
+          purposeId: "claim-both",
+          status: "COMPLETED",
+          updatedAt: completedAt,
+        },
+        {
+          id: "initialized-payment",
+          type: "EPOCH_PAYOUT",
+          purposeId: "claim-both",
+          status: "INITIALIZED",
+          updatedAt: NOW,
+        },
+      ],
+      pots: { WORK: 5, POLICING: 0, REFERRAL: 0 },
+    };
+    const harness = createEpochTestHarness({ seed, now: NOW });
+
+    const result = await harness.workers.expireUnclaimedPayouts(
+      createSimulatedEpochStepPort(),
+    );
+
+    expect(result).toEqual({
+      expiredCount: 1,
+      returnedPi: { WORK: 0.25, POLICING: 0, REFERRAL: 0 },
+    });
+    expect(harness.store.getPotBalance("WORK")).toBe(5.25);
+    expect(harness.store.getClaim("claim-both")).toMatchObject({
+      status: "CLAIMED",
+      claimedAt: completedAt,
+    });
     expect(harness.store.getClaim("claim-unblocked")?.status).toBe("EXPIRED");
   });
 });
@@ -321,7 +383,7 @@ describe("reconcileStrandedClaims (in-memory)", () => {
     expect(harness.store.getPotBalance("WORK")).toBe(11.5);
   });
 
-  it("restores stranded BountyTrancheReward and ParticipantReward rows and clamps bountyClaimed at the tax floor", async () => {
+  it("restores stranded BountyTrancheReward and ParticipantReward rows with funded tax-floor and unfunded zero-floor clamping", async () => {
     const cutoffPast = new Date(NOW.getTime() - 20 * MINUTE);
     const taxFloor = floorToStroops(
       100 * localBountyLogicConfig.tax,
@@ -330,21 +392,30 @@ describe("reconcileStrandedClaims (in-memory)", () => {
       epochs: settledEpochSeed(),
       claims: [],
       bounties: [
-        { id: "bounty-1", totalBounty: 100, bountyClaimed: 25 },
-        { id: "bounty-2", totalBounty: 100, bountyClaimed: 25 },
-        { id: "bounty-3", totalBounty: 100, bountyClaimed: 25 },
+        { id: "bounty-funded-tranche", totalBounty: 100, bountyClaimed: 25, paymentId: "pay-1" },
+        { id: "bounty-unfunded-quick", totalBounty: 100, bountyClaimed: 8, paymentId: null },
+        { id: "bounty-funded-quick", totalBounty: 100, bountyClaimed: 15, paymentId: "pay-2" },
+        { id: "bounty-unfunded-tranche", totalBounty: 100, bountyClaimed: 5, paymentId: null },
+        { id: "bounty-paid", totalBounty: 100, bountyClaimed: 25, paymentId: "pay-3" },
       ],
       bountyTranches: [
         {
           id: "tranche-1",
-          localBountyId: "bounty-1",
+          localBountyId: "bounty-funded-tranche",
           isClaimed: true,
           claimedAmount: 20,
           updatedAt: cutoffPast,
         },
         {
+          id: "tranche-unfunded",
+          localBountyId: "bounty-unfunded-tranche",
+          isClaimed: true,
+          claimedAmount: 10,
+          updatedAt: cutoffPast,
+        },
+        {
           id: "tranche-paid",
-          localBountyId: "bounty-3",
+          localBountyId: "bounty-paid",
           isClaimed: true,
           claimedAmount: 20,
           updatedAt: cutoffPast,
@@ -353,21 +424,28 @@ describe("reconcileStrandedClaims (in-memory)", () => {
       bountyQuickClaims: [
         {
           id: "quick-1",
-          localBountyId: "bounty-2",
+          localBountyId: "bounty-unfunded-quick",
           isClaimed: true,
-          claimedAmount: 5,
+          claimedAmount: 20,
+          updatedAt: cutoffPast,
+        },
+        {
+          id: "quick-funded",
+          localBountyId: "bounty-funded-quick",
+          isClaimed: true,
+          claimedAmount: 10,
           updatedAt: cutoffPast,
         },
         {
           id: "quick-paid",
-          localBountyId: "bounty-3",
+          localBountyId: "bounty-paid",
           isClaimed: true,
           claimedAmount: 4,
           updatedAt: cutoffPast,
         },
         {
           id: "quick-within-grace",
-          localBountyId: "bounty-3",
+          localBountyId: "bounty-paid",
           isClaimed: true,
           claimedAmount: 3,
           updatedAt: new Date(NOW.getTime() - 5 * MINUTE),
@@ -399,14 +477,24 @@ describe("reconcileStrandedClaims (in-memory)", () => {
       epochClaimsRevertedClaimable: 0,
       epochClaimsExpired: 0,
       returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
-      bountyTranchesRestored: 1,
-      bountyQuickClaimsRestored: 1,
+      bountyTranchesRestored: 2,
+      bountyQuickClaimsRestored: 2,
     });
     expect(harness.store.bountyTranches.get("tranche-1")).toMatchObject({
       isClaimed: false,
       claimedAmount: null,
     });
+    expect(
+      harness.store.bountyTranches.get("tranche-unfunded"),
+    ).toMatchObject({
+      isClaimed: false,
+      claimedAmount: null,
+    });
     expect(harness.store.bountyQuickClaims.get("quick-1")).toMatchObject({
+      isClaimed: false,
+      claimedAmount: null,
+    });
+    expect(harness.store.bountyQuickClaims.get("quick-funded")).toMatchObject({
       isClaimed: false,
       claimedAmount: null,
     });
@@ -424,11 +512,19 @@ describe("reconcileStrandedClaims (in-memory)", () => {
       isClaimed: true,
       claimedAmount: 3,
     });
-    expect(harness.store.bounties.get("bounty-1")?.bountyClaimed).toBe(
-      taxFloor,
-    );
-    expect(harness.store.bounties.get("bounty-2")?.bountyClaimed).toBe(20);
-    expect(harness.store.bounties.get("bounty-3")?.bountyClaimed).toBe(25);
+    expect(
+      harness.store.bounties.get("bounty-funded-tranche")?.bountyClaimed,
+    ).toBe(taxFloor);
+    expect(
+      harness.store.bounties.get("bounty-unfunded-quick")?.bountyClaimed,
+    ).toBe(0);
+    expect(
+      harness.store.bounties.get("bounty-funded-quick")?.bountyClaimed,
+    ).toBe(taxFloor);
+    expect(
+      harness.store.bounties.get("bounty-unfunded-tranche")?.bountyClaimed,
+    ).toBe(0);
+    expect(harness.store.bounties.get("bounty-paid")?.bountyClaimed).toBe(25);
   });
 });
 
@@ -443,6 +539,7 @@ function createEpochFakePrisma() {
   const delegates = {
     epochPayoutClaim: {
       findMany: mockAsync<unknown[]>([]),
+      findUnique: mockAsync<unknown>(null),
       updateMany: mockAsync<{ count: number }>({ count: 1 }),
     },
     payment: {
@@ -480,26 +577,31 @@ function createEpochFakePrisma() {
 }
 
 describe("createPrismaEpochStore adapter queries", () => {
-  it("expireUnclaimedPayouts paginates with a composite cursor, reconciles COMPLETED to CLAIMED, and skips INITIALIZED blockers", async () => {
+  it("expireUnclaimedPayouts pre-excludes INITIALIZED blockers, paginates with a composite cursor, reconciles COMPLETED to CLAIMED, and rechecks in-tx blockers", async () => {
     const prisma = createEpochFakePrisma();
-    const blockedExpiry = new Date(NOW.getTime() - 2 * HOUR);
     const completedExpiry = new Date(NOW.getTime() - HOUR);
+    const concurrentExpiry = new Date(NOW.getTime() - 20 * MINUTE);
     const completedAt = new Date(NOW.getTime() - 30 * MINUTE);
     const thirdExpiry = new Date(NOW.getTime() - 10 * MINUTE);
 
+    // 600 blocked rows are excluded up front; only the unblocked rows come back.
+    const blockedIds = Array.from(
+      { length: 600 },
+      (_, index) => `blocked-${String(index + 1).padStart(3, "0")}`,
+    );
     prisma.epochPayoutClaim.findMany
       .mockResolvedValueOnce([
-        {
-          id: "blocked-1",
-          pool: "WORK",
-          amountPi: 0.1,
-          expiresAt: blockedExpiry,
-        },
         {
           id: "completed-1",
           pool: "POLICING",
           amountPi: 0.2,
           expiresAt: completedExpiry,
+        },
+        {
+          id: "blocked-concurrent",
+          pool: "WORK",
+          amountPi: 0.15,
+          expiresAt: concurrentExpiry,
         },
       ])
       .mockResolvedValueOnce([
@@ -511,15 +613,17 @@ describe("createPrismaEpochStore adapter queries", () => {
         },
       ]);
     prisma.payment.findMany
+      .mockResolvedValueOnce(blockedIds.map((purposeId) => ({ purposeId })))
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
-        {
-          purposeId: "blocked-1",
-          status: "INITIALIZED",
-          updatedAt: completedAt,
-        },
         {
           purposeId: "completed-1",
           status: "COMPLETED",
+          updatedAt: completedAt,
+        },
+        {
+          purposeId: "blocked-concurrent",
+          status: "INITIALIZED",
           updatedAt: completedAt,
         },
       ])
@@ -541,7 +645,11 @@ describe("createPrismaEpochStore adapter queries", () => {
     expect(prisma.epochPayoutClaim.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.epochPayoutClaim.findMany.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({
-        where: { status: "CLAIMABLE", expiresAt: { lte: NOW } },
+        where: {
+          status: "CLAIMABLE",
+          expiresAt: { lte: NOW },
+          id: { notIn: blockedIds },
+        },
         orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
         take: 2,
       }),
@@ -551,9 +659,10 @@ describe("createPrismaEpochStore adapter queries", () => {
         where: {
           status: "CLAIMABLE",
           expiresAt: { lte: NOW },
+          id: { notIn: blockedIds },
           OR: [
-            { expiresAt: { gt: completedExpiry } },
-            { expiresAt: completedExpiry, id: { gt: "completed-1" } },
+            { expiresAt: { gt: concurrentExpiry } },
+            { expiresAt: concurrentExpiry, id: { gt: "blocked-concurrent" } },
           ],
         },
         orderBy: [{ expiresAt: "asc" }, { id: "asc" }],
@@ -562,9 +671,27 @@ describe("createPrismaEpochStore adapter queries", () => {
     );
     expect(prisma.payment.findMany.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({
+        where: { type: "EPOCH_PAYOUT", status: "INITIALIZED" },
+        select: { purposeId: true },
+      }),
+    );
+    expect(prisma.payment.findMany.mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({
         where: {
           type: "EPOCH_PAYOUT",
-          purposeId: { in: ["blocked-1", "completed-1"] },
+          status: "COMPLETED",
+          purposeId: {
+            in: blockedIds,
+          },
+        },
+        select: { purposeId: true },
+      }),
+    );
+    expect(prisma.payment.findMany.mock.calls[2]?.[0]).toEqual(
+      expect.objectContaining({
+        where: {
+          type: "EPOCH_PAYOUT",
+          purposeId: { in: ["completed-1", "blocked-concurrent"] },
           status: { not: "CANCELLED" },
         },
         select: { purposeId: true, status: true, updatedAt: true },
@@ -585,13 +712,72 @@ describe("createPrismaEpochStore adapter queries", () => {
     expect(
       claimUpdates.some(
         (args) =>
-          (args as { where?: { id?: string } })?.where?.id === "blocked-1",
+          (args as { where?: { id?: string } })?.where?.id ===
+            "blocked-concurrent" ||
+          blockedIds.includes(
+            (args as { where?: { id?: string } })?.where?.id ?? "",
+          ),
       ),
     ).toBe(false);
     expect(prisma.pot.updateMany).toHaveBeenCalledWith({
       where: { name: EPOCH_POOL_POT_NAME.REFERRAL },
       data: { balance: { increment: 0.3 } },
     });
+  });
+
+  it("expireUnclaimedPayouts reconciles a claim with both COMPLETED and INITIALIZED payments to CLAIMED without returning Pi", async () => {
+    const prisma = createEpochFakePrisma();
+    const completedAt = new Date(NOW.getTime() - 2 * DAY);
+    const expiry = new Date(NOW.getTime() - DAY);
+    prisma.payment.findMany
+      .mockResolvedValueOnce([{ purposeId: "dual-1" }])
+      .mockResolvedValueOnce([{ purposeId: "dual-1" }])
+      .mockResolvedValueOnce([
+        {
+          purposeId: "dual-1",
+          status: "COMPLETED",
+          updatedAt: completedAt,
+        },
+        {
+          purposeId: "dual-1",
+          status: "INITIALIZED",
+          updatedAt: NOW,
+        },
+      ]);
+    prisma.epochPayoutClaim.findMany
+      .mockResolvedValueOnce([
+        {
+          id: "dual-1",
+          pool: "WORK",
+          amountPi: 0.75,
+          expiresAt: expiry,
+        },
+      ]);
+
+    const stores = createPrismaEpochStore(
+      prisma as unknown as PrismaClient,
+    );
+    const result = await stores.expireUnclaimedPayouts(NOW, 5);
+
+    expect(result).toEqual({
+      expiredCount: 0,
+      returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+    });
+    expect(prisma.epochPayoutClaim.findMany.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({
+        where: { status: "CLAIMABLE", expiresAt: { lte: NOW } },
+        take: 5,
+      }),
+    );
+    expect(prisma.epochPayoutClaim.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "dual-1",
+        status: "CLAIMABLE",
+        expiresAt: { lte: NOW },
+      },
+      data: { status: "CLAIMED", claimedAt: completedAt },
+    });
+    expect(prisma.pot.updateMany).not.toHaveBeenCalled();
   });
 
   it("reconcileStrandedClaims re-checks payments inside Serializable transactions and applies all four guards", async () => {
@@ -613,11 +799,29 @@ describe("createPrismaEpochStore adapter queries", () => {
       .mockResolvedValueOnce([{ id: "quick-1" }]);
 
     prisma.payment.findFirst
+      .mockResolvedValueOnce({ updatedAt: completedAt })
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ paymentId: "pay-active" })
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
+    prisma.epochPayoutClaim.findUnique
+      .mockResolvedValueOnce({
+        id: "claim-revert",
+        status: "CLAIMED",
+        claimedAt: old,
+        expiresAt: futureExpiry,
+        pool: "WORK",
+        amountPi: 1.25,
+      })
+      .mockResolvedValueOnce({
+        id: "claim-expire",
+        status: "CLAIMED",
+        claimedAt: old,
+        expiresAt: pastExpiry,
+        pool: "POLICING",
+        amountPi: 2,
+      });
     prisma.bountyTrancheReward.findUnique.mockResolvedValueOnce({
       id: "tranche-1",
       localBountyId: "bounty-1",
@@ -633,8 +837,16 @@ describe("createPrismaEpochStore adapter queries", () => {
       updatedAt: old,
     });
     prisma.localBounty.findUnique
-      .mockResolvedValueOnce({ totalBounty: 100, bountyClaimed: 25 })
-      .mockResolvedValueOnce({ totalBounty: 100, bountyClaimed: 25 });
+      .mockResolvedValueOnce({
+        totalBounty: 100,
+        bountyClaimed: 25,
+        paymentId: "pay-fund",
+      })
+      .mockResolvedValueOnce({
+        totalBounty: 100,
+        bountyClaimed: 5,
+        paymentId: null,
+      });
 
     const stores = createPrismaEpochStore(
       prisma as unknown as PrismaClient,
@@ -671,12 +883,34 @@ describe("createPrismaEpochStore adapter queries", () => {
       expect.objectContaining({
         where: {
           type: "EPOCH_PAYOUT",
+          purposeId: "claim-completed",
+          status: "COMPLETED",
+        },
+        orderBy: { updatedAt: "desc" },
+        select: { updatedAt: true },
+      }),
+    );
+    expect(prisma.payment.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          type: "EPOCH_PAYOUT",
           purposeId: "claim-revert",
           status: { not: "CANCELLED" },
         },
         select: { paymentId: true },
       }),
     );
+    expect(prisma.epochPayoutClaim.findUnique).toHaveBeenCalledWith({
+      where: { id: "claim-revert" },
+      select: {
+        id: true,
+        status: true,
+        claimedAt: true,
+        expiresAt: true,
+        pool: true,
+        amountPi: true,
+      },
+    });
     expect(prisma.epochPayoutClaim.updateMany).toHaveBeenCalledWith({
       where: { id: "claim-completed", status: "CLAIMABLE" },
       data: { status: "CLAIMED", claimedAt: completedAt },
@@ -730,8 +964,157 @@ describe("createPrismaEpochStore adapter queries", () => {
     });
     expect(prisma.localBounty.updateMany).toHaveBeenNthCalledWith(2, {
       where: { id: "bounty-2" },
-      data: { bountyClaimed: 20 },
+      data: { bountyClaimed: 0 },
     });
+  });
+
+  it("reconcileStrandedClaims decides revert vs expire from the fresh claim row inside the transaction", async () => {
+    const prisma = createEpochFakePrisma();
+    const old = new Date(NOW.getTime() - 20 * MINUTE);
+    const cutoff = new Date(NOW.getTime() - 15 * MINUTE);
+    const futureExpiry = new Date(NOW.getTime() + DAY);
+    const stalePastExpiry = new Date(NOW.getTime() - 10 * MINUTE);
+    prisma.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: "claim-stale",
+          expiresAt: stalePastExpiry,
+          pool: "WORK",
+          amountPi: 2,
+        },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+    prisma.epochPayoutClaim.findUnique.mockResolvedValueOnce({
+      id: "claim-stale",
+      status: "CLAIMED",
+      claimedAt: old,
+      expiresAt: futureExpiry,
+      pool: "WORK",
+      amountPi: 2,
+    });
+
+    const stores = createPrismaEpochStore(
+      prisma as unknown as PrismaClient,
+    );
+    const result = await stores.reconcileStrandedClaims(NOW, 15, 100);
+
+    expect(result).toEqual({
+      epochClaimsReconciledCompleted: 0,
+      epochClaimsRevertedClaimable: 1,
+      epochClaimsExpired: 0,
+      returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+      bountyTranchesRestored: 0,
+      bountyQuickClaimsRestored: 0,
+    });
+    expect(prisma.epochPayoutClaim.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "claim-stale",
+        status: "CLAIMED",
+        claimedAt: { lte: cutoff },
+      },
+      data: { status: "CLAIMABLE", claimedAt: null },
+    });
+    expect(prisma.pot.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("reconcileStrandedClaims refuses to flip CLAIMABLE to CLAIMED when the COMPLETED payment disappeared before the transaction", async () => {
+    const prisma = createEpochFakePrisma();
+    const completedAt = new Date(NOW.getTime() - 25 * MINUTE);
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{ id: "claim-ghost", paidAt: completedAt }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+
+    const stores = createPrismaEpochStore(
+      prisma as unknown as PrismaClient,
+    );
+    const result = await stores.reconcileStrandedClaims(NOW, 15, 100);
+
+    expect(result).toEqual({
+      epochClaimsReconciledCompleted: 0,
+      epochClaimsRevertedClaimable: 0,
+      epochClaimsExpired: 0,
+      returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+      bountyTranchesRestored: 0,
+      bountyQuickClaimsRestored: 0,
+    });
+    expect(prisma.epochPayoutClaim.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("reconcileStrandedClaims logs and continues when one row fails inside a Serializable transaction", async () => {
+    const prisma = createEpochFakePrisma();
+    const old = new Date(NOW.getTime() - 20 * MINUTE);
+    const cutoff = new Date(NOW.getTime() - 15 * MINUTE);
+    const futureExpiry = new Date(NOW.getTime() + DAY);
+    const poisonError = new Error("poison missing FK row");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { id: "claim-poison", expiresAt: futureExpiry, pool: "WORK", amountPi: 1 },
+          { id: "claim-ok", expiresAt: futureExpiry, pool: "POLICING", amountPi: 2 },
+        ])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+      prisma.payment.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null);
+      prisma.epochPayoutClaim.findUnique
+        .mockResolvedValueOnce({
+          id: "claim-poison",
+          status: "CLAIMED",
+          claimedAt: old,
+          expiresAt: futureExpiry,
+          pool: "WORK",
+          amountPi: 1,
+        })
+        .mockResolvedValueOnce({
+          id: "claim-ok",
+          status: "CLAIMED",
+          claimedAt: old,
+          expiresAt: futureExpiry,
+          pool: "POLICING",
+          amountPi: 2,
+        });
+      prisma.epochPayoutClaim.updateMany.mockRejectedValueOnce(poisonError);
+
+      const stores = createPrismaEpochStore(
+        prisma as unknown as PrismaClient,
+      );
+      const result = await stores.reconcileStrandedClaims(NOW, 15, 100);
+
+      expect(result).toEqual({
+        epochClaimsReconciledCompleted: 0,
+        epochClaimsRevertedClaimable: 1,
+        epochClaimsExpired: 0,
+        returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+        bountyTranchesRestored: 0,
+        bountyQuickClaimsRestored: 0,
+      });
+      expect(errorSpy).toHaveBeenCalledWith(
+        "[epochs] reconcile row failed",
+        { claimId: "claim-poison", phase: "stranded-claimed" },
+        poisonError,
+      );
+      expect(prisma.epochPayoutClaim.updateMany).toHaveBeenCalledTimes(2);
+      expect(prisma.epochPayoutClaim.updateMany).toHaveBeenLastCalledWith({
+        where: {
+          id: "claim-ok",
+          status: "CLAIMED",
+          claimedAt: { lte: cutoff },
+        },
+        data: { status: "CLAIMABLE", claimedAt: null },
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });
 

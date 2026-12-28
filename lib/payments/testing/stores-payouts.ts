@@ -4,7 +4,11 @@ import {
   MAX_SERIALIZABLE_RETRIES,
 } from "@/lib/shared/prisma-errors";
 
-import { AMOUNT_TOLERANCE, floorToStroops } from "../rules";
+import {
+  AMOUNT_TOLERANCE,
+  clampBountyClaimedAfterReversal,
+  withinStroopTolerance,
+} from "../rules";
 import {
   PaymentPortError,
   type BountyClaimDecision,
@@ -18,7 +22,11 @@ import {
   type PointsExchangeStorePort,
   type SurvivalTrancheClaimSnapshot,
 } from "../types";
-import type { InMemoryStoreState } from "./stores-state";
+import {
+  cloneClaim,
+  cloneTrancheReward,
+  type InMemoryStoreState,
+} from "./stores-state";
 
 function injectP2034IfPending(state: InMemoryStoreState): void {
   if (state.pendingP2034 <= 0) return;
@@ -246,9 +254,10 @@ export function createInMemoryPayoutPorts(
             );
           }
           claims.set(rewardId, {
-            ...claim,
+            ...cloneClaim(claim),
             isClaimed: true,
             claimedAmount: decision.amount,
+            updatedAt: new Date(now.getTime()),
           });
           bounties.set(bounty.id, {
             ...bounty,
@@ -256,7 +265,6 @@ export function createInMemoryPayoutPorts(
           });
         }
         void callerId;
-        void now;
         return decision;
       });
     },
@@ -279,9 +287,10 @@ export function createInMemoryPayoutPorts(
             );
           }
           trancheRewards.set(trancheRewardId, {
-            ...reward,
+            ...cloneTrancheReward(reward),
             isClaimed: true,
             claimedAmount: decision.amount,
+            updatedAt: new Date(now.getTime()),
           });
           bounties.set(bounty.id, {
             ...bounty,
@@ -289,7 +298,6 @@ export function createInMemoryPayoutPorts(
           });
         }
         void callerId;
-        void now;
         return decision;
       });
     },
@@ -310,9 +318,12 @@ export function createInMemoryPayoutPorts(
           !reward ||
           !reward.isClaimed ||
           reward.userId !== input.callerId ||
-          Math.abs(
-            floorToStroops(reward.claimedAmount ?? 0) - input.amount,
-          ) > AMOUNT_TOLERANCE
+          reward.claimedAmount === null ||
+          !withinStroopTolerance(
+            reward.claimedAmount,
+            input.amount,
+            AMOUNT_TOLERANCE,
+          )
         ) {
           return { rolledBack: false };
         }
@@ -321,13 +332,20 @@ export function createInMemoryPayoutPorts(
           return { rolledBack: false };
         }
         trancheRewards.set(input.trancheRewardId, {
-          ...reward,
+          ...cloneTrancheReward(reward),
           isClaimed: false,
           claimedAmount: null,
+          updatedAt: new Date(clock().getTime()),
         });
         bounties.set(bounty.id, {
           ...bounty,
-          bountyClaimed: Math.max(0, bounty.bountyClaimed - input.amount),
+          bountyClaimed: clampBountyClaimedAfterReversal({
+            totalBounty: bounty.totalBounty,
+            bountyClaimed: bounty.bountyClaimed,
+            paymentId: bounty.paymentId,
+            reversedAmount: input.amount,
+            tax: state.localBountyTax,
+          }),
         });
         return { rolledBack: true };
       });
@@ -349,10 +367,12 @@ export function createInMemoryPayoutPorts(
           !claim ||
           !claim.isClaimed ||
           claim.userId !== input.callerId ||
-          (claim.claimedAmount != null &&
-            Math.abs(
-              floorToStroops(claim.claimedAmount) - input.amount,
-            ) > AMOUNT_TOLERANCE)
+          typeof claim.claimedAmount !== "number" ||
+          !withinStroopTolerance(
+            claim.claimedAmount,
+            input.amount,
+            AMOUNT_TOLERANCE,
+          )
         ) {
           return { rolledBack: false };
         }
@@ -361,16 +381,20 @@ export function createInMemoryPayoutPorts(
           return { rolledBack: false };
         }
         claims.set(input.rewardId, {
-          ...claim,
+          ...cloneClaim(claim),
           isClaimed: false,
           claimedAmount: null,
+          updatedAt: new Date(clock().getTime()),
         });
         bounties.set(bounty.id, {
           ...bounty,
-          bountyClaimed: Math.max(
-            0,
-            floorToStroops(bounty.bountyClaimed - input.amount),
-          ),
+          bountyClaimed: clampBountyClaimedAfterReversal({
+            totalBounty: bounty.totalBounty,
+            bountyClaimed: bounty.bountyClaimed,
+            paymentId: bounty.paymentId,
+            reversedAmount: input.amount,
+            tax: state.localBountyTax,
+          }),
         });
         return { rolledBack: true };
       });

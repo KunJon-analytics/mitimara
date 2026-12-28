@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { localBountyLogicConfig } from "@/config/rules";
-import { floorToStroops } from "@/lib/payments/rules";
+import { clampBountyClaimedAfterReversal } from "@/lib/payments/rules";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 import {
@@ -466,6 +466,37 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
             let scanned = 0;
             let cursor: { expiresAt: Date; id: string } | null = null;
 
+            // Exclude claims with an active INITIALIZED payout up front so a
+            // large backlog of in-flight payouts cannot starve expirable rows
+            // behind them. A purposeId that also has a COMPLETED payout is not
+            // blocked: COMPLETED wins and reconciles the claim to CLAIMED.
+            const initializedPayments = await tx.payment.findMany({
+              where: { type: "EPOCH_PAYOUT", status: "INITIALIZED" },
+              select: { purposeId: true },
+            });
+            const initializedCandidateIds = Array.from(
+              new Set(
+                initializedPayments.map((payment) => payment.purposeId),
+              ),
+            );
+            let blockedIds: string[] = [];
+            if (initializedCandidateIds.length > 0) {
+              const completedPayments = await tx.payment.findMany({
+                where: {
+                  type: "EPOCH_PAYOUT",
+                  status: "COMPLETED",
+                  purposeId: { in: initializedCandidateIds },
+                },
+                select: { purposeId: true },
+              });
+              const completedIds = new Set(
+                completedPayments.map((payment) => payment.purposeId),
+              );
+              blockedIds = initializedCandidateIds.filter(
+                (purposeId) => !completedIds.has(purposeId),
+              );
+            }
+
             while (expiredCount < limit && scanned < maxScan) {
               const takeRows = Math.min(pageSize, maxScan - scanned);
               if (takeRows <= 0) {
@@ -480,6 +511,9 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
                 where: {
                   status: "CLAIMABLE",
                   expiresAt: { lte: now },
+                  ...(blockedIds.length > 0
+                    ? { id: { notIn: blockedIds } }
+                    : {}),
                   ...(cursor
                     ? {
                         OR: [
@@ -524,6 +558,7 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
               >();
               for (const payment of payments) {
                 const existing = paymentByPurpose.get(payment.purposeId);
+                // COMPLETED must always take precedence over INITIALIZED.
                 if (!existing || payment.status === "COMPLETED") {
                   paymentByPurpose.set(payment.purposeId, {
                     status: payment.status,
@@ -659,24 +694,43 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
         LIMIT ${limit}
       `;
       for (const candidate of completedClaimCandidates) {
-        const paidAt =
-          candidate.paidAt instanceof Date
-            ? candidate.paidAt
-            : new Date(candidate.paidAt);
-        const flipped = await withSerializableRetry(() =>
-          prisma.$transaction(
-            async (tx) => {
-              const updated = await tx.epochPayoutClaim.updateMany({
-                where: { id: candidate.id, status: "CLAIMABLE" },
-                data: { status: "CLAIMED", claimedAt: paidAt },
-              });
-              return updated.count === 1;
-            },
-            { isolationLevel: "Serializable" },
-          ),
-        );
-        if (flipped) {
-          epochClaimsReconciledCompleted += 1;
+        try {
+          const flipped = await withSerializableRetry(() =>
+            prisma.$transaction(
+              async (tx) => {
+                const completedPayment = await tx.payment.findFirst({
+                  where: {
+                    type: "EPOCH_PAYOUT",
+                    purposeId: candidate.id,
+                    status: "COMPLETED",
+                  },
+                  orderBy: { updatedAt: "desc" },
+                  select: { updatedAt: true },
+                });
+                if (!completedPayment) {
+                  return false;
+                }
+                const updated = await tx.epochPayoutClaim.updateMany({
+                  where: { id: candidate.id, status: "CLAIMABLE" },
+                  data: {
+                    status: "CLAIMED",
+                    claimedAt: completedPayment.updatedAt,
+                  },
+                });
+                return updated.count === 1;
+              },
+              { isolationLevel: "Serializable" },
+            ),
+          );
+          if (flipped) {
+            epochClaimsReconciledCompleted += 1;
+          }
+        } catch (error) {
+          console.error(
+            "[epochs] reconcile row failed",
+            { claimId: candidate.id, phase: "completed-claimable" },
+            error,
+          );
         }
       }
 
@@ -705,72 +759,103 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
         ORDER BY c."claimedAt" ASC, c."id" ASC
         LIMIT ${limit}
       `;
+      type StrandedClaimOutcome =
+        | { kind: "skipped" }
+        | { kind: "reverted" }
+        | { kind: "expired"; pool: EpochPool; amountPi: number };
       for (const candidate of strandedClaimedCandidates) {
-        const outcome = await withSerializableRetry(() =>
-          prisma.$transaction(
-            async (tx): Promise<"skipped" | "reverted" | "expired"> => {
-              const activePayment = await tx.payment.findFirst({
-                where: {
-                  type: "EPOCH_PAYOUT",
-                  purposeId: candidate.id,
-                  status: { not: "CANCELLED" },
-                },
-                select: { paymentId: true },
-              });
-              if (activePayment) {
-                return "skipped";
-              }
-
-              const expiresAt =
-                candidate.expiresAt instanceof Date
-                  ? candidate.expiresAt
-                  : new Date(candidate.expiresAt);
-              if (expiresAt.getTime() > now.getTime()) {
-                const reverted = await tx.epochPayoutClaim.updateMany({
+        try {
+          const outcome = await withSerializableRetry(() =>
+            prisma.$transaction(
+              async (tx): Promise<StrandedClaimOutcome> => {
+                const activePayment = await tx.payment.findFirst({
                   where: {
-                    id: candidate.id,
+                    type: "EPOCH_PAYOUT",
+                    purposeId: candidate.id,
+                    status: { not: "CANCELLED" },
+                  },
+                  select: { paymentId: true },
+                });
+                if (activePayment) {
+                  return { kind: "skipped" };
+                }
+
+                const claim = await tx.epochPayoutClaim.findUnique({
+                  where: { id: candidate.id },
+                  select: {
+                    id: true,
+                    status: true,
+                    claimedAt: true,
+                    expiresAt: true,
+                    pool: true,
+                    amountPi: true,
+                  },
+                });
+                if (
+                  !claim ||
+                  claim.status !== "CLAIMED" ||
+                  claim.claimedAt === null ||
+                  claim.claimedAt.getTime() > cutoff.getTime()
+                ) {
+                  return { kind: "skipped" };
+                }
+                if (claim.expiresAt.getTime() > now.getTime()) {
+                  const reverted = await tx.epochPayoutClaim.updateMany({
+                    where: {
+                      id: claim.id,
+                      status: "CLAIMED",
+                      claimedAt: { lte: cutoff },
+                    },
+                    data: { status: "CLAIMABLE", claimedAt: null },
+                  });
+                  return reverted.count === 1
+                    ? { kind: "reverted" }
+                    : { kind: "skipped" };
+                }
+
+                const expired = await tx.epochPayoutClaim.updateMany({
+                  where: {
+                    id: claim.id,
                     status: "CLAIMED",
                     claimedAt: { lte: cutoff },
                   },
-                  data: { status: "CLAIMABLE", claimedAt: null },
+                  data: { status: "EXPIRED" },
                 });
-                return reverted.count === 1 ? "reverted" : "skipped";
-              }
-
-              const expired = await tx.epochPayoutClaim.updateMany({
-                where: {
-                  id: candidate.id,
-                  status: "CLAIMED",
-                  claimedAt: { lte: cutoff },
-                },
-                data: { status: "EXPIRED" },
-              });
-              if (expired.count !== 1) {
-                return "skipped";
-              }
-              const returnPi = stroopIntegerToPi(
-                piToStroopInteger(candidate.amountPi),
-              );
-              const potUpdated = await tx.pot.updateMany({
-                where: { name: EPOCH_POOL_POT_NAME[candidate.pool] },
-                data: { balance: { increment: returnPi } },
-              });
-              if (potUpdated.count !== 1) {
-                throw new Error(
-                  `Pot not found while returning expired stranded claim for ${candidate.pool}`,
+                if (expired.count !== 1) {
+                  return { kind: "skipped" };
+                }
+                const returnPi = stroopIntegerToPi(
+                  piToStroopInteger(claim.amountPi),
                 );
-              }
-              return "expired";
-            },
-            { isolationLevel: "Serializable" },
-          ),
-        );
-        if (outcome === "reverted") {
-          epochClaimsRevertedClaimable += 1;
-        } else if (outcome === "expired") {
-          epochClaimsExpired += 1;
-          poolStroops[candidate.pool] += piToStroopInteger(
-            candidate.amountPi,
+                const potUpdated = await tx.pot.updateMany({
+                  where: { name: EPOCH_POOL_POT_NAME[claim.pool] },
+                  data: { balance: { increment: returnPi } },
+                });
+                if (potUpdated.count !== 1) {
+                  throw new Error(
+                    `Pot not found while returning expired stranded claim for ${claim.pool}`,
+                  );
+                }
+                return {
+                  kind: "expired",
+                  pool: claim.pool,
+                  amountPi: claim.amountPi,
+                };
+              },
+              { isolationLevel: "Serializable" },
+            ),
+          );
+          if (outcome.kind === "reverted") {
+            epochClaimsRevertedClaimable += 1;
+          } else if (outcome.kind === "expired") {
+            epochClaimsExpired += 1;
+            poolStroops[outcome.pool] += piToStroopInteger(outcome.amountPi);
+          }
+        } catch (error) {
+          console.error(
+            "[epochs] reconcile row failed",
+            { claimId: candidate.id, phase: "stranded-claimed" },
+            error,
           );
         }
       }
@@ -793,88 +878,103 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
         LIMIT ${limit}
       `;
       for (const candidate of trancheCandidates) {
-        const restored = await withSerializableRetry(() =>
-          prisma.$transaction(
-            async (tx) => {
-              const activePayment = await tx.payment.findFirst({
-                where: {
-                  type: "CLAIM_REWARD",
-                  purposeId: candidate.id,
-                  status: { not: "CANCELLED" },
-                },
-                select: { paymentId: true },
-              });
-              if (activePayment) {
-                return false;
-              }
+        try {
+          const restored = await withSerializableRetry(() =>
+            prisma.$transaction(
+              async (tx) => {
+                const activePayment = await tx.payment.findFirst({
+                  where: {
+                    type: "CLAIM_REWARD",
+                    purposeId: candidate.id,
+                    status: { not: "CANCELLED" },
+                  },
+                  select: { paymentId: true },
+                });
+                if (activePayment) {
+                  return false;
+                }
 
-              const reward = await tx.bountyTrancheReward.findUnique({
-                where: { id: candidate.id },
-                select: {
-                  id: true,
-                  localBountyId: true,
-                  isClaimed: true,
-                  claimedAmount: true,
-                  updatedAt: true,
-                },
-              });
-              if (
-                !reward ||
-                !reward.isClaimed ||
-                reward.claimedAmount === null ||
-                reward.updatedAt.getTime() > cutoff.getTime()
-              ) {
-                return false;
-              }
+                const reward = await tx.bountyTrancheReward.findUnique({
+                  where: { id: candidate.id },
+                  select: {
+                    id: true,
+                    localBountyId: true,
+                    isClaimed: true,
+                    claimedAmount: true,
+                    updatedAt: true,
+                  },
+                });
+                if (
+                  !reward ||
+                  !reward.isClaimed ||
+                  reward.claimedAmount === null ||
+                  reward.updatedAt.getTime() > cutoff.getTime()
+                ) {
+                  return false;
+                }
 
-              const reset = await tx.bountyTrancheReward.updateMany({
-                where: {
-                  id: candidate.id,
-                  isClaimed: true,
-                  claimedAmount: { not: null },
-                  updatedAt: { lte: cutoff },
-                },
-                data: { isClaimed: false, claimedAmount: null },
-              });
-              if (reset.count !== 1) {
-                return false;
-              }
+                const reset = await tx.bountyTrancheReward.updateMany({
+                  where: {
+                    id: candidate.id,
+                    isClaimed: true,
+                    claimedAmount: { not: null },
+                    updatedAt: { lte: cutoff },
+                  },
+                  data: { isClaimed: false, claimedAmount: null },
+                });
+                if (reset.count !== 1) {
+                  return false;
+                }
 
-              const bounty = await tx.localBounty.findUnique({
-                where: { id: reward.localBountyId },
-                select: { totalBounty: true, bountyClaimed: true },
-              });
-              if (!bounty) {
-                throw new Error(
-                  "Local bounty not found during tranche reward reconciliation",
-                );
-              }
-              const taxFloor = floorToStroops(
-                bounty.totalBounty * localBountyLogicConfig.tax,
-              );
-              const bountyClaimed = Math.max(
-                taxFloor,
-                floorToStroops(bounty.bountyClaimed - reward.claimedAmount),
-              );
-              const bountyUpdated = await tx.localBounty.updateMany({
-                where: { id: reward.localBountyId },
-                data: { bountyClaimed },
-              });
-              if (bountyUpdated.count !== 1) {
-                throw new Error(
-                  "Local bounty not found during tranche reward reconciliation",
-                );
-              }
-              return true;
-            },
-            { isolationLevel: "Serializable" },
-          ),
-        );
-        if (restored) {
-          bountyTranchesRestored += 1;
+                const bounty = await tx.localBounty.findUnique({
+                  where: { id: reward.localBountyId },
+                  select: {
+                    totalBounty: true,
+                    bountyClaimed: true,
+                    paymentId: true,
+                  },
+                });
+                if (!bounty) {
+                  throw new Error(
+                    "Local bounty not found during tranche reward reconciliation",
+                  );
+                }
+                const bountyClaimed = clampBountyClaimedAfterReversal({
+                  totalBounty: bounty.totalBounty,
+                  bountyClaimed: bounty.bountyClaimed,
+                  paymentId: bounty.paymentId,
+                  reversedAmount: reward.claimedAmount,
+                  tax: localBountyLogicConfig.tax,
+                });
+                const bountyUpdated = await tx.localBounty.updateMany({
+                  where: { id: reward.localBountyId },
+                  data: { bountyClaimed },
+                });
+                if (bountyUpdated.count !== 1) {
+                  throw new Error(
+                    "Local bounty not found during tranche reward reconciliation",
+                  );
+                }
+                return true;
+              },
+              { isolationLevel: "Serializable" },
+            ),
+          );
+          if (restored) {
+            bountyTranchesRestored += 1;
+          }
+        } catch (error) {
+          console.error(
+            "[epochs] reconcile row failed",
+            { trancheRewardId: candidate.id, phase: "tranche-reward" },
+            error,
+          );
         }
       }
 
+      // Legacy pre-migration ParticipantReward rows with `claimedAmount: null`
+      // are intentionally skipped: we must not guess unrecorded payout amounts
+      // when reconciling stranded quick claims.
       const quickClaimCandidates = await prisma.$queryRaw<
         Array<{ id: string }>
       >`
@@ -893,85 +993,97 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
         LIMIT ${limit}
       `;
       for (const candidate of quickClaimCandidates) {
-        const restored = await withSerializableRetry(() =>
-          prisma.$transaction(
-            async (tx) => {
-              const activePayment = await tx.payment.findFirst({
-                where: {
-                  type: "CLAIM_REWARD",
-                  purposeId: candidate.id,
-                  status: { not: "CANCELLED" },
-                },
-                select: { paymentId: true },
-              });
-              if (activePayment) {
-                return false;
-              }
+        try {
+          const restored = await withSerializableRetry(() =>
+            prisma.$transaction(
+              async (tx) => {
+                const activePayment = await tx.payment.findFirst({
+                  where: {
+                    type: "CLAIM_REWARD",
+                    purposeId: candidate.id,
+                    status: { not: "CANCELLED" },
+                  },
+                  select: { paymentId: true },
+                });
+                if (activePayment) {
+                  return false;
+                }
 
-              const reward = await tx.participantReward.findUnique({
-                where: { id: candidate.id },
-                select: {
-                  id: true,
-                  localBountyId: true,
-                  isClaimed: true,
-                  claimedAmount: true,
-                  updatedAt: true,
-                },
-              });
-              if (
-                !reward ||
-                !reward.isClaimed ||
-                reward.claimedAmount === null ||
-                reward.updatedAt.getTime() > cutoff.getTime()
-              ) {
-                return false;
-              }
+                const reward = await tx.participantReward.findUnique({
+                  where: { id: candidate.id },
+                  select: {
+                    id: true,
+                    localBountyId: true,
+                    isClaimed: true,
+                    claimedAmount: true,
+                    updatedAt: true,
+                  },
+                });
+                if (
+                  !reward ||
+                  !reward.isClaimed ||
+                  reward.claimedAmount === null ||
+                  reward.updatedAt.getTime() > cutoff.getTime()
+                ) {
+                  return false;
+                }
 
-              const reset = await tx.participantReward.updateMany({
-                where: {
-                  id: candidate.id,
-                  isClaimed: true,
-                  claimedAmount: { not: null },
-                  updatedAt: { lte: cutoff },
-                },
-                data: { isClaimed: false, claimedAmount: null },
-              });
-              if (reset.count !== 1) {
-                return false;
-              }
+                const reset = await tx.participantReward.updateMany({
+                  where: {
+                    id: candidate.id,
+                    isClaimed: true,
+                    claimedAmount: { not: null },
+                    updatedAt: { lte: cutoff },
+                  },
+                  data: { isClaimed: false, claimedAmount: null },
+                });
+                if (reset.count !== 1) {
+                  return false;
+                }
 
-              const bounty = await tx.localBounty.findUnique({
-                where: { id: reward.localBountyId },
-                select: { totalBounty: true, bountyClaimed: true },
-              });
-              if (!bounty) {
-                throw new Error(
-                  "Local bounty not found during quick claim reconciliation",
-                );
-              }
-              const taxFloor = floorToStroops(
-                bounty.totalBounty * localBountyLogicConfig.tax,
-              );
-              const bountyClaimed = Math.max(
-                taxFloor,
-                floorToStroops(bounty.bountyClaimed - reward.claimedAmount),
-              );
-              const bountyUpdated = await tx.localBounty.updateMany({
-                where: { id: reward.localBountyId },
-                data: { bountyClaimed },
-              });
-              if (bountyUpdated.count !== 1) {
-                throw new Error(
-                  "Local bounty not found during quick claim reconciliation",
-                );
-              }
-              return true;
-            },
-            { isolationLevel: "Serializable" },
-          ),
-        );
-        if (restored) {
-          bountyQuickClaimsRestored += 1;
+                const bounty = await tx.localBounty.findUnique({
+                  where: { id: reward.localBountyId },
+                  select: {
+                    totalBounty: true,
+                    bountyClaimed: true,
+                    paymentId: true,
+                  },
+                });
+                if (!bounty) {
+                  throw new Error(
+                    "Local bounty not found during quick claim reconciliation",
+                  );
+                }
+                const bountyClaimed = clampBountyClaimedAfterReversal({
+                  totalBounty: bounty.totalBounty,
+                  bountyClaimed: bounty.bountyClaimed,
+                  paymentId: bounty.paymentId,
+                  reversedAmount: reward.claimedAmount,
+                  tax: localBountyLogicConfig.tax,
+                });
+                const bountyUpdated = await tx.localBounty.updateMany({
+                  where: { id: reward.localBountyId },
+                  data: { bountyClaimed },
+                });
+                if (bountyUpdated.count !== 1) {
+                  throw new Error(
+                    "Local bounty not found during quick claim reconciliation",
+                  );
+                }
+                return true;
+              },
+              { isolationLevel: "Serializable" },
+            ),
+          );
+          if (restored) {
+            bountyQuickClaimsRestored += 1;
+          }
+        } catch (error) {
+          console.error(
+            "[epochs] reconcile row failed",
+            { participantRewardId: candidate.id, phase: "quick-claim" },
+            error,
+          );
         }
       }
 

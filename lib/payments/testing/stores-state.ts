@@ -52,6 +52,7 @@ export type InMemoryClaim = {
   treesVerified: number;
   isClaimed: boolean;
   claimedAmount?: number | null;
+  updatedAt?: Date;
 };
 
 export type InMemoryTrancheReward = {
@@ -63,6 +64,7 @@ export type InMemoryTrancheReward = {
   treesVerified: number;
   isClaimed: boolean;
   claimedAmount: number | null;
+  updatedAt?: Date;
 };
 
 export type InMemoryExchange = {
@@ -179,13 +181,21 @@ export function cloneBounty(bounty: InMemoryBounty): InMemoryBounty {
 }
 
 export function cloneClaim(claim: InMemoryClaim): InMemoryClaim {
-  return { ...claim };
+  return {
+    ...claim,
+    updatedAt: claim.updatedAt ? new Date(claim.updatedAt.getTime()) : undefined,
+  };
 }
 
 export function cloneTrancheReward(
   reward: InMemoryTrancheReward,
 ): InMemoryTrancheReward {
-  return { ...reward };
+  return {
+    ...reward,
+    updatedAt: reward.updatedAt
+      ? new Date(reward.updatedAt.getTime())
+      : undefined,
+  };
 }
 
 export function cloneExchange(exchange: InMemoryExchange): InMemoryExchange {

@@ -157,6 +157,29 @@ function toStroopInteger(amount: number): number {
   return Math.round(floorToStroops(amount) * STROOP_SCALE);
 }
 
+/**
+ * Computes the next `LocalBounty.bountyClaimed` after reversing a claimed
+ * payout. The result is stroop-exact, never negative, and never drops below
+ * the booked deposit tax on a funded bounty. Unfunded bounties clamp at zero.
+ */
+export function clampBountyClaimedAfterReversal(input: {
+  totalBounty: number;
+  bountyClaimed: number;
+  paymentId: string | null;
+  reversedAmount: number;
+  tax: number;
+}): number {
+  const taxFloor =
+    input.paymentId !== null
+      ? floorToStroops(input.totalBounty * input.tax)
+      : 0;
+  const remainingStroops = Math.max(
+    0,
+    toStroopInteger(input.bountyClaimed) - toStroopInteger(input.reversedAmount),
+  );
+  return Math.max(taxFloor, floorToStroops(remainingStroops / STROOP_SCALE));
+}
+
 export function decideSurvivalTrancheClaim(
   snapshot: SurvivalTrancheClaimSnapshot,
   callerId: string,

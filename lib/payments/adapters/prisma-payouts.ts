@@ -3,7 +3,7 @@ import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 import {
   AMOUNT_TOLERANCE,
-  floorToStroops,
+  clampBountyClaimedAfterReversal,
   withinStroopTolerance,
 } from "../rules";
 import {
@@ -22,14 +22,13 @@ export function createPrismaPayoutPorts(
   prisma: PrismaClient,
   options: Pick<
     PrismaPaymentStoreOptions,
-    "treeRewardPotName" | "starterPoints"
+    "treeRewardPotName" | "starterPoints" | "localBountyTax"
   >,
 ): Pick<PaymentStores, "claims" | "exchanges"> {
-  const { treeRewardPotName, starterPoints } = options;
+  const { treeRewardPotName, starterPoints, localBountyTax } = options;
 
   const claims: BountyClaimStorePort = {
     async claim(rewardId, callerId, now, decide) {
-      void now;
       return withSerializableRetry(() =>
         prisma.$transaction(
           async (tx) => {
@@ -103,6 +102,7 @@ export function createPrismaPayoutPorts(
                 data: {
                   isClaimed: true,
                   claimedAmount: decision.amount,
+                  updatedAt: now,
                 },
               });
               if (updated.count !== 1) {
@@ -125,7 +125,6 @@ export function createPrismaPayoutPorts(
     },
 
     async claimTranche(trancheRewardId, callerId, now, decide) {
-      void now;
       return withSerializableRetry(() =>
         prisma.$transaction(
           async (tx) => {
@@ -210,6 +209,7 @@ export function createPrismaPayoutPorts(
               data: {
                 isClaimed: true,
                 claimedAmount: decision.amount,
+                updatedAt: now,
               },
             });
             if (updated.count !== 1) {
@@ -276,8 +276,9 @@ export function createPrismaPayoutPorts(
               !reward ||
               !reward.isClaimed ||
               reward.userId !== input.callerId ||
+              reward.claimedAmount === null ||
               !withinStroopTolerance(
-                reward.claimedAmount ?? 0,
+                reward.claimedAmount,
                 input.amount,
                 AMOUNT_TOLERANCE,
               )
@@ -291,15 +292,41 @@ export function createPrismaPayoutPorts(
                 userId: input.callerId,
                 isClaimed: true,
               },
-              data: { isClaimed: false, claimedAmount: null },
+              data: {
+                isClaimed: false,
+                claimedAmount: null,
+                updatedAt: new Date(),
+              },
             });
             if (reverted.count !== 1) {
               return { rolledBack: false };
             }
 
+            const bounty = await tx.localBounty.findUnique({
+              where: { id: reward.localBountyId },
+              select: {
+                totalBounty: true,
+                bountyClaimed: true,
+                paymentId: true,
+              },
+            });
+            if (!bounty) {
+              throw new PaymentPortError(
+                "store",
+                "conflict",
+                "Local bounty not found during tranche rollback",
+              );
+            }
+            const bountyClaimed = clampBountyClaimedAfterReversal({
+              totalBounty: bounty.totalBounty,
+              bountyClaimed: bounty.bountyClaimed,
+              paymentId: bounty.paymentId,
+              reversedAmount: input.amount,
+              tax: localBountyTax,
+            });
             const bountyUpdated = await tx.localBounty.updateMany({
               where: { id: reward.localBountyId },
-              data: { bountyClaimed: { decrement: input.amount } },
+              data: { bountyClaimed },
             });
             if (bountyUpdated.count !== 1) {
               throw new PaymentPortError(
@@ -346,12 +373,12 @@ export function createPrismaPayoutPorts(
               !reward ||
               !reward.isClaimed ||
               reward.userId !== input.callerId ||
-              (reward.claimedAmount !== null &&
-                !withinStroopTolerance(
-                  reward.claimedAmount,
-                  input.amount,
-                  AMOUNT_TOLERANCE,
-                ))
+              reward.claimedAmount === null ||
+              !withinStroopTolerance(
+                reward.claimedAmount,
+                input.amount,
+                AMOUNT_TOLERANCE,
+              )
             ) {
               return { rolledBack: false };
             }
@@ -362,7 +389,11 @@ export function createPrismaPayoutPorts(
                 userId: input.callerId,
                 isClaimed: true,
               },
-              data: { isClaimed: false, claimedAmount: null },
+              data: {
+                isClaimed: false,
+                claimedAmount: null,
+                updatedAt: new Date(),
+              },
             });
             if (reverted.count !== 1) {
               return { rolledBack: false };
@@ -370,7 +401,11 @@ export function createPrismaPayoutPorts(
 
             const bounty = await tx.localBounty.findUnique({
               where: { id: reward.localBountyId },
-              select: { bountyClaimed: true },
+              select: {
+                totalBounty: true,
+                bountyClaimed: true,
+                paymentId: true,
+              },
             });
             if (!bounty) {
               throw new PaymentPortError(
@@ -379,10 +414,13 @@ export function createPrismaPayoutPorts(
                 "Local bounty not found during quick claim rollback",
               );
             }
-            const bountyClaimed = Math.max(
-              0,
-              floorToStroops(bounty.bountyClaimed - input.amount),
-            );
+            const bountyClaimed = clampBountyClaimedAfterReversal({
+              totalBounty: bounty.totalBounty,
+              bountyClaimed: bounty.bountyClaimed,
+              paymentId: bounty.paymentId,
+              reversedAmount: input.amount,
+              tax: localBountyTax,
+            });
             const bountyUpdated = await tx.localBounty.updateMany({
               where: { id: reward.localBountyId },
               data: { bountyClaimed },

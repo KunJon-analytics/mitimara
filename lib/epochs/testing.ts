@@ -1,5 +1,5 @@
 import { localBountyLogicConfig } from "@/config/rules";
-import { floorToStroops } from "@/lib/payments/rules";
+import { clampBountyClaimedAfterReversal } from "@/lib/payments/rules";
 
 import {
   EPOCH_POOL_POT_NAME,
@@ -83,6 +83,7 @@ export type InMemoryEpochBounty = {
   id: string;
   totalBounty: number;
   bountyClaimed: number;
+  paymentId: string | null;
 };
 
 export type InMemoryEpochBountyTranche = {
@@ -105,6 +106,7 @@ export type InMemoryEpochBountySeed = {
   id: string;
   totalBounty: number;
   bountyClaimed?: number;
+  paymentId?: string | null;
 };
 
 export type InMemoryEpochBountyTrancheSeed = {
@@ -589,6 +591,7 @@ export function createInMemoryEpochStore(
       id: bountySeed.id,
       totalBounty: bountySeed.totalBounty,
       bountyClaimed: bountySeed.bountyClaimed ?? 0,
+      paymentId: bountySeed.paymentId ?? null,
     });
   }
 
@@ -1083,11 +1086,35 @@ export function createInMemoryEpochStore(
 
         const pageSize = Math.min(limit, 100);
         const maxScan = limit * 5;
+
+        // Exclude claims with an active INITIALIZED payout up front so blocked
+        // rows cannot starve expirable claims behind them. COMPLETED wins over
+        // INITIALIZED when a purposeId carries both payment rows.
+        const completedPurposeIds = new Set(
+          Array.from(draft.payments.values())
+            .filter(
+              (payment) =>
+                payment.type === "EPOCH_PAYOUT" &&
+                payment.status === "COMPLETED",
+            )
+            .map((payment) => payment.purposeId),
+        );
+        const initializedBlockedIds = new Set(
+          Array.from(draft.payments.values())
+            .filter(
+              (payment) =>
+                payment.type === "EPOCH_PAYOUT" &&
+                payment.status === "INITIALIZED" &&
+                !completedPurposeIds.has(payment.purposeId),
+            )
+            .map((payment) => payment.purposeId),
+        );
         const dueAll = Array.from(draft.claims.values())
           .filter(
             (claim) =>
               claim.status === "CLAIMABLE" &&
-              claim.expiresAt.getTime() <= nowDate.getTime(),
+              claim.expiresAt.getTime() <= nowDate.getTime() &&
+              !initializedBlockedIds.has(claim.id),
           )
           .sort((a, b) => {
             const byExpiry =
@@ -1129,6 +1156,7 @@ export function createInMemoryEpochStore(
               continue;
             }
             const existing = paymentByPurpose.get(payment.purposeId);
+            // COMPLETED must always take precedence over INITIALIZED.
             if (!existing || payment.status === "COMPLETED") {
               paymentByPurpose.set(payment.purposeId, payment);
             }
@@ -1393,15 +1421,15 @@ export function createInMemoryEpochStore(
             claimedAmount: null,
             updatedAt: cloneDate(nowDate),
           });
-          const taxFloor = floorToStroops(
-            bounty.totalBounty * localBountyLogicConfig.tax,
-          );
           draft.bounties.set(bounty.id, {
             ...bounty,
-            bountyClaimed: Math.max(
-              taxFloor,
-              floorToStroops(bounty.bountyClaimed - reward.claimedAmount),
-            ),
+            bountyClaimed: clampBountyClaimedAfterReversal({
+              totalBounty: bounty.totalBounty,
+              bountyClaimed: bounty.bountyClaimed,
+              paymentId: bounty.paymentId,
+              reversedAmount: reward.claimedAmount,
+              tax: localBountyLogicConfig.tax,
+            }),
           });
           bountyTranchesRestored += 1;
         }
@@ -1456,15 +1484,15 @@ export function createInMemoryEpochStore(
             claimedAmount: null,
             updatedAt: cloneDate(nowDate),
           });
-          const taxFloor = floorToStroops(
-            bounty.totalBounty * localBountyLogicConfig.tax,
-          );
           draft.bounties.set(bounty.id, {
             ...bounty,
-            bountyClaimed: Math.max(
-              taxFloor,
-              floorToStroops(bounty.bountyClaimed - claim.claimedAmount),
-            ),
+            bountyClaimed: clampBountyClaimedAfterReversal({
+              totalBounty: bounty.totalBounty,
+              bountyClaimed: bounty.bountyClaimed,
+              paymentId: bounty.paymentId,
+              reversedAmount: claim.claimedAmount,
+              tax: localBountyLogicConfig.tax,
+            }),
           });
           bountyQuickClaimsRestored += 1;
         }

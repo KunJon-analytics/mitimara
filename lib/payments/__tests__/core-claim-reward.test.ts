@@ -22,6 +22,7 @@ function claimSeed(): InMemoryPaymentStoreSeed {
       makeBounty({
         id: "bounty-1",
         totalBounty: 100,
+        bountyClaimed: 10,
         paymentId: "pay-fund",
         endDate: daysAgo(1),
       }),
@@ -71,7 +72,7 @@ describe("PaymentSettlement.claimReward emit failure rollback", () => {
       isClaimed: false,
       claimedAmount: null,
     });
-    expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(0);
+    expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(10);
     expect(harness.events.attempted).toHaveLength(1);
     expect(harness.events.sent).toEqual([]);
     expect(harness.revalidatedCount).toBe(0);
@@ -85,20 +86,20 @@ describe("PaymentSettlement.claimReward emit failure rollback", () => {
     expect(retry).toEqual({
       ok: true,
       rewardId: "reward-1",
-      amount: 50,
+      amount: 45,
     });
     expect(harness.stores.claims.get("reward-1")).toMatchObject({
       isClaimed: true,
-      claimedAmount: 50,
+      claimedAmount: 45,
     });
-    expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(50);
+    expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(55);
     expect(harness.revalidatedCount).toBe(1);
     expect(harness.events.sent).toEqual([
       {
         id: buildEventId.appToUser("CLAIM_REWARD", "reward-1"),
         name: "payments/app-to-user",
         data: {
-          amount: 50,
+          amount: 45,
           memo: `Reward Payment for ${harness.config.siteName} Bounty Hunt Contest`,
           purpose: "reward-1",
           type: "CLAIM_REWARD",
@@ -143,9 +144,9 @@ describe("PaymentSettlement.claimReward emit failure rollback", () => {
       });
       expect(harness.stores.claims.get("reward-1")).toMatchObject({
         isClaimed: true,
-        claimedAmount: 50,
+        claimedAmount: 45,
       });
-      expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(50);
+      expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(55);
       expect(harness.events.attempted).toHaveLength(1);
       expect(harness.revalidatedCount).toBe(0);
 
@@ -172,10 +173,10 @@ describe("PaymentSettlement.claimReward emit failure rollback", () => {
     expect(result).toEqual({
       ok: true,
       rewardId: "reward-1",
-      amount: 50,
+      amount: 45,
     });
     expect(revalidateApp).toHaveBeenCalledTimes(1);
     expect(harness.revalidatedCount).toBe(1);
-    expect(harness.stores.claims.get("reward-1")?.claimedAmount).toBe(50);
+    expect(harness.stores.claims.get("reward-1")?.claimedAmount).toBe(45);
   });
 });

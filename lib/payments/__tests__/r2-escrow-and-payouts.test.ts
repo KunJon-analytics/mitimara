@@ -927,7 +927,7 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
     });
     expect(prisma.bountyTrancheReward.updateMany).toHaveBeenCalledWith({
       where: { id: "tranche-1", userId: CALLER.id, isClaimed: false },
-      data: { isClaimed: true, claimedAmount: 15.75 },
+      data: { isClaimed: true, claimedAmount: 15.75, updatedAt: NOW },
     });
     expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
@@ -946,6 +946,11 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
       claimedAmount: 15.75,
     });
     prisma.bountyTrancheReward.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 100,
+      bountyClaimed: 25.75,
+      paymentId: "pay-fund",
+    });
     prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
 
     await expect(
@@ -970,11 +975,15 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
         userId: CALLER.id,
         isClaimed: true,
       },
-      data: { isClaimed: false, claimedAmount: null },
+      data: {
+        isClaimed: false,
+        claimedAmount: null,
+        updatedAt: expect.any(Date),
+      },
     });
     expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
-      data: { bountyClaimed: { decrement: 15.75 } },
+      data: { bountyClaimed: 10 },
     });
 
     prisma.payment.findFirst.mockResolvedValueOnce({ paymentId: "pay-1" });
