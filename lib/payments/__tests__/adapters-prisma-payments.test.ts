@@ -238,7 +238,7 @@ describe("createPrismaPaymentStores — payments", () => {
     });
   });
 
-  it("completes LOCAL_BOUNTY payments and books the floored tax + creator bonus", async () => {
+  it("completes LOCAL_BOUNTY payments and books the floored tax + exact creator stake refund", async () => {
     const { stores, prisma } = setupStores();
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
@@ -276,7 +276,7 @@ describe("createPrismaPaymentStores — payments", () => {
       where: { id: "creator-1" },
       data: {
         points: {
-          increment: localBountyLogicConfig.minCreatorPoints * 3,
+          increment: localBountyLogicConfig.minCreatorPoints,
         },
       },
     });
@@ -340,7 +340,7 @@ describe("createPrismaPaymentStores — payments", () => {
       where: { id: "missing-creator" },
       data: {
         points: {
-          increment: localBountyLogicConfig.minCreatorPoints * 3,
+          increment: localBountyLogicConfig.minCreatorPoints,
         },
       },
     });

@@ -329,6 +329,11 @@ export function applyEpochShareRevocations(
   state: InMemoryTreeState,
   milestoneId: string,
   now: Date,
+  referralScope?: Readonly<{
+    planterId: string;
+    stage: InMemoryTreeMilestone["stage"];
+    treeLocalBountyId: string | null;
+  }>,
 ): void {
   const revocableTypes = new Set([
     "MILESTONE_PLANTING",
@@ -353,6 +358,69 @@ export function applyEpochShareRevocations(
       ...share,
       status: "REVOKED",
       updatedAt: cloneDate(now),
+    });
+  }
+
+  if (
+    !referralScope ||
+    referralScope.treeLocalBountyId !== null ||
+    (referralScope.stage !== "PLANTING" &&
+      referralScope.stage !== "SURVIVAL_90D")
+  ) {
+    return;
+  }
+
+  const hasOtherAuthentic = [...state.milestones.values()].some(
+    (milestone) => {
+      if (
+        milestone.id === milestoneId ||
+        milestone.stage !== referralScope.stage ||
+        milestone.status !== "VERIFIED_AUTHENTIC"
+      ) {
+        return false;
+      }
+      const tree = state.trees.get(milestone.treeId);
+      return (
+        tree !== undefined &&
+        tree.planterId === referralScope.planterId &&
+        tree.localBountyId === null
+      );
+    },
+  );
+  if (hasOtherAuthentic) {
+    return;
+  }
+
+  const sourceType =
+    referralScope.stage === "PLANTING"
+      ? "REFERRAL_ACTIVATE"
+      : "REFERRAL_90D";
+  for (const share of [...state.epochShares.values()]) {
+    if (
+      share.pool !== "REFERRAL" ||
+      share.sourceType !== sourceType ||
+      share.sourceId !== referralScope.planterId ||
+      share.status !== "ACTIVE"
+    ) {
+      continue;
+    }
+    const epoch = state.rewardEpochs.get(share.epochId);
+    if (!epoch || epoch.status !== "OPEN") {
+      continue;
+    }
+    state.epochShares.set(share.id, {
+      ...share,
+      status: "REVOKED",
+      updatedAt: cloneDate(now),
+    });
+  }
+  const planter = state.users.get(referralScope.planterId);
+  if (planter) {
+    state.users.set(planter.id, {
+      ...planter,
+      ...(referralScope.stage === "PLANTING"
+        ? { referralActivatedAt: null }
+        : { referralSurvivalBonusAt: null }),
     });
   }
 }

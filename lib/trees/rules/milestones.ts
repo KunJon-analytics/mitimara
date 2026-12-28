@@ -298,6 +298,7 @@ export function planMilestoneSettlement(
     }
 
     if (
+      isOpenWorld &&
       openEpochId !== null &&
       (milestone.stage === "PLANTING" ||
         milestone.stage === "SURVIVAL_90D")

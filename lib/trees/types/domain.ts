@@ -432,6 +432,7 @@ export type VerificationMaturitySnapshot = Readonly<{
     status: TreeStatus;
     isAuthentic: boolean;
     planterId: string;
+    planterPoints?: number;
     localBountyId: string | null;
     rewardClaimed: boolean;
     mediaEvidence: readonly Readonly<{
@@ -448,6 +449,7 @@ export type VerificationMaturitySnapshot = Readonly<{
     verifierId: string;
     treeIsAuthentic: boolean;
     rewardClaimed: boolean;
+    verifierPoints?: number;
     bountyReward: Readonly<{
       isClaimed: boolean;
       treesVerified: number;
@@ -517,6 +519,7 @@ export type ReportResolutionSnapshot = Readonly<{
   milestoneVerifications?: readonly Readonly<{
     verifierId: string;
     treeIsAuthentic: boolean;
+    channel?: VerificationChannel;
     trancheReward?: Readonly<{
       isClaimed: boolean;
       treesVerified: number;

@@ -382,7 +382,14 @@ export function createLifecycleStore(
           "Operational refill is not available",
         );
       }
-      return { ok: true as const, points: user.points + amount };
+      const refreshed = await tx.user.findUnique({
+        where: { id: user.id },
+        select: { points: true },
+      });
+      return {
+        ok: true as const,
+        points: refreshed?.points ?? user.points + amount,
+      };
     });
   }
 

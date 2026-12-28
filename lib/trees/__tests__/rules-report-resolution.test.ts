@@ -1,6 +1,10 @@
 
 import { describe, expect, it } from "vitest";
 
+import {
+  MIN_POLICING_POINTS,
+  PLANTER_ECOSYSTEM_REWARD,
+} from "@/config/rules";
 import { planReportResolution } from "@/lib/trees/rules";
 
 import {
@@ -84,7 +88,7 @@ describe("planReportResolution", () => {
     expect(points["planter-1"]).toEqual({
       userId: "planter-1",
       ecosystemDelta: 30,
-      policingDelta: 1,
+      policingDelta: 0,
     });
     expect(points["verifier-true"]).toEqual({
       userId: "verifier-true",
@@ -272,7 +276,7 @@ describe("planReportResolution", () => {
     expect(planter).toEqual({
       userId: "planter-1",
       ecosystemDelta: 30,
-      policingDelta: 1,
+      policingDelta: 0,
     });
     const verifier = plan.userPoints.find(
       (item) => item.userId === "verifier-false",
@@ -402,5 +406,169 @@ describe("planReportResolution", () => {
         createIfMissing: false,
       },
     ]);
+  });
+
+  it("refunds the planter policing point on AGREED + FAKE only when the planter filed the report", () => {
+    const base = makeSnapshot({ isAuthentic: false }, VERIFICATIONS);
+
+    const planterReport = planReportResolution(
+      {
+        ...base,
+        report: { ...base.report, reporterId: "planter-1" },
+      },
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    expect(
+      planterReport.userPoints.find((item) => item.userId === "planter-1"),
+    ).toEqual({
+      userId: "planter-1",
+      ecosystemDelta: PLANTER_ECOSYSTEM_REWARD,
+      policingDelta: MIN_POLICING_POINTS,
+    });
+
+    const thirdPartyReport = planReportResolution(
+      {
+        ...base,
+        report: { ...base.report, reporterId: "outsider-1" },
+      },
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    expect(
+      thirdPartyReport.userPoints.find((item) => item.userId === "planter-1"),
+    ).toEqual({
+      userId: "planter-1",
+      ecosystemDelta: PLANTER_ECOSYSTEM_REWARD,
+      policingDelta: 0,
+    });
+  });
+
+  it("soft-caps AGREED + FAKE planter restoration and true-verifier credits at the 500 activity cap", () => {
+    const nearCapPlan = planReportResolution(
+      makeSnapshot(
+        { isAuthentic: false, planterPoints: 480 },
+        [
+          {
+            id: "verification-true-near-cap",
+            verifierId: "verifier-true-near-cap",
+            treeIsAuthentic: true,
+            rewardClaimed: false,
+            verifierPoints: 497,
+            bountyReward: null,
+          },
+        ],
+      ),
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    const nearCapPoints = byUser(nearCapPlan.userPoints) as Record<
+      string,
+      { userId: string; ecosystemDelta: number; policingDelta: number }
+    >;
+    expect(nearCapPoints["planter-1"]).toEqual({
+      userId: "planter-1",
+      ecosystemDelta: 20,
+      policingDelta: 0,
+    });
+    expect(nearCapPoints["verifier-true-near-cap"]).toEqual({
+      userId: "verifier-true-near-cap",
+      ecosystemDelta: 3,
+      policingDelta: 0,
+    });
+
+    const atCapPlan = planReportResolution(
+      makeSnapshot(
+        { isAuthentic: false, planterPoints: 500 },
+        [
+          {
+            id: "verification-true-at-cap",
+            verifierId: "verifier-true-at-cap",
+            treeIsAuthentic: true,
+            rewardClaimed: false,
+            verifierPoints: 500,
+            bountyReward: null,
+          },
+        ],
+      ),
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    const atCapPoints = byUser(atCapPlan.userPoints) as Record<
+      string,
+      { userId: string; ecosystemDelta: number; policingDelta: number }
+    >;
+    expect(atCapPoints["planter-1"]).toEqual({
+      userId: "planter-1",
+      ecosystemDelta: 0,
+      policingDelta: 0,
+    });
+    expect(atCapPoints["verifier-true-at-cap"]).toEqual({
+      userId: "verifier-true-at-cap",
+      ecosystemDelta: 0,
+      policingDelta: 0,
+    });
+  });
+
+  it("soft-caps positive verifier credits on AGREED + REAL at the 500 activity cap", () => {
+    const nearCapPlan = planReportResolution(
+      makeSnapshot({ isAuthentic: true }, [
+        {
+          id: "verification-false-near-cap",
+          verifierId: "verifier-false-near-cap",
+          treeIsAuthentic: false,
+          rewardClaimed: false,
+          verifierPoints: 497,
+          bountyReward: null,
+        },
+      ]),
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    expect(
+      nearCapPlan.userPoints.find(
+        (item) => item.userId === "verifier-false-near-cap",
+      ),
+    ).toEqual({
+      userId: "verifier-false-near-cap",
+      ecosystemDelta: 3,
+      policingDelta: 0,
+    });
+
+    const atCapPlan = planReportResolution(
+      makeSnapshot({ isAuthentic: true }, [
+        {
+          id: "verification-false-at-cap",
+          verifierId: "verifier-false-at-cap",
+          treeIsAuthentic: false,
+          rewardClaimed: false,
+          verifierPoints: 500,
+          bountyReward: null,
+        },
+      ]),
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    expect(
+      atCapPlan.userPoints.find(
+        (item) => item.userId === "verifier-false-at-cap",
+      ),
+    ).toEqual({
+      userId: "verifier-false-at-cap",
+      ecosystemDelta: 0,
+      policingDelta: 0,
+    });
   });
 });

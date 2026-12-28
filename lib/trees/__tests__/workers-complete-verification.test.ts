@@ -244,6 +244,48 @@ describe("TreeWorkers.completeVerification", () => {
     ).toBe(10 + PLANTER_ECOSYSTEM_REWARD);
   });
 
+  it("soft-caps legacy maturity planter and verifier credits at 500", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ id: PLANTER_ID, username: "planter", points: 500 }),
+          makeUser({ id: VERIFIER_ID, username: "verifier", points: 497 }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "VERIFIED",
+            isAuthentic: true,
+            localBountyId: null,
+          }),
+        ],
+        verifications: [
+          makeVerification({
+            id: "verification-1",
+            verifierId: VERIFIER_ID,
+            treeIsAuthentic: true,
+          }),
+        ],
+      },
+    });
+    const steps = createSimulatedTreeStepPort({ events: harness.events });
+
+    const result = await harness.workers.completeVerification(
+      "tree-1",
+      steps,
+    );
+    expect(result).toEqual({ outcome: "matured" });
+
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.users.find((user) => user.id === PLANTER_ID)?.points,
+    ).toBe(500);
+    expect(
+      snapshot.users.find((user) => user.id === VERIFIER_ID)?.points,
+    ).toBe(500);
+  });
+
   it("returns ignored and emits nothing for a non-VERIFIED tree", async () => {
     const harness = createTestTreeHarness({
       now: NOW,

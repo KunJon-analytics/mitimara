@@ -274,7 +274,7 @@ export function createPrismaPaymentPorts(
 
               const creatorUpdated = await tx.user.updateMany({
                 where: { id: bounty.creatorId },
-                data: { points: { increment: minCreatorPoints * 3 } },
+                data: { points: { increment: minCreatorPoints } },
               });
               if (creatorUpdated.count !== 1) {
                 throw new PaymentPortError(

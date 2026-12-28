@@ -66,7 +66,7 @@ export function createInMemoryU2APorts(
         if (creator) {
           users.set(creator.id, {
             ...creator,
-            points: creator.points + minCreatorPoints * 3,
+            points: creator.points + minCreatorPoints,
           });
         }
       }

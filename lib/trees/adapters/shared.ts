@@ -245,10 +245,17 @@ export async function applyReferralActivation(
   );
 }
 
+export type ReferralRevocationScope = Readonly<{
+  planterId: string;
+  stage: MilestoneStage;
+  treeLocalBountyId: string | null;
+}>;
+
 export async function applyEpochShareRevocations(
   tx: Prisma.TransactionClient,
   milestoneId: string,
   now: Date,
+  referralScope?: ReferralRevocationScope,
 ): Promise<number> {
   const revoked = await tx.epochShare.updateMany({
     where: {
@@ -270,7 +277,55 @@ export async function applyEpochShareRevocations(
       updatedAt: now,
     },
   });
-  return revoked.count;
+  let revokedCount = revoked.count;
+
+  if (
+    referralScope &&
+    referralScope.treeLocalBountyId === null &&
+    (referralScope.stage === "PLANTING" ||
+      referralScope.stage === "SURVIVAL_90D")
+  ) {
+    const otherAuthentic = await tx.treeMilestone.count({
+      where: {
+        id: { not: milestoneId },
+        stage: referralScope.stage,
+        status: "VERIFIED_AUTHENTIC",
+        tree: {
+          planterId: referralScope.planterId,
+          localBountyId: null,
+        },
+      },
+    });
+    if (otherAuthentic === 0) {
+      const sourceType =
+        referralScope.stage === "PLANTING"
+          ? "REFERRAL_ACTIVATE"
+          : "REFERRAL_90D";
+      const referralRevoked = await tx.epochShare.updateMany({
+        where: {
+          pool: "REFERRAL",
+          sourceType,
+          sourceId: referralScope.planterId,
+          status: "ACTIVE",
+          epoch: { status: "OPEN" },
+        },
+        data: {
+          status: "REVOKED",
+          updatedAt: now,
+        },
+      });
+      revokedCount += referralRevoked.count;
+      await tx.user.updateMany({
+        where: { id: referralScope.planterId },
+        data:
+          referralScope.stage === "PLANTING"
+            ? { referralActivatedAt: null }
+            : { referralSurvivalBonusAt: null },
+      });
+    }
+  }
+
+  return revokedCount;
 }
 
 export async function applyTrancheRewards(

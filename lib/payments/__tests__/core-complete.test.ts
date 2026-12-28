@@ -99,7 +99,7 @@ describe("PaymentSettlement.completeU2A and recoverIncomplete", () => {
       paymentId: "pay-1",
       bountyClaimed: floorToStroops(10 * 0.1),
     });
-    expect(harness.stores.users.get(CALLER.id)?.points).toBe(10 + 5 * 3);
+    expect(harness.stores.users.get(CALLER.id)?.points).toBe(10 + 5);
     expect(harness.events.sent).toHaveLength(1);
 
     const retry = await harness.settlement.completeU2A(CALLER, {
@@ -115,7 +115,7 @@ describe("PaymentSettlement.completeU2A and recoverIncomplete", () => {
       paymentId: "pay-1",
       bountyClaimed: floorToStroops(10 * 0.1),
     });
-    expect(harness.stores.users.get(CALLER.id)?.points).toBe(10 + 5 * 3);
+    expect(harness.stores.users.get(CALLER.id)?.points).toBe(10 + 5);
     expect(harness.events.sent).toHaveLength(1);
   });
 

@@ -176,4 +176,66 @@ describe("planVerificationMaturity", () => {
     );
     expect(plan!.bountyRewards).toEqual([]);
   });
+
+  it("soft-caps planter and verifier maturity credits at the 500 activity cap", () => {
+    const nearCap = planVerificationMaturity({
+      tree: {
+        id: "tree-1",
+        status: "VERIFIED",
+        isAuthentic: true,
+        planterId: "planter-1",
+        planterPoints: 480,
+        localBountyId: "bounty-1",
+        rewardClaimed: false,
+        mediaEvidence: [],
+        planterBountyReward: null,
+      },
+      verifications: [
+        {
+          id: "verification-near-cap",
+          verifierId: "verifier-near-cap",
+          treeIsAuthentic: true,
+          rewardClaimed: false,
+          verifierPoints: 497,
+          bountyReward: null,
+        },
+      ],
+    });
+    expect(nearCap!.userPoints).toEqual([
+      { userId: "planter-1", ecosystemDelta: 20, policingDelta: 0 },
+      {
+        userId: "verifier-near-cap",
+        ecosystemDelta: 3,
+        policingDelta: 0,
+      },
+    ]);
+
+    const atCap = planVerificationMaturity({
+      tree: {
+        id: "tree-1",
+        status: "VERIFIED",
+        isAuthentic: true,
+        planterId: "planter-1",
+        planterPoints: 500,
+        localBountyId: "bounty-1",
+        rewardClaimed: false,
+        mediaEvidence: [],
+        planterBountyReward: null,
+      },
+      verifications: [
+        {
+          id: "verification-at-cap",
+          verifierId: "verifier-at-cap",
+          treeIsAuthentic: true,
+          rewardClaimed: false,
+          verifierPoints: 500,
+          bountyReward: null,
+        },
+      ],
+    });
+    expect(atCap!.userPoints).toEqual([
+      { userId: "planter-1", ecosystemDelta: 0, policingDelta: 0 },
+      { userId: "verifier-at-cap", ecosystemDelta: 0, policingDelta: 0 },
+    ]);
+  });
 });

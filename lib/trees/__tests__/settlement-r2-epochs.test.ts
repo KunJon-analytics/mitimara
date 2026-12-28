@@ -7,6 +7,7 @@ import {
 } from "@/config/rules";
 import { createPrismaTreeStores } from "@/lib/trees/adapters";
 import {
+  applyEpochShareRevocations,
   applyEpochShares,
   applyReferralActivation,
 } from "@/lib/trees/adapters/shared";
@@ -362,6 +363,62 @@ describe("R2 milestone settlement — operational points + epoch shares", () => 
     );
   });
 
+  it("mints 0 REFERRAL shares and does not stamp referral flags for Local Bounty trees", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: localSeed({
+        users: [
+          makeUser({
+            points: 10,
+            trustTier: "SEEDLING",
+            referrer: "referrer",
+          }),
+          makeUser({
+            id: VERIFIER.id,
+            username: VERIFIER.username,
+            points: 20,
+            trustTier: "SEEDLING",
+          }),
+          makeUser({
+            id: REFERRER_ID,
+            username: "referrer",
+            points: 10,
+          }),
+        ],
+        localBounties: [makeBounty()],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            latitude: 0,
+            longitude: 0,
+            status: "LISTED",
+            localBountyId: "bounty-1",
+          }),
+        ],
+      }),
+    });
+    const prior = harness.stores.users.get("verifier-prior");
+    harness.stores.users.set("verifier-prior", {
+      ...(prior ?? {
+        id: "verifier-prior",
+        username: "prior",
+        points: 10,
+        policingPoints: 0,
+      }),
+      points: 10,
+      trustTier: "SEEDLING",
+    });
+
+    expect((await submitLocal(harness)).ok).toBe(true);
+
+    const snapshot = harness.stores.snapshot();
+    expect(snapshot.epochShares).toEqual([]);
+    expect(
+      snapshot.users.find((user) => user.id === PLANTER.id)
+        ?.referralActivatedAt ?? null,
+    ).toBeNull();
+  });
+
   it("activates a referral once on the planter's first authentic PLANTING and mints 10 REFERRAL shares", async () => {
     const harness = createTestTreeHarness({
       now: NOW,
@@ -574,6 +631,462 @@ describe("R2 milestone settlement — operational points + epoch shares", () => 
       userId: PLANTER.id,
       shares: epochShareWeights.survival90d,
     });
+  });
+});
+
+describe("R2 overturn symmetry — referral revocation and WORK restoration", () => {
+  it.each([
+    {
+      stage: "PLANTING" as const,
+      sourceType: "REFERRAL_ACTIVATE" as const,
+      field: "referralActivatedAt" as const,
+    },
+    {
+      stage: "SURVIVAL_90D" as const,
+      sourceType: "REFERRAL_90D" as const,
+      field: "referralSurvivalBonusAt" as const,
+    },
+  ])(
+    "revokes $sourceType shares and clears $field when overturning an authentic open-world $stage milestone",
+    async ({ stage, sourceType, field }) => {
+      const planterOverride =
+        stage === "PLANTING"
+          ? { referralActivatedAt: NOW }
+          : { referralSurvivalBonusAt: NOW };
+      const harness = createTestTreeHarness({
+        now: NOW,
+        seed: {
+          users: [
+            makeUser({
+              id: PLANTER.id,
+              username: PLANTER.username,
+              points: 10,
+              trustScore: 40,
+              trustTier: "SEEDLING",
+              ...planterOverride,
+            }),
+            makeUser({
+              id: REFERRER_ID,
+              username: "referrer",
+              points: 10,
+            }),
+            makeUser({
+              id: OUTSIDER.id,
+              username: OUTSIDER.username,
+              points: 10,
+              policingPoints: 2,
+            }),
+          ],
+          trees: [
+            makeTree({
+              id: "tree-1",
+              status: "ESTABLISHED",
+              isAuthentic: true,
+              dateVerified: daysFromNow(-5),
+            }),
+          ],
+          milestones: [
+            makeMilestone({
+              id: "milestone-1",
+              treeId: "tree-1",
+              stage,
+              status: "VERIFIED_AUTHENTIC",
+              verifiedAt: daysFromNow(-5),
+            }),
+          ],
+          reports: [
+            makeReport({
+              id: "report-1",
+              treeId: "tree-1",
+              reporterId: OUTSIDER.id,
+              status: "PENDING",
+              milestoneId: "milestone-1",
+            }),
+          ],
+          rewardEpochs: [openEpoch()],
+          epochShares: [
+            makeEpochShare({
+              id: "share-referral",
+              userId: REFERRER_ID,
+              pool: "REFERRAL",
+              sourceType,
+              sourceId: PLANTER.id,
+              shares:
+                stage === "PLANTING"
+                  ? epochShareWeights.referralActivate
+                  : epochShareWeights.referral90d,
+            }),
+            makeEpochShare({
+              id: "share-work",
+              userId: PLANTER.id,
+              sourceType:
+                stage === "PLANTING"
+                  ? "MILESTONE_PLANTING"
+                  : "MILESTONE_90D",
+            }),
+          ],
+        },
+      });
+
+      const result = await harness.policing.resolveReport(ADMIN, {
+        reportId: "report-1",
+        resolution: "AGREED",
+        notes: "Overturned to fake",
+      });
+      expect(result).toEqual({ ok: true, reportId: "report-1" });
+
+      const snapshot = harness.stores.snapshot();
+      expect(
+        snapshot.epochShares.find((share) => share.id === "share-referral")
+          ?.status,
+      ).toBe("REVOKED");
+      expect(
+        snapshot.epochShares.find((share) => share.id === "share-work")
+          ?.status,
+      ).toBe("REVOKED");
+      expect(
+        snapshot.users.find((user) => user.id === PLANTER.id)?.[field] ?? null,
+      ).toBeNull();
+    },
+  );
+
+  it("preserves referral shares and timestamps when another authentic open-world milestone exists at the same stage", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({
+            id: PLANTER.id,
+            username: PLANTER.username,
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+            referralActivatedAt: NOW,
+          }),
+          makeUser({
+            id: REFERRER_ID,
+            username: "referrer",
+            points: 10,
+          }),
+          makeUser({
+            id: OUTSIDER.id,
+            username: OUTSIDER.username,
+            points: 10,
+            policingPoints: 2,
+          }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-5),
+          }),
+          makeTree({
+            id: "tree-other",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-10),
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-5),
+          }),
+          makeMilestone({
+            id: "milestone-other",
+            treeId: "tree-other",
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-10),
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER.id,
+            status: "PENDING",
+            milestoneId: "milestone-1",
+          }),
+        ],
+        rewardEpochs: [openEpoch()],
+        epochShares: [
+          makeEpochShare({
+            id: "share-referral",
+            userId: REFERRER_ID,
+            pool: "REFERRAL",
+            sourceType: "REFERRAL_ACTIVATE",
+            sourceId: PLANTER.id,
+          }),
+        ],
+      },
+    });
+
+    const result = await harness.policing.resolveReport(ADMIN, {
+      reportId: "report-1",
+      resolution: "AGREED",
+      notes: "One tree fake, another remains authentic",
+    });
+    expect(result).toEqual({ ok: true, reportId: "report-1" });
+
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.epochShares.find((share) => share.id === "share-referral")
+        ?.status,
+    ).toBe("ACTIVE");
+    expect(
+      snapshot.users.find((user) => user.id === PLANTER.id)
+        ?.referralActivatedAt,
+    ).toEqual(NOW);
+    expect(
+      snapshot.milestones.find((milestone) => milestone.id === "milestone-1")
+        ?.status,
+    ).toBe("VERIFIED_FAKE");
+    expect(
+      snapshot.milestones.find(
+        (milestone) => milestone.id === "milestone-other",
+      )?.status,
+    ).toBe("VERIFIED_AUTHENTIC");
+  });
+
+  it("still revokes referral shares when the only other authentic milestone is on a Local Bounty tree", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({
+            id: PLANTER.id,
+            username: PLANTER.username,
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+            referralActivatedAt: NOW,
+          }),
+          makeUser({
+            id: REFERRER_ID,
+            username: "referrer",
+            points: 10,
+          }),
+          makeUser({
+            id: OUTSIDER.id,
+            username: OUTSIDER.username,
+            points: 10,
+            policingPoints: 2,
+          }),
+        ],
+        localBounties: [makeBounty()],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-5),
+          }),
+          makeTree({
+            id: "tree-bounty",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            localBountyId: "bounty-1",
+            dateVerified: daysFromNow(-10),
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-5),
+          }),
+          makeMilestone({
+            id: "milestone-bounty",
+            treeId: "tree-bounty",
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-10),
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER.id,
+            status: "PENDING",
+            milestoneId: "milestone-1",
+          }),
+        ],
+        rewardEpochs: [openEpoch()],
+        epochShares: [
+          makeEpochShare({
+            id: "share-referral",
+            userId: REFERRER_ID,
+            pool: "REFERRAL",
+            sourceType: "REFERRAL_ACTIVATE",
+            sourceId: PLANTER.id,
+          }),
+        ],
+      },
+    });
+
+    await harness.policing.resolveReport(ADMIN, {
+      reportId: "report-1",
+      resolution: "AGREED",
+      notes: "Only bounty milestone remains authentic",
+    });
+
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.epochShares.find((share) => share.id === "share-referral")
+        ?.status,
+    ).toBe("REVOKED");
+    expect(
+      snapshot.users.find((user) => user.id === PLANTER.id)
+        ?.referralActivatedAt ?? null,
+    ).toBeNull();
+  });
+
+  it("restores open-world WORK shares for the planter and authentic local/jury verifiers on FAKE -> AUTHENTIC overturn without revoking them", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({
+            id: PLANTER.id,
+            username: PLANTER.username,
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+          makeUser({
+            id: OUTSIDER.id,
+            username: OUTSIDER.username,
+            points: 10,
+            policingPoints: 2,
+          }),
+          makeUser({
+            id: "v-local",
+            username: "v-local",
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+          makeUser({
+            id: "v-jury",
+            username: "v-jury",
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+          makeUser({
+            id: "v-false",
+            username: "v-false",
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "FLAGGED",
+            isAuthentic: false,
+            archivedAt: null,
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            stage: "PLANTING",
+            status: "VERIFIED_FAKE",
+            verifiedAt: daysFromNow(-5),
+          }),
+        ],
+        milestoneVerifications: [
+          makeMilestoneVerification({
+            id: "mv-local",
+            milestoneId: "milestone-1",
+            verifierId: "v-local",
+            channel: "LOCAL_PHYSICAL",
+            treeIsAuthentic: true,
+          }),
+          makeMilestoneVerification({
+            id: "mv-jury",
+            milestoneId: "milestone-1",
+            verifierId: "v-jury",
+            channel: "STEWARD_JURY",
+            treeIsAuthentic: true,
+          }),
+          makeMilestoneVerification({
+            id: "mv-false",
+            milestoneId: "milestone-1",
+            verifierId: "v-false",
+            channel: "LOCAL_PHYSICAL",
+            treeIsAuthentic: false,
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER.id,
+            status: "PENDING",
+            milestoneId: "milestone-1",
+          }),
+        ],
+        rewardEpochs: [openEpoch()],
+      },
+    });
+
+    const result = await harness.policing.resolveReport(ADMIN, {
+      reportId: "report-1",
+      resolution: "AGREED",
+      notes: "Tree is real after all",
+    });
+    expect(result).toEqual({ ok: true, reportId: "report-1" });
+
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.milestones.find((milestone) => milestone.id === "milestone-1")
+        ?.status,
+    ).toBe("VERIFIED_AUTHENTIC");
+
+    const workShares = snapshot.epochShares.filter(
+      (share) =>
+        share.pool === "WORK" && share.sourceId === "milestone-1",
+    );
+    expect(workShares).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: PLANTER.id,
+          sourceType: "MILESTONE_PLANTING",
+          shares: epochShareWeights.planting,
+          status: "ACTIVE",
+        }),
+        expect.objectContaining({
+          userId: "v-local",
+          sourceType: "LOCAL_VERIFY",
+          shares: epochShareWeights.localVerify,
+          status: "ACTIVE",
+        }),
+        expect.objectContaining({
+          userId: "v-jury",
+          sourceType: "JURY_VERIFY",
+          shares: epochShareWeights.juryVerify,
+          status: "ACTIVE",
+        }),
+      ]),
+    );
+    expect(workShares.find((share) => share.userId === "v-false")).toBeUndefined();
+    expect(workShares.filter((share) => share.status === "ACTIVE")).toHaveLength(
+      3,
+    );
+    expect(workShares.filter((share) => share.status === "REVOKED")).toEqual([]);
   });
 });
 
@@ -1802,14 +2315,77 @@ describe("R2 Prisma adapter contract", () => {
     ]);
   });
 
-  it("claimOperationalRefill atomically increments points and stamps lastOperationalRefillAt", async () => {
+  it("applyEpochShareRevocations revokes referral shares and clears the planter flag only when no other open-world authentic milestone exists", async () => {
+    const revoked = createPrismaMock();
+    revoked.on("epochShare.updateMany", () => ({ count: 1 }));
+    revoked.on("treeMilestone.count", () => 0);
+    revoked.on("user.updateMany", () => ({ count: 1 }));
+    await applyEpochShareRevocations(
+      revoked.prisma as unknown as Parameters<
+        typeof applyEpochShareRevocations
+      >[0],
+      "milestone-1",
+      NOW,
+      {
+        planterId: PLANTER.id,
+        stage: "PLANTING",
+        treeLocalBountyId: null,
+      },
+    );
+    expect(argsAt(revoked, "treeMilestone.count").where).toEqual({
+      id: { not: "milestone-1" },
+      stage: "PLANTING",
+      status: "VERIFIED_AUTHENTIC",
+      tree: { planterId: PLANTER.id, localBountyId: null },
+    });
+    const epochUpdates = revoked.callsFor("epochShare.updateMany");
+    expect(epochUpdates).toHaveLength(2);
+    expect(argsAt(revoked, "epochShare.updateMany", 1).where).toEqual({
+      sourceId: PLANTER.id,
+      pool: "REFERRAL",
+      sourceType: "REFERRAL_ACTIVATE",
+      status: "ACTIVE",
+      epoch: { status: "OPEN" },
+    });
+    expect(argsAt(revoked, "user.updateMany")).toEqual({
+      where: { id: PLANTER.id },
+      data: { referralActivatedAt: null },
+    });
+
+    const preserved = createPrismaMock();
+    preserved.on("epochShare.updateMany", () => ({ count: 2 }));
+    preserved.on("treeMilestone.count", () => 1);
+    await applyEpochShareRevocations(
+      preserved.prisma as unknown as Parameters<
+        typeof applyEpochShareRevocations
+      >[0],
+      "milestone-1",
+      NOW,
+      {
+        planterId: PLANTER.id,
+        stage: "SURVIVAL_90D",
+        treeLocalBountyId: null,
+      },
+    );
+    expect(preserved.callsFor("epochShare.updateMany")).toHaveLength(1);
+    expect(preserved.callsFor("user.updateMany")).toHaveLength(0);
+  });
+
+  it("claimOperationalRefill atomically increments points, stamps lastOperationalRefillAt, and returns the refreshed balance", async () => {
     const mock = createPrismaMock();
-    mock.on("user.findUnique", () => ({
-      id: "planter-1",
-      points: 2,
-      trustTier: "SEEDLING",
-      lastOperationalRefillAt: null,
-    }));
+    let findCalls = 0;
+    mock.on("user.findUnique", () => {
+      findCalls += 1;
+      if (findCalls === 1) {
+        return {
+          id: "planter-1",
+          points: 2,
+          trustTier: "SEEDLING",
+          lastOperationalRefillAt: null,
+        };
+      }
+      return { points: 7 };
+    });
     mock.on("tree.count", () => 0);
     mock.on("user.updateMany", () => ({ count: 1 }));
     const stores = createPrismaTreeStores(mock.prisma);
@@ -1818,6 +2394,11 @@ describe("R2 Prisma adapter contract", () => {
       NOW,
     );
     expect(result).toEqual({ ok: true, points: 7 });
+    expect(mock.callsFor("user.findUnique")).toHaveLength(2);
+    expect(argsAt(mock, "user.findUnique", 1)).toEqual({
+      where: { id: "planter-1" },
+      select: { points: true },
+    });
     const update = argsAt(mock, "user.updateMany");
     expect(update.data).toEqual({
       points: { increment: 5 },
@@ -1828,6 +2409,30 @@ describe("R2 Prisma adapter contract", () => {
       points: { lt: 5 },
       trustTier: { not: "RESTRICTED" },
     });
+  });
+
+  it("claimOperationalRefill returns a concurrently credited post-increment balance", async () => {
+    const mock = createPrismaMock();
+    let findCalls = 0;
+    mock.on("user.findUnique", () => {
+      findCalls += 1;
+      return findCalls === 1
+        ? {
+            id: "planter-1",
+            points: 2,
+            trustTier: "SEEDLING",
+            lastOperationalRefillAt: null,
+          }
+        : { points: 9 };
+    });
+    mock.on("tree.count", () => 0);
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.lifecycle.claimOperationalRefill(
+      { callerId: "planter-1" },
+      NOW,
+    );
+    expect(result).toEqual({ ok: true, points: 9 });
   });
 });
 

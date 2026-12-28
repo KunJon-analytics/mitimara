@@ -3,10 +3,15 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireCaller } from "@/lib/auth";
+import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 import {
   RewardUserParams,
   rewardUserParams,
 } from "@/lib/validations/admin/reward-user";
+
+type RewardUserOutcome =
+  | { success: true }
+  | { success: false; error: string };
 
 export async function rewardUser(params: RewardUserParams) {
   const validatedFields = rewardUserParams.safeParse(params);
@@ -23,49 +28,63 @@ export async function rewardUser(params: RewardUserParams) {
   }
 
   try {
-    // Get the user
-    const user = await prisma.user.findUnique({
-      where: { id: input.userId },
-      select: { points: true, policingPoints: true, id: true },
-    });
+    const outcome = await withSerializableRetry<RewardUserOutcome>(() =>
+      prisma.$transaction(
+        async (tx): Promise<RewardUserOutcome> => {
+          const user = await tx.user.findUnique({
+            where: { id: input.userId },
+            select: { points: true, policingPoints: true, id: true },
+          });
 
-    if (!user) {
-      return { success: false, error: "User not found" };
+          if (!user) {
+            return { success: false, error: "User not found" };
+          }
+
+          const pointsChange =
+            input.action === "reward" ? input.amount : -input.amount;
+          const oldValue =
+            input.pointType === "ecosystem"
+              ? user.points
+              : user.policingPoints;
+          const newValue = Math.max(0, oldValue + pointsChange);
+
+          if (input.pointType === "ecosystem") {
+            await tx.user.update({
+              where: { id: input.userId },
+              data: { points: newValue },
+            });
+          } else {
+            await tx.user.update({
+              where: { id: input.userId },
+              data: { policingPoints: newValue },
+            });
+          }
+
+          const actualDelta = newValue - oldValue;
+          const appliedAmount = Math.abs(actualDelta);
+          const clamped = appliedAmount !== input.amount;
+          const action = clamped
+            ? `${input.action}_${appliedAmount}_${input.pointType}_points_for_${user.id} (requested ${input.amount})`
+            : `${input.action}_${appliedAmount}_${input.pointType}_points_for_${user.id}`;
+
+          await tx.adminLogAction.create({
+            data: {
+              action,
+              reason: input.reason,
+              admin: auth.caller.username,
+            },
+          });
+
+          return { success: true };
+        },
+        { isolationLevel: "Serializable" },
+      ),
+    );
+
+    if (!outcome.success) {
+      return outcome;
     }
 
-    // Calculate the new points value
-    const pointsChange =
-      input.action === "reward" ? input.amount : -input.amount;
-
-    // Update the user's points
-    if (input.pointType === "ecosystem") {
-      // Ensure points don't go below 0
-      const newPoints = Math.max(0, user.points + pointsChange);
-
-      await prisma.user.update({
-        where: { id: input.userId },
-        data: { points: newPoints },
-      });
-    } else {
-      // Ensure policing points don't go below 0
-      const newPolicingPoints = Math.max(0, user.policingPoints + pointsChange);
-
-      await prisma.user.update({
-        where: { id: input.userId },
-        data: { policingPoints: newPolicingPoints },
-      });
-    }
-
-    // Log the action in an audit log (you might want to create a model for this)
-    await prisma.adminLogAction.create({
-      data: {
-        action: `${input.action}_${input.amount}_${input.pointType}_points_for_${user.id}`,
-        reason: input.reason,
-        admin: auth.caller.username,
-      },
-    });
-
-    // Revalidate the user's page
     revalidatePath(`/app/admin/users/${input.userId}/reward`);
 
     return { success: true };

@@ -24,6 +24,7 @@ import type {
 import {
   cloneDate,
   failure,
+  type InMemoryTreeMilestone,
   type InMemoryTreeState,
   type InMemoryTreeUser,
 } from "./state";
@@ -131,7 +132,19 @@ function applyReportResolutionTrustMirror(
         updatedAt: cloneDate(now),
       });
     }
-    applyEpochShareRevocations(state, target.id, now);
+    if (plan.milestoneFlip.nextStatus === "VERIFIED_FAKE") {
+      const tree = state.trees.get(input.treeId);
+      if (tree) {
+        applyEpochShareRevocations(state, target.id, now, {
+          planterId: tree.planterId,
+          stage: (milestone?.stage ??
+            target.stage) as InMemoryTreeMilestone["stage"],
+          treeLocalBountyId: tree.localBountyId,
+        });
+      } else {
+        applyEpochShareRevocations(state, target.id, now);
+      }
+    }
   }
 
   const deltas = new Map<string, number>();
@@ -172,6 +185,7 @@ function buildMilestoneTrancheVerifications(
     return {
       verifierId: verification.verifierId,
       treeIsAuthentic: verification.treeIsAuthentic,
+      channel: verification.channel,
       trancheReward: tranche
         ? {
             isClaimed: tranche.isClaimed,

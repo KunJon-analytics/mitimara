@@ -75,4 +75,29 @@ describe("createPrismaPaymentStores — bounties", () => {
       stores.bounties.setLocation("missing", "Nairobi"),
     ).rejects.toMatchObject({ port: "store", reason: "not_found" });
   });
+
+  it("refunds the exact minCreatorPoints creator stake on LOCAL_BOUNTY completion", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 10,
+      creatorId: "creator-1",
+    });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await stores.payments.completeU2A({
+      paymentId: "pay-1",
+      txid: "tx-1",
+    });
+
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "creator-1" },
+      data: { points: { increment: 5 } },
+    });
+  });
 });

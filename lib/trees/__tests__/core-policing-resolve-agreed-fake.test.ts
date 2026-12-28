@@ -238,4 +238,57 @@ describe("TreePolicing.resolveReport", () => {
       },
     ]);
   });
+
+  it("does not refund a planter policing point when a third party reported the fake tree", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ points: 10, policingPoints: 3 }),
+          makeUser({
+            id: OUTSIDER.id,
+            username: OUTSIDER.username,
+            points: 10,
+            policingPoints: 1,
+          }),
+        ],
+        trees: [
+          makeTree({
+            status: "MATURED",
+            isAuthentic: false,
+            localBountyId: null,
+            rewardClaimed: false,
+            code: CODE,
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER.id,
+          }),
+        ],
+      },
+    });
+
+    const result = await harness.policing.resolveReport(ADMIN, {
+      reportId: "report-1",
+      resolution: "AGREED",
+      notes: "Outsider report confirmed",
+    });
+    expect(result).toEqual({ ok: true, reportId: "report-1" });
+
+    const snapshot = harness.stores.snapshot();
+    const usersById = Object.fromEntries(
+      snapshot.users.map((user) => [user.id, user]),
+    );
+    expect(usersById[PLANTER.id]).toMatchObject({
+      points: 10 + PLANTER_ECOSYSTEM_REWARD,
+      policingPoints: 3,
+    });
+    expect(usersById[OUTSIDER.id]).toMatchObject({
+      points: 10,
+      policingPoints: 1,
+    });
+  });
 });

@@ -20,6 +20,7 @@ import type {
   VerificationMaturitySnapshot,
   VerifierClaimUpdate,
 } from "../types";
+import { computeSoftCappedRefill } from "./milestones";
 
 function resolveRestoredTreeStatus(
   snapshot: ReportResolutionSnapshot,
@@ -79,9 +80,14 @@ export function planVerificationMaturity(
   const bountyRewards: BountyRewardAdjustment[] = [];
 
   if (tree.isAuthentic) {
+    const planterReward = computeSoftCappedRefill({
+      postDebitPoints: tree.planterPoints ?? 0,
+      stakeRefund: 0,
+      activityRefill: PLANTER_ECOSYSTEM_REWARD,
+    });
     userPoints.push({
       userId: tree.planterId,
-      ecosystemDelta: PLANTER_ECOSYSTEM_REWARD,
+      ecosystemDelta: planterReward,
       policingDelta: 0,
     });
 
@@ -105,9 +111,14 @@ export function planVerificationMaturity(
       continue;
     }
 
+    const verifierReward = computeSoftCappedRefill({
+      postDebitPoints: verification.verifierPoints ?? 0,
+      stakeRefund: 0,
+      activityRefill: VERIFIER_ECOSYSTEM_REWARD,
+    });
     userPoints.push({
       userId: verification.verifierId,
-      ecosystemDelta: VERIFIER_ECOSYSTEM_REWARD,
+      ecosystemDelta: verifierReward,
       policingDelta: 0,
     });
     verifierRewards.push({
@@ -249,11 +260,61 @@ export function planReportResolution(
       ...(restoredStatus !== undefined ? { status: restoredStatus } : {}),
     };
 
+    const planterReward = computeSoftCappedRefill({
+      postDebitPoints: tree.planterPoints,
+      stakeRefund: 0,
+      activityRefill: PLANTER_ECOSYSTEM_REWARD,
+    });
     userPoints.push({
       userId: tree.planterId,
-      ecosystemDelta: PLANTER_ECOSYSTEM_REWARD,
-      policingDelta: MIN_POLICING_POINTS,
+      ecosystemDelta: planterReward,
+      policingDelta:
+        report.reporterId === tree.planterId ? MIN_POLICING_POINTS : 0,
     });
+
+    if (
+      tree.localBountyId === null &&
+      openEpochId !== null &&
+      milestoneStage !== null &&
+      report.milestoneId != null
+    ) {
+      const sourceType =
+        milestoneStage === "PLANTING"
+          ? "MILESTONE_PLANTING"
+          : milestoneStage === "SURVIVAL_90D"
+            ? "MILESTONE_90D"
+            : "MILESTONE_365D";
+      const shares =
+        milestoneStage === "PLANTING"
+          ? epochShareWeights.planting
+          : milestoneStage === "SURVIVAL_90D"
+            ? epochShareWeights.survival90d
+            : epochShareWeights.survival365d;
+      epochShares.push({
+        epochId: openEpochId,
+        userId: tree.planterId,
+        pool: "WORK",
+        sourceType,
+        sourceId: report.milestoneId,
+        shares,
+      });
+      for (const verification of snapshot.milestoneVerifications ?? []) {
+        if (!verification.treeIsAuthentic) {
+          continue;
+        }
+        const isJury = verification.channel === "STEWARD_JURY";
+        epochShares.push({
+          epochId: openEpochId,
+          userId: verification.verifierId,
+          pool: "WORK",
+          sourceType: isJury ? "JURY_VERIFY" : "LOCAL_VERIFY",
+          sourceId: report.milestoneId,
+          shares: isJury
+            ? epochShareWeights.juryVerify
+            : epochShareWeights.localVerify,
+        });
+      }
+    }
 
     if (tree.localBountyId !== null) {
       if (
@@ -286,9 +347,14 @@ export function planReportResolution(
 
     for (const verification of snapshot.verifications) {
       if (verification.treeIsAuthentic) {
+        const verifierReward = computeSoftCappedRefill({
+          postDebitPoints: verification.verifierPoints,
+          stakeRefund: 0,
+          activityRefill: VERIFIER_ECOSYSTEM_REWARD,
+        });
         userPoints.push({
           userId: verification.verifierId,
-          ecosystemDelta: VERIFIER_ECOSYSTEM_REWARD,
+          ecosystemDelta: verifierReward,
           policingDelta: 0,
         });
         verifierRewards.push({
@@ -434,9 +500,14 @@ export function planReportResolution(
 
     for (const verification of snapshot.verifications) {
       if (!verification.treeIsAuthentic) {
+        const verifierReward = computeSoftCappedRefill({
+          postDebitPoints: verification.verifierPoints,
+          stakeRefund: 0,
+          activityRefill: VERIFIER_ECOSYSTEM_REWARD,
+        });
         userPoints.push({
           userId: verification.verifierId,
-          ecosystemDelta: VERIFIER_ECOSYSTEM_REWARD,
+          ecosystemDelta: verifierReward,
           policingDelta: 0,
         });
         verifierRewards.push({

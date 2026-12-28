@@ -258,4 +258,78 @@ describe("TreePolicing.resolveReport", () => {
       },
     });
   });
+
+  it("soft-caps positive verifier credits at 500 on AGREED + REAL", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ points: 10, policingPoints: 1 }),
+          makeUser({
+            id: OUTSIDER.id,
+            username: OUTSIDER.username,
+            points: 10,
+            policingPoints: 1,
+          }),
+          makeUser({
+            id: "verifier-false-at-cap",
+            username: "verifier-false-at-cap",
+            points: 500,
+            policingPoints: 1,
+          }),
+          makeUser({
+            id: "verifier-false-near-cap",
+            username: "verifier-false-near-cap",
+            points: 497,
+            policingPoints: 1,
+          }),
+        ],
+        trees: [
+          makeTree({
+            status: "MATURED",
+            isAuthentic: true,
+            localBountyId: null,
+            rewardClaimed: true,
+            code: CODE,
+          }),
+        ],
+        verifications: [
+          makeVerification({
+            id: "verification-at-cap",
+            treeId: "tree-1",
+            verifierId: "verifier-false-at-cap",
+            treeIsAuthentic: false,
+            rewardClaimed: false,
+          }),
+          makeVerification({
+            id: "verification-near-cap",
+            treeId: "tree-1",
+            verifierId: "verifier-false-near-cap",
+            treeIsAuthentic: false,
+            rewardClaimed: false,
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER.id,
+          }),
+        ],
+      },
+    });
+
+    const result = await harness.policing.resolveReport(ADMIN, {
+      reportId: "report-1",
+      resolution: "AGREED",
+      notes: "Outsider report confirmed",
+    });
+    expect(result).toEqual({ ok: true, reportId: "report-1" });
+
+    const usersById = Object.fromEntries(
+      harness.stores.snapshot().users.map((user) => [user.id, user]),
+    );
+    expect(usersById["verifier-false-at-cap"]?.points).toBe(500);
+    expect(usersById["verifier-false-near-cap"]?.points).toBe(500);
+  });
 });

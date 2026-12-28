@@ -48,6 +48,7 @@ export function createWorkersStore(
             status: true,
             isAuthentic: true,
             planterId: true,
+            planter: { select: { points: true } },
             localBountyId: true,
             rewardClaimed: true,
             mediaEvidence: {
@@ -60,6 +61,7 @@ export function createWorkersStore(
                 verifierId: true,
                 treeIsAuthentic: true,
                 rewardClaimed: true,
+                verifier: { select: { points: true } },
               },
               orderBy: { id: "asc" },
             },
@@ -86,6 +88,7 @@ export function createWorkersStore(
             status: tree.status,
             isAuthentic: tree.isAuthentic,
             planterId: tree.planterId,
+            planterPoints: tree.planter?.points ?? 0,
             localBountyId: tree.localBountyId,
             rewardClaimed: tree.rewardClaimed,
             mediaEvidence: evidence,
@@ -96,6 +99,7 @@ export function createWorkersStore(
             verifierId: verification.verifierId,
             treeIsAuthentic: verification.treeIsAuthentic,
             rewardClaimed: verification.rewardClaimed,
+            verifierPoints: verification.verifier?.points ?? 0,
             bountyReward: rewards.get(verification.verifierId) ?? null,
           })),
         };

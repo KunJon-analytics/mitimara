@@ -76,6 +76,7 @@ export function createInMemoryWorkersStore(
             status: tree.status,
             isAuthentic: tree.isAuthentic,
             planterId: tree.planterId,
+            planterPoints: state.users.get(tree.planterId)?.points ?? 0,
             localBountyId: tree.localBountyId,
             rewardClaimed: tree.rewardClaimed,
             mediaEvidence: evidence,
@@ -96,6 +97,8 @@ export function createInMemoryWorkersStore(
               verifierId: verification.verifierId,
               treeIsAuthentic: verification.treeIsAuthentic,
               rewardClaimed: verification.rewardClaimed,
+              verifierPoints:
+                state.users.get(verification.verifierId)?.points ?? 0,
               bountyReward: reward
                 ? {
                     isClaimed: reward.isClaimed,

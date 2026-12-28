@@ -86,6 +86,8 @@ async function applyReportResolutionTrustAdjustments(
   tx: Prisma.TransactionClient,
   input: {
     treeId: string;
+    treePlanterId: string;
+    treeLocalBountyId: string | null;
     reporterId: string;
     resolution: "AGREED" | "DECLINED";
     milestoneId: string | null;
@@ -121,7 +123,13 @@ async function applyReportResolutionTrustAdjustments(
     if (flipped.count !== 1) {
       throw new Error("Milestone status changed during report resolution");
     }
-    await applyEpochShareRevocations(tx, settledTarget.id, now);
+    if (plan.milestoneFlip.nextStatus === "VERIFIED_FAKE") {
+      await applyEpochShareRevocations(tx, settledTarget.id, now, {
+        planterId: input.treePlanterId,
+        stage: settledTarget.stage,
+        treeLocalBountyId: input.treeLocalBountyId,
+      });
+    }
   }
 
   const deltas = new Map<string, number>();
@@ -470,12 +478,14 @@ export function createPolicingStore(
         targetMilestone?.stage ?? null,
       );
       const milestoneVerificationRows =
-        targetMilestone !== null &&
-        tree.localBountyId !== null &&
-        tree.localBounty?.mode === "SURVIVAL_ESCROW"
+        targetMilestone !== null
           ? await tx.milestoneVerification.findMany({
               where: { milestoneId: targetMilestone.id },
-              select: { verifierId: true, treeIsAuthentic: true },
+              select: {
+                verifierId: true,
+                treeIsAuthentic: true,
+                channel: true,
+              },
             })
           : [];
       const snapshot: ReportResolutionSnapshot = {
@@ -517,6 +527,7 @@ export function createPolicingStore(
             return {
               verifierId: verification.verifierId,
               treeIsAuthentic: verification.treeIsAuthentic,
+              channel: verification.channel,
               trancheReward: tranche
                 ? {
                     isClaimed: tranche.isClaimed,
@@ -593,6 +604,8 @@ export function createPolicingStore(
         tx,
         {
           treeId: plan.treeId,
+          treePlanterId: tree.planterId,
+          treeLocalBountyId: tree.localBountyId,
           reporterId: report.reporterId,
           resolution: input.resolution,
           milestoneId: report.milestoneId ?? null,
@@ -958,12 +971,14 @@ export function createPolicingStore(
         targetMilestone?.stage ?? null,
       );
       const milestoneVerificationRows =
-        targetMilestone !== null &&
-        tree.localBountyId !== null &&
-        tree.localBounty?.mode === "SURVIVAL_ESCROW"
+        targetMilestone !== null
           ? await tx.milestoneVerification.findMany({
               where: { milestoneId: targetMilestone.id },
-              select: { verifierId: true, treeIsAuthentic: true },
+              select: {
+                verifierId: true,
+                treeIsAuthentic: true,
+                channel: true,
+              },
             })
           : [];
       const snapshot: ReportResolutionSnapshot = {
@@ -1005,6 +1020,7 @@ export function createPolicingStore(
             return {
               verifierId: verification.verifierId,
               treeIsAuthentic: verification.treeIsAuthentic,
+              channel: verification.channel,
               trancheReward: tranche
                 ? {
                     isClaimed: tranche.isClaimed,
@@ -1087,6 +1103,8 @@ export function createPolicingStore(
         tx,
         {
           treeId: tree.id,
+          treePlanterId: tree.planterId,
+          treeLocalBountyId: tree.localBountyId,
           reporterId: report.reporterId,
           resolution: verdict.resolution,
           milestoneId: report.milestoneId ?? null,
