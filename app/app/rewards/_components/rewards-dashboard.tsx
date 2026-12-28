@@ -193,6 +193,7 @@ export default function RewardsDashboard() {
     <div className="space-y-5">
       <EpochPanel
         epoch={data.epoch}
+        epochClaims={data.epochClaims}
         claimingClaimId={claimingEpochId}
         onClaimEpoch={(claimId) => {
           void handleClaimEpoch(claimId);

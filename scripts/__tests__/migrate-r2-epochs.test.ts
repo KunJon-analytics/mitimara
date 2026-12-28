@@ -81,7 +81,31 @@ type Seed = {
   epochShares?: EpochShareRow[];
 };
 
-function createInMemoryR2Db(seed: Seed) {
+type CreateOptions = {
+  epochCreateRace?: boolean;
+  shareCreateRaceFor?: string[];
+};
+
+type CallLog = {
+  potFindMany: unknown[];
+  userFindMany: unknown[];
+  userUpdateMany: unknown[];
+  treeFindMany: unknown[];
+  treeVerificationFindMany: unknown[];
+  milestoneVerificationFindMany: unknown[];
+  rewardEpochFindUnique: unknown[];
+  rewardEpochCreate: unknown[];
+  epochShareFindMany: unknown[];
+  epochShareCreate: unknown[];
+};
+
+function uniqueConstraintError(): Error {
+  return Object.assign(new Error("Unique constraint failed"), {
+    code: "P2002",
+  });
+}
+
+function createInMemoryR2Db(seed: Seed, options: CreateOptions = {}) {
   const pots = structuredClone(seed.pots);
   const users = structuredClone(seed.users);
   const trees = structuredClone(seed.trees ?? []);
@@ -93,6 +117,21 @@ function createInMemoryR2Db(seed: Seed) {
   const epochShares = structuredClone(seed.epochShares ?? []);
   let epochSeq = rewardEpochs.length;
   let shareSeq = epochShares.length;
+  let epochRacePending = options.epochCreateRace === true;
+  let epochFindCount = 0;
+  const raceShareUsers = new Set(options.shareCreateRaceFor ?? []);
+  const calls: CallLog = {
+    potFindMany: [],
+    userFindMany: [],
+    userUpdateMany: [],
+    treeFindMany: [],
+    treeVerificationFindMany: [],
+    milestoneVerificationFindMany: [],
+    rewardEpochFindUnique: [],
+    rewardEpochCreate: [],
+    epochShareFindMany: [],
+    epochShareCreate: [],
+  };
 
   const db = {
     pots,
@@ -102,10 +141,12 @@ function createInMemoryR2Db(seed: Seed) {
     milestoneVerifications,
     rewardEpochs,
     epochShares,
+    calls,
     pot: {
       async findMany(args?: {
         where?: { name?: { in?: string[] }; isOpen?: boolean };
       }) {
+        calls.potFindMany.push(args);
         const names = args?.where?.name?.in;
         const isOpen = args?.where?.isOpen;
         return pots.filter(
@@ -116,61 +157,159 @@ function createInMemoryR2Db(seed: Seed) {
       },
     },
     user: {
-      async findMany() {
-        return users;
-      },
-      async update(args: {
-        where: { id: string };
-        data: Partial<UserRow>;
+      async findMany(args?: {
+        where?: { OR?: Array<Record<string, unknown>> };
       }) {
-        const user = users.find((row) => row.id === args.where.id);
-        if (!user) {
-          throw new Error(`Missing user ${args.where.id}`);
+        calls.userFindMany.push(args);
+        const conditions = args?.where?.OR;
+        if (!conditions) return users;
+        return users.filter((user) =>
+          conditions.some((condition) => {
+            const pointsCond = condition.points as
+              | { gt?: number }
+              | undefined;
+            if (
+              typeof pointsCond?.gt === "number" &&
+              user.points > pointsCond.gt
+            ) {
+              return true;
+            }
+            const referrerCond = condition.referrer as
+              | { not?: unknown }
+              | undefined;
+            return (
+              referrerCond?.not === null &&
+              user.referrer !== null &&
+              condition.referralActivatedAt === null &&
+              user.referralActivatedAt === null
+            );
+          }),
+        );
+      },
+      async updateMany(args: {
+        where: { id: string; referralActivatedAt?: Date | null };
+        data: { referralActivatedAt?: Date };
+      }) {
+        calls.userUpdateMany.push(args);
+        let count = 0;
+        for (const user of users) {
+          if (user.id !== args.where.id) continue;
+          if (
+            args.where.referralActivatedAt !== undefined &&
+            user.referralActivatedAt !== args.where.referralActivatedAt
+          ) {
+            continue;
+          }
+          if (args.data.referralActivatedAt !== undefined) {
+            user.referralActivatedAt = args.data.referralActivatedAt;
+          }
+          count += 1;
         }
-        Object.assign(user, args.data);
-        return user;
+        return { count };
       },
     },
     tree: {
-      async findMany() {
-        return trees;
+      async findMany(args?: {
+        where?: {
+          planterId?: { in?: string[] };
+          archivedAt?: null;
+          status?: { in?: string[] };
+        };
+      }) {
+        calls.treeFindMany.push(args);
+        const where = args?.where;
+        return trees.filter((tree) => {
+          if (
+            where?.planterId?.in &&
+            !where.planterId.in.includes(tree.planterId)
+          ) {
+            return false;
+          }
+          if (where?.archivedAt === null && tree.archivedAt !== null) {
+            return false;
+          }
+          if (where?.status?.in && !where.status.in.includes(tree.status)) {
+            return false;
+          }
+          return true;
+        });
       },
     },
     treeVerification: {
-      async findMany() {
-        return treeVerifications;
+      async findMany(args?: { where?: { verifierId?: { in?: string[] } } }) {
+        calls.treeVerificationFindMany.push(args);
+        const verifierIds = args?.where?.verifierId?.in;
+        return treeVerifications
+          .filter(
+            (row) =>
+              !verifierIds || verifierIds.includes(row.verifierId),
+          )
+          .map((row) => {
+            const tree = trees.find((item) => item.id === row.treeId) ?? null;
+            return {
+              ...row,
+              tree: tree
+                ? { status: tree.status, isAuthentic: tree.isAuthentic }
+                : null,
+            };
+          });
       },
     },
     milestoneVerification: {
-      async findMany() {
-        return milestoneVerifications.map((row) => ({
-          verifierId: row.verifierId,
-          treeIsAuthentic: row.treeIsAuthentic,
-          rewardSettled: row.rewardSettled,
-          milestone: { status: row.milestoneStatus },
-        }));
+      async findMany(args?: {
+        where?: { verifierId?: { in?: string[] }; rewardSettled?: boolean };
+      }) {
+        calls.milestoneVerificationFindMany.push(args);
+        const verifierIds = args?.where?.verifierId?.in;
+        const rewardSettled = args?.where?.rewardSettled;
+        return milestoneVerifications
+          .filter(
+            (row) =>
+              (!verifierIds || verifierIds.includes(row.verifierId)) &&
+              (rewardSettled === undefined ||
+                row.rewardSettled === rewardSettled),
+          )
+          .map((row) => ({
+            verifierId: row.verifierId,
+            treeIsAuthentic: row.treeIsAuthentic,
+            rewardSettled: row.rewardSettled,
+            milestone: { status: row.milestoneStatus },
+          }));
       },
     },
     rewardEpoch: {
       async findUnique(args: {
         where: { epochNumber: number };
-      }): Promise<{ id: string } | null> {
+      }): Promise<{ id: string; status: string } | null> {
+        calls.rewardEpochFindUnique.push(args);
+        epochFindCount += 1;
+        if (epochRacePending && epochFindCount === 1) {
+          return null;
+        }
         const row = rewardEpochs.find(
           (epoch) => epoch.epochNumber === args.where.epochNumber,
         );
-        return row ? { id: row.id } : null;
+        return row ? { id: row.id, status: row.status } : null;
       },
       async create(args: {
         data: Omit<RewardEpochRow, "id">;
       }): Promise<{ id: string }> {
+        calls.rewardEpochCreate.push(args);
+        if (epochRacePending) {
+          epochRacePending = false;
+          const racedRow: RewardEpochRow = {
+            id: "raced-epoch-1",
+            ...structuredClone(args.data),
+          };
+          rewardEpochs.push(racedRow);
+          throw uniqueConstraintError();
+        }
         if (
           rewardEpochs.some(
             (epoch) => epoch.epochNumber === args.data.epochNumber,
           )
         ) {
-          throw new Error(
-            `Duplicate epochNumber ${args.data.epochNumber}`,
-          );
+          throw uniqueConstraintError();
         }
         const row: RewardEpochRow = {
           id: `epoch-${++epochSeq}`,
@@ -183,14 +322,18 @@ function createInMemoryR2Db(seed: Seed) {
     epochShare: {
       async findMany(args?: {
         where?: {
+          userId?: { in?: string[] };
           pool?: string;
           sourceType?: string;
           sourceId?: string;
         };
       }) {
+        calls.epochShareFindMany.push(args);
         const where = args?.where;
         return epochShares.filter(
           (row) =>
+            (!where?.userId?.in ||
+              where.userId.in.includes(row.userId)) &&
             (!where?.pool || row.pool === where.pool) &&
             (!where?.sourceType || row.sourceType === where.sourceType) &&
             (!where?.sourceId || row.sourceId === where.sourceId),
@@ -199,6 +342,16 @@ function createInMemoryR2Db(seed: Seed) {
       async create(args: {
         data: Omit<EpochShareRow, "id">;
       }): Promise<{ id: string }> {
+        calls.epochShareCreate.push(args);
+        if (raceShareUsers.has(args.data.userId)) {
+          raceShareUsers.delete(args.data.userId);
+          const row: EpochShareRow = {
+            id: `share-${++shareSeq}`,
+            ...structuredClone(args.data),
+          };
+          epochShares.push(row);
+          throw uniqueConstraintError();
+        }
         const duplicate = epochShares.some(
           (row) =>
             row.pool === args.data.pool &&
@@ -207,7 +360,7 @@ function createInMemoryR2Db(seed: Seed) {
             row.userId === args.data.userId,
         );
         if (duplicate) {
-          throw new Error("Unique constraint failed on genesis share");
+          throw uniqueConstraintError();
         }
         const row: EpochShareRow = {
           id: `share-${++shareSeq}`,
@@ -516,6 +669,151 @@ describe("runR2EpochMigration", () => {
         .filter((share) => share.userId !== "u_active")
         .every((share) => share.epochId === "existing-epoch-1"),
     ).toBe(true);
+  });
+
+  it("scopes candidate, tree, verification, existing-share, and referral update queries", async () => {
+    const db = createInMemoryR2Db(createGenesisSeed());
+
+    await runR2EpochMigration(db as unknown as R2MigrationDb, {
+      dryRun: false,
+      now: NOW,
+    });
+
+    const candidateIds = [
+      "u_active",
+      "u_verifier",
+      "u_ms",
+      "u_referred",
+      "u_ref_no_tree",
+      "u_ref_already",
+    ];
+    const userArgs = db.calls.userFindMany[0] as {
+      where: { OR: Array<Record<string, unknown>> };
+    };
+    expect(userArgs.where.OR).toEqual([
+      { points: { gt: STARTER_POINTS } },
+      { referrer: { not: null }, referralActivatedAt: null },
+    ]);
+
+    const treeArgs = db.calls.treeFindMany[0] as {
+      where: {
+        planterId: { in: string[] };
+        archivedAt: null;
+        status: { in: string[] };
+      };
+    };
+    expect(treeArgs.where.planterId.in).toEqual(candidateIds);
+    expect(treeArgs.where.archivedAt).toBeNull();
+    expect(treeArgs.where.status.in).toEqual(["ESTABLISHED", "MATURED"]);
+
+    const treeVerificationArgs = db.calls
+      .treeVerificationFindMany[0] as {
+      where: { verifierId: { in: string[] } };
+    };
+    expect(treeVerificationArgs.where.verifierId.in).toEqual(candidateIds);
+
+    const milestoneVerificationArgs = db.calls
+      .milestoneVerificationFindMany[0] as {
+      where: { verifierId: { in: string[] }; rewardSettled: boolean };
+    };
+    expect(milestoneVerificationArgs.where.verifierId.in).toEqual(
+      candidateIds,
+    );
+    expect(milestoneVerificationArgs.where.rewardSettled).toBe(true);
+
+    const shareArgs = db.calls.epochShareFindMany[0] as {
+      where: {
+        userId: { in: string[] };
+        pool: string;
+        sourceType: string;
+        sourceId: string;
+      };
+    };
+    expect(shareArgs.where.userId.in).toEqual(candidateIds);
+    expect(shareArgs.where.pool).toBe("WORK");
+    expect(shareArgs.where.sourceType).toBe("GENESIS_MIGRATION");
+    expect(shareArgs.where.sourceId).toBe("genesis-v2");
+
+    expect(db.calls.userUpdateMany).toEqual([
+      {
+        where: { id: "u_referred", referralActivatedAt: null },
+        data: { referralActivatedAt: NOW },
+      },
+    ]);
+  });
+
+  it("recovers from concurrent epoch and share P2002 races without duplicates", async () => {
+    const db = createInMemoryR2Db(createGenesisSeed(), {
+      epochCreateRace: true,
+      shareCreateRaceFor: ["u_active"],
+    });
+
+    const report = await runR2EpochMigration(db as unknown as R2MigrationDb, {
+      dryRun: false,
+      now: NOW,
+    });
+
+    expect(report.epochsCreated).toBe(0);
+    expect(report.epochExisted).toBe(true);
+    expect(report.epochId).toBe("raced-epoch-1");
+    expect(report.warnings).toEqual([]);
+    expect(db.rewardEpochs).toHaveLength(1);
+    expect(db.rewardEpochs[0]?.id).toBe("raced-epoch-1");
+    expect(db.epochShares).toHaveLength(5);
+    expect(
+      db.epochShares.filter((share) => share.userId === "u_active"),
+    ).toHaveLength(1);
+    expect(
+      db.epochShares.find((share) => share.userId === "u_active")?.epochId,
+    ).toBe("raced-epoch-1");
+    expect(report.sharesCreated).toBe(4);
+    expect(report.sharesSkipped).toBe(1);
+
+    const beforeRepeat = db.snapshot();
+    const second = await runR2EpochMigration(db as unknown as R2MigrationDb, {
+      dryRun: false,
+      now: new Date(NOW.getTime() + DAY_MS),
+    });
+    expect(second.epochsCreated).toBe(0);
+    expect(second.sharesCreated).toBe(0);
+    expect(second.sharesSkipped).toBe(5);
+    expect(db.snapshot()).toEqual(beforeRepeat);
+  });
+
+  it("skips Genesis share insertion when Epoch #1 already exists with a non-OPEN status", async () => {
+    const seed = createGenesisSeed();
+    seed.rewardEpochs = [
+      {
+        id: "settled-epoch-1",
+        epochNumber: 1,
+        status: "SETTLED",
+        startsAt: NOW,
+        endsAt: addDays(NOW, 28),
+        workBudgetPi: 250,
+        policingBudgetPi: 10,
+        referralBudgetPi: 1,
+      },
+    ];
+    const db = createInMemoryR2Db(seed);
+
+    const report = await runR2EpochMigration(db as unknown as R2MigrationDb, {
+      dryRun: false,
+      now: NOW,
+    });
+
+    expect(report.epochsCreated).toBe(0);
+    expect(report.epochExisted).toBe(true);
+    expect(report.epochId).toBe("settled-epoch-1");
+    expect(report.sharesCreated).toBe(0);
+    expect(report.sharesSkipped).toBe(5);
+    expect(report.warnings.join("\n")).toContain("SETTLED");
+    expect(report.warnings.join("\n")).toContain(
+      "skipping Genesis share insertion",
+    );
+    expect(db.epochShares).toHaveLength(0);
+    expect(db.calls.epochShareCreate).toHaveLength(0);
+    expect(db.calls.epochShareFindMany).toHaveLength(0);
+    expect(report.usersUpdated).toBe(1);
   });
 });
 

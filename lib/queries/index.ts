@@ -38,6 +38,7 @@ import {
 } from "./trees";
 
 export type * from "./types";
+export { isMissingTableError } from "./epochs";
 
 export const getTrees = (params?: TreeMapQueryParams) =>
   queryTrees(prisma, params);

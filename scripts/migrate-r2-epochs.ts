@@ -75,6 +75,7 @@ type MigrationTreeVerification = Readonly<{
   treeId: string;
   verifierId: string;
   treeIsAuthentic: boolean;
+  tree: Readonly<{ status: string; isAuthentic: boolean }> | null;
 }>;
 
 type MigrationMilestoneVerification = Readonly<{
@@ -84,13 +85,18 @@ type MigrationMilestoneVerification = Readonly<{
   milestone: Readonly<{ status: string }> | null;
 }>;
 
+type MigrationEpochRecord = Readonly<{
+  id: string;
+  status: string;
+}>;
+
 export type R2MigrationDb = Readonly<{
   pot: {
     findMany(args: unknown): Promise<unknown>;
   };
   user: {
     findMany(args: unknown): Promise<unknown>;
-    update(args: unknown): Promise<unknown>;
+    updateMany(args: unknown): Promise<unknown>;
   };
   tree: {
     findMany(args: unknown): Promise<unknown>;
@@ -117,6 +123,15 @@ function toDate(value: Date | string): Date {
 
 function incrementCount(map: Map<string, number>, key: string): void {
   map.set(key, (map.get(key) ?? 0) + 1);
+}
+
+function isPrismaUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { readonly code?: unknown }).code === "P2002"
+  );
 }
 
 function isVerifiedAuthenticTree(tree: MigrationTree): boolean {
@@ -173,46 +188,89 @@ export async function runR2EpochMigration(
 
   const existingEpoch = (await db.rewardEpoch.findUnique({
     where: { epochNumber: GENESIS_EPOCH_NUMBER },
-    select: { id: true },
-  })) as { id: string } | null;
+    select: { id: true, status: true },
+  })) as MigrationEpochRecord | null;
 
   let epochId = existingEpoch?.id ?? null;
+  let epochStatus: string | null = existingEpoch?.status ?? null;
   let epochsCreated = 0;
+  let epochExisted = existingEpoch !== null;
+
   if (!existingEpoch) {
     epochsCreated = 1;
     if (!dryRun) {
-      const created = (await db.rewardEpoch.create({
-        data: {
-          epochNumber: GENESIS_EPOCH_NUMBER,
-          status: "OPEN" satisfies EpochStatus,
-          startsAt: now,
-          endsAt,
-          workBudgetPi: budgets.WORK,
-          policingBudgetPi: budgets.POLICING,
-          referralBudgetPi: budgets.REFERRAL,
-        },
-        select: { id: true },
-      })) as { id: string };
-      epochId = created.id;
+      try {
+        const created = (await db.rewardEpoch.create({
+          data: {
+            epochNumber: GENESIS_EPOCH_NUMBER,
+            status: "OPEN" satisfies EpochStatus,
+            startsAt: now,
+            endsAt,
+            workBudgetPi: budgets.WORK,
+            policingBudgetPi: budgets.POLICING,
+            referralBudgetPi: budgets.REFERRAL,
+          },
+          select: { id: true },
+        })) as { id: string };
+        epochId = created.id;
+        epochStatus = "OPEN";
+      } catch (error) {
+        if (!isPrismaUniqueConstraintError(error)) {
+          throw error;
+        }
+        const raced = (await db.rewardEpoch.findUnique({
+          where: { epochNumber: GENESIS_EPOCH_NUMBER },
+          select: { id: true, status: true },
+        })) as MigrationEpochRecord | null;
+        if (!raced) {
+          throw error;
+        }
+        epochId = raced.id;
+        epochStatus = raced.status;
+        epochsCreated = 0;
+        epochExisted = true;
+      }
+    } else {
+      epochStatus = "OPEN";
     }
   }
 
+  const skipGenesisShares =
+    epochStatus !== null && epochStatus !== "OPEN";
+  if (skipGenesisShares) {
+    warnings.push(
+      `RewardEpoch #${GENESIS_EPOCH_NUMBER} already exists with status ${epochStatus}; skipping Genesis share insertion.`,
+    );
+  }
+
+  const users = (await db.user.findMany({
+    where: {
+      OR: [
+        { points: { gt: STARTER_POINTS } },
+        { referrer: { not: null }, referralActivatedAt: null },
+      ],
+    },
+    select: {
+      id: true,
+      points: true,
+      referrer: true,
+      referralActivatedAt: true,
+    },
+  })) as MigrationUser[];
+  const candidateUserIds = users.map((user) => user.id);
+
   const [
-    users,
     trees,
     legacyVerifications,
     milestoneVerifications,
     existingGenesisShares,
   ] = (await Promise.all([
-    db.user.findMany({
-      select: {
-        id: true,
-        points: true,
-        referrer: true,
-        referralActivatedAt: true,
-      },
-    }),
     db.tree.findMany({
+      where: {
+        planterId: { in: candidateUserIds },
+        archivedAt: null,
+        status: { in: ["ESTABLISHED", "MATURED"] },
+      },
       select: {
         id: true,
         planterId: true,
@@ -222,14 +280,20 @@ export async function runR2EpochMigration(
       },
     }),
     db.treeVerification.findMany({
+      where: { verifierId: { in: candidateUserIds } },
       select: {
         id: true,
         treeId: true,
         verifierId: true,
         treeIsAuthentic: true,
+        tree: { select: { status: true, isAuthentic: true } },
       },
     }),
     db.milestoneVerification.findMany({
+      where: {
+        verifierId: { in: candidateUserIds },
+        rewardSettled: true,
+      },
       select: {
         verifierId: true,
         treeIsAuthentic: true,
@@ -237,23 +301,24 @@ export async function runR2EpochMigration(
         milestone: { select: { status: true } },
       },
     }),
-    db.epochShare.findMany({
-      where: {
-        pool: "WORK",
-        sourceType: "GENESIS_MIGRATION",
-        sourceId: EPOCH_GENESIS_SOURCE_ID,
-      },
-      select: { userId: true },
-    }),
+    skipGenesisShares
+      ? Promise.resolve([])
+      : db.epochShare.findMany({
+          where: {
+            userId: { in: candidateUserIds },
+            pool: "WORK",
+            sourceType: "GENESIS_MIGRATION",
+            sourceId: EPOCH_GENESIS_SOURCE_ID,
+          },
+          select: { userId: true },
+        }),
   ])) as [
-    MigrationUser[],
     MigrationTree[],
     MigrationTreeVerification[],
     MigrationMilestoneVerification[],
     ReadonlyArray<{ userId: string }>,
   ];
 
-  const treesById = new Map(trees.map((tree) => [tree.id, tree]));
   const verifiedAuthenticTreesByUser = new Map<string, number>();
   for (const tree of trees) {
     if (isVerifiedAuthenticTree(tree)) {
@@ -263,11 +328,10 @@ export async function runR2EpochMigration(
 
   const accurateLegacyVerificationsByUser = new Map<string, number>();
   for (const verification of legacyVerifications) {
-    const tree = treesById.get(verification.treeId);
     if (
-      tree &&
-      tree.status === "MATURED" &&
-      tree.isAuthentic === verification.treeIsAuthentic
+      verification.tree &&
+      verification.tree.status === "MATURED" &&
+      verification.tree.isAuthentic === verification.treeIsAuthentic
     ) {
       incrementCount(
         accurateLegacyVerificationsByUser,
@@ -316,15 +380,16 @@ export async function runR2EpochMigration(
 
     if (shares > 0) {
       usersActive += 1;
-      if (existingGenesisUsers.has(user.id)) {
+      if (skipGenesisShares || existingGenesisUsers.has(user.id)) {
         sharesSkipped += 1;
-      } else {
+      } else if (dryRun) {
         sharesCreated += 1;
         existingGenesisUsers.add(user.id);
-        if (!dryRun) {
-          if (!epochId) {
-            throw new Error("Genesis epoch id is missing during share insert");
-          }
+      } else {
+        if (!epochId) {
+          throw new Error("Genesis epoch id is missing during share insert");
+        }
+        try {
           await db.epochShare.create({
             data: {
               epochId,
@@ -337,6 +402,14 @@ export async function runR2EpochMigration(
             },
             select: { id: true },
           });
+          sharesCreated += 1;
+          existingGenesisUsers.add(user.id);
+        } catch (error) {
+          if (!isPrismaUniqueConstraintError(error)) {
+            throw error;
+          }
+          sharesSkipped += 1;
+          existingGenesisUsers.add(user.id);
         }
       }
     }
@@ -347,14 +420,18 @@ export async function runR2EpochMigration(
       referrer.length > 0 &&
       user.referralActivatedAt === null
     ) {
-      referralsBackfilled += 1;
-      usersUpdated += 1;
-      if (!dryRun) {
-        await db.user.update({
-          where: { id: user.id },
+      if (dryRun) {
+        referralsBackfilled += 1;
+        usersUpdated += 1;
+      } else {
+        const updated = (await db.user.updateMany({
+          where: { id: user.id, referralActivatedAt: null },
           data: { referralActivatedAt: now },
-          select: { id: true },
-        });
+        })) as { count?: number } | null;
+        if (updated?.count === 1) {
+          referralsBackfilled += 1;
+          usersUpdated += 1;
+        }
       }
     }
   }
@@ -364,7 +441,7 @@ export async function runR2EpochMigration(
     epochNumber: GENESIS_EPOCH_NUMBER,
     epochsCreated,
     epochId,
-    epochExisted: existingEpoch !== null,
+    epochExisted,
     budgets,
     usersScanned: users.length,
     usersActive,

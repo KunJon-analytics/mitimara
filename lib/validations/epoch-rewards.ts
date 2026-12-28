@@ -19,6 +19,10 @@ const epochClaimSchema = z.object({
   createdAt: z.coerce.date(),
 });
 
+export const epochPayoutClaimSchema = epochClaimSchema.extend({
+  epochNumber: z.number(),
+});
+
 const epochSummarySchema = z
   .object({
     epochId: z.string(),
@@ -72,6 +76,7 @@ const trancheRewardSchema = z.object({
 
 export const epochRewardsSchema = z.object({
   epoch: epochSummarySchema,
+  epochClaims: z.array(epochPayoutClaimSchema),
   trancheRewards: z.array(trancheRewardSchema),
   account: z.object({
     trustScore: z.number(),
@@ -89,4 +94,5 @@ export const epochRewardsSchema = z.object({
 
 export type EpochRewardsData = z.infer<typeof epochRewardsSchema>;
 export type EpochClaimData = z.infer<typeof epochClaimSchema>;
+export type EpochPayoutClaimData = z.infer<typeof epochPayoutClaimSchema>;
 export type TrancheRewardData = z.infer<typeof trancheRewardSchema>;

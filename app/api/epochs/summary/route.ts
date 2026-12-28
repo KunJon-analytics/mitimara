@@ -1,6 +1,9 @@
 import { withCaller } from "@/lib/auth";
 import { getEpochService } from "@/lib/epochs";
-import { getEpochRewardsSummaryData } from "@/lib/queries";
+import {
+  getEpochRewardsSummaryData,
+  isMissingTableError,
+} from "@/lib/queries";
 import {
   buildOperationalRefillStatus,
   buildTrancheRewardSummary,
@@ -9,11 +12,23 @@ import {
 export const GET = withCaller(async (_request, caller) => {
   const now = new Date();
   const [epoch, summaryData] = await Promise.all([
-    getEpochService().getActiveEpochSummary(caller.id),
+    getEpochService()
+      .getActiveEpochSummary(caller.id)
+      .catch((error: unknown) => {
+        if (isMissingTableError(error)) {
+          return null;
+        }
+        throw error;
+      }),
     getEpochRewardsSummaryData(caller.id),
   ]);
 
-  const { trancheRewards: trancheRows, account, pendingTrees } = summaryData;
+  const {
+    trancheRewards: trancheRows,
+    epochClaims,
+    account,
+    pendingTrees,
+  } = summaryData;
   if (!account) {
     return Response.json({ error: "User not found" }, { status: 404 });
   }
@@ -29,6 +44,7 @@ export const GET = withCaller(async (_request, caller) => {
 
   return Response.json({
     epoch,
+    epochClaims,
     trancheRewards,
     account: {
       trustScore: account.trustScore,

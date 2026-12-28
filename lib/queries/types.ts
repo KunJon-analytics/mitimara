@@ -281,8 +281,22 @@ export type EpochAccountQueryRow = {
   lastOperationalRefillAt: Date | null;
 };
 
+export type EpochPayoutClaimQueryRow = {
+  id: string;
+  epochId: string;
+  epochNumber: number;
+  pool: $Enums.EpochPool;
+  shares: number;
+  amountPi: number;
+  status: $Enums.EpochPayoutStatus;
+  expiresAt: Date;
+  claimedAt: Date | null;
+  createdAt: Date;
+};
+
 export type EpochRewardsSummaryQueryData = {
   trancheRewards: EpochTrancheRewardQueryRow[];
+  epochClaims: EpochPayoutClaimQueryRow[];
   account: EpochAccountQueryRow | null;
   pendingTrees: number;
 };
