@@ -72,6 +72,8 @@ export function RewardsList() {
           bountyTitle={reward.localBounty.title}
           treesPlanted={reward.treesPlanted}
           treesVerified={reward.treesVerified}
+          endDate={reward.localBounty.endDate}
+          mode={reward.localBounty.mode}
         />
       ))}
     </div>

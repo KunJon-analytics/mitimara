@@ -2,14 +2,16 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { Clock, Leaf, MapPin, RefreshCw } from "lucide-react";
+import { Clock, Coins, Leaf, MapPin, RefreshCw } from "lucide-react";
 
 import {
   AuthGateCard,
   EmptyState,
   ErrorStateCard,
 } from "@/components/app/operate-primitives";
+import { SupporterBadge } from "@/components/app/supporter-badge";
 import useCurrentSession from "@/components/providers/session-provider";
+import { RequestTreeRecommendation } from "@/components/trees/request-tree-recommendation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,7 +21,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { TREE_RECOMMENDATION_COST } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
+import { isActiveSupporter } from "@/lib/app/status-mappers";
 import RecommendationsListSkeleton from "./recommendation-list-skeleton";
 import RecommendationStatusBadge from "./recommendation-status-badge";
 
@@ -41,6 +45,9 @@ function RecommendationsList() {
   const hasPending = recommendations.some(
     (recommendation) => recommendation.status === "PENDING",
   );
+  const supporterActive = isActiveSupporter(data?.supporterUntil);
+  const freeRecs = supporterActive ? (data?.freeAiRecsRemaining ?? 0) : 0;
+  const points = data?.points ?? 0;
 
   useEffect(() => {
     if (!hasPending) {
@@ -92,16 +99,49 @@ function RecommendationsList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          {hasPending
-            ? "A Tree Recommendation is generating. This page checks for updates every 15 seconds."
-            : "Location-based species recommendations and planting guides tailored to each request."}
-        </p>
+      <div className="flex flex-col gap-3 rounded-sm border border-border bg-card p-3 text-sm text-card-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {supporterActive ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <SupporterBadge compact />
+                <span>
+                  <span className="tabular-nums">{freeRecs}</span> free AI rec
+                  {freeRecs === 1 ? "" : "s"} remaining
+                </span>
+              </span>
+              <Link
+                href="/app/rewards"
+                className="text-xs font-medium text-foreground underline underline-offset-4 hover:text-primary"
+              >
+                Manage credits
+              </Link>
+            </>
+          ) : (
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Coins
+                  className="h-4 w-4 text-primary"
+                  aria-hidden="true"
+                />
+                Operational points
+              </span>
+              <span className="tabular-nums text-muted-foreground">
+                {points} pts · {TREE_RECOMMENDATION_COST} pts per recommendation
+              </span>
+              <Link
+                href="/app/rewards"
+                className="text-xs font-medium text-foreground underline underline-offset-4 hover:text-primary"
+              >
+                Rewards
+              </Link>
+            </span>
+          )}
+        </div>
         <Button
           type="button"
           variant="outline"
-          className="min-h-10 shrink-0"
+          className="min-h-11 shrink-0"
           onClick={() => {
             void refetch();
           }}
@@ -115,15 +155,19 @@ function RecommendationsList() {
         </Button>
       </div>
 
+      <p className="text-sm text-muted-foreground">
+        {hasPending
+          ? "A Tree Recommendation is generating. This page checks for updates every 15 seconds."
+          : "Location-based species recommendations and planting guides tailored to each request."}
+      </p>
+
       {recommendations.length === 0 ? (
         <EmptyState
           icon={<Leaf />}
           title="No Tree Recommendations Yet"
           description="Request a location-based Tree Recommendation to get species suggestions and a planting guide tailored to your area."
           action={
-            <Button asChild className="min-h-11">
-              <Link href="/app/plant-tree">Request a Recommendation</Link>
-            </Button>
+            <RequestTreeRecommendation buttonLabel="Request a Recommendation" />
           }
         />
       ) : (
@@ -190,12 +234,27 @@ function RecommendationsList() {
               </CardContent>
               <CardFooter className="mt-auto pt-4">
                 {recommendation.status === "COMPLETED" && (
-                  <Button asChild className="min-h-11 w-full">
-                    <Link href={`/app/recommended-tree/${recommendation.id}`}>
-                      <Leaf className="h-4 w-4" aria-hidden="true" />
-                      View Full Recommendation
-                    </Link>
-                  </Button>
+                  <div className="flex w-full flex-col gap-2 sm:flex-row">
+                    <Button asChild className="min-h-11 flex-1">
+                      <Link href={`/app/recommended-tree/${recommendation.id}`}>
+                        <Leaf className="h-4 w-4" aria-hidden="true" />
+                        View Full Recommendation
+                      </Link>
+                    </Button>
+                    {recommendation.commonName?.trim() ? (
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="min-h-11 sm:shrink-0"
+                      >
+                        <Link
+                          href={`/app/plant-tree?species=${encodeURIComponent(recommendation.commonName.trim())}`}
+                        >
+                          Plant
+                        </Link>
+                      </Button>
+                    ) : null}
+                  </div>
                 )}
 
                 {recommendation.status === "PENDING" && (
@@ -206,13 +265,15 @@ function RecommendationsList() {
                 )}
 
                 {recommendation.status === "FAILED" && (
-                  <Button
-                    asChild
-                    variant="outline"
+                  <RequestTreeRecommendation
+                    buttonLabel="Retry This Location"
+                    buttonVariant="outline"
+                    initialCoordinates={{
+                      latitude: recommendation.latitude,
+                      longitude: recommendation.longitude,
+                    }}
                     className="min-h-11 w-full"
-                  >
-                    <Link href="/app/plant-tree">Request New Recommendation</Link>
-                  </Button>
+                  />
                 )}
               </CardFooter>
             </Card>

@@ -14,8 +14,8 @@ import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
 import {
   CreateBountySchema,
-  createDefaultValues,
   FormStep,
+  getCreateDefaultValues,
 } from "@/lib/validations/local-bounty/create";
 
 type BountyFormContextType = {
@@ -43,7 +43,7 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
 
   const [formStep, setFormStep] = useState<FormStep>("location");
   const [formState, setFormState] = useState<CreateBountySchema>(() => ({
-    ...createDefaultValues,
+    ...getCreateDefaultValues(),
     centerLatitude: latitude ?? 0,
     centerLongitude: longitude ?? 0,
     accessToken,

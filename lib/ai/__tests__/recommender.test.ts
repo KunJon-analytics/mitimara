@@ -48,6 +48,7 @@ describe("createTreeRecommender", () => {
           requestId: "req-123",
           latitude: 1.5,
           longitude: 2.5,
+          debitKind: "points",
         },
       },
     ]);

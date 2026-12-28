@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import {
   CheckSquare,
   Coins,
   LogIn,
   ShieldCheck,
+  Sparkles,
   Trees,
   Users,
 } from "lucide-react";
@@ -14,9 +16,11 @@ import {
   MetricTile,
   PageHeader,
 } from "@/components/app/operate-primitives";
+import { SupporterBadge } from "@/components/app/supporter-badge";
 import LoginModal from "@/components/auth/login-modal";
 import useCurrentSession from "@/components/providers/session-provider";
 import useProfile from "@/hooks/queries/use-profile";
+import { isActiveSupporter } from "@/lib/app/status-mappers";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const STATS_GRID_CLASS = "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5";
@@ -92,10 +96,30 @@ const ProfileStats = () => {
     );
   }
 
+  const supporterActive = stats
+    ? isActiveSupporter(stats.supporterUntil)
+    : false;
+  const freeRecs = stats?.freeAiRecsRemaining ?? 0;
   const header = (
     <PageHeader
       title={`Welcome back, @${session.username}`}
       description="Your Ecosystem Points, Policing Points, Trees, and Referrals at a glance."
+      actions={
+        supporterActive ? (
+          <>
+            <SupporterBadge />
+            <Link
+              href={freeRecs > 0 ? "/app/my-recommendations" : "/app/rewards"}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span className="tabular-nums">
+                {freeRecs} free AI rec{freeRecs === 1 ? "" : "s"}
+              </span>
+            </Link>
+          </>
+        ) : undefined
+      }
     />
   );
 

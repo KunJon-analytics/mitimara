@@ -458,6 +458,7 @@ export function createPrismaPaymentPorts(
           totalBounty: true,
           paymentId: true,
           creatorId: true,
+          endDate: true,
         },
       });
       return bounty ?? null;

@@ -74,7 +74,15 @@ export default async function RecommendedTreePage({
         backLabel="Tree Recommendations"
         actions={
           <Button asChild className="min-h-11">
-            <Link href="/app/plant-tree">Plant This Tree</Link>
+            <Link
+              href={
+                tree.commonName?.trim()
+                  ? `/app/plant-tree?species=${encodeURIComponent(tree.commonName.trim())}`
+                  : "/app/plant-tree"
+              }
+            >
+              Plant This Tree
+            </Link>
           </Button>
         }
       />

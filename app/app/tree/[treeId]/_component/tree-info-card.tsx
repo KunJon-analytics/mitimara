@@ -3,6 +3,7 @@ import { BadgeCheck, Calendar, Leaf, Target, User } from "lucide-react";
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
+import { SupporterBadge } from "@/components/app/supporter-badge";
 import {
   Card,
   CardContent,
@@ -10,7 +11,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type * as $Enums from "@/generated/prisma/enums";
-import { getTreeStageMeta } from "@/lib/app/status-mappers";
+import {
+  getTreeStageMeta,
+  isActiveSupporter,
+} from "@/lib/app/status-mappers";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 import { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
 import { AdditionalInfo } from "./additional-info";
@@ -18,7 +22,7 @@ import PlanterReportTreeLink from "./planter-report-tree-link";
 
 interface TreeInfoCardProps {
   treeId: string;
-  planter: { id: string; username: string };
+  planter: { id: string; username: string; supporterUntil?: Date | null };
   datePlanted: Date;
   treeStatus: $Enums.TreeStatus;
   additionalInfo: string;
@@ -79,8 +83,11 @@ export default function TreeInfoCard({
             />
             <div className="min-w-0">
               <dt className="text-xs text-muted-foreground">Planter</dt>
-              <dd className="truncate text-sm font-medium text-foreground">
-                @{planter.username}
+              <dd className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
+                <span className="truncate">@{planter.username}</span>
+                {isActiveSupporter(planter.supporterUntil) ? (
+                  <SupporterBadge compact />
+                ) : null}
               </dd>
             </div>
           </div>

@@ -5,17 +5,30 @@ import Link from "next/link";
 import { Plus, Target } from "lucide-react";
 
 import { EmptyState } from "@/components/app/operate-primitives";
+import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { BountyHuntCard, type BountyHunt } from "./bounty-hunt-card";
 
 type BountyHuntListParams = {
   bountyHuntsPromise: Promise<BountyHunt[]>;
+  creatorId?: string;
 };
 
-export function BountyHuntList({ bountyHuntsPromise }: BountyHuntListParams) {
+export function BountyHuntList({
+  bountyHuntsPromise,
+  creatorId,
+}: BountyHuntListParams) {
   const bountyHunts = use(bountyHuntsPromise);
+  const { session, isPending: isSessionPending } = useCurrentSession();
 
-  if (bountyHunts.length === 0) {
+  const visibleBounties = bountyHunts.filter((bounty) => {
+    if (bounty.paymentId) return true;
+    if (creatorId === undefined) return false;
+    if (isSessionPending) return false;
+    return session.isLoggedIn && session.id === creatorId;
+  });
+
+  if (visibleBounties.length === 0) {
     return (
       <EmptyState
         icon={<Target />}
@@ -35,7 +48,7 @@ export function BountyHuntList({ bountyHuntsPromise }: BountyHuntListParams) {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {bountyHunts.map((bounty) => (
+      {visibleBounties.map((bounty) => (
         <BountyHuntCard key={bounty.id} bounty={bounty} />
       ))}
     </div>

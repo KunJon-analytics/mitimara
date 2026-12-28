@@ -254,6 +254,9 @@ describe("tree single and list queries", () => {
     expect(args.select.mediaEvidence).toEqual({
       select: { id: true, type: true, url: true, milestoneId: true },
     });
+    expect(args.select.planter).toEqual({
+      select: { id: true, username: true, supporterUntil: true },
+    });
   });
 
   it("queryTreeById merges settled milestone verifications with legacy votes and never surfaces open-milestone verifications", async () => {
@@ -623,17 +626,96 @@ describe("bounty queries", () => {
     expect(args.select).toEqual(BOUNTY_CARD_SELECT);
   });
 
-  it("queryBountyHuntById returns the detail projection", async () => {
+  it("queryBountyHuntById returns the enriched detail projection", async () => {
     const db = createFakeDb();
     db.localBounty.findUnique.mockResolvedValue({ id: "b1" });
 
-    await queryBountyHuntById(db, "b1");
+    const result = await queryBountyHuntById(db, "b1");
     const args = lastArgs(db.localBounty.findUnique);
     expect(args.where).toEqual({ id: "b1" });
     expect(args.select).toMatchObject({
       creator: { select: { username: true, id: true } },
-      trees: { select: { isAuthentic: true } },
+      trees: {
+        where: { archivedAt: null },
+        select: { isAuthentic: true, status: true },
+      },
+      mode: true,
+      bountyClaimed: true,
+      survival90SweptAt: true,
+      survival365SweptAt: true,
+      participantRewards: { select: { userId: true } },
+      trancheRewards: {
+        select: {
+          userId: true,
+          stage: true,
+          treesPlanted: true,
+          treesVerified: true,
+          isClaimed: true,
+          claimedAmount: true,
+        },
+      },
       _count: { select: { participantRewards: true } },
+    });
+    expect(lastArgs(db.payment.findFirst)).toEqual({
+      where: {
+        type: "LOCAL_BOUNTY",
+        purposeId: "b1",
+        status: "INITIALIZED",
+      },
+      select: { paymentId: true },
+    });
+    expect(result?.hasPendingDeposit).toBe(false);
+    expect(result?.participantCount).toBe(0);
+  });
+
+  it("queryBountyHuntById counts distinct SURVIVAL_ESCROW tranche participants and detects pending deposits", async () => {
+    const db = createFakeDb();
+    db.localBounty.findUnique.mockResolvedValue({
+      id: "b1",
+      mode: "SURVIVAL_ESCROW",
+      participantRewards: [],
+      trancheRewards: [
+        { userId: "u1", stage: "PLANTING" },
+        { userId: "u1", stage: "SURVIVAL_90D" },
+        { userId: "u2", stage: "PLANTING" },
+      ],
+      _count: { participantRewards: 0 },
+    });
+    db.payment.findFirst.mockResolvedValue({ paymentId: "pay-pending" });
+
+    const result = await queryBountyHuntById(db, "b1");
+
+    expect(result?.participantCount).toBe(2);
+    expect(result?.hasPendingDeposit).toBe(true);
+  });
+
+  it("queryBountyHuntById counts distinct QUICK_PLANTING participant rewards and falls back to _count", async () => {
+    const db = createFakeDb();
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      id: "b-quick",
+      mode: "QUICK_PLANTING",
+      participantRewards: [{ userId: "u1" }, { userId: "u2" }],
+      trancheRewards: [],
+      _count: { participantRewards: 9 },
+    });
+    const quick = await queryBountyHuntById(db, "b-quick");
+    expect(quick?.participantCount).toBe(2);
+
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      id: "b-fallback",
+      mode: "QUICK_PLANTING",
+      participantRewards: [],
+      trancheRewards: [],
+      _count: { participantRewards: 4 },
+    });
+    const fallback = await queryBountyHuntById(db, "b-fallback");
+    expect(fallback?.participantCount).toBe(4);
+  });
+
+  it("BOUNTY_CARD_SELECT includes paymentId and mode", () => {
+    expect(BOUNTY_CARD_SELECT).toMatchObject({
+      paymentId: true,
+      mode: true,
     });
   });
 });

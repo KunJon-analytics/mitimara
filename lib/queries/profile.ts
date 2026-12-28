@@ -43,13 +43,15 @@ export async function queryUserProfile(
       accurateVerifications: true,
       totalVerifications: true,
       stewardSuspendedUntil: true,
+      supporterUntil: true,
+      freeAiRecsRemaining: true,
       bountyRewards: {
         where: { isClaimed: false },
         select: {
           id: true,
           treesPlanted: true,
           treesVerified: true,
-          localBounty: { select: { title: true } },
+          localBounty: { select: { title: true, endDate: true, mode: true } },
         },
       },
       treeRecommendations: {
@@ -58,6 +60,7 @@ export async function queryUserProfile(
           status: true,
           id: true,
           scientificName: true,
+          createdAt: true,
           latitude: true,
           longitude: true,
           description: true,

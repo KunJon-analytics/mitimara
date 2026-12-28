@@ -121,7 +121,7 @@ export function createInMemoryLifecycleStore(
             return failure(
               "bounty_not_eligible",
               400,
-              "Local bounty is not eligible for this location",
+              "Local bounty has not been funded yet",
             );
           }
           if (
@@ -131,7 +131,7 @@ export function createInMemoryLifecycleStore(
             return failure(
               "bounty_not_eligible",
               400,
-              "Local bounty is not eligible for this location",
+              "Local bounty is not currently active",
             );
           }
           const geometry = isWithinEvent({
@@ -145,7 +145,7 @@ export function createInMemoryLifecycleStore(
             return failure(
               "bounty_not_eligible",
               400,
-              "Local bounty is not eligible for this location",
+              "You are outside this local bounty's radius",
             );
           }
         }

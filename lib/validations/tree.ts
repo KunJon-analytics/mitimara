@@ -27,6 +27,7 @@ export function validateYouTubeUrl(url: string) {
 export const createTreeSchema = z.object({
   accessToken: z.string().min(1),
   localBountyId: z.string().min(1).optional(),
+  speciesName: z.string().trim().min(1).max(120).optional(),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
 });

@@ -3,6 +3,7 @@ import {
   createInngestAiStepPort,
   treeRecommendationWorkers,
 } from "@/lib/ai";
+import type { TreeRecommendationDebitKind } from "@/lib/ai/types";
 
 type TreeRecommendationRequestedEventData = Readonly<{
   requestId: string;
@@ -23,6 +24,13 @@ function readRequestId(value: unknown): string | null {
   return requestId;
 }
 
+function readDebitKind(value: unknown): TreeRecommendationDebitKind | undefined {
+  if (value === "free_rec" || value === "points") {
+    return value;
+  }
+  return undefined;
+}
+
 export const treeRecommendationRequested = inngest.createFunction(
   {
     id: "process-tree-recommendation",
@@ -34,6 +42,12 @@ export const treeRecommendationRequested = inngest.createFunction(
         isRecord(event.data.event.data)
           ? event.data.event.data.requestId
           : undefined;
+      const rawDebitKind: unknown =
+        isRecord(event.data) &&
+        isRecord(event.data.event) &&
+        isRecord(event.data.event.data)
+          ? event.data.event.data.debitKind
+          : undefined;
       const requestId = readRequestId(rawRequestId);
       if (requestId === null) {
         console.warn(
@@ -41,11 +55,13 @@ export const treeRecommendationRequested = inngest.createFunction(
         );
         return;
       }
+      const debitKind = readDebitKind(rawDebitKind);
       await treeRecommendationWorkers.fail(
         requestId,
         createInngestAiStepPort(
           step as unknown as Parameters<typeof createInngestAiStepPort>[0],
         ),
+        debitKind,
       );
     },
   },

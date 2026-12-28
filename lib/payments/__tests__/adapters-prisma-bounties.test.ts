@@ -6,17 +6,30 @@ describe("createPrismaPaymentStores — bounties", () => {
   it("reads deposit state, reads matching deposit record, and sets location", async () => {
     const { stores, prisma } = setupStores();
 
+    const endDate = new Date("2026-12-31T00:00:00.000Z");
     prisma.localBounty.findUnique.mockResolvedValueOnce({
       id: "bounty-1",
       totalBounty: 10,
       paymentId: "pay-1",
       creatorId: "creator-1",
+      endDate,
     });
     await expect(stores.bounties.getDepositState("bounty-1")).resolves.toEqual({
       id: "bounty-1",
       totalBounty: 10,
       paymentId: "pay-1",
       creatorId: "creator-1",
+      endDate,
+    });
+    expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      select: {
+        id: true,
+        totalBounty: true,
+        paymentId: true,
+        creatorId: true,
+        endDate: true,
+      },
     });
 
     const record = {

@@ -200,6 +200,80 @@ describe("PaymentSettlement.approveU2A", () => {
     expect(harness.stores.payments.size).toBe(0);
   });
 
+  it("rejects a deposit for an expired draft Local Bounty", async () => {
+    const harness = createTestPaymentHarness({
+      seed: {
+        bounties: [
+          makeBounty({
+            endDate: new Date("2026-12-21T12:00:00.000Z"),
+          }),
+        ],
+      },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-expired",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-expired");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "payment_conflict",
+      status: 409,
+      message:
+        "Local bounty end date has already passed. Update the bounty dates before depositing.",
+    });
+    expect(harness.stores.payments.size).toBe(0);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "approve"),
+    ).toHaveLength(0);
+  });
+
+  it("rejects a second concurrent INITIALIZED deposit payment for the same Local Bounty", async () => {
+    const harness = createTestPaymentHarness({
+      seed: {
+        bounties: [makeBounty()],
+        payments: [
+          makeStoredPayment({
+            paymentId: "pay-existing",
+            type: "LOCAL_BOUNTY",
+            purposeId: "bounty-1",
+            amount: 10,
+            status: "INITIALIZED",
+          }),
+        ],
+      },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-new",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      }),
+    );
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-new");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "payment_conflict",
+      status: 409,
+      message:
+        "Another deposit payment is already in progress for this local bounty",
+    });
+    expect(harness.stores.payments.size).toBe(1);
+    expect(harness.stores.payments.has("pay-new")).toBe(false);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "approve"),
+    ).toHaveLength(0);
+  });
+
   it("rejects a LOCAL_BOUNTY amount mismatch", async () => {
     const harness = createTestPaymentHarness({
       seed: { bounties: [makeBounty({ totalBounty: 10 })] },

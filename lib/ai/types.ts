@@ -216,6 +216,7 @@ export type TreeRecommendationEvent = Readonly<{
     requestId: string;
     latitude: number;
     longitude: number;
+    debitKind?: TreeRecommendationDebitKind;
   }>;
 }>;
 
@@ -267,6 +268,7 @@ export type TreeRecommendationWorkers = Readonly<{
   fail(
     requestId: string,
     steps: AiStepPort,
+    refundKind?: TreeRecommendationDebitKind,
   ): Promise<TreeRecommendationFailResult>;
 }>;
 

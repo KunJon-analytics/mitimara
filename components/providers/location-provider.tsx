@@ -140,6 +140,10 @@ export function LocationProvider({
   );
 }
 
+export function useOptionalLocation(): LocationContextType | null {
+  return useContext(LocationContext);
+}
+
 const useCurrentLocation = () => {
   const locationContext = useContext(LocationContext);
 

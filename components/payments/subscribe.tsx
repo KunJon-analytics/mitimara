@@ -102,7 +102,17 @@ const Subscribe = ({
 
         await window.Pi.createPayment(
           paymentData,
-          createPiPaymentCallbacks(accessToken)
+          createPiPaymentCallbacks(accessToken, {
+            onCompleted: () => {
+              queryClient.invalidateQueries({
+                queryKey: ["profile", session.id],
+              });
+              queryClient.invalidateQueries({
+                queryKey: ["epoch-rewards", session.id],
+              });
+              queryClient.invalidateQueries({ queryKey: ["nearby-tree"] });
+            },
+          })
         );
       } catch (error) {
         if (
@@ -119,6 +129,9 @@ const Subscribe = ({
       } finally {
         setOpen(false);
         queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
+        queryClient.invalidateQueries({
+          queryKey: ["epoch-rewards", session.id],
+        });
         queryClient.invalidateQueries({ queryKey: ["nearby-tree"] });
       }
     });

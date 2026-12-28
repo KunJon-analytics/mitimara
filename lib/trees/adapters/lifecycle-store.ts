@@ -98,17 +98,17 @@ export function createLifecycleStore(
           return failure(
             "bounty_not_eligible",
             400,
-            "Local bounty is not eligible for this location",
+            "Local bounty has not been funded yet",
           );
         }
         if (
           bounty.startDate.getTime() > now.getTime() ||
           bounty.endDate.getTime() < now.getTime()
-               ) {
+        ) {
           return failure(
             "bounty_not_eligible",
             400,
-            "Local bounty is not eligible for this location",
+            "Local bounty is not currently active",
           );
         }
         const geometry = isWithinEvent({
@@ -122,7 +122,7 @@ export function createLifecycleStore(
           return failure(
             "bounty_not_eligible",
             400,
-            "Local bounty is not eligible for this location",
+            "You are outside this local bounty's radius",
           );
         }
       }

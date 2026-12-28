@@ -1,9 +1,36 @@
 import { format } from "date-fns";
-import { Calendar, Coins, MapPin } from "lucide-react";
+import {
+  Calendar,
+  Coins,
+  MapPin,
+  Sprout,
+  Timer,
+  User,
+} from "lucide-react";
 
+import { StatusBadge } from "@/components/app/operate-primitives";
+import {
+  localBountyLogicConfig,
+  survivalEscrowConfig,
+} from "@/config/rules";
+import {
+  getTrancheBudgetPi,
+  getTrancheUnlockDate,
+  type SurvivalTrancheStage,
+} from "@/lib/local-bounty/utils";
+import { floorToStroops } from "@/lib/payments/rules/u2a";
 import { GetBountyHuntDetail } from "@/lib/validations/local-bounty/service";
 
 type GeneralInfoProps = { localHunt: GetBountyHuntDetail };
+
+const TRANCHE_STAGES: ReadonlyArray<{
+  stage: SurvivalTrancheStage;
+  label: string;
+}> = [
+  { stage: "PLANTING", label: "Planting" },
+  { stage: "SURVIVAL_90D", label: "90-Day Survival" },
+  { stage: "SURVIVAL_365D", label: "1-Year Survival" },
+];
 
 function formatDate(value: Date | string): string {
   const date = new Date(value);
@@ -11,10 +38,54 @@ function formatDate(value: Date | string): string {
   return format(date, "MMM d, yyyy");
 }
 
+function formatPi(value: number): string {
+  if (!Number.isFinite(value)) return "0";
+  return String(Math.round(value * 1e7) / 1e7);
+}
+
+function getModeLabel(mode: string | undefined): string {
+  return mode === "SURVIVAL_ESCROW" ? "Survival Escrow" : "Quick Planting";
+}
+
+function getTrancheState(
+  localHunt: NonNullable<GetBountyHuntDetail>,
+  stage: SurvivalTrancheStage,
+  now: Date,
+): { label: string; tone: "neutral" | "warning" | "success" } {
+  if (!localHunt.paymentId) {
+    return { label: "Draft", tone: "neutral" };
+  }
+  const sweptAt =
+    stage === "SURVIVAL_90D"
+      ? localHunt.survival90SweptAt
+      : stage === "SURVIVAL_365D"
+        ? localHunt.survival365SweptAt
+        : null;
+  if (sweptAt) {
+    return { label: "Swept to Pot", tone: "neutral" };
+  }
+  const unlockDate = getTrancheUnlockDate(new Date(localHunt.endDate), stage);
+  if (now.getTime() >= unlockDate.getTime()) {
+    return { label: "Unlocked", tone: "success" };
+  }
+  return { label: "Locked", tone: "warning" };
+}
+
 export function GeneralInfo({ localHunt }: GeneralInfoProps) {
   if (!localHunt) {
     return null;
   }
+
+  const totalBounty = Number.isFinite(localHunt.totalBounty)
+    ? localHunt.totalBounty
+    : 0;
+  const taxRate = localBountyLogicConfig.tax;
+  const tax = floorToStroops(totalBounty * taxRate);
+  const netEscrow = floorToStroops(totalBounty - tax);
+  const taxPercent = Math.round(taxRate * 100);
+  const mode = localHunt.mode ?? "QUICK_PLANTING";
+  const isSurvivalEscrow = mode === "SURVIVAL_ESCROW";
+  const now = new Date();
 
   return (
     <div className="space-y-4">
@@ -64,26 +135,114 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
           </div>
         </div>
 
+        <div className="flex items-start gap-2.5 rounded-sm border border-border bg-background p-3">
+          <User
+            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              Creator
+            </dt>
+            <dd className="mt-1 break-words text-sm font-medium text-foreground">
+              @{localHunt.creator.username}
+            </dd>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded-sm border border-border bg-background p-3">
+          {isSurvivalEscrow ? (
+            <Timer
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          ) : (
+            <Sprout
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          )}
+          <div className="min-w-0">
+            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              Bounty Mode
+            </dt>
+            <dd className="mt-1 text-sm font-medium text-foreground">
+              {getModeLabel(mode)}
+            </dd>
+            <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              {isSurvivalEscrow
+                ? "Escrowed into planting and survival tranches."
+                : "Single end-of-bounty proportional claim."}
+            </dd>
+          </div>
+        </div>
+
         <div className="flex items-center gap-2.5 rounded-sm border border-border bg-background p-3 sm:col-span-2">
           <Coins
             className="h-4 w-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                Total Bounty
+                Pool Breakdown
               </dt>
-              <dd className="mt-0.5 text-xs text-muted-foreground">
-                Pi pool for this Local Bounty
+              <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
+                Gross π {formatPi(totalBounty)} · {taxPercent}% Platform Fee π{" "}
+                {formatPi(tax)} · Net Escrow π {formatPi(netEscrow)}
               </dd>
             </div>
             <dd className="shrink-0 text-right font-display text-2xl font-extrabold tabular-nums text-foreground">
-              π {localHunt.totalBounty}
+              π {formatPi(netEscrow)}
             </dd>
           </div>
         </div>
       </dl>
+
+      {isSurvivalEscrow ? (
+        <section className="space-y-2.5 rounded-sm border border-border bg-background p-3">
+          <div>
+            <h3 className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              Survival Escrow Schedule
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              Each tranche unlocks relative to the Local Bounty end date. Empty
+              survival tranches sweep back to the Planter / Verifier Rewards
+              Pot.
+            </p>
+          </div>
+          <ul className="divide-y divide-border rounded-sm border border-border">
+            {TRANCHE_STAGES.map(({ stage, label }) => {
+              const fraction = survivalEscrowConfig.trancheFractions[stage];
+              const percent = Math.round(fraction * 100);
+              const budget = getTrancheBudgetPi(totalBounty, taxRate, stage);
+              const unlockDate = getTrancheUnlockDate(
+                new Date(localHunt.endDate),
+                stage,
+              );
+              const state = getTrancheState(localHunt, stage, now);
+              return (
+                <li
+                  key={stage}
+                  className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {label} {percent}%
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                      π {formatPi(budget)} · Unlocks {formatDate(unlockDate)}
+                    </p>
+                  </div>
+                  <StatusBadge tone={state.tone} className="w-fit">
+                    {state.label}
+                  </StatusBadge>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

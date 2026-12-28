@@ -1,10 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { addDays, isPast } from "date-fns";
-import { Info } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { isPast } from "date-fns";
+import { Info, Sprout, Timer } from "lucide-react";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { updateBountyHunt } from "@/actions/local-bounty/update-bounty";
@@ -21,12 +21,20 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  localBountyLogicConfig,
+  survivalEscrowConfig,
+} from "@/config/rules";
 import {
   updateBountySchema,
   UpdateBountySchema,
 } from "@/lib/validations/local-bounty/update";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
+
+const TITLE_MAX_LENGTH = 60;
+const DESCRIPTION_MAX_LENGTH = 200;
 
 type EditGeneralInfoProps = {
   defaultValues: UpdateBountySchema;
@@ -41,21 +49,50 @@ export function EditGeneralInfo({
 }: EditGeneralInfoProps) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
-  const addUpdateDate = isPast(addDays(defaultValues.endDate, 1));
+  const hasExpiredDate = isPast(new Date(defaultValues.endDate));
   const totalBountyLabel = Number.isFinite(defaultValues.totalBounty)
     ? defaultValues.totalBounty
     : 0;
+  const initialMode =
+    defaultValues.mode ??
+    (totalBountyLabel >= survivalEscrowConfig.defaultMinPi
+      ? "SURVIVAL_ESCROW"
+      : "QUICK_PLANTING");
 
   const form = useForm<UpdateBountySchema>({
     resolver: zodFormResolver(updateBountySchema),
-    defaultValues,
+    defaultValues: { ...defaultValues, mode: initialMode },
   });
 
+  const titleValue = useWatch({ control: form.control, name: "title" }) ?? "";
+  const descriptionValue =
+    useWatch({ control: form.control, name: "description" }) ?? "";
+  const watchedTotalBounty = useWatch({
+    control: form.control,
+    name: "totalBounty",
+  });
+  const watchedMode = useWatch({ control: form.control, name: "mode" });
+  const totalBountyValue = Number.isFinite(watchedTotalBounty)
+    ? watchedTotalBounty
+    : totalBountyLabel;
+  const requiresSurvivalEscrow =
+    totalBountyValue >= survivalEscrowConfig.defaultMinPi;
+
+  useEffect(() => {
+    if (requiresSurvivalEscrow && watchedMode !== "SURVIVAL_ESCROW") {
+      form.setValue("mode", "SURVIVAL_ESCROW", { shouldValidate: true });
+    }
+  }, [form, requiresSurvivalEscrow, watchedMode]);
+
   function onSubmit(values: UpdateBountySchema) {
+    const mode = requiresSurvivalEscrow
+      ? "SURVIVAL_ESCROW"
+      : (values.mode ?? initialMode);
     startTransition(async () => {
       try {
         const result = await updateBountyHunt({
           ...values,
+          mode,
         });
         if (result.success) {
           toast.success("Local Bounty updated");
@@ -69,6 +106,17 @@ export function EditGeneralInfo({
       }
     });
   }
+
+  const feePercent = Math.round(localBountyLogicConfig.tax * 100);
+  const plantingPct = Math.round(
+    survivalEscrowConfig.trancheFractions.PLANTING * 100,
+  );
+  const survival90Pct = Math.round(
+    survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100,
+  );
+  const survival365Pct = Math.round(
+    survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100,
+  );
 
   return (
     <Form {...form}>
@@ -84,7 +132,7 @@ export function EditGeneralInfo({
               {totalBountyLabel}
             </span>{" "}
             to activate it and make it public.
-            {addUpdateDate
+            {hasExpiredDate
               ? " Update the start and end dates so they are in the future."
               : ""}
           </p>
@@ -95,9 +143,14 @@ export function EditGeneralInfo({
           name="title"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Title</FormLabel>
+              <div className="flex items-center justify-between gap-2">
+                <FormLabel>Title</FormLabel>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {titleValue.length}/{TITLE_MAX_LENGTH}
+                </span>
+              </div>
               <FormControl>
-                <Input maxLength={120} {...field} />
+                <Input maxLength={TITLE_MAX_LENGTH} {...field} />
               </FormControl>
               <FormDescription>
                 Give this Local Bounty a clear title.
@@ -112,12 +165,18 @@ export function EditGeneralInfo({
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Description</FormLabel>
+              <div className="flex items-center justify-between gap-2">
+                <FormLabel>Description</FormLabel>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {descriptionValue.length}/{DESCRIPTION_MAX_LENGTH}
+                </span>
+              </div>
               <FormControl>
                 <Textarea
-                  maxLength={300}
+                  maxLength={DESCRIPTION_MAX_LENGTH}
                   className="min-h-24"
                   {...field}
+                  value={field.value ?? ""}
                 />
               </FormControl>
               <FormDescription>
@@ -179,7 +238,87 @@ export function EditGeneralInfo({
                 />
               </FormControl>
               <FormDescription>
-                Set the Pi pool for this Local Bounty.
+                Set the Pi pool for this Local Bounty. A {feePercent}% platform
+                fee applies when it is activated.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="mode"
+          render={({ field }) => (
+            <FormItem className="space-y-3">
+              <FormLabel>Bounty Mode</FormLabel>
+              <FormControl>
+                <RadioGroup
+                  value={
+                    requiresSurvivalEscrow ? "SURVIVAL_ESCROW" : field.value
+                  }
+                  onValueChange={field.onChange}
+                  className="grid gap-3 sm:grid-cols-2"
+                >
+                  <label
+                    htmlFor="edit-bounty-mode-survival"
+                    className="flex cursor-pointer items-start gap-3 rounded-sm border border-border bg-background p-4 transition-colors has-[[data-state=checked]]:border-primary"
+                  >
+                    <RadioGroupItem
+                      id="edit-bounty-mode-survival"
+                      value="SURVIVAL_ESCROW"
+                      className="mt-0.5"
+                    />
+                    <span className="min-w-0 space-y-1.5">
+                      <span className="flex items-center gap-2 font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                        <Timer className="h-4 w-4 text-primary" aria-hidden="true" />
+                        Survival Escrow
+                      </span>
+                      <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">
+                        Pre-funded tranches: {plantingPct}% planting,{" "}
+                        {survival90Pct}% 90-day survival, {survival365Pct}%
+                        1-year survival. Unlocks at bounty end, +
+                        {survivalEscrowConfig.day90UnlockOffsetDays} days, and +
+                        {survivalEscrowConfig.day365UnlockOffsetDays} days.
+                        Empty survival tranches sweep back to the Planter /
+                        Verifier Rewards Pot.
+                      </span>
+                    </span>
+                  </label>
+
+                  <label
+                    htmlFor="edit-bounty-mode-quick"
+                    aria-disabled={requiresSurvivalEscrow}
+                    className={`flex items-start gap-3 rounded-sm border border-border bg-background p-4 transition-colors has-[[data-state=checked]]:border-primary ${
+                      requiresSurvivalEscrow
+                        ? "cursor-not-allowed opacity-60"
+                        : "cursor-pointer"
+                    }`}
+                  >
+                    <RadioGroupItem
+                      id="edit-bounty-mode-quick"
+                      value="QUICK_PLANTING"
+                      disabled={requiresSurvivalEscrow}
+                      className="mt-0.5"
+                    />
+                    <span className="min-w-0 space-y-1.5">
+                      <span className="flex items-center gap-2 font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                        <Sprout className="h-4 w-4 text-primary" aria-hidden="true" />
+                        Quick Planting
+                      </span>
+                      <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">
+                        {requiresSurvivalEscrow
+                          ? `Available only below ${survivalEscrowConfig.defaultMinPi} Pi. Bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow mode.`
+                          : "Participants claim a proportional share of the remaining pool when the Local Bounty ends."}
+                      </span>
+                    </span>
+                  </label>
+                </RadioGroup>
+              </FormControl>
+              <FormDescription className="tabular-nums">
+                {requiresSurvivalEscrow
+                  ? `Total bounty is ${totalBountyValue} Pi, so this Local Bounty uses Survival Escrow mode.`
+                  : "Choose Survival Escrow for staged survival accountability, or Quick Planting for a single end-of-bounty claim."}
               </FormDescription>
               <FormMessage />
             </FormItem>

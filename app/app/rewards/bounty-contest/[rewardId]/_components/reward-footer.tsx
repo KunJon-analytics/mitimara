@@ -13,6 +13,7 @@ import { LoadingAnimation } from "@/components/common/loading-animation";
 
 type RewardFooterProps = {
   bountyEnded: boolean;
+  bountyFunded: boolean;
   rewardClaimed: boolean;
   userId: string;
   rewardId: string;
@@ -20,6 +21,7 @@ type RewardFooterProps = {
 
 const RewardFooter = ({
   bountyEnded,
+  bountyFunded,
   rewardClaimed,
   userId,
   rewardId,
@@ -53,8 +55,16 @@ const RewardFooter = ({
         } else {
           toast.error(response.data.error || "Unable to claim this reward.");
         }
-      } catch {
-        toast.error("Unable to claim this reward. Please try again.");
+      } catch (error) {
+        const responseData = axios.isAxiosError(error)
+          ? (error.response?.data as { error?: unknown } | undefined)
+          : undefined;
+        const message =
+          typeof responseData?.error === "string" &&
+          responseData.error.trim().length > 0
+            ? responseData.error
+            : "Unable to claim this reward. Please try again.";
+        toast.error(message);
       }
     });
   };
@@ -74,6 +84,11 @@ const RewardFooter = ({
         <div className="flex w-full items-center justify-center gap-2 text-sm font-medium text-success">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           Reward Claimed
+        </div>
+      ) : !bountyFunded ? (
+        <div className="flex w-full items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          This Local Bounty has not been funded yet.
         </div>
       ) : !bountyEnded ? (
         <div className="flex w-full items-center justify-center gap-2 text-sm text-muted-foreground">

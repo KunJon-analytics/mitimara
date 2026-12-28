@@ -112,6 +112,7 @@ export function verifyU2AApproval(input: {
   piPayment: PiPaymentSnapshot;
   caller: PaymentCaller;
   bounty: LocalBountyDepositState | null;
+  now?: Date;
 }):
   | {
       ok: true;
@@ -120,7 +121,7 @@ export function verifyU2AApproval(input: {
       purposeId: string;
     }
   | PaymentFailure {
-  const { piPayment, caller, bounty } = input;
+  const { piPayment, caller, bounty, now } = input;
 
   if (piPayment.direction !== "user_to_app") {
     return failure(
@@ -232,6 +233,17 @@ export function verifyU2AApproval(input: {
       "amount_mismatch",
       400,
       "Payment amount does not match the local bounty total",
+    );
+  }
+
+  if (
+    bounty.endDate &&
+    bounty.endDate.getTime() <= (now ?? new Date()).getTime()
+  ) {
+    return failure(
+      "payment_conflict",
+      409,
+      "Local bounty end date has already passed. Update the bounty dates before depositing.",
     );
   }
 

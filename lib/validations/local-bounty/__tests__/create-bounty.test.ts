@@ -24,7 +24,9 @@ import { localBountyLogicConfig } from "@/config/rules";
 import {
   createBountySchema,
   formBSchema,
+  getCreateDefaultValues,
 } from "@/lib/validations/local-bounty/create";
+import { updateBountySchema } from "@/lib/validations/local-bounty/update";
 
 const CALLER = {
   id: "user-1",
@@ -84,6 +86,108 @@ describe("local bounty mode validation", () => {
         endDate: new Date(Date.now() + 86_400_000),
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("local bounty validation hardening", () => {
+  it("evaluates past-date rules at parse time rather than module import time", () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const staleStart = new Date(Date.now() + 365 * dayMs);
+    const staleEnd = new Date(staleStart.getTime() + 10 * dayMs);
+
+    expect(
+      createBountySchema.safeParse(
+        baseParams({ startDate: staleStart, endDate: staleEnd }),
+      ).success,
+    ).toBe(true);
+
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(staleStart.getTime() + 180 * dayMs));
+      const createResult = createBountySchema.safeParse(
+        baseParams({ startDate: staleStart, endDate: staleEnd }),
+      );
+      expect(createResult.success).toBe(false);
+      if (!createResult.success) {
+        expect(createResult.error.issues.map((issue) => issue.message)).toContain(
+          "The past is not allowed",
+        );
+      }
+
+      const formBResult = formBSchema.safeParse({
+        title: "Park cleanup",
+        description: "Plant trees together",
+        totalBounty: 5,
+        startDate: staleStart,
+        endDate: staleEnd,
+      });
+      expect(formBResult.success).toBe(false);
+
+      const updateResult = updateBountySchema.safeParse({
+        accessToken: "tok-1",
+        id: "bounty-1",
+        title: "Park cleanup",
+        description: "Plant trees together",
+        totalBounty: 5,
+        startDate: staleStart,
+        endDate: staleEnd,
+      });
+      expect(updateResult.success).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("normalizes blank and whitespace descriptions to undefined", () => {
+    const result = createBountySchema.safeParse(
+      baseParams({ description: "   " }),
+    );
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.description).toBeUndefined();
+    }
+  });
+
+  it("aligns update limits with create and rejects QUICK_PLANTING at 10 Pi or more", () => {
+    const tooLongTitle = updateBountySchema.safeParse({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "x".repeat(61),
+      description: "Plant trees together",
+      totalBounty: 5,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+    });
+    expect(tooLongTitle.success).toBe(false);
+    if (!tooLongTitle.success) {
+      expect(tooLongTitle.error.issues.map((issue) => issue.message)).toContain(
+        "Title must be at most 60 characters.",
+      );
+    }
+
+    const forcedEscrow = updateBountySchema.safeParse({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 10,
+      mode: "QUICK_PLANTING",
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+    });
+    expect(forcedEscrow.success).toBe(false);
+    if (!forcedEscrow.success) {
+      expect(forcedEscrow.error.issues.map((issue) => issue.message)).toContain(
+        "Bounties of 10 Pi or more use Survival Escrow mode.",
+      );
+    }
+  });
+
+  it("getCreateDefaultValues returns fresh date objects each call", () => {
+    const first = getCreateDefaultValues();
+    const second = getCreateDefaultValues();
+    expect(first.startDate).not.toBe(second.startDate);
+    expect(first.endDate).not.toBe(second.endDate);
   });
 });
 

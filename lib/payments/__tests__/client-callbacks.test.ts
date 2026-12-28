@@ -215,6 +215,42 @@ describe("Pi client payment callbacks", () => {
     expect(headers?.Authorization).toBeUndefined();
   });
 
+  it("invokes onCompleted only after /payments/complete succeeds", async () => {
+    const callbacks = await loadCallbacks();
+    const onCompleted = vi.fn();
+    const onCancelled = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-hooks", {
+      onCompleted,
+      onCancelled,
+    });
+
+    await piCallbacks.onReadyForServerCompletion("pay-ok", "tx-ok");
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+    expect(onCancelled).not.toHaveBeenCalled();
+
+    mocks.post.mockRejectedValueOnce(new Error("complete failed"));
+    await expect(
+      piCallbacks.onReadyForServerCompletion("pay-fail", "tx-fail")
+    ).resolves.toBeUndefined();
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("invokes onCancelled when the User cancels a Pi payment", async () => {
+    const callbacks = await loadCallbacks();
+    const onCompleted = vi.fn();
+    const onCancelled = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-hooks", {
+      onCompleted,
+      onCancelled,
+    });
+
+    const result = piCallbacks.onCancel("pay-cancel-hook");
+    await result;
+
+    expect(onCancelled).toHaveBeenCalledTimes(1);
+    expect(onCompleted).not.toHaveBeenCalled();
+  });
+
   it("has zero remaining legacy singleton callback references under app, components, hooks, and lib", () => {
     const token = ["piPayment", "Callbacks"].join("");
     const roots = ["app", "components", "hooks", "lib"];

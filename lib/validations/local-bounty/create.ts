@@ -3,15 +3,19 @@ import { z } from "zod";
 
 import { survivalEscrowConfig } from "@/config/rules";
 
-const localBountyModeSchema = z
+export const localBountyModeSchema = z
   .enum(["QUICK_PLANTING", "SURVIVAL_ESCROW"])
   .optional();
 
-const SURVIVAL_ESCROW_REQUIRED_MESSAGE = `Bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow mode.`;
+export type LocalBountyModeValue =
+  | "QUICK_PLANTING"
+  | "SURVIVAL_ESCROW";
 
-function isValidBountyModeForAmount(data: {
+export const SURVIVAL_ESCROW_REQUIRED_MESSAGE = `Bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow mode.`;
+
+export function isValidBountyModeForAmount(data: {
   totalBounty: number;
-  mode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
+  mode?: LocalBountyModeValue;
 }): boolean {
   if (
     data.mode === "QUICK_PLANTING" &&
@@ -22,19 +26,60 @@ function isValidBountyModeForAmount(data: {
   return true;
 }
 
+export function resolveLocalBountyMode(
+  totalBounty: number,
+  requestedMode?: LocalBountyModeValue,
+): LocalBountyModeValue {
+  if (totalBounty >= survivalEscrowConfig.defaultMinPi) {
+    return "SURVIVAL_ESCROW";
+  }
+  return requestedMode ?? "QUICK_PLANTING";
+}
+
+const optionalDescriptionSchema = z.preprocess(
+  (value) => {
+    if (typeof value === "string" && value.trim().length === 0) {
+      return undefined;
+    }
+    return value;
+  },
+  z
+    .string()
+    .trim()
+    .min(3, { message: "Description must be at least 3 characters." })
+    .max(200, { message: "Description must be at most 200 characters." })
+    .optional(),
+);
+
+const notInPastRefinement = (value: Date) =>
+  value.getTime() >= subDays(new Date(), 1).getTime();
+
 // add refine to ensure end date is greater than start date
 // and start date is not later than today
 
-export const createDefaultValues = {
-  title: "Enter Local Bounty Title",
-  description:
-    "Describe your Local Bounty, including goals, rules, and rewards.",
-  radius: 0.5,
-  startDate: new Date(),
-  endDate: new Date(new Date().setMonth(new Date().getMonth() + 1)), // Default to one month from now
-  totalBounty: 100,
-  mode: "SURVIVAL_ESCROW" as const,
-};
+export function getCreateDefaultValues(): {
+  title: string;
+  description: string;
+  radius: number;
+  startDate: Date;
+  endDate: Date;
+  totalBounty: number;
+  mode: "SURVIVAL_ESCROW";
+} {
+  const now = new Date();
+  return {
+    title: "Enter Local Bounty Title",
+    description:
+      "Describe your Local Bounty, including goals, rules, and rewards.",
+    radius: 0.5,
+    startDate: new Date(now.getTime()),
+    endDate: new Date(new Date(now.getTime()).setMonth(now.getMonth() + 1)),
+    totalBounty: 100,
+    mode: "SURVIVAL_ESCROW",
+  };
+}
+
+export const createDefaultValues = getCreateDefaultValues();
 
 export const createBountySchema = z
   .object({
@@ -48,13 +93,17 @@ export const createBountySchema = z
       .max(60, {
         message: "Title must be at most 60 characters.",
       }),
-    description: z.string().min(3).max(200).optional(),
-    totalBounty: z.coerce.number().min(1, {
-      message: "Total bounty must be at least 1 Pi token.",
-    }),
+    description: optionalDescriptionSchema,
+    totalBounty: z.coerce
+      .number()
+      .finite({ message: "Total bounty must be a finite number." })
+      .min(1, {
+        message: "Total bounty must be at least 1 Pi token.",
+      }),
     //min radius of 100m
     radius: z.coerce
       .number()
+      .finite({ message: "Radius must be a finite number." })
       .min(0.1, {
         message: "Radius must be at least 0.1 km.",
       })
@@ -62,15 +111,23 @@ export const createBountySchema = z
         message: "Radius must be less than 1000 km.",
       }),
 
-    startDate: z.coerce.date().min(subDays(new Date(), 1), {
-      message: "The past is not allowed",
-    }),
+    startDate: z.coerce
+      .date()
+      .refine(notInPastRefinement, { message: "The past is not allowed" }),
     endDate: z.coerce
       .date()
-      .min(subDays(new Date(), 1), { message: "The past is not allowed" }),
+      .refine(notInPastRefinement, { message: "The past is not allowed" }),
 
-    centerLatitude: z.coerce.number().min(-90).max(90),
-    centerLongitude: z.coerce.number().min(-180).max(180),
+    centerLatitude: z.coerce
+      .number()
+      .finite({ message: "Latitude must be a finite number." })
+      .min(-90)
+      .max(90),
+    centerLongitude: z.coerce
+      .number()
+      .finite({ message: "Longitude must be a finite number." })
+      .min(-180)
+      .max(180),
     mode: localBountyModeSchema,
   })
   .refine((data) => isValidBountyModeForAmount(data), {
@@ -93,10 +150,19 @@ export const createBountySchema = z
 
 export const formASchema = z.object({
   accessToken: z.string().min(1),
-  centerLatitude: z.coerce.number().min(-90).max(90),
-  centerLongitude: z.coerce.number().min(-180).max(180),
+  centerLatitude: z.coerce
+    .number()
+    .finite({ message: "Latitude must be a finite number." })
+    .min(-90)
+    .max(90),
+  centerLongitude: z.coerce
+    .number()
+    .finite({ message: "Longitude must be a finite number." })
+    .min(-180)
+    .max(180),
   radius: z.coerce
     .number()
+    .finite({ message: "Radius must be a finite number." })
     .min(0.1, {
       message: "Radius must be at least 0.1 km.",
     })
@@ -115,20 +181,19 @@ export const formBSchema = z
       .max(60, {
         message: "Title must be at most 60 characters.",
       }),
-    description: z
-      .string()
-      .min(3, { message: "Description must be at least 3 characters." })
-      .max(200, { message: "Description must be at most 200 characters." })
-      .optional(),
-    totalBounty: z.coerce.number().min(1, {
-      message: "Total bounty must be at least 1 Pi token.",
-    }),
-    startDate: z.coerce.date().min(subDays(new Date(), 1), {
-      message: "The past is not allowed",
-    }),
+    description: optionalDescriptionSchema,
+    totalBounty: z.coerce
+      .number()
+      .finite({ message: "Total bounty must be a finite number." })
+      .min(1, {
+        message: "Total bounty must be at least 1 Pi token.",
+      }),
+    startDate: z.coerce
+      .date()
+      .refine(notInPastRefinement, { message: "The past is not allowed" }),
     endDate: z.coerce
       .date()
-      .min(subDays(new Date(), 1), { message: "The past is not allowed" }),
+      .refine(notInPastRefinement, { message: "The past is not allowed" }),
     mode: localBountyModeSchema,
   })
   .refine((data) => isValidBountyModeForAmount(data), {
@@ -145,7 +210,7 @@ export const formBSchema = z
     },
     {
       message: "End date must be later than start date",
-      path: ["startDate", "endDate"], // path of error
+      path: ["startDate", "endDate"],
     }
   );
 

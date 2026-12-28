@@ -8,6 +8,7 @@ import {
   getLocalBountyStatusMeta,
   getRecommendationStatusMeta,
   getTreeStageMeta,
+  isActiveSupporter,
 } from "@/lib/app/status-mappers";
 
 describe("getTreeStageMeta", () => {
@@ -158,6 +159,41 @@ describe("formatDistanceKm", () => {
       expect(formatDistanceKm(value)).toBeNull();
     },
   );
+});
+
+describe("isActiveSupporter", () => {
+  const now = new Date("2026-12-25T12:00:00.000Z");
+
+  it("returns true only when supporterUntil is strictly after now", () => {
+    expect(
+      isActiveSupporter(
+        new Date(now.getTime() + 60_000),
+        now,
+      ),
+    ).toBe(true);
+    expect(isActiveSupporter(now, now)).toBe(false);
+    expect(
+      isActiveSupporter(new Date(now.getTime() - 60_000), now),
+    ).toBe(false);
+  });
+
+  it("safely parses ISO strings and rejects missing or invalid values", () => {
+    expect(
+      isActiveSupporter(
+        new Date(now.getTime() + 60_000).toISOString(),
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      isActiveSupporter(
+        new Date(now.getTime() - 60_000).toISOString(),
+        now,
+      ),
+    ).toBe(false);
+    expect(isActiveSupporter("not-a-date", now)).toBe(false);
+    expect(isActiveSupporter(null, now)).toBe(false);
+    expect(isActiveSupporter(undefined, now)).toBe(false);
+  });
 });
 
 describe("getExchangeStatusMeta", () => {

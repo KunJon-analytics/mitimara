@@ -16,8 +16,14 @@ export const onIncompletePaymentFound: OnIncompletePaymentFound = async (
   });
 };
 
+export type PiPaymentCallbackHooks = Readonly<{
+  onCompleted?: () => void;
+  onCancelled?: () => void;
+}>;
+
 export function createPiPaymentCallbacks(
-  accessToken: string
+  accessToken: string,
+  hooks?: PiPaymentCallbackHooks
 ): PiCallbacks<PaymentDTOMemo> {
   const authConfig = {
     headers: {
@@ -51,6 +57,7 @@ export function createPiPaymentCallbacks(
         { paymentId, txid },
         authConfig
       );
+      hooks?.onCompleted?.();
       toast.success("Payment successfully completed");
     } catch (error) {
       console.error("onReadyForServerCompletion", error);
@@ -61,6 +68,7 @@ export function createPiPaymentCallbacks(
   };
 
   const onCancel = (paymentId: string) => {
+    hooks?.onCancelled?.();
     toast.error("Payment was cancelled");
     return axiosClient.post("/payments/cancel", { paymentId }, authConfig);
   };

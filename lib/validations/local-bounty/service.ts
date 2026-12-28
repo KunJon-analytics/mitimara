@@ -1,4 +1,5 @@
 import type { BountyHuntDetail } from "@/lib/queries/types";
+import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 
 export type GetBountyHuntDetail = BountyHuntDetail | null;
 
@@ -13,4 +14,5 @@ export type BountyHuntModalParam = {
   centerLongitude: number;
   centerLatitude: number;
   totalBounty: number;
+  mode?: LocalBountyMode;
 };

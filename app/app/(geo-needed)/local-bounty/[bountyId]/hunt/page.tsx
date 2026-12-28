@@ -51,6 +51,14 @@ export default async function PlantBountyTree({
           {activeBounty.title}
         </span>
         <span className="text-muted-foreground">
+          Mode{" "}
+          <strong className="font-semibold text-foreground">
+            {activeBounty.mode === "SURVIVAL_ESCROW"
+              ? "Survival Escrow"
+              : "Quick Planting"}
+          </strong>
+        </span>
+        <span className="text-muted-foreground">
           Pool{" "}
           <strong className="font-semibold tabular-nums text-foreground">
             π {activeBounty.totalBounty}

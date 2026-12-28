@@ -8,16 +8,29 @@ import {
   UpdateBountySchema,
   updateBountySchema,
 } from "@/lib/validations/local-bounty/update";
+import { resolveLocalBountyMode } from "@/lib/validations/local-bounty/create";
 import { requireCaller } from "@/lib/auth";
 
 export async function updateBountyHunt(params: UpdateBountySchema) {
   const validatedFields = updateBountySchema.safeParse(params);
 
   if (!validatedFields.success) {
-    return { error: "Invalid params!", success: false };
+    const firstIssue = validatedFields.error.issues[0];
+    const message =
+      firstIssue?.path[0] === "mode" &&
+      typeof firstIssue.message === "string" &&
+      firstIssue.message.length > 0
+        ? firstIssue.message
+        : "Invalid params!";
+    return { error: message, success: false };
   }
 
-  const { id, accessToken, ...data } = validatedFields.data;
+  const { id, accessToken, mode: requestedMode, ...data } =
+    validatedFields.data;
+
+  if (endOfDay(data.endDate).getTime() <= Date.now()) {
+    return { success: false as const, error: "End date must be in the future" };
+  }
 
   const auth = await requireCaller(accessToken);
   if (!auth.ok) {
@@ -25,21 +38,85 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
   }
   const { caller } = auth;
   try {
-    await prisma.localBounty.update({
-      where: {
-        id,
-        paymentId: null,
-        creatorId: caller.id,
-      },
-      data: {
-        ...data,
-        startDate: startOfDay(data.startDate),
-        endDate: endOfDay(data.endDate),
-      },
-      select: { id: true },
-    });
+    const outcome = await prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.localBounty.findUnique({
+          where: { id },
+          select: {
+            id: true,
+            creatorId: true,
+            paymentId: true,
+            mode: true,
+          },
+        });
 
-    revalidatePath(`/app/bounty-hunt/${id}`);
+        if (!existing) {
+          return { success: false as const, error: "Local bounty not found" };
+        }
+        if (existing.creatorId !== caller.id) {
+          return {
+            success: false as const,
+            error: "You can only edit Local Bounties you created",
+          };
+        }
+        if (existing.paymentId !== null) {
+          return {
+            success: false as const,
+            error: "Only unfunded draft Local Bounties can be edited",
+          };
+        }
+
+        const activePayment = await tx.payment.findFirst({
+          where: {
+            type: "LOCAL_BOUNTY",
+            purposeId: id,
+            status: { not: "CANCELLED" },
+          },
+          select: { paymentId: true },
+        });
+        if (activePayment) {
+          return {
+            success: false as const,
+            error:
+              "Another deposit payment is already in progress for this local bounty",
+          };
+        }
+
+        const mode = resolveLocalBountyMode(
+          data.totalBounty,
+          requestedMode ?? existing.mode,
+        );
+
+        const updated = await tx.localBounty.updateMany({
+          where: { id, paymentId: null, creatorId: caller.id },
+          data: {
+            ...data,
+            mode,
+            startDate: startOfDay(data.startDate),
+            endDate: endOfDay(data.endDate),
+          },
+        });
+
+        if (updated.count !== 1) {
+          return {
+            success: false as const,
+            error: "Only unfunded draft Local Bounties you created can be edited.",
+          };
+        }
+
+        return { success: true as const };
+      },
+      { isolationLevel: "Serializable" },
+    );
+
+    if (!outcome.success) {
+      return outcome;
+    }
+
+    revalidatePath(`/app/local-bounty/${id}`);
+    revalidatePath("/app/local-bounty");
+    revalidatePath("/app/local-bounty/active");
+    revalidatePath(`/app/local-bounty/creator/${caller.id}`);
     return { success: true };
   } catch (error) {
     console.error("Failed to update bounty hunt:", error);

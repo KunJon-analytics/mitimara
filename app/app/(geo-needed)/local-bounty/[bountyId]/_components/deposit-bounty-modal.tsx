@@ -3,7 +3,7 @@
 import { useTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pi } from "lucide-react";
+import { Copy, Pi } from "lucide-react";
 import { toast } from "sonner";
 
 import { LoadingAnimation } from "@/components/common/loading-animation";
@@ -19,7 +19,10 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
+import { localBountyLogicConfig } from "@/config/rules";
 import { siteConfig } from "@/config/site";
+import type { LocalBountyMode } from "@/lib/local-bounty/utils";
+import { floorToStroops } from "@/lib/payments/rules/u2a";
 import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import { cn } from "@/lib/utils";
 import { PaymentDTOMemo } from "@/types/pi";
@@ -28,22 +31,58 @@ type DepositBountyProps = ButtonProps & {
   amount: number;
   bountyId: string;
   bountyTitle: string;
+  mode?: LocalBountyMode;
 };
+
+function formatPi(value: number): string {
+  if (!Number.isFinite(value)) return "0";
+  return String(Math.round(value * 1e7) / 1e7);
+}
 
 const DepositBountyModal = ({
   className,
   bountyId,
   amount,
   bountyTitle,
+  mode = "QUICK_PLANTING",
+  disabled,
   ...props
 }: DepositBountyProps) => {
   const [open, setOpen] = useState(false);
-  const { logout, session, accessToken } = useCurrentSession();
+  const { logout, session, accessToken, isPiBrowser, status } =
+    useCurrentSession();
   const [isPending, startTransition] = useTransition();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const canTransact = status === "success";
+
+  const taxRate = localBountyLogicConfig.tax;
+  const feePercent = Math.round(taxRate * 100);
+  const tax = floorToStroops(amount * taxRate);
+  const netEscrow = floorToStroops(amount - tax);
+  const modeLabel =
+    mode === "SURVIVAL_ESCROW" ? "Survival Escrow" : "Quick Planting";
+
+  const onCopyPageUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success(
+        "Page URL copied — open it in Pi Browser to deposit for this Local Bounty",
+      );
+    } catch {
+      toast.error(
+        "Copy this URL from your address bar to open in Pi Browser.",
+      );
+    }
+  };
 
   function depositBounty() {
+    if (disabled) return;
+    if (!isPiBrowser) {
+      toast.info("Open MitiMara in Pi Browser to complete Pi Payments.");
+      return;
+    }
+
     startTransition(async () => {
       try {
         if (!accessToken) {
@@ -61,18 +100,28 @@ const DepositBountyModal = ({
           metadata: { purpose: bountyId, type: "LOCAL_BOUNTY" },
         };
 
+        const onCompleted = () => {
+          toast.success("Local Bounty deposit submitted", {
+            description:
+              "Your Local Bounty will activate after Payment Settlement completes.",
+          });
+          setOpen(false);
+          queryClient.invalidateQueries({
+            queryKey: ["profile", session.id],
+          });
+          queryClient.invalidateQueries({
+            queryKey: ["epoch-rewards", session.id],
+          });
+          router.refresh();
+        };
+
         await window.Pi.createPayment(
           paymentData,
-          createPiPaymentCallbacks(accessToken)
+          createPiPaymentCallbacks(accessToken, {
+            onCompleted,
+            onCancelled: () => setOpen(false),
+          }),
         );
-
-        toast.success("Local Bounty deposit submitted", {
-          description:
-            "Your Local Bounty will activate after Payment Settlement completes.",
-        });
-        setOpen(false);
-        queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
-        router.refresh();
       } catch (error) {
         if (
           error instanceof Error &&
@@ -82,7 +131,7 @@ const DepositBountyModal = ({
           toast.error("Session expired, please sign in again.");
         } else {
           toast.error(
-            "Unable to start the Pi Payment. Try again from Pi Browser."
+            "Unable to start the Pi Payment. Try again from Pi Browser.",
           );
         }
       }
@@ -96,16 +145,17 @@ const DepositBountyModal = ({
           type="button"
           className={cn("min-h-11 w-full sm:w-auto", className)}
           {...props}
+          disabled={disabled || !canTransact}
         >
           <Pi className="h-4 w-4" aria-hidden="true" />
-          Deposit π{amount} to Activate
+          Deposit π{formatPi(amount)} to Activate
         </Button>
       </CredenzaTrigger>
       <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle>Activate Local Bounty</CredenzaTitle>
           <CredenzaDescription>
-            Deposit π{amount} to activate{" "}
+            Deposit π{formatPi(amount)} to activate{" "}
             <span className="font-semibold text-foreground">
               {bountyTitle}
             </span>
@@ -113,20 +163,82 @@ const DepositBountyModal = ({
             verify Trees within its radius.
           </CredenzaDescription>
         </CredenzaHeader>
-        <CredenzaFooter>
-          <CredenzaClose asChild>
-            <Button type="button" variant="outline">
-              Cancel
-            </Button>
-          </CredenzaClose>
-          <Button
-            type="button"
-            onClick={() => depositBounty()}
-            disabled={isPending}
-          >
-            {isPending ? <LoadingAnimation /> : `Deposit π${amount}`}
-          </Button>
-        </CredenzaFooter>
+
+        <div className="space-y-4">
+          <dl className="grid grid-cols-2 gap-2 text-sm">
+            <div className="rounded-sm border border-border bg-muted/40 p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Bounty Mode
+              </dt>
+              <dd className="mt-1 font-semibold text-foreground">
+                {modeLabel}
+              </dd>
+            </div>
+            <div className="rounded-sm border border-border bg-muted/40 p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Gross Pool
+              </dt>
+              <dd className="mt-1 font-semibold tabular-nums text-foreground">
+                π {formatPi(amount)}
+              </dd>
+            </div>
+            <div className="rounded-sm border border-border bg-muted/40 p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                {feePercent}% Platform Fee
+              </dt>
+              <dd className="mt-1 font-semibold tabular-nums text-foreground">
+                π {formatPi(tax)}
+              </dd>
+            </div>
+            <div className="rounded-sm border border-border bg-muted/40 p-3">
+              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                Net Escrow
+              </dt>
+              <dd className="mt-1 font-semibold tabular-nums text-foreground">
+                π {formatPi(netEscrow)}
+              </dd>
+            </div>
+          </dl>
+
+          {!isPiBrowser ? (
+            <>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                On-chain Pi Payments run inside Pi Browser for native wallet
+                signing. Copy this page link and open it in Pi Browser to
+                deposit. Your Pi Sign-In session here stays active.
+              </p>
+              <CredenzaFooter>
+                <Button type="button" onClick={onCopyPageUrl}>
+                  <Copy className="h-4 w-4" aria-hidden="true" /> Copy Page URL
+                </Button>
+                <CredenzaClose asChild>
+                  <Button variant="outline" type="button">
+                    Close
+                  </Button>
+                </CredenzaClose>
+              </CredenzaFooter>
+            </>
+          ) : (
+            <CredenzaFooter>
+              <CredenzaClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </CredenzaClose>
+              <Button
+                type="button"
+                onClick={() => depositBounty()}
+                disabled={isPending || disabled || !canTransact}
+              >
+                {isPending ? (
+                  <LoadingAnimation />
+                ) : (
+                  `Deposit π${formatPi(amount)}`
+                )}
+              </Button>
+            </CredenzaFooter>
+          )}
+        </div>
       </CredenzaContent>
     </Credenza>
   );

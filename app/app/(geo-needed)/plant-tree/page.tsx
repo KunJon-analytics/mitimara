@@ -17,7 +17,16 @@ const PLANTING_STEPS = [
   },
 ] as const;
 
-export default function PlantTree() {
+type PlantTreePageProps = {
+  searchParams: Promise<{ species?: string | string[] }>;
+};
+
+export default async function PlantTree({ searchParams }: PlantTreePageProps) {
+  const resolvedSearchParams = await searchParams;
+  const rawSpecies = resolvedSearchParams.species;
+  const speciesValue = Array.isArray(rawSpecies) ? rawSpecies[0] : rawSpecies;
+  const initialSpecies = speciesValue?.trim().slice(0, 120) || undefined;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -62,7 +71,7 @@ export default function PlantTree() {
 
       <div className="space-y-4">
         <TreeLocationContainer />
-        <PlantTreeForm />
+        <PlantTreeForm initialSpecies={initialSpecies} />
       </div>
     </div>
   );

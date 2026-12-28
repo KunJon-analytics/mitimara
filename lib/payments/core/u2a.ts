@@ -42,9 +42,28 @@ export function createU2APaymentMethods(
           ? await stores.bounties.getDepositState(piPayment.purposeId)
           : null;
 
-      const approval = verifyU2AApproval({ piPayment, caller, bounty });
+      const approval = verifyU2AApproval({
+        piPayment,
+        caller,
+        bounty,
+        now: (deps.now ?? (() => new Date()))(),
+      });
       if (!approval.ok) {
         return approval;
+      }
+
+      if (approval.type === "LOCAL_BOUNTY") {
+        const activeForBounty = await stores.payments.findActiveByPurpose(
+          "LOCAL_BOUNTY",
+          approval.purposeId,
+        );
+        if (activeForBounty && activeForBounty.paymentId !== paymentId) {
+          return paymentFailure(
+            "payment_conflict",
+            409,
+            "Another deposit payment is already in progress for this local bounty",
+          );
+        }
       }
 
       if (piPayment.status.cancelled || piPayment.status.userCancelled) {

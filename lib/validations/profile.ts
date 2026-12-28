@@ -11,6 +11,8 @@ export const profileSchema = z
     accurateVerifications: z.number(),
     totalVerifications: z.number(),
     stewardSuspendedUntil: z.coerce.date().nullable(),
+    supporterUntil: z.coerce.date().nullable().default(null),
+    freeAiRecsRemaining: z.number().default(0),
     _count: z.object({
       plantedTrees: z.number(),
       treeVerifications: z.number(),
@@ -20,7 +22,11 @@ export const profileSchema = z
         id: z.string(),
         treesPlanted: z.number(),
         treesVerified: z.number(),
-        localBounty: z.object({ title: z.string() }),
+        localBounty: z.object({
+          title: z.string(),
+          endDate: z.coerce.date().optional(),
+          mode: z.nativeEnum($Enums.LocalBountyMode).optional(),
+        }),
       })
       .array(),
     treeRecommendations: z
@@ -33,6 +39,7 @@ export const profileSchema = z
         latitude: z.number().min(-90).max(90),
         longitude: z.number().min(-180).max(180),
         status: z.nativeEnum($Enums.TreeRecommendationStatus),
+        createdAt: z.coerce.date().optional(),
       })
       .array(),
   })

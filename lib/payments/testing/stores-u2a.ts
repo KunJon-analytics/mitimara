@@ -231,6 +231,7 @@ export function createInMemoryU2APorts(
         totalBounty: bounty.totalBounty,
         paymentId: bounty.paymentId,
         creatorId: bounty.creatorId,
+        endDate: bounty.endDate,
       };
     },
     async getForDeposit(

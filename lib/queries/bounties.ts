@@ -10,6 +10,9 @@ type BountyQueryDb = {
     findFirst(args: unknown): Promise<unknown>;
     findMany(args: unknown): Promise<unknown>;
   };
+  payment?: {
+    findFirst(args: unknown): Promise<unknown>;
+  };
 };
 
 export const BOUNTY_CARD_SELECT = {
@@ -21,6 +24,8 @@ export const BOUNTY_CARD_SELECT = {
   startDate: true,
   endDate: true,
   totalBounty: true,
+  paymentId: true,
+  mode: true,
 } as const;
 
 const LOCAL_BOUNTY_SUMMARY_SELECT = {
@@ -34,13 +39,14 @@ const LOCAL_BOUNTY_SUMMARY_SELECT = {
   endDate: true,
   description: true,
   location: true,
+  mode: true,
 } as const;
 
 export async function queryBountyHuntById(
   db: BountyQueryDb,
   id: string,
 ): Promise<BountyHuntDetail | null> {
-  return (await db.localBounty.findUnique({
+  const row = (await db.localBounty.findUnique({
     where: { id },
     select: {
       centerLatitude: true,
@@ -54,13 +60,68 @@ export async function queryBountyHuntById(
       endDate: true,
       title: true,
       totalBounty: true,
+      mode: true,
+      bountyClaimed: true,
+      survival90SweptAt: true,
+      survival365SweptAt: true,
       creator: {
         select: { username: true, id: true },
       },
-      trees: { select: { isAuthentic: true } },
+      trees: {
+        where: { archivedAt: null },
+        select: { isAuthentic: true, status: true },
+      },
+      participantRewards: { select: { userId: true } },
+      trancheRewards: {
+        select: {
+          userId: true,
+          stage: true,
+          treesPlanted: true,
+          treesVerified: true,
+          isClaimed: true,
+          claimedAmount: true,
+        },
+      },
       _count: { select: { participantRewards: true } },
     },
   })) as BountyHuntDetail | null;
+
+  if (!row) {
+    return null;
+  }
+
+  const pendingDeposit = db.payment
+    ? await db.payment.findFirst({
+        where: {
+          type: "LOCAL_BOUNTY",
+          purposeId: id,
+          status: "INITIALIZED",
+        },
+        select: { paymentId: true },
+      })
+    : null;
+
+  const trancheRewards = Array.isArray(row.trancheRewards)
+    ? row.trancheRewards
+    : [];
+  const participantRewards = Array.isArray(row.participantRewards)
+    ? row.participantRewards
+    : [];
+  const participantSource =
+    row.mode === "SURVIVAL_ESCROW" ? trancheRewards : participantRewards;
+  const distinctParticipants = new Set(
+    participantSource.map((participant) => participant.userId),
+  ).size;
+  const participantCount =
+    participantSource.length > 0
+      ? distinctParticipants
+      : (row._count?.participantRewards ?? 0);
+
+  return {
+    ...row,
+    hasPendingDeposit: Boolean(pendingDeposit),
+    participantCount,
+  };
 }
 
 export async function queryActiveContest(

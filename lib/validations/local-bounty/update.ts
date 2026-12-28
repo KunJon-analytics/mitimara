@@ -1,6 +1,30 @@
 import { subDays } from "date-fns";
 import { z } from "zod";
 
+import {
+  isValidBountyModeForAmount,
+  localBountyModeSchema,
+  SURVIVAL_ESCROW_REQUIRED_MESSAGE,
+} from "./create";
+
+const optionalDescriptionSchema = z.preprocess(
+  (value) => {
+    if (typeof value === "string" && value.trim().length === 0) {
+      return undefined;
+    }
+    return value;
+  },
+  z
+    .string()
+    .trim()
+    .min(3, { message: "Description must be at least 3 characters." })
+    .max(200, { message: "Description must be at most 200 characters." })
+    .optional(),
+);
+
+const notInPastRefinement = (value: Date) =>
+  value.getTime() >= subDays(new Date(), 1).getTime();
+
 export const updateBountySchema = z
   .object({
     title: z
@@ -8,21 +32,29 @@ export const updateBountySchema = z
       .min(3, {
         message: "Title must be at least 3 characters.",
       })
-      .max(120, {
-        message: "Title must not be more than 3 characters.",
+      .max(60, {
+        message: "Title must be at most 60 characters.",
       }),
-    description: z.string().min(1).max(300).optional(),
-    totalBounty: z.coerce.number().min(1, {
-      message: "Total bounty must be at least 1 Pi token.",
-    }),
-    startDate: z.coerce.date().min(subDays(new Date(), 1), {
-      message: "The past is not allowed",
-    }),
+    description: optionalDescriptionSchema,
+    totalBounty: z.coerce
+      .number()
+      .finite({ message: "Total bounty must be a finite number." })
+      .min(1, {
+        message: "Total bounty must be at least 1 Pi token.",
+      }),
+    startDate: z.coerce
+      .date()
+      .refine(notInPastRefinement, { message: "The past is not allowed" }),
     accessToken: z.string().min(1),
     id: z.string().min(1),
     endDate: z.coerce
       .date()
-      .min(subDays(new Date(), 1), { message: "The past is not allowed" }),
+      .refine(notInPastRefinement, { message: "The past is not allowed" }),
+    mode: localBountyModeSchema,
+  })
+  .refine((data) => isValidBountyModeForAmount(data), {
+    message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,
+    path: ["mode"],
   })
   .refine(
     (data) => {
@@ -34,7 +66,7 @@ export const updateBountySchema = z
     },
     {
       message: "End date must be later than start date",
-      path: ["startDate", "endDate"], // path of error
+      path: ["startDate", "endDate"],
     }
   );
 

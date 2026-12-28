@@ -109,6 +109,23 @@ const GeneralInfoModal = ({
               </div>
             </div>
 
+            <div className="flex items-start gap-2.5">
+              <Target
+                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">
+                  Bounty Mode
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {localHunt.mode === "SURVIVAL_ESCROW"
+                    ? "Survival Escrow"
+                    : "Quick Planting"}
+                </p>
+              </div>
+            </div>
+
             <Separator />
 
             <div className="flex items-center justify-between gap-3">

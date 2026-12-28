@@ -9,6 +9,7 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
+import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 import {
   getLocalBountyCountdown,
   getLocalBountyStatusMeta,
@@ -24,6 +25,7 @@ export type BountyHunt = {
   endDate: Date;
   totalBounty: number;
   paymentId?: string | null;
+  mode?: LocalBountyMode;
 };
 
 function formatDate(value: Date | string): string {
@@ -32,14 +34,19 @@ function formatDate(value: Date | string): string {
   return format(date, "MMM d, yyyy");
 }
 
+function getModeLabel(mode?: LocalBountyMode): string {
+  return mode === "SURVIVAL_ESCROW" ? "Survival Escrow" : "Quick Planting";
+}
+
 export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
   const statusInput = {
     startDate: bounty.startDate,
     endDate: bounty.endDate,
-    paymentId: bounty.paymentId === undefined ? "paid" : bounty.paymentId,
+    paymentId: bounty.paymentId ?? null,
   };
   const statusMeta = getLocalBountyStatusMeta(statusInput);
   const countdown = getLocalBountyCountdown(statusInput);
+  const modeLabel = getModeLabel(bounty.mode);
 
   return (
     <Link
@@ -60,6 +67,9 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
             <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
             {formatDate(bounty.startDate)} – {formatDate(bounty.endDate)}
           </p>
+          <span className="inline-flex w-fit items-center rounded-sm border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold leading-none text-foreground">
+            {modeLabel}
+          </span>
         </CardHeader>
 
         <CardContent className="flex-1 space-y-2 p-4 pt-0 text-sm">

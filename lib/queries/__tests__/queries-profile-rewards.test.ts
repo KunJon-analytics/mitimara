@@ -59,6 +59,39 @@ describe("profile queries", () => {
     expect(db.tree.findFirst).not.toHaveBeenCalled();
   });
 
+  it("queryUserProfile selects supporter fields, recommendation createdAt, and bounty reward endDate/mode", async () => {
+    const db = createFakeDb();
+    const supporterUntil = new Date("2027-01-15T00:00:00.000Z");
+    db.user.findUnique.mockResolvedValue({
+      points: 12,
+      supporterUntil,
+      freeAiRecsRemaining: 3,
+      _count: { plantedTrees: 1, treeVerifications: 2 },
+      bountyRewards: [],
+      treeRecommendations: [],
+    });
+
+    const result = await queryUserProfile(db, "u1");
+    const args = lastArgs(db.user.findUnique);
+
+    expect(args.select).toMatchObject({
+      supporterUntil: true,
+      freeAiRecsRemaining: true,
+      bountyRewards: {
+        select: {
+          localBounty: {
+            select: { title: true, endDate: true, mode: true },
+          },
+        },
+      },
+      treeRecommendations: {
+        select: { createdAt: true },
+      },
+    });
+    expect(result?.supporterUntil).toBe(supporterUntil);
+    expect(result?.freeAiRecsRemaining).toBe(3);
+  });
+
   it("queryUserProfile returns null when missing and queryReferrer/leaderboard use minimal projections", async () => {
     const db = createFakeDb();
     db.user.findUnique.mockResolvedValue(null);
@@ -209,15 +242,20 @@ describe("rewards queries", () => {
     expect(await queryCompletedTreeRecommendation(db, "r3")).toBeNull();
   });
 
-  it("queryParticipantRewardDetail queries by id", async () => {
+  it("queryParticipantRewardDetail queries by id and selects bounty mode/paymentId", async () => {
     const db = createFakeDb();
     db.participantReward.findUnique.mockResolvedValue({ userId: "u1" });
 
     await expect(queryParticipantRewardDetail(db, "r1")).resolves.toEqual({
       userId: "u1",
     });
-    expect(lastArgs(db.participantReward.findUnique).where).toEqual({
+    const args = lastArgs(db.participantReward.findUnique);
+    expect(args.where).toEqual({
       id: "r1",
+    });
+    expect(args.select.localBounty.select).toMatchObject({
+      mode: true,
+      paymentId: true,
     });
   });
 });

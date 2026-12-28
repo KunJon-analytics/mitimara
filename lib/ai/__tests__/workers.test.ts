@@ -364,6 +364,34 @@ describe("createTreeRecommendationWorkers.fail", () => {
     expect(harness.store.failRefundCount).toBe(1);
   });
 
+  it("refunds a free supporter rec when called with free_rec refundKind", async () => {
+    const harness = createTestAiHarness({ cost: 2 });
+    harness.store.seedPending({
+      requestId: "req-free",
+      userId: "user-1",
+      latitude: 1,
+      longitude: 2,
+    });
+    harness.store.setBalance("user-1", 10);
+    harness.store.setFreeAiRecs("user-1", 0);
+
+    const result = await harness.workers.fail(
+      "req-free",
+      createSimulatedAiStepPort(),
+      "free_rec",
+    );
+
+    expect(result).toEqual({ outcome: "failed", refunded: 0 });
+    expect(harness.store.getBalance("user-1")).toBe(10);
+    expect(harness.store.getFreeAiRecs("user-1")).toBe(1);
+    expect(harness.store.freeRefundCount).toBe(1);
+    expect(harness.store.refundedTotal).toBe(0);
+    expect(harness.store.rows.get("req-free")).toMatchObject({
+      status: "FAILED",
+      error: SAFE_RECOMMENDATION_FAILURE_MESSAGE,
+    });
+  });
+
   it("never refunds or overwrites a COMPLETED row", async () => {
     const harness = createTestAiHarness({ cost: 2 });
     harness.store.seedRow({

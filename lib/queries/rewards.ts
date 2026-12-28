@@ -111,6 +111,8 @@ export async function queryParticipantRewardDetail(
           startDate: true,
           bountyClaimed: true,
           totalBounty: true,
+          mode: true,
+          paymentId: true,
           participantRewards: {
             select: { treesVerified: true, treesPlanted: true },
             where: { isClaimed: false },

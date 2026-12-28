@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { format, isPast } from "date-fns";
 import {
   ArrowRight,
@@ -37,6 +37,12 @@ export default async function RewardDetailPage({
     notFound();
   }
 
+  const mode = reward.localBounty.mode ?? "QUICK_PLANTING";
+  if (mode === "SURVIVAL_ESCROW") {
+    redirect("/app/rewards");
+  }
+
+  const bountyFunded = (reward.localBounty.paymentId ?? null) !== null;
   const bountyEnded = isPast(reward.localBounty.endDate);
 
   const userRewards = getUserRewards({
@@ -64,11 +70,15 @@ export default async function RewardDetailPage({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <MetricTile
-          label="Available Pi"
-          value={`π ${userRewards.toFixed(2)}`}
-          sublabel="Your share of the unclaimed Local Bounty pool."
+          label={reward.isClaimed ? "Claim Status" : "Available Pi"}
+          value={reward.isClaimed ? "Claimed" : `π ${userRewards.toFixed(2)}`}
+          sublabel={
+            reward.isClaimed
+              ? "This Bounty Claim has already been paid out."
+              : "Your share of the unclaimed Local Bounty pool."
+          }
           icon={<Coins />}
-          accent="warning"
+          accent={reward.isClaimed ? "success" : "warning"}
         />
         <MetricTile
           label="Trees Planted"
@@ -102,6 +112,15 @@ export default async function RewardDetailPage({
             Your Bounty Claim is calculated from your share of verified planting
             and Tree Verification work inside this Local Bounty.
           </p>
+          {!bountyFunded ? (
+            <p
+              role="status"
+              className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+            >
+              This Local Bounty has not been funded yet. Claims become available
+              only after its creator completes the Pi deposit.
+            </p>
+          ) : null}
           <Link
             href={`/app/local-bounty/${reward.localBounty.id}`}
             className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -113,6 +132,7 @@ export default async function RewardDetailPage({
         <RewardFooter
           rewardId={rewardId}
           bountyEnded={bountyEnded}
+          bountyFunded={bountyFunded}
           rewardClaimed={reward.isClaimed}
           userId={reward.userId}
         />

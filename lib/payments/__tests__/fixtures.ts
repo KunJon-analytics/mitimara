@@ -226,7 +226,7 @@ export function makeBounty(overrides: Partial<InMemoryBounty> = {}): InMemoryBou
     bountyClaimed: 0,
     paymentId: null,
     creatorId: CALLER.id,
-    endDate: daysAgo(1),
+    endDate: new Date("2099-01-01T00:00:00.000Z"),
     centerLatitude: 1.5,
     centerLongitude: 2.5,
     radius: 5,

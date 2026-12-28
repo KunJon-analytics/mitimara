@@ -1,10 +1,10 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Leaf, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { createTree } from "@/actions/tree/create-tree";
@@ -31,7 +31,10 @@ type LocalHunt = {
   radius: number;
 };
 
-type PlantTreeFormProps = { localhunt?: LocalHunt };
+type PlantTreeFormProps = {
+  localhunt?: LocalHunt;
+  initialSpecies?: string;
+};
 
 function FormSkeleton() {
   return (
@@ -52,10 +55,16 @@ function FormSkeleton() {
   );
 }
 
-const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
+const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isSubmitting, startTransition] = useTransition();
+  const [recommendedSpecies, setRecommendedSpecies] = useState<
+    string | undefined
+  >(() => {
+    const trimmed = initialSpecies?.trim();
+    return trimmed ? trimmed.slice(0, 120) : undefined;
+  });
 
   const {
     session,
@@ -110,6 +119,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
           longitude,
           accessToken,
           localBountyId: localhunt?.id,
+          ...(recommendedSpecies ? { speciesName: recommendedSpecies } : {}),
         };
         const result = await createTree(createTreeparams);
 
@@ -165,6 +175,22 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
       className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5"
     >
       <div className="space-y-1.5">
+        {recommendedSpecies ? (
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-primary/40 bg-primary/10 py-1 pl-2.5 pr-1 text-xs font-semibold text-foreground">
+            <Leaf className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 truncate">
+              Recommended species: {recommendedSpecies}
+            </span>
+            <button
+              type="button"
+              onClick={() => setRecommendedSpecies(undefined)}
+              aria-label={`Dismiss recommended species ${recommendedSpecies}`}
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
         <h2
           id="plant-tree-confirm-heading"
           className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"

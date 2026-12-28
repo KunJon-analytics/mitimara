@@ -364,6 +364,30 @@ describe("verifyU2AApproval", () => {
     });
   });
 
+  it("rejects a LOCAL_BOUNTY whose end date has passed or equals now", () => {
+    const now = new Date("2026-12-21T12:00:00.000Z");
+    for (const endDate of [now, new Date(now.getTime() - 1)]) {
+      const bounty = makeBounty({ id: "bounty-1", totalBounty: 10, endDate });
+      const result = verifyU2AApproval({
+        piPayment: makePiPayment({
+          type: "LOCAL_BOUNTY",
+          amount: 10,
+          purposeId: bounty.id,
+        }),
+        caller: CALLER,
+        bounty,
+        now,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: "payment_conflict",
+        status: 409,
+        message:
+          "Local bounty end date has already passed. Update the bounty dates before depositing.",
+      });
+    }
+  });
+
   it("rejects a LOCAL_BOUNTY amount mismatch", () => {
     const result = verifyU2AApproval({
       piPayment: makePiPayment({

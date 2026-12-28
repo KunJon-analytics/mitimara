@@ -293,7 +293,9 @@ export async function queryTreeById(
           location: true,
         },
       },
-      planter: { select: { id: true, username: true } },
+      planter: {
+        select: { id: true, username: true, supporterUntil: true },
+      },
       createdAt: true,
       id: true,
       status: true,

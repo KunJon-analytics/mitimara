@@ -67,6 +67,7 @@ export type LocalBountySummary = {
   location: string | null;
   startDate: Date;
   endDate: Date;
+  mode?: $Enums.LocalBountyMode;
 };
 
 export type BountyCardItem = {
@@ -78,6 +79,17 @@ export type BountyCardItem = {
   startDate: Date;
   endDate: Date;
   totalBounty: number;
+  paymentId?: string | null;
+  mode?: $Enums.LocalBountyMode;
+};
+
+export type BountyHuntTrancheReward = {
+  userId: string;
+  stage: $Enums.MilestoneStage;
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+  claimedAmount: number | null;
 };
 
 export type BountyHuntDetail = LocalBountySummary & {
@@ -86,8 +98,16 @@ export type BountyHuntDetail = LocalBountySummary & {
     username: string;
     id: string;
   };
-  trees: { isAuthentic: boolean }[];
+  trees: { isAuthentic: boolean; status?: $Enums.TreeStatus }[];
   _count: { participantRewards: number };
+  mode?: $Enums.LocalBountyMode;
+  bountyClaimed?: number;
+  survival90SweptAt?: Date | null;
+  survival365SweptAt?: Date | null;
+  participantRewards?: { userId: string }[];
+  trancheRewards?: BountyHuntTrancheReward[];
+  hasPendingDeposit?: boolean;
+  participantCount?: number;
 };
 
 export type NearbyTree = {
@@ -134,7 +154,7 @@ export type TreeDetail = {
   longitude: number;
   createdAt: Date;
   localBounty: LocalBountySummary | null;
-  planter: { id: string; username: string };
+  planter: { id: string; username: string; supporterUntil?: Date | null };
   mediaEvidence: {
     id: string;
     type: $Enums.MediaType;
@@ -183,12 +203,18 @@ export type UserProfile = {
   accurateVerifications: number;
   totalVerifications: number;
   stewardSuspendedUntil: Date | null;
+  supporterUntil: Date | null;
+  freeAiRecsRemaining: number;
   _count: { plantedTrees: number; treeVerifications: number };
   bountyRewards: {
     id: string;
     treesPlanted: number;
     treesVerified: number;
-    localBounty: { title: string };
+    localBounty: {
+      title: string;
+      endDate?: Date;
+      mode?: $Enums.LocalBountyMode;
+    };
   }[];
   treeRecommendations: {
     id: string;
@@ -199,6 +225,7 @@ export type UserProfile = {
     latitude: number;
     longitude: number;
     status: $Enums.TreeRecommendationStatus;
+    createdAt?: Date;
   }[];
 };
 
@@ -331,6 +358,8 @@ export type ParticipantRewardDetail = {
     startDate: Date;
     bountyClaimed: number;
     totalBounty: number;
+    mode?: $Enums.LocalBountyMode;
+    paymentId?: string | null;
     participantRewards: {
       treesVerified: number;
       treesPlanted: number;

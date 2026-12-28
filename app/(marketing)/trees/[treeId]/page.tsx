@@ -11,6 +11,7 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { StalledQuorumStrip } from "@/components/app/operate-primitives";
+import { SupporterBadge } from "@/components/app/supporter-badge";
 import VideoPlayer from "@/components/common/video-player";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import TreeMap from "@/components/map/tree-map";
@@ -23,7 +24,10 @@ import {
 import { JsonLd } from "@/components/seo/json-ld";
 import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
-import { getTreeStageMeta } from "@/lib/app/status-mappers";
+import {
+  getTreeStageMeta,
+  isActiveSupporter,
+} from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
 import {
   deriveTreeVerificationBadge,
@@ -201,7 +205,12 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
                     <User className="h-4 w-4" aria-hidden="true" />
                     Planter
                   </dt>
-                  <dd className="font-semibold">@{tree.planter.username}</dd>
+                  <dd className="flex flex-wrap items-center justify-end gap-2 font-semibold">
+                    <span>@{tree.planter.username}</span>
+                    {isActiveSupporter(tree.planter.supporterUntil) ? (
+                      <SupporterBadge variant="public" compact />
+                    ) : null}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between gap-4 py-3">
                   <dt className="inline-flex items-center gap-2 text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">

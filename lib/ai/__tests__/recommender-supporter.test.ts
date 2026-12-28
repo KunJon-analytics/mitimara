@@ -271,10 +271,14 @@ describe("treeRecommender.request supporter free recs", () => {
     expect(store.freeDebitCount).toBe(1);
     expect(store.debitCount).toBe(0);
     expect(events.events).toHaveLength(1);
+    expect(events.events[0]?.data).toMatchObject({
+      requestId: "req-1",
+      debitKind: "free_rec",
+    });
   });
 
   it("falls back to 2 points after free recs are exhausted", async () => {
-    const { store, recommender } = setup();
+    const { store, events, recommender } = setup();
     store.setSupporter("user-1", new Date(NOW.getTime() + DAY_MS));
     store.setFreeAiRecs("user-1", 0);
     store.setBalance("user-1", 10);
@@ -290,6 +294,7 @@ describe("treeRecommender.request supporter free recs", () => {
     expect(store.getBalance("user-1")).toBe(8);
     expect(store.debitCount).toBe(1);
     expect(store.freeDebitCount).toBe(0);
+    expect(events.events[0]?.data).toMatchObject({ debitKind: "points" });
   });
 
   it("falls back to points when the supporter subscription expired", async () => {

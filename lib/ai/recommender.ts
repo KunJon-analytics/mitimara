@@ -42,6 +42,7 @@ export function createTreeRecommender(
             requestId: persistedRequestId,
             latitude: input.latitude,
             longitude: input.longitude,
+            debitKind: created.debitKind,
           },
         });
       } catch {

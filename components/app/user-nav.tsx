@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import useCurrentSession from "@/components/providers/session-provider";
 import useProfile from "@/hooks/queries/use-profile";
+import { isActiveSupporter } from "@/lib/app/status-mappers";
+import { SupporterBadge } from "./supporter-badge";
 import UserAvatar from "./user-avatar";
 import UserNavLoading from "./user-nav-loading";
 import UserNavLogout from "./user-nav-logout";
@@ -41,6 +43,9 @@ export function UserNav() {
     );
   }
 
+  const supporterActive = isActiveSupporter(profile?.supporterUntil);
+  const freeRecs = profile?.freeAiRecsRemaining ?? 0;
+
   return (
     <>
       <DropdownMenu>
@@ -53,13 +58,23 @@ export function UserNav() {
         <DropdownMenuContent className="w-60" align="end" forceMount>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col gap-1">
-              <p className="truncate text-sm font-semibold leading-none">
-                {session.username}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-sm font-semibold leading-none">
+                  {session.username}
+                </p>
+                {supporterActive ? <SupporterBadge compact /> : null}
+              </div>
               {profile ? (
                 <p className="text-xs leading-snug text-muted-foreground tabular-nums">
                   {profile.points} Ecosystem Points · {profile.policingPoints}{" "}
                   Policing Points
+                  {supporterActive ? (
+                    <>
+                      {" "}
+                      · {freeRecs} free AI rec
+                      {freeRecs === 1 ? "" : "s"}
+                    </>
+                  ) : null}
                 </p>
               ) : null}
             </div>

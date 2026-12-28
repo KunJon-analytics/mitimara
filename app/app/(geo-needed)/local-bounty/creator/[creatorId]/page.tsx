@@ -34,7 +34,10 @@ export default async function CreatorHuntsPage({
       />
       <BountyNavTabs />
       <Suspense fallback={<BountyHuntsSkeleton />}>
-        <BountyHuntList bountyHuntsPromise={bountyHuntsPromise} />
+        <BountyHuntList
+          bountyHuntsPromise={bountyHuntsPromise}
+          creatorId={creatorId}
+        />
       </Suspense>
     </div>
   );

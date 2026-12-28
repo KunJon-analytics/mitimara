@@ -148,6 +148,7 @@ async function getTreeRecommender(): Promise<TreeRecommender> {
               requestId: event.data.requestId,
               latitude: event.data.latitude,
               longitude: event.data.longitude,
+              debitKind: event.data.debitKind,
             },
           }),
         ),
@@ -257,9 +258,9 @@ export const treeRecommendationWorkers: TreeRecommendationWorkers = {
     const workers = await getTreeRecommendationWorkers();
     return workers.process(requestId, steps);
   },
-  async fail(requestId, steps) {
+  async fail(requestId, steps, refundKind) {
     const workers = await getTreeRecommendationWorkers();
-    return workers.fail(requestId, steps);
+    return workers.fail(requestId, steps, refundKind);
   },
 };
 

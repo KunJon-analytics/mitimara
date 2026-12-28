@@ -76,6 +76,7 @@ export type LocalBountyDepositState = Readonly<{
   totalBounty: number;
   paymentId: string | null;
   creatorId: string;
+  endDate?: Date;
 }>;
 
 export type DepositBountyRecord = Readonly<{

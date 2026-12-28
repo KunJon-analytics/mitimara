@@ -9,6 +9,7 @@ import {
 } from "./rules";
 import type {
   AiStepPort,
+  TreeRecommendationDebitKind,
   TreeRecommendationFailResult,
   TreeRecommendationProcessResult,
   TreeRecommendationWorkerDeps,
@@ -105,12 +106,14 @@ export function createTreeRecommendationWorkers(
     async fail(
       requestId: string,
       steps: AiStepPort,
+      refundKind?: TreeRecommendationDebitKind,
     ): Promise<TreeRecommendationFailResult> {
       return steps.run(aiStepId.failRefund, () =>
         deps.store.failAndRefund({
           requestId,
           error: SAFE_RECOMMENDATION_FAILURE_MESSAGE,
           refund: deps.cost,
+          refundKind,
         }),
       );
     },

@@ -1,0 +1,264 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  requireCaller: vi.fn(),
+  revalidatePath: vi.fn(),
+  transaction: vi.fn(),
+  localBounty: {
+    findUnique: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
+  },
+  payment: { findFirst: vi.fn() },
+  tree: { count: vi.fn() },
+  user: { update: vi.fn() },
+}));
+
+vi.mock("@/lib/auth", () => ({
+  requireCaller: mocks.requireCaller,
+}));
+
+vi.mock("next/cache", () => ({
+  revalidatePath: mocks.revalidatePath,
+}));
+
+vi.mock("@/lib/prisma", () => {
+  const prisma = {
+    localBounty: mocks.localBounty,
+    payment: mocks.payment,
+    tree: mocks.tree,
+    user: mocks.user,
+    $transaction: mocks.transaction,
+  };
+  return { default: prisma, prisma };
+});
+
+import { deleteBountyHunt } from "@/actions/local-bounty/delete-bounty";
+import { updateBountyHunt } from "@/actions/local-bounty/update-bounty";
+import { localBountyLogicConfig } from "@/config/rules";
+
+const CALLER = {
+  id: "user-1",
+  uid: "pi-uid-1",
+  username: "alice",
+  points: 100,
+  policingPoints: 0,
+  isAdmin: false,
+} as const;
+
+function baseUpdate(overrides: Record<string, unknown> = {}) {
+  return {
+    accessToken: "tok-1",
+    id: "bounty-1",
+    title: "Park cleanup",
+    description: "Plant trees together",
+    totalBounty: 10,
+    startDate: new Date(Date.now() + 60_000),
+    endDate: new Date(Date.now() + 86_400_000),
+    ...overrides,
+  };
+}
+
+describe("updateBountyHunt lifecycle hardening", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
+    mocks.transaction.mockImplementation(
+      async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          localBounty: mocks.localBounty,
+          payment: mocks.payment,
+          tree: mocks.tree,
+          user: mocks.user,
+        }),
+    );
+  });
+
+  it("forces SURVIVAL_ESCROW when an edited draft crosses 10 Pi and revalidates the bounty page", async () => {
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "QUICK_PLANTING",
+    });
+    mocks.payment.findFirst.mockResolvedValue(null);
+    mocks.localBounty.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await updateBountyHunt(baseUpdate({ totalBounty: 10 }));
+
+    expect(result).toEqual({ success: true });
+    expect(mocks.transaction.mock.calls[0][1]).toEqual({
+      isolationLevel: "Serializable",
+    });
+    expect(mocks.localBounty.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "bounty-1", paymentId: null, creatorId: CALLER.id },
+        data: expect.objectContaining({
+          mode: "SURVIVAL_ESCROW",
+          totalBounty: 10,
+        }),
+      }),
+    );
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      "/app/local-bounty/bounty-1",
+    );
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/local-bounty");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/local-bounty/active");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      `/app/local-bounty/creator/${CALLER.id}`,
+    );
+  });
+
+  it("blocks edits while another deposit Payment for the bounty is active", async () => {
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "QUICK_PLANTING",
+    });
+    mocks.payment.findFirst.mockResolvedValue({ paymentId: "pay-active" });
+
+    const result = await updateBountyHunt(baseUpdate({ totalBounty: 5 }));
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Another deposit payment is already in progress for this local bounty",
+    });
+    expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("blocks edits whose end date has already passed", async () => {
+    const yesterday = new Date(
+      Date.now() - 24 * 60 * 60 * 1000 + 60 * 1000,
+    );
+    const result = await updateBountyHunt(
+      baseUpdate({ startDate: yesterday, endDate: yesterday }),
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: "End date must be in the future",
+    });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("blocks editing a funded or non-owned draft", async () => {
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: "pay-funded",
+      mode: "QUICK_PLANTING",
+    });
+    const funded = await updateBountyHunt(baseUpdate({ totalBounty: 5 }));
+    expect(funded).toEqual({
+      success: false,
+      error: "Only unfunded draft Local Bounties can be edited",
+    });
+
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: "someone-else",
+      paymentId: null,
+      mode: "QUICK_PLANTING",
+    });
+    const wrongOwner = await updateBountyHunt(baseUpdate({ totalBounty: 5 }));
+    expect(wrongOwner).toEqual({
+      success: false,
+      error: "You can only edit Local Bounties you created",
+    });
+    expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleteBountyHunt lifecycle hardening", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
+    mocks.transaction.mockImplementation(
+      async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          localBounty: mocks.localBounty,
+          payment: mocks.payment,
+          tree: mocks.tree,
+          user: mocks.user,
+        }),
+    );
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+    });
+  });
+
+  it("blocks deletion while an active Payment exists", async () => {
+    mocks.payment.findFirst.mockResolvedValue({ paymentId: "pay-active" });
+
+    const result = await deleteBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Cannot delete this Local Bounty while a deposit payment is in progress",
+    });
+    expect(mocks.tree.count).not.toHaveBeenCalled();
+    expect(mocks.localBounty.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.user.update).not.toHaveBeenCalled();
+  });
+
+  it("blocks deletion when trees already reference the Local Bounty", async () => {
+    mocks.payment.findFirst.mockResolvedValue(null);
+    mocks.tree.count.mockResolvedValue(2);
+
+    const result = await deleteBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "This Local Bounty already has planted Trees and cannot be deleted.",
+    });
+    expect(mocks.localBounty.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.user.update).not.toHaveBeenCalled();
+  });
+
+  it("refunds the creation stake when deleting an unfunded draft", async () => {
+    mocks.payment.findFirst.mockResolvedValue(null);
+    mocks.tree.count.mockResolvedValue(0);
+    mocks.localBounty.deleteMany.mockResolvedValue({ count: 1 });
+    mocks.user.update.mockResolvedValue({ id: CALLER.id });
+
+    const result = await deleteBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(mocks.transaction.mock.calls[0][1]).toEqual({
+      isolationLevel: "Serializable",
+    });
+    expect(mocks.localBounty.deleteMany).toHaveBeenCalledWith({
+      where: { id: "bounty-1", paymentId: null, creatorId: CALLER.id },
+    });
+    expect(mocks.user.update).toHaveBeenCalledWith({
+      where: { id: CALLER.id },
+      data: {
+        points: { increment: localBountyLogicConfig.minCreatorPoints },
+      },
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/local-bounty");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/local-bounty/active");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      `/app/local-bounty/creator/${CALLER.id}`,
+    );
+  });
+});
