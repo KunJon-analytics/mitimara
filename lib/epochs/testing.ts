@@ -1,3 +1,6 @@
+import { localBountyLogicConfig } from "@/config/rules";
+import { floorToStroops } from "@/lib/payments/rules";
+
 import {
   EPOCH_POOL_POT_NAME,
   createEpochService,
@@ -15,6 +18,7 @@ import {
   type EpochExpiryResult,
   type EpochPayoutStatus,
   type EpochPool,
+  type EpochReconcileResult,
   type EpochService,
   type EpochShareSource,
   type EpochShareStatus,
@@ -75,6 +79,50 @@ export type InMemoryEpochPot = {
   balance: number;
 };
 
+export type InMemoryEpochBounty = {
+  id: string;
+  totalBounty: number;
+  bountyClaimed: number;
+};
+
+export type InMemoryEpochBountyTranche = {
+  id: string;
+  localBountyId: string;
+  isClaimed: boolean;
+  claimedAmount: number | null;
+  updatedAt: Date;
+};
+
+export type InMemoryEpochBountyQuickClaim = {
+  id: string;
+  localBountyId: string;
+  isClaimed: boolean;
+  claimedAmount: number | null;
+  updatedAt: Date;
+};
+
+export type InMemoryEpochBountySeed = {
+  id: string;
+  totalBounty: number;
+  bountyClaimed?: number;
+};
+
+export type InMemoryEpochBountyTrancheSeed = {
+  id: string;
+  localBountyId: string;
+  isClaimed?: boolean;
+  claimedAmount?: number | null;
+  updatedAt?: Date;
+};
+
+export type InMemoryEpochBountyQuickClaimSeed = {
+  id: string;
+  localBountyId: string;
+  isClaimed?: boolean;
+  claimedAmount?: number | null;
+  updatedAt?: Date;
+};
+
 export type InMemoryEpochPaymentStatus =
   | "INITIALIZED"
   | "COMPLETED"
@@ -85,6 +133,7 @@ export type InMemoryEpochPayment = {
   type: string;
   purposeId: string;
   status: InMemoryEpochPaymentStatus;
+  updatedAt: Date;
 };
 
 export type InMemoryEpochPaymentSeed = {
@@ -92,6 +141,7 @@ export type InMemoryEpochPaymentSeed = {
   type?: string;
   purposeId: string;
   status?: InMemoryEpochPaymentStatus;
+  updatedAt?: Date;
 };
 
 export type InMemoryEpochSeed = {
@@ -141,6 +191,9 @@ export type InMemoryEpochStoreSeed = {
   claims?: readonly InMemoryEpochPayoutClaimSeed[];
   pots?: Partial<Record<EpochPool, number>>;
   payments?: readonly InMemoryEpochPaymentSeed[];
+  bounties?: readonly InMemoryEpochBountySeed[];
+  bountyTranches?: readonly InMemoryEpochBountyTrancheSeed[];
+  bountyQuickClaims?: readonly InMemoryEpochBountyQuickClaimSeed[];
 };
 
 export type InMemoryEpochStoreOptions = {
@@ -153,6 +206,9 @@ export type InMemoryEpochStoreSnapshot = {
   claims: InMemoryEpochPayoutClaim[];
   pots: InMemoryEpochPot[];
   payments: InMemoryEpochPayment[];
+  bounties: InMemoryEpochBounty[];
+  bountyTranches: InMemoryEpochBountyTranche[];
+  bountyQuickClaims: InMemoryEpochBountyQuickClaim[];
 };
 
 export type InMemoryEpochStore = EpochStore & {
@@ -161,6 +217,9 @@ export type InMemoryEpochStore = EpochStore & {
   claims: Map<string, InMemoryEpochPayoutClaim>;
   pots: Map<string, InMemoryEpochPot>;
   payments: Map<string, InMemoryEpochPayment>;
+  bounties: Map<string, InMemoryEpochBounty>;
+  bountyTranches: Map<string, InMemoryEpochBountyTranche>;
+  bountyQuickClaims: Map<string, InMemoryEpochBountyQuickClaim>;
   getEpochByNumber(epochNumber: number): InMemoryEpoch | undefined;
   getClaim(claimId: string): InMemoryEpochPayoutClaim | undefined;
   getPotBalance(pool: EpochPool): number;
@@ -169,6 +228,9 @@ export type InMemoryEpochStore = EpochStore & {
   listShares(): InMemoryEpochShare[];
   listClaims(): InMemoryEpochPayoutClaim[];
   listPayments(): InMemoryEpochPayment[];
+  listBounties(): InMemoryEpochBounty[];
+  listBountyTranches(): InMemoryEpochBountyTranche[];
+  listBountyQuickClaims(): InMemoryEpochBountyQuickClaim[];
   snapshot(): InMemoryEpochStoreSnapshot;
 };
 
@@ -201,12 +263,40 @@ function cloneClaim(claim: InMemoryEpochPayoutClaim): InMemoryEpochPayoutClaim {
   };
 }
 
+function clonePayment(
+  payment: InMemoryEpochPayment,
+): InMemoryEpochPayment {
+  return {
+    ...payment,
+    updatedAt: cloneDate(payment.updatedAt),
+  };
+}
+
+function cloneBounty(bounty: InMemoryEpochBounty): InMemoryEpochBounty {
+  return { ...bounty };
+}
+
+function cloneBountyTranche(
+  reward: InMemoryEpochBountyTranche,
+): InMemoryEpochBountyTranche {
+  return { ...reward, updatedAt: cloneDate(reward.updatedAt) };
+}
+
+function cloneBountyQuickClaim(
+  claim: InMemoryEpochBountyQuickClaim,
+): InMemoryEpochBountyQuickClaim {
+  return { ...claim, updatedAt: cloneDate(claim.updatedAt) };
+}
+
 type EpochStoreState = {
   epochs: Map<string, InMemoryEpoch>;
   shares: Map<string, InMemoryEpochShare>;
   claims: Map<string, InMemoryEpochPayoutClaim>;
   pots: Map<string, InMemoryEpochPot>;
   payments: Map<string, InMemoryEpochPayment>;
+  bounties: Map<string, InMemoryEpochBounty>;
+  bountyTranches: Map<string, InMemoryEpochBountyTranche>;
+  bountyQuickClaims: Map<string, InMemoryEpochBountyQuickClaim>;
 };
 
 function cloneState(state: EpochStoreState): EpochStoreState {
@@ -224,7 +314,25 @@ function cloneState(state: EpochStoreState): EpochStoreState {
       Array.from(state.pots, ([name, pot]) => [name, { ...pot }]),
     ),
     payments: new Map(
-      Array.from(state.payments, ([id, payment]) => [id, { ...payment }]),
+      Array.from(state.payments, ([id, payment]) => [
+        id,
+        clonePayment(payment),
+      ]),
+    ),
+    bounties: new Map(
+      Array.from(state.bounties, ([id, bounty]) => [id, cloneBounty(bounty)]),
+    ),
+    bountyTranches: new Map(
+      Array.from(state.bountyTranches, ([id, reward]) => [
+        id,
+        cloneBountyTranche(reward),
+      ]),
+    ),
+    bountyQuickClaims: new Map(
+      Array.from(state.bountyQuickClaims, ([id, claim]) => [
+        id,
+        cloneBountyQuickClaim(claim),
+      ]),
     ),
   };
 }
@@ -264,20 +372,47 @@ function findEpochByNumberInState(
   return undefined;
 }
 
+function findNonCancelledPayment(
+  state: EpochStoreState,
+  type: string,
+  purposeId: string,
+): InMemoryEpochPayment | undefined {
+  for (const payment of state.payments.values()) {
+    if (
+      payment.type === type &&
+      payment.purposeId === purposeId &&
+      payment.status !== "CANCELLED"
+    ) {
+      return payment;
+    }
+  }
+  return undefined;
+}
+
+function findCompletedPayment(
+  state: EpochStoreState,
+  type: string,
+  purposeId: string,
+): InMemoryEpochPayment | undefined {
+  for (const payment of state.payments.values()) {
+    if (
+      payment.type === type &&
+      payment.purposeId === purposeId &&
+      payment.status === "COMPLETED"
+    ) {
+      return payment;
+    }
+  }
+  return undefined;
+}
+
 function hasActivePayoutPayment(
   state: EpochStoreState,
   claimId: string,
 ): boolean {
-  for (const payment of state.payments.values()) {
-    if (
-      payment.type === "EPOCH_PAYOUT" &&
-      payment.purposeId === claimId &&
-      payment.status !== "CANCELLED"
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return (
+    findNonCancelledPayment(state, "EPOCH_PAYOUT", claimId) !== undefined
+  );
 }
 
 function buildSettledSummary(
@@ -335,6 +470,9 @@ export function createInMemoryEpochStore(
     claims: new Map(),
     pots: new Map(),
     payments: new Map(),
+    bounties: new Map(),
+    bountyTranches: new Map(),
+    bountyQuickClaims: new Map(),
   };
 
   for (const pot of EPOCH_POOLS) {
@@ -440,8 +578,55 @@ export function createInMemoryEpochStore(
       type: paymentSeed.type ?? "EPOCH_PAYOUT",
       purposeId: paymentSeed.purposeId,
       status: paymentSeed.status ?? "INITIALIZED",
+      updatedAt: paymentSeed.updatedAt
+        ? cloneDate(paymentSeed.updatedAt)
+        : cloneDate(now()),
     });
   });
+
+  for (const bountySeed of seed.bounties ?? []) {
+    state.bounties.set(bountySeed.id, {
+      id: bountySeed.id,
+      totalBounty: bountySeed.totalBounty,
+      bountyClaimed: bountySeed.bountyClaimed ?? 0,
+    });
+  }
+
+  for (const trancheSeed of seed.bountyTranches ?? []) {
+    let id = trancheSeed.id;
+    let suffix = 1;
+    while (state.bountyTranches.has(id)) {
+      id = `${trancheSeed.id}-${suffix}`;
+      suffix += 1;
+    }
+    state.bountyTranches.set(id, {
+      id,
+      localBountyId: trancheSeed.localBountyId,
+      isClaimed: trancheSeed.isClaimed ?? false,
+      claimedAmount: trancheSeed.claimedAmount ?? null,
+      updatedAt: trancheSeed.updatedAt
+        ? cloneDate(trancheSeed.updatedAt)
+        : cloneDate(now()),
+    });
+  }
+
+  for (const quickSeed of seed.bountyQuickClaims ?? []) {
+    let id = quickSeed.id;
+    let suffix = 1;
+    while (state.bountyQuickClaims.has(id)) {
+      id = `${quickSeed.id}-${suffix}`;
+      suffix += 1;
+    }
+    state.bountyQuickClaims.set(id, {
+      id,
+      localBountyId: quickSeed.localBountyId,
+      isClaimed: quickSeed.isClaimed ?? false,
+      claimedAmount: quickSeed.claimedAmount ?? null,
+      updatedAt: quickSeed.updatedAt
+        ? cloneDate(quickSeed.updatedAt)
+        : cloneDate(now()),
+    });
+  }
 
   async function withTransaction<T>(
     run: (draft: EpochStoreState) => T | Promise<T>,
@@ -453,6 +638,9 @@ export function createInMemoryEpochStore(
     replaceMap(state.claims, draft.claims);
     replaceMap(state.pots, draft.pots);
     replaceMap(state.payments, draft.payments);
+    replaceMap(state.bounties, draft.bounties);
+    replaceMap(state.bountyTranches, draft.bountyTranches);
+    replaceMap(state.bountyQuickClaims, draft.bountyQuickClaims);
     return result;
   }
 
@@ -468,6 +656,9 @@ export function createInMemoryEpochStore(
     claims: state.claims,
     pots: state.pots,
     payments: state.payments,
+    bounties: state.bounties,
+    bountyTranches: state.bountyTranches,
+    bountyQuickClaims: state.bountyQuickClaims,
 
     getEpochByNumber,
     getClaim(claimId) {
@@ -496,9 +687,26 @@ export function createInMemoryEpochStore(
       );
     },
     listPayments() {
-      return Array.from(state.payments.values(), (payment) => ({
-        ...payment,
-      })).sort((a, b) => a.id.localeCompare(b.id));
+      return Array.from(state.payments.values(), clonePayment).sort((a, b) =>
+        a.id.localeCompare(b.id),
+      );
+    },
+    listBounties() {
+      return Array.from(state.bounties.values(), cloneBounty).sort((a, b) =>
+        a.id.localeCompare(b.id),
+      );
+    },
+    listBountyTranches() {
+      return Array.from(
+        state.bountyTranches.values(),
+        cloneBountyTranche,
+      ).sort((a, b) => a.id.localeCompare(b.id));
+    },
+    listBountyQuickClaims() {
+      return Array.from(
+        state.bountyQuickClaims.values(),
+        cloneBountyQuickClaim,
+      ).sort((a, b) => a.id.localeCompare(b.id));
     },
     snapshot() {
       return {
@@ -509,6 +717,9 @@ export function createInMemoryEpochStore(
           (a, b) => a.name.localeCompare(b.name),
         ),
         payments: store.listPayments(),
+        bounties: store.listBounties(),
+        bountyTranches: store.listBountyTranches(),
+        bountyQuickClaims: store.listBountyQuickClaims(),
       };
     },
 
@@ -858,7 +1069,21 @@ export function createInMemoryEpochStore(
       return withTransaction<EpochExpiryResult>((draft) => {
         const limit =
           Number.isFinite(take) && take > 0 ? Math.floor(take) : 0;
-        const due = Array.from(draft.claims.values())
+        const poolStroops: Record<EpochPool, number> = {
+          WORK: 0,
+          POLICING: 0,
+          REFERRAL: 0,
+        };
+        if (limit === 0) {
+          return {
+            expiredCount: 0,
+            returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+          };
+        }
+
+        const pageSize = Math.min(limit, 100);
+        const maxScan = limit * 5;
+        const dueAll = Array.from(draft.claims.values())
           .filter(
             (claim) =>
               claim.status === "CLAIMABLE" &&
@@ -871,35 +1096,83 @@ export function createInMemoryEpochStore(
               return byExpiry;
             }
             return a.id.localeCompare(b.id);
-          })
-          .slice(0, limit);
-
-        const poolStroops: Record<EpochPool, number> = {
-          WORK: 0,
-          POLICING: 0,
-          REFERRAL: 0,
-        };
-        let expiredCount = 0;
-
-        for (const claim of due) {
-          if (hasActivePayoutPayment(draft, claim.id)) {
-            continue;
-          }
-          const current = draft.claims.get(claim.id);
-          if (
-            !current ||
-            current.status !== "CLAIMABLE" ||
-            current.expiresAt.getTime() > nowDate.getTime()
-          ) {
-            continue;
-          }
-          draft.claims.set(claim.id, {
-            ...cloneClaim(current),
-            status: "EXPIRED",
-            updatedAt: cloneDate(nowDate),
           });
-          expiredCount += 1;
-          poolStroops[current.pool] += piToStroopInteger(current.amountPi);
+
+        let expiredCount = 0;
+        let scanned = 0;
+        let offset = 0;
+
+        while (
+          expiredCount < limit &&
+          scanned < maxScan &&
+          offset < dueAll.length
+        ) {
+          const takeRows = Math.min(pageSize, maxScan - scanned);
+          if (takeRows <= 0) {
+            break;
+          }
+          const page = dueAll.slice(offset, offset + takeRows);
+          offset += page.length;
+          scanned += page.length;
+
+          const pageIds = new Set(page.map((claim) => claim.id));
+          const paymentByPurpose = new Map<
+            string,
+            InMemoryEpochPayment
+          >();
+          for (const payment of draft.payments.values()) {
+            if (
+              payment.type !== "EPOCH_PAYOUT" ||
+              payment.status === "CANCELLED" ||
+              !pageIds.has(payment.purposeId)
+            ) {
+              continue;
+            }
+            const existing = paymentByPurpose.get(payment.purposeId);
+            if (!existing || payment.status === "COMPLETED") {
+              paymentByPurpose.set(payment.purposeId, payment);
+            }
+          }
+
+          for (const candidate of page) {
+            if (expiredCount >= limit) {
+              break;
+            }
+            const current = draft.claims.get(candidate.id);
+            if (
+              !current ||
+              current.status !== "CLAIMABLE" ||
+              current.expiresAt.getTime() > nowDate.getTime()
+            ) {
+              continue;
+            }
+            const payment = paymentByPurpose.get(current.id);
+            if (payment?.status === "COMPLETED") {
+              draft.claims.set(current.id, {
+                ...cloneClaim(current),
+                status: "CLAIMED",
+                claimedAt: cloneDate(payment.updatedAt),
+                updatedAt: cloneDate(nowDate),
+              });
+              continue;
+            }
+            if (payment?.status === "INITIALIZED") {
+              continue;
+            }
+            draft.claims.set(current.id, {
+              ...cloneClaim(current),
+              status: "EXPIRED",
+              updatedAt: cloneDate(nowDate),
+            });
+            expiredCount += 1;
+            poolStroops[current.pool] += piToStroopInteger(
+              current.amountPi,
+            );
+          }
+
+          if (page.length < takeRows) {
+            break;
+          }
         }
 
         for (const pool of EPOCH_POOLS) {
@@ -926,6 +1199,287 @@ export function createInMemoryEpochStore(
             POLICING: stroopIntegerToPi(poolStroops.POLICING),
             REFERRAL: stroopIntegerToPi(poolStroops.REFERRAL),
           },
+        };
+      });
+    },
+
+    async reconcileStrandedClaims(
+      nowDate,
+      graceMinutes,
+      take,
+    ): Promise<EpochReconcileResult> {
+      return withTransaction<EpochReconcileResult>((draft) => {
+        const limit =
+          Number.isFinite(take) && take > 0 ? Math.floor(take) : 0;
+        const emptyResult: EpochReconcileResult = {
+          epochClaimsReconciledCompleted: 0,
+          epochClaimsRevertedClaimable: 0,
+          epochClaimsExpired: 0,
+          returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
+          bountyTranchesRestored: 0,
+          bountyQuickClaimsRestored: 0,
+        };
+        if (limit === 0) {
+          return emptyResult;
+        }
+
+        const graceMs =
+          Number.isFinite(graceMinutes) && graceMinutes > 0
+            ? graceMinutes * 60_000
+            : 0;
+        const cutoff = new Date(nowDate.getTime() - graceMs);
+        const poolStroops: Record<EpochPool, number> = {
+          WORK: 0,
+          POLICING: 0,
+          REFERRAL: 0,
+        };
+        let epochClaimsReconciledCompleted = 0;
+        let epochClaimsRevertedClaimable = 0;
+        let epochClaimsExpired = 0;
+        let bountyTranchesRestored = 0;
+        let bountyQuickClaimsRestored = 0;
+
+        const claimableCandidates = Array.from(draft.claims.values())
+          .filter(
+            (claim) =>
+              claim.status === "CLAIMABLE" &&
+              findCompletedPayment(
+                draft,
+                "EPOCH_PAYOUT",
+                claim.id,
+              ) !== undefined,
+          )
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .slice(0, limit);
+        for (const candidate of claimableCandidates) {
+          const current = draft.claims.get(candidate.id);
+          if (!current || current.status !== "CLAIMABLE") {
+            continue;
+          }
+          const payment = findCompletedPayment(
+            draft,
+            "EPOCH_PAYOUT",
+            current.id,
+          );
+          if (!payment) {
+            continue;
+          }
+          draft.claims.set(current.id, {
+            ...cloneClaim(current),
+            status: "CLAIMED",
+            claimedAt: cloneDate(payment.updatedAt),
+            updatedAt: cloneDate(nowDate),
+          });
+          epochClaimsReconciledCompleted += 1;
+        }
+
+        const strandedClaimedCandidates = Array.from(
+          draft.claims.values(),
+        )
+          .filter(
+            (claim) =>
+              claim.status === "CLAIMED" &&
+              claim.claimedAt !== null &&
+              claim.claimedAt.getTime() <= cutoff.getTime() &&
+              findNonCancelledPayment(
+                draft,
+                "EPOCH_PAYOUT",
+                claim.id,
+              ) === undefined,
+          )
+          .sort((a, b) => {
+            const claimedAtDiff =
+              (a.claimedAt?.getTime() ?? 0) -
+              (b.claimedAt?.getTime() ?? 0);
+            if (claimedAtDiff !== 0) {
+              return claimedAtDiff;
+            }
+            return a.id.localeCompare(b.id);
+          })
+          .slice(0, limit);
+        for (const candidate of strandedClaimedCandidates) {
+          const current = draft.claims.get(candidate.id);
+          if (
+            !current ||
+            current.status !== "CLAIMED" ||
+            current.claimedAt === null ||
+            current.claimedAt.getTime() > cutoff.getTime() ||
+            findNonCancelledPayment(
+              draft,
+              "EPOCH_PAYOUT",
+              current.id,
+            ) !== undefined
+          ) {
+            continue;
+          }
+          if (current.expiresAt.getTime() > nowDate.getTime()) {
+            draft.claims.set(current.id, {
+              ...cloneClaim(current),
+              status: "CLAIMABLE",
+              claimedAt: null,
+              updatedAt: cloneDate(nowDate),
+            });
+            epochClaimsRevertedClaimable += 1;
+            continue;
+          }
+          draft.claims.set(current.id, {
+            ...cloneClaim(current),
+            status: "EXPIRED",
+            updatedAt: cloneDate(nowDate),
+          });
+          epochClaimsExpired += 1;
+          const returnedStroops = piToStroopInteger(current.amountPi);
+          poolStroops[current.pool] += returnedStroops;
+          const potName = EPOCH_POOL_POT_NAME[current.pool];
+          const pot = draft.pots.get(potName);
+          if (!pot) {
+            throw new Error(`Pot not found: ${potName}`);
+          }
+          draft.pots.set(potName, {
+            name: potName,
+            balance: stroopIntegerToPi(
+              piToStroopInteger(pot.balance) + returnedStroops,
+            ),
+          });
+        }
+
+        const trancheCandidates = Array.from(
+          draft.bountyTranches.values(),
+        )
+          .filter(
+            (reward) =>
+              reward.isClaimed &&
+              reward.claimedAmount !== null &&
+              reward.updatedAt.getTime() <= cutoff.getTime() &&
+              findNonCancelledPayment(
+                draft,
+                "CLAIM_REWARD",
+                reward.id,
+              ) === undefined,
+          )
+          .sort((a, b) => {
+            const updatedDiff =
+              a.updatedAt.getTime() - b.updatedAt.getTime();
+            if (updatedDiff !== 0) {
+              return updatedDiff;
+            }
+            return a.id.localeCompare(b.id);
+          })
+          .slice(0, limit);
+        for (const candidate of trancheCandidates) {
+          const reward = draft.bountyTranches.get(candidate.id);
+          if (
+            !reward ||
+            !reward.isClaimed ||
+            reward.claimedAmount === null ||
+            reward.updatedAt.getTime() > cutoff.getTime() ||
+            findNonCancelledPayment(
+              draft,
+              "CLAIM_REWARD",
+              reward.id,
+            ) !== undefined
+          ) {
+            continue;
+          }
+          const bounty = draft.bounties.get(reward.localBountyId);
+          if (!bounty) {
+            throw new Error(
+              "Local bounty not found during tranche reward reconciliation",
+            );
+          }
+          draft.bountyTranches.set(reward.id, {
+            ...cloneBountyTranche(reward),
+            isClaimed: false,
+            claimedAmount: null,
+            updatedAt: cloneDate(nowDate),
+          });
+          const taxFloor = floorToStroops(
+            bounty.totalBounty * localBountyLogicConfig.tax,
+          );
+          draft.bounties.set(bounty.id, {
+            ...bounty,
+            bountyClaimed: Math.max(
+              taxFloor,
+              floorToStroops(bounty.bountyClaimed - reward.claimedAmount),
+            ),
+          });
+          bountyTranchesRestored += 1;
+        }
+
+        const quickClaimCandidates = Array.from(
+          draft.bountyQuickClaims.values(),
+        )
+          .filter(
+            (claim) =>
+              claim.isClaimed &&
+              claim.claimedAmount !== null &&
+              claim.updatedAt.getTime() <= cutoff.getTime() &&
+              findNonCancelledPayment(
+                draft,
+                "CLAIM_REWARD",
+                claim.id,
+              ) === undefined,
+          )
+          .sort((a, b) => {
+            const updatedDiff =
+              a.updatedAt.getTime() - b.updatedAt.getTime();
+            if (updatedDiff !== 0) {
+              return updatedDiff;
+            }
+            return a.id.localeCompare(b.id);
+          })
+          .slice(0, limit);
+        for (const candidate of quickClaimCandidates) {
+          const claim = draft.bountyQuickClaims.get(candidate.id);
+          if (
+            !claim ||
+            !claim.isClaimed ||
+            claim.claimedAmount === null ||
+            claim.updatedAt.getTime() > cutoff.getTime() ||
+            findNonCancelledPayment(
+              draft,
+              "CLAIM_REWARD",
+              claim.id,
+            ) !== undefined
+          ) {
+            continue;
+          }
+          const bounty = draft.bounties.get(claim.localBountyId);
+          if (!bounty) {
+            throw new Error(
+              "Local bounty not found during quick claim reconciliation",
+            );
+          }
+          draft.bountyQuickClaims.set(claim.id, {
+            ...cloneBountyQuickClaim(claim),
+            isClaimed: false,
+            claimedAmount: null,
+            updatedAt: cloneDate(nowDate),
+          });
+          const taxFloor = floorToStroops(
+            bounty.totalBounty * localBountyLogicConfig.tax,
+          );
+          draft.bounties.set(bounty.id, {
+            ...bounty,
+            bountyClaimed: Math.max(
+              taxFloor,
+              floorToStroops(bounty.bountyClaimed - claim.claimedAmount),
+            ),
+          });
+          bountyQuickClaimsRestored += 1;
+        }
+
+        return {
+          epochClaimsReconciledCompleted,
+          epochClaimsRevertedClaimable,
+          epochClaimsExpired,
+          returnedPi: {
+            WORK: stroopIntegerToPi(poolStroops.WORK),
+            POLICING: stroopIntegerToPi(poolStroops.POLICING),
+            REFERRAL: stroopIntegerToPi(poolStroops.REFERRAL),
+          },
+          bountyTranchesRestored,
+          bountyQuickClaimsRestored,
         };
       });
     },

@@ -245,7 +245,11 @@ export function createInMemoryPayoutPorts(
               "Reward not found",
             );
           }
-          claims.set(rewardId, { ...claim, isClaimed: true });
+          claims.set(rewardId, {
+            ...claim,
+            isClaimed: true,
+            claimedAmount: decision.amount,
+          });
           bounties.set(bounty.id, {
             ...bounty,
             bountyClaimed: bounty.bountyClaimed + decision.amount,
@@ -324,6 +328,49 @@ export function createInMemoryPayoutPorts(
         bounties.set(bounty.id, {
           ...bounty,
           bountyClaimed: Math.max(0, bounty.bountyClaimed - input.amount),
+        });
+        return { rolledBack: true };
+      });
+    },
+
+    async rollbackQuickClaim(input) {
+      return withStoreSerializableRetry(state, () => {
+        const activePayment = [...state.payments.values()].find(
+          (payment) =>
+            payment.type === "CLAIM_REWARD" &&
+            payment.purposeId === input.rewardId &&
+            payment.status !== "CANCELLED",
+        );
+        if (activePayment) {
+          return { rolledBack: false };
+        }
+        const claim = claims.get(input.rewardId);
+        if (
+          !claim ||
+          !claim.isClaimed ||
+          claim.userId !== input.callerId ||
+          (claim.claimedAmount != null &&
+            Math.abs(
+              floorToStroops(claim.claimedAmount) - input.amount,
+            ) > AMOUNT_TOLERANCE)
+        ) {
+          return { rolledBack: false };
+        }
+        const bounty = bounties.get(claim.localBountyId);
+        if (!bounty) {
+          return { rolledBack: false };
+        }
+        claims.set(input.rewardId, {
+          ...claim,
+          isClaimed: false,
+          claimedAmount: null,
+        });
+        bounties.set(bounty.id, {
+          ...bounty,
+          bountyClaimed: Math.max(
+            0,
+            floorToStroops(bounty.bountyClaimed - input.amount),
+          ),
         });
         return { rolledBack: true };
       });

@@ -1,14 +1,18 @@
+import { epochEconomyConfig } from "@/config/rules";
+
 import { piToStroopInteger, stroopIntegerToPi } from "./core";
 import { buildEpochEventId } from "./rules";
 import type {
   EpochCloseDueResult,
   EpochExpiryResult,
+  EpochReconcileResult,
   EpochStepPort,
   EpochWorkers,
   EpochWorkersDeps,
 } from "./types";
 
 export const EXPIRY_BATCH_LIMIT = 100;
+export const RECONCILE_BATCH_LIMIT = 100;
 
 export const epochStepId = {
   closeDueEpoch: {
@@ -18,6 +22,7 @@ export const epochStepId = {
       `emit-epoch-settled-${epochNumber}`,
   },
   expireUnclaimedPayouts: "epochs.expire-unclaimed-payouts.sweep",
+  reconcileStrandedClaims: "epochs.stranded-claims.reconcile",
 } as const;
 
 export function formatEpochSettledNotice(
@@ -82,5 +87,17 @@ export function createEpochWorkers(deps: EpochWorkersDeps): EpochWorkers {
     );
   }
 
-  return { closeDueEpoch, expireUnclaimedPayouts };
+  async function reconcileStrandedClaims(
+    steps: EpochStepPort,
+  ): Promise<EpochReconcileResult> {
+    return steps.run(epochStepId.reconcileStrandedClaims, () =>
+      stores.reconcileStrandedClaims(
+        now(),
+        epochEconomyConfig.claimReconcileGraceMinutes,
+        RECONCILE_BATCH_LIMIT,
+      ),
+    );
+  }
+
+  return { closeDueEpoch, expireUnclaimedPayouts, reconcileStrandedClaims };
 }

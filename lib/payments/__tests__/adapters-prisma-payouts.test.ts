@@ -76,7 +76,7 @@ describe("createPrismaPaymentStores — claims", () => {
     });
     expect(prisma.participantReward.updateMany).toHaveBeenCalledWith({
       where: { id: "reward-1", userId: "user-1", isClaimed: false },
-      data: { isClaimed: true },
+      data: { isClaimed: true, claimedAmount: 7.5 },
     });
     expect(prisma.localBounty.update).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
@@ -147,6 +147,135 @@ describe("createPrismaPaymentStores — claims", () => {
       stores.claims.claim("missing", "user-1", NOW, () => reject),
     ).resolves.toEqual(reject);
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("rolls back quick claims through the Prisma adapter with payment, amount, and floored bounty guards", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+    prisma.participantReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      userId: "user-1",
+      localBountyId: "bounty-1",
+      isClaimed: true,
+      claimedAmount: 7.5,
+    });
+    prisma.participantReward.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      bountyClaimed: 2,
+    });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "reward-1",
+        callerId: "user-1",
+        amount: 7.5,
+      }),
+    ).resolves.toEqual({ rolledBack: true });
+
+    expect(prisma.transactionCalls[0]).toEqual({
+      isolationLevel: "Serializable",
+    });
+    expect(prisma.payment.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          type: "CLAIM_REWARD",
+          purposeId: "reward-1",
+          status: { not: "CANCELLED" },
+        },
+      }),
+    );
+    expect(prisma.participantReward.findUnique).toHaveBeenCalledWith({
+      where: { id: "reward-1" },
+      select: {
+        id: true,
+        userId: true,
+        localBountyId: true,
+        isClaimed: true,
+        claimedAmount: true,
+      },
+    });
+    expect(prisma.participantReward.updateMany).toHaveBeenCalledWith({
+      where: { id: "reward-1", userId: "user-1", isClaimed: true },
+      data: { isClaimed: false, claimedAmount: null },
+    });
+    expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      select: { bountyClaimed: true },
+    });
+    expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      data: { bountyClaimed: 0 },
+    });
+  });
+
+  it("refuses Prisma quick-claim rollback for active payments, wrong owners, claimedAmount mismatches, and guard misses", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.payment.findFirst.mockResolvedValueOnce({ paymentId: "pay-1" });
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "reward-1",
+        callerId: "user-1",
+        amount: 7.5,
+      }),
+    ).resolves.toEqual({ rolledBack: false });
+    expect(prisma.participantReward.findUnique).not.toHaveBeenCalled();
+
+    prisma.participantReward.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "missing",
+        callerId: "user-1",
+        amount: 7.5,
+      }),
+    ).resolves.toEqual({ rolledBack: false });
+
+    prisma.participantReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      userId: "user-2",
+      localBountyId: "bounty-1",
+      isClaimed: true,
+      claimedAmount: 7.5,
+    });
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "reward-1",
+        callerId: "user-1",
+        amount: 7.5,
+      }),
+    ).resolves.toEqual({ rolledBack: false });
+
+    prisma.participantReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      userId: "user-1",
+      localBountyId: "bounty-1",
+      isClaimed: true,
+      claimedAmount: 8.5,
+    });
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "reward-1",
+        callerId: "user-1",
+        amount: 7.5,
+      }),
+    ).resolves.toEqual({ rolledBack: false });
+
+    prisma.participantReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      userId: "user-1",
+      localBountyId: "bounty-1",
+      isClaimed: true,
+      claimedAmount: 7.5,
+    });
+    prisma.participantReward.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      stores.claims.rollbackQuickClaim({
+        rewardId: "reward-1",
+        callerId: "user-1",
+        amount: 7.5,
+      }),
+    ).resolves.toEqual({ rolledBack: false });
+    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
   });
 });
 

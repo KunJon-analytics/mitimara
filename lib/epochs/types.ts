@@ -270,6 +270,15 @@ export type EpochExpiryResult = Readonly<{
   returnedPi: EpochPoolTotals;
 }>;
 
+export type EpochReconcileResult = Readonly<{
+  epochClaimsReconciledCompleted: number;
+  epochClaimsRevertedClaimable: number;
+  epochClaimsExpired: number;
+  returnedPi: EpochPoolTotals;
+  bountyTranchesRestored: number;
+  bountyQuickClaimsRestored: number;
+}>;
+
 export type EpochClaimRollbackInput = Readonly<{
   claimId: string;
   callerId: string;
@@ -299,6 +308,11 @@ export type EpochStore = {
     now: Date,
     take: number,
   ): Promise<EpochExpiryResult>;
+  reconcileStrandedClaims(
+    now: Date,
+    graceMinutes: number,
+    take: number,
+  ): Promise<EpochReconcileResult>;
 };
 
 export type EpochServiceDeps = {
@@ -326,4 +340,7 @@ export type EpochWorkersDeps = {
 export type EpochWorkers = {
   closeDueEpoch(steps: EpochStepPort): Promise<EpochCloseDueResult>;
   expireUnclaimedPayouts(steps: EpochStepPort): Promise<EpochExpiryResult>;
+  reconcileStrandedClaims(
+    steps: EpochStepPort,
+  ): Promise<EpochReconcileResult>;
 };

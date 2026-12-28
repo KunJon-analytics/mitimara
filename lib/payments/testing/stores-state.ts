@@ -51,6 +51,7 @@ export type InMemoryClaim = {
   treesPlanted: number;
   treesVerified: number;
   isClaimed: boolean;
+  claimedAmount?: number | null;
 };
 
 export type InMemoryTrancheReward = {

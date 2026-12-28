@@ -66,6 +66,8 @@ export const epochWorkers: EpochWorkers = {
   closeDueEpoch: (steps) => getEpochWorkers().closeDueEpoch(steps),
   expireUnclaimedPayouts: (steps) =>
     getEpochWorkers().expireUnclaimedPayouts(steps),
+  reconcileStrandedClaims: (steps) =>
+    getEpochWorkers().reconcileStrandedClaims(steps),
 };
 
 export { createInngestEpochStepPort };

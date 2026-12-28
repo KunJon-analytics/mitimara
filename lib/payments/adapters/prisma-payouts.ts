@@ -1,7 +1,11 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
-import { AMOUNT_TOLERANCE, withinStroopTolerance } from "../rules";
+import {
+  AMOUNT_TOLERANCE,
+  floorToStroops,
+  withinStroopTolerance,
+} from "../rules";
 import {
   PaymentPortError,
   type BountyClaimSnapshot,
@@ -96,7 +100,10 @@ export function createPrismaPayoutPorts(
               }
               const updated = await tx.participantReward.updateMany({
                 where: { id: rewardId, userId: callerId, isClaimed: false },
-                data: { isClaimed: true },
+                data: {
+                  isClaimed: true,
+                  claimedAmount: decision.amount,
+                },
               });
               if (updated.count !== 1) {
                 throw new PaymentPortError(
@@ -299,6 +306,92 @@ export function createPrismaPayoutPorts(
                 "store",
                 "conflict",
                 "Local bounty not found during tranche rollback",
+              );
+            }
+
+            return { rolledBack: true };
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
+
+    async rollbackQuickClaim(input) {
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx) => {
+            const activePayment = await tx.payment.findFirst({
+              where: {
+                type: "CLAIM_REWARD",
+                purposeId: input.rewardId,
+                status: { not: "CANCELLED" },
+              },
+              select: { paymentId: true },
+            });
+            if (activePayment) {
+              return { rolledBack: false };
+            }
+
+            const reward = await tx.participantReward.findUnique({
+              where: { id: input.rewardId },
+              select: {
+                id: true,
+                userId: true,
+                localBountyId: true,
+                isClaimed: true,
+                claimedAmount: true,
+              },
+            });
+            if (
+              !reward ||
+              !reward.isClaimed ||
+              reward.userId !== input.callerId ||
+              (reward.claimedAmount !== null &&
+                !withinStroopTolerance(
+                  reward.claimedAmount,
+                  input.amount,
+                  AMOUNT_TOLERANCE,
+                ))
+            ) {
+              return { rolledBack: false };
+            }
+
+            const reverted = await tx.participantReward.updateMany({
+              where: {
+                id: input.rewardId,
+                userId: input.callerId,
+                isClaimed: true,
+              },
+              data: { isClaimed: false, claimedAmount: null },
+            });
+            if (reverted.count !== 1) {
+              return { rolledBack: false };
+            }
+
+            const bounty = await tx.localBounty.findUnique({
+              where: { id: reward.localBountyId },
+              select: { bountyClaimed: true },
+            });
+            if (!bounty) {
+              throw new PaymentPortError(
+                "store",
+                "conflict",
+                "Local bounty not found during quick claim rollback",
+              );
+            }
+            const bountyClaimed = Math.max(
+              0,
+              floorToStroops(bounty.bountyClaimed - input.amount),
+            );
+            const bountyUpdated = await tx.localBounty.updateMany({
+              where: { id: reward.localBountyId },
+              data: { bountyClaimed },
+            });
+            if (bountyUpdated.count !== 1) {
+              throw new PaymentPortError(
+                "store",
+                "conflict",
+                "Local bounty not found during quick claim rollback",
               );
             }
 

@@ -1157,7 +1157,7 @@ describe("expireUnclaimedPayouts", () => {
     expect(harness.store.getPotBalance("REFERRAL")).toBe(30.1);
   });
 
-  it("does not expire a claim that already has a non-cancelled EPOCH_PAYOUT Payment", async () => {
+  it("reconciles a COMPLETED EPOCH_PAYOUT payment to CLAIMED without returning Pi and expires only unblocked claims", async () => {
     const seed: InMemoryEpochStoreSeed = {
       epochs: [
         {
@@ -1229,7 +1229,10 @@ describe("expireUnclaimedPayouts", () => {
     });
     expect(harness.store.getPotBalance("WORK")).toBe(10.5);
     expect(harness.store.getPotBalance("POLICING")).toBe(20.2);
-    expect(harness.store.getClaim("blocked")?.status).toBe("CLAIMABLE");
+    expect(harness.store.getClaim("blocked")).toMatchObject({
+      status: "CLAIMED",
+      claimedAt: NOW,
+    });
     expect(
       harness.store.getClaim("cancelled-payment-claim")?.status,
     ).toBe("EXPIRED");
@@ -1243,7 +1246,7 @@ describe("expireUnclaimedPayouts", () => {
       returnedPi: { WORK: 0, POLICING: 0, REFERRAL: 0 },
     });
     expect(harness.store.getPotBalance("WORK")).toBe(10.5);
-    expect(harness.store.getClaim("blocked")?.status).toBe("CLAIMABLE");
+    expect(harness.store.getClaim("blocked")?.status).toBe("CLAIMED");
   });
 
   it("expires at most 100 claims per run, oldest expiry and id first", async () => {

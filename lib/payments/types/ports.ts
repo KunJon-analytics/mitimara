@@ -182,6 +182,12 @@ export type BountyTrancheClaimRollbackInput = Readonly<{
   amount: number;
 }>;
 
+export type BountyQuickClaimRollbackInput = Readonly<{
+  rewardId: string;
+  callerId: string;
+  amount: number;
+}>;
+
 export type BountyClaimStorePort = {
   claim(
     rewardId: string,
@@ -199,6 +205,9 @@ export type BountyClaimStorePort = {
   ): Promise<SurvivalTrancheClaimDecision>;
   rollbackTrancheClaim(
     input: BountyTrancheClaimRollbackInput,
+  ): Promise<{ rolledBack: boolean }>;
+  rollbackQuickClaim(
+    input: BountyQuickClaimRollbackInput,
   ): Promise<{ rolledBack: boolean }>;
 };
 

@@ -24,8 +24,7 @@ export function createPayoutSettlementMethods(
   helpers: PaymentSettlementHelpers,
 ): PayoutSettlementMethods {
   const { stores, config, now = () => new Date() } = deps;
-  const { paymentFailure, mapPortError, emitSafely, revalidateAppSafely } =
-    helpers;
+  const { paymentFailure, mapPortError, revalidateAppSafely } = helpers;
 
   function reportEventError(error: unknown, eventName: PaymentEvent["name"]) {
     try {
@@ -56,7 +55,7 @@ export function createPayoutSettlementMethods(
         );
       }
 
-      await emitSafely({
+      const event: PaymentEvent = {
         id: buildEventId.appToUser("CLAIM_REWARD", rewardId),
         name: "payments/app-to-user",
         data: {
@@ -66,7 +65,37 @@ export function createPayoutSettlementMethods(
           type: "CLAIM_REWARD",
           uid: decision.uid,
         },
-      });
+      };
+
+      try {
+        await deps.events.send(event);
+      } catch (error) {
+        reportEventError(error, event.name);
+
+        let rolledBack = false;
+        try {
+          const rollback = await stores.claims.rollbackQuickClaim({
+            rewardId,
+            callerId: caller.id,
+            amount: decision.amount,
+          });
+          rolledBack = rollback.rolledBack;
+        } catch (rollbackError) {
+          reportEventError(rollbackError, event.name);
+          rolledBack = false;
+        }
+
+        return paymentFailure(
+          "provider_unavailable",
+          503,
+          rolledBack
+            ? "Failed to emit bounty payout event; claim was restored and can be retried"
+            : "Failed to emit bounty payout event after claim commit",
+          { retryable: true, committed: !rolledBack },
+        );
+      }
+
+      await revalidateAppSafely();
 
       return { ok: true, rewardId, amount: decision.amount };
     } catch (error) {
