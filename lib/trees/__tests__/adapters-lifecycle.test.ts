@@ -468,6 +468,45 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     });
   });
 
+  it("deleteEvidence throws to roll back when the guarded milestone reset misses", async () => {
+    const mock = createPrismaMock();
+    mock.on("media.findUnique", () => ({
+      id: "media-1",
+      url: "https://cdn.example.com/evidence.jpg",
+      type: "IMAGE",
+      handle: "handle-1",
+      treeId: "tree-1",
+      milestoneId: "milestone-1",
+      milestone: {
+        id: "milestone-1",
+        stage: "PLANTING",
+        status: "OPEN_LOCAL",
+        windowClosesAt: null,
+      },
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "LISTED",
+        archivedAt: null,
+        _count: { milestones: 1 },
+      },
+    }));
+    mock.on("milestoneVerification.count", () => 0);
+    mock.on("juryAssignment.count", () => 0);
+    mock.on("media.deleteMany", () => ({ count: 1 }));
+    mock.on("media.count", () => 0);
+    mock.on("treeMilestone.updateMany", () => ({ count: 0 }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    await expect(
+      stores.lifecycle.deleteEvidence(
+        { callerId: "planter-1", evidenceId: "media-1" },
+        NOW,
+      ),
+    ).rejects.toThrow("Milestone status changed during evidence deletion");
+    expect(mock.callsFor("tree.updateMany")).toHaveLength(0);
+  });
+
   it("deleteEvidence rejects linked v2 evidence for AI_REJECTED milestones, active votes, and active jury leases", async () => {
     const cases = [
       { milestoneStatus: "AI_REJECTED", verificationCount: 0, juryCount: 0 },

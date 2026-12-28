@@ -291,30 +291,37 @@ export function createLifecycleEvidenceStore(
           );
         }
 
-        const remainingImages = await tx.media.count({
-          where: { milestoneId: milestone.id, type: "IMAGE" },
-        });
-        if (remainingImages === 0) {
-          await tx.treeMilestone.updateMany({
-            where: {
-              id: milestone.id,
-              status: { in: [...MILESTONE_EDITABLE_STATUSES] },
-            },
-            data: {
-              status: "AWAITING_EVIDENCE",
-              openedLocalAt: null,
-              aiVerdict: null,
-              aiConfidence: null,
-              aiSummary: null,
-              aiRawSignals: Prisma.JsonNull,
-              updatedAt: now,
-            },
+        if (item.type === "IMAGE") {
+          const remainingImages = await tx.media.count({
+            where: { milestoneId: milestone.id, type: "IMAGE" },
           });
-          if (milestone.stage === "PLANTING" && tree.status === "LISTED") {
-            await tx.tree.updateMany({
-              where: { id: tree.id, status: "LISTED" },
-              data: { status: "PLANTED", updatedAt: now },
+          if (remainingImages === 0) {
+            const resetMilestone = await tx.treeMilestone.updateMany({
+              where: {
+                id: milestone.id,
+                status: { in: [...MILESTONE_EDITABLE_STATUSES] },
+              },
+              data: {
+                status: "AWAITING_EVIDENCE",
+                openedLocalAt: null,
+                aiVerdict: null,
+                aiConfidence: null,
+                aiSummary: null,
+                aiRawSignals: Prisma.JsonNull,
+                updatedAt: now,
+              },
             });
+            if (resetMilestone.count !== 1) {
+              throw new Error(
+                "Milestone status changed during evidence deletion",
+              );
+            }
+            if (milestone.stage === "PLANTING" && tree.status === "LISTED") {
+              await tx.tree.updateMany({
+                where: { id: tree.id, status: "LISTED" },
+                data: { status: "PLANTED", updatedAt: now },
+              });
+            }
           }
         }
       } else {

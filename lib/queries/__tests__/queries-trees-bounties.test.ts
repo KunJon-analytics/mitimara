@@ -452,7 +452,17 @@ describe("tree single and list queries", () => {
           milestones: {
             some: {
               status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
-              OR: [{ windowOpensAt: null }, { windowOpensAt: { lte: now } }],
+              AND: [
+                {
+                  OR: [{ windowOpensAt: null }, { windowOpensAt: { lte: now } }],
+                },
+                {
+                  OR: [
+                    { windowClosesAt: null },
+                    { windowClosesAt: { gte: now } },
+                  ],
+                },
+              ],
             },
           },
         },

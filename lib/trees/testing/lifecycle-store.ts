@@ -458,29 +458,31 @@ export function createInMemoryLifecycleStore(
           }
 
           state.media.delete(item.id);
-          const remainingImages = [...state.media.values()].filter(
-            (media) =>
-              media.milestoneId === milestone.id && media.type === "IMAGE",
-          ).length;
-          if (remainingImages === 0) {
-            if (isEditableMilestoneStatus(milestone.status)) {
-              state.milestones.set(milestone.id, {
-                ...milestone,
-                status: "AWAITING_EVIDENCE",
-                openedLocalAt: null,
-                aiVerdict: null,
-                aiConfidence: null,
-                aiSummary: null,
-                aiRawSignals: null,
-                updatedAt: cloneDate(now),
-              });
-            }
-            if (milestone.stage === "PLANTING" && tree.status === "LISTED") {
-              state.trees.set(tree.id, {
-                ...tree,
-                status: "PLANTED",
-                updatedAt: cloneDate(now),
-              });
+          if (item.type === "IMAGE") {
+            const remainingImages = [...state.media.values()].filter(
+              (media) =>
+                media.milestoneId === milestone.id && media.type === "IMAGE",
+            ).length;
+            if (remainingImages === 0) {
+              if (isEditableMilestoneStatus(milestone.status)) {
+                state.milestones.set(milestone.id, {
+                  ...milestone,
+                  status: "AWAITING_EVIDENCE",
+                  openedLocalAt: null,
+                  aiVerdict: null,
+                  aiConfidence: null,
+                  aiSummary: null,
+                  aiRawSignals: null,
+                  updatedAt: cloneDate(now),
+                });
+              }
+              if (milestone.stage === "PLANTING" && tree.status === "LISTED") {
+                state.trees.set(tree.id, {
+                  ...tree,
+                  status: "PLANTED",
+                  updatedAt: cloneDate(now),
+                });
+              }
             }
           }
         } else {
