@@ -8,6 +8,7 @@ import { addTreeEvidence } from "@/actions/tree/add-evidence";
 import { submitMilestoneEvidence } from "@/actions/tree/submit-milestone-evidence";
 import CameraCaptureButton from "@/components/app/camera-capture-button";
 import useCurrentSession from "@/components/providers/session-provider";
+import { formatCaptureServerError } from "@/lib/media/upload-errors";
 
 type CloudinaryButtonProps = {
   treeId: string;
@@ -18,6 +19,7 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
   const router = useRouter();
   const { accessToken, session } = useCurrentSession();
   const [savingImage, setSavingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   return (
     <div className="space-y-2">
@@ -30,6 +32,7 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
         variant="outline"
         className="w-full sm:w-auto"
         disabled={!session.isLoggedIn || savingImage}
+        onError={setUploadError}
         onUploaded={async (photo) => {
           setSavingImage(true);
           try {
@@ -46,15 +49,19 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
                 capturedAt: photo.capturedAt,
               });
               if (result.success) {
+                setUploadError(null);
                 toast.success("Milestone evidence sent for screening", {
                   id: toastId,
                 });
                 router.refresh();
               } else {
-                toast.error(
-                  result.error || "Unable to submit milestone evidence",
-                  { id: toastId },
-                );
+                const failure = "failure" in result ? result.failure : undefined;
+                const message = formatCaptureServerError({
+                  failure,
+                  message: result.error,
+                });
+                setUploadError(message);
+                toast.error(message, { id: toastId });
               }
             } else {
               const result = await addTreeEvidence({
@@ -65,12 +72,15 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
                 handle: photo.handle,
               });
               if (result.success) {
+                setUploadError(null);
                 toast.success("Tree Evidence added", { id: toastId });
                 router.refresh();
               } else {
-                toast.error(result.error || "Unable to add Tree Evidence", {
-                  id: toastId,
+                const message = formatCaptureServerError({
+                  message: result.error,
                 });
+                setUploadError(message);
+                toast.error(message, { id: toastId });
               }
             }
           } finally {
@@ -78,6 +88,14 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
           }
         }}
       />
+      {uploadError ? (
+        <div
+          role="alert"
+          className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+        >
+          {uploadError}
+        </div>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         Live camera capture only. Maximum file size: 8 MB per image.
       </p>

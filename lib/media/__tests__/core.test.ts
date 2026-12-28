@@ -384,6 +384,7 @@ describe("createMediaStorage.inspectAndValidateUpload", () => {
       exifTakenAt: null,
       exifLat: null,
       exifLng: null,
+      exifTimestampPrecision: "none",
       secureUrl: null,
     });
     expect(inspector.calls).toEqual([HANDLE]);

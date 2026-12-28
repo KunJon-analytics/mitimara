@@ -17,6 +17,7 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { formatCaptureServerError } from "@/lib/media/upload-errors";
 import { computeEffectiveStake } from "@/lib/trees/rules/trust";
 import type { ProfileData } from "@/lib/validations/profile";
 import {
@@ -79,6 +80,14 @@ const VerifyTreeForm = ({
       delete next[field];
       return next;
     });
+  }
+
+  function handlePhotoError(message: string | null) {
+    if (message) {
+      setFieldErrors((previous) => ({ ...previous, photo: message }));
+      return;
+    }
+    clearError("photo");
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -162,8 +171,14 @@ const VerifyTreeForm = ({
         setAdditionalInfo("");
         setPhoto(null);
       } else {
+        const failure = "failure" in result ? result.failure : undefined;
+        const message = formatCaptureServerError({
+          failure,
+          message: result.error,
+        });
+        setFieldErrors((previous) => ({ ...previous, form: message }));
         toast.error("Verification not submitted", {
-          description: result.error,
+          description: message,
         });
       }
 
@@ -299,6 +314,7 @@ const VerifyTreeForm = ({
                   variant="outline"
                   className="w-full sm:w-auto"
                   disabled={isSubmitting}
+                  onError={handlePhotoError}
                   onUploaded={async (uploaded) => {
                     setPhoto(uploaded);
                     clearError("photo");
@@ -316,6 +332,7 @@ const VerifyTreeForm = ({
                 variant="outline"
                 className="w-full sm:w-auto"
                 disabled={isSubmitting}
+                onError={handlePhotoError}
                 onUploaded={async (uploaded) => {
                   setPhoto(uploaded);
                   clearError("photo");
@@ -403,9 +420,12 @@ const VerifyTreeForm = ({
           </div>
 
           {fieldErrors?.form ? (
-            <p role="alert" className="text-xs font-medium text-destructive">
+            <div
+              role="alert"
+              className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+            >
               {fieldErrors.form}
-            </p>
+            </div>
           ) : null}
 
           <Button

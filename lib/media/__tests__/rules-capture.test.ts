@@ -7,6 +7,7 @@ import {
   isDuplicatePhash,
   parseCloudinaryExifDate,
   parseCloudinaryExifGps,
+  parseCloudinaryExifTimestamp,
   TREE_EVIDENCE_FOLDER_BASE,
   TREE_EVIDENCE_UPLOAD_PRESET,
   TREE_VERIFICATION_FOLDER_BASE,
@@ -17,6 +18,8 @@ import type { CaptureValidationInput } from "@/lib/media/types";
 
 const NOW = new Date("2026-12-21T12:00:00.000Z");
 const NOW_SEC = Math.floor(NOW.getTime() / 1000);
+const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 const TREE_ID = "tree-123";
 
 function pad2(value: number): string {
@@ -169,6 +172,177 @@ describe("Cloudinary EXIF parsing", () => {
   });
 });
 
+describe("parseCloudinaryExifTimestamp", () => {
+  const UTC_NOON = new Date("2026-12-21T12:00:00.000Z");
+
+  it("treats explicit inline ISO offsets, Z, Date objects, and epochs as absolute UTC", () => {
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeOriginal: "2026-12-21T13:00:00+01:00",
+      }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeOriginal: "2026-12-21T12:00:00.500Z",
+      }),
+    ).toEqual({
+      date: new Date("2026-12-21T12:00:00.500Z"),
+      precision: "offset_verified",
+    });
+    expect(
+      parseCloudinaryExifTimestamp({ DateTimeOriginal: UTC_NOON }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeOriginal: Math.floor(UTC_NOON.getTime() / 1000),
+      }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+  });
+
+  it("uses paired OffsetTime tags in date-tag priority order and fallback list", () => {
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeDigitized: "2026:12:21 13:00:00",
+        OffsetTimeDigitized: "+01:00",
+      }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTime: "2026:12:21 13:00:00",
+        OffsetTime: "+01:00",
+      }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+    expect(
+      parseCloudinaryExifTimestamp({
+        datetimeoriginal: "2026:12:21 13:00:00",
+        offsettime: "+01:00",
+      }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+  });
+
+  it("ignores blank and out-of-range offset placeholders and falls back to naive_local", () => {
+    for (const offset of [
+      "   :  ",
+      "+  :  ",
+      "-  :  ",
+      "+25:00",
+      "-13:00",
+      "+01:60",
+    ]) {
+      expect(
+        parseCloudinaryExifTimestamp({
+          DateTimeOriginal: "2026:12:21 13:00:00",
+          OffsetTimeOriginal: offset,
+        }),
+        offset,
+      ).toEqual({
+        date: new Date("2026-12-21T13:00:00.000Z"),
+        precision: "naive_local",
+      });
+    }
+
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        OffsetTimeOriginal: "+14:00",
+      }),
+    ).toEqual({
+      date: new Date("2026-12-20T23:00:00.000Z"),
+      precision: "offset_verified",
+    });
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        OffsetTimeOriginal: "-12:00",
+      }),
+    ).toEqual({
+      date: new Date("2026-12-22T01:00:00.000Z"),
+      precision: "offset_verified",
+    });
+  });
+
+  it("parses naive wall-clock strings without the server local timezone", () => {
+    expect(
+      parseCloudinaryExifTimestamp({ DateTimeOriginal: "2026-12-21 13:00:00" }),
+    ).toEqual({
+      date: new Date("2026-12-21T13:00:00.000Z"),
+      precision: "naive_local",
+    });
+    expect(
+      parseCloudinaryExifTimestamp({ DateTimeOriginal: "not-a-date" }),
+    ).toBeNull();
+  });
+
+  it("handles RFC strings with explicit GMT/UTC designators", () => {
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeOriginal: "Mon, 21 Dec 2026 12:00:00 GMT",
+      }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+  });
+
+  it("prefers GPS UTC timestamps over naive EXIF dates across GPS formats", () => {
+    const expected = new Date("2026-12-21T11:55:00.000Z");
+    const metadataCases = [
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateStamp: "2026:12:21",
+        GPSTimeStamp: "11:55:00",
+      },
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateStamp: "2026:12:21",
+        GPSTimeStamp: "11:55:00Z",
+      },
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateStamp: "2026:12:21",
+        GPSTimeStamp: [11, 55, 0],
+      },
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateStamp: "2026:12:21",
+        GPSTimeStamp: ["11/1", "55/1", "0/1"],
+      },
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateStamp: "2026:12:21",
+        GPSTimeStamp: "11/1 55/1 0/1",
+      },
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateStamp: "2026:12:21",
+        GPSTimeStamp: "11, 55, 0",
+      },
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateTime: "2026-12-21T11:55:00Z",
+      },
+      {
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        GPSDateTime: "2026:12:21 11:55:00",
+      },
+    ];
+
+    for (const metadata of metadataCases) {
+      expect(parseCloudinaryExifTimestamp(metadata)).toEqual({
+        date: expected,
+        precision: "gps_utc",
+      });
+    }
+  });
+
+  it("does not let GPS override an explicit offset on a date tag", () => {
+    expect(
+      parseCloudinaryExifTimestamp({
+        DateTimeOriginal: "2026:12:21 13:00:00",
+        OffsetTimeOriginal: "+01:00",
+        GPSDateTime: "2026-12-21T11:55:00Z",
+      }),
+    ).toEqual({ date: UTC_NOON, precision: "offset_verified" });
+  });
+});
+
 describe("validateCaptureIntegrity", () => {
   it("passes soft-safely with STRIPPED when mobile EXIF is stripped", () => {
     const result = validateCaptureIntegrity(
@@ -182,6 +356,7 @@ describe("validateCaptureIntegrity", () => {
       exifTakenAt: null,
       exifLat: null,
       exifLng: null,
+      exifTimestampPrecision: "none",
     });
   });
 
@@ -190,6 +365,7 @@ describe("validateCaptureIntegrity", () => {
       baseCaptureInput({
         imageMetadata: {
           DateTimeOriginal: exifTimestamp(NOW.getTime() - 25 * 3600 * 1000),
+          OffsetTimeOriginal: "+00:00",
         },
       }),
     );
@@ -217,6 +393,7 @@ describe("validateCaptureIntegrity", () => {
       exifTakenAt: takenAt,
       exifLat: null,
       exifLng: null,
+      exifTimestampPrecision: "naive_local",
     });
   });
 
@@ -224,19 +401,26 @@ describe("validateCaptureIntegrity", () => {
     const plus15 = new Date(NOW.getTime() + 15 * 60 * 1000);
     const accepted = validateCaptureIntegrity(
       baseCaptureInput({
-        imageMetadata: { DateTimeOriginal: exifTimestamp(plus15.getTime()) },
+        imageMetadata: {
+          DateTimeOriginal: exifTimestamp(plus15.getTime()),
+          OffsetTimeOriginal: "+00:00",
+        },
       }),
     );
     expect(accepted).toMatchObject({
       ok: true,
       exifStatus: "VERIFIED",
       exifTakenAt: plus15,
+      exifTimestampPrecision: "offset_verified",
     });
 
     const plus16 = new Date(NOW.getTime() + 16 * 60 * 1000);
     const rejected = validateCaptureIntegrity(
       baseCaptureInput({
-        imageMetadata: { DateTimeOriginal: exifTimestamp(plus16.getTime()) },
+        imageMetadata: {
+          DateTimeOriginal: exifTimestamp(plus16.getTime()),
+          OffsetTimeOriginal: "+00:00",
+        },
       }),
     );
     expect(rejected).toEqual({
@@ -256,6 +440,7 @@ describe("validateCaptureIntegrity", () => {
     expect(result).toMatchObject({
       ok: true,
       exifStatus: "INVALID",
+      exifTimestampPrecision: "none",
     });
   });
 
@@ -298,6 +483,246 @@ describe("validateCaptureIntegrity", () => {
       exifTakenAt: takenAt,
       exifLat,
       exifLng: 0,
+      exifTimestampPrecision: "naive_local",
+    });
+  });
+
+  it("accepts naive local EXIF timestamps across UTC+14 to UTC-12 with naive_local precision", () => {
+    const deltas = [
+      ["UTC+1", 1 * HOUR_MS],
+      ["UTC+14", 14 * HOUR_MS],
+      ["UTC+14:15 boundary", 14 * HOUR_MS + 15 * MINUTE_MS],
+      ["UTC-12", -12 * HOUR_MS],
+      ["-36h boundary", -36 * HOUR_MS],
+    ] as const;
+
+    for (const [label, delta] of deltas) {
+      const takenAt = new Date(NOW.getTime() + delta);
+      const result = validateCaptureIntegrity(
+        baseCaptureInput({
+          imageMetadata: {
+            DateTimeOriginal: exifTimestamp(takenAt.getTime()),
+          },
+        }),
+      );
+      expect(result, label).toEqual({
+        ok: true,
+        phash: null,
+        exifStatus: "VERIFIED",
+        exifTakenAt: takenAt,
+        exifLat: null,
+        exifLng: null,
+        exifTimestampPrecision: "naive_local",
+      });
+    }
+  });
+
+  it("rejects naive local EXIF timestamps beyond +14h15m or older than 36h", () => {
+    for (const delta of [
+      14 * HOUR_MS + 16 * MINUTE_MS,
+      16 * HOUR_MS,
+    ]) {
+      const future = validateCaptureIntegrity(
+        baseCaptureInput({
+          imageMetadata: {
+            DateTimeOriginal: exifTimestamp(NOW.getTime() + delta),
+          },
+        }),
+      );
+      expect(future).toEqual({
+        ok: false,
+        failure: "capture_timestamp_invalid",
+        status: 400,
+        message: "Photo EXIF timestamp is in the future",
+      });
+    }
+
+    const stale = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          DateTimeOriginal: exifTimestamp(NOW.getTime() - 37 * HOUR_MS),
+        },
+      }),
+    );
+    expect(stale).toEqual({
+      ok: false,
+      failure: "stale_photo",
+      status: 400,
+      message: "Photo EXIF timestamp is older than 24 hours",
+    });
+  });
+
+  it("treats OffsetTimeOriginal as authoritative and enforces strict 15m/24h gates", () => {
+    const lagos = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          DateTimeOriginal: "2026:12:21 13:00:00",
+          OffsetTimeOriginal: "+01:00",
+        },
+      }),
+    );
+    expect(lagos).toEqual({
+      ok: true,
+      phash: null,
+      exifStatus: "VERIFIED",
+      exifTakenAt: NOW,
+      exifLat: null,
+      exifLng: null,
+      exifTimestampPrecision: "offset_verified",
+    });
+
+    const future = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          DateTimeOriginal: "2026:12:21 13:20:00",
+          OffsetTimeOriginal: "+01:00",
+        },
+      }),
+    );
+    expect(future).toEqual({
+      ok: false,
+      failure: "capture_timestamp_invalid",
+      status: 400,
+      message: "Photo EXIF timestamp is in the future",
+    });
+
+    const stale = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          DateTimeOriginal: "2026:12:20 11:00:00",
+          OffsetTimeOriginal: "+00:00",
+        },
+      }),
+    );
+    expect(stale).toEqual({
+      ok: false,
+      failure: "stale_photo",
+      status: 400,
+      message: "Photo EXIF timestamp is older than 24 hours",
+    });
+  });
+
+  it("accepts inline ISO offsets and Z as offset_verified", () => {
+    for (const value of [
+      "2026-12-21T13:00:00+01:00",
+      "2026-12-21T12:00:00Z",
+    ]) {
+      const result = validateCaptureIntegrity(
+        baseCaptureInput({
+          imageMetadata: { DateTimeOriginal: value },
+        }),
+      );
+      expect(result, value).toMatchObject({
+        ok: true,
+        exifStatus: "VERIFIED",
+        exifTakenAt: NOW,
+        exifTimestampPrecision: "offset_verified",
+      });
+    }
+  });
+
+  it("ignores unset offset placeholders and out-of-range offsets cleanly", () => {
+    for (const offset of ["   :  ", "+  :  ", "+25:00"]) {
+      const result = validateCaptureIntegrity(
+        baseCaptureInput({
+          imageMetadata: {
+            DateTimeOriginal: "2026:12:21 13:00:00",
+            OffsetTimeOriginal: offset,
+          },
+        }),
+      );
+      expect(result, offset).toEqual({
+        ok: true,
+        phash: null,
+        exifStatus: "VERIFIED",
+        exifTakenAt: new Date("2026-12-21T13:00:00.000Z"),
+        exifLat: null,
+        exifLng: null,
+        exifTimestampPrecision: "naive_local",
+      });
+    }
+  });
+
+  it("uses GPS UTC timestamps ahead of naive EXIF and enforces strict gates", () => {
+    const accepted = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          DateTimeOriginal: "2026:12:21 13:00:00",
+          GPSDateStamp: "2026:12:21",
+          GPSTimeStamp: "12:10:00",
+        },
+      }),
+    );
+    expect(accepted).toEqual({
+      ok: true,
+      phash: null,
+      exifStatus: "VERIFIED",
+      exifTakenAt: new Date("2026-12-21T12:10:00.000Z"),
+      exifLat: null,
+      exifLng: null,
+      exifTimestampPrecision: "gps_utc",
+    });
+
+    const future = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          GPSDateStamp: "2026:12:21",
+          GPSTimeStamp: [12, 16, 0],
+        },
+      }),
+    );
+    expect(future).toEqual({
+      ok: false,
+      failure: "capture_timestamp_invalid",
+      status: 400,
+      message: "Photo EXIF timestamp is in the future",
+    });
+
+    const stale = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          DateTimeOriginal: exifTimestamp(NOW.getTime() - 25 * HOUR_MS),
+          GPSDateTime: "2026-12-20T11:00:00Z",
+        },
+      }),
+    );
+    expect(stale).toEqual({
+      ok: false,
+      failure: "stale_photo",
+      status: 400,
+      message: "Photo EXIF timestamp is older than 24 hours",
+    });
+  });
+
+  it("counts GPS date tags as present EXIF dates and marks invalid GPS timestamps INVALID", () => {
+    const validGpsOnly = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          GPSDateStamp: "2026-12-21",
+          GPSTimeStamp: "11/1 55/1 0/1",
+        },
+      }),
+    );
+    expect(validGpsOnly).toMatchObject({
+      ok: true,
+      exifStatus: "VERIFIED",
+      exifTakenAt: new Date("2026-12-21T11:55:00.000Z"),
+      exifTimestampPrecision: "gps_utc",
+    });
+
+    const invalidGps = validateCaptureIntegrity(
+      baseCaptureInput({
+        imageMetadata: {
+          GPSDateStamp: "2026-12-21",
+          GPSTimeStamp: "not-a-time",
+        },
+      }),
+    );
+    expect(invalidGps).toMatchObject({
+      ok: true,
+      exifStatus: "INVALID",
+      exifTakenAt: null,
+      exifTimestampPrecision: "none",
     });
   });
 

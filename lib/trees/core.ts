@@ -32,6 +32,19 @@ import type {
 } from "./types";
 
 const HOUR_MS = 60 * 60 * 1000;
+const MILESTONE_CAPTURE_CLEANUP_FAILURES: ReadonlySet<string> = new Set([
+  "stale_photo",
+  "exif_location_mismatch",
+  "capture_timestamp_invalid",
+  "duplicate_evidence",
+]);
+const VERIFICATION_CAPTURE_CLEANUP_FAILURES: ReadonlySet<string> = new Set([
+  "stale_photo",
+  "exif_location_mismatch",
+  "capture_timestamp_invalid",
+  "duplicate_evidence",
+  "verifier_photo_not_distinct",
+]);
 
 function toDate(value: Date | string): Date {
   return value instanceof Date
@@ -245,6 +258,27 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     }
 
     await emitSafely(deps, plan.event);
+  }
+
+  async function emitRejectedUploadCleanup(input: {
+    type: MediaType;
+    url: string;
+    handle?: string;
+    dedupeKey: string;
+  }): Promise<void> {
+    try {
+      const plan = deps.media.planEvidenceDeletion({
+        type: input.type,
+        url: input.url,
+        handle: input.handle,
+        dedupeKey: input.dedupeKey,
+      });
+      if (plan.action === "delete") {
+        await emitSafely(deps, plan.event);
+      }
+    } catch {
+      // Orphan cleanup is best-effort and must not mask the domain failure.
+    }
   }
 
   async function addTreeEvidence(
@@ -513,6 +547,14 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
         return storeUnavailable(error);
       }
       if (!capture.ok) {
+        if (MILESTONE_CAPTURE_CLEANUP_FAILURES.has(capture.failure)) {
+          await emitRejectedUploadCleanup({
+            type: "IMAGE",
+            url: input.url,
+            handle: input.handle,
+            dedupeKey: `rejected-milestone:${input.milestoneId}:${input.handle}`,
+          });
+        }
         return {
           ok: false,
           failure: capture.failure,
@@ -540,6 +582,17 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
         nowDate,
       );
       if (!attached.ok) {
+        if (
+          attached.failure === "duplicate_evidence" ||
+          attached.failure === "milestone_not_editable"
+        ) {
+          await emitRejectedUploadCleanup({
+            type: "IMAGE",
+            url: capture.secureUrl ?? input.url,
+            handle: input.handle,
+            dedupeKey: `rejected-milestone:${input.milestoneId}:${input.handle}`,
+          });
+        }
         return attached;
       }
 
@@ -711,6 +764,14 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
         return storeUnavailable(error);
       }
       if (!capture.ok) {
+        if (VERIFICATION_CAPTURE_CLEANUP_FAILURES.has(capture.failure)) {
+          await emitRejectedUploadCleanup({
+            type: "IMAGE",
+            url: input.mediaUrl,
+            handle: input.mediaHandle,
+            dedupeKey: `rejected-verification:${input.milestoneId}:${input.mediaHandle}`,
+          });
+        }
         return {
           ok: false,
           failure: capture.failure,
@@ -744,6 +805,12 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           nowDate,
         );
       if (!submitted.ok) {
+        await emitRejectedUploadCleanup({
+          type: "IMAGE",
+          url: capture.secureUrl ?? input.mediaUrl,
+          handle: input.mediaHandle,
+          dedupeKey: `rejected-verification:${input.milestoneId}:${input.mediaHandle}`,
+        });
         return submitted;
       }
 

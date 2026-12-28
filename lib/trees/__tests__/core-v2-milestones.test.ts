@@ -349,6 +349,7 @@ describe("TreeLifecycle v2 milestone evidence", () => {
           .toISOString()
           .slice(0, 19)
           .replace("T", " "),
+        OffsetTimeOriginal: "+00:00",
       },
     });
     const staleResult = await stale.harness.lifecycle.submitMilestoneEvidence(

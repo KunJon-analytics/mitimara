@@ -11,6 +11,10 @@ import {
   buildTreeVerificationAssetFolder,
   isSafeTreeIdSegment,
 } from "@/lib/media/rules";
+import {
+  formatGeolocationError,
+  formatSignUploadError,
+} from "@/lib/media/upload-errors";
 import { cn } from "@/lib/utils";
 
 export const MAX_LIVE_CAPTURE_BYTES = 8 * 1024 * 1024;
@@ -30,6 +34,7 @@ type CameraCaptureButtonProps = {
   label?: string;
   workingLabel?: string;
   onUploaded: (photo: CapturedPhoto) => Promise<void> | void;
+  onError?: (message: string | null) => void;
   disabled?: boolean;
   variant?: ButtonProps["variant"];
   className?: string;
@@ -47,11 +52,7 @@ function getShutterPosition(): Promise<{
 }> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      reject(
-        new Error(
-          "Location access is required to capture the Tree photo on site.",
-        ),
-      );
+      reject(new Error(formatGeolocationError(undefined)));
       return;
     }
 
@@ -62,12 +63,8 @@ function getShutterPosition(): Promise<{
           longitude: position.coords.longitude,
         });
       },
-      () => {
-        reject(
-          new Error(
-            "Enable location access so the photo records your on-site GPS.",
-          ),
-        );
+      (geoError) => {
+        reject(new Error(formatGeolocationError(geoError)));
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
@@ -81,6 +78,7 @@ export default function CameraCaptureButton({
   label = "Capture Photo",
   workingLabel = "Uploading Photo...",
   onUploaded,
+  onError,
   disabled = false,
   variant = "default",
   className,
@@ -89,6 +87,11 @@ export default function CameraCaptureButton({
   const [uploading, setUploading] = useState(false);
   const isBusy = uploading || disabled;
 
+  function reportError(message: string) {
+    onError?.(message);
+    toast.error(message);
+  }
+
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -96,16 +99,17 @@ export default function CameraCaptureButton({
       return;
     }
 
+    onError?.(null);
+
     if (!file.type.startsWith("image/")) {
-      toast.error("Choose an image captured with your camera.");
+      reportError("Choose an image captured with your camera.");
       return;
     }
     if (file.size > MAX_LIVE_CAPTURE_BYTES) {
-      toast.error("Photo must be 8 MB or smaller.");
+      reportError("Photo must be 8 MB or smaller.");
       return;
     }
 
-    const capturedAt = new Date().toISOString();
     setUploading(true);
 
     try {
@@ -116,6 +120,7 @@ export default function CameraCaptureButton({
       }
 
       const position = await getShutterPosition();
+      const capturedAt = new Date().toISOString();
 
       if (!isSafeTreeIdSegment(treeId)) {
         throw new Error("Invalid tree id for photo upload.");
@@ -148,7 +153,9 @@ export default function CameraCaptureButton({
         | { signature?: string; error?: string }
         | null;
       if (!signResponse.ok || typeof signPayload?.signature !== "string") {
-        throw new Error(signPayload?.error ?? "Failed to sign photo upload.");
+        throw new Error(
+          formatSignUploadError(signResponse.status, signPayload?.error),
+        );
       }
 
       const formData = new FormData();
@@ -160,10 +167,27 @@ export default function CameraCaptureButton({
       formData.append("asset_folder", assetFolder);
       formData.append("signature", signPayload.signature);
 
-      const uploadResponse = await fetch(
-        `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-        { method: "POST", body: formData },
-      );
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 45_000);
+      let uploadResponse: Response;
+      try {
+        uploadResponse = await fetch(
+          `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+          { method: "POST", body: formData, signal: controller.signal },
+        );
+      } catch {
+        if (controller.signal.aborted) {
+          throw new Error(
+            "Photo upload timed out after 45 seconds. Check your connection and try again.",
+          );
+        }
+        throw new Error(
+          "Photo upload failed. Check your internet connection and try again.",
+        );
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
       const uploadPayload = (await uploadResponse
         .json()
         .catch(() => null)) as CloudinaryUploadResponse | null;
@@ -173,10 +197,12 @@ export default function CameraCaptureButton({
         typeof uploadPayload.public_id !== "string"
       ) {
         throw new Error(
-          uploadPayload?.error?.message ?? "Photo upload failed.",
+          uploadPayload?.error?.message ??
+            "Photo upload failed. Check your internet connection and try again.",
         );
       }
 
+      onError?.(null);
       await onUploaded({
         url: uploadPayload.secure_url,
         handle: uploadPayload.public_id,
@@ -185,8 +211,8 @@ export default function CameraCaptureButton({
         capturedAt,
       });
     } catch (error) {
-      toast.error(
-        error instanceof Error
+      reportError(
+        error instanceof Error && error.message.trim().length > 0
           ? error.message
           : "Could not capture the Tree photo. Try again.",
       );

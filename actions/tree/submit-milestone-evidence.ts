@@ -38,7 +38,11 @@ export async function submitMilestoneEvidence(params: unknown) {
   });
 
   if (!result.ok) {
-    return { success: false as const, error: result.message };
+    return {
+      success: false as const,
+      error: result.message,
+      failure: result.failure,
+    };
   }
 
   return {

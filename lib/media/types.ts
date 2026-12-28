@@ -4,6 +4,12 @@ export type { ExifStatus, MediaType };
 
 export type UploadSignPurpose = "evidence" | "verification";
 
+export type ExifTimestampPrecision =
+  | "offset_verified"
+  | "gps_utc"
+  | "naive_local"
+  | "none";
+
 export type CloudinaryAssetInspection = Readonly<{
   publicId: string;
   phash: string | null;
@@ -54,6 +60,7 @@ export type CaptureValidationResult =
       exifTakenAt: Date | null;
       exifLat: number | null;
       exifLng: number | null;
+      exifTimestampPrecision: ExifTimestampPrecision;
       secureUrl?: string | null;
     }>
   | Readonly<{

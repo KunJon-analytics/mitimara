@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
 import type { MilestoneStage } from "@/generated/prisma/enums";
 import { getMilestoneStatusMeta } from "@/lib/app/status-mappers";
+import { formatCaptureServerError } from "@/lib/media/upload-errors";
 import type { TreeMilestoneSummary } from "@/lib/queries/types";
 import useProfile from "@/hooks/queries/use-profile";
 
@@ -102,6 +103,7 @@ function MilestoneCard({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [contestReason, setContestReason] = useState("");
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [isContesting, startContest] = useTransition();
   const stageLabel = STAGE_LABELS[stage];
 
@@ -174,10 +176,17 @@ function MilestoneCard({
     });
 
     if (!result.success) {
-      toast.error(result.error || "Unable to submit milestone evidence");
+      const failure = "failure" in result ? result.failure : undefined;
+      const message = formatCaptureServerError({
+        failure,
+        message: result.error,
+      });
+      setUploadError(message);
+      toast.error(message);
       return;
     }
 
+    setUploadError(null);
     toast.success(
       activeMilestone.status === "AI_REJECTED"
         ? "Re-uploaded photo sent for screening"
@@ -254,6 +263,15 @@ function MilestoneCard({
         </p>
       ) : null}
 
+      {uploadError ? (
+        <div
+          role="alert"
+          className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+        >
+          {uploadError}
+        </div>
+      ) : null}
+
       {canUploadAwaiting ? (
         <div className="space-y-1.5 border-t border-border pt-3">
           <CameraCaptureButton
@@ -268,6 +286,7 @@ function MilestoneCard({
             workingLabel="Uploading Photo..."
             variant="outline"
             className="w-full"
+            onError={setUploadError}
             onUploaded={handleEvidenceUploaded}
           />
           <p className="text-xs leading-relaxed text-muted-foreground">
@@ -289,6 +308,7 @@ function MilestoneCard({
                 workingLabel="Uploading Photo..."
                 variant="outline"
                 className="w-full"
+                onError={setUploadError}
                 onUploaded={handleEvidenceUploaded}
               />
               <p className="text-xs leading-relaxed text-muted-foreground">

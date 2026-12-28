@@ -6,7 +6,13 @@ import type {
   CaptureValidationInput,
   CaptureValidationResult,
   ExifStatus,
+  ExifTimestampPrecision,
 } from "../types";
+
+export type ParsedExifTimestamp = Readonly<{
+  date: Date;
+  precision: Exclude<ExifTimestampPrecision, "none">;
+}>;
 
 const PHASH_PATTERN = /^[0-9a-fA-F]{16}$/;
 const NIBBLE_POPCOUNT = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4] as const;
@@ -16,6 +22,21 @@ const EXIF_DATE_KEYS = [
   "DateTimeDigitized",
   "DateTime",
   "CreateDate",
+] as const;
+
+const EXIF_DATE_OFFSET_KEYS: Readonly<
+  Record<(typeof EXIF_DATE_KEYS)[number], string | null>
+> = {
+  DateTimeOriginal: "OffsetTimeOriginal",
+  DateTimeDigitized: "OffsetTimeDigitized",
+  DateTime: "OffsetTime",
+  CreateDate: null,
+};
+
+const EXIF_OFFSET_FALLBACK_KEYS = [
+  "OffsetTimeOriginal",
+  "OffsetTimeDigitized",
+  "OffsetTime",
 ] as const;
 const EXIF_LATITUDE_KEYS = [
   "GPSLatitude",
@@ -32,7 +53,14 @@ const EXIF_LATITUDE_REF_KEYS = ["GPSLatitudeRef"] as const;
 const EXIF_LONGITUDE_REF_KEYS = ["GPSLongitudeRef"] as const;
 
 const EXIF_DATE_PATTERN =
-  /^(\d{4})[:/-](\d{2})[:/-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$/;
+  /^(\d{4})[:/-](\d{2})[:/-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$/i;
+const GPS_DATE_TIME_PATTERN =
+  /^(\d{4})[:/-](\d{2})[:/-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?\s*Z?$/i;
+const GPS_DATE_STAMP_PATTERN = /^(\d{4})[:/-](\d{2})[:/-](\d{2})$/;
+const GPS_TIME_PATTERN =
+  /^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.(\d+))?\s*Z?$/i;
+const EXPLICIT_TIMEZONE_PATTERN =
+  /(?:[zZ]|[+-]\d{2}:?\d{2}|\b(?:GMT|UTC)\b)/;
 
 function assertPhash(value: string, label: string): string {
   if (typeof value !== "string" || !PHASH_PATTERN.test(value)) {
@@ -300,9 +328,116 @@ export function parseCloudinaryExifGps(
   return { lat, lng };
 }
 
-function parseExifDateValue(value: unknown): Date | null {
+type WallClockParts = Readonly<{
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  millisecond: number;
+}>;
+
+function fractionToMilliseconds(fraction: string | undefined): number {
+  if (!fraction || fraction.length === 0) {
+    return 0;
+  }
+  return Math.floor(Number(`0.${fraction}`) * 1000);
+}
+
+function parseOffsetMinutes(value: unknown): number | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (/^z$/i.test(trimmed) || /^(?:gmt|utc)$/i.test(trimmed)) {
+    return 0;
+  }
+  const match = /^([+-])(\d{2}):?(\d{2})$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  const sign = match[1] === "-" ? -1 : 1;
+  const hours = Number(match[2]);
+  const minutes = Number(match[3]);
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+  const totalMinutes = sign * (hours * 60 + minutes);
+  if (totalMinutes < -12 * 60 || totalMinutes > 14 * 60) {
+    return null;
+  }
+  return totalMinutes;
+}
+
+function parseWallClockParts(match: RegExpExecArray): WallClockParts | null {
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const millisecond = fractionToMilliseconds(match[7]);
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 60
+  ) {
+    return null;
+  }
+  const utc = Date.UTC(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+    second,
+    millisecond,
+  );
+  const date = new Date(utc);
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day, hour, minute, second, millisecond };
+}
+
+function wallClockToUtcMs(parts: WallClockParts): number {
+  return Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second,
+    parts.millisecond,
+  );
+}
+
+function parseAbsoluteDateValue(value: unknown): ParsedExifTimestamp | null {
   if (value instanceof Date) {
-    return Number.isFinite(value.getTime()) ? new Date(value.getTime()) : null;
+    return Number.isFinite(value.getTime())
+      ? { date: new Date(value.getTime()), precision: "offset_verified" }
+      : null;
   }
   if (typeof value === "number") {
     if (!Number.isFinite(value)) {
@@ -310,12 +445,24 @@ function parseExifDateValue(value: unknown): Date | null {
     }
     const ms = Math.abs(value) >= 1e12 ? value : value * 1000;
     const date = new Date(ms);
-    return Number.isFinite(date.getTime()) ? date : null;
+    return Number.isFinite(date.getTime())
+      ? { date, precision: "offset_verified" }
+      : null;
+  }
+  return null;
+}
+
+function parseDateTagValue(
+  value: unknown,
+  resolveOffsetMinutes: () => number | null,
+): ParsedExifTimestamp | null {
+  const absolute = parseAbsoluteDateValue(value);
+  if (absolute) {
+    return absolute;
   }
   if (typeof value !== "string") {
     return null;
   }
-
   const trimmed = value.trim();
   if (trimmed.length === 0) {
     return null;
@@ -323,54 +470,267 @@ function parseExifDateValue(value: unknown): Date | null {
 
   const match = EXIF_DATE_PATTERN.exec(trimmed);
   if (match) {
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const hour = Number(match[4]);
-    const minute = Number(match[5]);
-    const second = Number(match[6]);
-    const fraction = match[7] ?? "";
-    const millisecond =
-      fraction.length > 0
-        ? Number(`0.${fraction}`) * 1000
-        : 0;
-    if (
-      month < 1 ||
-      month > 12 ||
-      day < 1 ||
-      day > 31 ||
-      hour > 23 ||
-      minute > 59 ||
-      second > 60
-    ) {
+    const parts = parseWallClockParts(match);
+    if (!parts) {
       return null;
     }
-    const utc = Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
-    const date = new Date(utc);
-    if (
-      !Number.isFinite(date.getTime()) ||
-      date.getUTCFullYear() !== year ||
-      date.getUTCMonth() !== month - 1 ||
-      date.getUTCDate() !== day
-    ) {
-      return null;
+    const wallMs = wallClockToUtcMs(parts);
+    const inlineOffsetToken = match[8];
+    let offsetMinutes =
+      inlineOffsetToken !== undefined
+        ? parseOffsetMinutes(inlineOffsetToken)
+        : null;
+    if (offsetMinutes === null) {
+      offsetMinutes = resolveOffsetMinutes();
     }
-    return date;
+    if (offsetMinutes !== null) {
+      return {
+        date: new Date(wallMs - offsetMinutes * 60_000),
+        precision: "offset_verified",
+      };
+    }
+    return { date: new Date(wallMs), precision: "naive_local" };
   }
 
-  const parsed = new Date(trimmed);
-  return Number.isFinite(parsed.getTime()) ? parsed : null;
+  if (EXPLICIT_TIMEZONE_PATTERN.test(trimmed)) {
+    const parsed = new Date(trimmed);
+    if (Number.isFinite(parsed.getTime())) {
+      return { date: parsed, precision: "offset_verified" };
+    }
+  }
+  return null;
+}
+
+function parseGpsDateTimeValue(value: unknown): Date | null {
+  if (typeof value !== "string") {
+    return parseAbsoluteDateValue(value)?.date ?? null;
+  }
+  const trimmed = value.trim();
+  const match = GPS_DATE_TIME_PATTERN.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  const parts = parseWallClockParts(match);
+  if (!parts) {
+    return null;
+  }
+  return new Date(wallClockToUtcMs(parts));
+}
+
+function validateGpsTimeParts(
+  hour: number,
+  minute: number,
+  second: number,
+  millisecond: number,
+): Readonly<{
+  hour: number;
+  minute: number;
+  second: number;
+  millisecond: number;
+}> | null {
+  if (
+    !Number.isInteger(hour) ||
+    hour < 0 ||
+    hour > 23 ||
+    !Number.isInteger(minute) ||
+    minute < 0 ||
+    minute > 59 ||
+    !Number.isFinite(second) ||
+    second < 0 ||
+    second > 60 ||
+    !Number.isFinite(millisecond) ||
+    millisecond < 0 ||
+    millisecond > 999
+  ) {
+    return null;
+  }
+  return { hour, minute, second, millisecond };
+}
+
+function parseGpsTimeValue(
+  value: unknown,
+): Readonly<{
+  hour: number;
+  minute: number;
+  second: number;
+  millisecond: number;
+}> | null {
+  let rawTokens: readonly unknown[];
+  if (Array.isArray(value)) {
+    if (value.length !== 3) {
+      return null;
+    }
+    rawTokens = value;
+  } else if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      return null;
+    }
+    const colonMatch = GPS_TIME_PATTERN.exec(trimmed);
+    if (colonMatch) {
+      return validateGpsTimeParts(
+        Number(colonMatch[1]),
+        Number(colonMatch[2]),
+        Number(colonMatch[3]),
+        fractionToMilliseconds(colonMatch[4]),
+      );
+    }
+    const tokens = trimmed.split(/[,\s]+/).filter(Boolean);
+    if (tokens.length !== 3) {
+      return null;
+    }
+    rawTokens = tokens;
+  } else {
+    return null;
+  }
+
+  const parts = rawTokens.map((item) => {
+    if (typeof item === "number") {
+      return Number.isFinite(item) ? item : null;
+    }
+    if (typeof item === "string") {
+      return parseRationalToken(item);
+    }
+    return null;
+  });
+  if (parts.some((part) => part === null)) {
+    return null;
+  }
+  const [hour, minute, second] = parts as number[];
+  if (hour === undefined || minute === undefined || second === undefined) {
+    return null;
+  }
+  const wholeSeconds = Math.floor(second);
+  const millisecond = Math.round((second - wholeSeconds) * 1000);
+  return validateGpsTimeParts(hour, minute, wholeSeconds, millisecond);
+}
+
+function parseGpsDateStampValue(
+  value: unknown,
+): Readonly<{ year: number; month: number; day: number }> | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const match = GPS_DATE_STAMP_PATTERN.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function parseGpsDateTimeParts(
+  dateStamp: unknown,
+  timeStamp: unknown,
+): Date | null {
+  const dateParts = parseGpsDateStampValue(dateStamp);
+  const timeParts = parseGpsTimeValue(timeStamp);
+  if (!dateParts || !timeParts) {
+    return null;
+  }
+  const date = new Date(
+    Date.UTC(
+      dateParts.year,
+      dateParts.month - 1,
+      dateParts.day,
+      timeParts.hour,
+      timeParts.minute,
+      timeParts.second,
+      timeParts.millisecond,
+    ),
+  );
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function parseGpsUtcTimestamp(
+  scopes: readonly ExifScope[],
+): ParsedExifTimestamp | null {
+  const rawGpsDateTime = findField(scopes, ["GPSDateTime"]);
+  if (isPresent(rawGpsDateTime)) {
+    const date = parseGpsDateTimeValue(rawGpsDateTime);
+    if (date) {
+      return { date, precision: "gps_utc" };
+    }
+  }
+  const rawGpsDate = findField(scopes, ["GPSDateStamp"]);
+  const rawGpsTime = findField(scopes, ["GPSTimeStamp"]);
+  if (isPresent(rawGpsDate) && isPresent(rawGpsTime)) {
+    const date = parseGpsDateTimeParts(rawGpsDate, rawGpsTime);
+    if (date) {
+      return { date, precision: "gps_utc" };
+    }
+  }
+  return null;
+}
+
+export function parseCloudinaryExifTimestamp(
+  metadata: Readonly<Record<string, unknown>>,
+): ParsedExifTimestamp | null {
+  const scopes = collectExifScopes(metadata);
+  let naiveCandidate: ParsedExifTimestamp | null = null;
+
+  for (const dateKey of EXIF_DATE_KEYS) {
+    const raw = findField(scopes, [dateKey]);
+    if (!isPresent(raw)) {
+      continue;
+    }
+
+    const pairedOffsetKey = EXIF_DATE_OFFSET_KEYS[dateKey];
+    const resolveOffsetMinutes = (): number | null => {
+      if (pairedOffsetKey) {
+        const paired = findField(scopes, [pairedOffsetKey]);
+        const pairedMinutes = parseOffsetMinutes(paired);
+        if (pairedMinutes !== null) {
+          return pairedMinutes;
+        }
+      }
+      for (const offsetKey of EXIF_OFFSET_FALLBACK_KEYS) {
+        const fallback = findField(scopes, [offsetKey]);
+        const fallbackMinutes = parseOffsetMinutes(fallback);
+        if (fallbackMinutes !== null) {
+          return fallbackMinutes;
+        }
+      }
+      return null;
+    };
+
+    const parsed = parseDateTagValue(raw, resolveOffsetMinutes);
+    if (!parsed) {
+      continue;
+    }
+    if (parsed.precision === "offset_verified") {
+      return parsed;
+    }
+    naiveCandidate = parsed;
+    break;
+  }
+
+  const gpsTimestamp = parseGpsUtcTimestamp(scopes);
+  if (gpsTimestamp) {
+    return gpsTimestamp;
+  }
+
+  return naiveCandidate;
 }
 
 export function parseCloudinaryExifDate(
   metadata: Readonly<Record<string, unknown>>,
 ): Date | null {
-  const scopes = collectExifScopes(metadata);
-  const raw = findField(scopes, EXIF_DATE_KEYS);
-  if (!isPresent(raw)) {
-    return null;
-  }
-  return parseExifDateValue(raw);
+  return parseCloudinaryExifTimestamp(metadata)?.date ?? null;
 }
 
 function parseCapturedAt(value: Date | string): Date | null {
@@ -409,12 +769,19 @@ export function validateCaptureIntegrity(
 
   const scopes = collectExifScopes(input.imageMetadata);
   const rawDate = findField(scopes, EXIF_DATE_KEYS);
+  const rawGpsDateTime = findField(scopes, ["GPSDateTime"]);
+  const rawGpsDate = findField(scopes, ["GPSDateStamp"]);
+  const rawGpsTime = findField(scopes, ["GPSTimeStamp"]);
   const rawLat = findField(scopes, EXIF_LATITUDE_KEYS);
   const rawLng = findField(scopes, EXIF_LONGITUDE_KEYS);
-  const hasDate = isPresent(rawDate);
+  const hasDate =
+    isPresent(rawDate) ||
+    isPresent(rawGpsDateTime) ||
+    (isPresent(rawGpsDate) && isPresent(rawGpsTime));
   const hasGps = isPresent(rawLat) || isPresent(rawLng);
 
-  const exifTakenAt = parseCloudinaryExifDate(input.imageMetadata);
+  const parsedTimestamp = parseCloudinaryExifTimestamp(input.imageMetadata);
+  const exifTakenAt = parsedTimestamp?.date ?? null;
   const exifGps = parseCloudinaryExifGps(input.imageMetadata);
 
   let exifStatus: ExifStatus;
@@ -426,9 +793,12 @@ export function validateCaptureIntegrity(
     exifStatus = "VERIFIED";
   }
 
-  if (exifTakenAt) {
-    const maxAgeMs = verificationV2Config.maxExifAgeHours * 3600 * 1000;
-    if (now.getTime() - exifTakenAt.getTime() > maxAgeMs) {
+  if (parsedTimestamp) {
+    const isNaiveLocal = parsedTimestamp.precision === "naive_local";
+    const maxAgeMs = isNaiveLocal
+      ? (verificationV2Config.maxExifAgeHours + 12) * 3600 * 1000
+      : verificationV2Config.maxExifAgeHours * 3600 * 1000;
+    if (now.getTime() - parsedTimestamp.date.getTime() > maxAgeMs) {
       return {
         ok: false,
         failure: "stale_photo",
@@ -436,9 +806,10 @@ export function validateCaptureIntegrity(
         message: "Photo EXIF timestamp is older than 24 hours",
       };
     }
-    const maxFutureMs =
-      verificationV2Config.maxCaptureSkewMinutes * 60 * 1000;
-    if (exifTakenAt.getTime() - now.getTime() > maxFutureMs) {
+    const maxFutureMs = isNaiveLocal
+      ? (14 * 3600 + verificationV2Config.maxCaptureSkewMinutes * 60) * 1000
+      : verificationV2Config.maxCaptureSkewMinutes * 60 * 1000;
+    if (parsedTimestamp.date.getTime() - now.getTime() > maxFutureMs) {
       return {
         ok: false,
         failure: "capture_timestamp_invalid",
@@ -509,5 +880,6 @@ export function validateCaptureIntegrity(
     exifTakenAt,
     exifLat: exifGps?.lat ?? null,
     exifLng: exifGps?.lng ?? null,
+    exifTimestampPrecision: parsedTimestamp?.precision ?? "none",
   };
 }

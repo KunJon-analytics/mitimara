@@ -18,8 +18,10 @@ const chatConfig = {
     full: "sm:w-full sm:h-full",
   },
   positions: {
-    "bottom-right": "bottom-20 right-4 lg:bottom-6 lg:right-6",
-    "bottom-left": "bottom-20 left-4 lg:bottom-6 lg:left-6",
+    "bottom-right":
+      "bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 lg:bottom-6 lg:right-6",
+    "bottom-left":
+      "bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] left-4 lg:bottom-6 lg:left-6",
   },
   chatPositions: {
     "bottom-right": "sm:bottom-[calc(100%+10px)] sm:right-0",

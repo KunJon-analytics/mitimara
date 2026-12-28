@@ -444,6 +444,13 @@ body {
   transition: transform 420ms cubic-bezier(0.22, 1.22, 0.36, 1);
 }
 
+@media (min-width: 601px) and (max-width: 1023px) {
+  [data-sonner-toaster][data-y-position="bottom"] {
+    --offset-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
+    --offset-right: 5.5rem !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .depot-surface *,
   .depot-surface *::before,

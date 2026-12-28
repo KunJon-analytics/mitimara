@@ -16,8 +16,10 @@ export {
   isDuplicatePhash,
   parseCloudinaryExifDate,
   parseCloudinaryExifGps,
+  parseCloudinaryExifTimestamp,
   validateCaptureIntegrity,
 } from "./capture";
+export type { ParsedExifTimestamp } from "./capture";
 export {
   buildMediaDeleteEventId,
   detectMediaProvider,
