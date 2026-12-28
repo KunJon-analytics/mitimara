@@ -499,12 +499,38 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
             message: "Evidence re-upload window has expired",
           };
         }
+        if (
+          context.windowClosesAt !== null &&
+          context.windowClosesAt !== undefined &&
+          nowDate.getTime() > context.windowClosesAt.getTime()
+        ) {
+          return {
+            ok: false,
+            failure: "milestone_not_editable",
+            status: 409,
+            message: "Evidence re-upload window has expired",
+          };
+        }
       } else if (context.status !== "AWAITING_EVIDENCE") {
         return {
           ok: false,
           failure: "milestone_not_editable",
           status: 409,
           message: "Milestone is not awaiting evidence",
+        };
+      } else if (
+        (context.windowOpensAt !== null &&
+          context.windowOpensAt !== undefined &&
+          nowDate.getTime() < context.windowOpensAt.getTime()) ||
+        (context.windowClosesAt !== null &&
+          context.windowClosesAt !== undefined &&
+          nowDate.getTime() > context.windowClosesAt.getTime())
+      ) {
+        return {
+          ok: false,
+          failure: "milestone_not_editable",
+          status: 409,
+          message: "Evidence submission window is closed",
         };
       }
 
@@ -594,6 +620,15 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           });
         }
         return attached;
+      }
+
+      for (const item of attached.replacedMedia ?? []) {
+        await emitRejectedUploadCleanup({
+          type: item.type,
+          url: item.url,
+          handle: item.handle ?? undefined,
+          dedupeKey: `replaced-ai-rejected:${item.id}`,
+        });
       }
 
       await emitSafely(deps, {

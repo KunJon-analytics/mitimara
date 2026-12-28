@@ -240,6 +240,8 @@ export type MilestoneEvidenceContext = Readonly<{
   treeArchivedAt: Date | null;
   aiReuploadUsed: boolean;
   rejectedAt: Date | null;
+  windowOpensAt?: Date | null;
+  windowClosesAt?: Date | null;
 }>;
 
 export type MilestoneScreeningContext = Readonly<{

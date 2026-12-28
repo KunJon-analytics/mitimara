@@ -27,6 +27,7 @@ import {
   findReportByTreeId,
   findReward,
   treeMediaEvidence,
+  treeMilestones,
   treeVerifications,
 } from "./state-ops";
 
@@ -152,6 +153,15 @@ export function createInMemoryWorkersStore(
         }
         const report = findReportByTreeId(state, tree.id);
         if (report && report.status === "PENDING") {
+          continue;
+        }
+        if (
+          treeMilestones(state, tree.id).some(
+            (milestone) =>
+              milestone.status === "AI_SCREENING" ||
+              milestone.status === "OPEN_JURY",
+          )
+        ) {
           continue;
         }
         state.trees.set(tree.id, {

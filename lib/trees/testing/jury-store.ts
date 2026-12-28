@@ -564,6 +564,16 @@ export function createInMemoryJuryStore(
           "OPEN_JURY",
         );
         if (quorum.status !== "complete") {
+          if (
+            milestone.stage === "PLANTING" &&
+            (tree.status === "PLANTED" || tree.status === "LISTED")
+          ) {
+            state.trees.set(tree.id, {
+              ...tree,
+              status: "VERIFYING",
+              updatedAt: cloneDate(now),
+            });
+          }
           return {
             ok: true,
             assignmentId: assignment.id,

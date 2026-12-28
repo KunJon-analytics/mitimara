@@ -135,7 +135,12 @@ export type TreeDetail = {
   createdAt: Date;
   localBounty: LocalBountySummary | null;
   planter: { id: string; username: string };
-  mediaEvidence: { id: string; type: $Enums.MediaType; url: string }[];
+  mediaEvidence: {
+    id: string;
+    type: $Enums.MediaType;
+    url: string;
+    milestoneId?: string | null;
+  }[];
   report: { id: string } | null;
   milestones: TreeMilestoneSummary[];
   verifications: {

@@ -33,11 +33,23 @@ import {
 import {
   buildEvidenceSnapshot,
   countTreeMedia,
+  milestoneVerificationsFor,
+  treeMilestones,
   treeVerifications,
   userTrustTier,
 } from "./state-ops";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const MILESTONE_EDITABLE_STATUSES = [
+  "AWAITING_EVIDENCE",
+  "AI_SCREENING",
+  "OPEN_LOCAL",
+] as const;
+
+function isEditableMilestoneStatus(status: string): boolean {
+  return (MILESTONE_EDITABLE_STATUSES as readonly string[]).includes(status);
+}
 
 export function createInMemoryLifecycleStore(
   state: InMemoryTreeState,
@@ -215,6 +227,19 @@ export function createInMemoryLifecycleStore(
         if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
           return failure("tree_not_editable", 409, "Tree is not editable");
         }
+        const milestones = treeMilestones(state, tree.id);
+        if (milestones.some((milestone) => milestone.status === "OPEN_JURY")) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+        const plantingMilestone = milestones.find(
+          (milestone) => milestone.stage === "PLANTING",
+        );
+        if (
+          plantingMilestone &&
+          milestoneVerificationsFor(state, plantingMilestone.id).length > 0
+        ) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
 
         const updatedAt = cloneDate(now);
         state.trees.set(tree.id, {
@@ -274,17 +299,25 @@ export function createInMemoryLifecycleStore(
             return authorization;
           }
 
-          if (
-            input.type === "IMAGE" &&
-            [...state.milestones.values()].some(
-              (milestone) => milestone.treeId === tree.id,
-            )
-          ) {
-            return failure(
-              "verification_v2_required",
-              409,
-              "Upload photo evidence through the active milestone",
+          const milestones = treeMilestones(state, tree.id);
+          if (milestones.length > 0) {
+            if (input.type === "IMAGE") {
+              return failure(
+                "verification_v2_required",
+                409,
+                "Upload photo evidence through the active milestone",
+              );
+            }
+            const planting = milestones.find(
+              (milestone) => milestone.stage === "PLANTING",
             );
+            if (
+              planting &&
+              (planting.status === "OPEN_JURY" ||
+                milestoneVerificationsFor(state, planting.id).length > 0)
+            ) {
+              return failure("tree_not_editable", 409, "Tree is not editable");
+            }
           }
 
           for (const item of state.media.values()) {
@@ -309,7 +342,7 @@ export function createInMemoryLifecycleStore(
           });
           state.trees.set(tree.id, {
             ...tree,
-            status: "LISTED",
+            ...(milestones.length > 0 ? {} : { status: "LISTED" as const }),
             updatedAt: cloneDate(now),
           });
 
@@ -364,17 +397,107 @@ export function createInMemoryLifecycleStore(
             "You can only manage evidence for state.trees you planted",
           );
         }
-        if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
+        const milestones = treeMilestones(state, tree.id);
+        if (milestones.length === 0) {
+          if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
+            return failure("tree_not_editable", 409, "Tree is not editable");
+          }
+
+          state.media.delete(item.id);
+          if (countTreeMedia(state, tree.id) === 0 && tree.status === "LISTED") {
+            state.trees.set(tree.id, {
+              ...tree,
+              status: "PLANTED",
+              updatedAt: cloneDate(now),
+            });
+          }
+
+          return {
+            ok: true,
+            evidenceId: item.id,
+            url: item.url,
+            type: item.type,
+            handle: item.handle,
+          };
+        }
+
+        if (tree.archivedAt !== null || tree.status === "FLAGGED") {
           return failure("tree_not_editable", 409, "Tree is not editable");
         }
 
-        state.media.delete(item.id);
-        if (countTreeMedia(state, tree.id) === 0 && tree.status === "LISTED") {
-          state.trees.set(tree.id, {
-            ...tree,
-            status: "PLANTED",
-            updatedAt: cloneDate(now),
-          });
+        if (item.milestoneId !== null && item.milestoneId !== undefined) {
+          const milestone = state.milestones.get(item.milestoneId);
+          if (
+            !milestone ||
+            !isEditableMilestoneStatus(milestone.status) ||
+            (milestone.windowClosesAt !== null &&
+              now.getTime() > milestone.windowClosesAt.getTime())
+          ) {
+            return failure(
+              "milestone_not_editable",
+              409,
+              "Milestone is not editable",
+            );
+          }
+          const hasVerifications =
+            milestoneVerificationsFor(state, milestone.id).length > 0;
+          const hasActiveJuryAssignment = [
+            ...state.juryAssignments.values(),
+          ].some(
+            (assignment) =>
+              assignment.milestoneId === milestone.id &&
+              assignment.status === "ASSIGNED" &&
+              assignment.expiresAt.getTime() > now.getTime(),
+          );
+          if (hasVerifications || hasActiveJuryAssignment) {
+            return failure(
+              "milestone_not_editable",
+              409,
+              "Milestone is not editable",
+            );
+          }
+
+          state.media.delete(item.id);
+          const remainingImages = [...state.media.values()].filter(
+            (media) =>
+              media.milestoneId === milestone.id && media.type === "IMAGE",
+          ).length;
+          if (remainingImages === 0) {
+            if (isEditableMilestoneStatus(milestone.status)) {
+              state.milestones.set(milestone.id, {
+                ...milestone,
+                status: "AWAITING_EVIDENCE",
+                openedLocalAt: null,
+                aiVerdict: null,
+                aiConfidence: null,
+                aiSummary: null,
+                aiRawSignals: null,
+                updatedAt: cloneDate(now),
+              });
+            }
+            if (milestone.stage === "PLANTING" && tree.status === "LISTED") {
+              state.trees.set(tree.id, {
+                ...tree,
+                status: "PLANTED",
+                updatedAt: cloneDate(now),
+              });
+            }
+          }
+        } else {
+          if (!isEditableStatus(tree.status)) {
+            return failure("tree_not_editable", 409, "Tree is not editable");
+          }
+          const planting = milestones.find(
+            (milestone) => milestone.stage === "PLANTING",
+          );
+          if (planting) {
+            const hasVerification =
+              milestoneVerificationsFor(state, planting.id).length > 0;
+            if (planting.status === "OPEN_JURY" || hasVerification) {
+              return failure("tree_not_editable", 409, "Tree is not editable");
+            }
+          }
+          state.media.delete(item.id);
         }
 
         return {

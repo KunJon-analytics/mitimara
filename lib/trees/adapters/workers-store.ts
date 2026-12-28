@@ -144,6 +144,13 @@ export function createWorkersStore(
               reports: { none: { status: "PENDING" } },
             },
             {
+              milestones: {
+                none: {
+                  status: { in: ["AI_SCREENING", "OPEN_JURY"] },
+                },
+              },
+            },
+            {
               OR: [
                 { status: { in: [...EDITABLE_TREE_STATUSES] } },
                 { status: "MATURED", isAuthentic: false },

@@ -140,6 +140,7 @@ export function createWorkersV2Store(
       rawSignals?: unknown;
     },
     now: Date,
+    mediaId?: string,
   ): Promise<MilestoneScreenApplyResult> {
     return runSerializable<MilestoneScreenApplyResult>(async (tx) => {
       const milestone = await tx.treeMilestone.findUnique({
@@ -157,6 +158,16 @@ export function createWorkersV2Store(
         !milestone.tree ||
         milestone.status !== "AI_SCREENING"
       ) {
+        return { outcome: "ignored" };
+      }
+      const matchingImages = await tx.media.count({
+        where: {
+          milestoneId: milestone.id,
+          type: "IMAGE",
+          ...(mediaId !== undefined ? { id: mediaId } : {}),
+        },
+      });
+      if (matchingImages === 0) {
         return { outcome: "ignored" };
       }
       const rejected = result.route === "AI_REJECTED";
@@ -547,6 +558,7 @@ export function createWorkersV2Store(
         },
         select: {
           id: true,
+          treeId: true,
           stage: true,
           stakeDebited: true,
           tree: {
@@ -554,6 +566,10 @@ export function createWorkersV2Store(
               planterId: true,
               planter: { select: { trustTier: true } },
             },
+          },
+          verifications: {
+            where: { rewardSettled: false },
+            select: { id: true, verifierId: true, stakeDebited: true },
           },
         },
         take: 100,
@@ -582,7 +598,30 @@ export function createWorkersV2Store(
               data: { points: { increment: refund } },
             });
           }
+          await tx.tree.updateMany({
+            where: { id: milestone.treeId, archivedAt: null },
+            data: { archivedAt: now, updatedAt: now },
+          });
         }
+        for (const verification of milestone.verifications ?? []) {
+          const settled = await tx.milestoneVerification.updateMany({
+            where: { id: verification.id, rewardSettled: false },
+            data: { rewardSettled: true, updatedAt: now },
+          });
+          if (settled.count !== 1) {
+            continue;
+          }
+          if (verification.stakeDebited > 0) {
+            await tx.user.updateMany({
+              where: { id: verification.verifierId },
+              data: { points: { increment: verification.stakeDebited } },
+            });
+          }
+        }
+        await tx.juryAssignment.updateMany({
+          where: { milestoneId: milestone.id, status: "ASSIGNED" },
+          data: { status: "EXPIRED", updatedAt: now },
+        });
         expiredUnresolvedCount += 1;
       }
 

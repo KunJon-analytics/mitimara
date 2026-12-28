@@ -299,6 +299,117 @@ describe("TreeWorkers v2 screenMilestone", () => {
     ).toEqual({ outcome: "open_local" });
   });
 
+  it("ignores stale or empty screening work without calling the vision screener or overwriting newer media", async () => {
+    let visionCalls = 0;
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", code: CODE, status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-new",
+            url: "https://cdn.example.com/replacement.jpg",
+            type: "IMAGE",
+            handle: "handle-new",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_B,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            visionCalls += 1;
+            return {
+              verdict: "REJECT",
+              routeTo: "AI_REJECTED",
+              confidence: 0.95,
+              summary: "Should not run",
+            };
+          },
+        },
+      },
+    );
+
+    const stale = await harness.workers.screenMilestone(
+      "milestone-1",
+      createSimulatedTreeStepPort(),
+      "media-old",
+    );
+    expect(stale).toEqual({ outcome: "ignored" });
+    expect(visionCalls).toBe(0);
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "AI_SCREENING",
+      aiSummary: null,
+    });
+    expect(harness.stores.media.get("media-new")).toMatchObject({
+      milestoneId: "milestone-1",
+    });
+
+    const staleApply = await harness.stores.ports.workers.applyMilestoneScreen(
+      "milestone-1",
+      {
+        route: "AI_REJECTED",
+        verdict: "REJECT",
+        confidence: 0.95,
+        summary: "Stale result",
+      },
+      NOW,
+      "media-old",
+    );
+    expect(staleApply).toEqual({ outcome: "ignored" });
+    expect(harness.stores.milestones.get("milestone-1")?.status).toBe(
+      "AI_SCREENING",
+    );
+
+    const empty = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", code: CODE, status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            visionCalls += 1;
+            return {
+              verdict: "PASS",
+              routeTo: "OPEN_LOCAL",
+              confidence: 0.95,
+              summary: "Should not run",
+            };
+          },
+        },
+      },
+    );
+    expect(
+      await empty.harness.workers.screenMilestone(
+        "milestone-1",
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "ignored" });
+    expect(visionCalls).toBe(0);
+    expect(empty.harness.stores.milestones.get("milestone-1")?.status).toBe(
+      "AI_SCREENING",
+    );
+  });
+
   it("sends prior verified images and omits expectedTreeCode for survival stages", async () => {
     const capturedInputs: unknown[] = [];
     const { harness } = setup(
@@ -704,6 +815,128 @@ describe("TreeWorkers v2 survival windows and crons", () => {
       createSimulatedTreeStepPort(),
     );
     expect(legacy.harness.stores.users.get(PLANTER.id)?.points).toBe(13);
+  });
+
+  it("archives PLANTING trees, refunds unsettled verifier stakes, and expires jury leases on EXPIRED_UNRESOLVED", async () => {
+    const { harness } = setup({
+      users: [
+        makeUser({ points: 5 }),
+        makeUser({ id: "verifier-1", username: "verifier-1", points: 7 }),
+        makeUser({ id: "verifier-2", username: "verifier-2", points: 9 }),
+      ],
+      trees: [
+        makeTree({ id: "tree-1", status: "LISTED" }),
+        makeTree({
+          id: "tree-2",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          treeId: "tree-1",
+          stage: "PLANTING",
+          status: "OPEN_JURY",
+          escalatedJuryAt: new Date(NOW.getTime() - 91 * DAY_MS),
+          stakeDebited: 5,
+        }),
+        makeMilestone({
+          id: "milestone-2",
+          treeId: "tree-2",
+          stage: "SURVIVAL_90D",
+          status: "OPEN_JURY",
+          escalatedJuryAt: new Date(NOW.getTime() - 91 * DAY_MS),
+          stakeDebited: 2,
+        }),
+      ],
+      milestoneVerifications: [
+        makeMilestoneVerification({
+          id: "mver-unsettled",
+          milestoneId: "milestone-1",
+          verifierId: "verifier-1",
+          stakeDebited: 3,
+          rewardSettled: false,
+        }),
+        makeMilestoneVerification({
+          id: "mver-settled",
+          milestoneId: "milestone-1",
+          verifierId: "verifier-2",
+          stakeDebited: 3,
+          rewardSettled: true,
+        }),
+      ],
+      juryAssignments: [
+        makeJuryAssignment({
+          id: "jury-assigned",
+          stewardId: "steward-1",
+          milestoneId: "milestone-1",
+          status: "ASSIGNED",
+          expiresAt: daysFromNow(1),
+        }),
+        makeJuryAssignment({
+          id: "jury-submitted",
+          stewardId: "steward-2",
+          milestoneId: "milestone-1",
+          status: "SUBMITTED",
+        }),
+        makeJuryAssignment({
+          id: "jury-other",
+          stewardId: "steward-3",
+          milestoneId: "milestone-2",
+          status: "ASSIGNED",
+          expiresAt: daysFromNow(1),
+        }),
+        makeJuryAssignment({
+          id: "jury-unrelated",
+          stewardId: "steward-4",
+          milestoneId: "milestone-unrelated",
+          status: "ASSIGNED",
+          expiresAt: daysFromNow(1),
+        }),
+      ],
+    });
+
+    const result = await harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+
+    expect(result.expiredUnresolvedCount).toBe(2);
+    const snapshot = harness.stores.snapshot();
+    expect(snapshot.milestones.find((m) => m.id === "milestone-1")?.status).toBe(
+      "EXPIRED_UNRESOLVED",
+    );
+    expect(snapshot.trees.find((tree) => tree.id === "tree-1")).toMatchObject({
+      archivedAt: NOW,
+    });
+    expect(snapshot.trees.find((tree) => tree.id === "tree-2")?.archivedAt).toBeNull();
+    expect(snapshot.users.find((user) => user.id === PLANTER.id)?.points).toBe(
+      10,
+    );
+    expect(
+      snapshot.users.find((user) => user.id === "verifier-1")?.points,
+    ).toBe(10);
+    expect(
+      snapshot.users.find((user) => user.id === "verifier-2")?.points,
+    ).toBe(9);
+    expect(
+      snapshot.milestoneVerifications.find((v) => v.id === "mver-unsettled"),
+    ).toMatchObject({ rewardSettled: true });
+    expect(
+      snapshot.milestoneVerifications.find((v) => v.id === "mver-settled"),
+    ).toMatchObject({ rewardSettled: true });
+    expect(
+      snapshot.juryAssignments.find((a) => a.id === "jury-assigned")?.status,
+    ).toBe("EXPIRED");
+    expect(
+      snapshot.juryAssignments.find((a) => a.id === "jury-submitted")?.status,
+    ).toBe("SUBMITTED");
+    expect(
+      snapshot.juryAssignments.find((a) => a.id === "jury-other")?.status,
+    ).toBe("EXPIRED");
+    expect(
+      snapshot.juryAssignments.find((a) => a.id === "jury-unrelated")?.status,
+    ).toBe("ASSIGNED");
   });
 
   it("rescues stale AI_SCREENING milestones (> 1h) fail-open to OPEN_LOCAL while leaving fresh ones alone", async () => {

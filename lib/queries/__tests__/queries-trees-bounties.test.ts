@@ -251,6 +251,9 @@ describe("tree single and list queries", () => {
       select: { id: true },
       take: 1,
     });
+    expect(args.select.mediaEvidence).toEqual({
+      select: { id: true, type: true, url: true, milestoneId: true },
+    });
   });
 
   it("queryTreeById merges settled milestone verifications with legacy votes and never surfaces open-milestone verifications", async () => {
@@ -431,8 +434,9 @@ describe("tree single and list queries", () => {
   it("queryTreesAwaitingVerification filters archived and editable statuses", async () => {
     const db = createFakeDb();
     db.tree.findMany.mockResolvedValue([]);
+    const now = new Date("2026-12-21T12:00:00.000Z");
 
-    await queryTreesAwaitingVerification(db, "u1");
+    await queryTreesAwaitingVerification(db, "u1", now);
     const args = lastArgs(db.tree.findMany);
 
     expect(args.where).toMatchObject({
@@ -443,6 +447,15 @@ describe("tree single and list queries", () => {
       expect.arrayContaining([
         { status: { in: [...EDITABLE_TREE_STATUSES] } },
         { status: "MATURED", isAuthentic: false },
+        {
+          status: "ESTABLISHED",
+          milestones: {
+            some: {
+              status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+              OR: [{ windowOpensAt: null }, { windowOpensAt: { lte: now } }],
+            },
+          },
+        },
       ]),
     );
     expect(args.orderBy).toEqual({ updatedAt: "desc" });

@@ -376,6 +376,7 @@ export function createPrismaMock(): PrismaMock {
     media: [
       "findUnique",
       "findFirst",
+      "findMany",
       "create",
       "updateMany",
       "delete",

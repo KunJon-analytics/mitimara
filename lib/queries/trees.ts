@@ -300,7 +300,9 @@ export async function queryTreeById(
       isAuthentic: true,
       rewardClaimed: true,
       additionalInfo: true,
-      mediaEvidence: { select: { id: true, type: true, url: true } },
+      mediaEvidence: {
+        select: { id: true, type: true, url: true, milestoneId: true },
+      },
       latitude: true,
       longitude: true,
       reports: {
@@ -389,6 +391,7 @@ export async function queryTreeById(
 export async function queryTreesAwaitingVerification(
   db: TreeQueryDb,
   userId: string,
+  now: Date = new Date(),
 ): Promise<UnverifiedTreeSummary[]> {
   return (await db.tree.findMany({
     where: {
@@ -397,6 +400,15 @@ export async function queryTreesAwaitingVerification(
       OR: [
         { status: { in: [...EDITABLE_TREE_STATUSES] } },
         { status: "MATURED", isAuthentic: false },
+        {
+          status: "ESTABLISHED",
+          milestones: {
+            some: {
+              status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+              OR: [{ windowOpensAt: null }, { windowOpensAt: { lte: now } }],
+            },
+          },
+        },
       ],
     },
     select: {

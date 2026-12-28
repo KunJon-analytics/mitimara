@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
@@ -33,6 +33,15 @@ import {
 const PHASH_HEX_PATTERN = /^[0-9a-fA-F]{16}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+
+type AttachMilestoneEvidenceResult = MilestoneEvidenceSubmissionResult & {
+  replacedMedia?: readonly Readonly<{
+    id: string;
+    url: string;
+    type: MediaType;
+    handle: string | null;
+  }>[];
+};
 
 function priorStagesForStage(stage: MilestoneStage): MilestoneStage[] {
   if (stage === "SURVIVAL_90D") {
@@ -135,6 +144,8 @@ export function createMilestoneStore(
         status: true,
         aiReuploadUsed: true,
         updatedAt: true,
+        windowOpensAt: true,
+        windowClosesAt: true,
         tree: {
           select: {
             id: true,
@@ -161,6 +172,8 @@ export function createMilestoneStore(
       aiReuploadUsed: milestone.aiReuploadUsed,
       rejectedAt:
         milestone.status === "AI_REJECTED" ? milestone.updatedAt : null,
+      windowOpensAt: milestone.windowOpensAt ?? null,
+      windowClosesAt: milestone.windowClosesAt ?? null,
     };
   }
 
@@ -267,150 +280,190 @@ export function createMilestoneStore(
       exifLng: number | null;
     },
     now: Date,
-  ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>> {
+  ): Promise<TreeResult<AttachMilestoneEvidenceResult>> {
     try {
-      return await runSerializable<
-        TreeResult<MilestoneEvidenceSubmissionResult>
-      >(async (tx) => {
-        const milestone = await tx.treeMilestone.findUnique({
-          where: { id: input.milestoneId },
-          select: {
-            id: true,
-            treeId: true,
-            status: true,
-            aiReuploadUsed: true,
-            updatedAt: true,
-            tree: {
-              select: {
-                id: true,
-                planterId: true,
-                status: true,
-                archivedAt: true,
+      return await runSerializable<TreeResult<AttachMilestoneEvidenceResult>>(
+        async (tx) => {
+          const milestone = await tx.treeMilestone.findUnique({
+            where: { id: input.milestoneId },
+            select: {
+              id: true,
+              treeId: true,
+              status: true,
+              aiReuploadUsed: true,
+              updatedAt: true,
+              windowOpensAt: true,
+              windowClosesAt: true,
+              tree: {
+                select: {
+                  id: true,
+                  planterId: true,
+                  status: true,
+                  archivedAt: true,
+                },
               },
             },
-          },
-        });
-        if (!milestone || !milestone.tree) {
-          return failure("not_found", 404, "Milestone not found");
-        }
-        if (milestone.tree.archivedAt !== null) {
-          return failure("not_found", 404, "Milestone not found");
-        }
-        if (milestone.tree.planterId !== input.callerId) {
-          return failure(
-            "forbidden",
-            403,
-            "You can only submit evidence for trees you planted",
-          );
-        }
-        const tree = milestone.tree;
-        let aiReuploadUsed = milestone.aiReuploadUsed;
-        if (milestone.status === "AI_REJECTED") {
-          if (milestone.aiReuploadUsed) {
+          });
+          if (!milestone || !milestone.tree) {
+            return failure("not_found", 404, "Milestone not found");
+          }
+          if (milestone.tree.archivedAt !== null) {
+            return failure("not_found", 404, "Milestone not found");
+          }
+          if (milestone.tree.planterId !== input.callerId) {
+            return failure(
+              "forbidden",
+              403,
+              "You can only submit evidence for trees you planted",
+            );
+          }
+          const tree = milestone.tree;
+          let aiReuploadUsed = milestone.aiReuploadUsed;
+          if (milestone.status === "AI_REJECTED") {
+            if (milestone.aiReuploadUsed) {
+              return failure(
+                "milestone_not_editable",
+                409,
+                "Free re-upload has already been used",
+              );
+            }
+            if (
+              now.getTime() - milestone.updatedAt.getTime() >
+              verificationV2Config.aiRejectGraceHours * HOUR_MS
+            ) {
+              return failure(
+                "milestone_not_editable",
+                409,
+                "Evidence re-upload window has expired",
+              );
+            }
+            if (
+              milestone.windowClosesAt != null &&
+              now.getTime() > milestone.windowClosesAt.getTime()
+            ) {
+              return failure(
+                "milestone_not_editable",
+                409,
+                "Evidence re-upload window has expired",
+              );
+            }
+            aiReuploadUsed = true;
+          } else if (milestone.status !== "AWAITING_EVIDENCE") {
             return failure(
               "milestone_not_editable",
               409,
-              "Free re-upload has already been used",
+              "Milestone is not awaiting evidence",
             );
+          } else {
+            if (
+              (milestone.windowOpensAt != null &&
+                now.getTime() < milestone.windowOpensAt.getTime()) ||
+              (milestone.windowClosesAt != null &&
+                now.getTime() > milestone.windowClosesAt.getTime())
+            ) {
+              return failure(
+                "milestone_not_editable",
+                409,
+                "Evidence submission window is closed",
+              );
+            }
           }
+
           if (
-            now.getTime() - milestone.updatedAt.getTime() >
-            verificationV2Config.aiRejectGraceHours * HOUR_MS
+            input.phash &&
+            (await hasDuplicateMediaPhash(
+              tx,
+              input.phash,
+              verificationV2Config.phashDuplicateMaxDistance,
+            ))
           ) {
             return failure(
-              "milestone_not_editable",
+              "duplicate_evidence",
               409,
-              "Evidence re-upload window has expired",
+              "Photo matches existing evidence",
             );
           }
-          aiReuploadUsed = true;
-        } else if (milestone.status !== "AWAITING_EVIDENCE") {
-          return failure(
-            "milestone_not_editable",
-            409,
-            "Milestone is not awaiting evidence",
-          );
-        }
 
-        if (
-          input.phash &&
-          (await hasDuplicateMediaPhash(
-            tx,
-            input.phash,
-            verificationV2Config.phashDuplicateMaxDistance,
-          ))
-        ) {
-          return failure(
-            "duplicate_evidence",
-            409,
-            "Photo matches existing evidence",
-          );
-        }
+          let replacedMedia:
+            | Readonly<{
+                id: string;
+                url: string;
+                type: MediaType;
+                handle: string | null;
+              }>[]
+            | undefined;
+          if (milestone.status === "AI_REJECTED") {
+            replacedMedia = await tx.media.findMany({
+              where: { milestoneId: milestone.id, type: "IMAGE" },
+              select: { id: true, url: true, type: true, handle: true },
+            });
+            await tx.media.deleteMany({
+              where: { milestoneId: milestone.id, type: "IMAGE" },
+            });
+          }
 
-        if (milestone.status === "AI_REJECTED") {
-          await tx.media.updateMany({
-            where: { milestoneId: milestone.id, type: "IMAGE" },
-            data: { milestoneId: null },
+          const media = await tx.media.create({
+            data: {
+              url: input.url,
+              type: input.type,
+              handle: input.handle ?? null,
+              treeId: tree.id,
+              milestoneId: milestone.id,
+              phash: input.phash,
+              exifStatus: input.exifStatus,
+              exifTakenAt: input.exifTakenAt,
+              exifLatitude: input.exifLat,
+              exifLongitude: input.exifLng,
+              capturedLatitude: input.capturedLat,
+              capturedLongitude: input.capturedLng,
+              capturedAt: input.capturedAt,
+            },
+            select: { id: true },
           });
-        }
 
-        const media = await tx.media.create({
-          data: {
-            url: input.url,
-            type: input.type,
-            handle: input.handle ?? null,
-            treeId: tree.id,
+          const milestoneUpdate = await tx.treeMilestone.updateMany({
+            where: {
+              id: milestone.id,
+              status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+            },
+            data: {
+              status: "AI_SCREENING",
+              aiVerdict: null,
+              aiConfidence: null,
+              aiSummary: null,
+              aiRawSignals: Prisma.JsonNull,
+              aiReuploadUsed,
+              updatedAt: now,
+            },
+          });
+          if (milestoneUpdate.count !== 1) {
+            throw new Error("Milestone status changed during evidence upload");
+          }
+
+          const treeUpdate = await tx.tree.updateMany({
+            where: { id: tree.id },
+            data: {
+              ...(tree.status === "PLANTED" || tree.status === "LISTED"
+                ? { status: "LISTED" as const }
+                : {}),
+              updatedAt: now,
+            },
+          });
+          if (treeUpdate.count !== 1) {
+            throw new Error("Tree changed during evidence upload");
+          }
+
+          return {
+            ok: true as const,
             milestoneId: milestone.id,
-            phash: input.phash,
-            exifStatus: input.exifStatus,
-            exifTakenAt: input.exifTakenAt,
-            exifLatitude: input.exifLat,
-            exifLongitude: input.exifLng,
-            capturedLatitude: input.capturedLat,
-            capturedLongitude: input.capturedLng,
-            capturedAt: input.capturedAt,
-          },
-          select: { id: true },
-        });
-
-        const milestoneUpdate = await tx.treeMilestone.updateMany({
-          where: {
-            id: milestone.id,
-            status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
-          },
-          data: {
-            status: "AI_SCREENING",
-            aiVerdict: null,
-            aiConfidence: null,
-            aiSummary: null,
-            aiReuploadUsed,
-            updatedAt: now,
-          },
-        });
-        if (milestoneUpdate.count !== 1) {
-          throw new Error("Milestone status changed during evidence upload");
-        }
-
-        const treeUpdate = await tx.tree.updateMany({
-          where: { id: tree.id },
-          data: {
-            ...(tree.status === "PLANTED" || tree.status === "LISTED"
-              ? { status: "LISTED" as const }
+            treeId: tree.id,
+            mediaId: media.id,
+            ...(replacedMedia && replacedMedia.length > 0
+              ? { replacedMedia }
               : {}),
-            updatedAt: now,
-          },
-        });
-        if (treeUpdate.count !== 1) {
-          throw new Error("Tree changed during evidence upload");
-        }
-
-        return {
-          ok: true as const,
-          milestoneId: milestone.id,
-          treeId: tree.id,
-          mediaId: media.id,
-        };
-      });
+          };
+        },
+      );
     } catch (error) {
       if (isP2002Error(error)) {
         return failure(
@@ -434,6 +487,8 @@ export function createMilestoneStore(
           select: {
             id: true,
             status: true,
+            updatedAt: true,
+            windowClosesAt: true,
             tree: {
               select: { id: true, planterId: true, status: true, archivedAt: true },
             },
@@ -457,6 +512,29 @@ export function createMilestoneStore(
             "ai_not_rejected",
             409,
             "This milestone is not awaiting an AI rejection contest",
+          );
+        }
+        if (
+          (milestone.updatedAt instanceof Date &&
+            now.getTime() - milestone.updatedAt.getTime() >
+              verificationV2Config.aiRejectGraceHours * HOUR_MS) ||
+          (milestone.windowClosesAt != null &&
+            now.getTime() > milestone.windowClosesAt.getTime())
+        ) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Evidence re-upload window has expired",
+          );
+        }
+        const photoCount = await tx.media.count({
+          where: { milestoneId: milestone.id, type: "IMAGE" },
+        });
+        if (photoCount === 0) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Photo evidence is required to contest an AI rejection",
           );
         }
         const user = await tx.user.findUnique({

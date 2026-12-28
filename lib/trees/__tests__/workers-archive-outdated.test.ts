@@ -9,7 +9,7 @@ import {
 } from "@/lib/trees/testing";
 import { treeStepId } from "@/lib/trees/workers";
 
-import { NOW, makeReport, makeTree } from "./fixtures";
+import { NOW, makeMilestone, makeReport, makeTree } from "./fixtures";
 
 describe("TreeWorkers.archiveOutdated", () => {
   it("archives stale PLANTED/LISTED trees and stale fake MATURED trees while excluding archived, authentic matured, and PENDING-report fake matured trees", async () => {
@@ -110,6 +110,49 @@ describe("TreeWorkers.archiveOutdated", () => {
     expect(
       snapshot.trees.find((tree) => tree.id === "verifying-old")?.archivedAt,
     ).toBeNull();
+  });
+
+  it("skips trees with AI_SCREENING or OPEN_JURY milestones", async () => {
+    const cutoff = subMonths(NOW, MONTHS_BEFORE_TREES_ARCHIVE);
+    const old = new Date(cutoff.getTime() - 24 * 60 * 60 * 1000);
+
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        trees: [
+          makeTree({ id: "screening-old", status: "LISTED", updatedAt: old }),
+          makeTree({ id: "jury-old", status: "PLANTED", updatedAt: old }),
+          makeTree({ id: "normal-old", status: "LISTED", updatedAt: old }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "m-screening",
+            treeId: "screening-old",
+            status: "AI_SCREENING",
+          }),
+          makeMilestone({
+            id: "m-jury",
+            treeId: "jury-old",
+            status: "OPEN_JURY",
+          }),
+        ],
+      },
+    });
+    const steps = createSimulatedTreeStepPort({ events: harness.events });
+
+    const result = await harness.workers.archiveOutdated(steps);
+
+    expect(result).toEqual({ archivedCount: 1 });
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.trees.find((tree) => tree.id === "screening-old")?.archivedAt,
+    ).toBeNull();
+    expect(
+      snapshot.trees.find((tree) => tree.id === "jury-old")?.archivedAt,
+    ).toBeNull();
+    expect(
+      snapshot.trees.find((tree) => tree.id === "normal-old")?.archivedAt,
+    ).toEqual(NOW);
   });
 
   it("does not archive editable trees that have a PENDING report", async () => {

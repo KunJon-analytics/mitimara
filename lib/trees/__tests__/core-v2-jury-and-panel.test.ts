@@ -624,6 +624,50 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
     });
   });
 
+  it("syncs a PLANTING tree to VERIFYING on the first non-quorum jury vote", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      random: () => 0.99,
+      seed: {
+        users: [makeUser({ points: 10 }), stewardUser("steward-1", { points: 20 })],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "LISTED",
+            isAuthentic: false,
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            stage: "PLANTING",
+            status: "OPEN_JURY",
+            escalatedJuryAt: NOW,
+          }),
+        ],
+        media: [makeImageMedia("media-1", "tree-1", "milestone-1")],
+      },
+    });
+    const claimed = await harness.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) return;
+    const result = await harness.lifecycle.submitJuryVote(STEWARD, {
+      assignmentId: claimed.assignmentId,
+      isAuthentic: true,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      outcome: "submitted",
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    expect(harness.stores.trees.get("tree-1")?.status).toBe("VERIFYING");
+    expect(harness.stores.milestones.get("milestone-1")?.status).toBe(
+      "OPEN_JURY",
+    );
+  });
+
   it("rejects non-stewards and suspended stewards from claiming assignments", async () => {
     const harness = setup({
       users: [

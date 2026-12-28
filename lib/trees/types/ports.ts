@@ -151,7 +151,18 @@ export type TreeLifecycleStorePort = Readonly<{
       exifLng: number | null;
     },
     now: Date,
-  ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>>;
+  ): Promise<
+    TreeResult<
+      MilestoneEvidenceSubmissionResult & {
+        replacedMedia?: readonly Readonly<{
+          id: string;
+          url: string;
+          type: MediaType;
+          handle: string | null;
+        }>[];
+      }
+    >
+  >;
   contestAiRejection(
     input: { callerId: string; milestoneId: string; reason: string },
     now: Date,
@@ -338,6 +349,7 @@ export type TreeWorkerStorePort = Readonly<{
       rawSignals?: unknown;
     }>,
     now: Date,
+    mediaId?: string,
   ): Promise<MilestoneScreenApplyResult>;
   escalateUnverifiedMilestones(now: Date): Promise<EscalateUnverifiedResult>;
   openSurvivalWindows(now: Date): Promise<OpenSurvivalWindowsResult>;

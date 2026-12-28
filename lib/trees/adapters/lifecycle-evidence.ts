@@ -1,3 +1,4 @@
+import { Prisma } from "@/generated/prisma/client";
 import { treeLogicConfig } from "@/config/rules";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
@@ -18,6 +19,16 @@ import {
   isVerifiableStatus,
   type SerializableRunner,
 } from "./shared";
+
+const MILESTONE_EDITABLE_STATUSES = [
+  "AWAITING_EVIDENCE",
+  "AI_SCREENING",
+  "OPEN_LOCAL",
+] as const;
+
+function isEditableMilestoneStatus(status: string): boolean {
+  return (MILESTONE_EDITABLE_STATUSES as readonly string[]).includes(status);
+}
 
 export function createLifecycleEvidenceStore(
   runSerializable: SerializableRunner,
@@ -67,16 +78,29 @@ export function createLifecycleEvidenceStore(
           return authorization;
         }
 
-        if (input.type === "IMAGE") {
-          const milestoneCount = await tx.treeMilestone.count({
-            where: { treeId: tree.id },
-          });
-          if (milestoneCount > 0) {
+        const milestoneCount = await tx.treeMilestone.count({
+          where: { treeId: tree.id },
+        });
+        if (milestoneCount > 0) {
+          if (input.type === "IMAGE") {
             return failure(
               "verification_v2_required",
               409,
               "Upload photo evidence through the active milestone",
             );
+          }
+          const planting = await tx.treeMilestone.findFirst({
+            where: { treeId: tree.id, stage: "PLANTING" },
+            select: { id: true, status: true },
+          });
+          if (
+            planting &&
+            (planting.status === "OPEN_JURY" ||
+              (await tx.milestoneVerification.count({
+                where: { milestoneId: planting.id },
+              })) > 0)
+          ) {
+            return failure("tree_not_editable", 409, "Tree is not editable");
           }
         }
 
@@ -92,7 +116,10 @@ export function createLifecycleEvidenceStore(
 
         await tx.tree.update({
           where: { id: tree.id },
-          data: { status: "LISTED", updatedAt: now },
+          data:
+            milestoneCount > 0
+              ? { updatedAt: now }
+              : { status: "LISTED", updatedAt: now },
           select: { id: true },
         });
 
@@ -140,12 +167,22 @@ export function createLifecycleEvidenceStore(
           type: true,
           handle: true,
           treeId: true,
+          milestoneId: true,
+          milestone: {
+            select: {
+              id: true,
+              stage: true,
+              status: true,
+              windowClosesAt: true,
+            },
+          },
           tree: {
             select: {
               id: true,
               planterId: true,
               status: true,
               archivedAt: true,
+              _count: { select: { milestones: true } },
             },
           },
         },
@@ -162,32 +199,156 @@ export function createLifecycleEvidenceStore(
           "You can only manage evidence for trees you planted",
         );
       }
-      if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
-        return failure("tree_not_editable", 409, "Tree is not editable");
-      }
 
-      const deleted = await tx.media.deleteMany({
-        where: {
-          id: item.id,
-          tree: {
-            planterId: input.callerId,
-            archivedAt: null,
-            status: { in: [...EDITABLE_TREE_STATUSES] },
+      const milestoneCount = tree._count?.milestones ?? 0;
+      if (milestoneCount === 0) {
+        if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+
+        const deleted = await tx.media.deleteMany({
+          where: {
+            id: item.id,
+            tree: {
+              planterId: input.callerId,
+              archivedAt: null,
+              status: { in: [...EDITABLE_TREE_STATUSES] },
+            },
           },
-        },
-      });
-      if (deleted.count !== 1) {
+        });
+        if (deleted.count !== 1) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+
+        const remaining = await tx.media.count({
+          where: { treeId: tree.id },
+        });
+        if (remaining === 0 && tree.status === "LISTED") {
+          await tx.tree.updateMany({
+            where: { id: tree.id, status: "LISTED" },
+            data: { status: "PLANTED", updatedAt: now },
+          });
+        }
+
+        return {
+          ok: true as const,
+          evidenceId: item.id,
+          url: item.url,
+          type: item.type,
+          handle: item.handle,
+        };
+      }
+
+      if (tree.archivedAt !== null || tree.status === "FLAGGED") {
         return failure("tree_not_editable", 409, "Tree is not editable");
       }
 
-      const remaining = await tx.media.count({
-        where: { treeId: tree.id },
-      });
-      if (remaining === 0 && tree.status === "LISTED") {
-        await tx.tree.updateMany({
-          where: { id: tree.id, status: "LISTED" },
-          data: { status: "PLANTED", updatedAt: now },
+      if (item.milestoneId != null) {
+        const milestone = item.milestone;
+        if (
+          !milestone ||
+          !isEditableMilestoneStatus(milestone.status) ||
+          (milestone.windowClosesAt != null &&
+            now.getTime() > milestone.windowClosesAt.getTime())
+        ) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Milestone is not editable",
+          );
+        }
+        if (
+          (await tx.milestoneVerification.count({
+            where: { milestoneId: milestone.id },
+          })) > 0 ||
+          (await tx.juryAssignment.count({
+            where: {
+              milestoneId: milestone.id,
+              status: "ASSIGNED",
+              expiresAt: { gt: now },
+            },
+          })) > 0
+        ) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Milestone is not editable",
+          );
+        }
+
+        const deleted = await tx.media.deleteMany({
+          where: {
+            id: item.id,
+            treeId: tree.id,
+            milestoneId: milestone.id,
+          },
         });
+        if (deleted.count !== 1) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Milestone is not editable",
+          );
+        }
+
+        const remainingImages = await tx.media.count({
+          where: { milestoneId: milestone.id, type: "IMAGE" },
+        });
+        if (remainingImages === 0) {
+          await tx.treeMilestone.updateMany({
+            where: {
+              id: milestone.id,
+              status: { in: [...MILESTONE_EDITABLE_STATUSES] },
+            },
+            data: {
+              status: "AWAITING_EVIDENCE",
+              openedLocalAt: null,
+              aiVerdict: null,
+              aiConfidence: null,
+              aiSummary: null,
+              aiRawSignals: Prisma.JsonNull,
+              updatedAt: now,
+            },
+          });
+          if (milestone.stage === "PLANTING" && tree.status === "LISTED") {
+            await tx.tree.updateMany({
+              where: { id: tree.id, status: "LISTED" },
+              data: { status: "PLANTED", updatedAt: now },
+            });
+          }
+        }
+      } else {
+        if (!isEditableStatus(tree.status)) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+        const planting = await tx.treeMilestone.findFirst({
+          where: { treeId: tree.id, stage: "PLANTING" },
+          select: { id: true, status: true },
+        });
+        if (planting) {
+          const hasVerification =
+            (await tx.milestoneVerification.count({
+              where: { milestoneId: planting.id },
+            })) > 0;
+          if (planting.status === "OPEN_JURY" || hasVerification) {
+            return failure("tree_not_editable", 409, "Tree is not editable");
+          }
+        }
+        const deleted = await tx.media.deleteMany({
+          where: {
+            id: item.id,
+            treeId: tree.id,
+            milestoneId: null,
+            tree: {
+              planterId: input.callerId,
+              archivedAt: null,
+              status: { in: [...EDITABLE_TREE_STATUSES] },
+            },
+          },
+        });
+        if (deleted.count !== 1) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
       }
 
       return {

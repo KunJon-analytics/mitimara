@@ -37,6 +37,15 @@ import {
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
+type AttachMilestoneEvidenceResult = MilestoneEvidenceSubmissionResult & {
+  replacedMedia?: readonly Readonly<{
+    id: string;
+    url: string;
+    type: MediaType;
+    handle: string | null;
+  }>[];
+};
+
 function priorStagesFor(stage: MilestoneStage): MilestoneStage[] {
   if (stage === "SURVIVAL_90D") {
     return ["PLANTING"];
@@ -146,6 +155,12 @@ export function createInMemoryMilestoneStore(
         milestone.status === "AI_REJECTED"
           ? cloneDate(milestone.updatedAt)
           : null,
+      windowOpensAt: milestone.windowOpensAt
+        ? cloneDate(milestone.windowOpensAt)
+        : null,
+      windowClosesAt: milestone.windowClosesAt
+        ? cloneDate(milestone.windowClosesAt)
+        : null,
     };
   }
 
@@ -203,8 +218,8 @@ export function createInMemoryMilestoneStore(
       exifLng: number | null;
     },
     now: Date,
-  ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>> {
-    return state.runSerializable<TreeResult<MilestoneEvidenceSubmissionResult>>(
+  ): Promise<TreeResult<AttachMilestoneEvidenceResult>> {
+    return state.runSerializable<TreeResult<AttachMilestoneEvidenceResult>>(
       () => {
         const milestone = state.milestones.get(input.milestoneId);
         if (!milestone) {
@@ -241,12 +256,33 @@ export function createInMemoryMilestoneStore(
               "Evidence re-upload window has expired",
             );
           }
+          if (
+            milestone.windowClosesAt != null &&
+            now.getTime() > milestone.windowClosesAt.getTime()
+          ) {
+            return failure(
+              "milestone_not_editable",
+              409,
+              "Evidence re-upload window has expired",
+            );
+          }
           aiReuploadUsed = true;
         } else if (milestone.status !== "AWAITING_EVIDENCE") {
           return failure(
             "milestone_not_editable",
             409,
             "Milestone is not awaiting evidence",
+          );
+        } else if (
+          (milestone.windowOpensAt != null &&
+            now.getTime() < milestone.windowOpensAt.getTime()) ||
+          (milestone.windowClosesAt != null &&
+            now.getTime() > milestone.windowClosesAt.getTime())
+        ) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Evidence submission window is closed",
           );
         }
 
@@ -275,10 +311,25 @@ export function createInMemoryMilestoneStore(
           }
         }
 
+        let replacedMedia:
+          | Readonly<{
+              id: string;
+              url: string;
+              type: MediaType;
+              handle: string | null;
+            }>[]
+          | undefined;
         if (wasAiRejected) {
+          replacedMedia = [];
           for (const item of [...state.media.values()]) {
             if (item.milestoneId === milestone.id && item.type === "IMAGE") {
-              state.media.set(item.id, { ...item, milestoneId: null });
+              replacedMedia.push({
+                id: item.id,
+                url: item.url,
+                type: item.type,
+                handle: item.handle,
+              });
+              state.media.delete(item.id);
             }
           }
         }
@@ -332,6 +383,9 @@ export function createInMemoryMilestoneStore(
           milestoneId: milestone.id,
           treeId: tree.id,
           mediaId: newMediaId,
+          ...(replacedMedia && replacedMedia.length > 0
+            ? { replacedMedia }
+            : {}),
         };
       },
       (result) => result.ok,
@@ -364,6 +418,28 @@ export function createInMemoryMilestoneStore(
             "ai_not_rejected",
             409,
             "This milestone is not awaiting an AI rejection contest",
+          );
+        }
+        if (
+          now.getTime() - milestone.updatedAt.getTime() >
+            verificationV2Config.aiRejectGraceHours * HOUR_MS ||
+          (milestone.windowClosesAt != null &&
+            now.getTime() > milestone.windowClosesAt.getTime())
+        ) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Evidence re-upload window has expired",
+          );
+        }
+        const hasPhoto = [...state.media.values()].some(
+          (item) => item.milestoneId === milestone.id && item.type === "IMAGE",
+        );
+        if (!hasPhoto) {
+          return failure(
+            "milestone_not_editable",
+            409,
+            "Photo evidence is required to contest an AI rejection",
           );
         }
         const user = state.users.get(input.callerId);

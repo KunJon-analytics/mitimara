@@ -28,7 +28,67 @@ type Evidence = {
   id: string;
   type: $Enums.MediaType;
   url: string;
+  milestoneId?: string | null;
 };
+
+const DELETABLE_MILESTONE_STATUSES = [
+  "AWAITING_EVIDENCE",
+  "AI_SCREENING",
+  "OPEN_LOCAL",
+] as const;
+
+function canDeleteEvidence({
+  evidence,
+  milestones,
+  isOwner,
+  verificationStarted,
+  treeStatus,
+}: {
+  evidence: Evidence;
+  milestones: readonly TreeMilestoneSummary[];
+  isOwner: boolean;
+  verificationStarted: boolean;
+  treeStatus?: $Enums.TreeStatus;
+}): boolean {
+  if (!isOwner || treeStatus === "FLAGGED") {
+    return false;
+  }
+  if (milestones.length === 0) {
+    return !verificationStarted;
+  }
+  if (evidence.milestoneId) {
+    const milestone = milestones.find(
+      (item) => item.id === evidence.milestoneId,
+    );
+    if (!milestone) {
+      return false;
+    }
+    if (
+      !(DELETABLE_MILESTONE_STATUSES as readonly string[]).includes(
+        milestone.status,
+      )
+    ) {
+      return false;
+    }
+    if (milestone.stage === "PLANTING" && verificationStarted) {
+      return false;
+    }
+    if (
+      milestone.windowClosesAt !== null &&
+      new Date(milestone.windowClosesAt).getTime() < Date.now()
+    ) {
+      return false;
+    }
+    return true;
+  }
+  if (verificationStarted) {
+    return false;
+  }
+  const planting = milestones.find(
+    (milestone) => milestone.stage === "PLANTING",
+  );
+  return planting?.status !== "OPEN_JURY";
+}
 
 function EvidencePreview({
   treeId,
@@ -85,6 +145,7 @@ type TreeEvidenceSectionProps = {
   planterId: string;
   verificationStarted: boolean;
   milestones?: readonly TreeMilestoneSummary[];
+  treeStatus?: $Enums.TreeStatus;
   className?: string;
 };
 
@@ -94,13 +155,12 @@ export function TreeEvidenceSection({
   planterId,
   verificationStarted,
   milestones = [],
+  treeStatus,
   className,
 }: TreeEvidenceSectionProps) {
   const { session } = useCurrentSession();
-  const isAuthorized =
-    session.isLoggedIn &&
-    session.id === planterId &&
-    !verificationStarted;
+  const isOwner = session.isLoggedIn && session.id === planterId;
+  const isAuthorized = isOwner && !verificationStarted;
   const uploadablePlanting = findUploadablePlantingMilestone(milestones);
   const isAtEvidenceCap =
     evidences.length >= treeLogicConfig.maxNoOfTreeEvidences;
@@ -130,8 +190,10 @@ export function TreeEvidenceSection({
             Tree Evidence
           </h2>
           <p className="text-xs text-muted-foreground tabular-nums">
-            {evidences.length} of {treeLogicConfig.maxNoOfTreeEvidences} Tree
-            Evidence items
+            {evidences.length > treeLogicConfig.maxNoOfTreeEvidences ||
+            milestones.length > 1
+              ? `${evidences.length} Tree Evidence item${evidences.length === 1 ? "" : "s"}`
+              : `${evidences.length} of ${treeLogicConfig.maxNoOfTreeEvidences} Tree Evidence items`}
           </p>
         </div>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
@@ -150,7 +212,13 @@ export function TreeEvidenceSection({
               <EvidencePreview treeId={treeId} evidence={evidence} />
               <div className="flex flex-wrap items-center gap-2">
                 <MediaModal type={evidence.type} url={evidence.url} />
-                {isAuthorized ? (
+                {canDeleteEvidence({
+                  evidence,
+                  milestones,
+                  isOwner,
+                  verificationStarted,
+                  treeStatus,
+                }) ? (
                   <DeleteEvidenceForm evidenceId={evidence.id} />
                 ) : null}
               </div>
@@ -185,6 +253,7 @@ type EvidenceModalProps = ButtonProps & {
   planterId: string;
   verificationStarted: boolean;
   milestones?: readonly TreeMilestoneSummary[];
+  treeStatus?: $Enums.TreeStatus;
 };
 
 export function EvidenceModal({
@@ -193,6 +262,7 @@ export function EvidenceModal({
   planterId,
   verificationStarted,
   milestones = [],
+  treeStatus,
   className,
   ...props
 }: EvidenceModalProps) {
@@ -200,10 +270,8 @@ export function EvidenceModal({
   const { session } = useCurrentSession();
   const [isOpen, setIsOpen] = useState(false);
 
-  const isAuthorized =
-    session.isLoggedIn &&
-    session.id === planterId &&
-    !verificationStarted;
+  const isOwner = session.isLoggedIn && session.id === planterId;
+  const isAuthorized = isOwner && !verificationStarted;
   const uploadablePlanting = findUploadablePlantingMilestone(milestones);
   const isAtEvidenceCap =
     evidences.length >= treeLogicConfig.maxNoOfTreeEvidences;
@@ -253,7 +321,13 @@ export function EvidenceModal({
               <EvidencePreview treeId={treeId} evidence={evidence} />
               <div className="flex flex-wrap items-center gap-2">
                 <MediaModal type={evidence.type} url={evidence.url} />
-                {isAuthorized ? (
+                {canDeleteEvidence({
+                  evidence,
+                  milestones,
+                  isOwner,
+                  verificationStarted,
+                  treeStatus,
+                }) ? (
                   <DeleteEvidenceForm evidenceId={evidence.id} />
                 ) : null}
               </div>

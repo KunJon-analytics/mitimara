@@ -17,6 +17,7 @@ import type {
 import {
   applyMilestoneSettlementPlan,
   buildMilestoneSettlementSnapshot,
+  milestoneVerificationsFor,
   treeMilestones,
   userTrustTier,
 } from "./state-ops";
@@ -116,6 +117,7 @@ export function createInMemoryWorkersV2Store(
       rawSignals?: unknown;
     },
     now: Date,
+    mediaId?: string,
   ): Promise<MilestoneScreenApplyResult> {
     return state.runSerializable<MilestoneScreenApplyResult>(
       () => {
@@ -125,6 +127,15 @@ export function createInMemoryWorkersV2Store(
         }
         const tree = state.trees.get(milestone.treeId);
         if (!tree) {
+          return { outcome: "ignored" };
+        }
+        const matchingImage = [...state.media.values()].some(
+          (item) =>
+            item.milestoneId === milestone.id &&
+            item.type === "IMAGE" &&
+            (mediaId === undefined || item.id === mediaId),
+        );
+        if (!matchingImage) {
           return { outcome: "ignored" };
         }
         const rejected = result.route === "AI_REJECTED";
@@ -431,6 +442,47 @@ export function createInMemoryWorkersV2Store(
                 points: planter.points + refund,
               });
             }
+          }
+          if (tree.archivedAt === null) {
+            state.trees.set(tree.id, {
+              ...tree,
+              archivedAt: cloneDate(now),
+              updatedAt: cloneDate(now),
+            });
+          }
+        }
+        for (const verification of milestoneVerificationsFor(
+          state,
+          milestone.id,
+        )) {
+          if (verification.rewardSettled) {
+            continue;
+          }
+          state.milestoneVerifications.set(verification.id, {
+            ...verification,
+            rewardSettled: true,
+            updatedAt: cloneDate(now),
+          });
+          if (verification.stakeDebited > 0) {
+            const verifier = state.users.get(verification.verifierId);
+            if (verifier) {
+              state.users.set(verifier.id, {
+                ...verifier,
+                points: verifier.points + verification.stakeDebited,
+              });
+            }
+          }
+        }
+        for (const assignment of [...state.juryAssignments.values()]) {
+          if (
+            assignment.milestoneId === milestone.id &&
+            assignment.status === "ASSIGNED"
+          ) {
+            state.juryAssignments.set(assignment.id, {
+              ...assignment,
+              status: "EXPIRED",
+              updatedAt: cloneDate(now),
+            });
           }
         }
         expiredUnresolvedCount += 1;

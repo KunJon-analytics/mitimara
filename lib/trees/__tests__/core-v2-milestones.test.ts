@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildMediaDeleteEventId,
   buildTreeEvidenceAssetFolder,
   buildTreeVerificationAssetFolder,
 } from "@/lib/media/rules";
@@ -17,6 +18,7 @@ import {
   VERIFIER,
   daysFromNow,
   eventsNamed,
+  makeMedia,
   makeMilestone,
   makeMilestoneVerification,
   makeReport,
@@ -478,6 +480,14 @@ describe("TreeLifecycle v2 milestone evidence", () => {
         makeMilestone({
           status: "AI_REJECTED",
           updatedAt: new Date(NOW.getTime() - HOUR_MS),
+        }),
+      ],
+      media: [
+        makeMedia({
+          id: "media-rejected",
+          treeId: "tree-1",
+          milestoneId: "milestone-1",
+          type: "IMAGE",
         }),
       ],
     });
@@ -1254,7 +1264,7 @@ describe("TreeLifecycle v2 milestone evidence hardening", () => {
     expect(harness.stores.media.get(result.mediaId)?.url).toBe(canonicalUrl);
   });
 
-  it("unlinks the prior rejected photo on AI_REJECTED free re-upload while retaining phash and treeId", async () => {
+  it("deletes the prior rejected photo on AI_REJECTED free re-upload and emits media/file.delete cleanup", async () => {
     const { harness, mediaHarness } = setup({
       users: [makeUser({ points: 10 })],
       trees: [makeTree({ status: "PLANTED" })],
@@ -1262,7 +1272,7 @@ describe("TreeLifecycle v2 milestone evidence hardening", () => {
     });
     const first = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
       milestoneId: "milestone-1",
-      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/first.jpg",
+      url: "https://res.cloudinary.com/demo/image/upload/handle-1.jpg",
       type: "IMAGE",
       handle: "handle-1",
       capturedLat: 1.5,
@@ -1286,7 +1296,7 @@ describe("TreeLifecycle v2 milestone evidence hardening", () => {
     });
     const second = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
       milestoneId: "milestone-1",
-      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/second.jpg",
+      url: "https://res.cloudinary.com/demo/image/upload/handle-2.jpg",
       type: "IMAGE",
       handle: "handle-2",
       capturedLat: 1.5,
@@ -1295,17 +1305,390 @@ describe("TreeLifecycle v2 milestone evidence hardening", () => {
     });
     expect(second.ok).toBe(true);
     if (!second.ok) return;
+    expect(second).not.toHaveProperty("replacedMedia");
 
-    const oldMedia = harness.stores.media.get(first.mediaId);
-    expect(oldMedia).toMatchObject({
-      milestoneId: null,
-      treeId: "tree-1",
-      phash: PHASH_DISTINCT,
-    });
+    expect(harness.stores.media.get(first.mediaId)).toBeUndefined();
     expect(harness.stores.media.get(second.mediaId)).toMatchObject({
       milestoneId: "milestone-1",
       treeId: "tree-1",
     });
+    expect(eventsNamed(harness.events.sent, "media/file.delete")).toEqual([
+      {
+        id: buildMediaDeleteEventId(
+          "cloudinary",
+          "handle-1",
+          `replaced-ai-rejected:${first.mediaId}`,
+        ),
+        name: "media/file.delete",
+        data: {
+          provider: "cloudinary",
+          handle: "handle-1",
+          resourceType: "image",
+        },
+      },
+    ]);
+  });
+
+  it("checks pHash duplicates before deleting prior AI_REJECTED media", async () => {
+    const { harness, mediaHarness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [
+        makeMilestone({
+          status: "AI_REJECTED",
+          aiReuploadUsed: false,
+          updatedAt: new Date(NOW.getTime() - HOUR_MS),
+        }),
+      ],
+      media: [
+        makeMedia({
+          id: "media-old-rejected",
+          url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/handle-1.jpg",
+          handle: "handle-1",
+          treeId: "tree-1",
+          milestoneId: "milestone-1",
+          phash: "0000000000000000",
+        }),
+      ],
+    });
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-2",
+      phash: "000000000000003f",
+      imageMetadata: {},
+    });
+
+    const result = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/handle-2.jpg",
+      type: "IMAGE",
+      handle: "handle-2",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "duplicate_evidence",
+      status: 409,
+    });
+    expect(harness.stores.media.get("media-old-rejected")).toMatchObject({
+      milestoneId: "milestone-1",
+    });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "AI_REJECTED",
+      aiReuploadUsed: false,
+    });
+    expect(eventsNamed(harness.events.sent, "media/file.delete")).toEqual([]);
+  });
+
+  it("keeps v2 supplemental VIDEO uploads from flipping PLANTED to LISTED and locks them after jury escalation or votes", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    const added = await harness.lifecycle.addTreeEvidence(PLANTER, {
+      treeId: "tree-1",
+      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      type: "VIDEO",
+    });
+    expect(added).toEqual({
+      ok: true,
+      treeId: "tree-1",
+      evidenceId: expect.any(String),
+    });
+    if (!added.ok) return;
+    expect(harness.stores.trees.get("tree-1")?.status).toBe("PLANTED");
+    expect(harness.stores.media.get(added.evidenceId)).toMatchObject({
+      type: "VIDEO",
+      treeId: "tree-1",
+    });
+
+    const jury = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone({ status: "OPEN_JURY" })],
+    });
+    expect(
+      await jury.harness.lifecycle.addTreeEvidence(PLANTER, {
+        treeId: "tree-1",
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        type: "VIDEO",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "tree_not_editable",
+      status: 409,
+    });
+
+    const voted = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone()],
+      milestoneVerifications: [
+        makeMilestoneVerification({ milestoneId: "milestone-1" }),
+      ],
+    });
+    expect(
+      await voted.harness.lifecycle.addTreeEvidence(PLANTER, {
+        treeId: "tree-1",
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        type: "VIDEO",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "tree_not_editable",
+      status: 409,
+    });
+    expect(voted.harness.stores.snapshot().media).toHaveLength(0);
+  });
+
+  it("enforces survival evidence window opensAt and closesAt server-side", async () => {
+    const seedFor = (milestoneOverrides: Parameters<typeof makeMilestone>[0]) =>
+      setup({
+        users: [makeUser({ points: 10 })],
+        trees: [
+          makeTree({
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-80),
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-90",
+            stage: "SURVIVAL_90D",
+            status: "AWAITING_EVIDENCE",
+            ...milestoneOverrides,
+          }),
+        ],
+      });
+
+    const notOpen = seedFor({
+      windowOpensAt: daysFromNow(1),
+      windowClosesAt: daysFromNow(10),
+    });
+    expect(
+      await notOpen.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-90",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+
+    const closed = seedFor({
+      windowOpensAt: daysFromNow(-10),
+      windowClosesAt: daysFromNow(-1),
+    });
+    expect(
+      await closed.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-90",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+
+    const open = seedFor({
+      windowOpensAt: daysFromNow(-2),
+      windowClosesAt: daysFromNow(10),
+    });
+    expect(
+      await open.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-90",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({ ok: true });
+
+    const rejectedClosed = seedFor({
+      status: "AI_REJECTED",
+      aiReuploadUsed: false,
+      updatedAt: new Date(NOW.getTime() - HOUR_MS),
+      windowClosesAt: daysFromNow(-1),
+    });
+    expect(
+      await rejectedClosed.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-90",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+  });
+
+  it("enforces AI rejection contest grace window and photo presence server-side", async () => {
+    const seed = (input: {
+      updatedAt: Date;
+      windowClosesAt?: Date | null;
+      withPhoto: boolean;
+    }) =>
+      setup({
+        users: [makeUser({ points: 10, policingPoints: 2 })],
+        trees: [makeTree({ status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            status: "AI_REJECTED",
+            aiReuploadUsed: false,
+            updatedAt: input.updatedAt,
+            windowClosesAt: input.windowClosesAt ?? null,
+          }),
+        ],
+        ...(input.withPhoto
+          ? {
+              media: [
+                makeMedia({
+                  id: "media-rejected",
+                  treeId: "tree-1",
+                  milestoneId: "milestone-1",
+                  type: "IMAGE",
+                }),
+              ],
+            }
+          : {}),
+      });
+
+    const expiredGrace = seed({
+      updatedAt: new Date(NOW.getTime() - 49 * HOUR_MS),
+      withPhoto: true,
+    });
+    const expiredGraceResult =
+      await expiredGrace.harness.lifecycle.contestAiRejection(PLANTER, {
+        milestoneId: "milestone-1",
+        reason: "Still visible",
+      });
+    expect(expiredGraceResult).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+    expect(
+      expiredGrace.harness.stores.users.get(PLANTER.id)?.policingPoints,
+    ).toBe(2);
+
+    const closedWindow = seed({
+      updatedAt: new Date(NOW.getTime() - HOUR_MS),
+      windowClosesAt: daysFromNow(-1),
+      withPhoto: true,
+    });
+    expect(
+      await closedWindow.harness.lifecycle.contestAiRejection(PLANTER, {
+        milestoneId: "milestone-1",
+        reason: "Still visible",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+
+    const noPhoto = seed({
+      updatedAt: new Date(NOW.getTime() - HOUR_MS),
+      withPhoto: false,
+    });
+    const noPhotoResult = await noPhoto.harness.lifecycle.contestAiRejection(
+      PLANTER,
+      { milestoneId: "milestone-1", reason: "Still visible" },
+    );
+    expect(noPhotoResult).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+      message: "Photo evidence is required to contest an AI rejection",
+    });
+    expect(noPhoto.harness.stores.users.get(PLANTER.id)?.policingPoints).toBe(2);
+
+    const eligible = seed({
+      updatedAt: new Date(NOW.getTime() - HOUR_MS),
+      windowClosesAt: daysFromNow(1),
+      withPhoto: true,
+    });
+    expect(
+      await eligible.harness.lifecycle.contestAiRejection(PLANTER, {
+        milestoneId: "milestone-1",
+        reason: "Still visible",
+      }),
+    ).toEqual({ ok: true, milestoneId: "milestone-1" });
+    expect(
+      eligible.harness.stores.users.get(PLANTER.id)?.policingPoints,
+    ).toBe(1);
+  });
+
+  it("locks editTreeInfo on v2 trees after jury escalation or PLANTING verification", async () => {
+    const jury = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone({ status: "OPEN_JURY" })],
+    });
+    expect(
+      await jury.harness.lifecycle.editTreeInfo(PLANTER, {
+        treeId: "tree-1",
+        additionalInfo: "updated",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "tree_not_editable",
+      status: 409,
+    });
+    expect(jury.harness.stores.trees.get("tree-1")?.additionalInfo).toBeNull();
+
+    const voted = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone()],
+      milestoneVerifications: [
+        makeMilestoneVerification({ milestoneId: "milestone-1" }),
+      ],
+    });
+    expect(
+      await voted.harness.lifecycle.editTreeInfo(PLANTER, {
+        treeId: "tree-1",
+        additionalInfo: "updated",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "tree_not_editable",
+      status: 409,
+    });
+
+    const awaiting = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "LISTED" })],
+      milestones: [makeMilestone()],
+    });
+    expect(
+      await awaiting.harness.lifecycle.editTreeInfo(PLANTER, {
+        treeId: "tree-1",
+        additionalInfo: "updated",
+      }),
+    ).toEqual({ ok: true, treeId: "tree-1" });
   });
 });
 

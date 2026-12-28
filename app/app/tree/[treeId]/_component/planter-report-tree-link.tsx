@@ -26,7 +26,11 @@ const PlanterReportTreeLink = ({
 }: Params) => {
   const { session } = useCurrentSession();
 
-  if (treeStage !== "MATURED") {
+  if (
+    treeStage !== "MATURED" &&
+    treeStage !== "ESTABLISHED" &&
+    treeStage !== "FLAGGED"
+  ) {
     return null;
   }
 
@@ -41,7 +45,12 @@ const PlanterReportTreeLink = ({
     );
   }
 
-  if (!isAuthentic && session.isLoggedIn && session.id === planterId) {
+  if (
+    treeStage !== "FLAGGED" &&
+    !isAuthentic &&
+    session.isLoggedIn &&
+    session.id === planterId
+  ) {
     return (
       <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
         <Link href={`/app/tree/${treeId}/report`}>
@@ -53,6 +62,7 @@ const PlanterReportTreeLink = ({
   }
 
   if (
+    treeStage !== "FLAGGED" &&
     isAuthentic &&
     session.isLoggedIn &&
     session.id !== planterId &&

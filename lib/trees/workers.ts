@@ -416,7 +416,11 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
       treeStepId.screenMilestone.load(milestoneId),
       () => stores.workers.loadMilestoneForScreening(milestoneId, mediaId),
     );
-    if (!context || context.status !== "AI_SCREENING") {
+    if (
+      !context ||
+      context.status !== "AI_SCREENING" ||
+      context.imageUrls.length === 0
+    ) {
       return { outcome: "ignored" };
     }
 
@@ -479,6 +483,7 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
           },
         },
         now(),
+        mediaId,
       ),
     );
   }

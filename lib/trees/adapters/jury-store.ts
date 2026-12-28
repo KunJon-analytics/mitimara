@@ -675,6 +675,15 @@ export function createJuryStore(
             "OPEN_JURY",
           );
           if (quorum.status !== "complete") {
+            if (milestone.stage === "PLANTING") {
+              await tx.tree.updateMany({
+                where: {
+                  id: tree.id,
+                  status: { in: ["PLANTED", "LISTED"] },
+                },
+                data: { status: "VERIFYING", updatedAt: now },
+              });
+            }
             return {
               ok: true as const,
               assignmentId: assignment.id,

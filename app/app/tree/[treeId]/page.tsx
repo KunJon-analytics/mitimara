@@ -138,6 +138,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
         verificationStarted={verificationStarted}
         evidences={tree.mediaEvidence}
         milestones={milestones}
+        treeStatus={tree.status}
       />
 
       <Card>

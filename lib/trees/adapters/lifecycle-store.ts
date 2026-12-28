@@ -6,7 +6,11 @@ import {
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 
-import { EDITABLE_TREE_STATUSES, computeEffectiveStake, getDailyPlantCap } from "../rules";
+import {
+  EDITABLE_TREE_STATUSES,
+  computeEffectiveStake,
+  getDailyPlantCap,
+} from "../rules";
 import type {
   EvidenceAuthSnapshot,
   TreeLifecycleStorePort,
@@ -14,7 +18,7 @@ import type {
   TrustTier,
 } from "../types";
 import { createLifecycleEvidenceStore } from "./lifecycle-evidence";
-import { failure, type SerializableRunner } from "./shared";
+import { failure, isEditableStatus, type SerializableRunner } from "./shared";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -174,6 +178,48 @@ export function createLifecycleStore(
   ): Promise<TreeResult<{ treeId: string; updatedAt: Date }>> {
     return runSerializable<TreeResult<{ treeId: string; updatedAt: Date }>>(
       async (tx) => {
+        const tree = await tx.tree.findUnique({
+          where: { id: input.treeId },
+          select: {
+            planterId: true,
+            status: true,
+            archivedAt: true,
+            milestones: {
+              select: { id: true, stage: true, status: true },
+            },
+          },
+        });
+        if (!tree) {
+          return failure("not_found", 404, "Tree not found");
+        }
+        if (tree.planterId !== input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "You can only edit trees you planted",
+          );
+        }
+        if (tree.archivedAt !== null || !isEditableStatus(tree.status)) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+        const milestones = tree.milestones ?? [];
+        if (
+          milestones.some((milestone) => milestone.status === "OPEN_JURY")
+        ) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+        const planting = milestones.find(
+          (milestone) => milestone.stage === "PLANTING",
+        );
+        if (
+          planting &&
+          (await tx.milestoneVerification.count({
+            where: { milestoneId: planting.id },
+          })) > 0
+        ) {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
+
         const updated = await tx.tree.updateMany({
           where: {
             id: input.treeId,
@@ -188,22 +234,7 @@ export function createLifecycleStore(
             updatedAt: now,
           },
         });
-
         if (updated.count !== 1) {
-          const tree = await tx.tree.findUnique({
-            where: { id: input.treeId },
-            select: { planterId: true, status: true, archivedAt: true },
-          });
-          if (!tree) {
-            return failure("not_found", 404, "Tree not found");
-          }
-          if (tree.planterId !== input.callerId) {
-            return failure(
-              "forbidden",
-              403,
-              "You can only edit trees you planted",
-            );
-          }
           return failure("tree_not_editable", 409, "Tree is not editable");
         }
 

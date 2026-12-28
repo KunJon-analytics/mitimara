@@ -236,6 +236,11 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       AND: [
         { reports: { none: { status: "PENDING" } } },
         {
+          milestones: {
+            none: { status: { in: ["AI_SCREENING", "OPEN_JURY"] } },
+          },
+        },
+        {
           OR: [
             { status: { in: ["PLANTED", "LISTED"] } },
             { status: "MATURED", isAuthentic: false },
