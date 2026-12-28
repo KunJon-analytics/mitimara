@@ -25,7 +25,7 @@ export function RewardsList() {
   if (!session.isLoggedIn) {
     return (
       <AuthGateCard
-        title="Sign in to view Bounty Claims"
+        title="Sign in to view Local Bounty Payouts"
         description="Sign in with Pi Browser to see and claim rewards from Local Bounties you participated in."
         redirect="/app/rewards/bounty-contest"
       />
@@ -39,7 +39,7 @@ export function RewardsList() {
   if (error) {
     return (
       <ErrorStateCard
-        title="Unable to load your Bounty Claims"
+        title="Unable to load your Local Bounty Payouts"
         description="We could not load your unclaimed rewards. Check your connection and try again."
         onRetry={() => {
           void refetch();
@@ -52,8 +52,8 @@ export function RewardsList() {
     return (
       <EmptyState
         icon={<Coins />}
-        title="No Bounty Claims Yet"
-        description="Bounty Claims appear here after a Local Bounty you participated in ends. Plant or verify Trees inside a live Local Bounty to earn a share of its Pi pool."
+        title="No Local Bounty Payouts Yet"
+        description="Local Bounty payouts appear here after a Local Bounty you participated in ends. Plant or verify Trees inside a live Local Bounty to earn a share of its Pi pool."
         action={
           <Button asChild className="min-h-11">
             <Link href="/app/local-bounty">Browse Local Bounties</Link>

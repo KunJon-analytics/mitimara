@@ -72,7 +72,7 @@ const TrustGate = ({
           Opens at Steward ({required} Trust Score plus a record of accurate
           checks). Guardian is the highest level. Read the{" "}
           <Link
-            href="/docs/points-and-rewards"
+            href="/docs/verification-and-survival"
             className="font-medium text-foreground underline underline-offset-2"
           >
             trust level rules

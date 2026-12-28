@@ -60,7 +60,7 @@ export default async function RewardDetailPage({
         title={reward.localBounty.title}
         description="See what you did in this drive and claim your share of its Pi pool."
         backHref="/app/rewards/bounty-contest"
-        backLabel="Bounty Claims"
+        backLabel="Local Bounty Payouts"
         actions={
           <StatusBadge tone={bountyEnded ? "neutral" : "success"}>
             {bountyEnded ? "Ended" : "Live"}

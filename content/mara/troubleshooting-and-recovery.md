@@ -15,7 +15,7 @@ Where to fix it: /app/plant-tree or /app/verify-tree. Exact rules: /docs/verific
 1. Allow location permission for MitiMara in your browser or Pi Browser settings, then reload the screen.
 2. For checking a neighbor's tree, walk until you are within 150 m of the tree. The server confirms your position; a phone GPS reading alone is never trusted, and jumping GPS readings are the most common cause of rejection.
 3. Go outdoors with a clear view of the sky, wait for the location lock to settle, and retry before taking the photo.
-4. If the app accepted your live photo but flagged its saved phone data, know the checks involved: photo location data more than 250 m from the recorded position, a photo time older than 24 hours, or a time mismatch greater than 15 minutes all get flagged for review. Retake the photo on site with the live camera instead of reusing an older one.
+4. If your photo carries saved phone metadata (EXIF), the upload is rejected (HTTP 400) if the photo location is more than 250 m from the tree location, the photo timestamp is older than 24 hours, or the photo timestamp is more than 15 minutes in the future. Retake the photo on site with the live camera instead of reusing an older one.
 5. Missing or stripped photo location data does not by itself reject a genuine photo. The live capture record and the human checkers carry the decision, so a fresh on-site photo is the right retry.
 
 ## Live camera or photo upload failures

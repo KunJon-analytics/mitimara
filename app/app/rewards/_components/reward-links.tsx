@@ -28,7 +28,7 @@ const links = [
     icon: Coins,
     title: "Local Bounty Payouts",
     description:
-      "View and claim your share of Pi from ended quick-payout local drives.",
+      "View and claim your share of Pi from local tree drives you joined.",
     href: "/app/rewards/bounty-contest",
     cta: "Open Local Bounty Payouts",
   },

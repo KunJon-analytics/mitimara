@@ -34,13 +34,13 @@ A perceptual hash (pHash) fingerprints each photo so the same image cannot be re
 - A new evidence photo that matches an existing photo within a pHash distance of **6 or less** (`<= 6`) is rejected as a duplicate.
 - A verifier's fresh photo must be clearly distinct from the planter's evidence photo, with a pHash distance **greater than 10** (`> 10`).
 
-### EXIF handling: soft-safe, never a hard reject on its own
+### EXIF handling: soft-safe when stripped, enforced when present
 
-When a photo carries EXIF metadata, the server extracts its GPS coordinates, capture date, timezone offset, and capture-time skew, then checks them against the live capture record:
+When a photo carries EXIF metadata, the server extracts its GPS coordinates, capture date, and timezone offset, then validates them on upload:
 
-- EXIF GPS more than **250 m** from the recorded position is flagged for review.
-- EXIF capture time older than **24 hours** is flagged for review.
-- A capture-time skew greater than **15 minutes** between the EXIF timestamp and the server record is flagged for review.
+- EXIF GPS more than **250 m** from the tree location is rejected on upload.
+- EXIF capture time older than **24 hours** is rejected on upload.
+- EXIF capture time more than **15 minutes in the future** is rejected on upload.
 
 Photos with stripped EXIF metadata are handled softly. Missing or stripped metadata never rejects a genuine photo on its own; the live capture record and the human verification rounds carry the decision.
 
