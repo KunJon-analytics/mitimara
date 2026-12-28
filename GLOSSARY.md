@@ -33,7 +33,7 @@ A non-cashable `0–100` reliability score and derived tier (`RESTRICTED`, `SEED
 _Avoid_: Reputation points, level, rank
 
 **Steward / Steward Jury**:
-A `STEWARD`- or `GUARDIAN`-tier **User** eligible to blindly verify rural or escalated **Tree Milestones** (`3`-of-`5` quorum) and arbitrate **Tree Reports** (`3`-of-`3` unanimous first-level panel).
+A `STEWARD`- or `GUARDIAN`-tier **User** eligible to blindly verify rural or escalated **Tree Milestones** (`3`-of-`5` quorum) and sit on the `3`-member first-level **Dispute Panel** for **Tree Reports** (unanimous votes auto-resolve; splits, `72`-hour timeouts, or bounties of `5 Pi` or more escalate to **Admin**).
 _Avoid_: Moderator, reviewer, arbitrator
 
 **Honeypot Audit**:
@@ -49,51 +49,51 @@ A photo or YouTube video attached by a **Tree**'s planter before verification be
 _Avoid_: Media item, attachment, upload
 
 **Tree Verification**:
-An authenticity assessment submitted by a non-planter **User** against a listed or verifying **Tree** using its code, contributing toward **Verification Quorum**.
+An on-site authenticity assessment submitted by a non-planter **User** from within the `150 m` physical check using a fresh, distinct live photo, contributing toward **Verification Quorum**.
 _Avoid_: Review, vote, check
 
 **Tree Report**:
-A dispute filed against a matured **Tree**—either by a non-participating **User** challenging an authentic verdict or by the planter contesting a fake verdict—awaiting **Admin** resolution.
+A dispute filed against a **Tree** milestone—either by a non-participating **User** challenging an authentic verdict or by the planter contesting a fake verdict—reviewed by a `3`-member **Dispute Panel** and escalated to **Admin** on split votes, a `72`-hour timeout, or bounties of `5 Pi` or more.
 _Avoid_: Flag, appeal, ticket
 
 **Ecosystem Points**:
-The primary participation balance a **User** spends to plant trees, verify trees, request tree recommendations, or launch a **Local Bounty**, and earns back from verified contributions or Pi subscriptions.
+Non-exchangeable operational credits a **User** spends to plant trees, verify locally, serve on juries, request tree recommendations, or launch a **Local Bounty**, and earns back as stake refunds plus refills from authentic milestones, a low-balance rescue refill, or Pi Supporter subscriptions; never converted to Pi.
 _Avoid_: Credits, coins, score
 
 **Policing Points**:
-A separate reputation balance a **User** spends to file a **Tree Report**, refunded on a successful planter contest and earned through successful outsider reports or **Admin** adjustments.
+A separate reputation balance a **User** spends to file a **Tree Report**, refunded on a successful planter contest and earned through upheld reports (`+2`) or **Admin** adjustments.
 _Avoid_: Moderation points, report tokens
 
 **Local Bounty**:
-A geographically bounded, time-limited Pi reward pool created by a **User** whose unclaimed Pi is distributed proportionally to participants' weighted planting and verification shares after the event ends.
+A geographically bounded, time-limited Pi reward pool funded by its creator, settling through `SURVIVAL_ESCROW` staged tranches (`30% / 35% / 35%` of net escrow after a `10%` deposit tax) or `QUICK_PLANTING` for bounties under `10 Pi`.
 _Avoid_: Hunt, contest pool, campaign
 
 **Pi Payment**:
-A Pi Network blockchain transfer tracked in MitiMara, either inbound from a **User** to the platform (for donations, subscriptions, or **Local Bounty** deposits) or outbound from the platform to a **User** (for a **Bounty Claim** or **Points Exchange**).
+A Pi Network blockchain transfer tracked in MitiMara, either inbound from a **User** to the platform (for donations, subscriptions, or **Local Bounty** deposits) or outbound from the platform to a **User** (for Reward Epoch claims, **Bounty Claim** payouts, or Survival Escrow tranches).
 _Avoid_: tx, pitransaction, transfer
 
 **Payment Settlement**:
-The verified, idempotent transition of a **Pi Payment** from initialization to completion or cancellation together with its domain fulfillment (crediting **Ecosystem Points**, activating a **Local Bounty**, or disbursing an outbound payout).
+The verified, idempotent transition of a **Pi Payment** from initialization to completion or cancellation together with its domain fulfillment (crediting operational **Ecosystem Points**, activating a **Local Bounty**, or disbursing an outbound payout).
 _Avoid_: payment sync, payment handler
 
 **Bounty Claim**:
-A **User**'s claim against an ended **Local Bounty**'s unclaimed Pi pool, calculated from their share of verified planting and verification work.
+A **User**'s claim against a **Local Bounty**'s remaining Pi pool, calculated from their share of verified planting and verification work.
 _Avoid_: hunt payout, reward withdrawal
 
 **Points Exchange**:
-A **User**'s conversion of **Ecosystem Points** above the starter reserve into an outbound Pi payout funded from the rewards **Revenue Pot**.
+Retired. The legacy conversion of **Ecosystem Points** into Pi payouts ended at sunset (`410`); `/app/exchange/ecosystem` remains a read-only historical archive.
 _Avoid_: cashout, points redemption
 
 **Revenue Pot**:
-A named Pi accounting bucket that receives a configured share of inbound Pi inflows and funds outbound **Points Exchange** payouts.
+A named Pi accounting bucket that receives a configured share (`70 / 5 / 5 / 20`) of inbound Pi inflows and funds **Reward Epoch** budgets and sweep inflows.
 _Avoid_: fund, treasury bucket
 
 **Reward Epoch**:
-A fixed `28`-day accounting cycle that budgets up to `25%` of each active **Revenue Pot** across **Work**, **Policing**, and **Referral** pools.
+A fixed `28`-day accounting cycle that budgets up to `25%` of each active **Revenue Pot** (minimum `0.40 Pi` active balance) across **Work**, **Policing**, and **Referral** pools.
 _Avoid_: settlement round, cycle, period
 
 **Epoch Share**:
-A non-transferable credit earned within a single **Reward Epoch** for verified open-world contributions, upheld policing, or activated referrals; settled into a claimable Pi payout at epoch close.
+A non-transferable credit earned within a single **Reward Epoch** for verified open-world contributions, upheld policing, or activated referrals; settled into a claimable Pi payout at epoch close. Claims below the `0.01 Pi` minimum roll forward as `ROLLOVER` shares into the next Epoch instead of minting a payout.
 _Avoid_: points, share token, epoch reward
 
 **Mara Assistant**:

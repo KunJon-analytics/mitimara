@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/credenza";
 import {
   CUTOFF_VERIFICATIONS,
-  PLANTER_ECOSYSTEM_REWARD,
+  epochShareWeights,
+  operationalPointsConfig,
   treeLogicConfig,
 } from "@/config/rules";
 import { cn } from "@/lib/utils";
@@ -24,18 +25,13 @@ import { cn } from "@/lib/utils";
 type ConfirmTreeModalProps = ButtonProps & {
   handleConfirm(): Promise<void>;
   isPending: boolean;
+  stake: number;
 };
-
-const notifications = [
-  "Your GPS coordinates will be recorded as this Tree's location.",
-  `${treeLogicConfig.minPlanterPoints} Ecosystem Points are staked when you create this Tree.`,
-  `${PLANTER_ECOSYSTEM_REWARD} Ecosystem Points are earned after a ${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum confirms this Tree is authentic.`,
-  "The Tree location cannot be changed after confirmation.",
-];
 
 const ConfirmTreeModal = ({
   handleConfirm,
   isPending,
+  stake,
   className,
   ...props
 }: ConfirmTreeModalProps) => {
@@ -44,6 +40,14 @@ const ConfirmTreeModal = ({
   } = useCurrentLocation();
 
   const hasCoordinates = latitude !== null && longitude !== null;
+  const notifications = [
+    "Your GPS coordinates will be recorded as this Tree's location.",
+    `${stake} operational Ecosystem Points are staked when you create this Tree.`,
+    `An authentic PLANTING refunds the stake, adds +${operationalPointsConfig.plantingRefill} operational points, and earns ${epochShareWeights.planting} WORK Epoch Shares at planting (+${epochShareWeights.survival90d} at 90-day survival, +${epochShareWeights.survival365d} at 1-year survival) on open-world Trees.`,
+    "Inside a Local Bounty, this Tree earns Survival Escrow tranches instead of open-world WORK shares.",
+    `Local verification resolves with a ${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications} quorum within 7 days, or moves to a 3-of-5 blind Steward Jury.`,
+    "The Tree location cannot be changed after confirmation.",
+  ];
 
   return (
     <Credenza>
@@ -88,14 +92,19 @@ const ConfirmTreeModal = ({
           <p className="rounded-sm border border-border bg-card px-3 py-2 text-xs font-medium leading-relaxed text-foreground">
             Stake{" "}
             <span className="tabular-nums">
-              {treeLogicConfig.minPlanterPoints} Ecosystem Points
+              {stake} operational Ecosystem Points
             </span>{" "}
-            · Earn{" "}
+            · Stake refunded,{" "}
             <span className="tabular-nums">
-              {PLANTER_ECOSYSTEM_REWARD} Ecosystem Points
+              +{operationalPointsConfig.plantingRefill} operational points
+            </span>
+            ,{" "}
+            <span className="tabular-nums">
+              {epochShareWeights.planting} WORK Epoch Shares
             </span>{" "}
-            after {CUTOFF_VERIFICATIONS}-of-
-            {treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum
+            at planting ({`+${epochShareWeights.survival90d}`} at 90d,{" "}
+            {`+${epochShareWeights.survival365d}`} at 1y) on open-world Trees,
+            or Survival Escrow tranches inside a Local Bounty
           </p>
 
           <ul className="space-y-2">

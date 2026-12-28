@@ -78,7 +78,7 @@ export function UserNav() {
               <Link href="/app/my-recommendations">Tree Recommendations</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link href="/app/rewards">Rewards &amp; Exchange</Link>
+              <Link href="/app/rewards">Rewards</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/app/referrals">Referrals</Link>
@@ -93,7 +93,7 @@ export function UserNav() {
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={() => setSubscribeOpen(true)}>
-              Get Ecosystem Points
+              Supporter &amp; Points
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDonateOpen(true)}>
               Donate Pi

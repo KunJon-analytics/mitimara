@@ -63,7 +63,7 @@ const ProfileStats = () => {
       <div className="space-y-5">
         <PageHeader
           title="MitiMara Workspace"
-          description="Plant Trees, verify Trees, and earn Ecosystem Points from Pi Browser."
+          description="Plant Trees, verify Trees, and track Reward Epochs from Pi Browser."
         />
         <section className="flex flex-col gap-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex items-start gap-3">
@@ -129,8 +129,8 @@ const ProfileStats = () => {
         <MetricTile
           label="Ecosystem Points"
           value={stats.points}
-          sublabel="Available balance"
-          href="/app/exchange/ecosystem"
+          sublabel="Operational balance"
+          href="/app/rewards"
           icon={<Coins />}
           accent="primary"
         />

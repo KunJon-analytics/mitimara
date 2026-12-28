@@ -4,8 +4,9 @@ import { ImageResponse } from "next/og";
 import { DESCRIPTION, TITLE } from "@/app/shared-metadata";
 import {
   CUTOFF_VERIFICATIONS,
-  PLANTER_ECOSYSTEM_REWARD,
+  epochEconomyConfig,
   treeLogicConfig,
+  verificationV2Config,
 } from "@/config/rules";
 import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
 import { Background } from "./_components/background";
@@ -45,16 +46,19 @@ export async function GET(req: Request) {
   const footer = searchParams.get("footer")?.trim() || FOOTER;
 
   const telemetryRows = [
-    { label: "VERIFIER RADIUS", value: `${treeLogicConfig.maxVerifierDistance} KM` },
+    {
+      label: "LOCAL VERIFY",
+      value: `<= ${verificationV2Config.maxPhysicalVerifyMeters} M`,
+    },
     {
       label: "VERIFICATION QUORUM",
       value: `${CUTOFF_VERIFICATIONS} OF ${treeLogicConfig.maxNoOfTreeVerifications}`,
     },
-    { label: "ACTIVE COUNTRIES", value: `${ACTIVE_COUNTRIES}` },
     {
-      label: "PLANTER YIELD",
-      value: `${treeLogicConfig.minPlanterPoints} → +${PLANTER_ECOSYSTEM_REWARD} PTS`,
+      label: "REWARD EPOCHS",
+      value: `${epochEconomyConfig.epochDurationDays} DAYS`,
     },
+    { label: "ACTIVE COUNTRIES", value: `${ACTIVE_COUNTRIES}` },
   ];
 
   return new ImageResponse(
@@ -214,7 +218,7 @@ export async function GET(req: Request) {
           }}
         >
           <div style={{ color: "#c2d4cb" }} tw="flex text-xl">
-            2-of-3 Verification Quorum · Within 2 km · Open Revenue Pots
+            {`3-Stage dMRV · <= ${verificationV2Config.maxPhysicalVerifyMeters} m Local Verify · ${epochEconomyConfig.epochDurationDays}-Day Reward Epochs`}
           </div>
           <div style={{ color: "#ffd200", fontFamily: "Cal" }} tw="flex text-xl">
             Plant. Verify. Earn Pi.

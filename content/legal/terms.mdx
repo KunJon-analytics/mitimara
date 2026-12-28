@@ -20,36 +20,86 @@ By accessing or using the {siteName} platform, you agree to be bound by these Te
 
 - Users must register and create an account using their Pi Browser Wallet.
 - Users are responsible for maintaining the confidentiality of their account information and for all activities that occur under their account.
+- Each account holds one Trust Score, one operational Ecosystem Points balance, one Policing Points balance, and one reward history.
 
 ## 4. User Conduct
 
 - Users agree not to use the platform for any unlawful purpose or in any way that could damage, disable, overburden, or impair the platform.
-- Users are prohibited from submitting false or misleading information.
+- Users are prohibited from submitting false or misleading information, including staged photos, duplicate photos, or GPS spoofing.
+- Users may not collude to verify their own Trees, verify their own referrals, or trade verification outcomes for payment or favors.
 
 ## 5. Content and Submissions
 
 - Users retain ownership of any content they submit, including photos and geolocation data of planted trees.
 - By submitting content, users grant {siteName} a non-exclusive, royalty-free, worldwide license to use, distribute, reproduce, modify, adapt, and publicly display such content.
+- Submitted photos may be processed for duplicate detection, EXIF metadata extraction, and a PII-free AI vision pre-screen.
 
-## 6. Verification and Rewards
+## 6. Verification, Trust Tiers, and Community Policing
 
-- Users can earn Pi tokens for submitting tree planting activities and verifying other users' submissions.
+- **Three-Stage Verification:** Trees progress through `PLANTING`, `SURVIVAL_90D`, and `SURVIVAL_365D` milestones. Local verification requires a fresh, distinct photo captured on site and a server-checked GPS match within 150 m. Local quorum is 2-of-3, referral participation is excluded, and each verifier pair is limited to 3 pairwise verifications per 30 days.
+- **Steward Jury and Honeypot Audits:** Milestones without local quorum after 7 days escalate to a blind Steward Jury (3-of-5 quorum from `STEWARD` and `GUARDIAN` tiers). A 10% Honeypot audit rate checks jury accuracy. Two failed honeypot audits in 30 days result in a 30-day Steward suspension.
+- **Trust Score Limits:** Trust Scores run from 0 to 100 with a default of 40. Trust Tiers (`RESTRICTED`, `SEEDLING`, `PLANTER`, `STEWARD`, `GUARDIAN`) set stake multipliers of 2.0x, 1.0x, 1.0x, 0.6x, and 0.4x and daily planting caps of 1, 3, 5, 10, and 20. `RESTRICTED` accounts are ineligible for rescue refills and jury service.
+- **Dispute Panel:** Filing a Tree Report costs 1 Policing Point. Reports open a 3-member Dispute Panel where unanimous votes resolve automatically. Split votes, 72-hour timeouts, and Trees inside Local Bounties of 5 Pi or more escalate to Admin review. Upheld reports earn +2 Policing Points. Revoked milestones reverse prior rewards and apply Trust Score penalties to the planter and colluding verifiers.
 - {siteName} does not guarantee the accuracy, completeness, or reliability of any submissions or verifications.
 
-## 7. Termination
+## 7. Operational Ecosystem Points (Non-Exchangeable)
 
-{siteName} reserves the right to terminate or suspend access to our services at any time, without prior notice or liability, for any reason whatsoever, including without limitation if you breach the terms.
+- Ecosystem Points are operational credits used to access platform actions. They are non-exchangeable for Pi, carry no cash value, and cannot be transferred between Users.
+- New Users start with 10 operational points. Base stakes are 5 points to plant a Tree, 3 points for local verification, 2 points for jury service, 2 points for an AI Tree Recommendation, and 5 points to create a Local Bounty.
+- Authentic milestones refund the stake and add a refill of +5 operational points for planting or +1 for verification. Lifetime activity point accrual is soft-capped at 500 points.
+- Users below 5 operational points with 0 pending Trees who are not `RESTRICTED` may claim a +5 rescue refill once every 30 days.
+- Ecosystem Points cannot be redeemed for Pi under these Terms. The legacy Points Exchange is sunset at 410, and `/app/exchange/ecosystem` is a read-only historical archive.
 
-## 8. Disclaimer
+## 8. Reward Epochs, Revenue Pots, and Real Pi Claims
+
+- **Revenue Pots:** Inbound Pi is allocated 70% to Planter / Verifier Rewards, 5% to Community Policing, 5% to Referral, and 20% to Platform Development.
+- **28-Day Reward Epochs:** Verified open-world work mints non-transferable Epoch Shares that settle during 28-day Reward Epochs. Each Epoch budgets up to 25% of each active Revenue Pot. Pots below 0.40 Pi accumulate until they reach the minimum active balance.
+- **Claims, Rollover, and Expiry:** Claims start at 0.01 Pi. Dust below the minimum rolls forward into the next Epoch as `ROLLOVER` shares. Unclaimed Epoch payouts expire after 90 days and the unclaimed Pi returns to the originating Revenue Pot.
+- **Caps and Ceilings:** Per-share ceilings are 0.005 Pi per `WORK` share, 0.02 Pi per `POLICING` share, and 0.01 Pi per `REFERRAL` share. When 10 or more earners hold `WORK` shares, any single earner is capped at 10% of that Epoch's `WORK` budget.
+- **Epoch Share Weights:** 30 at `PLANTING`, 35 at `SURVIVAL_90D`, and 35 at `SURVIVAL_365D`; 8 for local verification; 3 for a Steward Jury or honeypot pass; 10 for an upheld policing report; 3 for an aligned Dispute Panel vote; and 10 for a referred User's first authentic `PLANTING` plus 5 more for their first authentic `SURVIVAL_90D`. Signup mints 0 referral shares.
+- **Legacy Claims:** Payouts from the ended Quick Planting system remain claimable where shown in your account.
+
+## 9. Local Bounties and Survival Escrow
+
+- Creating a Local Bounty costs 5 operational Ecosystem Points. Bounty funds are supplied by the creator.
+- **SURVIVAL_ESCROW:** Deposits of 10 Pi or more use Survival Escrow. A 10% deposit tax routes to Revenue Pots. The remaining 90% net escrow splits 30% released at the bounty end date, 35% at +120 days, and 35% at +410 days. Each tranche is claimable by participants based on verified milestone shares.
+- **Empty Tranche Sweep:** A survival tranche with no surviving Trees sweeps to the Planter / Verifier Rewards Pot.
+- **QUICK_PLANTING:** Bounties under 10 Pi may use Quick Planting.
+- **No Double-Dipping:** Trees planted inside a Local Bounty earn 0 Track 2 `WORK` Epoch Shares. They are rewarded through Local Bounty and Survival Escrow claims.
+- Bounty creators must not use Local Bounties to reward fake Trees. Standard Community Policing rules and Dispute Panel escalation apply, and Trees inside bounties of 5 Pi or more escalate directly to Admin review on report.
+
+## 10. Supporter Subscriptions
+
+- A 1 Pi subscription grants +100 operational Ecosystem Points, 30 days of Supporter status, and 3 free AI Tree Recommendations.
+- Subscriptions mint 0 Epoch Shares. Subscription Pi routes 70/5/5/20 to open Revenue Pots.
+
+## 11. Legacy Points Exchange Sunset
+
+The legacy Points Exchange ended at block 410. Historical exchange records remain visible at `/app/exchange/ecosystem` as a read-only archive. Ecosystem Points are no longer convertible to Pi through that route.
+
+## 12. Referral Rules
+
+- Invite links are for genuine new Users. Self-referrals, duplicate accounts, and Sybil accounts are prohibited.
+- Referral rewards settle through 28-day Reward Epochs: 0 shares on signup, +10 `REFERRAL` Epoch Shares on the referred User's first authentic `PLANTING`, and +5 more on their first authentic `SURVIVAL_90D`.
+
+## 13. Termination
+
+{siteName} reserves the right to terminate or suspend access to our services at any time, without prior notice or liability, for any reason whatsoever, including without limitation if you breach the terms. Violations may also result in Trust Score penalties, forfeited stakes, revoked milestones, or Steward suspension under the rules above.
+
+## 14. Disclaimer
 
 The {siteName} platform is provided "as is" and "as available" without warranties of any kind, either express or implied. {siteName} disclaims all warranties, including but not limited to the implied warranties of merchantability, fitness for a particular purpose, and non-infringement.
 
-## 9. Limitation of Liability
+## 15. Limitation of Liability
 
 In no event shall {siteName}, its affiliates, or its licensors be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the platform.
 
-## 10. Governing Law
+## 16. Governing Law
 
 These terms are governed by and construed in accordance with the EU laws, and you irrevocably submit to the exclusive jurisdiction of the courts in that location.
+
+---
+
+These Terms of Service are effective as of 2026-12-28.
 
 <ContactUs />

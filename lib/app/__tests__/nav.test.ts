@@ -38,7 +38,7 @@ describe("app navigation configuration", () => {
       SIDEBAR_ACTIVITY_ITEMS.map(({ href, label }) => ({ href, label })),
     ).toEqual([
       { href: "/app/my-trees", label: "My Trees" },
-      { href: "/app/rewards", label: "Rewards & Exchange" },
+      { href: "/app/rewards", label: "Rewards" },
       { href: "/app/my-recommendations", label: "Tree Recommendations" },
       { href: "/app/referrals", label: "Referrals" },
       { href: "/app/settings/appearance", label: "Appearance" },
@@ -76,7 +76,7 @@ describe("isAppNavItemActive", () => {
     expect(isAppNavItemActive("/app/trees", "/app/my-trees")).toBe(false);
   });
 
-  it("matches Rewards & Exchange for rewards and exchange routes", () => {
+  it("matches Rewards for rewards and legacy exchange archive routes", () => {
     expect(isAppNavItemActive("/app/rewards", "/app/rewards")).toBe(true);
     expect(
       isAppNavItemActive("/app/rewards/bounty-contest/1", "/app/rewards"),

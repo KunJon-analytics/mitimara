@@ -27,9 +27,9 @@ import ChatInputForm from "./chat-input-form";
 import useCurrentSession from "../providers/session-provider";
 
 const STARTER_PROMPTS = [
-  "How does 2-of-3 verification work?",
-  "How do I earn Ecosystem Points?",
-  "How do Revenue Pots pay out?",
+  "How does 3-stage verification work?",
+  "How do operational Ecosystem Points and refills work?",
+  "How do 28-day Reward Epochs pay out?",
 ] as const;
 
 export default function ChatSupport() {
@@ -112,8 +112,8 @@ export default function ChatSupport() {
           Mara Assistant
         </h2>
         <p className="text-sm text-muted-foreground">
-          Ask about planting Trees, 2-of-3 verification, points, or Revenue
-          Pots.
+          Ask about 3-stage verification, operational points, or 28-day Reward
+          Epochs.
         </p>
         <div className="flex items-center gap-2 pt-2">
           <Button variant="secondary" asChild>

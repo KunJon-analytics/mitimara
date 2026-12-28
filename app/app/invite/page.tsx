@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import { getReferrer } from "@/lib/queries";
 import { LinkCards } from "./_components/link-cards";
 import { searchParamsCache } from "./search-params";
@@ -45,7 +46,7 @@ export default async function InvitePage(props: {
           <CardContent>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Sign in with Pi Browser to plant Trees, submit Tree Verifications,
-              and earn Ecosystem Points.
+              and earn operational Ecosystem Points and Reward Epoch Shares.
             </p>
           </CardContent>
         </Card>
@@ -71,7 +72,15 @@ export default async function InvitePage(props: {
           </p>
           <p className="leading-relaxed text-muted-foreground">
             Sign in with Pi Browser to plant Trees, submit Tree Verifications,
-            and earn Ecosystem Points.
+            and earn operational Ecosystem Points and Reward Epoch Shares.
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Referral rewards are zero-Sybil and settle via{" "}
+            {epochEconomyConfig.epochDurationDays}-day Reward Epochs: 0 shares on
+            signup, +{epochShareWeights.referralActivate} REFERRAL Epoch Shares
+            after your first authentic PLANTING, and{" "}
+            {`+${epochShareWeights.referral90d}`} more after your first
+            authentic SURVIVAL_90D.
           </p>
         </div>
       </div>

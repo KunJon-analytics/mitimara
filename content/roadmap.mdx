@@ -6,76 +6,56 @@ summary: "Explore MitiMara's roadmap, tracking our milestones, upcoming features
 
 # {siteName} Roadmap
 
-Welcome to the {siteName} Roadmap! Here you can track our progress and see the exciting features we have planned for the future. Together, we’re growing a greener world.
+Welcome to the {siteName} Roadmap. Track shipped releases, the Testnet-to-Mainnet cutover, and upcoming work across verification, rewards, and local reforestation campaigns.
 
-## Completed Features
+## Release 1: Verification dMRV
 
-### Economic Model
+**Status:** Shipped on Testnet; preparing Mainnet cutover.
 
-We have developed a robust economic model to ensure sustainable incentives for tree planting and verification activities.
+- **Three-Stage Survival Milestones:** `PLANTING` at Day 0 (30% weight), `SURVIVAL_90D` across Days 75–120 (35%), and `SURVIVAL_365D` across Days 335–410 (35%).
+- **Live Camera Capture and AI Pre-Screen:** Camera-only evidence with captured GPS, 8 MB upload cap, perceptual hash duplicate checks, and a PII-free AI vision pre-screen that fails open. Rejections at 0.85 confidence or higher grant 1 free re-upload within 48 hours or a 1 Policing Point contest to the Steward Jury.
+- **Local Physical Verification:** Trees are discovered within 2 km and verified on site within 150 m with a server-checked GPS match, a fresh distinct photo, blind voting, 2-of-3 quorum, referral exclusion, and a cap of 3 pairwise verifications per 30 days.
+- **Steward Jury and Honeypot Audits:** After 7 days without local quorum, milestones escalate to a blind Steward Jury (3-of-5 quorum from `STEWARD` and `GUARDIAN` tiers) with 10% Honeypot audits. Two failed audits in 30 days trigger a 30-day Steward suspension.
+- **Trust Score and Trust Tiers:** A 0–100 score (default 40) across `RESTRICTED`, `SEEDLING`, `PLANTER`, `STEWARD`, and `GUARDIAN`, with stake multipliers of 2.0x / 1.0x / 1.0x / 0.6x / 0.4x and daily planting caps of 1 / 3 / 5 / 10 / 20.
+- **Dispute Panel:** Tree Reports open a 3-member panel. Unanimous votes auto-resolve; split votes, 72-hour timeouts, and Trees inside bounties of 5 Pi or more escalate to Admin review.
 
-### Planting Trees
+## Release 2: Dual-Track Economy
 
-Users can now plant trees and submit evidence via our platform, contributing to global reforestation efforts.
+**Status:** Shipped on Testnet; preparing Mainnet cutover.
 
-### Verifying Trees
+- **28-Day Reward Epochs:** Inbound Pi splits 70/5/5/20 across Planter / Verifier Rewards, Community Policing, Referral, and Platform Development Pot. Each Epoch budgets up to 25% of active pots (0.40 Pi minimum active balance), with a 0.01 Pi minimum claim, `ROLLOVER` dust carry-forward, 90-day claim expiry returning unclaimed Pi to the originating Pot, per-share ceilings of 0.005 / 0.02 / 0.01 Pi, and a 10% whale concentration cap on `WORK` shares when 10 or more earners participate.
+- **Survival Escrow Local Bounties:** Deposits of 10 Pi or more use `SURVIVAL_ESCROW`: a 10% deposit tax routes to Revenue Pots and the 90% net escrow splits 30% at the bounty end date, 35% at +120 days, and 35% at +410 days. Empty survival tranches sweep to the Planter / Verifier Rewards Pot. Bounties under 10 Pi may use `QUICK_PLANTING`. Local Bounty Trees mint 0 Track 2 `WORK` shares.
+- **Three-Ledger Separation:** Operational Ecosystem Points (non-exchangeable, with refills and a 30-day rescue refill), Trust Score / Tier, and Real Pi Claims.
+- **Non-Dilutive Supporter Perks:** A 1 Pi subscription adds +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations with 0 Epoch Shares.
+- **Legacy Points Exchange Archival:** The Points Exchange is sunset at 410, and `/app/exchange/ecosystem` is a read-only historical archive.
+- **Zero-Sybil Referrals:** Referrals mint 0 shares on signup, +10 `REFERRAL` Epoch Shares on a referred User's first authentic `PLANTING`, and +5 more on their first authentic `SURVIVAL_90D`.
 
-Our verification system allows users to confirm the authenticity of tree plantings, ensuring integrity and transparency.
+## Earlier Foundations
 
-### Referral System
+- **Economic Model:** Revenue Pots, open pot accounting, and public balances at `/revenue-pots`.
+- **Planting and Verification Flows:** Geotagged tree registration, Tree Evidence, Tree Milestones, and community verification on Pi Mainnet.
+- **Community Policing:** Staked Tree Reports, Dispute Panel review, and Trust Score enforcement.
+- **Local Bounties:** Geographically bounded, time-limited Pi reward pools for local reforestation.
+- **Pi Donations and Subscriptions:** Pi donations fund open Revenue Pots, and Supporter subscriptions add operational perks.
+- **Referral System:** Invite links and referral tracking with zero-Sybil activation rewards.
 
-Invite friends to join {siteName} and earn rewards through our referral system.
+## Commercial Release 3 (Upcoming)
 
-### Pi Donation
+- **Adopt-a-Tree:** Sponsorship for individual Trees with milestone updates tied to verified survival.
+- **Sponsor Groves:** Organization and community grove sponsorships backed by verified planting records.
+- **Pi Ad Network:** Pi Ads integration to generate additional platform revenue for open Revenue Pots.
 
-Support the {siteName} mission by donating Pi to fuel our reforestation efforts.
+## Later Research
 
-### Pi Subscription for Points
+- **Satellite and Remote Sensing:** Complementary remote checks layered onto three-stage dMRV.
+- **Species-Specific Initiatives:** Region-specific planting challenges focused on native and climate-appropriate species.
+- **Carbon Credit Integration:** Exploring partnerships that connect verified plantings with carbon markets.
+- **Tokenization of Platform Assets:** Evaluating asset tokens while preserving non-exchangeable operational points and audited Pi claims.
 
-Subscribe with Pi to earn {siteName} points and unlock additional benefits on our platform.
+## Current Phase: Testnet to Mainnet Cutover
 
-### Community Policing & Incentive Mechanism
+Release 1 (Verification dMRV) and Release 2 (Dual-Track Economy) are live on Pi Testnet and preparing for Mainnet cutover. Users on the current Mainnet deployment can plant geotagged Trees, submit Tree Evidence, complete local verification, join Local Bounties, track operational points and Reward Epochs, and help maintain platform integrity through community policing.
 
-Users can stake Pi to become platform police, reporting rogue verifiers and planters to maintain platform integrity.
-
-### City Bounty Contest
-
-Organize contests with extra rewards for planters and verifiers within specific areas or cities, encouraging localized reforestation efforts.
-
-### Points Exchange for Pi
-
-Enable a mechanism to exchange {siteName} points for Pi on Pi Mainnet, funded from open public Revenue Pots.
-
-## Upcoming Features
-
-### Native Media Uploads
-
-Upload tree and verification video evidence directly on {siteName} instead of using YouTube for a seamless experience.
-
-### Tokenization of Platform Assets
-
-Introduce NFTs and tokens for {siteName} assets such as points, trees, and more, enhancing the platform’s value.
-
-### Expanded Verification Technology
-
-We're developing enhanced verification methods using satellite imagery and AI to complement our community verification system, making the process even more robust and efficient.
-
-### Species-Specific Initiatives
-
-Future updates will include challenges focused on planting specific tree species that provide maximum environmental benefit for particular regions and ecosystems.
-
-### Carbon Credit Integration
-
-We're exploring partnerships to connect {siteName}'s verified tree plantings with carbon credit markets, creating additional value streams for participants.
-
-### Global Expansion
-
-While we're already operational worldwide, we're focusing on building stronger local communities in key regions facing deforestation and climate challenges.
-
-## Current Phase: Pi Mainnet
-
-MitiMara is live on Pi Mainnet. Users can plant geotagged trees, submit Tree Evidence, complete 2-of-3 peer verifications within 2 km, participate in Local Bounties, exchange Ecosystem Points for Pi from open Revenue Pots, and help maintain platform integrity through community policing.
-
-Stay tuned for upcoming milestones as we expand verification capabilities and local communities worldwide.
+Stay tuned for Mainnet cutover updates and the Commercial Release 3 rollout.
 
 <ContactUs />

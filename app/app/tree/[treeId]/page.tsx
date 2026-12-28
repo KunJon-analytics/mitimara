@@ -12,7 +12,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
+import {
+  CUTOFF_VERIFICATIONS,
+  getVerificationQuorum,
+  treeLogicConfig,
+  verificationV2Config,
+} from "@/config/rules";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
 import {
@@ -56,6 +61,10 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
     verifiedMilestones,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
+  const juryQuorum = getVerificationQuorum(
+    verificationV2Config.juryQuorumMaxVerifications,
+  );
+  const juryQuorumLabel = `${juryQuorum}-of-${verificationV2Config.juryQuorumMaxVerifications}`;
 
   return (
     <div className="space-y-6">
@@ -137,9 +146,13 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
             Tree Verifications
           </CardTitle>
           <CardDescription>
-            Each nearby User assessment counts toward the{" "}
+            Local physical checks within{" "}
+            {verificationV2Config.maxPhysicalVerifyMeters} m count toward the{" "}
             {CUTOFF_VERIFICATIONS}-of-{treeLogicConfig.maxNoOfTreeVerifications}{" "}
-            Verification Quorum.
+            local Verification Quorum across all 3 Tree Milestone stages. If
+            local quorum does not close within{" "}
+            {verificationV2Config.localVerificationWindowDays} days, the stage
+            escalates to a blind Steward Jury ({juryQuorumLabel}).
           </CardDescription>
         </CardHeader>
         <CardContent>

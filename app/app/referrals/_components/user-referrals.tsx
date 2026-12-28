@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import useCurrentSession from "@/components/providers/session-provider";
+import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
 import { env } from "@/env.mjs";
 
@@ -137,7 +138,12 @@ export default function UserReferrals() {
             Your Referral Stats
           </CardTitle>
           <CardDescription>
-            Users who joined MitiMara with your invite link.
+            Users who joined MitiMara with your invite link. Referrals mint 0
+            shares on signup, +{epochShareWeights.referralActivate} REFERRAL
+            Epoch Shares on the referred User&apos;s first authentic PLANTING,
+            and +{epochShareWeights.referral90d} more on their first authentic
+            SURVIVAL_90D, settled via {epochEconomyConfig.epochDurationDays}-day
+            Reward Epochs.
           </CardDescription>
         </CardHeader>
         <CardContent>

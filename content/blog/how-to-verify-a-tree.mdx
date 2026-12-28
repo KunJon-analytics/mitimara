@@ -7,38 +7,50 @@ summary: "Discover how to verify tree planting submissions on MitiMara, earn Pi 
 
 # How to Verify a Tree with {siteName}
 
-Verifying a tree on {siteName} is essential to maintain the integrity of our reforestation efforts. Follow these steps to participate in the verification process and earn Pi tokens.
+Verifying a Tree on {siteName} keeps reforestation records accurate. Local verification is a physical on-site check with a fresh photo and a blind verdict, rewarded through operational points and 28-day Reward Epochs.
 
 ## Step-by-Step Guide
 
 ### Step 1: Log In to {siteName}
 
-1. Open the {siteName} app and log in using your Pi Browser Wallet.
+1. Open the {siteName} app and log in with Pi Browser.
 2. Navigate to the "Verify Tree" page.
 
-### Step 2: Provide Location Access
+### Step 2: Discover Nearby Trees Within 2 km
 
-1. You will be prompted to grant access to your current location.
-2. An unverified tree within {maxVerifierDistance}km of your location will be searched for.
+1. Grant access to your current location.
+2. The app searches for an unverified Tree within {maxVerifierDistance} km of your location. Discovery uses a 2 km radius; the actual verification must happen on site within 150 m.
+3. If no open Tree is found within {maxVerifierDistance} km, you are prompted to plant a Tree.
 
-### Step 3: Search for Unverified Trees
+### Step 3: Hold Operational Ecosystem Points
 
-1. If no unverified trees are found within {maxVerifierDistance}km of your location, you will be prompted to plant a tree.
-2. Ensure you have at least {minVerifierPoints} {siteName} [points](/blog/mitimara-dual-point-system) before verifying a tree. These points will be subtracted from your total points and returned only after the tree is completely verified and your submission aligns with the majority decision from other verifiers ({CUTOFF_VERIFICATIONS} out of {maxNoOfTreeVerifications}).
+1. Local verification uses **3 base operational Ecosystem Points**, adjusted by your Trust Tier stake multiplier (2.0x for `RESTRICTED`, 1.0x for `SEEDLING` and `PLANTER`, 0.6x for `STEWARD`, and 0.4x for `GUARDIAN`).
+2. Your stake is returned when your assessment aligns with the resolved outcome. You also earn a +1 operational point refill, soft-capped at 500 lifetime activity points.
+3. On open-world Trees, an aligned local verification earns 8 `WORK` Epoch Shares. Trees inside a Local Bounty pay a Local Bounty share instead.
 
-### Step 4: Verify Tree Details
+### Step 4: Visit the Tree and Capture a Live Photo
 
-1. If a tree is found, you will see your location and the tree's location.
-2. Visit the tree and verify its existence.
+1. Open the Tree details to see your location and the Tree's location.
+2. Visit the Tree in person. The server checks your GPS against the Tree's coordinates and requires you to be within 150 m.
+3. Capture a fresh photo through the camera shutter (`capture="environment"`). Uploads are capped at 8 MB.
+4. Verifier photos must be distinct from the planter's photo and from other verifier photos. A pHash distance of 10 or less is treated as too similar, while duplicate planter photos are flagged at a distance of 6 or less.
 
-### Step 5: Submit Verification
+### Step 5: Submit a Blind Verification
 
-1. On the verification form, choose whether the tree is real or fake using the "Real" or "Fake" buttons.
-2. Optionally, add a YouTube video link or additional information to substantiate your choice. This will help in cases of reports or community policing.
+1. Choose **Authentic (Real)** or **Fraudulent (Fake)**. Votes stay blind so verifiers cannot copy one another.
+2. Optionally add a YouTube video link or notes to support your assessment. These help if the Tree is later reported.
+3. Planters and their direct referrers cannot verify the Tree, and Users outside the 150 m on-site check are blocked. Each verifier pair is limited to 3 pairwise verifications per 30 days.
 
-### Step 6: Wait for Verification Completion
+### Step 6: Wait for Quorum or Steward Jury
 
-Submit your verification and wait for the tree verification completion. Your submission needs to align with the majority decision from other verifiers ({CUTOFF_VERIFICATIONS} out of {maxNoOfTreeVerifications}) to be eligible for rewards.
+1. Local quorum is a {CUTOFF_VERIFICATIONS}-of-{maxNoOfTreeVerifications} matching set of blind assessments.
+2. If local quorum does not close within 7 days, the milestone escalates automatically to a blind Steward Jury drawn from `STEWARD` and `GUARDIAN` tiers with a 3-of-5 quorum.
+3. A 10% Honeypot audit rate injects known-outcome checks into the jury queue. Passing a honeypot adds +3 Trust Score and 3 `WORK` Epoch Shares; failing costs -15 Trust Score, and 2 failed audits in 30 days trigger a 30-day Steward suspension.
+4. Matching local assessments add +2 Trust Score; a miss costs -5. A Steward Jury verdict adds 3 `WORK` Epoch Shares.
+
+### Step 7: Follow the Tree Through All Three Stages
+
+Verification applies to each Tree Milestone stage: `PLANTING` (Day 0, 30% weight), `SURVIVAL_90D` (Days 75–120, 35%), and `SURVIVAL_365D` (Days 335–410, 35%). Each stage has its own verification round and reward.
 
 ---
 

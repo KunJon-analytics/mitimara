@@ -7,118 +7,77 @@ summary: "Discover how MitiMara's AI tree recommendation system helps you plant 
 
 # {siteName}'s AI Tree Recommendations: Plant Smarter, Not Harder
 
-Have you ever planted a tree only to watch it struggle to survive? Or wondered which tree species would thrive in your specific location while providing the most environmental benefits? We understand this challenge, which is why we're excited to introduce {siteName}'s new AI-powered Tree Recommendation System!
-
-This innovative feature takes the guesswork out of tree selection by analyzing your specific location data and suggesting the perfect tree species that will not only survive but thrive in your environment. By planting the right tree in the right place, you maximize survival rates, environmental benefits, and your contribution to global reforestation efforts.
+Choosing the right species for a location makes a real difference to long-term survival. {siteName}'s AI Tree Recommendation System builds a location-based planting guide so you can match each Tree to its site.
 
 ### How Our Tree Recommendation System Works
 
-Our recommendation system combines cutting-edge artificial intelligence with extensive environmental databases to deliver personalized tree suggestions. Here's what happens behind the scenes when you request a recommendation:
+When you request a recommendation, the system combines your location with regional climate and environmental data:
 
-1. **Location Analysis**: The system captures your precise geographic coordinates (with your permission)
-2. **Environmental Data Collection**: Our AI accesses climate databases to understand your local temperature ranges, precipitation patterns, and seasonality
-3. **Soil Compatibility**: The system analyzes soil databases for your region to determine which trees will grow best
-4. **Biodiversity Consideration**: Native and endangered species are prioritized to support local ecosystems
-5. **Growth Success Calculation**: The AI calculates which species have the highest probability of thriving in your specific conditions
-
-All this happens in just 1-2 minutes, after which you'll receive a detailed recommendation tailored specifically to your location!
+1. **Location Analysis:** The system reads your geographic coordinates with your permission.
+2. **Environmental Data:** It checks regional temperature, precipitation, and seasonality patterns.
+3. **Soil Compatibility:** It reviews soil data for the area to shortlist suitable species.
+4. **Biodiversity Consideration:** Native and locally appropriate species are prioritized.
+5. **Growth Suitability:** The model ranks species by their likelihood of thriving in those conditions.
 
 ### What You'll Receive in Your Recommendation
 
-Each tree recommendation provides comprehensive information to help you successfully plant and nurture your tree:
-
-- **Species Information**: Both common and scientific names of recommended trees
-- **Growth Expectations**: Typical growth rate and mature size in your climate
-- **Environmental Benefits**: Specific ecological advantages this tree provides
-- **Care Instructions**: Customized guidance for your local conditions
-- **Planting Guide**: Step-by-step instructions for successful planting
-- **Compatibility Score**: How well-suited this tree is for your exact location
+- **Species Information:** Common and scientific names of recommended trees
+- **Growth Expectations:** Typical growth rate and mature size for your climate
+- **Environmental Benefits:** Ecological advantages of each species
+- **Care Instructions:** Guidance tailored to local conditions
+- **Planting Guide:** Step-by-step instructions for successful planting
+- **Compatibility Score:** How well each species fits your location
 
 ### How to Get Your Personalized Tree Recommendation
 
-Getting your personalized tree recommendation is simple:
+1. Navigate to the "Plant a Tree" section in the {siteName} app.
+2. Open the tree recommendation flow.
+3. Allow location access when prompted.
+4. Answer the optional preference questions (shade tree, fruit tree, and similar).
+5. Confirm the **2 operational Ecosystem Points** cost, unless you have free recommendations.
+6. Wait while the recommendation generates asynchronously.
+7. Open your recommendation from your account history when it is ready.
 
-1. Navigate to the "Plant a Tree" section in the {siteName} app
-2. Tap the tree recommendation icon
-3. Allow location access when prompted
-4. Answer a few optional questions about your preferences (shade tree, fruit tree, etc.)
-5. Confirm the 2-point cost for the recommendation
-6. Wait briefly while our AI works its magic (typically 1-2 minutes)
-7. Receive notification when your recommendation is ready
-8. View your personalized tree suggestions!
+### Supporter Perks: 3 Free Recommendations
 
-Your recommendations will remain accessible in your account history, so you can refer back to them anytime you need.
+A **1 Pi Supporter subscription** includes **3 free AI Tree Recommendations**, plus **+100 operational points** and **30 days of Supporter status**. The subscription is non-dilutive and mints **0 Epoch Shares**; its Pi routes 70/5/5/20 to open Revenue Pots.
 
 ### Why Use the Recommendation System?
 
-There are numerous benefits to using our tree recommendation system:
+- **Higher Survival Rates:** Matching species to site conditions supports long-term survival across your `PLANTING`, `SURVIVAL_90D`, and `SURVIVAL_365D` milestones.
+- **Greater Environmental Impact:** The right Tree in the right place delivers better habitat and ecosystem benefits.
+- **Native Ecosystems:** The system prioritizes species that support local biodiversity.
+- **Water Conservation:** Climate-appropriate species often need less supplemental watering.
+- **Clear Guidance:** Care and planting instructions are written for everyday planters.
 
-#### **Higher Success Rate**
+### How AI Vision Pre-Screens Photos
 
-Trees matched to their ideal growing conditions have significantly higher survival rates, ensuring your planting efforts aren't wasted.
+{siteName} also uses AI on the verification side. When you submit live Tree Evidence, a **PII-free AI vision pre-screen** checks the photo before human verification:
 
-#### **Greater Environmental Impact**
+- The request is sent through OpenRouter and includes the image without usernames, Pi UIDs, or personal identifiers.
+- The pre-screen **fails open**, so a service issue does not block a genuine upload.
+- A rejection at **0.85 confidence or higher** grants **1 free re-upload within 48 hours**, or you can contest the rejection with **1 Policing Point** to the Steward Jury.
 
-The right tree in the right place sequesters more carbon, provides better wildlife habitat, and delivers more ecosystem services.
-
-#### **Support for Native Ecosystems**
-
-Our system prioritizes native species that support local wildlife and strengthen biodiversity in your region.
-
-#### **Water Conservation**
-
-Trees suited to your local climate often require less supplemental watering, making them more sustainable.
-
-#### **Expert Knowledge, Simplified**
-
-Access the equivalent of consulting with a forestry expert, all through a simple, user-friendly interface.
-
-### The Science Behind Our Recommendations
-
-Our recommendation engine is powered by a sophisticated machine learning model trained on:
-
-- A database of over 10,000 tree species and their growing requirements
-- Global climate zone classifications (Köppen-Geiger system)
-- Soil type compatibility data
-- Local biodiversity considerations
-- Historical growth success probability models
-
-This scientific approach ensures that our recommendations are based on data, not guesswork, giving your trees the best chance of survival and maximizing their positive environmental impact.
-
-### Community Feedback Loop
-
-What makes our system truly special is that it gets smarter over time! When you report back on how your recommended trees are performing, this data feeds back into our algorithm, continuously improving recommendations for everyone in the {siteName} community.
-
-By sharing your planting results, you help refine our system for users in similar environments, creating a powerful community knowledge base that benefits everyone.
+This screen filters obvious image problems early while keeping final milestone decisions with local verifiers and the blind Steward Jury.
 
 ### Points Investment for Long-Term Success
 
-Each tree recommendation costs just 2 {siteName} points—a small investment considering the long-term benefits:
+Each tree recommendation costs **2 operational Ecosystem Points**. Ecosystem Points are non-exchangeable operational credits; they are not converted to Pi. Planters start with 10 points, and authentic planting milestones refund the planting stake plus a +5 operational point refill (soft-capped at 500 lifetime activity points). Users below 5 points with no pending Trees who are not `RESTRICTED` can claim a +5 rescue refill once every 30 days.
 
-- Avoid wasting resources on unsuitable trees
-- Increase verification success rates
-- Maximize your environmental impact
-- Contribute to more effective global reforestation
-
-Think of it as insurance for your tree planting efforts, ensuring that your time, energy, and points are invested in trees that will truly thrive.
-
-### Real User Success Stories
-
-> "The recommendation system suggested a native oak species I'd never considered. Six months later, it's growing beautifully while requiring minimal care. This feature saved me from planting the non-native species I was originally considering!" — **Maria**
-
-> "As someone with no gardening experience, I was completely lost about what to plant. The recommendation system suggested three perfect options for my area, complete with care instructions. My tree is now thriving!" — **Gshawn**
+The 2-point cost helps direct planting effort toward species that fit the site, supporting survival through all three milestone stages.
 
 ### Start Your Informed Planting Journey Today
 
-Ready to revolutionize your tree planting experience? Head to the {siteName} app now and request your first personalized tree recommendation! For just 2 points, you'll gain access to expert-level knowledge that ensures your environmental efforts have the maximum positive impact.
+Open the {siteName} app to request your personalized tree recommendation. For 2 operational points, or free if you are an active Supporter, you get a location-specific species guide before you plant.
 
-Remember, when we plant the right trees in the right places, we all win—you, the tree, and our planet.
+When the right Trees go in the right places, verified survival improves for everyone.
 
 ---
 
 ### Related Articles:
 
 - [Understanding {siteName}'s Verification System](/blog/how-to-verify-a-tree)
-- [How to Earn More Points on {siteName}](/blog/mitimara-dual-point-system)
+- [How to Plant a Tree on {siteName}](/blog/how-to-plant-a-tree)
+- [How {siteName} Points and Reward Epochs Work](/blog/mitimara-dual-point-system)
 
 <ContactUs />

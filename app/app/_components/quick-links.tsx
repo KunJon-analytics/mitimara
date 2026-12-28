@@ -12,16 +12,17 @@ import {
 } from "lucide-react";
 
 import {
-  PLANTER_ECOSYSTEM_REWARD,
-  treeLogicConfig,
-  VERIFIER_ECOSYSTEM_REWARD,
+  epochShareWeights,
+  operationalPointsConfig,
+  trustTierConfig,
+  verificationV2Config,
 } from "@/config/rules";
 
 const WORKSPACE_LINKS = [
   { href: "/app/trees", label: "Trees Map", icon: Map },
   { href: "/app/my-trees", label: "My Trees", icon: TreePine },
   { href: "/app/local-bounty", label: "Local Bounties", icon: Target },
-  { href: "/app/rewards", label: "Rewards & Exchange", icon: Coins },
+  { href: "/app/rewards", label: "Rewards", icon: Coins },
   {
     href: "/app/my-recommendations",
     label: "Tree Recommendations",
@@ -65,13 +66,17 @@ export default function QuickLinks() {
             <p className="text-sm leading-relaxed text-muted-foreground">
               Stake{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                {treeLogicConfig.minPlanterPoints} Ecosystem Points
+                {trustTierConfig.baseStakes.PLANTING} operational points
               </span>{" "}
-              → Earn{" "}
+              (Trust Tier adjusted) → stake refunded,{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                {PLANTER_ECOSYSTEM_REWARD} Ecosystem Points
+                +{operationalPointsConfig.plantingRefill} operational point
               </span>{" "}
-              when verified.
+              and{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {epochShareWeights.planting} WORK Epoch Shares
+              </span>{" "}
+              at planting.
             </p>
           </Link>
 
@@ -99,17 +104,21 @@ export default function QuickLinks() {
             <p className="text-sm leading-relaxed text-muted-foreground">
               Stake{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                {treeLogicConfig.minVerifierPoints} Ecosystem Points
+                {trustTierConfig.baseStakes.LOCAL_VERIFY} operational points
               </span>{" "}
-              → Earn{" "}
+              → stake refunded,{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                {VERIFIER_ECOSYSTEM_REWARD} Ecosystem Points
+                +{operationalPointsConfig.verifyRefill} operational point
+              </span>{" "}
+              and{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {epochShareWeights.localVerify} WORK Epoch Shares
               </span>{" "}
               ·{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                {treeLogicConfig.maxVerifierDistance} km
+                {verificationV2Config.maxPhysicalVerifyMeters} m
               </span>{" "}
-              radius.
+              on-site verify.
             </p>
           </Link>
         </div>

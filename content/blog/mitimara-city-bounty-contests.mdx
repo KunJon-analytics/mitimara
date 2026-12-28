@@ -7,140 +7,143 @@ summary: "Discover MitiMara's City Bounty Contests - location-based tree plantin
 
 # {siteName} City Bounty Contests: Turning Local Action into Global Impact
 
-## Introduction: Tree Planting Gets Competitive
+## Introduction: Local Reforestation Gets Funded
 
-Climate change is a global challenge, but addressing it often starts with local action. At {siteName}, we believe in the power of community-driven environmental initiatives, which is why we're excited to introduce **City Bounty Contests** – a feature that transforms tree planting into a friendly, rewarding competition between neighborhoods, cities, and regions.
+Climate change is a global challenge, and local action is where verified reforestation starts. {siteName} **Local Bounties**—also known as City Bounty Contests—are time-limited, location-specific Pi reward pools that direct planting effort to a chosen area, city, or neighborhood.
 
-But these aren't just any contests – they're strategically designed challenges that direct tree-planting efforts where they're needed most, creating a win-win scenario for communities and the environment.
+Each bounty is funded by its creator and pays participants through staged Survival Escrow tranches or Quick Planting claims. Bounty Trees mint 0 Track 2 `WORK` Epoch Shares, so bounty rewards stay self-funded and separate from open Revenue Pots.
 
 ## What Are City Bounty Contests?
 
-City Bounty Contests are time-limited, location-specific challenges that encourage concentrated tree planting efforts in particular geographic areas. These contests operate as a layer on top of {siteName}'s core tree-planting activities, adding extra incentives for planting trees in designated locations during specific timeframes.
+City Bounty Contests are time-limited, location-specific challenges that encourage concentrated Tree planting in a defined geographic area. Each bounty has:
 
-Each bounty contest has several key components:
+- **Geographic Boundary:** A clearly defined area where Trees must be planted to qualify
+- **Time Limit:** A specific start date and end date
+- **Reward Pool:** A Pi deposit funded by the bounty creator
+- **Participation Requirements:** Clear rules for qualifying Tree plantings
+- **Verification Process:** Standard local verification and community policing apply to every bounty Tree
 
-- **Geographic Boundary**: A clearly defined area where trees must be planted to qualify
-- **Time Limit**: A specific start and end date for the contest
-- **Reward Pool**: A dedicated pot of Pi tokens allocated specifically for participants
-- **Participation Requirements**: Clear guidelines on what constitutes a qualifying tree planting
-- **Verification Process**: Enhanced verification to ensure contest integrity
+## Two Bounty Payout Modes
+
+### SURVIVAL_ESCROW (10 Pi or more)
+
+Local Bounty deposits of **10 Pi or more** use **Survival Escrow**:
+
+1. A **10% deposit tax** routes to Revenue Pots.
+2. The remaining **90% net escrow** splits across three stages:
+   - **30%** releases at the bounty `endDate` for `PLANTING`
+   - **35%** releases at `+120` days for `SURVIVAL_90D`
+   - **35%** releases at `+410` days for `SURVIVAL_365D`
+3. Participants claim each tranche proportionally to their verified planting and verification work in that stage.
+4. A survival tranche with zero surviving Trees **sweeps to the Planter / Verifier Rewards Pot**.
+
+### QUICK_PLANTING (under 10 Pi)
+
+Bounties under **10 Pi** may use **QUICK_PLANTING**, which settles rewards for verified planting work when the bounty ends.
 
 ## How City Bounty Contests Work
 
 ### Contest Creation
 
-Bounty contests can be created by:
+Local Bounties can be created by:
 
-1. **{siteName} Team**: We regularly launch global contests targeting high-priority reforestation areas.
-2. **Local Governments**: Cities and municipalities can sponsor contests to increase their green coverage.
-3. **Community Leaders**: Verified community members with sufficient [policing points](/blog/mitimara-dual-point-system) can propose and organize local contests.
-4. **Environmental Organizations**: Partner NGOs can sponsor targeted planting initiatives.
+1. **{siteName} Team:** Regular contests targeting high-priority reforestation areas.
+2. **Local Governments:** Cities and municipalities sponsoring green coverage initiatives.
+3. **Community Leaders:** Users with at least **5 operational Ecosystem Points** to pay the bounty creation stake.
+4. **Environmental Organizations:** Partner NGOs sponsoring targeted planting initiatives.
+
+Creating a Local Bounty requires **5 operational Ecosystem Points**. Ecosystem Points are non-exchangeable operational credits and are separate from Pi and from Policing Points.
 
 ### Participating in a Contest
 
-Joining a bounty contest is simple:
-
-1. **Find Active Contests**: Browse the "Bounty Hunts" section in your {siteName} app to see contests in your area.
-2. **Join a Contest**: Opt into any contests that interest you – there's no limit to how many you can join!
-3. **Plant Trees in the Zone**: [Plant trees](/blog/how-to-plant-a-tree) within the designated geographic boundary during the contest period.
-4. **Verification**: Your trees will be verified through our [standard community verification process](/blog/how-to-verify-a-tree), with added location verification.
-5. **Earn Rewards**: Successfully verified trees count toward both your regular rewards AND the contest rewards.
+1. **Find Active Contests:** Browse the "Active Bounty Hunts" section at `/app/local-bounty` to find contests near you.
+2. **Join a Contest:** Opt into any open bounty in your area.
+3. **Plant Trees in the Zone:** [Plant Trees](/blog/how-to-plant-a-tree) within the designated geographic boundary during the bounty period.
+4. **Verification:** Bounty Trees go through the standard [local verification process](/blog/how-to-verify-a-tree): discovery within 2 km, on-site capture within 150 m, fresh photo, blind vote, 2-of-3 quorum, and a 7-day Steward Jury fallback (3-of-5 quorum).
+5. **Earn Bounty Rewards:** Qualifying Trees earn Survival Escrow tranche shares or Quick Planting claims. Bounty Trees earn **0 Track 2 `WORK` shares**, so there is no double-dipping between local bounties and Reward Epochs.
 
 ### Reward Distribution
 
-Contest rewards are distributed based on a participation-weighted formula:
+In `SURVIVAL_ESCROW` mode, each stage tranche is budgeted from net escrow and claimed by participants based on their share of verified planting and verification work for surviving Trees in that stage. Rewards unlock at the bounty end date (30%), +120 days (35%), and +410 days (35%).
 
-```plaintext
-Your Contest Reward = (Your Verified Trees in Contest / Total Verified Trees in Contest) * Contest Reward Pool
-```
-
-This ensures that rewards are fairly distributed based on actual contribution, with larger rewards going to those who contribute more to the contest's success.
+In `QUICK_PLANTING` mode, the remaining bounty pool pays verified planting work after the bounty ends.
 
 ## Types of City Bounty Contests
 
-We offer several different contest formats to address various environmental and community needs:
-
 ### 1. Reforestation Challenges
 
-Focused on areas suffering from deforestation or natural disasters, these contests direct planting efforts where ecological restoration is most urgent.
+Focused on areas affected by deforestation or natural disasters, these contests direct planting effort where ecological restoration is urgent.
 
 ### 2. Urban Greening Initiatives
 
-Targeting urban areas with low tree coverage, these contests help combat urban heat islands and improve air quality in cities.
+Targeting urban areas with low tree coverage, these contests help address urban heat and air quality.
 
 ### 3. Biodiversity Boosts
 
-These specialized contests focus on planting specific native tree species to support local biodiversity and ecosystem health.
+These contests focus on planting native tree species that support local biodiversity.
 
 ### 4. Community Competitions
 
-Friendly competitions between neighboring communities, schools, or organizations to see who can plant the most trees.
+Friendly competitions between neighboring communities, schools, or organizations to see who can plant the most verified Trees.
 
 ### 5. Seasonal Sprints
 
-Short-duration, high-intensity contests that coincide with optimal planting seasons in specific regions.
+Short, high-intensity contests timed to optimal planting seasons in specific regions.
 
 ## Benefits of City Bounty Contests
 
 ### For Participants
 
-- **Increased Rewards**: Earn both standard {siteName} rewards AND contest-specific rewards
-- **Community Recognition**: Top contributors receive badges and leaderboard recognition
-- **Local Impact**: See the direct impact of your efforts in your own community
-- **Skill Development**: Learn about local ecology and proper tree planting techniques
+- **Staged Rewards:** Earn Survival Escrow tranches or Quick Planting claims for verified work.
+- **Community Recognition:** Top contributors appear on bounty and referral leaderboards.
+- **Local Impact:** See direct results in your own community.
+- **Practical Skills:** Learn local ecology and planting technique.
 
 ### For Communities
 
-- **Targeted Environmental Improvement**: Trees planted where they're needed most
-- **Community Engagement**: Increased participation in local environmental initiatives
-- **Educational Opportunities**: Learning about local ecosystems and climate action
-- **Beautification**: More trees means more beautiful, livable communities
+- **Targeted Improvement:** Trees planted where the community wants them.
+- **Engagement:** Local participation in environmental initiatives.
+- **Education:** Hands-on learning about local ecosystems and climate.
+- **Liveable Neighborhoods:** More verified tree cover.
 
 ### For the Environment
 
-- **Strategic Reforestation**: Directing efforts to high-priority ecological areas
-- **Biodiversity Support**: Encouraging planting of diverse, native species
-- **Urban Climate Mitigation**: Reducing urban heat islands and improving air quality
-- **Accelerated Impact**: Concentrating planting efforts for more significant ecological benefits
+- **Strategic Reforestation:** Effort directed to high-priority areas.
+- **Biodiversity Support:** Encouraging diverse, native species.
+- **Urban Climate Mitigation:** Reducing heat and improving air quality.
+- **Survival Focus:** Rewards unlock at 90-day and 1-year survival checkpoints, tying payout to Trees that stay alive.
 
 ## How to Create Your Own Bounty Contest
 
-Are you a community leader interested in creating a bounty contest for your area? Here's how:
-
-1. **Build Your Reputation**: Accumulate sufficient policing points to demonstrate your commitment to platform integrity
-2. **Identify a Need**: Research and document where tree planting efforts are most needed in your community
-3. **Create a Proposal**: Use our Bounty Creator tool to outline your contest boundaries, timeline, and goals
-4. **Secure Funding**: Allocate Pi tokens to the reward pool (or seek sponsorship from local organizations)
-5. **Launch and Promote**: Once approved, spread the word in your community to maximize participation
+1. **Hold the Creation Stake:** Keep at least **5 operational Ecosystem Points** in your balance.
+2. **Identify a Need:** Document where tree planting is needed in your community.
+3. **Create a Proposal:** Use the Bounty Creator tool to set boundaries, timeline, and goals.
+4. **Fund the Pool:** Deposit the Pi reward pool (or coordinate sponsorship from a local organization).
+5. **Choose the Mode:** Bounties of 10 Pi or more use `SURVIVAL_ESCROW`; bounties under 10 Pi may use `QUICK_PLANTING`.
+6. **Launch and Promote:** Share the bounty with your community to grow participation.
 
 ## How City Bounty Contests Integrate with {siteName}'s Ecosystem
 
-City Bounty Contests aren't a standalone feature – they're deeply integrated with {siteName}'s core systems:
+### Points Integration
 
-### Points System Integration
-
-Trees planted during contests still cost and earn [ecosystem points](/blog/mitimara-dual-point-system) as normal, with the contest rewards being additional bonuses. This ensures continuous engagement with our core platform.
+Planting inside a bounty still uses the planter's operational Ecosystem Points stake (5 base, adjusted by Trust Tier) and **cannot earn** the `30 / 35 / 35` open-world `WORK` Epoch Shares. Bounty Trees earn Survival Escrow tranches or Quick Planting claims instead, so the same planting work is not paid twice.
 
 ### Verification Process
 
-All contest trees undergo the [standard community verification process](/blog/how-to-verify-a-tree), maintaining platform integrity while allowing for the additional reward layer.
+All bounty Trees use the standard [community verification process](/blog/how-to-verify-a-tree), including the 150 m on-site check, fresh distinct photo, 2-of-3 quorum, and 7-day Steward Jury fallback.
 
 ### Community Policing
 
-Our [policing system](/blog/introducing-mitimara-community-policing) applies to contest trees as well, ensuring that the increased incentives don't lead to increased fraud attempts.
+Our [policing system](/blog/introducing-mitimara-community-policing) applies to bounty Trees as well. Reports cost 1 Policing Point and open a 3-member Dispute Panel. Trees inside Local Bounties of **5 Pi or more** escalate directly to Admin review when a report is filed, and empty survival tranches sweep back to the Planter / Verifier Rewards Pot.
 
-## Conclusion: Local Action, Global Vision
+## Conclusion: Local Action, Funded Locally
 
-City Bounty Contests represent {siteName}'s commitment to making environmental action both impactful and engaging. By adding a competitive, gamified layer to our core tree-planting mission, we're creating stronger incentives for users to take action where it's needed most.
-
-Whether you're planting your first tree or your hundredth, bounty contests provide an exciting way to maximize your impact, connect with your community, and earn rewards for positive environmental action.
-
-The global challenge of climate change requires solutions that work at every level – from individual actions to community initiatives to global movements. City Bounty Contests bridge these scales, turning local action into global impact, one tree at a time.
+City Bounty Contests give communities a way to fund reforestation where it matters most while keeping rewards auditable. By separating bounty escrow from open-world Reward Epochs, {siteName} prevents double-dipping and ties local payouts to verified Tree survival.
 
 ---
 
-Ready to join a bounty contest in your area? Check out the [Active Bounty Hunts](/app/local-bounty) page to find contests near you!
+Ready to join a bounty contest in your area? Check the [Active Bounty Hunts](/app/local-bounty) page to find Local Bounties near you.
 
-Want to suggest a location for a future bounty contest? [Contact our team](/telegram) with your ideas!
+Want to suggest a location for a future bounty contest? [Contact our team](/telegram) with your ideas.
 
 <ContactUs />

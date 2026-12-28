@@ -13,7 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  r1BridgePoints,
+  epochShareWeights,
+  operationalPointsConfig,
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
@@ -71,7 +72,7 @@ const VerifyTreeForm = ({
     trustTierConfig.baseStakes.LOCAL_VERIFY,
     profile.trustTier,
   );
-  const reward = r1BridgePoints.localVerify;
+  const isLocalBounty = nearbyTree.localBounty !== null;
 
   function clearError(field: keyof VerifyTreeFieldErrors) {
     setFieldErrors((previous) => {
@@ -206,13 +207,21 @@ const VerifyTreeForm = ({
           <p className="text-sm leading-relaxed text-muted-foreground">
             Stake{" "}
             <span className="font-semibold tabular-nums text-foreground">
-              {stake} Ecosystem Points
+              {stake} operational Ecosystem Points
             </span>{" "}
-            · Earn{" "}
+            · Aligned verification refunds your stake and adds{" "}
             <span className="font-semibold tabular-nums text-foreground">
-              {reward} Ecosystem Points
+              +{operationalPointsConfig.verifyRefill} operational point
             </span>{" "}
-            when your assessment helps resolve this milestone.
+            plus{" "}
+            <span className="font-semibold tabular-nums text-foreground">
+              {isLocalBounty
+                ? "a Local Bounty share"
+                : `${epochShareWeights.localVerify} WORK Epoch Shares`}
+            </span>{" "}
+            {isLocalBounty
+              ? "through Survival Escrow tranches."
+              : "on open-world Trees."}
           </p>
         </div>
 

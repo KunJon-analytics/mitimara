@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -13,13 +14,14 @@ import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  CUTOFF_VERIFICATIONS,
-  PLANTER_ECOSYSTEM_REWARD,
+  epochShareWeights,
+  operationalPointsConfig,
   subscriptionConfig,
-  treeLogicConfig,
+  trustTierConfig,
 } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
+import { computeEffectiveStake } from "@/lib/trees/rules/trust";
 import ConfirmTreeModal from "./confirm-tree-modal";
 
 type LocalHunt = {
@@ -150,8 +152,12 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
   }
 
   const points = profile?.points ?? 0;
-  const hasEnoughPoints = points >= treeLogicConfig.minPlanterPoints;
-  const shortfall = Math.max(0, treeLogicConfig.minPlanterPoints - points);
+  const effectiveStake = computeEffectiveStake(
+    trustTierConfig.baseStakes.PLANTING,
+    profile?.trustTier ?? "SEEDLING",
+  );
+  const hasEnoughPoints = points >= effectiveStake;
+  const shortfall = Math.max(0, effectiveStake - points);
 
   return (
     <section
@@ -168,30 +174,51 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
         <p className="text-sm leading-relaxed text-muted-foreground">
           Stake{" "}
           <span className="font-semibold tabular-nums text-foreground">
-            {treeLogicConfig.minPlanterPoints} Ecosystem Points
-          </span>{" "}
-          · Earn{" "}
-          <span className="font-semibold tabular-nums text-foreground">
-            {PLANTER_ECOSYSTEM_REWARD} Ecosystem Points
-          </span>{" "}
-          after{" "}
-          <span className="font-semibold tabular-nums text-foreground">
-            {CUTOFF_VERIFICATIONS}-of-
-            {treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum
+            {effectiveStake} operational Ecosystem Points
           </span>
+          . An authentic PLANTING refunds your stake, adds{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            +{operationalPointsConfig.plantingRefill} operational points
+          </span>
+          , and earns{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            {epochShareWeights.planting} WORK Epoch Shares
+          </span>{" "}
+          {`(+${epochShareWeights.survival90d} at 90-day survival, +${epochShareWeights.survival365d} at 1-year survival)`}{" "}
+          on open-world Trees, or Survival Escrow tranches inside a Local
+          Bounty.
         </p>
       </div>
 
       {!hasEnoughPoints ? (
         <div className="space-y-3 rounded-sm border border-warning/40 bg-warning/10 p-4">
           <p className="text-sm leading-relaxed text-foreground">
-            You need {shortfall} more Ecosystem Points to plant a Tree. You have{" "}
-            {points} and need {treeLogicConfig.minPlanterPoints}.
+            You need {shortfall} more operational Ecosystem Points to plant a
+            Tree. You have {points} and need {effectiveStake}.
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            If you hold fewer than{" "}
+            {operationalPointsConfig.rescueRefillAmount} points, have no
+            pending Trees, and are not RESTRICTED, you can claim a{" "}
+            {`+${operationalPointsConfig.rescueRefillAmount}`} rescue refill
+            once every {operationalPointsConfig.rescueRefillCooldownDays} days
+            on the{" "}
+            <Link
+              href="/app/rewards"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              Rewards
+            </Link>{" "}
+            page. A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
+            {`+${subscriptionConfig.userPointsPerPi}`} operational points,{" "}
+            {operationalPointsConfig.supporterDurationDays} days of Supporter
+            status, and {operationalPointsConfig.supporterFreeAiRecs} free AI
+            Tree Recommendations with 0 Epoch Shares.
           </p>
           <Subscribe
             className="min-h-11 w-full sm:w-auto"
             buttonText="Subscribe for Ecosystem Points"
-            modalDescription={`You need ${shortfall} more Ecosystem Points to plant a Tree. You have ${points} and need ${treeLogicConfig.minPlanterPoints}. Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points.`}
+            modalDescription={`You need ${shortfall} more operational Ecosystem Points to plant a Tree. You have ${points} and need ${effectiveStake}. Subscribe with ${subscriptionConfig.fee} Pi for +${subscriptionConfig.userPointsPerPi} operational points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI Tree Recommendations (0 Epoch Shares).`}
           />
         </div>
       ) : locationLoading || locationError || noTreeLocation ? (
@@ -235,6 +262,7 @@ const PlantTreeForm = ({ localhunt }: PlantTreeFormProps) => {
           <ConfirmTreeModal
             handleConfirm={handleConfirm}
             isPending={isSubmitting}
+            stake={effectiveStake}
             disabled={Boolean(localhunt && !canPlantTreeForBounty)}
             className="min-h-11 w-full sm:w-auto"
           />

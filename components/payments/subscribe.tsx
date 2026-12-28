@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { siteConfig } from "@/config/site";
-import { subscriptionConfig } from "@/config/rules";
+import { operationalPointsConfig, subscriptionConfig } from "@/config/rules";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import {
   Credenza,
@@ -64,7 +64,7 @@ const Subscribe = ({
     }
   };
 
-  const defaultDescription = `Subscribe with ${subscriptionConfig.fee} Pi to receive ${subscriptionConfig.userPointsPerPi} Ecosystem Points for planting Trees, verifying Trees, and funding open Revenue Pots.`;
+  const defaultDescription = `Subscribe with ${subscriptionConfig.fee} Pi for +${subscriptionConfig.userPointsPerPi} operational Ecosystem Points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI Tree Recommendations. Subscriptions are non-dilutive (0 Epoch Shares) and route 70/5/5/20 across open Revenue Pots.`;
 
   const renderedText =
     props.size === "icon" ? (

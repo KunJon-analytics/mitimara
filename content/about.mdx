@@ -16,7 +16,7 @@ Through innovative technology and thoughtful incentive design, we're transformin
 
 The journey of {siteName} began with a simple observation: while many people care deeply about environmental issues, there's often a gap between concern and action. This led to a critical question:
 
-_"How can we make environmental action not just meaningful, but also rewarding and verifiable?"_
+_"How can we make environmental action meaningful, rewarding, and verifiable?"_
 
 The answer emerged at the intersection of several powerful ideas:
 
@@ -49,66 +49,105 @@ Environmental action should be available to everyone, regardless of technical ex
 
 ### 5. Sustainable Growth
 
-We build for the long term, creating systems that become more effective and impactful as they scale. Our success is measured not just in trees planted today, but in forests that will thrive for generations.
+We build for the long term, creating systems that become more effective and impactful as they scale. Our success is measured by forests that thrive for generations, beyond the trees planted today.
 
 ## How {siteName} Works
 
-{siteName} operates on a simple yet powerful model that connects tree planting with verification, community oversight, and rewards:
+{siteName} connects three-stage tree monitoring, local physical verification, community oversight, and a transparent reward system on Pi Mainnet.
 
-### The Planting Process
+### Three-Stage dMRV
 
-1. **Plant a Tree**: Users plant real trees in their communities and document the planting with geotagged photos.
-2. **Community Verification**: Nearby community members physically verify the tree's existence and condition.
-3. **Earn Rewards**: Successfully verified trees generate points that can be exchanged for Pi cryptocurrency.
-4. **Ongoing Monitoring**: Trees can be revisited and updated, creating a living record of growth and impact.
+Every Tree passes through three Tree Milestones: `PLANTING`, `SURVIVAL_90D`, and `SURVIVAL_365D`. Each stage opens its own evidence, verification, and reward window.
 
-### Our Dual-Point System
+- **PLANTING (Day 0, 30% weight):** Planters record a live camera photo with GPS coordinates. Photos are capped at 8 MB, checked for duplicates with a perceptual hash (pHash) threshold of 6, and screened by a PII-free AI vision model. The AI screen fails open, and a rejection at 0.85 confidence or higher grants 1 free re-upload within 48 hours or a contest to the Steward Jury for 1 Policing Point.
+- **Local Physical Verification:** Nearby Users discover Trees within 2 km and must be within 150 m of the Tree to submit a fresh, distinct photo and a blind Authentic or Fraudulent assessment. Local quorum is 2-of-3. Referrals are excluded from verifying their own referrals, and each verifier pair is limited to 3 pairwise verifications per 30 days.
+- **SURVIVAL_90D (Days 75–120, 35% weight) and SURVIVAL_365D (Days 335–410, 35% weight):** Survival milestones confirm that the Tree is still alive at 90 days and 1 year.
+- **Rural Fallback and Steward Jury:** If local verification does not reach quorum within 7 days, the milestone moves to an automatic blind Steward Jury with a 3-of-5 quorum drawn from `STEWARD` and `GUARDIAN` tiers. A 10% Honeypot audit rate checks jury accuracy. Two failed honeypot audits in 30 days trigger a 30-day Steward suspension.
 
-{siteName}'s ecosystem is powered by two types of points that incentivize different positive behaviors:
+### Trust Score and Trust Tiers
 
-- **Ecosystem Points**: Earned through planting and verifying trees, these points reward the primary activities that grow our forest network.
-- **Policing Points**: Earned through community oversight activities, these points ensure the integrity of our platform by rewarding those who help maintain trust and accuracy.
+Every User has a Trust Score from 0 to 100 (default 40) that maps to five Trust Tiers:
 
-Both point types can be exchanged for Pi tokens, creating real economic value for environmental contributions.
+- **RESTRICTED:** Score 0–24 · 2.0x stake multiplier · 1 planting per day
+- **SEEDLING:** Score 25–49 · 1.0x stake multiplier · 3 plantings per day
+- **PLANTER:** Score 50–74 · 1.0x stake multiplier · 5 plantings per day
+- **STEWARD:** Score 75–89 · 0.6x stake multiplier · 10 plantings per day
+- **GUARDIAN:** Score 90–100 · 0.4x stake multiplier · 20 plantings per day
+
+Accurate milestones, local verifications, jury service, and upheld reports raise Trust Score. False milestones, inaccurate verifications, failed honeypot audits, and declined reports lower it.
+
+### Three-Ledger Economy
+
+{siteName} keeps three ledgers separate so operational activity never creates hidden Pi obligations:
+
+1. **Operational Ecosystem Points:** Non-exchangeable operational credits held in `User.points`. New Users start with 10 points. Base stakes are 5 points to plant a Tree, 3 points for local verification, 2 points for jury service, 2 points for an AI Tree Recommendation, and 5 points to create a Local Bounty. Authentic activity refunds the stake and adds a small refill of +5 operational points for planting or +1 for verification, with lifetime activity soft-capped at 500 points. Users below 5 points with 0 pending Trees who are not `RESTRICTED` can claim a free +5 rescue refill once every 30 days.
+2. **Trust Score and Trust Tier:** A non-cashable reliability score and tier that governs stake multipliers, daily planting limits, and Steward Jury eligibility.
+3. **Real Pi Claims:** Payouts from 28-day Reward Epochs, Survival Escrow tranches from Local Bounties, and legacy claims from the ended Quick Planting system.
+
+Ecosystem Points are operational credits and cannot be exchanged for Pi. The legacy Points Exchange was sunset at block 410; `/app/exchange/ecosystem` remains available as a read-only historical archive.
+
+### Revenue Pots and 28-Day Reward Epochs
+
+Inbound Pi splits across four Revenue Pots: 70% to Planter / Verifier Rewards, 5% to Community Policing, 5% to Referral, and 20% to Platform Development.
+
+Verified open-world work mints Epoch Shares that settle into claimable Pi during 28-day Reward Epochs:
+
+- Each Epoch budgets up to 25% of each active pot. Pots below 0.40 Pi accumulate until they reach the minimum active balance.
+- Claims have a 0.01 Pi minimum. Sub-threshold dust rolls forward into the next Epoch as `ROLLOVER` shares.
+- Unclaimed payouts expire after 90 days and return to their originating Revenue Pot.
+- Per-share ceilings are 0.005 Pi per `WORK` share, 0.02 Pi per `POLICING` share, and 0.01 Pi per `REFERRAL` share.
+- When 10 or more earners hold `WORK` shares, any single earner is capped at 10% of the Epoch's `WORK` budget.
+- Epoch Share weights: 30 at `PLANTING`, 35 at `SURVIVAL_90D`, and 35 at `SURVIVAL_365D`; 8 for local verification; 3 for a Steward Jury or honeypot pass; 10 for an upheld policing report (plus +2 Policing Points); 3 for an aligned Dispute Panel vote; and 10 or 5 for zero-Sybil referrals on a referred User's first authentic `PLANTING` or `SURVIVAL_90D` milestone. Signup mints 0 shares.
+
+### Local Bounties and Survival Escrow
+
+Local Bounties are geographically bounded Pi reward pools created for a specific area and time window. Creating one costs 5 operational Ecosystem Points.
+
+- **SURVIVAL_ESCROW:** Deposits of 10 Pi or more use Survival Escrow. A 10% deposit tax routes to Revenue Pots, and the 90% net escrow splits into 30% released at the bounty end date, 35% at +120 days, and 35% at +410 days. Survival tranches with no surviving Trees sweep to the Planter / Verifier Rewards Pot.
+- **QUICK_PLANTING:** Bounties under 10 Pi may use Quick Planting instead.
+- **No double-dipping:** Trees planted inside a Local Bounty earn 0 Track 2 `WORK` shares. They are rewarded through Local Bounty claims and Survival Escrow tranches.
 
 ### Community Policing
 
-To maintain the highest standards of integrity, {siteName} incorporates a robust community policing system:
+{siteName} protects platform integrity through blind peer review and staked reporting:
 
-- Users can report suspicious tree claims for review
-- Contested verifications undergo administrative evaluation
-- Honest reporting is rewarded with additional points
-- Dishonest behavior results in point penalties
+- Users can file a Tree Report for 1 Policing Point to challenge a suspicious authentic verdict, and planters can contest a fraudulent verdict.
+- Reports open a 3-member Dispute Panel. Unanimous panel decisions resolve automatically; split votes, 72-hour timeouts, and Trees inside bounties of 5 Pi or more escalate to Admin review.
+- Upheld reports earn +2 Policing Points and 10 `POLICING` Epoch Shares. Aligned Dispute Panel votes earn 3 `POLICING` Epoch Shares.
+- Revoked milestones reverse their rewards and apply Trust Score penalties to the planter and any colluding verifiers.
+- Steward Jury service is checked by 10% Honeypot audits, and 2 failed audits in 30 days trigger a 30-day Steward suspension.
 
-This self-regulating system ensures that {siteName} remains a trusted platform where genuine environmental action is recognized and rewarded.
+### Non-Dilutive Supporter Subscription
+
+A 1 Pi subscription supports {siteName} without minting Epoch Shares. Supporters receive +100 operational Ecosystem Points, 30 days of Supporter status, and 3 free AI Tree Recommendations. The Pi routes 70/5/5/20 to open Revenue Pots.
 
 ### Accessing {siteName}
 
-{siteName} is accessed exclusively through the Pi Browser app, which is essential for our platform's functionality:
+{siteName} is accessed through the Pi Browser app, which is essential for our platform's functionality:
 
-- **Pi Browser Integration**: Users access {siteName} through the Pi Browser app, which provides the necessary authentication with the Pi blockchain
-- **Secure Payments**: This integration enables secure Pi token transactions, which are core to our reward system
-- **Blockchain Authentication**: The Pi blockchain authentication ensures transparent and verifiable record-keeping of all activities
+- **Pi Browser Integration:** Users access {siteName} through the Pi Browser app, which provides the necessary authentication with the Pi blockchain
+- **Secure Payments:** This integration enables secure Pi token transactions, which are core to our reward system
+- **Blockchain Authentication:** The Pi blockchain authentication ensures transparent and verifiable record-keeping of all activities
 
 This approach allows us to leverage the security and functionality of the Pi Network while creating a seamless experience for users.
 
 ## Our Impact and Vision
 
-As an early-stage platform, {siteName} is just beginning its journey to make a significant environmental impact. Each tree planted and verified through our system represents not just carbon sequestration and habitat creation, but also a strengthened connection between people and their environment.
+As an early-stage platform, {siteName} is just beginning its journey to make a significant environmental impact. Each tree planted and verified through our system represents carbon sequestration, habitat creation, and a stronger connection between people and their environment.
 
 Our vision for the future includes:
 
-- **Global Expansion**: Building vibrant {siteName} communities in regions facing the greatest deforestation challenges
-- **Enhanced Verification**: Integrating satellite imagery and AI to complement our community verification system
-- **Ecosystem Partnerships**: Collaborating with environmental organizations, governments, and businesses to amplify our impact
-- **Carbon Credit Integration**: Connecting verified tree plantings with carbon markets to create additional value streams
-- **Educational Initiatives**: Developing resources to help communities plant the right trees in the right places
+- **Global Expansion:** Building vibrant {siteName} communities in regions facing the greatest deforestation challenges
+- **Enhanced Verification:** Integrating satellite imagery to complement our three-stage dMRV and community verification system
+- **Ecosystem Partnerships:** Collaborating with environmental organizations, governments, and businesses to amplify our impact
+- **Carbon Credit Integration:** Connecting verified tree plantings with carbon markets to create additional value streams
+- **Educational Initiatives:** Developing resources to help communities plant the right trees in the right places
 
-By 2030, we aim to have facilitated the planting and verification of over 10 million trees worldwide, creating a measurable impact on climate change while building economic opportunities for communities engaged in reforestation.
+By 2030, we aim to facilitate the planting and verification of over 10 million trees worldwide, creating a measurable impact on climate change while building economic opportunities for communities engaged in reforestation.
 
 ## Join the {siteName} Movement
 
-{siteName} isn't just a platform—it's a growing movement of individuals taking tangible action for our planet's future. Whether you're an environmental enthusiast, a technology adopter, or simply someone who wants to make a difference, there's a place for you in our community.
+{siteName} is a growing movement of individuals taking tangible action for our planet's future. Whether you're an environmental enthusiast, a technology adopter, or simply someone who wants to make a difference, there's a place for you in our community.
 
 Here's how you can get involved:
 
