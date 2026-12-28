@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { treeLogicConfig } from "@/config/rules";
 import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 import {
@@ -351,7 +352,7 @@ export async function queryTreeById(
           verifier: { select: { username: true } },
         },
       },
-    },
+    } satisfies Prisma.TreeSelect,
   })) as
     | (Omit<TreeDetail, "report"> & {
         reports: { id: string }[];

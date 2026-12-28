@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { summarizeUserRewards } from "./rules";
 import type {
   ReferralLeaderboardEntry,
@@ -60,7 +61,7 @@ export async function queryUserProfile(
           status: true,
           id: true,
           scientificName: true,
-          createdAt: true,
+          recommendedAt: true,
           latitude: true,
           longitude: true,
           description: true,
@@ -68,7 +69,7 @@ export async function queryUserProfile(
         },
         orderBy: { updatedAt: "desc" },
       },
-    },
+    } satisfies Prisma.UserSelect,
   })) as UserProfile | null;
 
   return user ?? null;

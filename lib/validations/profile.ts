@@ -39,7 +39,7 @@ export const profileSchema = z
         latitude: z.number().min(-90).max(90),
         longitude: z.number().min(-180).max(180),
         status: z.nativeEnum($Enums.TreeRecommendationStatus),
-        createdAt: z.coerce.date().optional(),
+        recommendedAt: z.coerce.date().optional(),
       })
       .array(),
   })

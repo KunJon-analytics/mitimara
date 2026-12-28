@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import type {
   BountyCardItem,
   BountyHuntDetail,
@@ -26,7 +27,7 @@ export const BOUNTY_CARD_SELECT = {
   totalBounty: true,
   paymentId: true,
   mode: true,
-} as const;
+} as const satisfies Prisma.LocalBountySelect;
 
 const LOCAL_BOUNTY_SUMMARY_SELECT = {
   centerLatitude: true,
@@ -40,7 +41,7 @@ const LOCAL_BOUNTY_SUMMARY_SELECT = {
   description: true,
   location: true,
   mode: true,
-} as const;
+} as const satisfies Prisma.LocalBountySelect;
 
 export async function queryBountyHuntById(
   db: BountyQueryDb,
@@ -83,7 +84,7 @@ export async function queryBountyHuntById(
         },
       },
       _count: { select: { participantRewards: true } },
-    },
+    } satisfies Prisma.LocalBountySelect,
   })) as BountyHuntDetail | null;
 
   if (!row) {

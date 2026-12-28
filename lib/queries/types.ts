@@ -225,7 +225,7 @@ export type UserProfile = {
     latitude: number;
     longitude: number;
     status: $Enums.TreeRecommendationStatus;
-    createdAt?: Date;
+    recommendedAt?: Date;
   }[];
 };
 

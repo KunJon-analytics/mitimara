@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { formatPiExplorerTxLink } from "./rules";
 import type {
   CompletedTreeRecommendation,
@@ -123,7 +124,7 @@ export async function queryParticipantRewardDetail(
       treesVerified: true,
       isClaimed: true,
       userId: true,
-    },
+    } satisfies Prisma.ParticipantRewardSelect,
   })) as ParticipantRewardDetail | null;
 }
 

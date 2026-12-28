@@ -59,7 +59,7 @@ describe("profile queries", () => {
     expect(db.tree.findFirst).not.toHaveBeenCalled();
   });
 
-  it("queryUserProfile selects supporter fields, recommendation createdAt, and bounty reward endDate/mode", async () => {
+  it("queryUserProfile selects supporter fields, recommendation recommendedAt, and bounty reward endDate/mode", async () => {
     const db = createFakeDb();
     const supporterUntil = new Date("2027-01-15T00:00:00.000Z");
     db.user.findUnique.mockResolvedValue({
@@ -85,7 +85,7 @@ describe("profile queries", () => {
         },
       },
       treeRecommendations: {
-        select: { createdAt: true },
+        select: { recommendedAt: true },
       },
     });
     expect(result?.supporterUntil).toBe(supporterUntil);
