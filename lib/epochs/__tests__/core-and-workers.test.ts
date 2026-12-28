@@ -184,7 +184,7 @@ describe("closeDueEpoch — no-op and full settlement", () => {
     });
   });
 
-  it("settles the oldest due OPEN epoch first", async () => {
+  it("settles due OPEN epochs oldest-first in one run", async () => {
     const seed: InMemoryEpochStoreSeed = {
       epochs: [
         {
@@ -211,14 +211,20 @@ describe("closeDueEpoch — no-op and full settlement", () => {
       pots: { WORK: 0, POLICING: 0, REFERRAL: 0 },
     };
     const harness = createEpochTestHarness({ seed, now: NOW });
+    const steps = createSimulatedEpochStepPort();
 
-    const result = await harness.workers.closeDueEpoch(
-      createSimulatedEpochStepPort(),
-    );
+    const result = await harness.workers.closeDueEpoch(steps);
 
-    expect(result).toMatchObject({ outcome: "settled", epochNumber: 1 });
+    // Both seeded epochs are due at NOW, so the backlog drain settles them
+    // sequentially oldest-first and returns the last settled result.
+    expect(result).toMatchObject({ outcome: "settled", epochNumber: 2 });
     expect(harness.store.getEpochByNumber(1)?.status).toBe("SETTLED");
-    expect(harness.store.getEpochByNumber(2)?.status).toBe("OPEN");
+    expect(harness.store.getEpochByNumber(2)?.status).toBe("SETTLED");
+    expect(harness.store.getEpochByNumber(3)?.status).toBe("OPEN");
+    expect(steps.emitted.map((event) => event.id)).toEqual([
+      buildEpochEventId.tgEpochSettled(1),
+      buildEpochEventId.tgEpochSettled(2),
+    ]);
   });
 });
 

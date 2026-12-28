@@ -13,10 +13,13 @@ import type {
 
 export const EXPIRY_BATCH_LIMIT = 100;
 export const RECONCILE_BATCH_LIMIT = 100;
+export const MAX_CLOSE_PER_RUN = 5;
 
 export const epochStepId = {
   closeDueEpoch: {
     findDue: "find-due-epoch",
+    findDueFor: (iteration: number) =>
+      iteration === 0 ? "find-due-epoch" : `find-due-epoch-${iteration}`,
     settle: (epochNumber: number) => `settle-epoch-${epochNumber}`,
     emitTelegram: (epochNumber: number) =>
       `emit-epoch-settled-${epochNumber}`,
@@ -47,36 +50,42 @@ export function createEpochWorkers(deps: EpochWorkersDeps): EpochWorkers {
   async function closeDueEpoch(
     steps: EpochStepPort,
   ): Promise<EpochCloseDueResult> {
-    const due = await steps.run(
-      epochStepId.closeDueEpoch.findDue,
-      () => stores.findDueEpoch(now()),
-    );
-    if (!due) {
-      return { outcome: "noop" };
-    }
+    let lastResult: EpochCloseDueResult = { outcome: "noop" };
 
-    const result = await steps.run(
-      epochStepId.closeDueEpoch.settle(due.epochNumber),
-      () => stores.settleDueEpoch(due.epochNumber, now()),
-    );
+    for (let iteration = 0; iteration < MAX_CLOSE_PER_RUN; iteration += 1) {
+      const due = await steps.run(
+        epochStepId.closeDueEpoch.findDueFor(iteration),
+        () => stores.findDueEpoch(now()),
+      );
+      if (!due) {
+        return lastResult;
+      }
 
-    if (result.outcome !== "settled") {
-      return result;
-    }
+      const result = await steps.run(
+        epochStepId.closeDueEpoch.settle(due.epochNumber),
+        () => stores.settleDueEpoch(due.epochNumber, now()),
+      );
 
-    await steps.emit(
-      epochStepId.closeDueEpoch.emitTelegram(result.epochNumber),
-      {
-        id: buildEpochEventId.tgEpochSettled(result.epochNumber),
-        name: "notifications/telegram.post",
-        data: {
-          type: "BROADCAST",
-          message: formatEpochSettledNotice(result),
+      if (result.outcome !== "settled") {
+        return lastResult;
+      }
+
+      await steps.emit(
+        epochStepId.closeDueEpoch.emitTelegram(result.epochNumber),
+        {
+          id: buildEpochEventId.tgEpochSettled(result.epochNumber),
+          name: "notifications/telegram.post",
+          data: {
+            type: "BROADCAST",
+            message: formatEpochSettledNotice(result),
+          },
         },
-      },
-    );
+      );
 
-    return result;
+      lastResult = result;
+    }
+
+    return lastResult;
   }
 
   async function expireUnclaimedPayouts(

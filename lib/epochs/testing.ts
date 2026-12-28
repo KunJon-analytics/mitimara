@@ -757,6 +757,7 @@ export function createInMemoryEpochStore(
               }
               return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
             })
+            .slice(0, 50)
             .map((claim) => ({
               id: claim.id,
               epochId: claim.epochId,
@@ -770,6 +771,24 @@ export function createInMemoryEpochStore(
             }))
         : [];
 
+      const rolloverShares: Record<EpochPool, number> = {
+        WORK: 0,
+        POLICING: 0,
+        REFERRAL: 0,
+      };
+      if (userId) {
+        for (const share of state.shares.values()) {
+          if (
+            share.epochId === active.id &&
+            share.userId === userId &&
+            share.status === "ACTIVE" &&
+            share.sourceType === "ROLLOVER"
+          ) {
+            rolloverShares[share.pool] += share.shares;
+          }
+        }
+      }
+
       return {
         epoch: {
           id: active.id,
@@ -782,6 +801,7 @@ export function createInMemoryEpochStore(
         },
         shares,
         userClaims,
+        ...(userId ? { rolloverShares } : {}),
       };
     },
 

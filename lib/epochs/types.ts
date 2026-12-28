@@ -152,6 +152,7 @@ export type EpochSummarySnapshot = Readonly<{
     shares: number;
   }>[];
   userClaims: readonly EpochActiveSummaryClaim[];
+  rolloverShares?: EpochPoolTotals;
 }>;
 
 export type EpochActiveEpochSummary = Readonly<{
@@ -164,9 +165,12 @@ export type EpochActiveEpochSummary = Readonly<{
   policingBudgetPi: number;
   referralBudgetPi: number;
   totalShares: EpochPoolTotals;
+  effectiveRatePi: EpochPoolTotals;
   user: null | Readonly<{
     shares: EpochPoolTotals;
     estimatedPayoutPi: EpochPoolTotals;
+    rolloverShares: EpochPoolTotals;
+    willRollOver: Readonly<Record<EpochPool, boolean>>;
     claims: readonly EpochActiveSummaryClaim[];
   }>;
 }>;

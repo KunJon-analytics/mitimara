@@ -9,6 +9,7 @@ import { treeInfoUpdatedEvent } from "@/inngest/functions/trees/info-updated";
 import { treeVerificationAddedEvent } from "@/inngest/functions/trees/new-verification";
 import { completePayment } from "@/inngest/functions/payments/complete-payment";
 import { updatePots } from "@/inngest/functions/pots/update-pots";
+import { reconcileUncreditedPots } from "@/inngest/functions/pots/reconcile-uncredited-pots";
 import { treeVerificationCompleted } from "@/inngest/functions/trees/verification-completed";
 import { finishBountyDeposit } from "@/inngest/functions/payments/finish-bounty-deposit";
 import { appToUserPayment } from "@/inngest/functions/payments/app-to-user";
@@ -49,6 +50,7 @@ export const { GET, POST, PUT } = serve({
     deleteUploadThingFile,
     completePayment,
     updatePots,
+    reconcileUncreditedPots,
     treeVerificationCompleted,
     finishBountyDeposit,
     appToUserPayment,

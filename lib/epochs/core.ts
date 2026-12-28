@@ -155,6 +155,11 @@ export function planDueEpochClose(
     }
   }
 
+  const nextStartsAt =
+    input.now.getTime() > input.epoch.endsAt.getTime()
+      ? input.now
+      : input.epoch.endsAt;
+
   return {
     epochId: input.epoch.id,
     epochNumber: input.epoch.epochNumber,
@@ -164,9 +169,9 @@ export function planDueEpochClose(
     rollovers,
     nextEpoch: {
       epochNumber: input.epoch.epochNumber + 1,
-      startsAt: input.epoch.endsAt,
+      startsAt: nextStartsAt,
       endsAt: addDays(
-        input.epoch.endsAt,
+        nextStartsAt,
         epochEconomyConfig.epochDurationDays,
       ),
       workBudgetPi: computePoolBudgetPi(pools.WORK.potBalanceAfterPi),
@@ -269,12 +274,27 @@ export function buildActiveEpochSummary(
 
   const budgets = epochBudgets(epoch);
   const totalShares: Record<EpochPool, number> = emptyPoolTotals();
+  const effectiveRatePi: Record<EpochPool, number> = emptyPoolTotals();
+  const poolPlans: Record<
+    EpochPool,
+    ReturnType<typeof planEpochPoolSettlement>
+  > = {} as Record<EpochPool, ReturnType<typeof planEpochPoolSettlement>>;
   const msRemaining = Math.max(0, epoch.endsAt.getTime() - now.getTime());
 
   for (const pool of EPOCH_POOLS) {
-    totalShares[pool] = sumPositiveShares(
-      snapshot.shares.filter((share) => share.pool === pool),
-    );
+    const poolShares = snapshot.shares.filter((share) => share.pool === pool);
+    totalShares[pool] = sumPositiveShares(poolShares);
+    const plan = planEpochPoolSettlement({
+      pool,
+      budgetPi: budgets[pool],
+      userShares: poolShares.map((share) => ({
+        userId: share.userId,
+        shares: share.shares,
+      })),
+      expiresAt: epoch.endsAt,
+    });
+    poolPlans[pool] = plan;
+    effectiveRatePi[pool] = plan.effectiveRate;
   }
 
   if (!userId) {
@@ -288,30 +308,35 @@ export function buildActiveEpochSummary(
       policingBudgetPi: epoch.policingBudgetPi,
       referralBudgetPi: epoch.referralBudgetPi,
       totalShares,
+      effectiveRatePi,
       user: null,
     };
   }
 
   const userShares: Record<EpochPool, number> = emptyPoolTotals();
   const estimatedPayoutPi: Record<EpochPool, number> = emptyPoolTotals();
+  const willRollOver: Record<EpochPool, boolean> = {
+    WORK: false,
+    POLICING: false,
+    REFERRAL: false,
+  };
 
   for (const pool of EPOCH_POOLS) {
     const poolRows = snapshot.shares.filter(
       (share) => share.pool === pool && share.userId === userId,
     );
     userShares[pool] = sumPositiveShares(poolRows);
-
-    const plan = planEpochPoolSettlement({
-      pool,
-      budgetPi: budgets[pool],
-      userShares: snapshot.shares
-        .filter((share) => share.pool === pool)
-        .map((share) => ({ userId: share.userId, shares: share.shares })),
-      expiresAt: epoch.endsAt,
-    });
+    const plan = poolPlans[pool];
     estimatedPayoutPi[pool] =
       plan.claims.find((claim) => claim.userId === userId)?.amountPi ?? 0;
+    willRollOver[pool] = plan.rollovers.some(
+      (rollover) => rollover.userId === userId,
+    );
   }
+
+  const rolloverShares: Record<EpochPool, number> = snapshot.rolloverShares
+    ? { ...snapshot.rolloverShares }
+    : emptyPoolTotals();
 
   const claims = [...snapshot.userClaims].sort(compareNewestFirst);
 
@@ -325,9 +350,12 @@ export function buildActiveEpochSummary(
     policingBudgetPi: epoch.policingBudgetPi,
     referralBudgetPi: epoch.referralBudgetPi,
     totalShares,
+    effectiveRatePi,
     user: {
       shares: userShares,
       estimatedPayoutPi,
+      rolloverShares,
+      willRollOver,
       claims,
     },
   };

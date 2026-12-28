@@ -39,7 +39,7 @@ export function createPostCompletionWorkers(
       await steps.emit(paymentStepId.afterCompletion.pots(paymentId), {
         id: buildEventId.potsUpdatedForPayment(paymentId),
         name: "pots/balance-updated",
-        data: { amount: payment.amount },
+        data: { amount: payment.amount, paymentId },
       });
     }
 
@@ -107,7 +107,7 @@ export function createPostCompletionWorkers(
     await steps.emit(paymentStepId.finishDeposit.pots(paymentId), {
       id: buildEventId.potsUpdatedForBountyTax(paymentId),
       name: "pots/balance-updated",
-      data: { amount: tax },
+      data: { amount: tax, paymentId },
     });
 
     await steps.emit(paymentStepId.finishDeposit.notice(paymentId), {

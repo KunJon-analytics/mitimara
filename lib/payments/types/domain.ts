@@ -267,7 +267,7 @@ export type PaymentEvent =
   | Readonly<{
       id: string;
       name: "pots/balance-updated";
-      data: Readonly<{ amount: number }>;
+      data: Readonly<{ amount: number; paymentId?: string }>;
     }>
   | Readonly<{
       id: string;

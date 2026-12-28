@@ -1,46 +1,70 @@
 import { inngest } from "@/inngest/client";
+import { splitAmountAcrossOpenPots } from "@/lib/payments/rules";
 import prisma from "@/lib/prisma";
+import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 export const updatePots = inngest.createFunction(
   { id: "update-pots", triggers: [{ event: "pots/balance-updated" }] },
   async ({ event, step }) => {
-    const { amount } = event.data;
+    const { amount, paymentId } = event.data;
 
-    // get all open pots
-    const openPots = await step.run("get-all-open-pots", async () => {
-      return prisma.pot.findMany({
-        where: {
-          isOpen: true,
-        },
-        select: {
-          id: true,
-          revenueFraction: true,
-        },
-      });
-    });
+    return step.run("credit-open-pots", () =>
+      withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx) => {
+            const now = new Date();
 
-    // return if no open pots
-    if (openPots.length < 1) {
-      return { message: "No open pots" };
-    }
+            if (paymentId) {
+              const claimed = await tx.payment.updateMany({
+                where: {
+                  paymentId,
+                  status: "COMPLETED",
+                  isRefunded: false,
+                  potCreditedAt: null,
+                },
+                data: { potCreditedAt: now },
+              });
+              if (claimed.count !== 1) {
+                return {
+                  skipped: true,
+                  reason: "already_credited_or_ineligible",
+                };
+              }
+            }
 
-    // get all open pots
-    const updatedPots = await step.run("update-all-open-pots", async () => {
-      // create update pots params for prisma transactions api
-      const updateParams = openPots.map(({ id, revenueFraction }) => {
-        return prisma.pot.update({
-          where: { id },
-          data: { balance: { increment: amount * revenueFraction } },
-          select: { name: true, balance: true },
-        });
-      });
-      return prisma.$transaction(updateParams);
-    });
+            const openPots = await tx.pot.findMany({
+              where: { isOpen: true },
+              orderBy: { id: "asc" },
+              select: { id: true, name: true, revenueFraction: true },
+            });
 
-    // return
+            if (openPots.length === 0) {
+              if (paymentId) {
+                throw new Error(
+                  `No open pots available to credit payment ${paymentId}`,
+                );
+              }
+              return { message: "No open pots" };
+            }
 
-    return {
-      message: `All ${updatedPots.length} open pots have received share of: ${amount} payment`,
-    };
-  }
+            const allocations = splitAmountAcrossOpenPots(amount, openPots);
+            const updatedPots: Array<{ name: string; balance: number }> = [];
+            for (const allocation of allocations) {
+              const updated = await tx.pot.update({
+                where: { id: allocation.id },
+                data: { balance: { increment: allocation.amountPi } },
+                select: { name: true, balance: true },
+              });
+              updatedPots.push(updated);
+            }
+
+            return {
+              message: `All ${updatedPots.length} open pots have received share of: ${amount} payment`,
+            };
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      ),
+    );
+  },
 );

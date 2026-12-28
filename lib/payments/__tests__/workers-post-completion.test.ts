@@ -50,7 +50,7 @@ describe("PaymentWorkers.afterCompletion", () => {
         {
           id: buildEventId.potsUpdatedForPayment("pay-1"),
           name: "pots/balance-updated",
-          data: { amount: 12.5 },
+          data: { amount: 12.5, paymentId: "pay-1" },
         },
         {
           id: buildEventId.tgPaymentCompleted("pay-1"),
@@ -149,7 +149,7 @@ describe("PaymentWorkers.finishDeposit", () => {
       {
         id: buildEventId.potsUpdatedForBountyTax("pay-1"),
         name: "pots/balance-updated",
-        data: { amount: tax },
+        data: { amount: tax, paymentId: "pay-1" },
       },
       {
         id: buildEventId.tgBountyDeposited("pay-1"),
@@ -189,7 +189,7 @@ describe("PaymentWorkers.finishDeposit", () => {
         {
           id: buildEventId.potsUpdatedForBountyTax("pay-1"),
           name: "pots/balance-updated",
-          data: { amount: tax },
+          data: { amount: tax, paymentId: "pay-1" },
         },
         {
           id: buildEventId.tgBountyDeposited("pay-1"),
@@ -245,6 +245,7 @@ describe("PaymentWorkers.finishDeposit", () => {
       name: "pots/balance-updated",
       data: {
         amount: floorToStroops(29.99 * harness.config.localBountyTax),
+        paymentId: "pay-1",
       },
     });
     expect(taxEvent?.name === "pots/balance-updated" && taxEvent.data.amount).toBe(2.999);

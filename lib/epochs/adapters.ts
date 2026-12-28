@@ -149,15 +149,22 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
         return { epoch: null, shares: [], userClaims: [] };
       }
 
-      const [shares, userClaims] = await Promise.all([
-        prisma.epochShare.findMany({
+      type RolloverShareGroup = {
+        pool: EpochPool;
+        _sum: { shares: number | null };
+      };
+
+      const [shareGroups, userClaims, rolloverGroups] = await Promise.all([
+        prisma.epochShare.groupBy({
+          by: ["userId", "pool"],
           where: { epochId: epoch.id, status: "ACTIVE" },
-          select: { userId: true, pool: true, shares: true },
+          _sum: { shares: true },
         }),
         userId
           ? prisma.epochPayoutClaim.findMany({
               where: { userId },
               orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              take: 50,
               select: {
                 id: true,
                 epochId: true,
@@ -171,9 +178,40 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
               },
             })
           : Promise.resolve([]),
+        userId
+          ? prisma.epochShare.groupBy({
+              by: ["pool"],
+              where: {
+                epochId: epoch.id,
+                userId,
+                status: "ACTIVE",
+                sourceType: "ROLLOVER",
+              },
+              _sum: { shares: true },
+            })
+          : Promise.resolve([] as RolloverShareGroup[]),
       ]);
 
-      return { epoch, shares, userClaims };
+      const shares = shareGroups.map((row) => ({
+        userId: row.userId,
+        pool: row.pool,
+        shares: row._sum.shares ?? 0,
+      }));
+
+      if (!userId) {
+        return { epoch, shares, userClaims };
+      }
+
+      const rolloverShares: Record<EpochPool, number> = {
+        WORK: 0,
+        POLICING: 0,
+        REFERRAL: 0,
+      };
+      for (const row of rolloverGroups) {
+        rolloverShares[row.pool] = row._sum.shares ?? 0;
+      }
+
+      return { epoch, shares, userClaims, rolloverShares };
     },
 
     async claimPayout(claimId, callerId, now, decide) {
@@ -304,16 +342,22 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
               return { outcome: "noop" };
             }
 
-            const [shares, potRows] = await Promise.all([
-              tx.epochShare.findMany({
+            const [shareGroups, potRows] = await Promise.all([
+              tx.epochShare.groupBy({
+                by: ["userId", "pool"],
                 where: { epochId: epoch.id, status: "ACTIVE" },
-                select: { userId: true, pool: true, shares: true },
+                _sum: { shares: true },
               }),
               tx.pot.findMany({
                 where: { name: { in: EPOCH_POT_NAMES } },
                 select: { name: true, balance: true },
               }),
             ]);
+            const shares = shareGroups.map((row) => ({
+              userId: row.userId,
+              pool: row.pool,
+              shares: row._sum.shares ?? 0,
+            }));
 
             const balanceByName = new Map(
               potRows.map((row) => [row.name, row.balance]),

@@ -42,6 +42,7 @@ type TreeVerified = {
 type PaymentReceived = {
   data: {
     amount: number;
+    paymentId?: string;
   };
 };
 
