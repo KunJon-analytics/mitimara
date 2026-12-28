@@ -89,6 +89,7 @@ export type EpochEconomyConfig = {
   minActivePotPi: number;
   minClaimPi: number;
   claimExpiryDays: number;
+  claimReconcileGraceMinutes: number;
   workConcentrationCap: number;
   workConcentrationMinEarners: number;
   maxPiPerShare: Record<EpochPoolName, number>;

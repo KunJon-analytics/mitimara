@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   epochEconomyConfig,
   epochShareWeights,
+  MAX_ADMIN_ECOSYSTEM_ADJUSTMENT,
+  MAX_ADMIN_POLICING_ADJUSTMENT,
   operationalPointsConfig,
   survivalEscrowConfig,
 } from "@/config/rules";
@@ -13,6 +15,7 @@ describe("Release 2 epoch economy and survival escrow rules config", () => {
     expect(epochEconomyConfig.minActivePotPi).toBe(0.4);
     expect(epochEconomyConfig.minClaimPi).toBe(0.01);
     expect(epochEconomyConfig.claimExpiryDays).toBe(90);
+    expect(epochEconomyConfig.claimReconcileGraceMinutes).toBe(15);
     expect(epochEconomyConfig.workConcentrationCap).toBe(0.1);
     expect(epochEconomyConfig.workConcentrationMinEarners).toBe(10);
     expect(epochEconomyConfig.maxPiPerShare).toEqual({
@@ -54,6 +57,11 @@ describe("Release 2 epoch economy and survival escrow rules config", () => {
       supporterFreeAiRecs: 3,
     });
     expect(Object.isFrozen(operationalPointsConfig)).toBe(true);
+  });
+
+  it("pins admin point adjustment caps", () => {
+    expect(MAX_ADMIN_ECOSYSTEM_ADJUSTMENT).toBe(500);
+    expect(MAX_ADMIN_POLICING_ADJUSTMENT).toBe(50);
   });
 
   it("pins survival escrow tranche fractions and unlock offsets", () => {

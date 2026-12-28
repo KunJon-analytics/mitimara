@@ -37,6 +37,8 @@ model TreeMilestone {
   openedLocalAt   DateTime?
   escalatedJuryAt DateTime?
   verifiedAt      DateTime?
+  contestReason   String?
+  rejectedAt      DateTime?
 
   aiVerdict           AiScreenVerdict?
   aiConfidence        Float?

@@ -1,3 +1,5 @@
+// Single active OPEN epoch is enforced by a companion partial unique index in the SQL migration:
+//   CREATE UNIQUE INDEX "RewardEpoch_one_open_epoch" ON "RewardEpoch" ("status") WHERE "status" = 'OPEN';
 model RewardEpoch {
   id               String      @id @default(cuid())
   epochNumber      Int         @unique

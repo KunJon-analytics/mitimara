@@ -47,6 +47,10 @@ export const REWARD_COOLDOWN_DAYS = 28;
 
 export const TREE_RECOMMENDATION_COST = 2;
 
+export const MAX_ADMIN_ECOSYSTEM_ADJUSTMENT = 500;
+
+export const MAX_ADMIN_POLICING_ADJUSTMENT = 50;
+
 export function getVerificationQuorum(maxVerifications: number): number {
   if (!Number.isInteger(maxVerifications) || maxVerifications < 1) {
     throw new RangeError(
@@ -121,6 +125,7 @@ export const epochEconomyConfig: Readonly<EpochEconomyConfig> = Object.freeze({
   minActivePotPi: 0.4,
   minClaimPi: 0.01,
   claimExpiryDays: 90,
+  claimReconcileGraceMinutes: 15,
   workConcentrationCap: 0.1,
   workConcentrationMinEarners: 10,
   maxPiPerShare: Object.freeze({

@@ -34,6 +34,7 @@ model User {
   milestoneVerifications MilestoneVerification[]
   juryAssignments        JuryAssignment[]
   disputePanelVotes      DisputePanelVote[]
+  disputePanelAssignments DisputePanelAssignment[]
   createdBounties        LocalBounty[]           @relation("CreatedBounties")
   bountyRewards          ParticipantReward[]
   pointsExchanges        PointsForPiExchange[]
@@ -62,10 +63,12 @@ model AdminLogAction {
 
 model TreeRecommendation {
   id        String                   @id @default(cuid())
-  requestId String                   @unique
-  status    TreeRecommendationStatus @default(PENDING)
-  userId    String
-  user      User                     @relation(fields: [userId], references: [id])
+  requestId    String                   @unique
+  status       TreeRecommendationStatus @default(PENDING)
+  userId       String
+  user         User                     @relation(fields: [userId], references: [id])
+  debitKind    RecommendationDebitKind?
+  pointsDebited Float?
 
   // Tree species information
   commonName     String?
@@ -124,4 +127,9 @@ enum TreeRecommendationStatus {
   PENDING
   COMPLETED
   FAILED
+}
+
+enum RecommendationDebitKind {
+  FREE_CREDIT
+  POINTS
 }

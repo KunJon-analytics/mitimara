@@ -20,8 +20,12 @@ model Payment {
   status     PiTransactionStatus @default(INITIALIZED)
   purposeId  String
 
+  potCreditedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([type, purposeId])
 }
 
 model PointsForPiExchange {
