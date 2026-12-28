@@ -1,200 +1,160 @@
 # Product Marketing Context
 
-**Document version:** v3
-**Last updated:** 2026-12-27
+**Document version:** v4
+**Last updated:** 2026-12-28
 
 ## Product Overview
-**One-liner:** Plant real trees, verify them locally with 2-of-3 peer checks, and earn Pi from 28-day Reward Epochs and Survival Escrow Local Bounties.
-**What it does:** MitiMara (from Swahili *miti*, trees, and *mara*, time/era) is a decentralized tree-planting and peer-verification platform live on Pi Mainnet across 29 countries. Users geotag real planted Trees inside Pi Browser, upload photo or YouTube Tree Evidence with a unique code, and move each Tree through three milestones (`PLANTING`, `SURVIVAL_90D`, `SURVIVAL_365D`). Nearby Users within 2 km discover pending Trees and inspect them within 150 m with a fresh photo toward a 2-of-3 local Verification Quorum; after 7 days without local quorum, a blind 3-of-5 Steward Jury decides, with 10% honeypot audits checking accuracy. Verified open-world milestones earn non-transferable Epoch Shares that settle at the close of each 28-day Reward Epoch, funded by open Revenue Pots split 70/5/5/20 and capped at 25% of each active pool per Epoch. Pre-funded Local Bounties of 10 Pi or more use Survival Escrow with 30%/35%/35% planting and survival tranches. Operational Ecosystem Points pay stakes and utility costs and are not exchanged directly for Pi.
-**Product category:** Peer-verified reforestation app / Pi Network real-world utility (ReFi / DePIN-style climate action).
-**Product type:** Mobile-first web app accessed via Pi Browser (with public web transparency pages for live stats, Revenue Pots, blog guides, and public `/trees` explorer, plus Pi Sign-In OAuth for ordinary browsers).
+**One-liner:** Plant trees where you live, check nearby trees with a photo, or fund local tree growth with Pi.
+**What it does:** MitiMara (from Swahili *miti*, trees, and *mara*, time/era) is a real-world tree-planting app live on Pi Mainnet across 29 countries. Everyday planters and farmers log real trees on their phone and check in as those trees grow; neighbors within walking distance confirm nearby trees with a fresh photo; and Pi donors or local organizers fund open Pi pools or city planting drives where every tree and payout balance stays public. Release 1 (three-stage verification) and Release 2 (28-day reward cycles and survival-staged local bounties) are live on Pi Mainnet. Technical rules, formulas, and payout ceilings live separately in `/docs/*` so the public front door and blog stay easy for anyone to read.
+**Product category:** Community-verified tree planting app on Pi Network / real-world environmental utility.
+**Product type:** Mobile-first web app accessed via Pi Browser (with public web transparency pages for live trees, open Pi pools, guides, `/docs`, public Mara AI assistant, and Pi Sign-In OAuth for ordinary browsers).
 **Business model:**
-- **Active Pi inflows:** Pi Donations (`purpose: "donate"`) and 1 Pi Subscriptions. A subscription routes 70/5/5/20 into the Revenue Pots and grants +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations with zero Epoch Shares.
-- **Revenue Pots:** Inbound Pi splits 70/5/5/20 across the Planter / Verifier Rewards Pot, Community Policing Rewards Pot, Referral Rewards Pot, and Platform Development Pot.
-- **Reward Epochs:** Each 28-day Epoch budgets up to 25% of each active pool (`WORK`, `POLICING`, `REFERRAL`) while pools below 0.40 Pi accumulate. Per-share caps are 0.005 / 0.02 / 0.01 Pi; WORK caps any single User at 10% of the pool budget when 10 or more Users hold shares. Payable claims start at 0.01 Pi, dust rolls over into the next Epoch, and unclaimed payouts expire after 90 days back to their originating Pot.
-- **Local Bounties:** Geographically bounded, time-limited Pi reward pools created by Users (10% platform tax, 5 operational Ecosystem Points creator minimum). Bounties of 10 Pi or more use Survival Escrow mode: net escrow splits 30% / 35% / 35% across planting, 90-day survival, and 1-year survival tranches unlocking at the bounty end date, +120 days, and +410 days, with empty survival tranches swept back to the Planter / Verifier Rewards Pot. Bounties under 10 Pi may use Quick Planting.
+- **Active Pi inflows:** One-time Pi Donations (`purpose: "donate"`) and 1 Pi Supporter Subscriptions. Inbound Pi splits 70/5/5/20 across the Planter / Verifier Rewards Pot, Community Policing Rewards Pot, Referral Rewards Pot, and Platform Development Pot. A 1 Pi Supporter subscription grants +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations with zero Epoch Shares.
+- **Reward Epochs (28-day payouts):** Active open-world work settles at the close of each 28-day Reward Epoch, budgeting up to 25% of each active pool (`WORK`, `POLICING`, `REFERRAL`; pools below 0.40 Pi accumulate). Exact per-share caps (0.005 / 0.02 / 0.01 Pi), concentration caps (10% WORK cap at 10+ earners), claim minimums (0.01 Pi with dust rollover), and 90-day claim expiry live in `/docs/points-and-rewards`.
+- **Local Bounties (sponsor a local tree drive):** Geographically bounded, time-limited Pi reward pools created by Users (10% deposit fee, 5 operational points to create). Bounties of 10 Pi or more use Survival Escrow mode splitting net escrow 30% / 35% / 35% across planting, 90-day, and 1-year survival tranches (unlocking at end date, +120 days, and +410 days, empty survival tranches sweep to the Planter / Verifier Rewards Pot). Bounties under 10 Pi may use Quick Planting.
 - **Legacy Points Exchange:** Ended and kept as a read-only history archive in `/app/exchange/ecosystem`.
-- **Planned / future streams (per `content/blog/mitimara-economic-model.mdx`):** Pi Ads, carbon credit sales, and event sponsorships (not active yet — never promise as live).
+- **Planned / future streams (not active yet — never promise as live):** Pi Ads, carbon credit sales, Adopt-a-Tree, Sponsor Groves, and event sponsorships.
 
 ## Target Audience
-**Primary ecosystem:** Pi Network Mainnet participants (mobile-first, global across 29 active countries) plus climate-minded Pi donors and community organizers.
-**Decision-makers / actors:** Individual Pi Pioneers (self-serve via Pi Browser), local environmental/community organizers funding Local Bounties, and Pi donors evaluating real-world utility apps.
-**Primary use case:** Turning real, verifiable local tree plantings and nearby physical inspections into trusted environmental impact, operational points, and capped Pi payouts from publicly auditable Revenue Pots and pre-funded Local Bounty escrow.
+**Primary ecosystem (equal 3-pillar front door):**
+1. **Plant Trees — Everyday Planters & Farmers:** Farmers, rural/town landholders, and community growers on mobile inside Pi Browser (many English-as-second-language) who want to log trees on their phone, prove they stay healthy, and earn Pi rewards.
+2. **Verify Nearby — Neighbors & Pi Pioneers:** Pi users who may not have land to plant, who walk to nearby trees within 2 km, inspect them within 150 m with a fresh photo, and earn Pi rewards for keeping the record honest.
+3. **Fund Real Growth — Pi Donors & Local Sponsors:** Pi holders, diaspora supporters, clubs, and NGOs who want auditable reforestation where they can see every tree pin, photo, and open Pi pool balance.
+
+**Depth layer (not the front door):** Auditors, Pi Core / Ecosystem Directory reviewers, Stewards, and power users who read `/docs/*` or ask Mara AI technical questions.
+
 **Jobs to be done:**
-- Prove a real tree I planted exists and survives so I can earn operational points and Epoch Shares settled in Pi.
-- Find nearby planted Trees within 2 km, inspect within 150 m, and earn verification shares or Steward Jury shares.
-- Fund measurable reforestation (donations or a city-specific Local Bounty) where every balance, split, tranche, and tree record is publicly auditable.
-**Use cases:**
-- Planting a tree in a neighborhood, farm, or community plot, locking GPS coordinates, and posting Tree Evidence.
-- Walking within 2 km and inspecting a pending Tree from within 150 m with a fresh photo for a local Verification Quorum.
-- Funding a city, campus, or event Local Bounty in Survival Escrow mode with staged survival payouts.
-- Challenging suspicious Trees or contesting a false verdict through Community Policing and the 3-member Dispute Panel.
-- Requesting a regional AI Tree Recommendation (2 operational points, or free with an active Supporter subscription).
+- Log a real tree I planted, keep it alive, and earn Pi rewards when neighbors confirm it.
+- Find nearby trees on a map, walk over to take a fresh photo, and earn Pi rewards for honest checks.
+- Fund real trees through a donation or local planting drive where every tree photo, location pin, and Pi pool balance is open to inspect.
 
 ## Personas
 | Persona | Cares about | Challenge | Value we promise |
 |---------|-------------|-----------|------------------|
-| **Pi Pioneer (Planter / Verifier)** | Real Pi utility, fair rewards, clear rules before staking points, mobile speed in Pi Browser | Skeptical of Pi apps that pay nothing, bury rules, or reward spam/cheating | Locked rules: 10-point starter reserve; 5 points to plant, 3 to local verify, 2 to jury verify; authentic milestones refund stake plus small refills and mint 30/35/35 Epoch Shares; 28-day Epochs release up to 25% of active pots under 0.005 / 0.02 / 0.01 Pi per-share caps and a 10% WORK cap at 10+ earners |
-| **Pi Donor / Local Bounty Sponsor** | Auditable impact, knowing where Pi goes, local visibility | "Trust us we planted trees" claims with no site-level proof or open accounting | Public Revenue Pot balances and 70/5/5/20 splits, Survival Escrow Local Bounties with 30%/35%/35% tranches unlocking at end date, +120 days, and +410 days, and verifiable GPS + Tree Evidence |
-| **Skeptical First-Time Visitor** (Pi Ecosystem Directory, X/Telegram, search) | Fast proof this is live on Pi Mainnet and worth opening Pi Browser | Landing on a closed dashboard wall or vague sustainability slogans | Live Mainnet telemetry on `/`, transparent Revenue Pots on `/revenue-pots`, public `/trees` map and `/trees/[treeId]` proof pages, and Pi Sign-In OAuth in ordinary browsers |
+| **Farmer / Everyday Planter** | Simple phone steps, fair treatment, knowing how to get started with starter points | Intimidated by technical crypto/math jargon or losing points unfairly | Plain steps: plant, snap a live photo with the tree code, get confirmed by neighbors, earn Pi on each 28-day cycle |
+| **Neighbor Verifier (Pi Pioneer)** | Earning Pi honestly without needing land, fast mobile flow | Unclear rules on distance, photos, or what happens if nobody else lives nearby | Find trees within 2 km, check from within 150 m with a fresh photo, earn Pi rewards when confirmed (trusted community reviewers handle rural cases after 7 days) |
+| **Pi Donor / Local Sponsor** | Knowing Pi actually funds living trees, not vague promises | Charity counters with zero site-level proof or hidden wallets | Public tree map with locked GPS and photos, open 70/5/5/20 Pi pools, and local planting drives released in stages as trees survive |
+| **Auditor / Reviewer (Depth Layer)** | Exact formulas, anti-fraud mechanics, payout caps, dispute rules | Marketing summaries hide technical limits | Linked `/docs/*` reference specs matching `config/rules.ts` verbatim, plus Mara AI technical mode |
 
 ## Problems & Pain Points
-**Core problem:** People want to take or fund real climate action and earn genuine utility on Pi Network, but have no easy way to trust whether a claimed tree was actually planted, survived, or is backed by real Pi.
+**Core problem:** People want to grow, check, or fund real trees and see honest value on Pi Network, without deciphering whitepaper jargon or trusting unverified counters.
 **Why alternatives fall short:**
-- Traditional tree-planting charities show aggregate counters ("1M trees planted") with no individual GPS pin, photo/video evidence, or peer verification.
-- Many Web3/Pi apps promise vague future tokens, hide payout pools behind opaque wallets, or reward low-effort taps instead of physical-world proof.
-- One-shot photo apps are easy to game with duplicate/internet images unless local peers physically inspect the site and economic stakes penalize fraud.
-**What it costs them:** Wasted Pi donations, forfeited attention/time on dead or low-trust apps, and skepticism that spreads across Pi Network communities.
-**Emotional tension:** Distrust ("is this real or another hype app?"), fear of losing staked points unfairly, and hesitation to switch into Pi Browser before seeing proof.
+- Traditional charities show aggregate counters ("1M trees planted") with no individual map pin, photo proof, or survival follow-up.
+- Many Web3/Pi apps hide payout pools, promise speculative tokens, or reward taps instead of real physical work.
+- One-shot photo apps are easy to cheat without nearby physical checks and small refundable stakes.
+**Emotional tension:** Confusion from technical terminology, skepticism ("is this real on Pi Mainnet?"), and fear of making a mistake with points or Pi Browser.
 
 ## Competitive Landscape
-**Direct:** Other Pi Network eco/sustainability apps and peer-verified ReFi platforms — typically fall short on open pot-by-pot accounting, 150 m physical verification, or community policing disputes.
-**Secondary:** Traditional reforestation donation platforms (charity portals, carbon-offset marketplaces) — rely on institutional trust and delayed annual reports rather than per-Tree GPS, fresh-photo peer verification, survival milestones, and live pot balances.
-**Indirect:** Idle/unverified "tap-to-earn" Pi utility apps and social-media planting drives — generate noise without physical accountability, staked incentives, or real payout backing.
+**Direct:** Other Pi Network eco/sustainability apps and peer-verified ReFi platforms — typically fall short on plain-English UX, open pot-by-pot accounting, 150 m physical verification, or community disputes.
+**Secondary:** Traditional reforestation donation platforms — rely on institutional trust and delayed annual reports rather than per-Tree GPS, fresh-photo neighbor checks, survival check-ins, and live pool balances.
+**Indirect:** Idle/unverified "tap-to-earn" Pi apps and social-media planting drives — no physical accountability or open Pi pool backing.
 
 ## Differentiation
-**Key differentiators:**
-- **Physical local Verification Quorum:** Nearby Users within 2 km inspect a Tree from within 150 m with a fresh photo. Local quorum uses a strict majority (`2` of `3`), escalating after 7 days to a blind Steward Jury (`3` of `5`), with 10% honeypot audits and a 3-verifications-per-planter/30-day cap.
-- **Three-stage survival milestones:** `PLANTING`, `SURVIVAL_90D`, and `SURVIVAL_365D` each carry their own evidence window, verification round, and reward weight (30/35/35).
-- **Three-ledger economy:** Operational Ecosystem Points (never directly exchanged for Pi), non-transferable Reward Epoch shares, and separate Policing Points prevent unbacked point inflation and buy-to-dilute subscriptions.
-- **Capped 28-day Reward Epochs:** Up to 25% of each active Revenue Pot per Epoch with a 0.40 Pi minimum active pot, 0.01 Pi minimum claim with dust rollover, 90-day claim expiry, 0.005 / 0.02 / 0.01 Pi per-share caps, and a 10% WORK concentration cap once 10 or more earners hold shares.
-- **Survival Escrow Local Bounties:** Pre-funded 30% / 35% / 35% tranches unlock at the bounty end date, +120 days, and +410 days; empty survival tranches sweep cleanly to the Planter / Verifier Rewards Pot.
-- **Open public Revenue Pots:** Inbound Pi splits 70/5/5/20 and live balances are published on `/revenue-pots`.
-- **Live on Pi Mainnet across 29 countries** (`config/site.ts`), with real database-backed telemetry on `/`.
-**How we do it differently:** Stake-backed local physical quorum, survival milestones, and capped public-pot Epochs replace trusting self-reported uploads or closed spreadsheets.
-**Why that's better:** Planters and verifiers know the exact math and payout ceilings before staking, donors see live pot balances, Survival Escrow tranches, and tree-level proof, and bad actors lose stakes and Trust Score.
+- **Equal 3-pillar loop:** Plant real trees, verify nearby trees, or fund local tree drives — all on one public, verifiable ledger.
+- **Physical nearby confirmation + rural fallback:** Nearby neighbors inspect from within 150 m with a fresh photo (2 of 3 matching). When no one lives close by after 7 days, trusted community reviewers (Steward Jury, 3 of 5) decide blindly.
+- **Survival check-ins:** Trees are checked at planting, 90 days, and 1 year so long-term survival matters.
+- **Open books & capped payouts:** Inbound Pi splits 70/5/5/20 across open pools published live on `/revenue-pots`; 28-day payout cycles stay predictable and capped.
+- **Two-layer clarity:** Simple plain English on the site, blog, and Mara's default answers; full math and anti-fraud rules in `/docs/*`.
 
 ## Objections
 | Objection | Response |
 |-----------|----------|
-| "Is MitiMara actually live, or still Testnet / vaporware?" | Live on Pi Mainnet across 29 active countries. Live telemetry (Trees planted, verifications, active Users, open pot balance) and 70/5/5/20 Revenue Pot splits are published openly. |
-| "Why do I have to stake Ecosystem Points to plant or verify?" | New Users receive a 10-point starter reserve. Small stakes (5 points to plant, 3 to local verify, 2 to jury verify) deter spam and fake uploads. Authentic milestones refund the stake plus small operational refills (+5 planting, +1 verification, soft-capped at 500) and earn Epoch Shares. |
-| "Where does the Pi for rewards actually come from?" | Verified open-world work settles through 28-day Reward Epochs that release up to 25% of each active pool from public Revenue Pots split 70/5/5/20. Pools below 0.40 Pi accumulate; payouts are capped at 0.005 Pi/share (WORK), 0.02 (POLICING), and 0.01 (REFERRAL), with a 10% WORK cap for any single User when 10+ earners share the pool. Claims start at 0.01 Pi, dust rolls over, and unclaimed payouts expire after 90 days. Local Bounty payouts come from pre-funded escrow. |
-| "What if a verifier lies about my Tree?" | Local quorum requires 2 matching assessments of 3 within 150 m using fresh photos. After 7 days without quorum, a blind Steward Jury requires 3 of 5, and 10% honeypot audits check accuracy. A Tree Report costs 1 Policing Point and opens a 3-member Dispute Panel; split votes, 72-hour timeouts, or bounties of 5 Pi or more escalate to Admin review. |
-| "Why do I need Pi Browser?" | Ordinary browsers can browse public Trees, Revenue Pots, and sign in via **Pi Sign-In** OAuth (`accounts.pinet.com`, `username` + `wallet_address` scopes). On-chain Pi Payments (donations, subscriptions, Local Bounty funding, Epoch payouts, and tranche claims) still run inside Pi Browser for native wallet settlement. |
+| "Is MitiMara actually live on Pi Mainnet?" | Yes — Release 1 and Release 2 are live on Pi Mainnet across 29 countries, with live tree pins and open Pi pool balances visible without logging in. |
+| "I'm a farmer/planter, not a tech person. Is this hard to use?" | Open MitiMara in Pi Browser, take a clear photo of your tree, and lock its location. New users start with 10 free operational points, and Mara AI answers questions in plain English on any page. |
+| "Do I need land to participate?" | No. You can check nearby trees within 2 km or fund trees through open Pi pools and local drives. |
+| "Where does the Pi for rewards come from?" | Donations and 1 Pi supporter subscriptions split 70/5/5/20 into open Pi pools. Every 28 days, up to 25% of each active pool pays verified work. Local drives pay directly from pre-funded escrow. |
+| "Do I need Pi Browser?" | You can browse live trees, open pools, guides, docs, and ask Mara in any browser — and sign in with Pi Sign-In OAuth. On-chain Pi payments (donations, subscriptions, local drives, payouts) run inside Pi Browser. |
 
 **Anti-persona:**
-- Users seeking passive, zero-effort "tap to earn" Pi rewards without planting or physically inspecting real trees.
+- Users seeking passive, zero-effort "tap to earn" Pi rewards without planting, checking, or funding real trees.
 - Fraudulent uploaders recycling stock photos or fake GPS pins.
-- Enterprise ESG buyers expecting third-party-certified carbon credits today (carbon credit integration is roadmap, not live).
+- Enterprise ESG buyers expecting third-party-certified carbon credits today (roadmap, not live).
 
 ## Switching Dynamics
-**Push:** Frustration with vague charity counters with zero proof, opaque Pi apps with no live payouts, and "Coming Soon" promises.
-**Pull:** Concrete stake and reward math (10-point starter reserve, 5/3/2 stakes, 30/35/35 Epoch Shares), capped 28-day Reward Epochs, Survival Escrow Local Bounties, visible public Revenue Pots, and live verified Trees across 29 countries.
-**Habit:** Staying inside passive Pi mining/chat loops or donating to familiar centralized charities out of inertia.
-**Anxiety:** Opening Pi Browser on mobile, enabling GPS permissions, understanding stake refunds, or worrying a payout pot might be empty.
-**Maintenance:** Plant or verify nearby to earn Epoch Shares during the active 28-day Epoch; submit 90-day and 1-year survival evidence to unlock later milestone shares.
+**Push:** Frustration with vague charity counters, opaque Pi apps, and overly technical Web3 copy.
+**Pull:** Five-second clarity (plant, verify nearby, or fund), real live trees across 29 countries, open Pi pools, and public Mara help.
+**Habit:** Staying inside passive Pi loops or donating to familiar centralized charities.
+**Anxiety:** Opening Pi Browser on mobile, enabling GPS/camera, understanding starter points vs. Pi rewards.
 
 ## Customer Language
-*Note: Verbatim User/Pioneer quotes are not yet collected in this repo. Phrases below are drawn from MitiMara's own copy and FAQs — replace/supplement with real Telegram/X Pioneer quotes when gathered.*
-**How they describe the problem:**
-- `[Pending real Pioneer verbatim quotes from Telegram/X]`
-**How they describe us:**
-- `[Pending real Pioneer verbatim quotes from Telegram/X]`
-**Words to use:**
-- Real trees, geotagged, Tree Milestone, 2-of-3 local Verification Quorum, 150 m physical check, within 2 km, Steward Jury, live on Pi Mainnet, open Revenue Pots, 70/5/5/20 split, Reward Epoch, Epoch Share, Survival Escrow, Local Bounty, operational Ecosystem Points, Policing Points, Trust Tier, Tree Evidence, Pi Browser.
-**Words to avoid:**
-- Stale "Testnet" copy, dead "Coming Soon" labels, fabricated testimonials/metrics, hype adjectives ("revolutionary", "world-class", "empower", "seamless"), Unicode emojis as UI icons, claims that Ecosystem Points convert directly to Pi or that Legacy Points Exchange is still open.
-- Per `GLOSSARY.md`: avoid *account, pioneer (as DB entity label — fine sparingly in Pi marketing context), member, planting, sapling, submission, review, vote, check, flag, appeal, ticket, credits, coins, score, cashout, hunt, contest pool, campaign, fund, treasury bucket, chatbot, Bamboo*.
-**Glossary:** (aligned with [GLOSSARY.md](../GLOSSARY.md))
-| Term | Meaning |
-|------|---------|
-| **Pi Identity** | Verified Pi Network identity (Pi ID + username) attested by Pi Platform. |
-| **User** | Persisted MitiMara participant linked to a Pi Identity. |
-| **Tree** | Geolocated planting with three Milestones: `PLANTING`, `SURVIVAL_90D`, `SURVIVAL_365D`. |
-| **Tree Milestone** | One of the three verification stages, each with its own evidence window, verification round, and reward weight (30/35/35). |
-| **Tree Evidence** | Live photo (up to 2) or YouTube video showing the Tree and its unique code before verification starts. |
-| **Tree Verification** | Nearby User inspection within 2 km discovery and 150 m physical presence using a fresh photo; local quorum is 2 of 3, Steward Jury fallback is 3 of 5. |
-| **Verification Quorum** | Strict majority (`2` of `3`) locally; blind Steward Jury (`3` of `5`) after 7 days. |
-| **Tree Report** | Dispute against a verified Tree (1 Policing Point) handled by a 3-member Dispute Panel or Admin escalation for split votes, 72h timeout, or high-value bounties (`>= 5 Pi`). |
-| **Trust Score / Trust Tier** | Non-cashable 0–100 reliability score and tier (`RESTRICTED`, `SEEDLING`, `PLANTER`, `STEWARD`, `GUARDIAN`) governing limits, stakes, jury, and dispute eligibility. |
-| **Ecosystem Points** | Operational credits: 10-point starter reserve; stakes (5 plant, 3 local verify, 2 jury) and costs (2 AI recommendation, 5 Local Bounty creation), refunded with small refills on authentic milestones, plus a +5 rescue refill below 5 points once per 30 days. Never exchangeable directly for Pi. |
-| **Policing Points** | Separate reputation balance spent to file a Tree Report (1), earning +2 on upheld reports and 10 POLICING Epoch Shares. |
-| **Reward Epoch** | Fixed 28-day cycle budgeting up to 25% of each active Revenue Pot across WORK, POLICING, and REFERRAL pools. |
-| **Epoch Share** | Non-transferable credit earned within an Epoch (30/35/35 planting, 90-day, 1-year; 8 local verify; 3 jury/honeypot; 10 policing report; 3 dispute panel; 10/5 referral activation) that settles into a claimable Pi payout at Epoch close. |
-| **Local Bounty** | Geographically bounded, time-limited Pi reward pool. Survival Escrow mode for `>= 10 Pi` splits net escrow 30/35/35 with end date, +120d, and +410d unlocks and empty-tranche sweep. |
-| **Revenue Pot** | Named public Pi accounting bucket receiving a configured share of inbound Pi inflows (70/5/5/20). |
-| **Mara Assistant** | Grounded support assistant answering authenticated User questions from site docs. |
-| **Tree Recommendation** | Async location-based species and planting guide (2 operational points, or free with an active Supporter subscription). |
-| **Points Exchange** | Legacy conversion flow, now ended and kept as a read-only archive at `/app/exchange/ecosystem`. |
+*Note: Verbatim User/Pioneer quotes are not yet collected in this repo — gather from Telegram/X when available.*
+**Words to use on Layer 1 (front door, blogs, default Mara):**
+- Plant a tree, check a nearby tree, fund tree growth, live on Pi Mainnet, real photos, locked map pin, 28-day payout cycle, open Pi pools, starter points, trusted community reviewers, local tree drive, full rules in Docs, Pi Browser, ask Mara.
+**Jargon to keep off Layer 1 (move to `/docs/*` and technical Mara mode):**
+- `dMRV`, `pHash`, `EXIF soft-safe`, `sunset at 410`, `honeypot`, `Three-Ledger Economy`, `0.005 / 0.02 / 0.01`, `10% whale cap`, `SURVIVAL_90D`, `SURVIVAL_365D`, `VERIFIED_FAKE`, `ROLLOVER`, `OAuth scopes`.
+**Never use (and why):**
+- Stale "Testnet" copy (Release 1 & 2 are live on Pi Mainnet).
+- Claims that operational points convert directly to Pi, or that donations mint 100 points per Pi (only 1 Pi Supporter subscriptions grant +100 operational points).
+- Dead "Coming Soon" buttons, fabricated testimonials/metrics, hype adjectives (`revolutionary`, `seamless`, `robust`, `empower`, `unlock`), Unicode emojis as UI icons, eyebrows/kickers above headings.
+- Per `GLOSSARY.md`: avoid *account, member, sapling, submission, ticket, coins, cashout, hunt, contest pool, campaign, treasury bucket, chatbot, Bamboo*. (When speaking to farmers/visitors on Layer 1, plain explanations like "nearby check" or "local tree drive" may sit alongside canonical terms in `/docs/*`.)
 
 ## Brand Values
-*Confirmed by founder, aligned to Release 2.*
+*Confirmed by founder.*
 
 **1. Proof stays pinned to the ground.**
-Every Tree claim requires locked GPS coordinates, live photo or video Tree Evidence, and local physical verification within 150 m; rural and stalled cases escalate to a blind Steward Jury.
-*Costs us:* Slower onboarding and fewer raw tree counts than self-reported apps because unverified claims stay stalled and out-of-area Users cannot rubber-stamp remotely.
+Every tree claim requires locked GPS coordinates, live photo or video evidence, and nearby physical confirmation within 150 m; rural and stalled cases escalate to a blind Steward Jury.
+*Costs us:* Slower onboarding and fewer raw tree counts than self-reported apps because unverified claims stay stalled and out-of-area users cannot rubber-stamp remotely.
 
 **2. You see the exact math before you stake.**
-All stakes, refills, reward weights, Epoch caps, pot splits, quorum rules, and tranche schedules are published openly on the public site.
-*Costs us:* Less flexibility to change payouts silently or hype speculative APY/earnings promises.
+All stakes, refills, reward weights, payout caps, pool splits, quorum rules, and tranche schedules are published openly in `/docs/*`.
+*Costs us:* Less flexibility to change payouts silently or hype speculative earnings promises.
 
 **3. Open books, not trust-me wallets.**
-Revenue Pot balances (70/5/5/20), Epoch budgets, Survival Escrow tranches, and live mainnet telemetry stay readable to anyone before signing in.
-*Costs us:* When pot balances dip, visitors see the real lower balance immediately instead of a curated marketing counter.
+Revenue Pot balances (70/5/5/20), payout budgets, Survival Escrow tranches, and live Mainnet telemetry stay readable to anyone before signing in.
+*Costs us:* When pool balances dip, visitors see the real lower balance immediately instead of a curated marketing counter.
 
 **4. Incentives deter fraud automatically.**
-Planters and verifiers stake operational points, honeypot audits and Trust Score penalize rubber-stamping, and Tree Reports let outsiders challenge suspicious verified Trees.
-*Costs us:* Extra friction for honest newcomers (understanding stakes, milestone windows, and the 10-point starter reserve) plus Admin overhead on escalated Tree Reports.
+Planters and verifiers stake small refundable points, honeypot checks and Trust Score penalize rubber-stamping, and Tree Reports let outsiders challenge suspicious trees.
+*Costs us:* Extra steps for newcomers (starter points, check-in windows) plus Admin oversight on escalated disputes.
 
 **Where each one is enforced:**
-1. `config/rules.ts` (`treeLogicConfig`, `verificationV2Config`: 2 km discovery, 150 m physical check, 2-of-3 local quorum, 7-day jury fallback, 3-of-5 jury, 10% honeypot, 3 pairwise per 30d, 3-member dispute panel, 72h timeout) and FAQ/how-it-works copy.
-2. `config/rules.ts` (`epochEconomyConfig`, `epochShareWeights`, `survivalEscrowConfig`, `localBountyLogicConfig`, `operationalPointsConfig`, `subscriptionConfig`, `trustTierConfig`) rendered directly into `how-it-works.tsx`, `faqs.tsx`, `/revenue-pots`, and `/app/rewards`.
-3. `app/(marketing)/revenue-pots/page.tsx`, `components/marketing/home/stats.tsx`, `components/marketing/home/home-accountability.tsx` pulling live data.
-4. `config/rules.ts`, `lib/trees/rules/`, `lib/payments/rules/`, `lib/epochs/rules/`, and Community Policing flows. `DESIGN.md` bans fake claims, dead "Coming Soon" buttons, and unverified testimonials.
+1. `config/rules.ts` (`treeLogicConfig`, `verificationV2Config`) and `/docs/verification-and-survival`.
+2. `config/rules.ts` (`epochEconomyConfig`, `epochShareWeights`, `survivalEscrowConfig`, `localBountyLogicConfig`, `operationalPointsConfig`, `subscriptionConfig`, `trustTierConfig`) documented in `/docs/*` and compiled into Mara's live Rules Fact Sheet.
+3. `app/(marketing)/revenue-pots/page.tsx`, `components/marketing/home/stats.tsx`, `components/marketing/home/home-accountability.tsx`, and `/trees`.
+4. `config/rules.ts`, `lib/trees/rules/`, `lib/payments/rules/`, `lib/epochs/rules/`, and Community Policing flows; `DESIGN.md` bans fake claims, dead buttons, and unverified testimonials.
 
 ## Brand Voice
-Aligned with [DESIGN.md](../DESIGN.md) ("The Backlit Depot Destination Blind"): industrial clarity, field-ledger precision, high contrast, zero fluff.
+Aligned with [DESIGN.md](../DESIGN.md) ("The Backlit Depot Destination Blind"): high-contrast clarity, field-ready warmth, zero fluff.
 
 | Attribute | Means | Doesn't mean | Example line |
 |-----------|-------|--------------|--------------|
-| **Direct & Concrete** | Short imperatives and exact outcomes in the first line | Vague mission statements or motivational filler | "Plant Real Trees. Verify 2 of 3. Earn Pi." (`components/marketing/home/hero.tsx`) |
-| **Rule-Explicit & Numeric** | Quote real numbers directly from `config/rules.ts` (150 m, 2-of-3, 28-day Epochs, 25% pot cap, 0.005 Pi/share) | Hiding terms in footnotes or promising "huge rewards" | "Users within 2 km discover a Tree and inspect it within 150 m with a fresh photo." (`how-it-works.tsx`) |
-| **Auditable & Honest** | Show stalled states, real trade-offs, and fallback notices plainly | Glossing over empty/unavailable pots or fake urgency | "Live Revenue Pot balances are temporarily unavailable. View the full pot breakdown on the Revenue Pots page." (`home-accountability.tsx`) |
-| **Utilitarian & Emoji-Free** | Crisp `lucide-react` icons, sentence-level clarity, zero decorative eyebrows | Emoji-heavy Web3 hype, buzzwords, or exclamation storms | "No. Coordinates lock at submission so nearby verifiers always inspect the exact planting site." (`faqs.tsx`) |
+| **Plain & Welcoming** | Everyday words a farmer, neighbor, or donor grasps in 5 seconds | Whitepaper jargon on the homepage or condescending baby talk | "Plant trees where you live, check a neighbor's tree, or fund local growth with Pi." |
+| **Direct & Concrete** | Short sentences, exact outcomes, clear next step | Vague mission statements or motivational filler | "Take a live photo from within 150 m so everyone knows the tree is really there." |
+| **Progressive Depth** | Friendly summary upfront, exact formulas one click away in `/docs` | Hiding limits or dumping 12 numbers into one hero sentence | "Want the exact rules and payout math? Read the full Docs." |
+| **Auditable & Honest** | Plainly state live status, empty pools, and real trade-offs | Hype claims, fake testimonials, or stale Testnet notices | "Operational points help keep spam out; they do not trade directly for Pi." |
 
 **Tone by context:**
-- Support: Calm, grounded, step-by-step (matching `Mara Assistant` and field guides).
-- Launch: Factual milestone statements — what is live on Pi Mainnet now, how to try it, and what comes next.
-- Errors: Plain cause + exact next action (e.g., location unavailable → enable permissions and retry).
-- Sales / Donations: Transparent accounting first ("Inbound Pi donations and subscriptions split 70/5/5/20 across public Revenue Pots"), never guilt-tripping.
-- Social (`@MitimaraPi`, Telegram): Short field updates, real Tree counts/links, Local Bounty spotlights, zero hype spam.
-**Terms we own:** *2-of-3 Verification Quorum*, *Reward Epoch*, *Epoch Share*, *Survival Escrow*, *Steward Jury*, *Revenue Pots*, *Dual Points*, *Stalled Mid-Step*, *Local Bounty*, *Tree Evidence*.
-**Never use (and why):** Stale "Testnet" copy (MitiMara is live on Pi Mainnet); "Coming Soon" dead buttons (`DESIGN.md` rule); "cashout"/"coins"/"credits" (`GLOSSARY.md` precision); fabricated stats/testimonials (breaks auditability); Unicode emojis as UI icons (`DESIGN.md`); kickers/eyebrows above headings (`DESIGN.md`); claims that Ecosystem Points convert directly to Pi.
+- Public Front Door & Blogs: Warm, simple, action-oriented, focused on one reader goal at a time.
+- `/docs/*`: Exact, calm, rule-explicit, citing `config/rules.ts` verbatim.
+- Mara AI: Friendly plain English by default; switches to technical specs with `/docs/...` links when asked.
+- Errors: Plain cause + exact next action.
+- Social (`@MitimaraPi`, Telegram): Short field updates, real tree links, local drive spotlights.
 
 ## Proof Points
-**Metrics (verified static config / live DB sources only):**
+**Verified static config / live DB sources only (exact figures for `/docs/*` & Mara):**
 - **Active Countries:** `29` (`config/site.ts` — `ACTIVE_COUNTRIES`).
-- **Live telemetry (pulled dynamically via `getSiteStats()` on `/` and `/revenue-pots`):** Trees Planted, Tree Verifications, Active Users, Open Pot Balance (`π`), per-pot `revenueFraction` splits, and the active `OPEN` Reward Epoch summary. *(Do not hardcode snapshots in static copy — read live or confirm snapshot date before citing.)*
-**Customers / Partners:** `[Pending founder input — none verified in repo]`
-**Testimonials:** `[Pending founder input — do not fabricate]`
-**Current metrics:** `[Pending founder input — e.g., monthly active planters/verifiers, conversion from / to /app, donation volume]`
-**Value themes:**
-| Theme | Proof |
-|-------|-------|
-| Real physical verification | Locked GPS + up to 2 Tree Evidence items + 2-of-3 local quorum within 150 m using fresh photos, escalating after 7 days to a 3-of-5 blind Steward Jury with 10% honeypot audits and a 3/30-day pairwise cap (`config/rules.ts`). |
-| Capped payout accounting | Public Revenue Pots split 70/5/5/20; 28-day Reward Epochs budget up to 25% of each active pool with a 0.40 Pi minimum active pot, 0.005 / 0.02 / 0.01 Pi per-share caps, 10% WORK concentration cap at 10+ earners, 0.01 Pi minimum claim with dust rollover, and 90-day claim expiry (`config/rules.ts`). |
-| Pre-funded Local Bounty escrow | 10% deposit tax; Survival Escrow for `>= 10 Pi` splits net escrow 30%/35%/35% across planting, 90-day, and 1-year survival tranches unlocking at end date, +120 days, and +410 days, with empty-tranche sweep to the Planter / Verifier Rewards Pot (`config/rules.ts`). |
-| Fair, transparent stakes | 10-point starter reserve; 5 plant, 3 local verify, 2 jury verify, 2 AI recommendation, 5 Local Bounty creation; authentic milestones refund stake plus +5 planting / +1 verify refill soft-capped at 500; +5 rescue refill below 5 points once per 30 days for non-RESTRICTED Users with no pending Trees. 1 Pi Supporter adds +100 operational points, 30 days status, and 3 free AI recommendations with zero Epoch Shares. |
+- **Live telemetry (`getSiteStats()`):** Trees Planted, Tree Verifications, Active Users, Open Pot Balance (`π`), per-pot `revenueFraction` splits, active `OPEN` Reward Epoch summary.
+- **Verification & Survival (`config/rules.ts`):** Day 0 `PLANTING` (30%), Days 75–120 `SURVIVAL_90D` (35%), Days 335–410 `SURVIVAL_365D` (35%); live camera max 8 MB; pHash duplicate `<= 6`, verifier distinctness `> 10`; AI vision pre-screen fails open, `>= 0.85` rejection grants 1 free re-upload in 48h or 1 Policing Point contest; 2 km discovery, 150 m physical check, 2-of-3 local quorum, 7-day fallback to 3-of-5 blind Steward Jury, 10% honeypot rate (2 fails in 30d → 30d suspension), max 3 pairwise verifications / 30d; Trust Score 0–100 (default 40), 5 tiers (`RESTRICTED`/`SEEDLING`/`PLANTER`/`STEWARD`/`GUARDIAN`), stake multipliers `2.0x/1.0x/1.0x/0.6x/0.4x`, daily caps `1/3/5/10/20`; 3-member Dispute Panel, 72h timeout, 5 Pi Admin threshold.
+- **Economy (`config/rules.ts`):** Inbound Pi splits 70/5/5/20. 10 starter points; base stakes 5 plant / 3 local verify / 2 jury / 2 AI rec / 5 bounty create; refills +5 planting / +1 verify, soft-cap 500; +5 rescue refill / 30d below 5 pts. 28-day Reward Epochs release up to 25% of each active pool (0.40 Pi min pot), 0.01 Pi min claim with dust rollover, 90d expiry, per-share caps `0.005` (`WORK`) / `0.02` (`POLICING`) / `0.01` (`REFERRAL`) Pi, 10% WORK cap at 10+ earners. Share weights: `30/35/35` milestones, `8` local verify, `3` jury/honeypot, `10` upheld report (+2 Policing Points), `3` aligned panelist, `10/5` referral activation. Survival Escrow `>= 10 Pi`: 10% deposit fee, 30%/35%/35% tranches unlocking at end date / +120d / +410d, empty survival tranches sweep to Planter / Verifier Rewards Pot; Quick Planting `< 10 Pi`. 1 Pi Supporter = +100 operational points, 30d badge, 3 free AI tree recs, 0 Epoch Shares. Legacy Points Exchange read-only archive at `/app/exchange/ecosystem`.
 
 ## Goals
-**Business goal:** Establish MitiMara as a high-trust flagship real-world utility site on Pi Network — compounding organic search, AI search, and Pi Ecosystem Directory traffic that feeds downstream planting, verification, donations, Local Bounties, and shares.
-**Conversion action:**
-- **Outside Pi Browser:** Explore public `/trees` and `/trees/[treeId]` proof pages → share proof or authenticate via **Pi Sign-In** OAuth (`username`, `wallet_address`), opening Pi Browser for on-chain Pi Payments.
-- **Inside Pi Browser:** Sign in with Pi Identity → complete first Plant or Verify action, claim an Epoch payout or Survival Escrow tranche, or fund a Donation / Local Bounty.
-**90-day target priority (confirmed):** **Organic search, AI search, and Pi Ecosystem Directory traffic** (expected to lift downstream activations, donations, and Local Bounties).
+**Business goal:** Establish MitiMara as a flagship, accessible real-world utility app on Pi Network — compounding organic search, AI search, and Pi Ecosystem Directory traffic while making the first five seconds obvious to farmers, neighbors, and donors.
+**Conversion actions:**
+- **Outside Pi Browser:** Explore live `/trees`, `/revenue-pots`, guides, or ask public Mara → share proof or sign in via Pi Sign-In OAuth (`username`, `wallet_address`), opening Pi Browser for on-chain Pi Payments.
+- **Inside Pi Browser:** Sign in → Plant a tree, Verify a nearby tree, Fund a donation/local drive, or Claim rewards.
+**90-day target priority:** Organic search, AI search, and Pi Ecosystem Directory traffic feeding activations, donations, and local drives.
 
 ## Paid Ads
-N/A — MitiMara does not currently document paid ad campaigns in this repo. Skip unless founder enables paid acquisition.
+N/A.
 
 ## Learnings
-*Decisions and tested lessons. Newest first. Keep it to about 20 active entries.*
 | Date | Learning | Evidence | Applies to | Status |
 |------|----------|----------|------------|--------|
-| | | | | |
+| 2026-12-28 | Split front-door plain English from technical `/docs/*` specs so non-technical farmers and planters understand MitiMara while auditors and Mara keep exact `config/rules.ts` depth. | Founder positioning decision during Mainnet Wave 1 launch | Public site, blogs, `/docs`, Mara | active |
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*
-- v3 (2026-12-27) — Aligned all published rules and numbers to Release 2: 28-day Reward Epochs (25% pot cap, 0.40 Pi min pot, 0.01 Pi min claim/dust rollover, 90d expiry, 0.005/0.02/0.01 caps, 10% WORK cap at 10+ earners), 30/35/35 and contribution share weights, Survival Escrow 30/35/35 tranches and empty-tranche sweep, non-dilutive 1 Pi Supporter perk, operational-only Ecosystem Points, 150 m physical verification with 7-day 3-of-5 Steward Jury fallback, and read-only Legacy Points Exchange archive.
+- v4 (2026-12-28) — Repositioned front door to equal 3-pillar plain English (Plant Trees, Verify Nearby, Fund Real Growth) live on Pi Mainnet; separated deep specs into `/docs/*`; opened public Mara with Vercel BotID + Firewall WAF and repo-first indexing.
+- v3 (2026-12-27) — Aligned all published rules and numbers to Release 2: 28-day Reward Epochs, Survival Escrow tranches, non-dilutive 1 Pi Supporter perk, operational-only Ecosystem Points, 150 m physical verification with 7-day 3-of-5 Steward Jury fallback, and read-only Legacy Points Exchange archive.
 - v2 (2026-12-26) — Confirmed Brand Value trade-offs, locked top 90-day goal to organic/AI search and Pi Ecosystem Directory traffic, and added Pi Sign-In external browser auth positioning.
-- v1 (2026-12-26) — Initial auto-draft from codebase (`config/site.ts`, `config/rules.ts`, `GLOSSARY.md`, `DESIGN.md`, `content/`, and `components/marketing/home/`) for founder review.
+- v1 (2026-12-26) — Initial auto-draft from codebase.
