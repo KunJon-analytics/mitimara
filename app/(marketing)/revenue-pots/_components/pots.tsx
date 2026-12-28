@@ -119,7 +119,7 @@ export default async function Pots() {
                   Epoch #{activeEpoch.epochNumber} ends{" "}
                   {format(activeEpoch.endsAt, "PPP p")}
                 </p>
-                <p className="depot-display mt-1 break-words text-3xl font-extrabold text-[var(--depot-yellow)] tabular-nums">
+                <p className="depot-display mt-1 break-words text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
                   <EpochCountdown endsAt={activeEpoch.endsAt.toISOString()} />
                 </p>
               </div>

@@ -40,7 +40,7 @@ export function EpochCountdown({ endsAt }: { endsAt: string }) {
   }
 
   return (
-    <span className="tabular-nums" aria-live="off">
+    <span className="whitespace-nowrap tabular-nums" aria-live="off">
       {formatRemaining(remainingMs)} left
     </span>
   );
