@@ -225,6 +225,24 @@ describe("multi-provider AI configuration", () => {
       }).nanoGptBaseUrl,
     ).toBe("https://proxy.example.com");
   });
+
+  it("falls back to DEFAULT_NANOGPT_BASE_URL for non-HTTPS, scheme-less, or userinfo URLs", () => {
+    for (const invalidUrl of [
+      "http://proxy.example.com/v1",
+      "ftp://proxy.example.com/v1",
+      "api.nano-gpt.com/api/v1",
+      "https://user:pass@proxy.example.com/v1",
+      "not a url",
+    ]) {
+      expect(
+        resolveAiConfig({
+          AI_PROVIDER: "nanogpt",
+          NANOGPT_BASE_URL: invalidUrl,
+        }).nanoGptBaseUrl,
+        invalidUrl,
+      ).toBe(DEFAULT_NANOGPT_BASE_URL);
+    }
+  });
 });
 
 describe("optimizeCloudinaryVisionUrl", () => {

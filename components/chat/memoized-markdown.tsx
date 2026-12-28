@@ -28,6 +28,7 @@ function isSafeHref(href: string): boolean {
 function createMarkdownComponents(onNavigate?: () => void): Components {
   return {
     pre: ({ children }) => <>{children}</>,
+    img: () => null,
     code: ({ className, children }) => {
       const rawCode = String(children);
       const languageMatch = LANGUAGE_CLASS_PATTERN.exec(className ?? "");
@@ -123,7 +124,7 @@ function createMarkdownComponents(onNavigate?: () => void): Components {
     ),
     table: ({ children }) => (
       <div className="my-2 w-full max-w-full overflow-x-auto rounded-sm border border-border [&:first-child]:mt-0 [&:last-child]:mb-0">
-        <table className="w-full border-collapse text-left text-xs">
+        <table className="w-max min-w-full border-collapse text-left text-xs">
           {children}
         </table>
       </div>

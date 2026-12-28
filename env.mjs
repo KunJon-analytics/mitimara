@@ -1,12 +1,6 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
-const optionalTrimmedUrl = z.preprocess(
-  (value) =>
-    typeof value === "string" && value.trim() === "" ? undefined : value,
-  z.string().url().optional(),
-);
-
 export const env = createEnv({
   server: {
     // PRISMA
@@ -37,9 +31,9 @@ export const env = createEnv({
     SENTRY_AUTH_TOKEN: z.string().min(1),
 
     // AI PROVIDER
-    AI_PROVIDER: z.enum(["openrouter", "nanogpt"]).optional(),
+    AI_PROVIDER: z.string().optional(),
     NANOGPT_API_KEY: z.string().optional(),
-    NANOGPT_BASE_URL: optionalTrimmedUrl,
+    NANOGPT_BASE_URL: z.string().optional(),
     AI_CHAT_MODEL: z.string().optional(),
     AI_RECOMMENDATION_MODEL: z.string().optional(),
     AI_VISION_MODEL: z.string().optional(),

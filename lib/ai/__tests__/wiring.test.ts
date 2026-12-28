@@ -290,14 +290,13 @@ describe("AI env override configuration", () => {
       expect(runtimeEnvBlock, `runtimeEnv.${name}`).toContain(name);
     }
 
-    expect(source).toContain("optionalTrimmedUrl");
-    expect(serverBlock).toMatch(
-      /AI_PROVIDER:\s*z\.enum\(\[\s*["']openrouter["']\s*,\s*["']nanogpt["']\s*\]\)\.optional\(\)/,
-    );
+    expect(serverBlock).toMatch(/AI_PROVIDER:\s*z\.string\(\)\.optional\(\)/);
     expect(serverBlock).toMatch(
       /NANOGPT_API_KEY:\s*z\.string\(\)\.optional\(\)/,
     );
-    expect(serverBlock).toMatch(/NANOGPT_BASE_URL:\s*optionalTrimmedUrl/);
+    expect(serverBlock).toMatch(
+      /NANOGPT_BASE_URL:\s*z\.string\(\)\.optional\(\)/,
+    );
     expect(serverBlock).toMatch(
       /OPENROUTER_API_KEY:\s*z\.string\(\)\.optional\(\)/,
     );

@@ -84,7 +84,7 @@ export default function CodeDisplayBlock({
 
   return (
     <div
-      className="my-2 overflow-hidden rounded-sm border border-[var(--depot-green)] bg-[#09271f] text-[#f2efe6] dark:border-[var(--depot-yellow)]/35 [&:first-child]:mt-0 [&:last-child]:mb-0"
+      className="my-2 min-w-0 max-w-full overflow-hidden rounded-sm border border-[var(--depot-green)] bg-[#09271f] text-[#f2efe6] dark:border-[var(--depot-yellow)]/35 [&:first-child]:mt-0 [&:last-child]:mb-0"
       style={SUGAR_HIGH_THEME}
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#0e3a2e] px-3 py-1.5 dark:border-[var(--depot-yellow)]/25">
@@ -109,7 +109,7 @@ export default function CodeDisplayBlock({
           <span>{isCopied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 text-xs leading-relaxed">
+      <pre className="min-w-0 max-w-full overflow-x-auto p-2.5 text-[11px] leading-relaxed sm:p-3 sm:text-xs">
         <code
           className="font-mono"
           dangerouslySetInnerHTML={{ __html: highlighted }}

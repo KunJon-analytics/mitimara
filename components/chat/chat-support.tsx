@@ -69,6 +69,9 @@ const STARTER_PROMPTS = [
 // server-only modules into the client bundle.
 const SIGNED_IN_MAX_MESSAGE_CHARS = 4000;
 const GUEST_MAX_MESSAGE_CHARS = 600;
+const CHAT_TRANSPORT = new DefaultChatTransport({
+  api: "/api/ai-chat",
+});
 
 export default function ChatSupport() {
   const [isOpen, setIsOpen] = useState(false);
@@ -76,6 +79,7 @@ export default function ChatSupport() {
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const wasOpenRef = useRef(false);
   const copyResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
@@ -83,16 +87,16 @@ export default function ChatSupport() {
   const { session, accessToken } = useCurrentSession();
 
   const { messages, sendMessage, status, stop, setMessages } = useChat({
-    transport: new DefaultChatTransport({
-      api: "/api/ai-chat",
-    }),
+    transport: CHAT_TRANSPORT,
     onError(error) {
       toast.error("Mara couldn't answer that right now", {
         description: session.isLoggedIn
           ? "Please try again in a moment, or reach us on Telegram if the limit continues."
           : "Guest chats have shorter limits. Sign in with Pi for longer chats, or reach us on Telegram if you are rate-limited.",
       });
-      console.log({ error });
+      if (process.env.NODE_ENV === "development") {
+        console.error(error);
+      }
     },
   });
 
@@ -103,7 +107,6 @@ export default function ChatSupport() {
 
   const closePanel = useCallback(() => {
     setIsOpen(false);
-    launcherRef.current?.focus();
   }, []);
 
   const closeOnMobile = useCallback(() => {
@@ -117,13 +120,21 @@ export default function ChatSupport() {
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (isOpen) {
+      wasOpenRef.current = true;
+      const frame = requestAnimationFrame(() => {
+        composerRef.current?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
 
-    const frame = requestAnimationFrame(() => {
-      composerRef.current?.focus();
-    });
-
-    return () => cancelAnimationFrame(frame);
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const frame = requestAnimationFrame(() => {
+        launcherRef.current?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
   }, [isOpen]);
 
   useEffect(() => {
@@ -224,29 +235,27 @@ export default function ChatSupport() {
   };
 
   return (
-    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-50 size-14 lg:bottom-6 lg:right-6">
-      <button
-        ref={launcherRef}
-        type="button"
-        onClick={togglePanel}
-        aria-label={isOpen ? "Close Mara Assistant" : "Open Mara Assistant"}
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-50 flex size-14 items-center justify-center rounded-sm border-[1.5px] border-[var(--depot-yellow)] bg-[var(--depot-green)] text-[var(--depot-yellow)] transition-colors hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:bottom-6 lg:right-6"
-      >
-        {isOpen ? (
-          <X className="size-6" aria-hidden="true" />
-        ) : (
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-50 lg:bottom-6 lg:right-6">
+      {!isOpen ? (
+        <button
+          ref={launcherRef}
+          type="button"
+          onClick={togglePanel}
+          aria-label="Open Mara Assistant"
+          aria-expanded={false}
+          aria-controls={panelId}
+          className="flex size-14 items-center justify-center rounded-sm border-[1.5px] border-[var(--depot-yellow)] bg-[var(--depot-green)] text-[var(--depot-yellow)] transition-colors hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
           <Bot className="size-6" aria-hidden="true" />
-        )}
-      </button>
+        </button>
+      ) : null}
 
       {isOpen ? (
         <section
           id={panelId}
           role="dialog"
           aria-label="Mara Assistant"
-          className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col bg-background sm:absolute sm:inset-auto sm:bottom-[calc(100%+12px)] sm:right-0 sm:h-[min(640px,80vh)] sm:w-[420px] sm:rounded-sm sm:border-[1.5px] sm:border-border"
+          className="fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col bg-background sm:absolute sm:inset-auto sm:bottom-0 sm:right-0 sm:z-50 sm:h-[min(640px,80vh)] sm:w-[420px] sm:rounded-sm sm:border-[1.5px] sm:border-[var(--depot-green)]/50 dark:sm:border-border"
         >
           <header className="shrink-0 border-b border-[var(--depot-yellow)]/30 bg-[var(--depot-green-deep)] px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] text-[var(--depot-on-green)] sm:pt-3">
             <div className="flex items-start justify-between gap-3">
@@ -343,7 +352,7 @@ export default function ChatSupport() {
                                 <ShieldCheck />
                               </MarkerIcon>
                               <MarkerContent>
-                                Guest mode · Sign in with Pi for longer chats
+                                Guest mode · Sign in with Pi for longer chats.
                               </MarkerContent>
                             </Marker>
                           ) : null}
@@ -389,7 +398,7 @@ export default function ChatSupport() {
                             </MessageAvatar>
                             <MessageContent className="gap-1.5">
                               <Bubble
-                                variant={isUser ? "default" : "secondary"}
+                                variant={isUser ? "default" : "card"}
                                 align={isUser ? "end" : "start"}
                                 className="max-w-[88%]"
                               >
@@ -398,7 +407,7 @@ export default function ChatSupport() {
                                     "rounded-sm border",
                                     isUser
                                       ? "border-primary/20"
-                                      : "border-border bg-card text-card-foreground"
+                                      : "border-border"
                                   )}
                                 >
                                   {textContent ? (
@@ -461,7 +470,7 @@ export default function ChatSupport() {
                                         ? "Copied"
                                         : "Copy reply"
                                     }
-                                    className="inline-flex items-center gap-1 rounded-sm border border-transparent px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                                    className="inline-flex items-center gap-1 rounded-sm border border-transparent px-1.5 py-0.5 text-xs font-medium text-foreground/80 transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                                   >
                                     {copiedMessageId === message.id ? (
                                       <Check
@@ -498,11 +507,11 @@ export default function ChatSupport() {
                           </MessageAvatar>
                           <MessageContent className="gap-1.5">
                             <Bubble
-                              variant="secondary"
+                              variant="card"
                               align="start"
                               className="max-w-[88%]"
                             >
-                              <BubbleContent className="rounded-sm border border-border bg-card text-card-foreground">
+                              <BubbleContent className="rounded-sm border border-border">
                                 <Marker className="text-xs">
                                   <MarkerIcon>
                                     <Loader2 className="animate-spin motion-reduce:animate-none" />
@@ -546,7 +555,7 @@ export default function ChatSupport() {
                   {isLoading ? (
                     <InputGroupButton
                       type="button"
-                      variant="destructive"
+                      variant="default"
                       size="icon-sm"
                       onClick={() => stop()}
                       aria-label="Stop response"
@@ -564,7 +573,7 @@ export default function ChatSupport() {
                       size="icon-sm"
                       disabled={!input.trim()}
                       aria-label="Send message"
-                      className="rounded-sm"
+                      className="rounded-sm disabled:opacity-100 disabled:bg-secondary disabled:text-muted-foreground"
                     >
                       <SendHorizontal
                         className="size-4"
@@ -576,7 +585,7 @@ export default function ChatSupport() {
               </InputGroup>
               {!session.isLoggedIn && messages.length > 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  Guest chat · Sign in with Pi for longer replies.
+                  Guest mode · Sign in with Pi for longer chats.
                 </p>
               ) : null}
             </form>

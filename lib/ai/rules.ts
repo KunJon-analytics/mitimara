@@ -101,7 +101,8 @@ export function resolveAiConfig(
   };
 
   const rawBaseUrl = trimmedNonEmpty(input.NANOGPT_BASE_URL);
-  const strippedBaseUrl = rawBaseUrl?.replace(/\/+$/, "") ?? "";
+  const validBaseUrl = rawBaseUrl ? httpsUrlOrNull(rawBaseUrl) : null;
+  const strippedBaseUrl = validBaseUrl?.replace(/\/+$/, "") ?? "";
   const nanoGptBaseUrl =
     strippedBaseUrl.length > 0 ? strippedBaseUrl : DEFAULT_NANOGPT_BASE_URL;
 
