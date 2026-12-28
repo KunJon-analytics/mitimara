@@ -111,6 +111,18 @@ describe("public Mara, BotID, and repo knowledge wiring", () => {
     );
     expect(source).toMatch(/assistant\.respond\s*\(\s*request,\s*options\s*\)/);
   });
+
+  it("disables reasoning tokens on the Mara chat model so maxOutputTokens is reserved for visible replies", () => {
+    const source = readSource("lib/ai/index.ts");
+    const maraBlock = source.slice(
+      source.indexOf("async function getMaraAssistant()"),
+      source.indexOf("let treeRecommenderPromise"),
+    );
+
+    expect(maraBlock).toMatch(
+      /openRouter\.chat\(\s*env\.OPENROUTER_CHAT_MODEL\?\.\s*trim\(\)\s*\|\|\s*DEFAULT_CHAT_MODEL,\s*\{\s*reasoning:\s*\{\s*enabled:\s*false,\s*effort:\s*["']none["']\s*\}\s*\}/,
+    );
+  });
 });
 
 describe("tree recommendation action wiring", () => {

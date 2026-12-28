@@ -159,6 +159,10 @@ export default function ChatSupport() {
                 .join("");
 
               const toolPart = message.parts.find(isToolUIPart);
+              const isStreamingThisAssistant =
+                isLoading &&
+                message.role === "assistant" &&
+                index === messages.length - 1;
 
               return (
                 <motion.div
@@ -185,7 +189,11 @@ export default function ChatSupport() {
                     <ChatBubbleAvatar
                       fallback={message.role === "user" ? "U" : "M"}
                     />
-                    <ChatBubbleMessage>
+                    <ChatBubbleMessage
+                      isLoading={
+                        isStreamingThisAssistant && !textContent && !toolPart
+                      }
+                    >
                       {textContent ? (
                         textContent
                           .split("```")
@@ -213,12 +221,43 @@ export default function ChatSupport() {
                         <span className="font-light italic">
                           Searching MitiMara documentation...
                         </span>
+                      ) : message.role === "assistant" &&
+                        !isStreamingThisAssistant ? (
+                        <span className="text-sm text-muted-foreground">
+                          I couldn&apos;t finish that reply. Please try asking
+                          again or open{" "}
+                          <Link
+                            href="/docs"
+                            className="underline underline-offset-2"
+                          >
+                            /docs
+                          </Link>
+                          .
+                        </span>
                       ) : null}
                     </ChatBubbleMessage>
                   </ChatBubble>
                 </motion.div>
               );
             })}
+            {status === "submitted" &&
+            (messages.length === 0 ||
+              messages[messages.length - 1]?.role === "user") ? (
+              <motion.div
+                key="motion-div-pending-assistant"
+                layout
+                initial={{ opacity: 0, scale: 1, y: 10, x: 0 }}
+                animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
+                exit={{ opacity: 0, scale: 1, y: 1, x: 0 }}
+                style={{ originX: 0.5, originY: 0.5 }}
+                className="flex flex-col"
+              >
+                <ChatBubble variant="received">
+                  <ChatBubbleAvatar fallback="M" />
+                  <ChatBubbleMessage isLoading />
+                </ChatBubble>
+              </motion.div>
+            ) : null}
           </AnimatePresence>
         </ChatMessageList>
       </ExpandableChatBody>

@@ -113,6 +113,7 @@ async function getMaraAssistant(): Promise<MaraAssistant> {
       ]);
       const model = openRouter.chat(
         env.OPENROUTER_CHAT_MODEL?.trim() || DEFAULT_CHAT_MODEL,
+        { reasoning: { enabled: false, effort: "none" } },
       );
       return createMaraAssistant({
         model,
