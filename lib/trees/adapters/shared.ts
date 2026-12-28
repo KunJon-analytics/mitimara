@@ -171,7 +171,7 @@ export async function applyEpochShares(
   if (shares.length === 0) {
     return;
   }
-  const data: Array<{
+  const toInsert: Array<{
     epochId: string;
     userId: string;
     pool: EpochPool;
@@ -181,21 +181,43 @@ export async function applyEpochShares(
     status: "ACTIVE";
     createdAt: Date;
     updatedAt: Date;
-  }> = shares.map((share) => ({
-    epochId: share.epochId,
-    userId: share.userId,
-    pool: share.pool,
-    sourceType: share.sourceType,
-    sourceId: share.sourceId,
-    shares: share.shares,
-    status: "ACTIVE",
-    createdAt: now,
-    updatedAt: now,
-  }));
-  await tx.epochShare.createMany({
-    data,
-    skipDuplicates: true,
-  });
+  }> = [];
+  for (const share of shares) {
+    const reactivated = await tx.epochShare.updateMany({
+      where: {
+        pool: share.pool,
+        sourceType: share.sourceType,
+        sourceId: share.sourceId,
+        userId: share.userId,
+        status: "REVOKED",
+      },
+      data: {
+        status: "ACTIVE",
+        epochId: share.epochId,
+        shares: share.shares,
+        updatedAt: now,
+      },
+    });
+    if (reactivated.count === 0) {
+      toInsert.push({
+        epochId: share.epochId,
+        userId: share.userId,
+        pool: share.pool,
+        sourceType: share.sourceType,
+        sourceId: share.sourceId,
+        shares: share.shares,
+        status: "ACTIVE",
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  }
+  if (toInsert.length > 0) {
+    await tx.epochShare.createMany({
+      data: toInsert,
+      skipDuplicates: true,
+    });
+  }
 }
 
 export async function applyReferralActivation(
@@ -293,6 +315,7 @@ export async function applyEpochShareRevocations(
         tree: {
           planterId: referralScope.planterId,
           localBountyId: null,
+          archivedAt: null,
         },
       },
     });
@@ -315,13 +338,15 @@ export async function applyEpochShareRevocations(
         },
       });
       revokedCount += referralRevoked.count;
-      await tx.user.updateMany({
-        where: { id: referralScope.planterId },
-        data:
-          referralScope.stage === "PLANTING"
-            ? { referralActivatedAt: null }
-            : { referralSurvivalBonusAt: null },
-      });
+      if (referralRevoked.count > 0) {
+        await tx.user.updateMany({
+          where: { id: referralScope.planterId },
+          data:
+            referralScope.stage === "PLANTING"
+              ? { referralActivatedAt: null }
+              : { referralSurvivalBonusAt: null },
+        });
+      }
     }
   }
 

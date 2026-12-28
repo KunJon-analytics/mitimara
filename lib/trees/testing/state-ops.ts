@@ -21,6 +21,7 @@ import {
 import {
   cloneDate,
   type InMemoryBountyTrancheReward,
+  type InMemoryEpochShare,
   type InMemoryMedia,
   type InMemoryMilestoneVerification,
   type InMemoryParticipantReward,
@@ -243,19 +244,28 @@ export function applyEpochShares(
   now: Date,
 ): void {
   for (const share of shares) {
-    let duplicate = false;
-    for (const existing of state.epochShares.values()) {
+    let existing: InMemoryEpochShare | undefined;
+    for (const candidate of state.epochShares.values()) {
       if (
-        existing.pool === share.pool &&
-        existing.sourceType === share.sourceType &&
-        existing.sourceId === share.sourceId &&
-        existing.userId === share.userId
+        candidate.pool === share.pool &&
+        candidate.sourceType === share.sourceType &&
+        candidate.sourceId === share.sourceId &&
+        candidate.userId === share.userId
       ) {
-        duplicate = true;
+        existing = candidate;
         break;
       }
     }
-    if (duplicate) {
+    if (existing) {
+      if (existing.status === "REVOKED") {
+        state.epochShares.set(existing.id, {
+          ...existing,
+          status: "ACTIVE",
+          epochId: share.epochId,
+          shares: share.shares,
+          updatedAt: cloneDate(now),
+        });
+      }
       continue;
     }
     const id = state.nextId("epoch-share", (candidate) =>
@@ -383,7 +393,8 @@ export function applyEpochShareRevocations(
       return (
         tree !== undefined &&
         tree.planterId === referralScope.planterId &&
-        tree.localBountyId === null
+        tree.localBountyId === null &&
+        tree.archivedAt === null
       );
     },
   );
@@ -395,6 +406,7 @@ export function applyEpochShareRevocations(
     referralScope.stage === "PLANTING"
       ? "REFERRAL_ACTIVATE"
       : "REFERRAL_90D";
+  let referralRevokedCount = 0;
   for (const share of [...state.epochShares.values()]) {
     if (
       share.pool !== "REFERRAL" ||
@@ -413,15 +425,18 @@ export function applyEpochShareRevocations(
       status: "REVOKED",
       updatedAt: cloneDate(now),
     });
+    referralRevokedCount += 1;
   }
-  const planter = state.users.get(referralScope.planterId);
-  if (planter) {
-    state.users.set(planter.id, {
-      ...planter,
-      ...(referralScope.stage === "PLANTING"
-        ? { referralActivatedAt: null }
-        : { referralSurvivalBonusAt: null }),
-    });
+  if (referralRevokedCount > 0) {
+    const planter = state.users.get(referralScope.planterId);
+    if (planter) {
+      state.users.set(planter.id, {
+        ...planter,
+        ...(referralScope.stage === "PLANTING"
+          ? { referralActivatedAt: null }
+          : { referralSurvivalBonusAt: null }),
+      });
+    }
   }
 }
 
