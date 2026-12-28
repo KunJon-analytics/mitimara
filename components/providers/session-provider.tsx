@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   createContext,
   ReactNode,
+  startTransition,
   useCallback,
   useContext,
   useSyncExternalStore,
@@ -66,7 +67,26 @@ function createOAuthState(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-const noopSubscribe = () => () => {};
+let piBrowserHydrated = false;
+let piBrowserCached = false;
+
+function subscribePiBrowser(onStoreChange: () => void): () => void {
+  if (!piBrowserHydrated) {
+    piBrowserHydrated = true;
+    piBrowserCached = detectPiBrowserNow();
+    if (piBrowserCached) {
+      startTransition(() => {
+        onStoreChange();
+      });
+    }
+  }
+  return () => {};
+}
+
+function getPiBrowserSnapshot(): boolean {
+  return piBrowserHydrated ? piBrowserCached : false;
+}
+
 const getServerIsPiBrowser = () => false;
 
 type SessionContextType = {
@@ -91,8 +111,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     "",
   );
   const isPiBrowser = useSyncExternalStore(
-    noopSubscribe,
-    detectPiBrowserNow,
+    subscribePiBrowser,
+    getPiBrowserSnapshot,
     getServerIsPiBrowser,
   );
   const router = useRouter();
