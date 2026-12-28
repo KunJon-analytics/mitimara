@@ -4,6 +4,15 @@ CREATE TYPE "RecommendationDebitKind" AS ENUM ('FREE_CREDIT', 'POINTS');
 -- AlterTable
 ALTER TABLE "Payment" ADD COLUMN "potCreditedAt" TIMESTAMP(3);
 
+-- Backfill pre-migration COMPLETED inbound payments so the uncredited-pots
+-- reconciliation cron never double-credits revenue already routed to Pots.
+UPDATE "Payment"
+SET "potCreditedAt" = "updatedAt"
+WHERE "status" = 'COMPLETED'
+  AND "isRefunded" = false
+  AND "type" IN ('DONATE', 'SUBSCRIBE', 'LOCAL_BOUNTY')
+  AND "potCreditedAt" IS NULL;
+
 -- AlterTable
 ALTER TABLE "ParticipantReward" ADD COLUMN "claimedAmount" DOUBLE PRECISION;
 

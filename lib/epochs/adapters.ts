@@ -964,7 +964,11 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
                     claimedAmount: { not: null },
                     updatedAt: { lte: cutoff },
                   },
-                  data: { isClaimed: false, claimedAmount: null },
+                  data: {
+                    isClaimed: false,
+                    claimedAmount: null,
+                    updatedAt: now,
+                  },
                 });
                 if (reset.count !== 1) {
                   return false;
@@ -1079,7 +1083,11 @@ export function createPrismaEpochStore(prisma: PrismaClient): EpochStore {
                     claimedAmount: { not: null },
                     updatedAt: { lte: cutoff },
                   },
-                  data: { isClaimed: false, claimedAmount: null },
+                  data: {
+                    isClaimed: false,
+                    claimedAmount: null,
+                    updatedAt: now,
+                  },
                 });
                 if (reset.count !== 1) {
                   return false;

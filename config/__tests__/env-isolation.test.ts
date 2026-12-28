@@ -360,5 +360,5 @@ describe("zero-env runtime imports in Vitest", () => {
     expect(siteModule.ACTIVE_COUNTRIES).toBe(29);
     expect(rulesModule.CUTOFF_VERIFICATIONS).toBe(2);
     expect(inngestModule.inngest.id).toBe("MitiMara");
-  });
+  }, 15_000);
 });

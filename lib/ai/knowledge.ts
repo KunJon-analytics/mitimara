@@ -70,7 +70,7 @@ ${siteConfig.name} is live on Pi Mainnet across ${ACTIVE_COUNTRIES} countries. R
   - Serve on a Steward Jury: ${trustTierConfig.baseStakes.JURY_VERIFY} base points.
 - Flat operational fees are not scaled by Trust Tier:
   - Request an AI Tree Recommendation: ${TREE_RECOMMENDATION_COST} points, non-refundable on completion and free while Supporter recommendation credits remain.
-  - Create a Local Bounty: ${localBountyLogicConfig.minCreatorPoints} points.
+  - Create a Local Bounty: ${localBountyLogicConfig.minCreatorPoints} points (refunded on completed deposit).
 - Refills: an authentic planting adds +${operationalPointsConfig.plantingRefill} points, and a completed local verification adds +${operationalPointsConfig.verifyRefill} point. Refills and activity earnings are soft-capped at a ${operationalPointsConfig.activitySoftCap}-point balance: top-ups pause at ${operationalPointsConfig.activitySoftCap} points and resume when the balance drops below ${operationalPointsConfig.activitySoftCap}.
 - Rescue refill: if your balance drops below ${operationalPointsConfig.rescueRefillAmount} points, you have 0 pending Trees, and you are not RESTRICTED, you can claim a +${operationalPointsConfig.rescueRefillAmount} rescue refill once every ${operationalPointsConfig.rescueRefillCooldownDays} days.
 
@@ -101,10 +101,10 @@ ${shareWeightLines}
 
 ## Local Bounties and Survival Escrow
 
-- Creating a Local Bounty costs ${localBountyLogicConfig.minCreatorPoints} operational points.
+- Creating a Local Bounty costs ${localBountyLogicConfig.minCreatorPoints} operational points (refunded on completed deposit).
 - Every deposit pays a ${percent(localBountyLogicConfig.tax)} deposit tax into the Revenue Pots; ${percent(1 - localBountyLogicConfig.tax)} net enters the bounty escrow.
 - Survival Escrow is the default for bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more and unlocks in three tranches: ${percent(survivalEscrowConfig.trancheFractions.PLANTING)} at the bounty end date, ${percent(survivalEscrowConfig.trancheFractions.SURVIVAL_90D)} ${survivalEscrowConfig.day90UnlockOffsetDays} days after the end date, and ${percent(survivalEscrowConfig.trancheFractions.SURVIVAL_365D)} ${survivalEscrowConfig.day365UnlockOffsetDays} days after the end date.
-- Bounties under ${survivalEscrowConfig.defaultMinPi} Pi may use QUICK_PLANTING. Trees planted inside a Local Bounty mint 0 WORK Epoch Shares.
+- Bounties under ${survivalEscrowConfig.defaultMinPi} Pi may use QUICK_PLANTING. Trees planted inside a Local Bounty mint 0 WORK or REFERRAL Epoch Shares.
 
 ## Verification, Trust Tiers, and Policing
 

@@ -60,7 +60,7 @@ Four parallel read-only audits across frontend and backend on `develop` (`83017f
 ## 3. Locked Product & Architectural Decisions
 
 1. **Track-1 / Track-2 Referral Isolation:** Track-2 `REFERRAL` shares activate strictly on open-world trees (`localBountyId === null`). Local Bounty trees mint zero Track-2 `WORK` or `REFERRAL` shares.
-2. **Overturn Symmetry & Referral Revocation:** Overturning an authentic open-world `PLANTING` or `SURVIVAL_90D` milestone to `VERIFIED_FAKE` revokes `REFERRAL_ACTIVATE` / `REFERRAL_90D` in `OPEN` epochs and clears `referralActivatedAt` / `referralSurvivalBonusAt` when the planter has no other authentic open-world milestone at that stage. Overturning `FAKE -> AUTHENTIC` restores symmetric `WORK` shares in the open epoch for open-world trees.
+2. **Overturn Symmetry & Referral Revocation:** Overturning an authentic open-world `PLANTING` or `SURVIVAL_90D` milestone to `VERIFIED_FAKE` revokes `REFERRAL_ACTIVATE` / `REFERRAL_90D` in `OPEN` epochs and clears `referralActivatedAt` / `referralSurvivalBonusAt` **only when an `OPEN`-epoch referral share was actually revoked** (settled referral shares keep the flag intact so a later milestone cannot double-pay) and when the planter has no other authentic unarchived open-world milestone at that stage. Overturning `FAKE -> AUTHENTIC` restores symmetric `WORK` shares (reactivating `REVOKED` rows in place) in the open epoch for open-world trees.
 3. **Operational Point Hygiene:** Enforce the `500` activity soft cap across milestone refills, legacy maturity, and report-resolution restoration credits. Bounty deposit completion refunds the creator's exact `minCreatorPoints` (`5`) stake (not `+15`). Only refund `MIN_POLICING_POINTS` when the reporter is the planter contesting a fake verdict.
 4. **Survival-Stage Failure (Slice 3):** Keep `PLANTING` authenticity intact when `SURVIVAL_90D`/`365D` fails or expires, display an explicit survival-failed/expired badge, and make `TreeReport` target an explicit `milestoneId`.
 5. **Bounty Creator & Finality (Slice 2):** Block creators from planting/verifying in their own bounties, and hold bounty claims/empty-tranche sweeps until no trees in that stage remain pending verification.
@@ -72,12 +72,16 @@ Four parallel read-only audits across frontend and backend on `develop` (`83017f
 ## 4. Consolidated Additive Prisma Schema (`20261228190000_tighten_core_domains`)
 
 Strictly additive, PostgreSQL 13.4-compatible DDL (no drops, no destructive alters):
-- `Payment`: add `potCreditedAt DateTime?` and `@@index([type, purposeId])`.
+- `Payment`: add `potCreditedAt DateTime?` and `@@index([type, purposeId])`, plus a migration backfill setting `potCreditedAt = updatedAt` for pre-migration `COMPLETED`, non-refunded `DONATE`/`SUBSCRIBE`/`LOCAL_BOUNTY` rows so the reconciliation cron never double-credits historical revenue.
 - `RewardEpoch`: companion SQL partial unique index `CREATE UNIQUE INDEX "RewardEpoch_one_open_epoch" ON "RewardEpoch" ("status") WHERE "status" = 'OPEN';`.
 - `ParticipantReward`: add `claimedAmount Float?`.
 - `TreeMilestone`: add `contestReason String?` and `rejectedAt DateTime?`.
 - `DisputePanelAssignment`: new model tracking persisted 3-member dispute panel leases (`@@unique([reportId, panelistId])`, `@@index([panelistId, status])`, `@@index([status, expiresAt])`), linked from `TreeReport` and `User`.
 - `TreeRecommendation`: add enum `RecommendationDebitKind { FREE_CREDIT POINTS }` plus `debitKind RecommendationDebitKind?` and `pointsDebited Float?`.
+
+### Pre-Flight Deploy Check Before Applying `20261228190000_tighten_core_domains`
+- Run read-only `SELECT count(*) FROM "RewardEpoch" WHERE "status" = 'OPEN';` and confirm the result is `<= 1` (otherwise resolve duplicate open epochs before running migration).
+- Confirm pre-migration `COMPLETED` inbound payments are backfilled (`potCreditedAt IS NOT NULL`) after migration before the `pots/uncredited-payments.reconcile` cron fires.
 
 ---
 

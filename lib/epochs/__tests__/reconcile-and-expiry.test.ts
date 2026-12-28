@@ -947,7 +947,7 @@ describe("createPrismaEpochStore adapter queries", () => {
         claimedAmount: { not: null },
         updatedAt: { lte: cutoff },
       },
-      data: { isClaimed: false, claimedAmount: null },
+      data: { isClaimed: false, claimedAmount: null, updatedAt: NOW },
     });
     expect(prisma.participantReward.updateMany).toHaveBeenCalledWith({
       where: {
@@ -956,7 +956,7 @@ describe("createPrismaEpochStore adapter queries", () => {
         claimedAmount: { not: null },
         updatedAt: { lte: cutoff },
       },
-      data: { isClaimed: false, claimedAmount: null },
+      data: { isClaimed: false, claimedAmount: null, updatedAt: NOW },
     });
     expect(prisma.localBounty.updateMany).toHaveBeenNthCalledWith(1, {
       where: { id: "bounty-1" },
