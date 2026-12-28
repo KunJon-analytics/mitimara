@@ -4,19 +4,26 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  AI_PROVIDER_DEFAULT_MODELS,
   assembleRetrievedContext,
   buildMaraSystemPrompt,
   buildRetrievalQuery,
+  CLOUDINARY_VISION_TRANSFORM,
+  DEFAULT_AI_PROVIDER,
   DEFAULT_CHAT_MODEL,
   DEFAULT_MARA_POLICY,
+  DEFAULT_NANOGPT_BASE_URL,
   DEFAULT_PINECONE_NAMESPACE,
   DEFAULT_RECOMMENDATION_MODEL,
   DEFAULT_REINDEX_BATCH_SIZE,
   DEFAULT_REINDEX_CHUNK_OVERLAP,
   DEFAULT_REINDEX_CHUNK_SIZE,
+  DEFAULT_VISION_MODEL,
   GUEST_MARA_POLICY,
   isAllowedPublicOrigin,
+  optimizeCloudinaryVisionUrl,
   parseAndNormalizeMaraBody,
+  resolveAiConfig,
   SAFE_RECOMMENDATION_FAILURE_MESSAGE,
 } from "@/lib/ai/rules";
 import type { MaraParseResult } from "@/lib/ai/types";
@@ -79,6 +86,227 @@ describe("AI rule constants", () => {
     expect(SAFE_RECOMMENDATION_FAILURE_MESSAGE).not.toMatch(
       /stack|Error:|openrouter|pinecone|provider|sql|prisma/i,
     );
+  });
+});
+
+describe("multi-provider AI configuration", () => {
+  it("exposes Testnet OpenRouter and Mainnet NanoGPT defaults", () => {
+    expect(DEFAULT_AI_PROVIDER).toBe("openrouter");
+    expect(DEFAULT_NANOGPT_BASE_URL).toBe("https://api.nano-gpt.com/api/v1");
+    expect(CLOUDINARY_VISION_TRANSFORM).toBe(
+      "c_limit,w_1024,h_1024,q_auto:good",
+    );
+    expect(AI_PROVIDER_DEFAULT_MODELS).toEqual({
+      openrouter: {
+        chat: "nvidia/nemotron-3.5-super-vl:free",
+        recommendation: "z-ai/glm-5.3:free",
+        vision: "google/gemini-2.5-flash",
+      },
+      nanogpt: {
+        chat: "deepseek/deepseek-v4.1-flash-1214",
+        recommendation: "openai/gpt-6-luna",
+        vision: "google/gemini-3.5-flash-lite",
+      },
+    });
+    expect(AI_PROVIDER_DEFAULT_MODELS.openrouter.chat).toBe(DEFAULT_CHAT_MODEL);
+    expect(AI_PROVIDER_DEFAULT_MODELS.openrouter.recommendation).toBe(
+      DEFAULT_RECOMMENDATION_MODEL,
+    );
+    expect(AI_PROVIDER_DEFAULT_MODELS.openrouter.vision).toBe(
+      DEFAULT_VISION_MODEL,
+    );
+  });
+
+  it("resolves openrouter defaults and the NanoGPT base URL by default", () => {
+    expect(resolveAiConfig({})).toEqual({
+      provider: "openrouter",
+      models: {
+        chat: "nvidia/nemotron-3.5-super-vl:free",
+        recommendation: "z-ai/glm-5.3:free",
+        vision: "google/gemini-2.5-flash",
+      },
+      nanoGptBaseUrl: "https://api.nano-gpt.com/api/v1",
+    });
+  });
+
+  it("resolves nanogpt defaults when AI_PROVIDER=nanogpt", () => {
+    expect(resolveAiConfig({ AI_PROVIDER: "nanogpt" })).toEqual({
+      provider: "nanogpt",
+      models: {
+        chat: "deepseek/deepseek-v4.1-flash-1214",
+        recommendation: "openai/gpt-6-luna",
+        vision: "google/gemini-3.5-flash-lite",
+      },
+      nanoGptBaseUrl: "https://api.nano-gpt.com/api/v1",
+    });
+  });
+
+  it("prefers AI_<ROLE>_MODEL over provider-specific overrides", () => {
+    const resolved = resolveAiConfig({
+      AI_PROVIDER: "openrouter",
+      AI_CHAT_MODEL: "  override/chat  ",
+      OPENROUTER_CHAT_MODEL: "openrouter/chat",
+      AI_RECOMMENDATION_MODEL: "override/recommendation",
+      OPENROUTER_RECOMMENDATION_MODEL: "openrouter/recommendation",
+      AI_VISION_MODEL: "override/vision",
+      OPENROUTER_VISION_MODEL: "openrouter/vision",
+    });
+
+    expect(resolved.models).toEqual({
+      chat: "override/chat",
+      recommendation: "override/recommendation",
+      vision: "override/vision",
+    });
+  });
+
+  it("applies OPENROUTER_*_MODEL only in openrouter mode and never leaks it into nanogpt", () => {
+    const openrouter = resolveAiConfig({
+      AI_PROVIDER: "openrouter",
+      OPENROUTER_CHAT_MODEL: " custom/chat ",
+      OPENROUTER_RECOMMENDATION_MODEL: "custom/recommendation",
+      OPENROUTER_VISION_MODEL: "custom/vision",
+    });
+    expect(openrouter.models).toEqual({
+      chat: "custom/chat",
+      recommendation: "custom/recommendation",
+      vision: "custom/vision",
+    });
+
+    const nanogpt = resolveAiConfig({
+      AI_PROVIDER: "nanogpt",
+      OPENROUTER_CHAT_MODEL: "custom/chat",
+      OPENROUTER_RECOMMENDATION_MODEL: "custom/recommendation",
+      OPENROUTER_VISION_MODEL: "custom/vision",
+    });
+    expect(nanogpt.models).toEqual({
+      chat: "deepseek/deepseek-v4.1-flash-1214",
+      recommendation: "openai/gpt-6-luna",
+      vision: "google/gemini-3.5-flash-lite",
+    });
+  });
+
+  it("falls back to defaults for blank, whitespace, or unknown provider values", () => {
+    expect(
+      resolveAiConfig({
+        AI_PROVIDER: "   ",
+        AI_CHAT_MODEL: "   ",
+        AI_RECOMMENDATION_MODEL: "",
+        AI_VISION_MODEL: "\t",
+        OPENROUTER_CHAT_MODEL: "  ",
+        NANOGPT_BASE_URL: "   ",
+      }),
+    ).toEqual({
+      provider: "openrouter",
+      models: AI_PROVIDER_DEFAULT_MODELS.openrouter,
+      nanoGptBaseUrl: DEFAULT_NANOGPT_BASE_URL,
+    });
+
+    expect(resolveAiConfig({ AI_PROVIDER: "unknown" }).provider).toBe(
+      "openrouter",
+    );
+    expect(resolveAiConfig({ AI_PROVIDER: "  NanoGPT  " }).provider).toBe(
+      "nanogpt",
+    );
+    expect(resolveAiConfig({ AI_PROVIDER: "OPENROUTER" }).provider).toBe(
+      "openrouter",
+    );
+  });
+
+  it("trims and strips trailing slashes from NANOGPT_BASE_URL", () => {
+    expect(
+      resolveAiConfig({
+        AI_PROVIDER: "nanogpt",
+        NANOGPT_BASE_URL: "  https://proxy.example.com/v1///  ",
+      }).nanoGptBaseUrl,
+    ).toBe("https://proxy.example.com/v1");
+    expect(
+      resolveAiConfig({
+        NANOGPT_BASE_URL: "https://proxy.example.com/",
+      }).nanoGptBaseUrl,
+    ).toBe("https://proxy.example.com");
+  });
+});
+
+describe("optimizeCloudinaryVisionUrl", () => {
+  const TRANSFORM = "c_limit,w_1024,h_1024,q_auto:good";
+
+  it("inserts the 1024px transform into versioned and unversioned Cloudinary upload URLs", () => {
+    expect(
+      optimizeCloudinaryVisionUrl(
+        "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg",
+      ),
+    ).toBe(
+      `https://res.cloudinary.com/demo/image/upload/${TRANSFORM}/v1/tree.jpg`,
+    );
+    expect(
+      optimizeCloudinaryVisionUrl(
+        "https://res.cloudinary.com/demo/image/upload/tree.jpg",
+      ),
+    ).toBe(`https://res.cloudinary.com/demo/image/upload/${TRANSFORM}/tree.jpg`);
+    expect(
+      optimizeCloudinaryVisionUrl(
+        "https://res.cloudinary.com/demo/image/upload/folder/sub/tree.jpg",
+      ),
+    ).toBe(
+      `https://res.cloudinary.com/demo/image/upload/${TRANSFORM}/folder/sub/tree.jpg`,
+    );
+  });
+
+  it("is idempotent and never double-transforms existing transform segments", () => {
+    const alreadyTransformed = `https://res.cloudinary.com/demo/image/upload/${TRANSFORM}/v1/tree.jpg`;
+    expect(optimizeCloudinaryVisionUrl(alreadyTransformed)).toBe(
+      alreadyTransformed,
+    );
+
+    const once = optimizeCloudinaryVisionUrl(
+      "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg",
+    );
+    expect(optimizeCloudinaryVisionUrl(once)).toBe(once);
+
+    for (const segment of ["w_800", "h_600", "q_auto", "f_jpg", "t_named"]) {
+      const url = `https://res.cloudinary.com/demo/image/upload/${segment}/v1/tree.jpg`;
+      expect(optimizeCloudinaryVisionUrl(url), segment).toBe(url);
+    }
+  });
+
+  it("preserves original file extensions without adding f_auto", () => {
+    for (const extension of [".jpg", ".png", ".webp"]) {
+      const transformed = optimizeCloudinaryVisionUrl(
+        `https://res.cloudinary.com/demo/image/upload/v1/tree${extension}`,
+      );
+      expect(transformed).toBe(
+        `https://res.cloudinary.com/demo/image/upload/${TRANSFORM}/v1/tree${extension}`,
+      );
+      expect(transformed).not.toContain("f_auto");
+      expect(transformed.endsWith(`tree${extension}`)).toBe(true);
+    }
+
+    expect(
+      optimizeCloudinaryVisionUrl(
+        "https://res.cloudinary.com/demo/image/upload/v1/tree",
+      ),
+    ).toBe(`https://res.cloudinary.com/demo/image/upload/${TRANSFORM}/v1/tree`);
+  });
+
+  it("leaves non-Cloudinary HTTPS URLs, invalid URLs, and non-standard Cloudinary URLs unchanged", () => {
+    const untouched = [
+      "https://example.com/image.jpg",
+      "https://res.cloudinary.com.evil.example/demo/image/upload/v1/tree.jpg",
+      "http://res.cloudinary.com/demo/image/upload/v1/tree.jpg",
+      "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg?w=500",
+      "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg#frag",
+      "https://user:pass@res.cloudinary.com/demo/image/upload/v1/tree.jpg",
+      "https://res.cloudinary.com/demo/image/fetch/v1/tree.jpg",
+      "https://res.cloudinary.com/demo/video/upload/v1/tree.jpg",
+      "https://res.cloudinary.com/demo/image/upload/",
+      "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg/",
+      "not a url",
+      "",
+    ];
+
+    for (const url of untouched) {
+      expect(optimizeCloudinaryVisionUrl(url), url).toBe(url);
+    }
   });
 });
 

@@ -12,10 +12,14 @@ import {
 import type { AiVisionScreenOutput, VisionScreenInput } from "@/lib/ai/types";
 import { createTreeVisionScreener } from "@/lib/ai/vision-screener";
 
+const VISION_TRANSFORM = "c_limit,w_1024,h_1024,q_auto:good";
 const CURRENT_IMAGE =
   "https://res.cloudinary.com/demo/image/upload/v1/current-tree.jpg";
+const CURRENT_IMAGE_OPTIMIZED = `https://res.cloudinary.com/demo/image/upload/${VISION_TRANSFORM}/v1/current-tree.jpg`;
 const PRIOR_IMAGE =
   "https://res.cloudinary.com/demo/image/upload/v1/prior-tree.jpg";
+const PRIOR_IMAGE_OPTIMIZED = `https://res.cloudinary.com/demo/image/upload/${VISION_TRANSFORM}/v1/prior-tree.jpg`;
+const EXTERNAL_IMAGE = "https://example.com/assets/external-tree.jpg";
 
 function makeOutput(
   overrides: Partial<AiVisionScreenOutput> = {},
@@ -175,7 +179,8 @@ describe("createTreeVisionScreener", () => {
     });
     expect(model.doGenerateCalls).toHaveLength(1);
     const prompt = serializePrompt(model);
-    expect(prompt).toContain(CURRENT_IMAGE);
+    expect(prompt).toContain(CURRENT_IMAGE_OPTIMIZED);
+    expect(prompt).not.toContain(CURRENT_IMAGE);
     expect(prompt).toContain("PLANTING");
     expect(prompt).toContain("VERIFIED");
     expect(prompt).toContain("Tropical");
@@ -198,12 +203,15 @@ describe("createTreeVisionScreener", () => {
           "javascript:alert(1)",
           "data:image/png;base64,AAAA",
           CURRENT_IMAGE,
+          EXTERNAL_IMAGE,
         ],
       }),
     );
 
     const filteredPrompt = serializePrompt(filteredModel);
-    expect(filteredPrompt).toContain(CURRENT_IMAGE);
+    expect(filteredPrompt).toContain(CURRENT_IMAGE_OPTIMIZED);
+    expect(filteredPrompt).toContain(EXTERNAL_IMAGE);
+    expect(filteredPrompt).not.toContain(CURRENT_IMAGE);
     expect(filteredPrompt).not.toContain("insecure.example");
     expect(filteredPrompt).not.toContain("user:pass");
     expect(filteredPrompt).not.toContain("javascript:");
@@ -225,6 +233,7 @@ describe("createTreeVisionScreener", () => {
     const plantingPrompt = serializePrompt(plantingModel);
     expect(plantingPrompt).toContain("ABC123");
     expect(plantingPrompt).not.toContain(PRIOR_IMAGE);
+    expect(plantingPrompt).not.toContain(PRIOR_IMAGE_OPTIMIZED);
     expect(plantingPrompt).not.toContain("prior-tree.jpg");
 
     for (const stage of ["SURVIVAL_90D", "SURVIVAL_365D"] as const) {
@@ -248,7 +257,9 @@ describe("createTreeVisionScreener", () => {
       expect(result.routeTo).toBe("OPEN_LOCAL");
       const survivalPrompt = serializePrompt(survivalModel);
       expect(survivalPrompt).toContain(stage);
-      expect(survivalPrompt).toContain(PRIOR_IMAGE);
+      expect(survivalPrompt).toContain(PRIOR_IMAGE_OPTIMIZED);
+      expect(survivalPrompt).not.toContain(PRIOR_IMAGE);
+      expect(survivalPrompt).toContain(CURRENT_IMAGE_OPTIMIZED);
       expect(survivalPrompt).not.toContain("ABC123");
       expect(survivalPrompt).not.toContain("insecure.example");
     }
@@ -338,6 +349,11 @@ describe("createTreeVisionScreener", () => {
     );
     expect(result.routeTo).toBe("OPEN_LOCAL");
     const promptText = serializePrompt(model);
+    for (const extension of [".jpg", ".png", ".webp", ""]) {
+      expect(promptText).toContain(
+        `https://res.cloudinary.com/demo/image/upload/${VISION_TRANSFORM}/v1/photo${extension}`,
+      );
+    }
     const mediaTypes = [...promptText.matchAll(/"mediaType":"([^"]+)"/g)].map(
       (match) => match[1],
     );

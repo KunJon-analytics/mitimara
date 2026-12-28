@@ -6,6 +6,16 @@ import type {
   MilestoneStage,
 } from "@/generated/prisma/enums";
 
+export type AiProviderId = "openrouter" | "nanogpt";
+
+export type AiTaskRole = "chat" | "recommendation" | "vision";
+
+export type ResolvedAiConfig = Readonly<{
+  provider: AiProviderId;
+  models: Readonly<Record<AiTaskRole, string>>;
+  nanoGptBaseUrl: string;
+}>;
+
 export type AiPortName =
   | "retriever"
   | "embedder"

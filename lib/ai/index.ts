@@ -1,3 +1,5 @@
+import type { LanguageModel } from "ai";
+
 import { TREE_RECOMMENDATION_COST } from "@/config/rules";
 
 import {
@@ -15,13 +17,9 @@ import { loadRepoKnowledgeDocuments } from "./knowledge";
 import { createMaraAssistant } from "./mara";
 import { createTreeRecommender } from "./recommender";
 import { createKnowledgeIndexer } from "./reindex";
-import {
-  DEFAULT_CHAT_MODEL,
-  DEFAULT_PINECONE_NAMESPACE,
-  DEFAULT_RECOMMENDATION_MODEL,
-  DEFAULT_VISION_MODEL,
-} from "./rules";
+import { DEFAULT_PINECONE_NAMESPACE, resolveAiConfig } from "./rules";
 import type {
+  AiTaskRole,
   KnowledgeIndexer,
   MaraAssistant,
   TreeRecommendationWorkers,
@@ -54,13 +52,98 @@ async function getOpenRouter() {
         import("@openrouter/ai-sdk-provider"),
         getEnv(),
       ]);
-      return createOpenRouter({ apiKey: env.OPENROUTER_API_KEY });
+      const apiKey = env.OPENROUTER_API_KEY?.trim();
+      if (!apiKey) {
+        throw new Error(
+          "OPENROUTER_API_KEY is required when AI_PROVIDER=openrouter",
+        );
+      }
+      return createOpenRouter({ apiKey });
     })().catch((error: unknown) => {
       openRouterPromise = undefined;
       throw error;
     });
   }
   return openRouterPromise;
+}
+
+type NanoGptProvider =
+  import("@ai-sdk/openai-compatible").OpenAICompatibleProvider;
+
+let nanoGptPromise: Promise<NanoGptProvider> | undefined;
+let nanoGptChatPromise: Promise<NanoGptProvider> | undefined;
+
+async function createNanoGptProvider(
+  disableReasoning: boolean,
+): Promise<NanoGptProvider> {
+  const [{ createOpenAICompatible }, env] = await Promise.all([
+    import("@ai-sdk/openai-compatible"),
+    getEnv(),
+  ]);
+  const apiKey = env.NANOGPT_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("NANOGPT_API_KEY is required when AI_PROVIDER=nanogpt");
+  }
+  const { nanoGptBaseUrl } = resolveAiConfig(env);
+  return createOpenAICompatible({
+    name: "nanogpt",
+    baseURL: nanoGptBaseUrl,
+    apiKey,
+    supportsStructuredOutputs: true,
+    ...(disableReasoning
+      ? {
+          transformRequestBody: (args) => ({
+            ...args,
+            reasoning_effort: "none",
+          }),
+        }
+      : {}),
+  });
+}
+
+async function getNanoGpt(options?: { disableReasoning?: boolean }) {
+  if (options?.disableReasoning === true) {
+    if (!nanoGptChatPromise) {
+      nanoGptChatPromise = createNanoGptProvider(true).catch(
+        (error: unknown) => {
+          nanoGptChatPromise = undefined;
+          throw error;
+        },
+      );
+    }
+    return nanoGptChatPromise;
+  }
+
+  if (!nanoGptPromise) {
+    nanoGptPromise = createNanoGptProvider(false).catch((error: unknown) => {
+      nanoGptPromise = undefined;
+      throw error;
+    });
+  }
+  return nanoGptPromise;
+}
+
+async function getLanguageModel(role: AiTaskRole): Promise<LanguageModel> {
+  const env = await getEnv();
+  const config = resolveAiConfig(env);
+  const modelId = config.models[role];
+
+  if (config.provider === "nanogpt") {
+    if (role === "chat") {
+      const nanoGpt = await getNanoGpt({ disableReasoning: true });
+      return nanoGpt.chatModel(modelId);
+    }
+    const nanoGpt = await getNanoGpt();
+    return nanoGpt.chatModel(modelId);
+  }
+
+  const openRouter = await getOpenRouter();
+  if (role === "chat") {
+    return openRouter.chat(modelId, {
+      reasoning: { enabled: false, effort: "none" },
+    });
+  }
+  return openRouter.chat(modelId);
 }
 
 let pineconePromise:
@@ -105,16 +188,12 @@ let maraAssistantPromise: Promise<MaraAssistant> | undefined;
 async function getMaraAssistant(): Promise<MaraAssistant> {
   if (!maraAssistantPromise) {
     maraAssistantPromise = (async () => {
-      const [openRouter, pinecone, namespace, env] = await Promise.all([
-        getOpenRouter(),
+      const [model, pinecone, namespace, env] = await Promise.all([
+        getLanguageModel("chat"),
         getPinecone(),
         getPineconeNamespace(),
         getEnv(),
       ]);
-      const model = openRouter.chat(
-        env.OPENROUTER_CHAT_MODEL?.trim() || DEFAULT_CHAT_MODEL,
-        { reasoning: { enabled: false, effort: "none" } },
-      );
       return createMaraAssistant({
         model,
         retriever: createPineconeRetriever({
@@ -171,15 +250,11 @@ let treeRecommendationWorkersPromise:
 async function getTreeRecommendationWorkers(): Promise<TreeRecommendationWorkers> {
   if (!treeRecommendationWorkersPromise) {
     treeRecommendationWorkersPromise = (async () => {
-      const [openRouter, { prisma }, env] = await Promise.all([
-        getOpenRouter(),
+      const [model, { prisma }, env] = await Promise.all([
+        getLanguageModel("recommendation"),
         import("@/lib/prisma"),
         getEnv(),
       ]);
-      const model = openRouter.chat(
-        env.OPENROUTER_RECOMMENDATION_MODEL?.trim() ||
-          DEFAULT_RECOMMENDATION_MODEL,
-      );
       return createTreeRecommendationWorkers({
         store: createPrismaTreeRecommendationStore(prisma),
         model,
@@ -202,10 +277,7 @@ let treeVisionScreenerPromise: Promise<TreeVisionScreener> | undefined;
 async function getTreeVisionScreener(): Promise<TreeVisionScreener> {
   if (!treeVisionScreenerPromise) {
     treeVisionScreenerPromise = (async () => {
-      const [openRouter, env] = await Promise.all([getOpenRouter(), getEnv()]);
-      const model = openRouter.chat(
-        env.OPENROUTER_VISION_MODEL?.trim() || DEFAULT_VISION_MODEL,
-      );
+      const model = await getLanguageModel("vision");
       return createTreeVisionScreener({ model });
     })().catch((error: unknown) => {
       treeVisionScreenerPromise = undefined;

@@ -4,6 +4,7 @@ import {
   aiVisionScreenSchema,
   decideAiScreenRouting,
   httpsUrlOrNull,
+  optimizeCloudinaryVisionUrl,
 } from "./rules";
 import type {
   TreeVisionScreener,
@@ -62,7 +63,9 @@ function filterHttpsUrls(urls: readonly string[] | undefined): string[] {
   for (const raw of urls) {
     if (typeof raw !== "string") continue;
     const sanitized = httpsUrlOrNull(raw);
-    if (sanitized !== null) valid.push(sanitized);
+    if (sanitized !== null) {
+      valid.push(optimizeCloudinaryVisionUrl(sanitized));
+    }
   }
   return valid;
 }
@@ -225,8 +228,8 @@ export function createTreeVisionScreener(
           instructions: VISION_SYSTEM_INSTRUCTIONS,
           messages: buildVisionMessages(sanitized),
           output: Output.object({ schema: aiVisionScreenSchema }),
-          // OpenRouter accepts HTTPS image URLs directly; keep the payload
-          // limited to anonymous URLs instead of inlining downloaded bytes.
+          // OpenRouter and NanoGPT both accept HTTPS image_url values directly;
+          // keep the payload limited to anonymous URLs instead of downloading bytes.
           experimental_download: async (downloads) =>
             downloads.map(() => null),
         });

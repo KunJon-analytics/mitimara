@@ -1,6 +1,12 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
+const optionalTrimmedUrl = z.preprocess(
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
+  z.string().url().optional(),
+);
+
 export const env = createEnv({
   server: {
     // PRISMA
@@ -30,8 +36,16 @@ export const env = createEnv({
     // SENTRY
     SENTRY_AUTH_TOKEN: z.string().min(1),
 
+    // AI PROVIDER
+    AI_PROVIDER: z.enum(["openrouter", "nanogpt"]).optional(),
+    NANOGPT_API_KEY: z.string().optional(),
+    NANOGPT_BASE_URL: optionalTrimmedUrl,
+    AI_CHAT_MODEL: z.string().optional(),
+    AI_RECOMMENDATION_MODEL: z.string().optional(),
+    AI_VISION_MODEL: z.string().optional(),
+
     // OPENROUTER
-    OPENROUTER_API_KEY: z.string().min(1),
+    OPENROUTER_API_KEY: z.string().optional(),
     OPENROUTER_CHAT_MODEL: z.string().optional(),
     OPENROUTER_RECOMMENDATION_MODEL: z.string().optional(),
     OPENROUTER_VISION_MODEL: z.string().optional(),
@@ -100,6 +114,14 @@ export const env = createEnv({
     // SENTRY
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
+
+    // AI PROVIDER
+    AI_PROVIDER: process.env.AI_PROVIDER,
+    NANOGPT_API_KEY: process.env.NANOGPT_API_KEY,
+    NANOGPT_BASE_URL: process.env.NANOGPT_BASE_URL,
+    AI_CHAT_MODEL: process.env.AI_CHAT_MODEL,
+    AI_RECOMMENDATION_MODEL: process.env.AI_RECOMMENDATION_MODEL,
+    AI_VISION_MODEL: process.env.AI_VISION_MODEL,
 
     // OPENROUTER
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,

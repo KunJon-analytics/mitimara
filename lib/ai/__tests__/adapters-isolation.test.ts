@@ -12,6 +12,7 @@ describe("zero-env isolation for lib/ai seam", () => {
     /^inngest(?:\/|$)/,
     /^@pinecone-database\/pinecone(?:\/|$)/,
     /^@openrouter\/ai-sdk-provider(?:\/|$)/,
+    /^@ai-sdk\/openai-compatible(?:\/|$)/,
     /^next(?:\/|$)/,
     /^\.\/index$/,
   ];
@@ -84,6 +85,8 @@ describe("zero-env isolation for lib/ai seam", () => {
 
     for (const getter of [
       "getOpenRouter",
+      "getNanoGpt",
+      "getLanguageModel",
       "getPinecone",
       "getPineconeNamespace",
       "getMaraAssistant",
@@ -102,6 +105,7 @@ describe("zero-env isolation for lib/ai seam", () => {
       "@/inngest/client",
       "@pinecone-database/pinecone",
       "@openrouter/ai-sdk-provider",
+      "@ai-sdk/openai-compatible",
     ]) {
       expect(source, moduleSource).toContain(`import("${moduleSource}")`);
     }

@@ -6,11 +6,14 @@ import { verificationV2Config } from "@/config/rules";
 import { isPlainRecord } from "@/lib/shared/guards";
 
 import type {
+  AiProviderId,
+  AiTaskRole,
   AiVisionScreenOutput,
   KnowledgeDocument,
   MaraFailureCode,
   MaraParseResult,
   MaraPolicy,
+  ResolvedAiConfig,
   TreeRecommendationFields,
   VectorMatch,
 } from "./types";
@@ -19,6 +22,141 @@ export const DEFAULT_CHAT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 export const DEFAULT_RECOMMENDATION_MODEL = "z-ai/glm-5.3:free";
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
 export const DEFAULT_PINECONE_NAMESPACE = "mitimura-testnet";
+export const DEFAULT_AI_PROVIDER: AiProviderId = "openrouter";
+export const DEFAULT_NANOGPT_BASE_URL = "https://api.nano-gpt.com/api/v1";
+export const CLOUDINARY_VISION_TRANSFORM = "c_limit,w_1024,h_1024,q_auto:good";
+
+export const AI_PROVIDER_DEFAULT_MODELS: Readonly<
+  Record<AiProviderId, Readonly<Record<AiTaskRole, string>>>
+> = Object.freeze({
+  openrouter: Object.freeze({
+    chat: DEFAULT_CHAT_MODEL,
+    recommendation: DEFAULT_RECOMMENDATION_MODEL,
+    vision: DEFAULT_VISION_MODEL,
+  }),
+  nanogpt: Object.freeze({
+    chat: "deepseek/deepseek-v4.1-flash-1214",
+    recommendation: "openai/gpt-6-luna",
+    vision: "google/gemini-3.5-flash-lite",
+  }),
+});
+
+export type ResolveAiConfigInput = Readonly<{
+  AI_PROVIDER?: string;
+  AI_CHAT_MODEL?: string;
+  AI_RECOMMENDATION_MODEL?: string;
+  AI_VISION_MODEL?: string;
+  OPENROUTER_CHAT_MODEL?: string;
+  OPENROUTER_RECOMMENDATION_MODEL?: string;
+  OPENROUTER_VISION_MODEL?: string;
+  NANOGPT_BASE_URL?: string;
+}>;
+
+function trimmedNonEmpty(value: string | undefined): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function resolveAiConfig(
+  input: ResolveAiConfigInput = {},
+): ResolvedAiConfig {
+  const rawProvider = trimmedNonEmpty(input.AI_PROVIDER)?.toLowerCase();
+  const provider: AiProviderId =
+    rawProvider === "nanogpt" ? "nanogpt" : DEFAULT_AI_PROVIDER;
+
+  const roleOverrides: Record<
+    AiTaskRole,
+    Readonly<{ ai?: string; openrouter?: string }>
+  > = {
+    chat: {
+      ai: input.AI_CHAT_MODEL,
+      openrouter: input.OPENROUTER_CHAT_MODEL,
+    },
+    recommendation: {
+      ai: input.AI_RECOMMENDATION_MODEL,
+      openrouter: input.OPENROUTER_RECOMMENDATION_MODEL,
+    },
+    vision: {
+      ai: input.AI_VISION_MODEL,
+      openrouter: input.OPENROUTER_VISION_MODEL,
+    },
+  };
+
+  const resolveRoleModel = (role: AiTaskRole): string => {
+    const overrides = roleOverrides[role];
+    const aiOverride = trimmedNonEmpty(overrides.ai);
+    if (aiOverride !== undefined) return aiOverride;
+    if (provider === "openrouter") {
+      const openRouterOverride = trimmedNonEmpty(overrides.openrouter);
+      if (openRouterOverride !== undefined) return openRouterOverride;
+    }
+    return AI_PROVIDER_DEFAULT_MODELS[provider][role];
+  };
+
+  const models: Record<AiTaskRole, string> = {
+    chat: resolveRoleModel("chat"),
+    recommendation: resolveRoleModel("recommendation"),
+    vision: resolveRoleModel("vision"),
+  };
+
+  const rawBaseUrl = trimmedNonEmpty(input.NANOGPT_BASE_URL);
+  const strippedBaseUrl = rawBaseUrl?.replace(/\/+$/, "") ?? "";
+  const nanoGptBaseUrl =
+    strippedBaseUrl.length > 0 ? strippedBaseUrl : DEFAULT_NANOGPT_BASE_URL;
+
+  return Object.freeze({
+    provider,
+    models: Object.freeze(models),
+    nanoGptBaseUrl,
+  });
+}
+
+export function optimizeCloudinaryVisionUrl(rawUrl: string): string {
+  if (typeof rawUrl !== "string" || rawUrl.length === 0) return rawUrl;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return rawUrl;
+  }
+
+  if (parsed.protocol !== "https:") return rawUrl;
+  if (parsed.hostname !== "res.cloudinary.com") return rawUrl;
+  if (parsed.search !== "" || parsed.hash !== "") return rawUrl;
+  if (parsed.username !== "" || parsed.password !== "") return rawUrl;
+
+  const pathname = parsed.pathname;
+  if (!pathname.startsWith("/")) return rawUrl;
+  const segments = pathname.slice(1).split("/");
+  if (segments.length < 4) return rawUrl;
+  if (segments.some((segment) => segment.length === 0)) return rawUrl;
+
+  const [cloud, resourceType, deliveryType, nextSegment] = segments;
+  if (
+    cloud === undefined ||
+    resourceType !== "image" ||
+    deliveryType !== "upload" ||
+    nextSegment === undefined
+  ) {
+    return rawUrl;
+  }
+
+  if (nextSegment.includes(",") || /^(?:[a-z]{1,3}_|t_)/.test(nextSegment)) {
+    return rawUrl;
+  }
+
+  const transformedSegments = [
+    cloud,
+    resourceType,
+    deliveryType,
+    CLOUDINARY_VISION_TRANSFORM,
+    ...segments.slice(3),
+  ];
+  parsed.pathname = `/${transformedSegments.join("/")}`;
+  return parsed.toString();
+}
 
 export const DEFAULT_MARA_POLICY: MaraPolicy = Object.freeze({
   maxPayloadBytes: 65_536,

@@ -46,6 +46,7 @@ const AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
   /^inngest(?:\/|$)/,
   /^@pinecone-database\/pinecone(?:\/|$)/,
   /^@openrouter\/ai-sdk-provider(?:\/|$)/,
+  /^@ai-sdk\/openai-compatible(?:\/|$)/,
   /^next(?:\/|$)/,
   /^(?:\.\.?\/)+index$/,
   /^@\/lib\/ai$/,
@@ -254,7 +255,7 @@ describe("pure seam runtime import isolation", () => {
 
 describe("lib/ai zero-env seam isolation", () => {
   it.each(AI_PURE_SEAM_FILES)(
-    "%s has zero runtime imports of env, prisma, inngest, pinecone, openrouter, or next",
+    "%s has zero runtime imports of env, prisma, inngest, pinecone, openrouter, openai-compatible, or next",
     (file) => {
       const source = readFileSync(join(ROOT, file), "utf8");
       const runtimeImports = collectRuntimeImports(source);
@@ -267,6 +268,34 @@ describe("lib/ai zero-env seam isolation", () => {
       expect(forbidden).toEqual([]);
     },
   );
+
+  it("keeps provider SDKs and env lazily imported inside lib/ai/index.ts", () => {
+    const source = readFileSync(join(ROOT, "lib/ai/index.ts"), "utf8");
+    const staticImportRe =
+      /(?:^|\n)[ \t]*(?:import|export)\s+(type\s+)?(?:([^;]*?)\s+from\s+)?["']([^"']+)["']/g;
+    let match: RegExpExecArray | null;
+    while ((match = staticImportRe.exec(source)) !== null) {
+      const [, typeKeyword, clause, moduleSource] = match;
+      if (typeKeyword) continue;
+      if (clause && clause.trim().startsWith("type ")) continue;
+      expect(
+        AI_FORBIDDEN_RUNTIME_IMPORT_PATTERNS.some((pattern) =>
+          pattern.test(moduleSource),
+        ),
+        moduleSource,
+      ).toBe(false);
+    }
+
+    for (const moduleSource of [
+      "@/env.mjs",
+      "@openrouter/ai-sdk-provider",
+      "@ai-sdk/openai-compatible",
+    ]) {
+      expect(source, moduleSource).toContain(`import("${moduleSource}")`);
+    }
+    expect(source).toMatch(/(?:async\s+)?function\s+getNanoGpt\b/);
+    expect(source).toMatch(/(?:async\s+)?function\s+getLanguageModel\b/);
+  });
 });
 
 describe("lib/media zero-env seam isolation", () => {

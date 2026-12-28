@@ -21,8 +21,15 @@ function importSources(source: string): string[] {
 }
 
 const OPTIONAL_AI_ENV_VARS = [
+  "AI_PROVIDER",
+  "NANOGPT_API_KEY",
+  "NANOGPT_BASE_URL",
+  "AI_CHAT_MODEL",
+  "AI_RECOMMENDATION_MODEL",
+  "AI_VISION_MODEL",
   "OPENROUTER_CHAT_MODEL",
   "OPENROUTER_RECOMMENDATION_MODEL",
+  "OPENROUTER_VISION_MODEL",
   "PINECONE_NAMESPACE",
 ] as const;
 
@@ -112,16 +119,27 @@ describe("public Mara, BotID, and repo knowledge wiring", () => {
     expect(source).toMatch(/assistant\.respond\s*\(\s*request,\s*options\s*\)/);
   });
 
-  it("disables reasoning tokens on the Mara chat model so maxOutputTokens is reserved for visible replies", () => {
+  it("suppresses reasoning tokens for both OpenRouter and NanoGPT Mara chat models", () => {
     const source = readSource("lib/ai/index.ts");
+    const modelBlock = source.slice(
+      source.indexOf("async function getLanguageModel"),
+      source.indexOf("let maraAssistantPromise"),
+    );
     const maraBlock = source.slice(
       source.indexOf("async function getMaraAssistant()"),
       source.indexOf("let treeRecommenderPromise"),
     );
 
-    expect(maraBlock).toMatch(
-      /openRouter\.chat\(\s*env\.OPENROUTER_CHAT_MODEL\?\.\s*trim\(\)\s*\|\|\s*DEFAULT_CHAT_MODEL,\s*\{\s*reasoning:\s*\{\s*enabled:\s*false,\s*effort:\s*["']none["']\s*\}\s*\}/,
+    expect(modelBlock).toMatch(
+      /openRouter\.chat\(\s*modelId\s*,\s*\{\s*reasoning:\s*\{\s*enabled:\s*false,\s*effort:\s*["']none["']\s*\}\s*,?\s*\}\s*\)/,
     );
+    expect(modelBlock).toMatch(
+      /role\s*===\s*["']chat["'][\s\S]*?getNanoGpt\(\s*\{\s*disableReasoning:\s*true\s*\}\s*\)/,
+    );
+    expect(source).toMatch(
+      /transformRequestBody:\s*\(args\)\s*=>\s*\(\{\s*\.\.\.args,\s*reasoning_effort:\s*["']none["']\s*,?\s*\}\)/,
+    );
+    expect(maraBlock).toMatch(/getLanguageModel\(\s*["']chat["']\s*\)/);
   });
 });
 
@@ -246,7 +264,7 @@ describe("tree recommendation Inngest wiring", () => {
 
 describe("AI env override configuration", () => {
   it.each(["env.mjs", ".env.example"])(
-    "%s declares optional AI override variables and drops the six unused variables",
+    "%s declares optional AI provider/override variables and drops the six unused variables",
     (file) => {
       const source = readSource(file);
 
@@ -259,7 +277,7 @@ describe("AI env override configuration", () => {
     },
   );
 
-  it("env.mjs registers all three optional overrides in both server and runtimeEnv", () => {
+  it("env.mjs registers all optional AI variables in both server and runtimeEnv and makes provider keys optional", () => {
     const source = readSource("env.mjs");
     const serverBlock = source.slice(
       source.indexOf("server:"),
@@ -271,21 +289,50 @@ describe("AI env override configuration", () => {
       expect(serverBlock, `server.${name}`).toContain(name);
       expect(runtimeEnvBlock, `runtimeEnv.${name}`).toContain(name);
     }
+
+    expect(source).toContain("optionalTrimmedUrl");
+    expect(serverBlock).toMatch(
+      /AI_PROVIDER:\s*z\.enum\(\[\s*["']openrouter["']\s*,\s*["']nanogpt["']\s*\]\)\.optional\(\)/,
+    );
+    expect(serverBlock).toMatch(
+      /NANOGPT_API_KEY:\s*z\.string\(\)\.optional\(\)/,
+    );
+    expect(serverBlock).toMatch(/NANOGPT_BASE_URL:\s*optionalTrimmedUrl/);
+    expect(serverBlock).toMatch(
+      /OPENROUTER_API_KEY:\s*z\.string\(\)\.optional\(\)/,
+    );
+    expect(serverBlock).not.toMatch(
+      /OPENROUTER_API_KEY:\s*z\.string\(\)\.min\(1\)/,
+    );
   });
 
-  it("lib/ai/index.ts reads the three overrides from env with no process.env bridge", () => {
+  it("lib/ai/index.ts routes models through resolveAiConfig and getLanguageModel with no process.env bridge", () => {
     const source = readSource("lib/ai/index.ts");
 
+    expect(source).not.toMatch(/process\.env/);
+    expect(source).toContain("resolveAiConfig");
     expect(source).toMatch(
-      /env\.OPENROUTER_CHAT_MODEL\?\.\s*trim\(\)\s*\|\|\s*DEFAULT_CHAT_MODEL/,
+      /(?:async\s+)?function\s+getLanguageModel\s*\(\s*role:\s*AiTaskRole\s*\)/,
+    );
+    expect(source).toMatch(/resolveAiConfig\(\s*env\s*\)/);
+    expect(source).toMatch(/getLanguageModel\(\s*["']chat["']\s*\)/);
+    expect(source).toMatch(/getLanguageModel\(\s*["']recommendation["']\s*\)/);
+    expect(source).toMatch(/getLanguageModel\(\s*["']vision["']\s*\)/);
+    expect(source).toMatch(
+      /OPENROUTER_API_KEY is required when AI_PROVIDER=openrouter/,
     );
     expect(source).toMatch(
-      /env\.OPENROUTER_RECOMMENDATION_MODEL\?\.\s*trim\(\)\s*\|\|\s*DEFAULT_RECOMMENDATION_MODEL/,
+      /NANOGPT_API_KEY is required when AI_PROVIDER=nanogpt/,
+    );
+    expect(source).toMatch(
+      /env\.NANOGPT_API_KEY\?\.\s*trim\(\)/,
+    );
+    expect(source).toMatch(
+      /env\.OPENROUTER_API_KEY\?\.\s*trim\(\)/,
     );
     expect(source).toMatch(
       /env\.PINECONE_NAMESPACE\?\.\s*trim\(\)\s*\|\|\s*DEFAULT_PINECONE_NAMESPACE/,
     );
-    expect(source).not.toMatch(/process\.env/);
   });
 });
 
