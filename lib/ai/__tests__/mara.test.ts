@@ -256,6 +256,78 @@ describe("createMaraAssistant", () => {
     expect(systemMessage.content).not.toContain("below threshold");
   });
 
+  it("applies guest policy limits and maxOutputTokens per access tier", async () => {
+    const model = createMockStreamingTextModel("Hi");
+    const retriever = createScriptedKnowledgeRetriever();
+    const mara = createMaraAssistant({ model, retriever });
+
+    const guestTooLong = await mara.respond(
+      postJson({ messages: [userMessage("a".repeat(650))] }),
+      { tier: "guest" },
+    );
+    expect(guestTooLong.status).toBe(400);
+    await expect(guestTooLong.json()).resolves.toEqual({
+      error: "Message is too long",
+    });
+
+    const guestOk = await mara.respond(
+      postJson({ messages: [userMessage("Hello")] }),
+      { tier: "guest" },
+    );
+    expect(guestOk.status).toBe(200);
+    await guestOk.text();
+    expect(model.doStreamCalls[0]?.maxOutputTokens).toBe(450);
+
+    const authOk = await mara.respond(
+      postJson({ messages: [userMessage("Hello")] }),
+      { tier: "authenticated" },
+    );
+    expect(authOk.status).toBe(200);
+    await authOk.text();
+    expect(model.doStreamCalls[1]?.maxOutputTokens).toBe(900);
+
+    const authLong = await mara.respond(
+      postJson({ messages: [userMessage("a".repeat(650))] }),
+      { tier: "authenticated" },
+    );
+    expect(authLong.status).toBe(200);
+    await authLong.text();
+  });
+
+  it("keeps source headers from structured retrieval matches in the system prompt", async () => {
+    const model = createMockStreamingTextModel("Answer");
+    const retriever = createScriptedKnowledgeRetriever({
+      matches: [
+        {
+          score: 0.9,
+          text: "Plant a tree and snap a live photo.",
+          source: "/blog/how-to-plant-a-tree",
+          title: "How to Plant a Tree",
+          section: "Step by Step",
+          layer: "plain",
+        },
+      ],
+    });
+    const mara = createMaraAssistant({ model, retriever });
+
+    const response = await mara.respond(
+      postJson({ messages: [userMessage("How do I plant?")] }),
+      { tier: "guest" },
+    );
+    expect(response.status).toBe(200);
+    await response.text();
+
+    const systemMessage = model.doStreamCalls[0]?.prompt[0];
+    expect(systemMessage?.role).toBe("system");
+    if (systemMessage?.role !== "system") return;
+    expect(systemMessage.content).toContain(
+      "[Source: How to Plant a Tree (/blog/how-to-plant-a-tree)]",
+    );
+    expect(systemMessage.content).toContain(
+      "Plant a tree and snap a live photo.",
+    );
+  });
+
   it("never leaks uid, username, or User identity from request extras into prompts or retrieval", async () => {
     const model = createMockStreamingTextModel("Hi");
     const retriever = createScriptedKnowledgeRetriever();

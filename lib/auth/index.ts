@@ -24,9 +24,14 @@ import {
   type CallerAuth,
   type Session,
 } from "./core";
-import { createHttpAuth, type HttpAuth, type SessionHandlers } from "./http";
+import {
+  createHttpAuth,
+  extractBearerToken,
+  type HttpAuth,
+  type SessionHandlers,
+} from "./http";
 
-export { EMPTY_SESSION };
+export { EMPTY_SESSION, extractBearerToken };
 export type { AdminCaller, Caller, Session };
 
 let cachedAuth: CallerAuth | undefined;

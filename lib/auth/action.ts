@@ -8,6 +8,7 @@ import type {
 export type ActionAuthFailure = {
   readonly success: false;
   readonly error: string;
+  readonly status?: 401 | 403 | 503;
 };
 
 type ActionAuthResult<C extends Caller = Caller> =
@@ -28,9 +29,14 @@ export type ActionAuth = {
 function failureResult(
   failure: NonAdminAuthFailure | { readonly message: string },
 ): ActionAuthResult<never> {
+  const status = "status" in failure ? failure.status : undefined;
   return {
     ok: false,
-    result: { success: false, error: failure.message },
+    result: {
+      success: false,
+      error: failure.message,
+      ...(status !== undefined ? { status } : {}),
+    },
   };
 }
 

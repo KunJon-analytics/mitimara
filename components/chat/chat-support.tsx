@@ -27,9 +27,9 @@ import ChatInputForm from "./chat-input-form";
 import useCurrentSession from "../providers/session-provider";
 
 const STARTER_PROMPTS = [
-  "How does 3-stage verification work?",
-  "How do operational Ecosystem Points and refills work?",
-  "How do 28-day Reward Epochs pay out?",
+  "How do I plant a tree and earn Pi?",
+  "How can I earn Pi by checking nearby trees?",
+  "How do donations and local tree drives work?",
 ] as const;
 
 export default function ChatSupport() {
@@ -41,8 +41,10 @@ export default function ChatSupport() {
       api: "/api/ai-chat",
     }),
     onError(error) {
-      toast.error(`Error while processing your request`, {
-        description: "please come back later or chat us up on telegram",
+      toast.error("Mara couldn't answer that right now", {
+        description: session.isLoggedIn
+          ? "Please try again in a moment, or reach us on Telegram if the limit continues."
+          : "Guest chats have shorter limits. Sign in with Pi for longer chats, or reach us on Telegram if you are rate-limited.",
       });
       console.log({ error });
     },
@@ -71,10 +73,12 @@ export default function ChatSupport() {
     const text = rawText.trim();
     if (!text || isLoading) return;
 
-    sendMessage(
-      { text },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
-    );
+    const headers: Record<string, string> = {};
+    if (session.isLoggedIn && accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+
+    sendMessage({ text }, { headers });
   };
 
   const submitMessage = () => {
@@ -97,10 +101,6 @@ export default function ChatSupport() {
     }
   };
 
-  if (!session.isLoggedIn) {
-    return null;
-  }
-
   return (
     <ExpandableChat
       icon={<Bot className="h-6 w-6" />}
@@ -112,15 +112,17 @@ export default function ChatSupport() {
           Mara Assistant
         </h2>
         <p className="text-sm text-muted-foreground">
-          Ask about 3-stage verification, operational points, or 28-day Reward
-          Epochs.
+          Ask about planting trees, checking nearby trees, or funding with Pi.
         </p>
-        <div className="flex items-center gap-2 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
           <Button variant="secondary" asChild>
-            <Link href={"/telegram"}>Telegram</Link>
+            <Link href={"/docs"}>Docs</Link>
           </Button>
           <Button variant="secondary" asChild>
             <Link href={"/#faq"}>See FAQ</Link>
+          </Button>
+          <Button variant="secondary" asChild>
+            <Link href={"/telegram"}>Telegram</Link>
           </Button>
         </div>
       </ExpandableChatHeader>

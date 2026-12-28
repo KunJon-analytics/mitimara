@@ -1,14 +1,14 @@
 import { knowledgeIndexer } from "@/lib/ai";
 
-const DEFAULT_SITE_URL = "https://mitimara.com/sitemap.xml";
-
 type CliOptions = Readonly<{
-  siteUrl: string;
+  mode: "repo" | "sitemap";
+  siteUrl?: string;
   dryRun: boolean;
 }>;
 
 function parseArgs(argv: readonly string[]): CliOptions | null {
-  let siteUrl = DEFAULT_SITE_URL;
+  let mode: "repo" | "sitemap" = "repo";
+  let siteUrl: string | undefined;
   let dryRun = false;
 
   for (const arg of argv) {
@@ -22,13 +22,19 @@ function parseArgs(argv: readonly string[]): CliOptions | null {
         );
         return null;
       }
+      mode = "sitemap";
       siteUrl = value;
     } else if (/^https?:\/\//i.test(arg)) {
+      mode = "sitemap";
       siteUrl = arg;
     }
   }
 
-  return { siteUrl, dryRun };
+  return {
+    mode,
+    ...(siteUrl !== undefined ? { siteUrl } : {}),
+    dryRun,
+  };
 }
 
 async function main(): Promise<number> {
@@ -36,10 +42,14 @@ async function main(): Promise<number> {
   if (options === null) {
     return 1;
   }
-  const { siteUrl, dryRun } = options;
+  const { mode, siteUrl, dryRun } = options;
 
   try {
-    const report = await knowledgeIndexer.reindex({ siteUrl, dryRun });
+    const report = await knowledgeIndexer.reindex({
+      mode,
+      ...(siteUrl !== undefined ? { siteUrl } : {}),
+      dryRun,
+    });
     console.log(JSON.stringify(report, null, 2));
     return report.outcome === "no_chunks" ? 1 : 0;
   } catch (error) {

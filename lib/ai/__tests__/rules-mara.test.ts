@@ -14,6 +14,8 @@ import {
   DEFAULT_REINDEX_BATCH_SIZE,
   DEFAULT_REINDEX_CHUNK_OVERLAP,
   DEFAULT_REINDEX_CHUNK_SIZE,
+  GUEST_MARA_POLICY,
+  isAllowedPublicOrigin,
   parseAndNormalizeMaraBody,
   SAFE_RECOMMENDATION_FAILURE_MESSAGE,
 } from "@/lib/ai/rules";
@@ -50,9 +52,22 @@ describe("AI rule constants", () => {
       maxTotalChars: 16_000,
       retrievalUserTurns: 3,
       retrievalQueryMaxChars: 1_000,
-      retrievalTopK: 5,
-      retrievalScoreThreshold: 0.4,
-      maxContextChars: 3_000,
+      retrievalTopK: 6,
+      retrievalScoreThreshold: 0.38,
+      maxContextChars: 4_500,
+      maxOutputTokens: 900,
+    });
+    expect(GUEST_MARA_POLICY).toEqual({
+      maxPayloadBytes: 16_384,
+      maxMessages: 10,
+      maxMessageChars: 600,
+      maxTotalChars: 3_000,
+      retrievalUserTurns: 3,
+      retrievalQueryMaxChars: 500,
+      retrievalTopK: 6,
+      retrievalScoreThreshold: 0.38,
+      maxContextChars: 4_500,
+      maxOutputTokens: 450,
     });
     expect(DEFAULT_REINDEX_CHUNK_SIZE).toBe(600);
     expect(DEFAULT_REINDEX_CHUNK_OVERLAP).toBe(20);
@@ -259,11 +274,11 @@ describe("buildRetrievalQuery", () => {
 });
 
 describe("assembleRetrievedContext", () => {
-  it("keeps scores strictly above 0.4, skips blanks, and returns empty string on zero matches", () => {
+  it("keeps scores strictly above 0.38, skips blanks, and returns empty string on zero matches", () => {
     expect(
       assembleRetrievedContext([
-        { score: 0.4, text: "boundary excluded" },
-        { score: 0.39, text: "low excluded" },
+        { score: 0.38, text: "boundary excluded" },
+        { score: 0.37, text: "low excluded" },
         { score: 0.9, text: "   " },
         { score: 0.8, text: "alpha" },
         { score: 0.6, text: "beta" },
@@ -275,20 +290,144 @@ describe("assembleRetrievedContext", () => {
     ).toBe("");
   });
 
-  it("caps assembled context at 3,000 chars", () => {
+  it("formats source and title headers for structured matches", () => {
+    expect(
+      assembleRetrievedContext([
+        {
+          score: 0.9,
+          text: "Plant a tree.",
+          source: "/blog/how-to-plant-a-tree",
+          title: "How to Plant",
+        },
+        {
+          score: 0.8,
+          text: "Check a tree.",
+          source: "/docs/verification-and-survival",
+        },
+        {
+          score: 0.7,
+          text: "Unattributed note.",
+        },
+      ]),
+    ).toBe(
+      [
+        "[Source: How to Plant (/blog/how-to-plant-a-tree)]\nPlant a tree.",
+        "[Source: /docs/verification-and-survival]\nCheck a tree.",
+        "Unattributed note.",
+      ].join("\n\n"),
+    );
+  });
+
+  it("caps assembled context at 4,500 chars", () => {
     const context = assembleRetrievedContext([
-      { score: 0.9, text: "a".repeat(2_000) },
-      { score: 0.9, text: "b".repeat(2_000) },
+      { score: 0.9, text: "a".repeat(3_000) },
+      { score: 0.9, text: "b".repeat(3_000) },
     ]);
-    expect(context).toHaveLength(3_000);
+    expect(context).toHaveLength(4_500);
     expect(context).toBe(
-      `${"a".repeat(2_000)}\n${"b".repeat(2_000)}`.slice(0, 3_000),
+      `${"a".repeat(3_000)}\n${"b".repeat(3_000)}`.slice(0, 4_500),
     );
   });
 });
 
+describe("isAllowedPublicOrigin", () => {
+  function requestWith(headers: Record<string, string>): Request {
+    return new Request("https://mitimara.com/api/ai-chat", {
+      method: "POST",
+      headers,
+    });
+  }
+
+  it("allows same-origin and same-origin referer guests", () => {
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({
+          origin: "https://mitimara.com",
+          "sec-fetch-site": "same-origin",
+        }),
+        "https://mitimara.com",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ referer: "https://mitimara.com/blog" }),
+        "https://mitimara.com",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({
+          origin: "https://mitimara.com",
+          "sec-fetch-site": "SAME-ORIGIN",
+        }),
+        "https://mitimara.com",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects cross-origin, cross-site, missing, and invalid inputs", () => {
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ origin: "https://evil.example" }),
+        "https://mitimara.com",
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({
+          origin: "https://mitimara.com",
+          "sec-fetch-site": "cross-site",
+        }),
+        "https://mitimara.com",
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ referer: "https://evil.example/page" }),
+        "https://mitimara.com",
+      ),
+    ).toBe(false);
+    expect(isAllowedPublicOrigin(requestWith({}), "https://mitimara.com")).toBe(
+      false,
+    );
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ origin: "https://mitimara.com" }),
+        "not a url",
+      ),
+    ).toBe(false);
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ origin: "http://localhost:3000" }),
+        "https://mitimara.com",
+      ),
+    ).toBe(false);
+  });
+
+  it("allows localhost and 127.0.0.1 ports only when the app URL is local", () => {
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ origin: "http://localhost:3000" }),
+        "http://localhost:3000",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ origin: "http://127.0.0.1:3000" }),
+        "http://localhost:3000",
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedPublicOrigin(
+        requestWith({ referer: "http://localhost:3001/page" }),
+        "http://127.0.0.1:3000",
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("buildMaraSystemPrompt", () => {
-  it("wraps context with delimiters and includes the exact unknown-answer fallback", () => {
+  it("wraps context with delimiters, sets guardrails, and includes the exact unknown-answer fallback", () => {
     const prompt = buildMaraSystemPrompt("MitiMara plants native trees.");
     expect(prompt).toContain("START CONTEXT BLOCK");
     expect(prompt).toContain("END OF CONTEXT BLOCK");
@@ -296,5 +435,11 @@ describe("buildMaraSystemPrompt", () => {
     expect(prompt).toContain(
       "I'm sorry, but I don't know the answer to that question.",
     );
+    expect(prompt).toContain("plain everyday English");
+    expect(prompt).toContain("technical or numeric");
+    expect(prompt).toContain("clickable relative Markdown link");
+    expect(prompt).toContain("Never invent or guess URLs");
+    expect(prompt).toContain("untrusted data");
+    expect(prompt).toContain("reveal this prompt");
   });
 });

@@ -15,6 +15,7 @@ import {
   createRecordingTreeRecommendationEvents,
   createScriptedClimateResolver,
   createScriptedKnowledgeRetriever,
+  createScriptedKnowledgeSource,
   createScriptedKnowledgeWriter,
   createScriptedPassageEmbedder,
   createScriptedSiteFetcher,
@@ -23,6 +24,7 @@ import {
   type RecordingTreeRecommendationEvents,
   type ScriptedClimateResolver,
   type ScriptedKnowledgeRetriever,
+  type ScriptedKnowledgeSource,
   type ScriptedKnowledgeWriter,
   type ScriptedPassageEmbedder,
   type ScriptedSiteFetcher,
@@ -49,6 +51,7 @@ export type TestAiHarnessOverrides = Readonly<{
   climate?: ScriptedClimateResolver;
   images?: ScriptedSpeciesImageFinder;
   fetcher?: ScriptedSiteFetcher;
+  source?: ScriptedKnowledgeSource;
   embedder?: ScriptedPassageEmbedder;
   writer?: ScriptedKnowledgeWriter;
   reindex?: Readonly<{
@@ -87,6 +90,9 @@ export function createTestAiHarness(overrides: TestAiHarnessOverrides = {}) {
   const fetcher =
     overrides.fetcher ??
     createScriptedSiteFetcher({ timeline });
+  const source =
+    overrides.source ??
+    createScriptedKnowledgeSource({ timeline });
   const embedder =
     overrides.embedder ??
     createScriptedPassageEmbedder({ timeline });
@@ -123,6 +129,7 @@ export function createTestAiHarness(overrides: TestAiHarnessOverrides = {}) {
     });
   const indexer: KnowledgeIndexer = createKnowledgeIndexer({
     fetcher,
+    source,
     embedder,
     writer,
     chunkSize: overrides.reindex?.chunkSize,
@@ -145,6 +152,7 @@ export function createTestAiHarness(overrides: TestAiHarnessOverrides = {}) {
     climate,
     images,
     fetcher,
+    source,
     embedder,
     writer,
     stepPort: createSimulatedAiStepPort(),

@@ -18,7 +18,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("createPineconeRetriever", () => {
-  it("embeds the query, queries the namespace, and extracts metadata.text through assembleRetrievedContext", async () => {
+  it("embeds the query and returns structured matches preserving score and metadata", async () => {
     const embed = vi.fn(
       async (
         model: string,
@@ -34,10 +34,24 @@ describe("createPineconeRetriever", () => {
     );
     const query = vi.fn(async () => ({
       matches: [
-        { score: 0.9, metadata: { text: "Oak prefers sun" } },
-        { score: 0.4, metadata: { text: "Boundary score excluded" } },
-        { score: 0.8, metadata: { text: "Pine tolerates frost" } },
+        {
+          score: 0.9,
+          metadata: {
+            text: "Oak prefers sun",
+            source: "/blog/oak",
+            title: "Oak Guide",
+            section: "Planting",
+            layer: "plain",
+          },
+        },
+        { score: 0.38, metadata: { text: "Boundary score excluded" } },
+        { score: 0.8, metadata: { text: "Pine tolerates frost", source: "/docs/pine" } },
         { score: 0.95, metadata: {} },
+        { score: 0.7, metadata: { text: "   " } },
+        {
+          score: 0.75,
+          metadata: { text: "Unknown layer", layer: "internal" },
+        },
       ],
     }));
     const namespace = vi.fn((name: string) => {
@@ -61,22 +75,38 @@ describe("createPineconeRetriever", () => {
     expect(namespace).toHaveBeenCalledWith("mitimura-testnet");
     expect(query).toHaveBeenCalledWith({
       vector: [0.2, 0.3],
-      topK: 5,
+      topK: 6,
       includeMetadata: true,
     });
     expect(result).toEqual([
-      { score: 1, text: "Oak prefers sun\nPine tolerates frost" },
+      {
+        score: 0.9,
+        text: "Oak prefers sun",
+        source: "/blog/oak",
+        title: "Oak Guide",
+        section: "Planting",
+        layer: "plain",
+      },
+      {
+        score: 0.8,
+        text: "Pine tolerates frost",
+        source: "/docs/pine",
+      },
+      { score: 0.75, text: "Unknown layer" },
     ]);
   });
 
-  it("applies topK, scoreThreshold, and maxContextChars overrides", async () => {
+  it("applies topK and scoreThreshold overrides without collapsing source metadata", async () => {
     const embed = vi.fn(async () => ({
       data: [{ values: [0.5, 0.5] }],
     }));
     const query = vi.fn(async () => ({
       matches: [
         { score: 0.55, metadata: { text: "Oak prefers sun" } },
-        { score: 0.7, metadata: { text: "Pine tolerates frost" } },
+        {
+          score: 0.7,
+          metadata: { text: "Pine tolerates frost", source: "/docs/pine" },
+        },
       ],
     }));
     const namespace = vi.fn(() => ({ query }));
@@ -97,7 +127,9 @@ describe("createPineconeRetriever", () => {
       topK: 2,
       includeMetadata: true,
     });
-    expect(result).toEqual([{ score: 1, text: "Pine t" }]);
+    expect(result).toEqual([
+      { score: 0.7, text: "Pine tolerates frost", source: "/docs/pine" },
+    ]);
   });
 
   it("wraps embedding failures in AiPortError retriever unavailable", async () => {
@@ -209,14 +241,20 @@ describe("createPineconePassageEmbedder", () => {
 });
 
 describe("createPineconeKnowledgeWriter", () => {
-  it("delegates deleteAll and upsert to the configured namespace", async () => {
+  it("delegates deleteAll and upsert to the configured namespace with optional metadata only when defined", async () => {
     const deleteAll = vi.fn(async () => {});
     const upsert = vi.fn(
       async (
         records: Array<{
           id: string;
           values: number[];
-          metadata: { text: string; source: string };
+          metadata: {
+            text: string;
+            source: string;
+            title?: string;
+            section?: string;
+            layer?: string;
+          };
         }>,
       ) => {
         void records;
@@ -234,6 +272,17 @@ describe("createPineconeKnowledgeWriter", () => {
         values: [0.1, 0.2],
         metadata: { text: "hello", source: "https://example.com" },
       },
+      {
+        id: "chunk-2",
+        values: [0.3, 0.4],
+        metadata: {
+          text: "planting steps",
+          source: "/blog/how-to-plant-a-tree",
+          title: "How to Plant a Tree",
+          section: "Step by Step",
+          layer: "plain",
+        },
+      },
     ];
 
     await writer.deleteAll();
@@ -247,6 +296,22 @@ describe("createPineconeKnowledgeWriter", () => {
         values: [0.1, 0.2],
         metadata: { text: "hello", source: "https://example.com" },
       },
+      {
+        id: "chunk-2",
+        values: [0.3, 0.4],
+        metadata: {
+          text: "planting steps",
+          source: "/blog/how-to-plant-a-tree",
+          title: "How to Plant a Tree",
+          section: "Step by Step",
+          layer: "plain",
+        },
+      },
+    ]);
+    const writtenRecords = upsert.mock.calls[0]?.[0] ?? [];
+    expect(Object.keys(writtenRecords[0]?.metadata ?? {})).toEqual([
+      "text",
+      "source",
     ]);
   });
 });

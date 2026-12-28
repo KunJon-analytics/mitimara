@@ -40,9 +40,26 @@ export type AiStepPort = Readonly<{
   run<T>(id: string, fn: () => Promise<T>): Promise<T>;
 }>;
 
+export type KnowledgeLayer = "plain" | "technical" | "app";
+
+export type KnowledgeDocument = Readonly<{
+  source: string;
+  title: string;
+  layer: KnowledgeLayer;
+  content: string;
+}>;
+
+export type KnowledgeSource = Readonly<{
+  loadDocuments(): Promise<readonly KnowledgeDocument[]>;
+}>;
+
 export type VectorMatch = Readonly<{
   score: number;
   text: string;
+  source?: string;
+  title?: string;
+  section?: string;
+  layer?: KnowledgeLayer;
 }>;
 
 export type KnowledgeRecord = Readonly<{
@@ -51,6 +68,9 @@ export type KnowledgeRecord = Readonly<{
   metadata: Readonly<{
     text: string;
     source: string;
+    title?: string;
+    section?: string;
+    layer?: KnowledgeLayer;
   }>;
 }>;
 
@@ -79,6 +99,13 @@ export type MaraPolicy = Readonly<{
   retrievalTopK: number;
   retrievalScoreThreshold: number;
   maxContextChars: number;
+  maxOutputTokens: number;
+}>;
+
+export type MaraAccessTier = "guest" | "authenticated";
+
+export type MaraRespondOptions = Readonly<{
+  tier?: MaraAccessTier;
 }>;
 
 export type MaraFailureCode =
@@ -105,7 +132,7 @@ export type MaraParseResult =
     }>;
 
 export type MaraAssistant = Readonly<{
-  respond(request: Request): Promise<Response>;
+  respond(request: Request, options?: MaraRespondOptions): Promise<Response>;
 }>;
 
 export type MaraDeps = Readonly<{
@@ -282,6 +309,8 @@ export type TreeRecommendationWorkerDeps = Readonly<{
 
 export type ReindexReport = Readonly<{
   outcome: "no_chunks" | "dry_run" | "reindexed";
+  mode?: "repo" | "sitemap";
+  byLayer?: Readonly<Record<KnowledgeLayer, number>>;
   pages: number;
   chunks: number;
   embedded: number;
@@ -290,12 +319,17 @@ export type ReindexReport = Readonly<{
 
 export type KnowledgeIndexer = Readonly<{
   reindex(
-    input: Readonly<{ siteUrl: string; dryRun?: boolean }>,
+    input: Readonly<{
+      siteUrl?: string;
+      mode?: "repo" | "sitemap";
+      dryRun?: boolean;
+    }>,
   ): Promise<ReindexReport>;
 }>;
 
 export type KnowledgeIndexerDeps = Readonly<{
-  fetcher: SiteFetcher;
+  fetcher?: SiteFetcher;
+  source?: KnowledgeSource;
   embedder: PassageEmbedder;
   writer: KnowledgeWriter;
   chunkSize?: number;

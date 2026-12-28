@@ -10,13 +10,16 @@ import {
   buildMaraSystemPrompt,
   buildRetrievalQuery,
   DEFAULT_MARA_POLICY,
+  GUEST_MARA_POLICY,
   parseAndNormalizeMaraBody,
 } from "./rules";
 import type {
+  MaraAccessTier,
   MaraAssistant,
   MaraDeps,
   MaraFailureCode,
   MaraPolicy,
+  MaraRespondOptions,
 } from "./types";
 
 const RESPONSE_HEADERS = {
@@ -93,12 +96,17 @@ function failureMessage(code: MaraFailureCode): string {
 }
 
 export function createMaraAssistant(deps: MaraDeps): MaraAssistant {
-  const policy: MaraPolicy = deps.policy
-    ? { ...DEFAULT_MARA_POLICY, ...deps.policy }
-    : DEFAULT_MARA_POLICY;
+  function resolveTierPolicy(tier: MaraAccessTier | undefined): MaraPolicy {
+    const base = tier === "guest" ? GUEST_MARA_POLICY : DEFAULT_MARA_POLICY;
+    return deps.policy ? { ...base, ...deps.policy } : base;
+  }
 
   return {
-    async respond(request: Request): Promise<Response> {
+    async respond(
+      request: Request,
+      options?: MaraRespondOptions,
+    ): Promise<Response> {
+      const policy = resolveTierPolicy(options?.tier);
       const bounded = await readBoundedRequestBody(
         request,
         policy.maxPayloadBytes,
@@ -135,6 +143,7 @@ export function createMaraAssistant(deps: MaraDeps): MaraAssistant {
         model: deps.model,
         instructions: buildMaraSystemPrompt(context),
         messages: modelMessages,
+        maxOutputTokens: policy.maxOutputTokens,
       });
 
       return createUIMessageStreamResponse({

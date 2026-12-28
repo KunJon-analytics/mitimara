@@ -36,32 +36,80 @@ const REMOVED_ENV_VARS = [
 ] as const;
 
 describe("AI chat route wiring", () => {
-  it("delegates through withCaller to maraAssistant.respond(req)", () => {
+  it("wires createAiChatPostHandler with maraAssistant, auth, BotID, and app URL", () => {
     const source = readSource("app/api/ai-chat/route.ts");
 
+    expect(source).toMatch(
+      /import\s*\{[^}]*\bcheckBotId\b[^}]*\}\s*from\s*["']botid\/server["']/,
+    );
+    expect(source).toMatch(
+      /import\s*\{[^}]*\benv\b[^}]*\}\s*from\s*["']@\/env\.mjs["']/,
+    );
     expect(source).toMatch(
       /import\s*\{[^}]*\bmaraAssistant\b[^}]*\}\s*from\s*["']@\/lib\/ai["']/,
     );
     expect(source).toMatch(
-      /import\s*\{[^}]*\bwithCaller\b[^}]*\}\s*from\s*["']@\/lib\/auth["']/,
+      /import\s*\{[^}]*\bcreateAiChatPostHandler\b[^}]*\}\s*from\s*["']@\/lib\/ai\/chat-route["']/,
     );
-    expect(source).toMatch(/export\s+const\s+POST\s*=\s*withCaller\s*\(/);
-    expect(source).toMatch(/maraAssistant\.respond\s*\(\s*req\s*\)/);
-    expect(source.indexOf("withCaller")).toBeLessThan(
-      source.indexOf("maraAssistant.respond"),
+    expect(source).toMatch(
+      /import\s*\{[^}]*\bextractBearerToken\b[^}]*\brequireCaller\b[^}]*\}\s*from\s*["']@\/lib\/auth["']/,
+    );
+    expect(source).toMatch(
+      /export\s+const\s+POST\s*=\s*createAiChatPostHandler\s*\(/,
+    );
+    expect(source).toMatch(/appUrl:\s*env\.NEXT_PUBLIC_APP_URL/);
+    expect(source).toMatch(/extractToken:\s*extractBearerToken/);
+    expect(source).toMatch(/requireCaller\s*\(\s*token\s*\)/);
+    expect(source).toContain("auth.result.status ?? 500");
+    expect(source).toMatch(/checkBot:\s*\(\)\s*=>\s*checkBotId\s*\(\s*\)/);
+    expect(source).toMatch(
+      /maraAssistant\.respond\s*\(\s*req,\s*options\s*\)/,
     );
   });
 
-  it("has no direct model, RAG, Prisma, or env imports", () => {
+  it("has no direct model, RAG, or Prisma imports", () => {
     const source = readSource("app/api/ai-chat/route.ts");
     const imports = importSources(source);
 
     expect(
       imports.filter((item) =>
-        /^ai$|^@\/ai\/|^@\/lib\/prisma$|^@\/env\.mjs$/.test(item),
+        /^ai$|^@\/ai\/|^@\/lib\/prisma$/.test(item),
       ),
     ).toEqual([]);
     expect(source).not.toMatch(/streamText|ragModel|getContext/);
+  });
+});
+
+describe("public Mara, BotID, and repo knowledge wiring", () => {
+  it("wraps next.config with BotID and initializes client protection on POST /api/ai-chat", () => {
+    const nextConfig = readSource("next.config.ts");
+    expect(nextConfig).toMatch(
+      /import\s*\{[^}]*\bwithBotId\b[^}]*\}\s*from\s*["']botid\/next\/config["']/,
+    );
+    expect(nextConfig).toMatch(/export\s+default\s+withBotId\s*\(\s*mdxNextConfig\s*\)/);
+
+    const clientInstrumentation = readSource("instrumentation-client.ts");
+    expect(clientInstrumentation).toMatch(
+      /import\s*\{[^}]*\binitBotId\b[^}]*\}\s*from\s*["']botid\/client\/core["']/,
+    );
+    expect(clientInstrumentation).toMatch(/initBotId\s*\(\s*\{/);
+    expect(clientInstrumentation).toMatch(/path:\s*["']\/api\/ai-chat["']/);
+    expect(clientInstrumentation).toMatch(/method:\s*["']POST["']/);
+  });
+
+  it("wires the repo knowledge source into the production knowledge indexer", () => {
+    const source = readSource("lib/ai/index.ts");
+
+    expect(source).toMatch(
+      /import\s*\{[^}]*\bloadRepoKnowledgeDocuments\b[^}]*\}\s*from\s*["']\.\/knowledge["']/,
+    );
+    expect(source).toMatch(
+      /source:\s*\{\s*loadDocuments:\s*\(\)\s*=>\s*loadRepoKnowledgeDocuments\(\)/,
+    );
+    expect(source).toMatch(
+      /async\s+respond\s*\(\s*request:\s*Request,\s*options\s*\)/,
+    );
+    expect(source).toMatch(/assistant\.respond\s*\(\s*request,\s*options\s*\)/);
   });
 });
 
@@ -281,13 +329,16 @@ describe("CLI re-indexer script wiring", () => {
     );
   });
 
-  it("supports --dry-run, --site=<url>, positional URL, default site, JSON report, and non-zero exit codes", () => {
+  it("supports repo default, --dry-run, --site=<url>, positional URL, JSON report, and non-zero exit codes", () => {
     const source = readSource("scripts/reindex-ai.ts");
 
     expect(source).toContain("--dry-run");
     expect(source).toMatch(/--site=/);
-    expect(source).toMatch(/https?:\/\//);
-    expect(source).toContain("https://mitimara.com/sitemap.xml");
+    expect(source).toContain("https?:");
+    expect(source).toMatch(
+      /let\s+mode:\s*["']repo["']\s*\|\s*["']sitemap["']\s*=\s*["']repo["']/,
+    );
+    expect(source).toMatch(/mode\s*=\s*["']sitemap["']/);
     expect(source).toMatch(/knowledgeIndexer\.reindex\s*\(/);
     expect(source).toMatch(/dryRun/);
     expect(source).toMatch(/JSON\.stringify\(\s*report/);

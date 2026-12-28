@@ -11,6 +11,7 @@ import {
   createSiteFetcher,
   createUnsplashSpeciesImageFinder,
 } from "./adapters";
+import { loadRepoKnowledgeDocuments } from "./knowledge";
 import { createMaraAssistant } from "./mara";
 import { createTreeRecommender } from "./recommender";
 import { createKnowledgeIndexer } from "./reindex";
@@ -225,6 +226,9 @@ async function getKnowledgeIndexer(): Promise<KnowledgeIndexer> {
       ]);
       return createKnowledgeIndexer({
         fetcher: createSiteFetcher(),
+        source: {
+          loadDocuments: () => loadRepoKnowledgeDocuments(),
+        },
         embedder: createPineconePassageEmbedder(pinecone.inference),
         writer: createPineconeKnowledgeWriter(
           pinecone.index(env.PINECONE_INDEX),
@@ -240,9 +244,9 @@ async function getKnowledgeIndexer(): Promise<KnowledgeIndexer> {
 }
 
 export const maraAssistant: MaraAssistant = {
-  async respond(request: Request): Promise<Response> {
+  async respond(request: Request, options): Promise<Response> {
     const assistant = await getMaraAssistant();
-    return assistant.respond(request);
+    return assistant.respond(request, options);
   },
 };
 

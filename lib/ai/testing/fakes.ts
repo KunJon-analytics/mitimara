@@ -1,8 +1,10 @@
 import type {
   AiStepPort,
   ClimateResolver,
+  KnowledgeDocument,
   KnowledgeRecord,
   KnowledgeRetriever,
+  KnowledgeSource,
   KnowledgeWriter,
   PassageEmbedder,
   SiteFetcher,
@@ -303,6 +305,42 @@ export type ScriptedSiteFetcher = SiteFetcher & {
   failNext(error?: unknown): void;
   failOn(url: string, error?: unknown): void;
 };
+
+export type ScriptedKnowledgeSource = KnowledgeSource & {
+  documents: KnowledgeDocument[];
+  loadCount: number;
+  setDocuments(documents: readonly KnowledgeDocument[]): void;
+  failNext(error?: unknown): void;
+};
+
+export function createScriptedKnowledgeSource(
+  options: Readonly<{
+    documents?: readonly KnowledgeDocument[];
+    timeline?: string[];
+  }> = {},
+): ScriptedKnowledgeSource {
+  const failures: unknown[] = [];
+
+  const source: ScriptedKnowledgeSource = {
+    documents: [...(options.documents ?? [])],
+    loadCount: 0,
+    setDocuments(documents) {
+      source.documents = [...documents];
+    },
+    failNext(error) {
+      failures.push(error ?? new Error("Knowledge source failed"));
+    },
+    async loadDocuments() {
+      options.timeline?.push("source:loadDocuments");
+      source.loadCount += 1;
+      if (failures.length > 0) {
+        throw failures.shift();
+      }
+      return source.documents.map((doc) => ({ ...doc }));
+    },
+  };
+  return source;
+}
 
 export function createScriptedSiteFetcher(
   options: Readonly<{

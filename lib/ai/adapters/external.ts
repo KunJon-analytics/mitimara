@@ -1,14 +1,14 @@
 import { isPlainRecord } from "@/lib/shared/guards";
 
-import { assembleRetrievedContext, DEFAULT_MARA_POLICY } from "../rules";
+import { DEFAULT_MARA_POLICY } from "../rules";
 import {
   AiPortError,
   type AiPortName,
   type ClimateResolver,
+  type KnowledgeLayer,
   type KnowledgeRecord,
   type KnowledgeRetriever,
   type KnowledgeWriter,
-  type MaraPolicy,
   type PassageEmbedder,
   type SiteFetcher,
   type SpeciesImageFinder,
@@ -74,6 +74,18 @@ type PineconeRetrieverIndexLike = Readonly<{
   namespace(namespace: string): PineconeQueryNamespaceLike;
 }>;
 
+function optionalString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function normalizeLayer(value: unknown): KnowledgeLayer | undefined {
+  return value === "plain" || value === "technical" || value === "app"
+    ? value
+    : undefined;
+}
+
 export function createPineconeRetriever(deps: {
   inference: PineconeInferenceLike;
   index: PineconeRetrieverIndexLike;
@@ -83,12 +95,11 @@ export function createPineconeRetriever(deps: {
   maxContextChars?: number;
 }): KnowledgeRetriever {
   const topK = deps.topK ?? DEFAULT_MARA_POLICY.retrievalTopK;
-  const policyOverrides: Partial<MaraPolicy> = {
-    retrievalScoreThreshold:
-      deps.scoreThreshold ?? DEFAULT_MARA_POLICY.retrievalScoreThreshold,
-    maxContextChars:
-      deps.maxContextChars ?? DEFAULT_MARA_POLICY.maxContextChars,
-  };
+  const scoreThreshold =
+    deps.scoreThreshold ?? DEFAULT_MARA_POLICY.retrievalScoreThreshold;
+  // Context length is applied by Mara's assembleRetrievedContext after
+  // source/title metadata is preserved on each structured match.
+  void deps.maxContextChars;
 
   return {
     async retrieve(query: string): Promise<readonly VectorMatch[]> {
@@ -107,18 +118,30 @@ export function createPineconeRetriever(deps: {
           .namespace(deps.namespace)
           .query({ vector, topK, includeMetadata: true });
 
-        const matches: VectorMatch[] = (response.matches ?? []).map(
-          (match) => ({
-            score: typeof match.score === "number" ? match.score : 0,
-            text:
-              typeof match.metadata?.text === "string"
-                ? match.metadata.text
-                : "",
-          }),
-        );
+        const matches: VectorMatch[] = [];
+        for (const match of response.matches ?? []) {
+          const score = typeof match.score === "number" ? match.score : 0;
+          if (!(score > scoreThreshold)) continue;
+          const metadata = match.metadata;
+          const text =
+            typeof metadata?.text === "string" ? metadata.text : "";
+          if (text.trim().length === 0) continue;
 
-        const context = assembleRetrievedContext(matches, policyOverrides);
-        return context.length > 0 ? [{ score: 1, text: context }] : [];
+          const source = optionalString(metadata?.source);
+          const title = optionalString(metadata?.title);
+          const section = optionalString(metadata?.section);
+          const layer = normalizeLayer(metadata?.layer);
+
+          matches.push({
+            score,
+            text,
+            ...(source !== undefined ? { source } : {}),
+            ...(title !== undefined ? { title } : {}),
+            ...(section !== undefined ? { section } : {}),
+            ...(layer !== undefined ? { layer } : {}),
+          });
+        }
+        return matches;
       } catch (error) {
         throw toPortError(
           "retriever",
@@ -173,10 +196,18 @@ export function createPineconePassageEmbedder(
   };
 }
 
+type PineconeWriterMetadata = {
+  text: string;
+  source: string;
+  title?: string;
+  section?: string;
+  layer?: KnowledgeLayer;
+};
+
 type PineconeWriterRecord = {
   id: string;
   values: number[];
-  metadata: { text: string; source: string };
+  metadata: PineconeWriterMetadata;
 };
 
 type PineconeWriterNamespaceLike = Readonly<{
@@ -205,14 +236,26 @@ export function createPineconeKnowledgeWriter(
     async upsert(records: readonly KnowledgeRecord[]): Promise<void> {
       try {
         await target.upsert(
-          records.map((record) => ({
-            id: record.id,
-            values: [...record.values],
-            metadata: {
+          records.map((record) => {
+            const metadata: PineconeWriterMetadata = {
               text: record.metadata.text,
               source: record.metadata.source,
-            },
-          })),
+            };
+            if (record.metadata.title !== undefined) {
+              metadata.title = record.metadata.title;
+            }
+            if (record.metadata.section !== undefined) {
+              metadata.section = record.metadata.section;
+            }
+            if (record.metadata.layer !== undefined) {
+              metadata.layer = record.metadata.layer;
+            }
+            return {
+              id: record.id,
+              values: [...record.values],
+              metadata,
+            };
+          }),
         );
       } catch (error) {
         throw toPortError("writer", error, "Pinecone upsert failed");

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 import createMDX from "@next/mdx";
+import { withBotId } from "botid/next/config";
 // import { withSentryConfig } from "@sentry/nextjs";
 
 // import { env } from "./env.mjs";
@@ -34,7 +35,7 @@ const withMDX = createMDX({
 // Merge MDX config with Next.js config
 const mdxNextConfig = withMDX(nextConfig);
 
-export default mdxNextConfig;
+export default withBotId(mdxNextConfig);
 
 // Make sure adding Sentry options is the last code to run before exporting
 // export default withSentryConfig(mdxNextConfig, {

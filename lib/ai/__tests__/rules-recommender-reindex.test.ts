@@ -4,16 +4,22 @@ import {
   buildChunkId,
   buildRecommendationPrompt,
   buildTreeRecommendationEventId,
+  chunkMarkdownDocument,
   chunkText,
   climateZoneFallback,
   httpsUrlOrNull,
   parseSitemapUrls,
   recommendationSchema,
   stripHtmlToText,
+  DEFAULT_MARKDOWN_CHUNK_OVERLAP,
+  DEFAULT_MARKDOWN_CHUNK_SIZE,
   DEFAULT_REINDEX_CHUNK_OVERLAP,
   DEFAULT_REINDEX_CHUNK_SIZE,
 } from "@/lib/ai/rules";
-import type { TreeRecommendationFields } from "@/lib/ai/types";
+import type {
+  KnowledgeDocument,
+  TreeRecommendationFields,
+} from "@/lib/ai/types";
 
 const validRecommendation: TreeRecommendationFields = {
   commonName: "Mango",
@@ -193,6 +199,69 @@ describe("chunkText", () => {
         .length,
     );
     expect(chunkText("short text")).toEqual(["short text"]);
+  });
+});
+
+describe("chunkMarkdownDocument", () => {
+  const doc: KnowledgeDocument = {
+    source: "/docs/example",
+    title: "Example Guide",
+    layer: "technical",
+    content: `# Example Guide
+
+Intro paragraph.
+
+## Planting
+
+Plant the tree carefully.
+
+### Checking
+
+Check the tree within two days.
+
+## Empty
+
+## Rewards
+
+${"reward ".repeat(220)}`,
+  };
+
+  it("uses 1,100/120 markdown defaults and prefixes each chunk with title and section", () => {
+    expect(DEFAULT_MARKDOWN_CHUNK_SIZE).toBe(1_100);
+    expect(DEFAULT_MARKDOWN_CHUNK_OVERLAP).toBe(120);
+
+    const chunks = chunkMarkdownDocument(doc);
+    expect(chunks.length).toBeGreaterThanOrEqual(4);
+    for (const chunk of chunks) {
+      expect(chunk.text.length).toBeLessThanOrEqual(1_100);
+      expect(chunk.text.startsWith(`[Example Guide — ${chunk.section}]\n`)).toBe(
+        true,
+      );
+    }
+    expect(chunks.some((chunk) => chunk.section === "Overview")).toBe(true);
+    expect(chunks.some((chunk) => chunk.section === "Planting")).toBe(true);
+    expect(chunks.some((chunk) => chunk.section === "Checking")).toBe(true);
+    expect(chunks.some((chunk) => chunk.section === "Empty")).toBe(false);
+    expect(
+      chunks.filter((chunk) => chunk.section === "Rewards").length,
+    ).toBeGreaterThan(1);
+    expect(
+      chunks
+        .map((chunk) => chunk.text)
+        .join("\n")
+        .includes("Intro paragraph."),
+    ).toBe(true);
+  });
+
+  it("keeps reduced body chunks under custom limits and validates arguments", () => {
+    const chunks = chunkMarkdownDocument(doc, 200, 20);
+    expect(chunks.length).toBeGreaterThan(0);
+    for (const chunk of chunks) {
+      expect(chunk.text.length).toBeLessThanOrEqual(200);
+      expect(chunk.text).toContain(`[Example Guide — ${chunk.section}]\n`);
+    }
+    expect(() => chunkMarkdownDocument(doc, 10, 10)).toThrow();
+    expect(() => chunkMarkdownDocument(doc, 0, 0)).toThrow();
   });
 });
 
