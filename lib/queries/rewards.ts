@@ -1,5 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { formatPiExplorerTxLink } from "./rules";
+
+export { formatPiExplorerTxLink };
 import type {
   CompletedTreeRecommendation,
   ExchangeDetails,

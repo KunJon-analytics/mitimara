@@ -21,6 +21,12 @@ const epochClaimSchema = z.object({
 
 export const epochPayoutClaimSchema = epochClaimSchema.extend({
   epochNumber: z.number(),
+  paymentStatus: z
+    .nativeEnum($Enums.PiTransactionStatus)
+    .nullable()
+    .optional()
+    .default(null),
+  piTransactionLink: z.string().nullable().optional().default(null),
 });
 
 const epochSummarySchema = z
@@ -34,10 +40,19 @@ const epochSummarySchema = z
     policingBudgetPi: z.number(),
     referralBudgetPi: z.number(),
     totalShares: poolTotalsSchema,
+    effectiveRatePi: poolTotalsSchema.optional(),
     user: z
       .object({
         shares: poolTotalsSchema,
         estimatedPayoutPi: poolTotalsSchema,
+        rolloverShares: poolTotalsSchema.optional(),
+        willRollOver: z
+          .object({
+            WORK: z.boolean(),
+            POLICING: z.boolean(),
+            REFERRAL: z.boolean(),
+          })
+          .optional(),
         claims: z.array(epochClaimSchema),
       })
       .nullable(),

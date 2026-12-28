@@ -1,3 +1,5 @@
+import type * as $Enums from "@/generated/prisma/enums";
+import { formatPiExplorerTxLink } from "./rewards";
 import type {
   EpochAccountQueryRow,
   EpochPayoutClaimQueryRow,
@@ -19,6 +21,9 @@ type EpochRewardsQueryDb = {
   epochPayoutClaim: {
     findMany(args: unknown): Promise<unknown>;
   };
+  payment?: {
+    findMany(args: unknown): Promise<unknown>;
+  };
   user: {
     findUnique(args: unknown): Promise<unknown>;
   };
@@ -29,6 +34,18 @@ type EpochRewardsQueryDb = {
 
 type RawEpochClaimRow = Omit<EpochPayoutClaimQueryRow, "epochNumber"> & {
   epoch: { epochNumber: number } | null;
+};
+
+type RawClaimPaymentRow = {
+  purposeId: string;
+  status: $Enums.PiTransactionStatus;
+  txId: string | null;
+};
+
+const PAYMENT_STATUS_RANK: Record<$Enums.PiTransactionStatus, number> = {
+  COMPLETED: 3,
+  INITIALIZED: 2,
+  CANCELLED: 1,
 };
 
 export const ACTIVE_PUBLIC_EPOCH_SELECT = {
@@ -87,6 +104,7 @@ export async function queryActivePublicRewardEpoch(
 export async function queryEpochRewardsSummaryData(
   db: EpochRewardsQueryDb,
   userId: string,
+  explorerBaseUrl = "",
 ): Promise<EpochRewardsSummaryQueryData> {
   const [trancheRewards, rawEpochClaims, account, pendingTrees] =
     await Promise.all([
@@ -168,19 +186,58 @@ export async function queryEpochRewardsSummaryData(
       }),
     ]);
 
+  const bestPaymentByClaimId = new Map<string, RawClaimPaymentRow>();
+  if (rawEpochClaims.length > 0 && db.payment) {
+    const claimIds = rawEpochClaims.map((row) => row.id);
+    const payments = await safeFindMany<RawClaimPaymentRow>(() =>
+      db.payment!.findMany({
+        where: {
+          purposeId: { in: claimIds },
+          type: "EPOCH_PAYOUT",
+        },
+        orderBy: [{ createdAt: "desc" }],
+        select: { purposeId: true, status: true, txId: true },
+      }),
+    );
+    for (const payment of payments) {
+      const current = bestPaymentByClaimId.get(payment.purposeId);
+      if (
+        !current ||
+        PAYMENT_STATUS_RANK[payment.status] >
+          PAYMENT_STATUS_RANK[current.status]
+      ) {
+        bestPaymentByClaimId.set(payment.purposeId, payment);
+      }
+    }
+  }
+
   const epochClaims: EpochPayoutClaimQueryRow[] = rawEpochClaims.map(
-    (row) => ({
-      id: row.id,
-      epochId: row.epochId,
-      epochNumber: row.epoch?.epochNumber ?? 0,
-      pool: row.pool,
-      shares: row.shares,
-      amountPi: row.amountPi,
-      status: row.status,
-      expiresAt: row.expiresAt,
-      claimedAt: row.claimedAt,
-      createdAt: row.createdAt,
-    }),
+    (row) => {
+      const base: EpochPayoutClaimQueryRow = {
+        id: row.id,
+        epochId: row.epochId,
+        epochNumber: row.epoch?.epochNumber ?? 0,
+        pool: row.pool,
+        shares: row.shares,
+        amountPi: row.amountPi,
+        status: row.status,
+        expiresAt: row.expiresAt,
+        claimedAt: row.claimedAt,
+        createdAt: row.createdAt,
+      };
+      if (!db.payment) {
+        return base;
+      }
+      const payment = bestPaymentByClaimId.get(row.id);
+      return {
+        ...base,
+        paymentStatus: payment?.status ?? null,
+        piTransactionLink: formatPiExplorerTxLink(
+          explorerBaseUrl,
+          payment?.txId,
+        ),
+      };
+    },
   );
 
   return {

@@ -125,6 +125,116 @@ describe("queryEpochRewardsSummaryData", () => {
     expect(result.pendingTrees).toBe(2);
   });
 
+  it("attaches the best EPOCH_PAYOUT payment status and explorer link per claim", async () => {
+    const expiredAt = new Date("2027-03-01T00:00:00.000Z");
+    const createdAt = new Date("2027-01-29T00:00:00.000Z");
+    const makeClaim = (id: string) => ({
+      id,
+      epochId: "epoch-1",
+      pool: "WORK",
+      shares: 100,
+      amountPi: 0.5,
+      status: "CLAIMED",
+      expiresAt: expiredAt,
+      claimedAt: createdAt,
+      createdAt,
+      epoch: { epochNumber: 1 },
+    });
+    const findPayments = vi.fn().mockResolvedValue([
+      {
+        purposeId: "claim-1",
+        status: "CANCELLED",
+        txId: "tx-cancelled",
+      },
+      { purposeId: "claim-1", status: "COMPLETED", txId: "tx-1" },
+      {
+        purposeId: "claim-1",
+        status: "INITIALIZED",
+        txId: "tx-initialized",
+      },
+      { purposeId: "claim-2", status: "CANCELLED", txId: null },
+      { purposeId: "claim-2", status: "INITIALIZED", txId: "tx-2" },
+      { purposeId: "claim-3", status: "CANCELLED", txId: null },
+    ]);
+
+    const result = await queryEpochRewardsSummaryData(
+      {
+        bountyTrancheReward: { findMany: vi.fn().mockResolvedValue([]) },
+        epochPayoutClaim: {
+          findMany: vi
+            .fn()
+            .mockResolvedValue([
+              makeClaim("claim-1"),
+              makeClaim("claim-2"),
+              makeClaim("claim-3"),
+              makeClaim("claim-4"),
+            ]),
+        },
+        user: { findUnique: vi.fn().mockResolvedValue(account) },
+        tree: { count: vi.fn().mockResolvedValue(0) },
+        payment: { findMany: findPayments },
+      },
+      "user-1",
+      "https://explorer.example/",
+    );
+
+    expect(findPayments).toHaveBeenCalledWith({
+      where: {
+        purposeId: {
+          in: ["claim-1", "claim-2", "claim-3", "claim-4"],
+        },
+        type: "EPOCH_PAYOUT",
+      },
+      orderBy: [{ createdAt: "desc" }],
+      select: { purposeId: true, status: true, txId: true },
+    });
+    expect(
+      result.epochClaims.map((claim) => ({
+        id: claim.id,
+        paymentStatus: claim.paymentStatus,
+        piTransactionLink: claim.piTransactionLink,
+      })),
+    ).toEqual([
+      {
+        id: "claim-1",
+        paymentStatus: "COMPLETED",
+        piTransactionLink: "https://explorer.example/tx/tx-1",
+      },
+      {
+        id: "claim-2",
+        paymentStatus: "INITIALIZED",
+        piTransactionLink: "https://explorer.example/tx/tx-2",
+      },
+      {
+        id: "claim-3",
+        paymentStatus: "CANCELLED",
+        piTransactionLink: null,
+      },
+      {
+        id: "claim-4",
+        paymentStatus: null,
+        piTransactionLink: null,
+      },
+    ]);
+  });
+
+  it("skips payment enrichment when no claim rows explain the payment query result", async () => {
+    const findPayments = vi.fn();
+    const result = await queryEpochRewardsSummaryData(
+      {
+        bountyTrancheReward: { findMany: vi.fn().mockResolvedValue([]) },
+        epochPayoutClaim: { findMany: vi.fn().mockResolvedValue([]) },
+        user: { findUnique: vi.fn().mockResolvedValue(account) },
+        tree: { count: vi.fn().mockResolvedValue(0) },
+        payment: { findMany: findPayments },
+      },
+      "user-1",
+      "https://explorer.example/",
+    );
+    expect(findPayments).not.toHaveBeenCalled();
+    expect(result.epochClaims).toEqual([]);
+  });
+
   it("returns empty epochClaims and trancheRewards on P2021 missing tables while keeping account", async () => {
     const missingTable = Object.assign(new Error("table missing"), {
       code: "P2021",

@@ -22,6 +22,7 @@ export function createFakeDb() {
       findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
+      groupBy: vi.fn(),
     },
     pot: {
       findMany: vi.fn(),
@@ -31,6 +32,10 @@ export function createFakeDb() {
     },
     payment: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    epochPayoutClaim: {
+      aggregate: vi.fn(),
     },
     participantReward: {
       findUnique: vi.fn(),

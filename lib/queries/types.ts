@@ -196,6 +196,7 @@ export type TreeCodeResult = { code: string } | null;
 
 export type UserProfile = {
   noOfReferrals: number;
+  verifiedReferrals?: number;
   points: number;
   policingPoints: number;
   trustScore: number;
@@ -322,6 +323,8 @@ export type EpochPayoutClaimQueryRow = {
   expiresAt: Date;
   claimedAt: Date | null;
   createdAt: Date;
+  paymentStatus?: $Enums.PiTransactionStatus | null;
+  piTransactionLink?: string | null;
 };
 
 export type EpochRewardsSummaryQueryData = {

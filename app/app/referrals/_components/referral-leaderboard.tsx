@@ -29,7 +29,8 @@ export default async function ReferralLeaderboard() {
           Referral Leaderboard
         </CardTitle>
         <CardDescription>
-          Top community referrers across MitiMara.
+          Top community referrers ranked by friends who have a confirmed
+          open-world tree.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -46,7 +47,9 @@ export default async function ReferralLeaderboard() {
                 <TableRow>
                   <TableHead className="w-[100px]">Position</TableHead>
                   <TableHead>User</TableHead>
-                  <TableHead className="text-right">Referrals</TableHead>
+                  <TableHead className="text-right">
+                    Verified Referrals
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

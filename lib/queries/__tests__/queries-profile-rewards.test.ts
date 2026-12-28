@@ -8,7 +8,13 @@ import {
 } from "@/lib/queries/profile";
 import { queryParticipantRewardDetail, queryCompletedTreeRecommendation, queryExchangeDetails } from "@/lib/queries/rewards";
 import { queryReportDetails, queryUserForAdmin } from "@/lib/queries/reports";
-import { PUBLIC_OPEN_POT_WHERE, PUBLIC_POT_SELECT, queryPublicOpenPots, querySiteStats } from "@/lib/queries/stats";
+import {
+  PUBLIC_OPEN_POT_WHERE,
+  PUBLIC_POT_SELECT,
+  queryPublicOpenPots,
+  queryReservedEpochClaimsPi,
+  querySiteStats,
+} from "@/lib/queries/stats";
 import { createFakeDb, lastArgs } from "./fixtures";
 
 describe("profile queries", () => {
@@ -92,11 +98,50 @@ describe("profile queries", () => {
     expect(result?.freeAiRecsRemaining).toBe(3);
   });
 
-  it("queryUserProfile returns null when missing and queryReferrer/leaderboard use minimal projections", async () => {
+  it("queryUserProfile computes verifiedReferrals from activated referrals and strips username", async () => {
+    const db = createFakeDb();
+    db.user.findUnique.mockResolvedValue({
+      username: "alice",
+      points: 12,
+      noOfReferrals: 5,
+      _count: { plantedTrees: 1, treeVerifications: 2 },
+      bountyRewards: [],
+      treeRecommendations: [],
+    });
+    db.user.count.mockResolvedValue(3);
+
+    const result = await queryUserProfile(db, "u1");
+
+    expect(lastArgs(db.user.findUnique).select).toMatchObject({
+      username: true,
+    });
+    expect(lastArgs(db.user.count)).toEqual({
+      where: { referrer: "alice", referralActivatedAt: { not: null } },
+    });
+    expect(result?.verifiedReferrals).toBe(3);
+    expect(result).not.toHaveProperty("username");
+  });
+
+  it("queryUserProfile falls back to 0 verifiedReferrals when user.count is unavailable", async () => {
+    const db = createFakeDb();
+    db.user.findUnique.mockResolvedValue({
+      username: "alice",
+      points: 12,
+    });
+    const partialDb = {
+      ...db,
+      user: { ...db.user, count: undefined },
+    };
+
+    const result = await queryUserProfile(partialDb, "u1");
+
+    expect(result?.verifiedReferrals).toBe(0);
+  });
+
+  it("queryUserProfile returns null when missing and queryReferrer uses minimal projections", async () => {
     const db = createFakeDb();
     db.user.findUnique.mockResolvedValue(null);
     db.user.findFirst.mockResolvedValue({ username: "alice" });
-    db.user.findMany.mockResolvedValue([]);
 
     expect(await queryUserProfile(db, "u1")).toBeNull();
     expect(await queryReferrer(db, "alice")).toEqual({ username: "alice" });
@@ -104,13 +149,32 @@ describe("profile queries", () => {
       where: { username: "alice" },
       select: { username: true },
     });
+    expect(db.user.count).not.toHaveBeenCalled();
+  });
 
-    await queryReferralLeaderboard(db);
-    expect(lastArgs(db.user.findMany)).toEqual({
-      orderBy: { noOfReferrals: "desc" },
+  it("queryReferralLeaderboard ranks verified referrals via groupBy", async () => {
+    const db = createFakeDb();
+    db.user.groupBy.mockResolvedValue([
+      { referrer: "alice", _count: { _all: 4 } },
+      { referrer: "bob", _count: { _all: 2 } },
+      { referrer: null, _count: { _all: 9 } },
+    ]);
+
+    await expect(queryReferralLeaderboard(db)).resolves.toEqual([
+      { username: "alice", noOfReferrals: 4 },
+      { username: "bob", noOfReferrals: 2 },
+    ]);
+    expect(lastArgs(db.user.groupBy)).toEqual({
+      by: ["referrer"],
+      where: {
+        referrer: { not: null },
+        referralActivatedAt: { not: null },
+      },
+      _count: { _all: true },
+      orderBy: { _count: { referrer: "desc" } },
       take: 10,
-      select: { username: true, noOfReferrals: true },
     });
+    expect(db.user.findMany).not.toHaveBeenCalled();
   });
 });
 
@@ -167,6 +231,34 @@ describe("stats queries", () => {
       where: PUBLIC_OPEN_POT_WHERE,
       select: PUBLIC_POT_SELECT,
     });
+  });
+
+  it("queryReservedEpochClaimsPi sums CLAIMABLE epoch claim amounts", async () => {
+    const db = createFakeDb();
+    db.epochPayoutClaim.aggregate.mockResolvedValue({
+      _sum: { amountPi: 1.75 },
+    });
+
+    await expect(queryReservedEpochClaimsPi(db)).resolves.toBe(1.75);
+    expect(lastArgs(db.epochPayoutClaim.aggregate)).toEqual({
+      where: { status: "CLAIMABLE" },
+      _sum: { amountPi: true },
+    });
+  });
+
+  it("queryReservedEpochClaimsPi returns 0 on P2021 or missing delegate", async () => {
+    const db = createFakeDb();
+    db.epochPayoutClaim.aggregate.mockRejectedValue(
+      Object.assign(new Error("missing table"), { code: "P2021" }),
+    );
+    await expect(queryReservedEpochClaimsPi(db)).resolves.toBe(0);
+
+    await expect(queryReservedEpochClaimsPi({})).resolves.toBe(0);
+
+    db.epochPayoutClaim.aggregate.mockResolvedValue({
+      _sum: { amountPi: null },
+    });
+    await expect(queryReservedEpochClaimsPi(db)).resolves.toBe(0);
   });
 });
 

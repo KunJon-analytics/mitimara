@@ -25,7 +25,7 @@ Operational Ecosystem Points are **non-exchangeable** credits. They never conver
 - **Refills:**
   - An authentic planting milestone refunds the plant stake and adds **+5 points**.
   - A completed local verification adds **+1 point** on top of the verify stake refund earned through the milestone flow.
-  - Refills and activity earnings are soft-capped at a **500-point** balance (top-ups pause at 500 and resume when your balance drops below 500).
+  - Refills, activity earnings, and overturn point credits respect a **500-point** soft cap (credits pause at 500 and resume when your balance drops below 500).
 - **Rescue refill:** if your balance drops **below 5 points**, you have **0 pending Trees**, and you are not `RESTRICTED`, you can claim a **+5 rescue refill once per 30 days** on `/app/rewards`.
 
 Because refills exist only to keep honest activity flowing, a balance that sits at zero with pending Trees simply waits for the milestone to resolve. The rescue refill is the safety valve for a low balance with nothing pending.
@@ -51,6 +51,7 @@ Epoch Shares are non-transferable credits earned inside one Reward Epoch. At the
 - **Minimum active pot:** a pot must hold at least **0.40 Pi** to become an active epoch pool.
 - **Minimum claim:** **0.01 Pi**. Any payout below 0.01 Pi does not mint a claim — instead the shares roll forward as `ROLLOVER` shares into the next epoch.
 - **Claim expiry:** unclaimed Pi expires after **90 days** and returns to the originating Revenue Pot.
+- **Stranded claims:** if a claimed payout has no active Pi payment after a **15-minute** grace window, it recovers automatically — retrying while still within 90 days, or returning to its pool if the claim has expired.
 - **Per-share ceilings:** **0.005 Pi** per `WORK` share, **0.02 Pi** per `POLICING` share, and **0.01 Pi** per `REFERRAL` share.
 - **Concentration cap:** a single User can earn at most **10%** of the `WORK` pool in an epoch once there are **10 or more** earners in that pool. This stops one whale from draining a small epoch.
 
@@ -66,12 +67,12 @@ Epoch Shares are non-transferable credits earned inside one Reward Epoch. At the
 | Honeypot Audit passed | 3 `WORK` |
 | Upheld Tree Report | 10 `POLICING` |
 | Aligned Dispute Panelist vote | 3 `POLICING` |
-| Zero-Sybil referral activation (referred User's first authentic `PLANTING`) | 10 `REFERRAL` |
+| Zero-Sybil referral activation (referred User's first authentic open-world `PLANTING`) | 10 `REFERRAL` |
 | Referred User's first authentic `SURVIVAL_90D` | 5 `REFERRAL` |
 
-Referral shares pay **0 on signup**. A referral only mints shares when the invited User plants an authentic Tree, which is how the referral pool stays Sybil-resistant.
+Referral shares pay **0 on signup**. A referral only mints shares when the invited User plants an authentic open-world Tree, which is how the referral pool stays Sybil-resistant.
 
-Trees planted inside a Local Bounty do not mint Track 2 `WORK` shares. Local Bounty Trees earn through the bounty escrow instead — see [Local Bounties and Escrow](/docs/local-bounties-and-escrow).
+Trees planted inside a Local Bounty mint **0** Track 2 `WORK` or `REFERRAL` shares; referrals activate strictly on open-world Trees. Local Bounty Trees earn through the bounty escrow instead — see [Local Bounties and Escrow](/docs/local-bounties-and-escrow).
 
 ## 1 Pi Supporter Subscription
 

@@ -25,7 +25,11 @@ import {
   queryExchangeDetails,
   queryParticipantRewardDetail,
 } from "./rewards";
-import { queryPublicOpenPots, querySiteStats } from "./stats";
+import {
+  queryPublicOpenPots,
+  queryReservedEpochClaimsPi,
+  querySiteStats,
+} from "./stats";
 import type { TreeMapQueryParams } from "./types";
 import {
   queryNearbyTree,
@@ -99,11 +103,14 @@ export const getReferralLeaderboard = (limit?: number) =>
 
 export const getPublicOpenPots = () => queryPublicOpenPots(prisma);
 
+export const getReservedEpochClaimsPi = () =>
+  queryReservedEpochClaimsPi(prisma);
+
 export const getActiveRewardEpoch = () =>
   queryActivePublicRewardEpoch(prisma);
 
 export const getEpochRewardsSummaryData = (userId: string) =>
-  queryEpochRewardsSummaryData(prisma, userId);
+  queryEpochRewardsSummaryData(prisma, userId, env.PI_EXPLORER_LINK);
 
 export const getSiteStats = () => querySiteStats(prisma);
 

@@ -2,7 +2,11 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { ArrowRight, CalendarClock, Coins } from "lucide-react";
 
-import { getActiveRewardEpoch, getPublicOpenPots } from "@/lib/queries";
+import {
+  getActiveRewardEpoch,
+  getPublicOpenPots,
+  getReservedEpochClaimsPi,
+} from "@/lib/queries";
 import { computePotProgressPercent } from "@/lib/queries/rules";
 import { DepotCourse } from "@/components/marketing/depot-primitives";
 import { epochEconomyConfig } from "@/config/rules";
@@ -24,9 +28,10 @@ function formatBudget(value: number): string {
 }
 
 export default async function Pots() {
-  const [pots, activeEpoch] = await Promise.all([
+  const [pots, activeEpoch, reservedClaimsPi] = await Promise.all([
     getPublicOpenPots(),
     getActiveRewardEpoch(),
+    getReservedEpochClaimsPi(),
   ]);
   const sortedPots = [...pots].sort(
     (a, b) => b.revenueFraction - a.revenueFraction
@@ -93,6 +98,12 @@ export default async function Pots() {
             <p className="depot-display mt-1 break-words text-4xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-5xl">
               π {totalBalance.toFixed(2)}
             </p>
+            {reservedClaimsPi > 0 ? (
+              <p className="mt-2 max-w-[34ch] text-xs leading-relaxed text-[var(--depot-on-green-muted)] tabular-nums">
+                Plus π {formatBudget(reservedClaimsPi)} reserved for open cycle
+                claims
+              </p>
+            ) : null}
           </div>
         </div>
       </DepotCourse>

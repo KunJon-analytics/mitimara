@@ -6,6 +6,7 @@ export const profileSchema = z
     points: z.number(),
     policingPoints: z.number(),
     noOfReferrals: z.number(),
+    verifiedReferrals: z.number().default(0),
     trustScore: z.number(),
     trustTier: z.nativeEnum($Enums.TrustTier),
     accurateVerifications: z.number(),

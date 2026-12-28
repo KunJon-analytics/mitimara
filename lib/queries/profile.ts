@@ -13,6 +13,8 @@ type ProfileQueryDb = {
     findUnique(args: unknown): Promise<unknown>;
     findFirst(args: unknown): Promise<unknown>;
     findMany(args: unknown): Promise<unknown>;
+    groupBy(args: unknown): Promise<unknown>;
+    count?(args: unknown): Promise<unknown>;
   };
   tree: {
     findFirst(args: unknown): Promise<unknown>;
@@ -28,6 +30,13 @@ type RewardsUserRecord = {
   pointsExchanges: UserExchangeHistoryItem[];
 };
 
+type ProfileUserRecord = UserProfile & { username?: string | null };
+
+type ReferralGroupRow = {
+  referrer: string | null;
+  _count: { _all: number };
+};
+
 export async function queryUserProfile(
   db: ProfileQueryDb,
   userId: string,
@@ -36,6 +45,7 @@ export async function queryUserProfile(
     where: { id: userId },
     select: {
       _count: { select: { plantedTrees: true, treeVerifications: true } },
+      username: true,
       noOfReferrals: true,
       points: true,
       policingPoints: true,
@@ -70,9 +80,23 @@ export async function queryUserProfile(
         orderBy: { updatedAt: "desc" },
       },
     } satisfies Prisma.UserSelect,
-  })) as UserProfile | null;
+  })) as ProfileUserRecord | null;
 
-  return user ?? null;
+  if (!user) {
+    return null;
+  }
+
+  const { username, ...profile } = user;
+  let verifiedReferrals = 0;
+  if (username && typeof db.user.count === "function") {
+    const count = await db.user.count({
+      where: { referrer: username, referralActivatedAt: { not: null } },
+    });
+    verifiedReferrals =
+      typeof count === "number" && Number.isFinite(count) ? count : 0;
+  }
+
+  return { ...profile, verifiedReferrals };
 }
 
 export async function queryUserRewardsSummary(
@@ -142,9 +166,24 @@ export async function queryReferralLeaderboard(
   db: ProfileQueryDb,
   limit = 10,
 ): Promise<ReferralLeaderboardEntry[]> {
-  return (await db.user.findMany({
-    orderBy: { noOfReferrals: "desc" },
+  const rows = (await db.user.groupBy({
+    by: ["referrer"],
+    where: {
+      referrer: { not: null },
+      referralActivatedAt: { not: null },
+    },
+    _count: { _all: true },
+    orderBy: { _count: { referrer: "desc" } },
     take: limit,
-    select: { username: true, noOfReferrals: true },
-  })) as ReferralLeaderboardEntry[];
+  })) as ReferralGroupRow[];
+
+  return rows
+    .filter(
+      (row): row is ReferralGroupRow & { referrer: string } =>
+        typeof row.referrer === "string" && row.referrer.length > 0,
+    )
+    .map((row) => ({
+      username: row.referrer,
+      noOfReferrals: row._count._all,
+    }));
 }

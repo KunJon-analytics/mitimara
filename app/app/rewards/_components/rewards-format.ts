@@ -36,6 +36,12 @@ export function formatPiAmount(value: number): string {
   if (!Number.isFinite(value) || value <= 0) {
     return "0.00";
   }
+  if (value < 0.01) {
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 7,
+    });
+  }
   return value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,

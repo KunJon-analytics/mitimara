@@ -94,9 +94,10 @@ export default function UserReferrals() {
     );
   }
 
-  const referralCount = data.noOfReferrals;
-  const referralCountLabel = `${referralCount} ${
-    referralCount === 1 ? "Referral" : "Referrals"
+  const verifiedCount = data.verifiedReferrals ?? 0;
+  const invitedCount = data.noOfReferrals;
+  const referralCountLabel = `${verifiedCount} Verified ${
+    verifiedCount === 1 ? "Referral" : "Referrals"
   }`;
 
   const onCopy = async () => {
@@ -142,7 +143,7 @@ export default function UserReferrals() {
             Friends who joined MitiMara with your invite link. You earn no
             shares just for a signup. You get +
             {epochShareWeights.referralActivate} referral shares when a
-            friend&apos;s first tree is confirmed, and +
+            friend&apos;s first open-world tree is confirmed, and +
             {epochShareWeights.referral90d} more when it passes the 90-day
             check. Shares settle into Pi every{" "}
             {epochEconomyConfig.epochDurationDays} days.
@@ -151,6 +152,9 @@ export default function UserReferrals() {
         <CardContent className="space-y-2">
           <p className="font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
             {referralCountLabel}
+          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground tabular-nums">
+            {invitedCount} total invited signups
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Want the exact referral rules? Read{" "}

@@ -6,8 +6,9 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
-  Loader2,
   Coins,
+  ExternalLink,
+  Loader2,
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
@@ -64,15 +65,41 @@ function useEpochNow(
 
 function claimStatus(claim: EpochPayoutClaimData, nowMs: number) {
   if (claim.status === "CLAIMED") {
-    return { label: "Claimed", tone: "success" as const };
+    if (claim.paymentStatus === "COMPLETED") {
+      return {
+        label: "Payout sent",
+        tone: "success" as const,
+        icon: "check" as const,
+      };
+    }
+    if (claim.paymentStatus === "INITIALIZED") {
+      return {
+        label: "Sending to Pi wallet",
+        tone: "info" as const,
+        icon: "clock" as const,
+      };
+    }
+    return {
+      label: "Retry pending",
+      tone: "warning" as const,
+      icon: "clock" as const,
+    };
   }
   if (
     claim.status === "EXPIRED" ||
     claim.expiresAt.getTime() <= nowMs
   ) {
-    return { label: "Expired", tone: "neutral" as const };
+    return {
+      label: "Expired",
+      tone: "neutral" as const,
+      icon: "clock" as const,
+    };
   }
-  return { label: "Claimable", tone: "info" as const };
+  return {
+    label: "Claimable",
+    tone: "info" as const,
+    icon: "clock" as const,
+  };
 }
 
 function EpochOverview({
@@ -108,7 +135,11 @@ function EpochOverview({
             >
               Reward Cycle #{epoch.epochNumber}
             </h2>
-            <StatusBadge tone="success">Open</StatusBadge>
+            {msRemaining === 0 ? (
+              <StatusBadge tone="warning">Settling soon</StatusBadge>
+            ) : (
+              <StatusBadge tone="success">Open</StatusBadge>
+            )}
           </div>
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
             Each {epochEconomyConfig.epochDurationDays}-day cycle pays out up to{" "}
@@ -136,6 +167,8 @@ function EpochOverview({
           const meta = EPOCH_POOL_META[pool];
           const userShares = epoch.user?.shares[pool] ?? 0;
           const estimatedPayout = epoch.user?.estimatedPayoutPi[pool] ?? 0;
+          const rolloverShares = epoch.user?.rolloverShares?.[pool] ?? 0;
+          const willRollOver = epoch.user?.willRollOver?.[pool] === true;
           return (
             <div
               key={pool}
@@ -184,6 +217,18 @@ function EpochOverview({
                     </span>
                   </div>
                 </div>
+                {rolloverShares > 0 ? (
+                  <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                    Includes {rolloverShares.toLocaleString("en-US")}{" "}
+                    carried-over shares
+                  </p>
+                ) : null}
+                {willRollOver ? (
+                  <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                    Under {formatPiAmount(epochEconomyConfig.minClaimPi)} π
+                    minimum — shares carry over to the next cycle
+                  </p>
+                ) : null}
               </div>
             </div>
           );
@@ -247,6 +292,11 @@ function EpochClaimsSection({
             const canClaim =
               claim.status === "CLAIMABLE" &&
               claim.expiresAt.getTime() > nowMs;
+            const isRetryPending =
+              claim.status === "CLAIMED" &&
+              (claim.paymentStatus === null ||
+                claim.paymentStatus === undefined ||
+                claim.paymentStatus === "CANCELLED");
             return (
               <li
                 key={claim.id}
@@ -263,7 +313,7 @@ function EpochClaimsSection({
                     <StatusBadge
                       tone={status.tone}
                       icon={
-                        claim.status === "CLAIMED" ? (
+                        status.icon === "check" ? (
                           <CheckCircle2 />
                         ) : (
                           <Clock />
@@ -280,6 +330,14 @@ function EpochClaimsSection({
                       ? ` · Claimed ${format(claim.claimedAt, "PPP p")}`
                       : ""}
                   </p>
+                  {isRetryPending ? (
+                    <p className="max-w-md text-xs leading-relaxed text-muted-foreground tabular-nums">
+                      Pi has not been sent yet. Stranded claims recover
+                      automatically after a{" "}
+                      {epochEconomyConfig.claimReconcileGraceMinutes}-minute
+                      grace window.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="flex flex-col gap-2 sm:items-end">
@@ -305,6 +363,22 @@ function EpochClaimsSection({
                         "Claim Payout"
                       )}
                     </Button>
+                  ) : null}
+                  {claim.status === "CLAIMED" &&
+                  claim.paymentStatus === "COMPLETED" &&
+                  claim.piTransactionLink ? (
+                    <a
+                      href={claim.piTransactionLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-2 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    >
+                      View Pi transaction
+                      <ExternalLink
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </a>
                   ) : null}
                 </div>
               </li>

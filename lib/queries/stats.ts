@@ -1,3 +1,4 @@
+import { isMissingTableError } from "./epochs";
 import type { PublicPot, SiteStats } from "./types";
 
 type StatsQueryDb = {
@@ -12,6 +13,15 @@ type StatsQueryDb = {
   };
   pot: {
     findMany(args: unknown): Promise<unknown>;
+  };
+  epochPayoutClaim?: {
+    aggregate(args: unknown): Promise<unknown>;
+  };
+};
+
+type ReservedEpochClaimsQueryDb = {
+  epochPayoutClaim?: {
+    aggregate(args: unknown): Promise<unknown>;
   };
 };
 
@@ -33,6 +43,30 @@ export async function queryPublicOpenPots(
     where: PUBLIC_OPEN_POT_WHERE,
     select: PUBLIC_POT_SELECT,
   })) as PublicPot[];
+}
+
+export async function queryReservedEpochClaimsPi(
+  db: ReservedEpochClaimsQueryDb,
+): Promise<number> {
+  if (
+    !db.epochPayoutClaim ||
+    typeof db.epochPayoutClaim.aggregate !== "function"
+  ) {
+    return 0;
+  }
+  try {
+    const result = (await db.epochPayoutClaim.aggregate({
+      where: { status: "CLAIMABLE" },
+      _sum: { amountPi: true },
+    })) as { _sum?: { amountPi?: number | null } } | null;
+    const total = result?._sum?.amountPi;
+    return typeof total === "number" && Number.isFinite(total) ? total : 0;
+  } catch (error) {
+    if (isMissingTableError(error)) {
+      return 0;
+    }
+    throw error;
+  }
 }
 
 export async function querySiteStats(

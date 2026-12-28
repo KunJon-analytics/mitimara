@@ -98,8 +98,8 @@ export default function RewardsDashboard() {
       const amount = extractAmount(result, "amountPi", "amount");
       toast.success(
         amount !== null
-          ? `Reward payout claimed: π ${formatPiAmount(amount)}.`
-          : "Reward payout claimed.",
+          ? `Reward payout claim submitted: π ${formatPiAmount(amount)}. Pi is being sent to your wallet.`
+          : "Reward payout claim submitted. Pi is being sent to your wallet.",
       );
       await invalidateRewardQueries();
     } catch (claimError) {

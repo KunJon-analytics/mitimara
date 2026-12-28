@@ -54,7 +54,7 @@ export function ExchangeDataTable({ data }: Props) {
       <EmptyState
         icon={<ArrowLeftRight />}
         title="No Points Exchange History"
-        description="Completed and pending Points Exchanges will appear here once you convert eligible Ecosystem Points."
+        description="Points Exchange has been retired. Any historical exchanges from before Reward Cycles launched appear here."
       />
     );
   }

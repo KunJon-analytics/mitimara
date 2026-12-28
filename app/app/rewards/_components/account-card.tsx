@@ -139,7 +139,22 @@ export function AccountCard({
             </p>
           </div>
         ) : (
-          <div className="space-y-1.5 text-sm leading-relaxed text-muted-foreground tabular-nums">
+          <div className="space-y-2 text-sm leading-relaxed text-muted-foreground tabular-nums">
+            {account.freeAiRecsRemaining > 0 ? (
+              <p className="flex items-start gap-1.5 rounded-sm border border-border bg-card px-3 py-2 text-foreground">
+                <Sparkles
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>
+                  Banked free AI tree tips:{" "}
+                  <span className="font-semibold">
+                    {account.freeAiRecsRemaining}
+                  </span>{" "}
+                  — ready once Supporter is active.
+                </span>
+              </p>
+            ) : null}
             <p>
               A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
               <span className="font-semibold text-foreground">
@@ -150,16 +165,21 @@ export function AccountCard({
               {operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.
               It does not add any reward shares.
             </p>
-            <p>
-              Read the{" "}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Link
+                href="/donate"
+                className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Activate Supporter on Donate
+              </Link>
+              <span aria-hidden="true">·</span>
               <Link
                 href="/docs/points-and-rewards"
-                className="font-medium text-foreground underline underline-offset-2"
+                className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                points and rewards rules
-              </Link>{" "}
-              for the full details.
-            </p>
+                Points and rewards rules
+              </Link>
+            </div>
           </div>
         )}
       </div>
