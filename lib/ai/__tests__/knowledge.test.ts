@@ -51,8 +51,8 @@ describe("loadRepoKnowledgeDocuments", () => {
       app: docs.filter((doc) => doc.layer === "app").length,
     };
 
-    expect(byLayer).toEqual({ plain: 11, technical: 6, app: 1 });
-    expect(docs).toHaveLength(18);
+    expect(byLayer).toEqual({ plain: 11, technical: 6, app: 3 });
+    expect(docs).toHaveLength(20);
 
     const sources = docs.map((doc) => doc.source);
     expect(sources).toEqual(
@@ -94,6 +94,22 @@ describe("loadRepoKnowledgeDocuments", () => {
     expect(
       docs.some((doc) => doc.layer === "app" && doc.source === "/app"),
     ).toBe(true);
+
+    const maraTitles = [
+      "MitiMara Quick Help Guide",
+      "MitiMara App Screens Walkthrough",
+      "MitiMara Troubleshooting and Recovery Guide",
+    ];
+    for (const title of maraTitles) {
+      expect(
+        docs.some(
+          (doc) =>
+            doc.layer === "app" && doc.source === "/app" && doc.title === title,
+        ),
+        title,
+      ).toBe(true);
+    }
+    expect(docs.filter((doc) => doc.layer === "app")).toHaveLength(3);
   });
 
   it("strips frontmatter and JSX, interpolates placeholders, and never leaks siteName or tree detail URLs", async () => {
