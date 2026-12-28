@@ -548,6 +548,7 @@ export function createWorkersV2Store(
         select: {
           id: true,
           stage: true,
+          stakeDebited: true,
           tree: {
             select: {
               planterId: true,
@@ -569,10 +570,12 @@ export function createWorkersV2Store(
           continue;
         }
         if (milestone.stage === "PLANTING") {
-          const refund = computeEffectiveStake(
-            trustTierConfig.baseStakes.PLANTING,
-            milestone.tree.planter.trustTier ?? "SEEDLING",
-          );
+          const refund =
+            milestone.stakeDebited ??
+            computeEffectiveStake(
+              trustTierConfig.baseStakes.PLANTING,
+              milestone.tree.planter.trustTier ?? "SEEDLING",
+            );
           if (refund > 0) {
             await tx.user.updateMany({
               where: { id: milestone.tree.planterId },

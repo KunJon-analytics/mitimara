@@ -444,20 +444,6 @@ export function planReportResolution(
           verifierId: verification.verifierId,
           rewardClaimed: true,
         });
-
-        if (
-          isQuickPlanting &&
-          tree.localBountyId !== null &&
-          verification.bountyReward?.isClaimed !== true
-        ) {
-          bountyRewards.push({
-            userId: verification.verifierId,
-            localBountyId: tree.localBountyId,
-            field: "treesVerified",
-            delta: 1,
-            createIfMissing: true,
-          });
-        }
       } else {
         userPoints.push({
           userId: verification.verifierId,
@@ -497,18 +483,8 @@ export function planReportResolution(
       milestoneStage !== null
     ) {
       for (const verification of trancheVerifications) {
-        if (!verification.treeIsAuthentic) {
-          if (verification.trancheReward?.isClaimed !== true) {
-            trancheRewards.push({
-              userId: verification.verifierId,
-              localBountyId: tree.localBountyId,
-              stage: milestoneStage,
-              field: "treesVerified",
-              delta: 1,
-              createIfMissing: true,
-            });
-          }
-        } else if (
+        if (
+          verification.treeIsAuthentic &&
           verification.trancheReward !== null &&
           verification.trancheReward !== undefined &&
           !verification.trancheReward.isClaimed &&

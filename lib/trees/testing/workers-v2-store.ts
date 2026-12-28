@@ -419,10 +419,12 @@ export function createInMemoryWorkersV2Store(
         if (milestone.stage === "PLANTING") {
           const planter = state.users.get(tree.planterId);
           if (planter) {
-            const refund = computeEffectiveStake(
-              trustTierConfig.baseStakes.PLANTING,
-              userTrustTier(planter),
-            );
+            const refund =
+              milestone.stakeDebited ??
+              computeEffectiveStake(
+                trustTierConfig.baseStakes.PLANTING,
+                userTrustTier(planter),
+              );
             if (refund > 0) {
               state.users.set(planter.id, {
                 ...planter,

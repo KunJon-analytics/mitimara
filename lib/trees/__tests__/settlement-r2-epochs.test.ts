@@ -1392,7 +1392,7 @@ describe("R2 additional settlement, referral, honeypot, and timeout guards", () 
     ).toMatchObject({ treesVerified: 1, isClaimed: false });
   });
 
-  it("reverses and awards SURVIVAL_ESCROW tranche counts for milestone verifiers on report resolution", async () => {
+  it("reverses SURVIVAL_ESCROW tranche counts without rewarding dissenting FAKE voters on AGREED + REAL", async () => {
     const harness = createTestTreeHarness({
       now: NOW,
       seed: {
@@ -1513,7 +1513,176 @@ describe("R2 additional settlement, referral, honeypot, and timeout guards", () 
     ).toMatchObject({ treesVerified: 1 });
     expect(
       snapshot.bountyTrancheRewards.find((r) => r.id === "tranche-false"),
-    ).toMatchObject({ treesVerified: 1 });
+    ).toMatchObject({ treesVerified: 0 });
+  });
+
+  it("overturning a 2-to-1 authentic SURVIVAL_90D SURVIVAL_ESCROW milestone leaves zero active tranche rows for FAKE voters and sweeps cleanly", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ points: 10, trustScore: 40, trustTier: "SEEDLING" }),
+          makeUser({
+            id: OUTSIDER.id,
+            username: OUTSIDER.username,
+            points: 10,
+            policingPoints: 2,
+          }),
+          makeUser({
+            id: "v-true-1",
+            username: "v-true-1",
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+          makeUser({
+            id: "v-true-2",
+            username: "v-true-2",
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+          makeUser({
+            id: "v-false-1",
+            username: "v-false-1",
+            points: 10,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-10),
+            localBountyId: "bounty-1",
+          }),
+        ],
+        localBounties: [makeBounty({ mode: "SURVIVAL_ESCROW" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            stage: "SURVIVAL_90D",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-5),
+          }),
+        ],
+        milestoneVerifications: [
+          makeMilestoneVerification({
+            id: "mv-true-1",
+            milestoneId: "milestone-1",
+            verifierId: "v-true-1",
+            treeIsAuthentic: true,
+          }),
+          makeMilestoneVerification({
+            id: "mv-true-2",
+            milestoneId: "milestone-1",
+            verifierId: "v-true-2",
+            treeIsAuthentic: true,
+          }),
+          makeMilestoneVerification({
+            id: "mv-false-1",
+            milestoneId: "milestone-1",
+            verifierId: "v-false-1",
+            treeIsAuthentic: false,
+          }),
+        ],
+        reports: [
+          makeReport({
+            id: "report-1",
+            treeId: "tree-1",
+            reporterId: OUTSIDER.id,
+            status: "PENDING",
+            milestoneId: "milestone-1",
+          }),
+        ],
+        bountyTrancheRewards: [
+          {
+            id: "tranche-planter-90",
+            localBountyId: "bounty-1",
+            userId: PLANTER.id,
+            stage: "SURVIVAL_90D",
+            treesPlanted: 1,
+            treesVerified: 0,
+            isClaimed: false,
+            claimedAmount: null,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+          {
+            id: "tranche-true-90-1",
+            localBountyId: "bounty-1",
+            userId: "v-true-1",
+            stage: "SURVIVAL_90D",
+            treesPlanted: 0,
+            treesVerified: 1,
+            isClaimed: false,
+            claimedAmount: null,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+          {
+            id: "tranche-true-90-2",
+            localBountyId: "bounty-1",
+            userId: "v-true-2",
+            stage: "SURVIVAL_90D",
+            treesPlanted: 0,
+            treesVerified: 1,
+            isClaimed: false,
+            claimedAmount: null,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+          {
+            id: "tranche-false-90",
+            localBountyId: "bounty-1",
+            userId: "v-false-1",
+            stage: "SURVIVAL_90D",
+            treesPlanted: 0,
+            treesVerified: 0,
+            isClaimed: false,
+            claimedAmount: null,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+      },
+    });
+    await harness.policing.resolveReport(ADMIN, {
+      reportId: "report-1",
+      resolution: "AGREED",
+      notes: "Report upheld",
+    });
+    const snapshot = harness.stores.snapshot();
+    const trancheById = Object.fromEntries(
+      snapshot.bountyTrancheRewards.map((row) => [row.id, row]),
+    );
+    expect(trancheById["tranche-planter-90"]).toMatchObject({
+      treesPlanted: 0,
+      treesVerified: 0,
+    });
+    expect(trancheById["tranche-true-90-1"]).toMatchObject({
+      treesPlanted: 0,
+      treesVerified: 0,
+    });
+    expect(trancheById["tranche-true-90-2"]).toMatchObject({
+      treesPlanted: 0,
+      treesVerified: 0,
+    });
+    expect(trancheById["tranche-false-90"]).toMatchObject({
+      treesPlanted: 0,
+      treesVerified: 0,
+    });
+    expect(
+      snapshot.bountyTrancheRewards.filter(
+        (row) =>
+          row.localBountyId === "bounty-1" &&
+          row.stage === "SURVIVAL_90D" &&
+          (row.treesPlanted > 0 || row.treesVerified > 0),
+      ),
+    ).toEqual([]);
   });
 
   it("escalates PENDING disputes older than 72 hours to admin once", async () => {

@@ -317,6 +317,47 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
     expect(mock.callsFor("treeMilestone.updateMany")).toHaveLength(1);
   });
 
+  it("expireAiRejectedMilestones selects and refunds persisted stakeDebited on EXPIRED_UNRESOLVED", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findMany", (args) => {
+      const status = (
+        args as { where?: { status?: string } }
+      ).where?.status;
+      if (status === "OPEN_JURY") {
+        return [
+          {
+            id: "milestone-1",
+            stage: "PLANTING",
+            stakeDebited: 2,
+            tree: {
+              planterId: "planter-1",
+              planter: { trustTier: "RESTRICTED" },
+            },
+          },
+        ];
+      }
+      return [];
+    });
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    const result = await stores.workers.expireAiRejectedMilestones(NOW);
+
+    expect(result).toEqual({ expiredFakeCount: 0, expiredUnresolvedCount: 1 });
+    const unresolvedQuery = mock
+      .callsFor("treeMilestone.findMany")
+      .map((call) => call.args as {
+        where?: { status?: string };
+        select?: Record<string, unknown>;
+      })
+      .find((args) => args.where?.status === "OPEN_JURY");
+    expect(unresolvedQuery?.select).toMatchObject({ stakeDebited: true });
+    expect(argsAt(mock, "user.updateMany").data).toEqual({
+      points: { increment: 2 },
+    });
+  });
+
   it("throws to roll back a real jury vote when the assignment claim update misses", async () => {
     const mock = createPrismaMock();
     mock.on("juryAssignment.findUnique", () => ({

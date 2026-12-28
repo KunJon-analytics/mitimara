@@ -641,6 +641,71 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     expect(unresolved.harness.stores.users.get(PLANTER.id)?.points).toBe(10);
   });
 
+  it("refunds persisted PLANTING stake on EXPIRED_UNRESOLVED even when tier changes, and falls back to tier stake for legacy null", async () => {
+    const unresolvedSeed = (input: {
+      points: number;
+      trustTier: "RESTRICTED" | "STEWARD";
+      stakeDebited: number | null;
+    }) =>
+      setup({
+        users: [
+          makeUser({
+            points: input.points,
+            trustTier: input.trustTier,
+          }),
+        ],
+        trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            stage: "PLANTING",
+            status: "OPEN_JURY",
+            escalatedJuryAt: new Date(NOW.getTime() - 91 * DAY_MS),
+            stakeDebited: input.stakeDebited,
+          }),
+        ],
+      });
+
+    // (a) GUARDIAN staked 2, then dropped to RESTRICTED before expiry: refund 2, not 10.
+    const dropped = unresolvedSeed({
+      points: 8,
+      trustTier: "RESTRICTED",
+      stakeDebited: 2,
+    });
+    await dropped.harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(
+      dropped.harness.stores.milestones.get("milestone-1")?.status,
+    ).toBe("EXPIRED_UNRESOLVED");
+    expect(
+      dropped.harness.stores.users.get(PLANTER.id)?.points,
+    ).toBe(10);
+
+    // (b) RESTRICTED planter staked 10, then rose to STEWARD before expiry: refund 10, not 3.
+    const rose = unresolvedSeed({
+      points: 10,
+      trustTier: "STEWARD",
+      stakeDebited: 10,
+    });
+    await rose.harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(rose.harness.stores.users.get(PLANTER.id)?.points).toBe(20);
+
+    // (c) Pre-R2 milestones with null persisted stake fall back to the tier-computed stake.
+    const legacy = unresolvedSeed({
+      points: 10,
+      trustTier: "STEWARD",
+      stakeDebited: null,
+    });
+    await legacy.harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(legacy.harness.stores.users.get(PLANTER.id)?.points).toBe(13);
+  });
+
   it("rescues stale AI_SCREENING milestones (> 1h) fail-open to OPEN_LOCAL while leaving fresh ones alone", async () => {
     const { harness } = setup({
       users: [makeUser({ points: 10 })],

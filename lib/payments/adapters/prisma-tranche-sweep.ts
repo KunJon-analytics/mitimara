@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { survivalEscrowConfig } from "@/config/rules";
 import {
   getTrancheBudgetPi,
   getTrancheUnlockDate,
@@ -28,7 +29,9 @@ export type SweepEmptyBountyTranchesResult = Readonly<{
 }>;
 
 function unlockOffsetDays(stage: SweepStage): number {
-  return stage === "SURVIVAL_90D" ? 120 : 410;
+  return stage === "SURVIVAL_90D"
+    ? survivalEscrowConfig.day90UnlockOffsetDays
+    : survivalEscrowConfig.day365UnlockOffsetDays;
 }
 
 async function sweepCandidate(

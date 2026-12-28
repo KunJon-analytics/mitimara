@@ -231,7 +231,7 @@ describe("TreePolicing.resolveReport", () => {
       treesVerified: 3,
     });
     expect(rewardsById["reward-false"]).toMatchObject({
-      treesVerified: 3,
+      treesVerified: 2,
     });
     expect(rewardsById["reward-false-claimed"]).toMatchObject({
       treesVerified: 4,
@@ -241,12 +241,7 @@ describe("TreePolicing.resolveReport", () => {
     const missingReward = snapshot.participantRewards.find(
       (reward) => reward.userId === "verifier-false-missing",
     );
-    expect(missingReward).toMatchObject({
-      localBountyId: "bounty-1",
-      treesPlanted: 0,
-      treesVerified: 1,
-      isClaimed: false,
-    });
+    expect(missingReward).toBeUndefined();
 
     expect(snapshot.adminLogs[0]).toMatchObject({
       action: "REPORT_RESOLUTION_report-1",

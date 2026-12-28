@@ -238,20 +238,6 @@ describe("planReportResolution", () => {
         delta: -1,
         createIfMissing: false,
       },
-      {
-        userId: "verifier-false",
-        localBountyId: "bounty-1",
-        field: "treesVerified",
-        delta: 1,
-        createIfMissing: true,
-      },
-      {
-        userId: "verifier-false-missing",
-        localBountyId: "bounty-1",
-        field: "treesVerified",
-        delta: 1,
-        createIfMissing: true,
-      },
     ]);
   });
 

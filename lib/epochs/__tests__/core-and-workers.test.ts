@@ -5,6 +5,7 @@ import { addDays } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
 
 import { epochEconomyConfig } from "@/config/rules";
+import { planDueEpochClose } from "@/lib/epochs/core";
 import { buildEpochEventId, planEpochPoolSettlement } from "@/lib/epochs/rules";
 import {
   SimulatedEpochStepCrash,
@@ -679,6 +680,31 @@ describe("closeDueEpoch — budget clamping", () => {
     for (const claim of workClaims) {
       expect(claim.amountPi).toBe(1);
     }
+  });
+
+  it("clamps a drifted IEEE-754 pot balance strictly below raw balance so the strict pot guard succeeds", () => {
+    const driftedPot = 0.7 - 0.4;
+    expect(driftedPot).toBeLessThan(0.3);
+    const plan = planDueEpochClose({
+      epoch: {
+        id: "epoch-1",
+        epochNumber: 1,
+        status: "OPEN",
+        startsAt: EPOCH_START,
+        endsAt: EPOCH_END,
+        workBudgetPi: 0.3,
+        policingBudgetPi: 0,
+        referralBudgetPi: 0,
+      },
+      shares: [{ userId: "solo", pool: "WORK", shares: 1000 }],
+      potBalances: { WORK: driftedPot, POLICING: 0, REFERRAL: 0 },
+      now: NOW,
+    });
+    const work = plan.pools.WORK;
+    expect(work.totalAllocatedPi).toBeGreaterThan(0);
+    expect(work.totalAllocatedPi).toBeLessThanOrEqual(driftedPot);
+    // Mirrors Prisma's strict `balance: { gte: totalAllocatedPi }` pot guard.
+    expect(driftedPot >= work.totalAllocatedPi).toBe(true);
   });
 });
 

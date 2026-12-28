@@ -110,7 +110,15 @@ export function planDueEpochClose(
   for (const pool of EPOCH_POOLS) {
     const declaredBudgetPi = normalizeBudgetPi(declaredBudgets[pool]);
     const potBalanceBeforePi = input.potBalances[pool];
-    const availablePi = normalizeBudgetPi(potBalanceBeforePi);
+    const clampedRaw = Number.isFinite(potBalanceBeforePi)
+      ? Math.max(0, potBalanceBeforePi)
+      : 0;
+    let stroops = Math.floor(clampedRaw * STROOP_SCALE);
+    let availablePi = stroops / STROOP_SCALE;
+    if (availablePi > clampedRaw && stroops > 0) {
+      stroops -= 1;
+      availablePi = stroops / STROOP_SCALE;
+    }
     const budgetPi = normalizeBudgetPi(
       Math.min(declaredBudgetPi, availablePi),
     );
