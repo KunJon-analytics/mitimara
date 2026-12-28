@@ -1,16 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Coins, MapPin, Trees } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ACTIVE_COUNTRIES } from "@/config/site";
-import {
-  CUTOFF_VERIFICATIONS,
-  epochShareWeights,
-  treeLogicConfig,
-  verificationV2Config,
-} from "@/config/rules";
 import {
   DepotButtonLabel,
   DepotCourse,
@@ -19,6 +13,24 @@ import {
 } from "@/components/marketing/depot-primitives";
 import NearestTreesButton from "@/app/app/(geo-needed)/verify-tree/_components/nearest-trees-button";
 import { LoginButton } from "../layout/login-button";
+
+const waysToTakePart = [
+  {
+    title: "Plant a tree",
+    detail: "Log it on your phone with a live photo and a locked map pin.",
+    icon: Trees,
+  },
+  {
+    title: "Check a nearby tree",
+    detail: "Walk over and confirm it with a fresh photo from close by.",
+    icon: MapPin,
+  },
+  {
+    title: "Fund local growth",
+    detail: "Give Pi or sponsor a local tree drive where you choose.",
+    icon: Coins,
+  },
+] as const;
 
 export function Hero() {
   return (
@@ -30,28 +42,18 @@ export function Hero() {
       <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
         <div className="min-w-0 space-y-6 lg:col-span-7">
           <h1 className="depot-display text-[clamp(2.85rem,9.2vw,4.9rem)] font-extrabold text-[var(--depot-calico-ink)] [text-wrap:balance]">
-            Plant Real Trees.
+            Plant Trees.
             <br />
-            Verify 2 of 3.
+            Verify Nearby.
             <br />
-            Earn Pi.
+            Fund Real Growth.
           </h1>
 
           <p className="max-w-[50ch] text-base leading-relaxed text-[var(--depot-calico-muted)] sm:text-lg">
-            Geotag planted trees in Pi Browser. Nearby Users within{" "}
-            <strong className="font-semibold text-[var(--depot-calico-ink)] tabular-nums">
-              {treeLogicConfig.maxVerifierDistance} km
-            </strong>{" "}
-            inspect from within{" "}
-            <strong className="font-semibold text-[var(--depot-calico-ink)] tabular-nums">
-              {verificationV2Config.maxPhysicalVerifyMeters} m
-            </strong>{" "}
-            and complete{" "}
-            <strong className="font-semibold text-[var(--depot-calico-ink)] tabular-nums">
-              {CUTOFF_VERIFICATIONS}-of-{treeLogicConfig.maxNoOfTreeVerifications}
-            </strong>{" "}
-            Tree Verifications to earn Reward Epoch shares backed by open Pi
-            Revenue Pots.
+            Log a real tree on your phone, check a nearby tree with a fresh
+            photo, or fund local growth with Pi. MitiMara is live on Pi Mainnet
+            across {ACTIVE_COUNTRIES} countries, with every tree and open pool
+            visible to anyone.
           </p>
 
           <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -82,7 +84,7 @@ export function Hero() {
             </Suspense>
 
             <NearestTreesButton
-              buttontext="Explore Verified Trees"
+              buttontext="Explore Live Trees"
               hrefBase="/trees"
               searchParams={{}}
               variant="outline"
@@ -91,6 +93,16 @@ export function Hero() {
                 "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
               )}
             />
+
+            <Link
+              href="/donate"
+              className={cn(
+                depotOutlineOnCalicoBtnClass,
+                "mx-auto inline-flex w-[calc(100%-0.75rem)] items-center justify-center sm:mx-0 sm:w-auto",
+              )}
+            >
+              <DepotButtonLabel>Fund Trees With Pi</DepotButtonLabel>
+            </Link>
           </div>
         </div>
 
@@ -98,7 +110,7 @@ export function Hero() {
           <div className="depot-weave-green border border-[#0b2d23] p-6 text-[var(--depot-on-green)]">
             <div className="flex items-center justify-between gap-2 pb-4">
               <span className="depot-label text-xs font-bold text-[var(--depot-yellow)]">
-                Pi Mainnet Status
+                Pi Mainnet
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--depot-on-green)] tabular-nums">
                 <span
@@ -111,50 +123,39 @@ export function Hero() {
 
             <div className="depot-seam-on-green" />
 
-            <dl className="divide-y divide-dashed divide-[#ffd200]/30 py-2 text-sm">
-              <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="text-[var(--depot-on-green-muted)]">
-                  Discovery Radius
-                </dt>
-                <dd className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
-                  {treeLogicConfig.maxVerifierDistance} km
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="text-[var(--depot-on-green-muted)]">
-                  Physical Check
-                </dt>
-                <dd className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
-                  {verificationV2Config.maxPhysicalVerifyMeters} m
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="text-[var(--depot-on-green-muted)]">
-                  Verification Quorum
-                </dt>
-                <dd className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
-                  {CUTOFF_VERIFICATIONS} of{" "}
-                  {treeLogicConfig.maxNoOfTreeVerifications}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="text-[var(--depot-on-green-muted)]">
-                  Planter Shares
-                </dt>
-                <dd className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
-                  {epochShareWeights.planting} / {epochShareWeights.survival90d} /{" "}
-                  {epochShareWeights.survival365d}
-                </dd>
-              </div>
-            </dl>
+            <ul className="divide-y divide-dashed divide-[#ffd200]/30 py-2 text-sm">
+              {waysToTakePart.map((item) => (
+                <li key={item.title} className="flex items-start gap-3 py-3">
+                  <item.icon
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--depot-yellow)]"
+                  />
+                  <div>
+                    <p className="depot-label text-xs font-bold text-[var(--depot-on-green)]">
+                      {item.title}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--depot-on-green-muted)]">
+                      {item.detail}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-            <div className="depot-seam-on-green pt-4">
+            <div className="depot-seam-on-green flex flex-wrap items-center gap-x-5 gap-y-2 pt-4">
               <Link
                 href="/donate"
                 className="depot-label inline-flex items-center gap-2 text-xs font-bold text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
               >
-                <span>Fund Open Revenue Pots</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>Fund Trees With Pi</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/docs"
+                className="depot-label inline-flex items-center gap-2 text-xs font-bold text-[var(--depot-on-green-muted)] underline-offset-4 hover:text-[var(--depot-yellow)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+              >
+                <span>Read the Full Docs</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </div>

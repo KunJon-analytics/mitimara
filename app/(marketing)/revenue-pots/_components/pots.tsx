@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { format } from "date-fns";
-import { CalendarClock, Coins } from "lucide-react";
+import { ArrowRight, CalendarClock, Coins } from "lucide-react";
 
 import { getActiveRewardEpoch, getPublicOpenPots } from "@/lib/queries";
 import { computePotProgressPercent } from "@/lib/queries/rules";
@@ -39,7 +40,7 @@ export default async function Pots() {
     ? [
         {
           key: "WORK",
-          label: "Planter / Verifier",
+          label: "Planter & Verifier",
           potName: treeRewardPot.name as string,
           budgetPi: activeEpoch.workBudgetPi,
         },
@@ -64,19 +65,30 @@ export default async function Pots() {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <h1 className="depot-display break-words text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)]">
-              Open Revenue Pots
+              Open Pi Pools
             </h1>
             <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-[var(--depot-calico-muted)] sm:text-base">
-              Public Pi Revenue Pots, live balances, and exact inbound revenue
-              splits funding verified planting rewards and 28-day Reward
-              Epochs.
+              See every Pi balance live. Donations and 1 Pi Supporter
+              subscriptions split 100% across four public pools that pay
+              confirmed planting and checking work every{" "}
+              {epochEconomyConfig.epochDurationDays} days.
             </p>
+            <Link
+              href="/docs/points-and-rewards"
+              className="depot-label mt-4 inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-green)]"
+            >
+              <span>Want the exact payout rules? Read the full Docs</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
 
           <div className="depot-weave-green min-w-0 max-w-full px-6 py-5 text-[var(--depot-on-green)] sm:shrink-0">
             <p className="depot-label flex items-center gap-1.5 text-xs font-bold text-[var(--depot-on-green-muted)]">
-              <Coins aria-hidden="true" className="h-3.5 w-3.5 text-[var(--depot-yellow)]" />
-              Total Open Pool
+              <Coins
+                aria-hidden="true"
+                className="h-3.5 w-3.5 text-[var(--depot-yellow)]"
+              />
+              Total in Open Pools
             </p>
             <p className="depot-display mt-1 break-words text-4xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-5xl">
               π {totalBalance.toFixed(2)}
@@ -102,21 +114,21 @@ export default async function Pots() {
                   className="depot-display min-w-0 break-words text-2xl font-bold text-[var(--depot-on-green)] sm:text-3xl"
                 >
                   {activeEpoch
-                    ? `Reward Epoch #${activeEpoch.epochNumber}`
-                    : "Reward Epoch #1 has not opened yet"}
+                    ? `Payout Cycle #${activeEpoch.epochNumber}`
+                    : "Payout Cycle #1 has not opened yet"}
                 </h2>
               </div>
               <p className="max-w-[62ch] text-sm leading-relaxed text-[var(--depot-on-green-muted)]">
                 {activeEpoch
-                  ? `Each ${epochEconomyConfig.epochDurationDays}-day Reward Epoch releases up to ${releasePct}% of each active pool pot, capped by the minimum active pot balance and per-share ceilings.`
-                  : `Reward Epochs open after the Mainnet Genesis migration. Once Epoch #1 starts, each ${epochEconomyConfig.epochDurationDays}-day Epoch releases up to ${releasePct}% of each active pool pot based on locked shares.`}
+                  ? `Every ${epochEconomyConfig.epochDurationDays} days, up to ${releasePct}% of each active pool becomes available for confirmed planting and checking work. The rest stays in the pool for later cycles.`
+                  : `Payout cycles open once the first pools are funded. Each ${epochEconomyConfig.epochDurationDays}-day cycle releases up to ${releasePct}% of each active pool based on confirmed work.`}
               </p>
             </div>
 
             {activeEpoch ? (
               <div className="min-w-0 max-w-full border border-[#ffd200]/45 px-4 py-3 text-[var(--depot-on-green)] lg:shrink-0">
                 <p className="depot-label break-words text-xs font-bold text-[var(--depot-on-green-muted)] tabular-nums">
-                  Epoch #{activeEpoch.epochNumber} ends{" "}
+                  Cycle #{activeEpoch.epochNumber} ends{" "}
                   {format(activeEpoch.endsAt, "PPP p")}
                 </p>
                 <p className="depot-display mt-1 break-words text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
@@ -134,13 +146,13 @@ export default async function Pots() {
                   className="border border-[#ffd200]/30 bg-[#071b15] p-4"
                 >
                   <dt className="depot-label text-xs font-bold text-[var(--depot-on-green-muted)]">
-                    {pool.label} Epoch budget
+                    {pool.label} payout this cycle
                   </dt>
                   <dd className="depot-display mt-1 text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums">
                     π {formatBudget(pool.budgetPi)}
                   </dd>
                   <dd className="mt-1 text-xs text-[var(--depot-on-green-muted)] tabular-nums">
-                    {releasePct}% cap on {pool.potName}
+                    Up to {releasePct}% of {pool.potName}
                   </dd>
                 </div>
               ))}
@@ -175,8 +187,8 @@ export default async function Pots() {
                       π {pot.balance.toFixed(2)}
                     </p>
                     <p className="mt-1 break-words text-xs text-[var(--depot-on-green-muted)] tabular-nums">
-                      {sharePct.toFixed(1)}% of inbound revenue ·{" "}
-                      {barValue.toFixed(1)}% of open pool
+                      {sharePct.toFixed(1)}% of new Pi ·{" "}
+                      {barValue.toFixed(1)}% of open pools
                     </p>
                     <div className="mt-3 h-2.5 w-full bg-[#071b15]">
                       <div
@@ -191,8 +203,7 @@ export default async function Pots() {
           </ul>
         ) : (
           <div className="border border-dashed border-[#ffd200]/45 p-8 text-center text-sm text-[var(--depot-on-green-muted)]">
-            No public Revenue Pots are currently available. Please check back
-            shortly.
+            No public Pi pools are open right now. Check back shortly.
           </div>
         )}
       </DepotCourse>

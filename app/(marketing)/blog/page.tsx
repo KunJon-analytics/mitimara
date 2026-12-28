@@ -24,9 +24,9 @@ const ITEMS_PER_PAGE = 10;
 
 export const revalidate = 36000;
 
-const blogTitle = "Blog & Field Guides";
+const blogTitle = "Guides & Stories";
 const blogDescription =
-  "Field guides, 2-of-3 verification rules, community policing playbooks, and Pi Mainnet updates from MitiMara.";
+  "Plain-English guides for planting trees, checking nearby trees, funding local growth, and following MitiMara on Pi Mainnet.";
 const blogOgImage = `/api/og?title=${encodeURIComponent(blogTitle)}&description=${encodeURIComponent(blogDescription)}`;
 
 export const metadata: Metadata = {
@@ -64,12 +64,12 @@ export default function Post() {
       <JsonLd
         data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
           { name: "Home", path: "/" },
-          { name: "Blog", path: "/blog" },
+          { name: "Guides", path: "/blog" },
         ])}
       />
       <Timeline
-        title="Blog & Field Guides"
-        description="Field guides, verification rules, and Pi Mainnet updates from MitiMara."
+        title="Guides & Stories"
+        description="Plain-English guides for planting trees, checking nearby trees, funding local growth, and following MitiMara on Pi Mainnet."
         actions={
           <Button
             variant="outline"
@@ -104,12 +104,25 @@ export default function Post() {
                   "inline-flex items-center justify-center"
                 )}
               >
-                <DepotButtonLabel>Read Article</DepotButtonLabel>
+                <DepotButtonLabel>Read Guide</DepotButtonLabel>
               </Link>
             </div>
           </Timeline.Article>
         ))}
       </Timeline>
+
+      <div className="mt-8 border-t border-dashed border-[var(--depot-green)]/25 pt-5 dark:border-[#ffd200]/25">
+        <p className="text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+          Looking for exact rules and payout math? Read the{" "}
+          <Link
+            href="/docs"
+            className="font-semibold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 dark:text-[var(--depot-yellow)]"
+          >
+            full Docs
+          </Link>
+          .
+        </p>
+      </div>
     </DepotCourse>
   );
 }

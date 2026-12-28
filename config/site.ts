@@ -1,9 +1,10 @@
 import type { SiteConfig } from "@/types/config";
 
+export const ACTIVE_COUNTRIES = 29;
+
 export const siteConfig: Readonly<SiteConfig> = Object.freeze({
   name: "MitiMara",
-  description:
-    "MitiMara is a decentralized tree-planting and peer-verification platform on Pi Mainnet. Plant geotagged trees, verify nearby plantings within 2 km, and earn Pi rewards backed by open Revenue Pots.",
+  description: `MitiMara is a community-verified tree planting app live on Pi Mainnet across ${ACTIVE_COUNTRIES} countries. Plant a tree on your phone, check nearby trees with a fresh photo, or fund real growth with Pi through open pools.`,
   admin: { email: "kunjonng@gmail.com", name: "KunJon" },
   links: {
     twitter: "https://x.com/MitimaraPi",
@@ -11,5 +12,3 @@ export const siteConfig: Readonly<SiteConfig> = Object.freeze({
     telegram: "https://t.me/mitimara_pi",
   },
 });
-
-export const ACTIVE_COUNTRIES = 29;

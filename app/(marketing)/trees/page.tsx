@@ -7,7 +7,7 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { JsonLd } from "@/components/seo/json-ld";
-import { treeLogicConfig, verificationV2Config } from "@/config/rules";
+import { treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { getTrees } from "@/lib/queries";
 import { buildTreesDirectoryJsonLd } from "@/lib/seo/json-ld";
@@ -16,8 +16,8 @@ import { PublicTreesContent } from "./_components/public-trees-content";
 
 export const dynamic = "force-dynamic";
 
-const title = "Live Verified Trees Map";
-const description = `Explore geotagged Trees planted and peer-verified on Pi Mainnet. Filter by verification stage, inspect GPS proof, or discover Trees within ${treeLogicConfig.maxVerifierDistance} km for on-site verification within ${verificationV2Config.maxPhysicalVerifyMeters} m.`;
+const title = "Live Trees Map";
+const description = `Explore real trees planted and checked by neighbors on Pi Mainnet. Filter by status, open live photos and pinned locations, or find trees within ${treeLogicConfig.maxVerifierDistance} km to check in person.`;
 const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
 
 export const metadata: Metadata = {

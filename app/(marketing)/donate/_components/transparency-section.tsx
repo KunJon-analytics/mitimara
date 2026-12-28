@@ -26,11 +26,11 @@ export async function TransparencySection() {
     <DepotCourse id="transparency" tone="prose" className="py-10 sm:py-14">
       <div className="mb-8 max-w-[62ch]">
         <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)] sm:text-5xl">
-          Complete Transparency
+          Open Books You Can Check
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
-          Check how inbound Pi splits across open Revenue Pots, trace the
-          platform wallet on Pi Explorer, and read the source code on GitHub.
+          See how Pi splits across the four open pools, inspect the platform
+          wallet on Pi Explorer, and read the source code on GitHub.
         </p>
       </div>
 
@@ -38,13 +38,13 @@ export async function TransparencySection() {
         <div className="border-t-2 border-[var(--depot-green)] bg-[var(--depot-calico-band)]/65 p-6 dark:border-[var(--depot-yellow)] dark:bg-[#09271f]/65 sm:p-8 lg:col-span-6">
           <div className="flex items-baseline justify-between gap-3 pb-4">
             <h3 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]">
-              Fund Allocation
+              Where Pi Goes
             </h3>
             <Link
               href="/revenue-pots"
               className="depot-label text-xs font-bold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 dark:text-[var(--depot-yellow)]"
             >
-              Full Pot View
+              All Open Pools
             </Link>
           </div>
 
@@ -77,7 +77,7 @@ export async function TransparencySection() {
             </div>
           ) : (
             <p className="text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
-              Revenue Pot allocations are temporarily unavailable.
+              Open pool balances are temporarily unavailable.
             </p>
           )}
         </div>
@@ -91,10 +91,10 @@ export async function TransparencySection() {
               />
               <div>
                 <h3 className="depot-display text-xl font-bold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
-                  Blockchain Verified
+                  On-Chain Wallet
                 </h3>
                 <p className="mt-1 max-w-[40ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
-                  Inspect the MitiMara Pi Mainnet wallet ledger on Pi Explorer.
+                  Every inbound gift and payout is visible on Pi Explorer.
                 </p>
               </div>
             </div>
@@ -102,7 +102,10 @@ export async function TransparencySection() {
               href={explorerHref}
               target="_blank"
               rel="noreferrer"
-              className={cn(depotOutlineAdaptiveBtnClass, "inline-flex shrink-0 items-center justify-center")}
+              className={cn(
+                depotOutlineAdaptiveBtnClass,
+                "inline-flex shrink-0 items-center justify-center"
+              )}
             >
               <DepotButtonLabel>
                 <span>View Explorer</span>
@@ -119,20 +122,23 @@ export async function TransparencySection() {
               />
               <div>
                 <h3 className="depot-display text-xl font-bold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)]">
-                  Community Audited
+                  Community Checked
                 </h3>
                 <p className="mt-1 max-w-[40ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
-                  Nearby Users physically confirm Tree Evidence and file Tree
-                  Reports when needed.
+                  Neighbors confirm trees with fresh photos, and reports keep
+                  the record honest.
                 </p>
               </div>
             </div>
             <Link
               href="/app/verify-tree"
-              className={cn(depotOutlineAdaptiveBtnClass, "inline-flex shrink-0 items-center justify-center")}
+              className={cn(
+                depotOutlineAdaptiveBtnClass,
+                "inline-flex shrink-0 items-center justify-center"
+              )}
             >
               <DepotButtonLabel>
-                <span>Join Verifiers</span>
+                <span>Join Checkers</span>
               </DepotButtonLabel>
             </Link>
           </li>
@@ -148,8 +154,7 @@ export async function TransparencySection() {
                   Open Source
                 </h3>
                 <p className="mt-1 max-w-[40ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
-                  Browse the public MitiMara repository and domain rules on
-                  GitHub.
+                  Read the MitiMara code and exact rules on GitHub.
                 </p>
               </div>
             </div>
@@ -157,7 +162,10 @@ export async function TransparencySection() {
               href={siteConfig.links.github}
               target="_blank"
               rel="noreferrer"
-              className={cn(depotOutlineAdaptiveBtnClass, "inline-flex shrink-0 items-center justify-center")}
+              className={cn(
+                depotOutlineAdaptiveBtnClass,
+                "inline-flex shrink-0 items-center justify-center"
+              )}
             >
               <DepotButtonLabel>
                 <span>View on GitHub</span>
@@ -171,11 +179,11 @@ export async function TransparencySection() {
       <div className="depot-weave-green mt-10 flex flex-col gap-6 p-6 text-[var(--depot-on-green)] sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
           <h3 className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] sm:text-3xl">
-            Support Verified Reforestation
+            Fund Real Trees on Pi Mainnet
           </h3>
           <p className="mt-1.5 max-w-[50ch] text-sm text-[var(--depot-on-green-muted)]">
-            Subscribe with Pi for Ecosystem Points or send a one-time donation
-            directly to open Revenue Pots.
+            Send a one-time gift to the open pools, or subscribe for 1 Pi to add
+            Supporter perks.
           </p>
         </div>
 

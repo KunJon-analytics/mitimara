@@ -9,12 +9,12 @@ import {
   depotOutlineOnCalicoBtnClass,
   depotPrimaryBtnOnCalicoClass,
 } from "@/components/marketing/depot-primitives";
-import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
+import { verificationV2Config } from "@/config/rules";
 
 const proofLines = [
-  "Every Ecosystem Point backs verified physical tree planting and peer Tree Verifications.",
-  `Nearby Users within ${treeLogicConfig.maxVerifierDistance} km reach ${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications} Verification Quorum before rewards settle.`,
-  "Revenue Pot balances and split ratios are publicly inspectable alongside Pi Explorer.",
+  "Real trees with live photos and locked map pins you can inspect on the public map.",
+  `Nearby neighbors confirm each planting with a fresh photo from within ${verificationV2Config.maxPhysicalVerifyMeters} m.`,
+  "Every one-time gift splits 100% across open Pi pools: 70% Planter & Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development.",
 ] as const;
 
 export function DonateHero() {
@@ -23,13 +23,13 @@ export function DonateHero() {
       <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
         <div className="space-y-6 lg:col-span-7">
           <h1 className="depot-display text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)] [text-wrap:balance]">
-            Fund Verified Reforestation With Pi
+            Fund Real Trees With Pi
           </h1>
 
           <p className="max-w-[54ch] text-base leading-relaxed text-[var(--depot-calico-muted)] sm:text-lg">
-            Fund physical, peer-verified trees on Pi Mainnet. Donations and
-            subscriptions flow into open Revenue Pots that pay planters and
-            verifiers.
+            Your Pi goes straight into open pools that pay real planters and the
+            neighbors who confirm their trees. Follow every tree, photo, and
+            pool balance yourself on Pi Mainnet.
           </p>
 
           <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -47,7 +47,7 @@ export function DonateHero() {
               )}
             >
               <DepotButtonLabel>
-                <span>Inspect Fund Allocation</span>
+                <span>See Where Pi Goes</span>
                 <ArrowDown className="h-4 w-4" />
               </DepotButtonLabel>
             </Link>

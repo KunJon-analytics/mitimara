@@ -5,7 +5,7 @@ import { Trees } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { subscriptionConfig } from "@/config/rules";
+import { operationalPointsConfig, subscriptionConfig } from "@/config/rules";
 import { cn } from "@/lib/utils";
 import PaymentButton from "@/components/payments/payment-button";
 import {
@@ -22,6 +22,13 @@ const quickAmounts = [
   { amount: 100, label: "Watershed Grant" },
 ] as const;
 
+const poolSplit = [
+  { name: "Planter & Verifier Rewards", pct: 70 },
+  { name: "Community Policing", pct: 5 },
+  { name: "Referrals", pct: 5 },
+  { name: "Platform Development", pct: 20 },
+] as const;
+
 export function DonationOptions() {
   const [customAmount, setCustomAmount] = useState(1);
   const safeAmount =
@@ -31,11 +38,11 @@ export function DonationOptions() {
     <DepotCourse id="one-time-impact" tone="green" className="py-10 sm:py-14">
       <div className="mb-8 max-w-[60ch]">
         <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-yellow)] sm:text-5xl">
-          Make a One-Time Impact
+          Make a One-Time Gift
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[var(--depot-on-green-muted)] sm:text-base">
-          Pick a preset Pi contribution or enter a custom amount to fund
-          verified planting and peer Tree Verifications.
+          Pick a preset or enter your own amount. Every Pi splits across the
+          four open pools right away, and you can follow each balance live.
         </p>
       </div>
 
@@ -57,12 +64,10 @@ export function DonationOptions() {
                   />
                   <div>
                     <p className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
-                      π {option.amount} Pi
+                      π {option.amount}
                     </p>
-                    <p className="text-xs text-[var(--depot-on-green-muted)] tabular-nums">
-                      {option.label} · ≈{" "}
-                      {option.amount * subscriptionConfig.treesPlantedPerPi}{" "}
-                      trees
+                    <p className="text-xs text-[var(--depot-on-green-muted)]">
+                      {option.label}
                     </p>
                   </div>
                 </div>
@@ -93,7 +98,7 @@ export function DonationOptions() {
                 htmlFor="custom-pi-donation"
                 className="depot-label text-xs font-bold text-[var(--depot-calico-ink)]"
               >
-                Enter Pi Token Amount
+                Enter Pi Amount
               </Label>
               <Input
                 id="custom-pi-donation"
@@ -108,34 +113,42 @@ export function DonationOptions() {
             </div>
 
             {safeAmount > 0 ? (
-              <div className="space-y-2 border-y border-dashed border-[#0e3a2e]/30 py-4">
-                <p className="depot-display text-3xl font-extrabold text-[var(--depot-green)] tabular-nums">
-                  {(
-                    safeAmount * subscriptionConfig.userPointsPerPi
-                  ).toLocaleString()}{" "}
-                  Ecosystem Points
+              <div className="space-y-3 border-y border-dashed border-[#0e3a2e]/30 py-4">
+                <p className="depot-label text-xs font-bold text-[var(--depot-green)]">
+                  Where Your Gift Goes
                 </p>
-                <p className="text-sm text-[var(--depot-calico-muted)] tabular-nums">
-                  Funds roughly{" "}
-                  <strong className="font-bold text-[var(--depot-calico-ink)]">
-                    {Math.ceil(
-                      safeAmount * subscriptionConfig.treesPlantedPerPi
-                    ).toLocaleString()}{" "}
-                    verified trees
-                  </strong>{" "}
-                  ({subscriptionConfig.userPointsPerPi} Ecosystem Points per
-                  Pi).
+                <ul className="divide-y divide-dashed divide-[#0e3a2e]/20 text-sm">
+                  {poolSplit.map((pool) => (
+                    <li
+                      key={pool.name}
+                      className="flex items-baseline justify-between gap-3 py-2"
+                    >
+                      <span className="text-[var(--depot-calico-ink)]">
+                        {pool.name}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap font-bold text-[var(--depot-green)] tabular-nums">
+                        π {((safeAmount * pool.pct) / 100).toFixed(2)}{" "}
+                        <span className="text-xs font-semibold text-[var(--depot-calico-muted)]">
+                          ({pool.pct}%)
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs leading-relaxed text-[var(--depot-calico-muted)]">
+                  100% of your one-time gift funds these open pools. One-time
+                  gifts do not add points.
                 </p>
               </div>
             ) : (
               <p className="border-y border-dashed border-[#0e3a2e]/30 py-4 text-sm text-[var(--depot-calico-muted)]">
-                Enter at least 1 Pi to preview the estimated Ecosystem Points
-                and plantings funded.
+                Enter at least 1 Pi to see how your gift splits across the four
+                open pools.
               </p>
             )}
           </div>
 
-          <div className="pt-6 space-y-3">
+          <div className="space-y-3 pt-6">
             <PaymentButton
               purpose="donate"
               size="lg"
@@ -151,8 +164,16 @@ export function DonationOptions() {
               variant="outline"
               size="lg"
               className={cn(depotOutlineOnCalicoBtnClass, "w-full")}
-              buttonText={`Subscribe (${subscriptionConfig.fee} Pi for ${subscriptionConfig.userPointsPerPi} pts)`}
+              buttonText={`Become a ${subscriptionConfig.fee} Pi Supporter`}
             />
+            <p className="text-xs leading-relaxed text-[var(--depot-calico-muted)]">
+              Separate from a one-time gift: the {subscriptionConfig.fee} Pi
+              Supporter subscription adds +
+              {subscriptionConfig.userPointsPerPi} activity points,{" "}
+              {operationalPointsConfig.supporterDurationDays} days of Supporter
+              status, and {operationalPointsConfig.supporterFreeAiRecs} free AI
+              tree tips.
+            </p>
           </div>
         </div>
       </div>

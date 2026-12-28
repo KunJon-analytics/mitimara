@@ -5,7 +5,7 @@ import { env } from "@/env.mjs";
 
 export const TITLE = siteConfig.name;
 export const DEFAULT_HOME_TITLE =
-  "MitiMara — Peer-Verified Tree Planting & Pi Rewards on Pi Mainnet";
+  "MitiMara | Plant Trees, Verify Nearby, and Fund Growth With Pi";
 export const DESCRIPTION = siteConfig.description;
 
 export const defaultMetadata: Metadata = {

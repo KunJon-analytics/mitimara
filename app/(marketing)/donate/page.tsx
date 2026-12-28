@@ -18,9 +18,9 @@ import { DepotCourse } from "@/components/marketing/depot-primitives";
 
 export const revalidate = 18000;
 
-const donateTitle = "Donate Pi to Fund Verified Trees";
+const donateTitle = "Fund Real Trees With Pi";
 const donateDescription =
-  "Fund physical, peer-verified tree planting on Pi Mainnet. Pi donations and subscriptions split transparently into open Revenue Pots that pay planters and local verifiers.";
+  "Support real tree planting on Pi Mainnet. Every one-time Pi donation splits 100% across four open pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development.";
 const donateOgImage = `/api/og?title=${encodeURIComponent(donateTitle)}&description=${encodeURIComponent(donateDescription)}`;
 
 export const metadata: Metadata = {

@@ -21,8 +21,8 @@ export default function CTA({ className }: { className?: string }) {
             Fund or Join the Next Cycle
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
-            Plant and verify Trees in Pi Browser to earn Ecosystem Points, or
-            donate Pi directly to keep Revenue Pots funded.
+            Plant and check nearby trees in Pi Browser to earn Pi rewards, or
+            give directly to keep the open pools funded.
           </p>
         </div>
 

@@ -1,98 +1,77 @@
 ---
-title: "Understanding MitiMara's Dual-Point System: Ecosystem & Policing Points"
+title: "How Starter Points and Pi Rewards Work on MitiMara"
 publishedAt: "2025-03-21"
 image: "assets/og/blog/mitimara-point-system.png"
-summary: "Explore MitiMara's innovative dual-point system: earn ecosystem points for planting and verifying trees, and policing points for maintaining platform integrity. Learn how both point types can be exchanged for Pi tokens through our gamified reward formula, creating a balanced, self-regulating environmental community."
+summary: "Starter points help keep planting and checking honest. Pi rewards come from open pools paid every 28 days. Here is the simple difference, with no confusing math."
 ---
 
-# Understanding {siteName}'s Dual-Point System: Ecosystem & Policing Points
+# How Starter Points and Pi Rewards Work
 
-At {siteName}, two point balances handle day-to-day operations: **Ecosystem Points** for planting and verification actions, and **Policing Points** for community oversight. Both sit inside a three-ledger system that also tracks Trust Score / Tier and real Pi claims. Pi rewards settle separately through 28-day Reward Epochs and Survival Escrow tranches.
+{siteName} uses two everyday balances. Starter points let you take part without paying upfront. Pi rewards are real Pi paid from open pools when your work is confirmed. Keeping them separate keeps the system fair.
 
-## Ledger 1: Operational Ecosystem Points
+Points never convert to Pi. The old Points Exchange is closed and kept only as a read-only record in the app.
 
-### What Are Ecosystem Points?
+## Starter Points and Activity Points
 
-Ecosystem Points are non-exchangeable operational credits used to access planting, verification, jury, recommendation, and Local Bounty creation actions. They carry no cash value and cannot be converted to Pi.
+Every new user begins with 10 free starter points. Points are used like a small refundable deposit to keep spam and fake work out.
 
-### How to Earn and Use Ecosystem Points
+- **Plant a tree:** 5 points. When the planting is confirmed, you get the 5 points back plus a 5-point top-up.
+- **Check a nearby tree:** 3 points. When your check matches the result, you get the 3 points back plus a 1-point top-up.
+- **Review a tree as a trusted reviewer:** 2 points.
+- **Ask for an AI tree tip:** 2 points.
+- **Start a local tree drive:** 5 points.
 
-- **Starting Balance:** New Users begin with **10 operational points**.
-- **Base Stakes:** **5** points to plant a Tree, **3** points for local verification, **2** points for Steward Jury service, **2** points for an AI Tree Recommendation, and **5** points to create a Local Bounty.
-- **Trust Tier Adjustment:** Your Trust Tier stake multiplier adjusts stakes: 2.0x for `RESTRICTED`, 1.0x for `SEEDLING` and `PLANTER`, 0.6x for `STEWARD`, and 0.4x for `GUARDIAN`.
-- **Refills:** Authentic milestones refund the stake and add a small refill: **+5** operational points for `PLANTING` and **+1** for an aligned local verification. Lifetime activity point accrual is soft-capped at **500** points.
-- **Rescue Refill:** If your balance is below **5** points, you have **0** pending Trees, and you are not `RESTRICTED`, you can claim a free **+5** rescue refill once every **30** days on `/app/rewards`.
-- **Supporter Subscription:** A **1 Pi Supporter subscription** adds **+100** operational points, **30 days** of Supporter status, and **3** free AI Tree Recommendations. It mints **0 Epoch Shares**.
+Activity top-ups pause once your balance reaches 500 points, and resume whenever you spend below 500. If your balance drops under 5 points, you have no pending trees, and you are not restricted, you can claim a 5-point rescue top-up once every 30 days.
 
-### Do Ecosystem Points Convert to Pi?
+A 1 Pi Supporter subscription adds 100 activity points, 30 days of Supporter status, and 3 free AI tree tips. It adds no reward shares, so it never takes from what planters and checkers earn. One-time donations do not add points at all.
 
-No. The legacy Points Exchange is **sunset at 410**. Ecosystem Points no longer convert to Pi, and `/app/exchange/ecosystem` remains a read-only historical archive of past exchange records.
+## Policing Points
 
-## Ledger 2: Policing Points and Trust Score
+Policing Points are a separate small balance used only for reports.
 
-### Policing Points
+- Filing a report on a suspicious tree costs 1 Policing Point.
+- If the report is upheld, you get 2 Policing Points back and a share of the Community Policing pool.
+- If the report is declined, you lose the point and a little standing.
 
-Policing Points fund community oversight:
+Reports go to a small review panel. Clear cases resolve quickly, and split or high-value cases go to the team for a final look.
 
-- **Starting Balance and Stakes:** Filing a Tree Report costs **1 Policing Point**.
-- **Earning Points:** An upheld report earns **+2 Policing Points** and **10 `POLICING` Epoch Shares**. A declined report loses the 1 Policing Point and applies -6 Trust Score; an upheld report adds +6 Trust Score.
-- **Dispute Panel:** Reports open a **3-member Dispute Panel**. Unanimous votes auto-resolve; split votes, **72-hour** timeouts, and Trees inside bounties of **5 Pi or more** escalate to Admin review. Aligned panelists earn **3 `POLICING` Epoch Shares**.
-- **Honeypot Audits:** A **10% Honeypot audit rate** checks Steward Jury accuracy. Passing adds +3 Trust Score and 3 `WORK` Epoch Shares; failing costs -15 Trust Score, and **2 failed audits in 30 days** trigger a **30-day** Steward suspension.
+## Trust Score
 
-### Trust Score and Trust Tiers
+Your Trust Score is a simple standing that starts at a middle score. Honest planting, good checks, and helpful reviews raise it. Fake work or bad reports lower it. A higher score can mean lower point stakes and a higher daily planting limit.
 
-Trust Score is a non-cashable **0–100** score (default **40**) mapped to five tiers:
+## Real Pi Rewards
 
-- `RESTRICTED` (0–24): 2.0x stake multiplier, 1 planting per day
-- `SEEDLING` (25–49): 1.0x stake multiplier, 3 plantings per day
-- `PLANTER` (50–74): 1.0x stake multiplier, 5 plantings per day
-- `STEWARD` (75–89): 0.6x stake multiplier, 10 plantings per day
-- `GUARDIAN` (90–100): 0.4x stake multiplier, 20 plantings per day
+Pi is paid from real money in open pools, never from points. Here is where Pi comes from and how it is paid.
 
-## Ledger 3: Real Pi Claims
+### Open Pi Pools
 
-Pi claims come from three places:
+One-time donations and 1 Pi Supporter subscriptions split 100% across four public pools:
 
-1. **28-Day Reward Epochs:** Open-world work mints non-transferable Epoch Shares. Inbound Pi splits **70/5/5/20** across Planter / Verifier Rewards, Community Policing, Referral, and Platform Development Pots. Each Epoch budgets up to **25%** of active pots, with a **0.40 Pi** minimum active balance, a **0.01 Pi** minimum claim, `ROLLOVER` dust carry-forward, and **90-day** claim expiry that returns unclaimed Pi to its originating Pot. Per-share ceilings are **0.005 Pi** for `WORK`, **0.02 Pi** for `POLICING`, and **0.01 Pi** for `REFERRAL`. When **10 or more** earners hold `WORK` shares, any single earner is capped at **10%** of the `WORK` budget.
-2. **Survival Escrow Tranches:** Trees inside Local Bounties of **10 Pi or more** pay through `SURVIVAL_ESCROW` (10% deposit tax, then 30% / 35% / 35% of net escrow). Bounty Trees mint **0** `WORK` Epoch Shares.
-3. **Legacy Quick Planting Claims:** Remaining claims from the ended Quick Planting system stay claimable where shown in your account.
+- 70% Planter and Verifier Rewards
+- 5% Community Policing
+- 5% Referrals
+- 20% Platform Development
 
-Epoch Share weights are **30 / 35 / 35** for `PLANTING` / `SURVIVAL_90D` / `SURVIVAL_365D`, **8** for local verification, **3** for a Steward Jury or honeypot pass, **10** for an upheld policing report, **3** for an aligned Dispute Panel vote, and **10 / 5** for zero-Sybil referrals on a referred User's first authentic `PLANTING` and `SURVIVAL_90D`. Signup mints **0** shares.
+Every balance is on the [Open Pi Pools](/revenue-pots) page.
 
-## How the System Stays Balanced
+### 28-Day Payout Cycle
 
-1. **Specialization:** Users can focus on planting, verifying, jury service, policing, or referrals.
-2. **Separate Ledgers:** Operational points cannot be redeemed for Pi, so Pi payouts stay tied to verified work in Reward Epochs and escrowed bounties.
-3. **Self-Regulation:** Policing Points and Trust Score create real costs for false reports and false milestones.
-4. **Non-Dilutive Support:** Supporter subscriptions route Pi to open Revenue Pots and add perks without minting Epoch Shares.
+Every 28 days, a new payout cycle releases up to a quarter of each active pool to confirmed planting and checking work. Fair caps per share and per person keep a small pool spread across real work. Unclaimed payouts expire after 90 days and return to the pool they came from.
 
-## Example Scenarios
+### Local Tree Drive Payouts
 
-### Scenario 1: An Open-World Planter
+Trees in a local tree drive are paid from that drive's own Pi pool. Larger drives pay in three stages: at planting, after the 90-day check-in, and after the one-year check-in. Unused survival funds return to the rewards pool.
 
-A `SEEDLING` planter stakes **5** operational points to plant a Tree. After local verification reaches a 2-of-3 quorum, the `PLANTING` milestone refunds the 5-point stake, adds **+5** operational points, and mints **30 `WORK` Epoch Shares**. When the Tree survives to `SURVIVAL_90D` and `SURVIVAL_365D`, it mints **35** more shares at each milestone.
+## A Simple Example
 
-### Scenario 2: A Local Verifier
+A planter uses 5 starter points to log a tree. Neighbors check it and confirm it is real. The 5 points come back plus 5 more, and the planter earns a reward share in the current 28-day cycle. When the tree is confirmed alive at 90 days and at one year, it earns more shares each time.
 
-A local verifier stakes **3** operational points, visits within **150 m**, and submits a fresh blind photo. When the assessment aligns with the resolved outcome, the stake is refunded with a **+1** operational point refill and **8 `WORK` Epoch Shares** on an open-world Tree.
+A neighbor walks over, takes a fresh photo from within 150 m, and their check is confirmed. They get their 3 points back plus a 1-point top-up and a reward share for keeping the record honest.
 
-### Scenario 3: A Community Reporter
+## Where to Read the Exact Rules
 
-A User spends **1 Policing Point** to report a falsely verified Tree. The report is upheld, adding **+2 Policing Points**, **+6 Trust Score**, and **10 `POLICING` Epoch Shares** that settle from the Community Policing Pot.
+Every stake, cap, share weight, and payout limit is listed in [Points and Rewards](/docs/points-and-rewards). For disputes and reports, see [Policing and Disputes](/docs/policing-and-disputes).
 
-## The Bigger Picture: {siteName}'s Economic Model
-
-The point ledgers are one part of the wider economy. Read [our economic model guide](/blog/mitimara-economic-model) for Revenue Pots, 28-day Reward Epochs, Survival Escrow, and the non-dilutive Supporter subscription.
-
-## Conclusion: Points with Purpose
-
-- **Ecosystem Points** power planting, local verification, recommendations, and Local Bounty creation.
-- **Policing Points** fund reports and dispute participation.
-- **Trust Score** sets limits and eligibility.
-- **Real Pi Claims** settle through Reward Epochs and Survival Escrow from open Revenue Pots.
-
----
-
-_Ready to start using points? [Log in](/app) to your {siteName} account today._
+Ready to try it? Open {siteName} in Pi Browser.
 
 <ContactUs />

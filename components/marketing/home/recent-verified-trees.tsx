@@ -21,11 +21,11 @@ export async function RecentVerifiedTrees() {
       <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-calico-ink)] sm:text-5xl">
-            Latest Verified Trees
+            Recent Confirmed Trees
           </h2>
           <p className="mt-2 max-w-[54ch] text-sm text-[var(--depot-calico-muted)] sm:text-base">
-            Recent plantings settled through 2-of-3 Verification Quorum. Inspect
-            any Tree&apos;s locked GPS record and attached Tree Evidence.
+            Real plantings confirmed by neighbors with fresh photos. Open any
+            tree to see its live photos and pinned location.
           </p>
         </div>
 
@@ -59,7 +59,7 @@ export async function RecentVerifiedTrees() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={imageUrl}
-                      alt={`Verified Tree #${shortId} planted by @${tree.planter.username}`}
+                      alt={`Confirmed Tree #${shortId} planted by @${tree.planter.username}`}
                       className="aspect-[16/10] w-full object-cover"
                       loading="lazy"
                     />
@@ -71,7 +71,7 @@ export async function RecentVerifiedTrees() {
                       Tree #{shortId}
                     </h3>
                     <span className="depot-label text-xs font-bold text-[var(--depot-green)] tabular-nums">
-                      {tree._count.verifications} verified
+                      {tree._count.verifications} checks
                     </span>
                   </div>
                   <p className="text-xs font-medium text-[var(--depot-calico-muted)]">
@@ -92,7 +92,7 @@ export async function RecentVerifiedTrees() {
                   href={`/trees/${tree.id}`}
                   className="depot-label inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-green)]"
                 >
-                  <span>Inspect Proof</span>
+                  <span>See Photos</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>

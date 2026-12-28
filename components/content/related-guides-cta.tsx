@@ -33,11 +33,11 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
     >
       <div className="depot-weave-green border border-[#0b2d23] p-6 text-[var(--depot-on-green)] sm:p-8 dark:border-[#ffd200]/45">
         <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] sm:text-3xl">
-          Inspect Live Trees on Pi Mainnet
+          See Real Trees on Pi Mainnet
         </h2>
         <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-[var(--depot-on-green-muted)] sm:text-base">
-          Browse geotagged Trees, check 2-of-3 Verification Quorum records, or
-          sign in to plant and verify within 2 km.
+          Open the live map to see real plantings with photos and pinned
+          locations, or sign in with Pi Browser to plant and check trees nearby.
         </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <Suspense
@@ -71,6 +71,13 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
             </DepotButtonLabel>
           </Link>
         </div>
+        <Link
+          href="/docs"
+          className="depot-label mt-4 inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-yellow)] underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+        >
+          <span>Want the exact rules and payout math? Read the Docs</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
       {related.length > 0 ? (
@@ -79,7 +86,7 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
             id="related-guides-heading"
             className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]"
           >
-            Related Field Guides
+            More Guides
           </h2>
           <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-3">
             {related.map((post) => (

@@ -11,9 +11,9 @@ import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
 import Pots from "./_components/pots";
 import CTA from "./_components/cta";
 
-const title = "Revenue Pots";
+const title = "Open Pi Pools";
 const description =
-  "Explore live Revenue Pot balances, 70/5/5/20 inbound splits, and the 28-day Reward Epoch that releases up to 25% of each active pool.";
+  "See live balances in MitiMara's four open Pi pools, the 100% 70/5/5/20 split, and the current 28-day payout cycle on Pi Mainnet.";
 
 export const revalidate = 7200;
 
@@ -46,7 +46,7 @@ export default async function RevenuePotsPage() {
       <JsonLd
         data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
           { name: "Home", path: "/" },
-          { name: "Revenue Pots", path: "/revenue-pots" },
+          { name: "Open Pi Pools", path: "/revenue-pots" },
         ])}
       />
       <Pots />

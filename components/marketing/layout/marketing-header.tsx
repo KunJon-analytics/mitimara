@@ -16,12 +16,12 @@ import { LoginButton } from "./login-button";
 import { MarketingMenu } from "./marketing-menu";
 
 const navLinks = [
+  { href: "/trees", label: "Trees" },
   { href: "/donate", label: "Donate" },
   { href: "/revenue-pots", label: "Pots" },
-  { href: "/blog", label: "Blog" },
+  { href: "/blog", label: "Guides" },
+  { href: "/docs", label: "Docs" },
   { href: "/about", label: "About" },
-  { href: "/roadmap", label: "Roadmap" },
-  { href: "/trees", label: "Trees" },
 ] as const;
 
 interface Props {

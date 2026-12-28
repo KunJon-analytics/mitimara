@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { socialsConfig } from "@/config/socials";
-import { siteConfig } from "@/config/site";
+import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { ModeToggle } from "@/components/common/mode-toggle";
 import PaymentButton from "@/components/payments/payment-button";
@@ -28,9 +28,10 @@ export function MarketingFooter({ className }: Props) {
           <div className="col-span-2 flex flex-col gap-4">
             <BrandName variant="depot" />
             <p className="max-w-sm text-sm leading-relaxed text-[var(--depot-on-green-muted)]">
-              Peer-verified tree planting on Pi Mainnet. Plant geotagged Trees,
-              complete 2-of-3 local checks within 150 m, and earn Pi from
-              28-day Reward Epochs backed by open Revenue Pots.
+              Plant trees where you live, check nearby trees with a fresh photo,
+              or fund local tree growth with Pi. Live on Pi Mainnet across{" "}
+              {ACTIVE_COUNTRIES} countries, with every tree and open pool
+              visible.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {socialsConfig.map(({ title, href, icon }) => (
@@ -45,17 +46,21 @@ export function MarketingFooter({ className }: Props) {
               Platform
             </p>
             <FooterLink href="/trees" label="Trees Map" />
-            <FooterLink href="/revenue-pots" label="Revenue Pots" />
-            <FooterLink href="/donate" label="Donate" />
+            <FooterLink href="/revenue-pots" label="Open Pi Pools" />
+            <FooterLink href="/donate" label="Fund Trees" />
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">
             <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
-              Field Guides
+              Guides
             </p>
             <FooterLink href="/blog/how-to-plant-a-tree" label="How to Plant" />
-            <FooterLink href="/blog/how-to-verify-a-tree" label="How to Verify" />
-            <FooterLink href="/blog" label="All Articles" />
+            <FooterLink
+              href="/blog/how-to-verify-a-tree"
+              label="How to Check a Tree"
+            />
+            <FooterLink href="/blog" label="All Guides" />
+            <FooterLink href="/docs" label="Full Docs" />
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">
@@ -80,7 +85,7 @@ export function MarketingFooter({ className }: Props) {
           <PaymentButton
             purpose="donate"
             className={cn(depotOutlineOnGreenBtnClass, "min-h-9 px-5 py-2 text-xs")}
-            buttonText="Donate Pi"
+            buttonText="Fund Trees With Pi"
           />
         </div>
       </div>

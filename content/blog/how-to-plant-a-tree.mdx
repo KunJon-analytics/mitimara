@@ -1,69 +1,73 @@
 ---
-title: "How to Plant Trees with MitiMara"
+title: "How to Plant a Tree on MitiMara"
 publishedAt: "2025-01-14"
 image: "assets/og/blog/plant-tree.png"
-summary: "A step-by-step guide to planting trees using MitiMara. Learn how to submit photos and geolocation data to earn Pi tokens and contribute to a greener world."
+summary: "A plain step-by-step guide for farmers and everyday planters: log a real tree, snap live photos, get nearby confirmation, and earn Pi rewards as the tree grows."
 ---
 
-# How to Plant a Tree with {siteName}
+# How to Plant a Tree on {siteName}
 
-Planting a Tree with {siteName} is simple and rewarding. Every Tree moves through three monitoring stages—`PLANTING`, `SURVIVAL_90D`, and `SURVIVAL_365D`—and earns rewards tied to verified survival.
+Planting a tree takes a few minutes on your phone. You will lock the tree's location, snap a live photo, and let neighbors confirm it. Then the tree stays on record for its 90-day and one-year check-ins.
 
-## Step-by-Step Guide
+## What You Need
 
-### Step 1: Plant Your Tree
+- A real tree planted in the ground at a place you can visit again.
+- Pi Browser on your phone, signed in with your Pi profile.
+- Location access and a camera.
+- At least 5 starter points. New users get 10 free starter points when they join.
 
-Choose a suitable location and plant your Tree. Ensure the Tree is securely planted and healthy.
+## Step by Step
 
-### Step 2: Log In to {siteName}
+### 1. Plant the Tree
 
-1. Open the {siteName} app and log in with Pi Browser.
-2. Navigate to the "Plant Tree" page.
+Choose a good spot and plant the tree properly. Make sure it has room to grow and can be visited later.
 
-### Step 3: Provide Location Access
+### 2. Open the Plant Flow
 
-1. Grant access to your current location.
-2. This location is recorded as the Tree's planting site. Nearby Users discover unverified Trees within {maxVerifierDistance} km and must verify on site within 150 m.
+Open {siteName} in Pi Browser, sign in, and choose Plant a Tree.
 
-### Step 4: Hold Operational Ecosystem Points
+### 3. Lock the Location
 
-1. Planting uses **5 base operational Ecosystem Points**, adjusted by your Trust Tier stake multiplier (2.0x for `RESTRICTED`, 1.0x for `SEEDLING` and `PLANTER`, 0.6x for `STEWARD`, and 0.4x for `GUARDIAN`).
-2. The stake is debited when you create the Tree. An authentic `PLANTING` milestone refunds it and adds a +5 operational point refill, soft-capped at 500 lifetime activity points.
-3. Operational points are not exchangeable for Pi. If you drop below 5 points with no pending Trees and you are not `RESTRICTED`, you can claim a +5 rescue refill once every 30 days on `/app/rewards`.
+Turn on location access when asked. The app records the tree's map pin on site. That pin stays on the public map so people nearby can find the tree.
 
-### Step 5: Submit Tree Details and Live Evidence
+### 4. Snap a Live Photo
 
-1. After planting the Tree, you are redirected to its Tree page.
-2. Add up to {maxNoOfTreeEvidences} Tree Evidence items showing the Tree and its unique Tree Code.
-3. Photos must be captured live through the camera shutter (`capture="environment"`) and are capped at 8 MB.
-4. The photo's captured GPS, timestamp, and device timezone offset are checked. When EXIF metadata is present, we extract the capture date, timezone offset, and GPS coordinates. Photos with stripped EXIF metadata are handled softly and rely on the live capture record instead of being rejected.
-5. A perceptual hash (pHash) check rejects duplicates that match an existing photo within a hash distance of 6.
+Take a live photo with the camera inside the app. Up to 2 photos can be added. Show the whole tree clearly, and include the tree's short code in at least one photo so a neighbor can match it on site.
 
-### Step 6: Pass the AI Vision Pre-Screen
+Photos must come from the live camera, and each one can be up to 8 MB. Reusing an old photo or a photo from someone else will fail the duplicate check.
 
-1. Before human verification, each photo goes through a PII-free AI vision pre-screen through OpenRouter. The request carries the image without your username, Pi UID, or personal identifiers.
-2. The pre-screen fails open, so a service outage does not block a genuine planting.
-3. If the screen rejects a photo at 0.85 confidence or higher, you get 1 free re-upload within 48 hours. You can also contest the rejection with 1 Policing Point to the Steward Jury.
+### 5. Wait for the Quick Photo Check
 
-### Step 7: Complete the Three Tree Milestones
+Each photo gets an automated check before people see it. The check looks for image problems and never blocks a genuine planting just because the service is busy. If your photo is rejected, you get one free retry within 48 hours.
 
-1. **PLANTING (Day 0, 30% weight):** Opened when you submit Tree Evidence. Nearby Users within {maxVerifierDistance} km discover the Tree and capture a fresh photo within 150 m.
-2. **Local Verification:** A blind 2-of-3 quorum of matching local verifications resolves the stage. Referrals do not verify their own referrals, and each verifier pair is limited to 3 pairwise verifications per 30 days.
-3. **Steward Jury Fallback:** If local quorum does not close within 7 days, the milestone moves to an automatic blind Steward Jury with a 3-of-5 quorum drawn from `STEWARD` and `GUARDIAN` tiers. A 10% Honeypot audit rate checks jury accuracy.
-4. **SURVIVAL_90D (Days 75–120, 35% weight) and SURVIVAL_365D (Days 335–410, 35% weight):** Confirm the Tree is still alive at 90 days and at 1 year.
+### 6. Get a Neighbor Check
 
-### Step 8: Track Your Rewards
+Your tree appears on the map for people within 2 km. A neighbor walks over and takes a fresh photo from within 150 m. Your planting is confirmed once 2 matching checks are in.
 
-On open-world Trees, each authentic milestone credits non-transferable Epoch Shares that settle into claimable Pi at the close of a 28-day Reward Epoch:
+If no neighbor can reach your tree within 7 days, trusted community reviewers step in and review it blindly. This protects rural planters.
 
-- `PLANTING`: stake refunded, +5 operational points, and 30 `WORK` Epoch Shares.
-- `SURVIVAL_90D`: 35 `WORK` Epoch Shares.
-- `SURVIVAL_365D`: 35 `WORK` Epoch Shares.
+### 7. Keep It Growing
 
-Trees planted inside a Local Bounty use Survival Escrow tranches instead and mint 0 Track 2 `WORK` shares. Empty survival tranches sweep to the Planter / Verifier Rewards Pot.
+Your tree stays in the record after it is confirmed. You will be asked to check in at 90 days and at one year to show it is still alive.
 
----
+## What You Earn
 
-<PlantingSummary />
+When your planting is confirmed, your 5 starter points come back plus a 5-point top-up.
+
+Confirmed planting and each survival check-in earn a share of the open Pi pools. Every 28 days, up to a quarter of each active pool pays out in Pi to confirmed work. You can claim from inside Pi Browser.
+
+Trees planted inside a local tree drive are paid from that drive's own Pi pool instead, so the same work is never paid twice. Read [Local Bounties and Escrow](/docs/local-bounties-and-escrow) for how drives work.
+
+## Quick Checklist
+
+- Plant a real tree that you can visit again.
+- Lock the spot on the map while standing next to it.
+- Snap a clear live photo showing the tree and its short code.
+- Invite a neighbor nearby to check it.
+- Return for the 90-day and one-year check-ins.
+
+## Want the Full Rules?
+
+The exact photo limits, point stakes, check-in windows, and payout weights are in [Verification and Survival](/docs/verification-and-survival) and [Points and Rewards](/docs/points-and-rewards). For a short overview, see [how to check a nearby tree](/blog/how-to-verify-a-tree).
 
 <ContactUs />

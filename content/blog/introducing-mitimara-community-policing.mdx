@@ -1,134 +1,55 @@
 ---
-title: "Introducing MitiMara's Community Policing: Ensuring Trust in Our Tree-Planting Ecosystem"
+title: "Keeping Every Tree Honest: Community Reports and Review"
 publishedAt: "2025-03-20"
 image: "assets/og/blog/community-policing.png"
-summary: "Discover how MitiMara's community policing system empowers users to maintain platform integrity through a balanced reporting mechanism. Learn how tree verification disputes are resolved, how honest participation is rewarded, and how this collaborative approach ensures trust in our tree-planting ecosystem."
+summary: "MitiMara lets neighbors challenge suspicious trees and lets planters contest a wrong verdict. See how reports, small review panels, and trusted reviewers protect real planting."
 ---
 
-# Introducing {siteName}'s Community Policing: Ensuring Trust in Our Tree-Planting Ecosystem
+# Keeping Every Tree Honest
 
-## Why Community Policing Matters
+Rewards only mean something if the trees are real. Most trees are confirmed by neighbors within walking distance. Some cases still need a fair way to challenge a mistake or catch a fake. That is what community oversight does on {siteName}.
 
-Any ecosystem that rewards environmental action needs a credible way to challenge mistakes and fraud. At {siteName}, local verifiers and Rural Steward Juries decide most milestones, and community policing gives every User a formal path to contest a verdict that looks wrong.
+## When to File a Report
 
-Community policing runs on two layers: a 3-member Dispute Panel for Tree Reports, and a blind Steward Jury with 10% Honeypot audits for milestone verification.
+Anyone who is not the planter or a checker on that tree can file a report if they have clear evidence that a tree is fake. A planter can also file a report if their real tree was marked fake by mistake.
 
-## The Challenge of Trust in a Decentralized System
+Good reports include fresh photos, a clear description of what is wrong, and the exact location. Reports are for facts you can show, not guesses.
 
-Tree authenticity decisions follow a three-stage lifecycle:
+## How Reports Work
 
-1. Planters submit live Tree Evidence and GPS coordinates.
-2. Local verifiers assess milestones from within 150 m with fresh, distinct photos.
-3. Rewards and Trust Score update from the resolved verdict.
+1. Filing a report costs 1 Policing Point.
+2. A small panel of trusted reviewers reads the tree record and your evidence.
+3. Reviewers vote without seeing each other's choice.
+4. If all reviewers agree, the case resolves right away. Split votes or larger tree drives go to the team for a final look.
+5. If your report is upheld, you get 2 Policing Points back and a share of the Community Policing pool.
 
-Several edge cases need oversight:
+If your report is declined, you lose the 1 point and a little standing. This keeps reporting honest.
 
-- A genuine Tree is marked Fraudulent by mistake.
-- A fraudulent Tree passes verification.
-- A verifier rubber-stamps assessments without inspecting the Tree.
+## What Happens If a Report Is Upheld
 
-Tree Reports address the first two cases. Honeypot audits address the third.
+- A fake tree is removed from the confirmed record and its rewards are reversed.
+- A real tree that was marked fake is restored, and its rewards go back to the planter.
+- People who planted or checked fake trees lose standing.
 
-## How {siteName}'s Community Policing Works
+A planter who wins a contest also gets back the Policing Point spent on the report.
 
-### The Reporting System
+## Trusted Community Reviewers
 
-A Tree Report costs **1 Policing Point** to file:
+Not every tree has a neighbor nearby. When no local check reaches two matches within 7 days, trusted community reviewers step in and decide blindly. They never see who planted the tree. This keeps rural planters fairly treated.
 
-#### For Trees Marked as Fake
+Reviewers are held to a high standard. Hidden practice cases check their accuracy, and failing two of them in 30 days pauses their reviewer role for 30 days.
 
-If you are a planter and a milestone was resolved Fraudulent while you believe the Tree is genuine:
+## Tips for Fair Reports and Reviews
 
-1. File a report from the affected Tree page.
-2. Spend 1 Policing Point from your balance.
-3. Provide evidence supporting your claim.
+- Visit the tree in person if you can.
+- Use fresh photos that show the whole tree and its surroundings.
+- Describe what you see in plain words.
+- Accept the final decision and keep the record clean.
 
-#### For Trees Marked as Real
+## Exact Rules
 
-If you are not the planter or an involved verifier and you have evidence that an authentic milestone is fraudulent:
+Read the full report, panel, and reviewer rules in [Policing and Disputes](/docs/policing-and-disputes). For how trees are checked in the first place, see [Verification and Survival](/docs/verification-and-survival).
 
-1. File a report from the Tree page.
-2. Spend 1 Policing Point from your balance.
-3. Provide specific evidence and observations.
-
-### The Dispute Panel and Escalation
-
-When a report is filed, it enters a pending state and opens a **3-member Dispute Panel** with assigned panelists from the Steward tier:
-
-1. Panelists vote blind after reviewing the Tree record and report evidence.
-2. A **unanimous** panel vote resolves the report automatically as `AGREED` or `DECLINED`.
-3. Split panel votes, a **72-hour timeout** with unresolved votes, or Trees inside Local Bounties of **5 Pi or more** escalate to Admin review.
-4. Each panelist whose vote aligns with the final outcome earns **3 `POLICING` Epoch Shares**.
-
-### Policing Points and Rewards
-
-Policing Points are the oversight balance used to open reports:
-
-- Filing a Tree Report costs **1 Policing Point**.
-- An **upheld report** earns **+2 Policing Points** and **10 `POLICING` Epoch Shares**, plus +6 Trust Score.
-- A **declined report** costs the 1 Policing Point spent and applies -6 Trust Score.
-- `POLICING` Epoch Shares settle from the Community Policing Pot during 28-day Reward Epochs, with a 0.02 Pi per-share ceiling.
-
-### Resolution Outcomes
-
-**For Reports Against Authentic Trees:**
-
-- **AGREED:** The fraudulent finding is revoked, the Tree's authentic status is reversed, rewards from the affected milestone are reversed, the planter receives a -25 Trust Score penalty, and colluding verifiers receive -12 Trust Score. The reporter earns +2 Policing Points and 10 `POLICING` Epoch Shares.
-- **DECLINED:** The authentic verdict stands, and the reporter loses the 1 Policing Point along with -6 Trust Score.
-
-**For Planters Contesting a Fake Verdict:**
-
-- **AGREED:** The Tree is restored as authentic, the affected milestone's rewards settle to the planter, and the reporter earns +2 Policing Points and 10 `POLICING` Epoch Shares.
-- **DECLINED:** The fraudulent verdict stands and the reporter loses the 1 Policing Point along with -6 Trust Score.
-
-### Steward Jury and Honeypot Audits
-
-- If local verification does not reach a 2-of-3 quorum within 7 days, the milestone escalates to a blind **Steward Jury** drawn from `STEWARD` and `GUARDIAN` tiers with a **3-of-5 quorum**.
-- A **10% Honeypot audit rate** injects anonymized known-outcome cases into the jury queue.
-- Passing a honeypot adds +3 Trust Score and 3 `WORK` Epoch Shares. Failing a honeypot costs -15 Trust Score, and **2 failed audits in 30 days trigger a 30-day Steward suspension**.
-- Steward Jury participation is capped at 3 pairwise verifications per planter in 30 days.
-
-## Community Policing in Action: A Practical Example
-
-A planter's milestone is marked Fraudulent by local verifiers, and the planter believes the verdict is wrong.
-
-1. The planter files a Tree Report with new on-site photos and spends 1 Policing Point.
-2. A 3-member Dispute Panel is assigned and votes blind.
-3. If all 3 panelists agree with the planter, the report resolves automatically as `AGREED`. If the panel splits, the case escalates to Admin review after the 72-hour timeout.
-4. The restored milestone settles its rewards to the planter, and the planter receives +2 Policing Points and 10 `POLICING` Epoch Shares.
-5. Panelists who voted with the final outcome receive 3 `POLICING` Epoch Shares.
-
-## Benefits of Community Policing
-
-1. **Self-regulation:** The community maintains its own integrity.
-2. **Fairness:** Planters have a formal contest path for incorrect verdicts.
-3. **Accountability:** Dishonest behaviour carries Trust Score penalties and revoked rewards.
-4. **Incentives:** Honest reporting earns Policing Points and `POLICING` Epoch Shares.
-5. **Accuracy checks:** Honeypot audits detect Steward Jury rubber-stamping.
-6. **Escalation for high-value cases:** Bounties of 5 Pi or more and unresolved panels route to Admin.
-
-## How to Participate in Community Policing
-
-1. **Verify carefully** within 150 m using a fresh photo.
-2. **Accept Steward Jury assignments** if you hold a `STEWARD` or `GUARDIAN` tier.
-3. **Report suspicious Trees** when you have clear evidence.
-4. **Contest decisions** when your genuine Tree is marked Fraudulent.
-5. **Provide specific evidence** in every report.
-
-## Community Policing Guidelines
-
-1. **Only report when you have clear evidence.**
-2. **Be specific in your reports** with locations, photos, and observations.
-3. **Respect panel and Admin decisions.**
-4. **Focus on facts about the Tree.**
-5. **Remember the goal:** every reward should map to a real Tree.
-
-## Conclusion: A Stronger Community Through Shared Responsibility
-
-Community policing lets every {siteName} User protect the integrity of the reforestation record. By filing well-evidenced reports and serving on panels, you help ensure that every Pi payout represents a real Tree planted and monitored over time.
-
----
-
-**Ready to start community policing?** Log in to your {siteName} account and look for the "Report" option on Tree detail pages. Responsible reporting keeps the platform accurate.
+See a suspicious tree? Open it on the [live trees map](/trees) or sign in with Pi Browser.
 
 <ContactUs />

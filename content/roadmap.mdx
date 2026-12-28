@@ -1,61 +1,61 @@
 ---
 title: "MitiMara Roadmap"
 publishedAt: "2025-01-14"
-summary: "Explore MitiMara's roadmap, tracking our milestones, upcoming features, and future plans as we strive to drive global tree-planting efforts."
+summary: "See what is already live on Pi Mainnet, what is coming in Release 3, and the work ahead for tree planting, nearby checks, and local growth."
 ---
 
 # {siteName} Roadmap
 
-Welcome to the {siteName} Roadmap. Track shipped releases, the Testnet-to-Mainnet cutover, and upcoming work across verification, rewards, and local reforestation campaigns.
+Release 1 and Release 2 are live on Pi Mainnet. Here is what is working today, what comes next, and where the deeper research is heading.
 
-## Release 1: Verification dMRV
+## Release 1: Plant, Check, and Confirm Trees
 
-**Status:** Shipped on Testnet; preparing Mainnet cutover.
+**Status:** Live on Pi Mainnet.
 
-- **Three-Stage Survival Milestones:** `PLANTING` at Day 0 (30% weight), `SURVIVAL_90D` across Days 75–120 (35%), and `SURVIVAL_365D` across Days 335–410 (35%).
-- **Live Camera Capture and AI Pre-Screen:** Camera-only evidence with captured GPS, 8 MB upload cap, perceptual hash duplicate checks, and a PII-free AI vision pre-screen that fails open. Rejections at 0.85 confidence or higher grant 1 free re-upload within 48 hours or a 1 Policing Point contest to the Steward Jury.
-- **Local Physical Verification:** Trees are discovered within 2 km and verified on site within 150 m with a server-checked GPS match, a fresh distinct photo, blind voting, 2-of-3 quorum, referral exclusion, and a cap of 3 pairwise verifications per 30 days.
-- **Steward Jury and Honeypot Audits:** After 7 days without local quorum, milestones escalate to a blind Steward Jury (3-of-5 quorum from `STEWARD` and `GUARDIAN` tiers) with 10% Honeypot audits. Two failed audits in 30 days trigger a 30-day Steward suspension.
-- **Trust Score and Trust Tiers:** A 0–100 score (default 40) across `RESTRICTED`, `SEEDLING`, `PLANTER`, `STEWARD`, and `GUARDIAN`, with stake multipliers of 2.0x / 1.0x / 1.0x / 0.6x / 0.4x and daily planting caps of 1 / 3 / 5 / 10 / 20.
-- **Dispute Panel:** Tree Reports open a 3-member panel. Unanimous votes auto-resolve; split votes, 72-hour timeouts, and Trees inside bounties of 5 Pi or more escalate to Admin review.
+- **Three check-ins for every tree:** a live planting photo on day 0, a 90-day check-in, and a one-year check-in.
+- **Neighbor checks that happen on site:** trees are found within 2 km and checked from within 150 m with a fresh photo and a verdict kept hidden until all checks are in. Two matching checks confirm a planting.
+- **Rural fallback:** if no nearby check arrives within 7 days, trusted community reviewers step in and decide blindly.
+- **Photos people can trust:** live camera photos, duplicate checks, and a simple AI pre-screen that never blocks a genuine planting when the service is busy.
+- **Fair limits:** every planter starts with 10 free starter points, and sensible limits keep spam and fake work out.
 
-## Release 2: Dual-Track Economy
+Read the exact rules in [Verification and Survival](/docs/verification-and-survival).
 
-**Status:** Shipped on Testnet; preparing Mainnet cutover.
+## Release 2: Open Pools and 28-Day Payouts
 
-- **28-Day Reward Epochs:** Inbound Pi splits 70/5/5/20 across Planter / Verifier Rewards, Community Policing, Referral, and Platform Development Pot. Each Epoch budgets up to 25% of active pots (0.40 Pi minimum active balance), with a 0.01 Pi minimum claim, `ROLLOVER` dust carry-forward, 90-day claim expiry returning unclaimed Pi to the originating Pot, per-share ceilings of 0.005 / 0.02 / 0.01 Pi, and a 10% whale concentration cap on `WORK` shares when 10 or more earners participate.
-- **Survival Escrow Local Bounties:** Deposits of 10 Pi or more use `SURVIVAL_ESCROW`: a 10% deposit tax routes to Revenue Pots and the 90% net escrow splits 30% at the bounty end date, 35% at +120 days, and 35% at +410 days. Empty survival tranches sweep to the Planter / Verifier Rewards Pot. Bounties under 10 Pi may use `QUICK_PLANTING`. Local Bounty Trees mint 0 Track 2 `WORK` shares.
-- **Three-Ledger Separation:** Operational Ecosystem Points (non-exchangeable, with refills and a 30-day rescue refill), Trust Score / Tier, and Real Pi Claims.
-- **Non-Dilutive Supporter Perks:** A 1 Pi subscription adds +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations with 0 Epoch Shares.
-- **Legacy Points Exchange Archival:** The Points Exchange is sunset at 410, and `/app/exchange/ecosystem` is a read-only historical archive.
-- **Zero-Sybil Referrals:** Referrals mint 0 shares on signup, +10 `REFERRAL` Epoch Shares on a referred User's first authentic `PLANTING`, and +5 more on their first authentic `SURVIVAL_90D`.
+**Status:** Live on Pi Mainnet.
 
-## Earlier Foundations
+- **Open Pi pools:** donations and 1 Pi Supporter subscriptions split 100% across four public pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development.
+- **28-day payout cycle:** every cycle releases up to a quarter of each active pool to confirmed planting and checking work. Fair caps and expiry rules keep the pools healthy.
+- **Local tree drives:** sponsors can fund a town, school, or neighborhood planting drive with its own Pi pool. Drives of 10 Pi or more pay in three stages as trees are planted, survive 90 days, and survive one year. Smaller drives can use a simple quick payout.
+- **Starter and activity points:** points help keep spam out and never convert to Pi. New users get 10 free points, and a 1 Pi Supporter adds 100 activity points, a 30-day badge, and 3 free AI tree tips.
+- **Clear oversight:** reports and small review panels handle mistakes, and the old Points Exchange stays as a read-only archive.
 
-- **Economic Model:** Revenue Pots, open pot accounting, and public balances at `/revenue-pots`.
-- **Planting and Verification Flows:** Geotagged tree registration, Tree Evidence, Tree Milestones, and community verification on Pi Mainnet.
-- **Community Policing:** Staked Tree Reports, Dispute Panel review, and Trust Score enforcement.
-- **Local Bounties:** Geographically bounded, time-limited Pi reward pools for local reforestation.
-- **Pi Donations and Subscriptions:** Pi donations fund open Revenue Pots, and Supporter subscriptions add operational perks.
-- **Referral System:** Invite links and referral tracking with zero-Sybil activation rewards.
+Read the exact rules in [Points and Rewards](/docs/points-and-rewards) and [Local Bounties and Escrow](/docs/local-bounties-and-escrow).
 
-## Commercial Release 3 (Upcoming)
+## What Was Built First
 
-- **Adopt-a-Tree:** Sponsorship for individual Trees with milestone updates tied to verified survival.
-- **Sponsor Groves:** Organization and community grove sponsorships backed by verified planting records.
-- **Pi Ad Network:** Pi Ads integration to generate additional platform revenue for open Revenue Pots.
+- Public tree map with real photos and pinned locations.
+- Planting, checking, and local tree drive flows on Pi Mainnet.
+- Open pool balances published live on the [Open Pi Pools](/revenue-pots) page.
+- Community reporting and a fair review process.
+- Pi donations, 1 Pi Supporter subscriptions, and referral rewards.
+
+## Release 3: Coming Next
+
+- **Adopt-a-Tree:** sponsor one tree and follow its progress through each check-in.
+- **Sponsor Groves:** clubs and organizations sponsor a group of trees with a clear public record.
+- **Pi Ads:** ads that add new revenue to the open pools.
+
+These features are planned and not live yet.
 
 ## Later Research
 
-- **Satellite and Remote Sensing:** Complementary remote checks layered onto three-stage dMRV.
-- **Species-Specific Initiatives:** Region-specific planting challenges focused on native and climate-appropriate species.
-- **Carbon Credit Integration:** Exploring partnerships that connect verified plantings with carbon markets.
-- **Tokenization of Platform Assets:** Evaluating asset tokens while preserving non-exchangeable operational points and audited Pi claims.
+- Satellite and remote checks to add to the work neighbors already do.
+- Region-specific planting drives for native and climate-appropriate species.
+- Fair ways to connect verified plantings with carbon markets.
 
-## Current Phase: Testnet to Mainnet Cutover
+## Start Today
 
-Release 1 (Verification dMRV) and Release 2 (Dual-Track Economy) are live on Pi Testnet and preparing for Mainnet cutover. Users on the current Mainnet deployment can plant geotagged Trees, submit Tree Evidence, complete local verification, join Local Bounties, track operational points and Reward Epochs, and help maintain platform integrity through community policing.
-
-Stay tuned for Mainnet cutover updates and the Commercial Release 3 rollout.
+Every part of Release 1 and Release 2 is live. Plant a tree, check a nearby tree, or fund local growth in Pi Browser. Explore the [live trees](/trees) or [donate Pi](/donate) now.
 
 <ContactUs />

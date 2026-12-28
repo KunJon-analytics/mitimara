@@ -1,95 +1,64 @@
 ---
-title: "MitiMara Economic Model"
+title: "Where the Pi Comes From and How Payouts Work"
 publishedAt: "2025-01-20"
 image: "assets/og/blog/economic-model.png"
-summary: "Learn about MitiMara's economic model, including platform and user revenue streams, and how we incentivize tree planting and verification using Pi tokens."
+summary: "A plain look at MitiMara's open Pi pools, the 70/5/5/20 split, 28-day payouts, local tree drives, and how one-time gifts differ from the 1 Pi Supporter subscription."
 ---
 
-# {siteName} Economic Model
+# Where the Pi Comes From and How Payouts Work
 
-## Dual-Track Economy
+{siteName} runs on real Pi moving through open pools. Two streams bring Pi in: one-time donations and 1 Pi Supporter subscriptions. Two paths send Pi out: the 28-day payout cycle and local tree drives. Every balance is public.
 
-{siteName} pays verified work through two separate tracks:
+## The Four Open Pools
 
-- **Track 1 — Survival Escrow Local Bounties:** Self-funded, geographically bounded Pi pools that pay participants in staged tranches tied to verified survival.
-- **Track 2 — 28-Day Reward Epochs:** Open-world verified work mints non-transferable Epoch Shares that settle into claimable Pi from open Revenue Pots.
+Every one-time donation and 1 Pi Supporter subscription splits 100% across four public pools:
 
-Operational Ecosystem Points sit alongside both tracks as non-exchangeable credits that gate platform actions.
+| Share | Pool | What It Funds |
+| --- | --- | --- |
+| 70% | Planter and Verifier Rewards | Confirmed planting, nearby checks, and survival check-ins |
+| 5% | Community Policing | Upheld reports and fair review work |
+| 5% | Referrals | Rewards when an invited friend plants and keeps a tree alive |
+| 20% | Platform Development | Running and improving the app |
 
-## Platform Revenue
+Live balances are on the [Open Pi Pools](/revenue-pots) page.
 
-- **Active Revenue Streams:**
-  - **Pi Donations:** Users can donate Pi to support {siteName}'s mission and fund open Revenue Pots.
-  - **Pi Supporter Subscription:** Users subscribe for **1 Pi**, receiving **+100 operational points**, **30 days of Supporter status**, and **3 free AI Tree Recommendations**. Subscriptions are non-dilutive and mint **0 Epoch Shares**.
+## Payouts Every 28 Days
 
-- **Upcoming Revenue Streams:**
-  - **Pi Ad Network:** Pi Ads integration planned for Commercial Release 3.
-  - **Carbon Credit Integration:** Exploring partnerships connecting verified plantings with carbon markets.
-  - **Event Sponsorships:** Sponsorships for local reforestation campaigns and Local Bounties.
-  - **Adopt-a-Tree and Sponsor Groves:** Planned sponsorships for individual Trees and community groves in Release 3.
+Confirmed open-world work earns reward shares. Every 28 days, a new payout cycle releases up to a quarter of each active pool to the people who earned shares.
 
-## Revenue Pots
+- Small pool balances wait and build up until they are worth paying.
+- Fair caps keep rewards spread across people.
+- Unclaimed rewards expire after 90 days and return to the pool they came from.
 
-Inbound Pi splits across four open Revenue Pots:
+Payouts are claimed from inside Pi Browser.
 
-- **Planter / Verifier Rewards:** **70%**
-- **Community Policing:** **5%**
-- **Referral:** **5%**
-- **Platform Development:** **20%**
+## One-Time Donations vs 1 Pi Supporter
 
-You can inspect live balances on the [open revenue pots](/revenue-pots) page. The four pot fractions are the source of both Reward Epoch budgets and Survival Escrow sweep inflows.
+A one-time donation goes 100% to the four pools. It does not add points to your balance.
 
-## Track 2: 28-Day Reward Epochs
+A 1 Pi Supporter subscription also splits 100% to the four pools. In addition, it adds 100 activity points, 30 days of Supporter status, and 3 free AI tree tips. It adds no reward shares, so it never dilutes what planters and checkers earn.
 
-Every **28 days**, a new Reward Epoch opens and budgets up to **25%** of each active pot. A pot below **0.40 Pi** accumulates until it reaches the minimum active balance.
+Points are separate from Pi. They help keep spam out and never convert to Pi.
 
-- **Claims and Dust:** The minimum claim is **0.01 Pi**. Dust below the minimum rolls forward into the next Epoch as `ROLLOVER` shares.
-- **Expiry:** Unclaimed payouts expire after **90 days**, and the unclaimed Pi returns to its originating Revenue Pot.
-- **Per-Share Ceilings:** `WORK` shares are capped at **0.005 Pi** each, `POLICING` shares at **0.02 Pi**, and `REFERRAL` shares at **0.01 Pi**.
-- **Concentration Cap:** When **10 or more** earners hold `WORK` shares, any single earner is capped at **10%** of that Epoch's `WORK` budget.
+## Local Tree Drives
 
-### Epoch Share Weights
+A local tree drive is a Pi pool funded by a sponsor for one area and one time window.
 
-- **`PLANTING` milestone:** 30 `WORK` shares
-- **`SURVIVAL_90D` milestone:** 35 `WORK` shares
-- **`SURVIVAL_365D` milestone:** 35 `WORK` shares
-- **Aligned local verification:** 8 `WORK` shares
-- **Steward Jury or honeypot pass:** 3 `WORK` shares
-- **Upheld Tree Report:** 10 `POLICING` shares (plus +2 Policing Points)
-- **Aligned Dispute Panel vote:** 3 `POLICING` shares
-- **Referral's first authentic `PLANTING`:** 10 `REFERRAL` shares
-- **Referral's first authentic `SURVIVAL_90D`:** 5 `REFERRAL` shares
+- A 10% deposit fee goes to the open pools.
+- The rest pays in three stages: 30% when the drive ends, 35% after the 90-day check-in, and 35% after the one-year check-in.
+- If no tree survives a stage, that share returns to the Planter and Verifier Rewards pool.
+- Drives under 10 Pi can use a simple quick payout when planting is confirmed.
 
-Referrals are zero-Sybil: signup mints **0** shares, and rewards unlock only when the referred User completes authentic milestones.
+Trees in a local tree drive are paid from the drive pool only, so the same work is never paid twice.
 
-## Track 1: Survival Escrow Local Bounties
+## Planned for Later
 
-Local Bounties are self-funded Pi pools for a defined area and time window. Creating one costs **5 operational Ecosystem Points**.
+Adopt-a-Tree, Sponsor Groves, Pi Ads, and carbon market partnerships are planned for later. They are not part of the payouts today.
 
-- **Deposit Tax:** **10%** of the deposit routes to Revenue Pots.
-- **Net Escrow Split:** The remaining **90%** splits **30%** at the bounty end date, **35%** at **+120 days**, and **35%** at **+410 days**.
-- **Empty Tranche Sweep:** Any survival tranche with no surviving Trees sweeps to the Planter / Verifier Rewards Pot.
-- **Quick Planting:** Bounties under **10 Pi** may use `QUICK_PLANTING`.
-- **No Double-Dipping:** Local Bounty Trees earn **0** Track 2 `WORK` Epoch Shares.
+## Read the Exact Numbers
 
-## Operational Ecosystem Points
+Every split, cap, and payout rule is listed in [Points and Rewards](/docs/points-and-rewards) and [Local Bounties and Escrow](/docs/local-bounties-and-escrow). For one-time gifts and subscriptions, see [Pi Sign-In and Payments](/docs/pi-signin-and-payments).
 
-Ecosystem Points are non-exchangeable operational credits. New Users start with **10** points. Base stakes are **5** to plant, **3** for local verification, **2** for jury service, **2** for an AI Tree Recommendation, and **5** to create a Local Bounty.
-
-Authentic activity refunds the stake plus a refill (**+5** planting, **+1** verification), soft-capped at **500** lifetime activity points. Users below **5** points with **0** pending Trees who are not `RESTRICTED` can claim a **+5** rescue refill once every **30** days.
-
-The legacy Points Exchange is sunset at **410**. Historical exchange records are available at `/app/exchange/ecosystem` as a read-only archive.
-
-## Pi Claiming
-
-Pi is never paid through point conversion. Claimable Pi comes from:
-
-1. **Reward Epoch payouts** of `WORK`, `POLICING`, and `REFERRAL` shares.
-2. **Survival Escrow tranches** from Local Bounties.
-3. **Legacy Quick Planting claims** from the ended system.
-
-## Summary
-
-{siteName}'s economic model pairs open Revenue Pots (**70/5/5/20**) with 28-day Reward Epochs, self-funded Survival Escrow Local Bounties, operational Ecosystem Points, and a non-dilutive **1 Pi** Supporter subscription. Rewards track verified milestones and real survival, while caps, ceilings, rollover, expiry, and zero-Sybil referrals keep payouts predictable and auditable.
+Ready to give? [Fund real trees with Pi](/donate).
 
 <ContactUs />

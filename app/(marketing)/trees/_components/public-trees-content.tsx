@@ -47,9 +47,9 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
               Live Trees Map
             </h1>
             <p className="max-w-[56ch] text-base leading-relaxed text-[var(--depot-calico-muted)] sm:text-lg">
-              Explore geotagged Trees planted and peer-verified on Pi Mainnet.
-              Inspect individual GPS records, Tree Evidence, and 2-of-3 quorum
-              histories without signing in.
+              Every tree here was planted by someone real and checked with fresh
+              photos by people nearby. Open any tree to see its photos and
+              pinned location, or find one within 2 km to check yourself.
             </p>
             <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
               <Suspense
@@ -84,7 +84,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                   "mx-auto inline-flex w-[calc(100%-0.75rem)] items-center justify-center sm:mx-0 sm:w-auto",
                 )}
               >
-                <DepotButtonLabel>Donate Pi</DepotButtonLabel>
+                <DepotButtonLabel>Fund Trees With Pi</DepotButtonLabel>
               </Link>
             </div>
           </div>
@@ -100,7 +100,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
             </div>
             <div className="depot-weave-green flex flex-col-reverse border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
               <dt className="depot-label mt-1 text-xs font-bold text-[var(--depot-on-green-muted)]">
-                Verified Authentic
+                Confirmed Real
               </dt>
               <dd className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
                 {verifiedCount}
@@ -108,7 +108,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
             </div>
             <div className="depot-weave-green flex flex-col-reverse border border-[#0b2d23] px-3.5 py-4 text-[var(--depot-on-green)]">
               <dt className="depot-label mt-1 text-xs font-bold text-[var(--depot-on-green-muted)]">
-                Needs Verification
+                Waiting for a Check
               </dt>
               <dd className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
                 {needsVerificationCount}
@@ -137,7 +137,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: TREE_MARKER_COLORS.verifying }}
                   />
-                  Needs Verification
+                  Needs a Check
                 </span>
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span
@@ -145,7 +145,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: TREE_MARKER_COLORS.verified }}
                   />
-                  Verified Authentic
+                  Confirmed Real
                 </span>
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span
@@ -153,7 +153,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                     className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: TREE_MARKER_COLORS.rejected }}
                   />
-                  Marked Fake
+                  Reported Fake
                 </span>
                 <UserLocationLegend />
               </div>
@@ -166,19 +166,19 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-yellow)] sm:text-4xl">
-              Recorded Trees Ledger
+              Recorded Trees
             </h2>
             <p className="mt-1.5 text-sm text-[var(--depot-on-green-muted)] tabular-nums">
               {ledgerTrees.length > 0
-                ? `Showing ${ledgerTrees.length} of ${trees.length} matching Trees.`
-                : "No Trees match the active filters."}
+                ? `Showing ${ledgerTrees.length} of ${trees.length} matching trees.`
+                : "No trees match the active filters."}
             </p>
           </div>
           <Link
             href="/revenue-pots"
             className="depot-label inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
           >
-            <span>Open Revenue Pots</span>
+            <span>Open Pi Pools</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
@@ -220,7 +220,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                       <div className="flex items-baseline justify-between gap-2">
                         <dt className="inline-flex items-center gap-1">
                           <MapPin className="h-3 w-3" aria-hidden="true" />
-                          GPS
+                          Pinned
                         </dt>
                         <dd className="font-mono tabular-nums text-[var(--depot-on-green)]">
                           {tree.latitude.toFixed(4)}, {tree.longitude.toFixed(4)}
@@ -234,7 +234,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
                       href={`/trees/${tree.id}`}
                       className="depot-label inline-flex items-center gap-1.5 text-xs font-bold text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
                     >
-                      <span>Inspect Proof</span>
+                      <span>See Photos and Pin</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
@@ -244,13 +244,12 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
           </ul>
         ) : (
           <div className="border border-dashed border-[#ffd200]/45 p-8 text-center text-sm text-[var(--depot-on-green-muted)]">
-            No Trees match the active filter combination. Reset filters on the
-            map above or{" "}
+            No trees match these filters. Reset the filters on the map above or{" "}
             <Link
               href="/trees"
               className="font-semibold text-[var(--depot-yellow)] underline underline-offset-4"
             >
-              view all Trees
+              view all trees
             </Link>
             .
           </div>

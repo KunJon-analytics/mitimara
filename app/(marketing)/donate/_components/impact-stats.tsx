@@ -4,7 +4,8 @@ import { ACTIVE_COUNTRIES } from "@/config/site";
 import { DepotCourse } from "@/components/marketing/depot-primitives";
 
 export async function ImpactStats() {
-  const { trees, users, totalBalance } = await getSiteStats();
+  const { trees, treeVerifications, users, totalBalance } =
+    await getSiteStats();
 
   const impactData = [
     {
@@ -12,16 +13,16 @@ export async function ImpactStats() {
       label: "Trees Planted",
     },
     {
+      value: numberFormatter(treeVerifications),
+      label: "Nearby Checks",
+    },
+    {
       value: numberFormatter(users),
       label: "Active Users",
     },
     {
-      value: String(ACTIVE_COUNTRIES),
-      label: "Countries Active",
-    },
-    {
       value: `π ${(totalBalance ?? 0).toFixed(2)}`,
-      label: "Open Pot Balance",
+      label: "Open Pi Pool",
     },
   ];
 
@@ -29,10 +30,10 @@ export async function ImpactStats() {
     <DepotCourse tone="green" className="py-8 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-5">
         <h2 className="depot-label text-xs font-bold text-[var(--depot-yellow)] sm:text-sm">
-          Our Growing Impact
+          Live on Pi Mainnet
         </h2>
         <span className="text-xs font-semibold text-[var(--depot-on-green-muted)]">
-          Live counts from community reforestation
+          {ACTIVE_COUNTRIES} active countries · live counts from real work
         </span>
       </div>
 

@@ -16,7 +16,7 @@ export async function Stats() {
       value: numberFormatter(siteStats.trees),
     },
     {
-      label: "Tree Verifications",
+      label: "Nearby Checks",
       value: numberFormatter(siteStats.treeVerifications),
     },
     {
@@ -24,7 +24,7 @@ export async function Stats() {
       value: numberFormatter(siteStats.users),
     },
     {
-      label: "Open Pot Balance",
+      label: "Open Pi Pool",
       value: `π ${potTotal.toFixed(2)}`,
     },
   ];
@@ -33,7 +33,7 @@ export async function Stats() {
     <DepotCourse tone="green" className="py-8 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
         <p className="depot-label text-xs font-bold text-[var(--depot-yellow)] sm:text-sm">
-          Pi Mainnet Live Telemetry
+          Live on Pi Mainnet
         </p>
         <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-[var(--depot-on-green-muted)] tabular-nums">
           <span>{ACTIVE_COUNTRIES} Active Countries</span>
@@ -41,14 +41,14 @@ export async function Stats() {
             href="/trees"
             className="depot-label inline-flex items-center gap-1 text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
           >
-            <span>Trees Map</span>
+            <span>Live Trees Map</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
           <Link
             href="/revenue-pots"
             className="depot-label inline-flex items-center gap-1 text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
           >
-            <span>Revenue Pots</span>
+            <span>Open Pi Pools</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
