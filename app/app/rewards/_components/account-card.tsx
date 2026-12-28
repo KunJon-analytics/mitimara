@@ -35,21 +35,17 @@ export function AccountCard({
   onClaimRefill,
 }: AccountCardProps) {
   const supporterUntil = account.supporterUntil;
-  const [nowMs, setNowMs] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const refill = account.operationalRefill;
   const refillAmount = operationalPointsConfig.rescueRefillAmount;
 
   useEffect(() => {
-    const tick = () => setNowMs(Date.now());
-    tick();
-    const interval = window.setInterval(tick, 60_000);
+    const interval = window.setInterval(() => setNowMs(Date.now()), 60_000);
     return () => window.clearInterval(interval);
   }, []);
 
   const supporterActive =
-    supporterUntil !== null &&
-    nowMs !== null &&
-    supporterUntil.getTime() > nowMs;
+    supporterUntil !== null && supporterUntil.getTime() > nowMs;
 
   return (
     <section
@@ -63,7 +59,7 @@ export function AccountCard({
         >
           Trust Tier &amp; Operational Points
         </h2>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+        <p className="max-w-2xl break-words text-sm leading-relaxed text-muted-foreground">
           Trust Score and operational Ecosystem Points track your standing and
           access to planting, verification, and Local Bounty actions. Pi
           rewards settle separately through Reward Epochs and Survival Escrow
@@ -122,18 +118,23 @@ export function AccountCard({
 
         {supporterActive && supporterUntil ? (
           <div className="space-y-2 text-sm text-muted-foreground">
-            <p className="tabular-nums">
+            <p className="break-words tabular-nums">
               Supporter status active until{" "}
               <span className="font-semibold text-foreground">
                 {format(supporterUntil, "PPP p")}
               </span>
               .
             </p>
-            <p className="flex items-center gap-1.5 tabular-nums">
-              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Free AI Tree Recommendations remaining:{" "}
-              <span className="font-semibold text-foreground">
-                {account.freeAiRecsRemaining}
+            <p className="flex items-start gap-1.5 tabular-nums">
+              <Sparkles
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Free AI Tree Recommendations remaining:{" "}
+                <span className="font-semibold text-foreground">
+                  {account.freeAiRecsRemaining}
+                </span>
               </span>
             </p>
           </div>

@@ -153,7 +153,7 @@ export function MetricTile({
           </span>
         ) : null}
       </div>
-      <p className="font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+      <p className="break-words font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
         {value}
       </p>
       {sublabel ? (

@@ -18,7 +18,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <p className="break-words text-sm leading-relaxed text-muted-foreground">
         {localHunt.description?.trim() ||
           "No description provided for this Local Bounty."}
       </p>
@@ -33,7 +33,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
             <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
               Location
             </dt>
-            <dd className="mt-1 font-mono text-xs tabular-nums text-foreground">
+            <dd className="mt-1 break-words font-mono text-xs tabular-nums text-foreground">
               {localHunt.centerLatitude.toFixed(6)},{" "}
               {localHunt.centerLongitude.toFixed(6)}
             </dd>
@@ -41,7 +41,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
               Radius: {localHunt.radius} km
             </dd>
             {localHunt.location ? (
-              <dd className="mt-0.5 text-xs text-muted-foreground">
+              <dd className="mt-0.5 break-words text-xs text-muted-foreground">
                 {localHunt.location}
               </dd>
             ) : null}
@@ -70,7 +70,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
             aria-hidden="true"
           />
           <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
                 Total Bounty
               </dt>
@@ -78,7 +78,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
                 Pi pool for this Local Bounty
               </dd>
             </div>
-            <dd className="font-display text-2xl font-extrabold tabular-nums text-foreground">
+            <dd className="shrink-0 text-right font-display text-2xl font-extrabold tabular-nums text-foreground">
               π {localHunt.totalBounty}
             </dd>
           </div>

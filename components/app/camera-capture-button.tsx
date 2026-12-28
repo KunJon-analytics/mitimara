@@ -237,8 +237,9 @@ export default function CameraCaptureButton({
       <Button
         type="button"
         variant={variant}
-        className={cn("min-h-11", className)}
+        className={cn("min-h-11 max-w-full", className)}
         disabled={isBusy || !accessToken}
+        aria-busy={uploading || undefined}
         onClick={() => inputRef.current?.click()}
       >
         {uploading ? (

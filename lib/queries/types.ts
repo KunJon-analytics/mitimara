@@ -116,8 +116,6 @@ export type TreeMilestoneSummary = {
   windowClosesAt: Date | null;
   openedLocalAt: Date | null;
   verifiedAt: Date | null;
-  aiVerdict: $Enums.AiScreenVerdict | null;
-  aiConfidence: number | null;
   aiSummary: string | null;
   aiReuploadUsed: boolean;
   legacyGrandfathered: boolean;

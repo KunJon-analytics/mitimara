@@ -6,18 +6,35 @@ type AddEvidenceTabsProps = {
   treeId: string;
   milestoneId?: string;
   showPhotoTab?: boolean;
+  photoOnly?: boolean;
 };
 
 const AddEvidenceTabs = ({
   treeId,
   milestoneId,
   showPhotoTab = true,
+  photoOnly = false,
 }: AddEvidenceTabsProps) => {
+  if (photoOnly) {
+    return (
+      <Tabs defaultValue="add-image" className="space-y-3">
+        <TabsList className="grid h-auto w-full grid-cols-1 gap-1 p-1">
+          <TabsTrigger value="add-image" className="min-h-11 rounded-sm">
+            Re-upload Photo (Free)
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="add-image" className="mt-0">
+          <AddImageEvidenceForm treeId={treeId} milestoneId={milestoneId} />
+        </TabsContent>
+      </Tabs>
+    );
+  }
+
   if (!showPhotoTab) {
     return (
       <Tabs defaultValue="add-video" className="space-y-3">
         <TabsList className="grid h-auto w-full grid-cols-1 gap-1 p-1">
-          <TabsTrigger value="add-video" className="min-h-10 rounded-sm">
+          <TabsTrigger value="add-video" className="min-h-11 rounded-sm">
             Add YouTube Video
           </TabsTrigger>
         </TabsList>
@@ -31,10 +48,10 @@ const AddEvidenceTabs = ({
   return (
     <Tabs defaultValue="add-image" className="space-y-3">
       <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1">
-        <TabsTrigger value="add-image" className="min-h-10 rounded-sm">
+        <TabsTrigger value="add-image" className="min-h-11 rounded-sm">
           Add Photo
         </TabsTrigger>
-        <TabsTrigger value="add-video" className="min-h-10 rounded-sm">
+        <TabsTrigger value="add-video" className="min-h-11 rounded-sm">
           Add YouTube Video
         </TabsTrigger>
       </TabsList>

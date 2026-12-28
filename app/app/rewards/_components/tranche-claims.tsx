@@ -114,7 +114,7 @@ export function TrancheClaims({
             return (
               <li
                 key={reward.id}
-                className="space-y-4 rounded-sm border border-border bg-background p-4"
+                className="min-w-0 space-y-4 rounded-sm border border-border bg-background p-4"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1.5">
@@ -137,7 +137,7 @@ export function TrancheClaims({
                         {statusMeta.label}
                       </StatusBadge>
                     </div>
-                    <p className="text-sm font-medium text-foreground">
+                    <p className="break-words text-sm font-medium text-foreground">
                       {reward.bountyTitle}
                     </p>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
@@ -152,7 +152,7 @@ export function TrancheClaims({
                     </p>
                   </div>
 
-                  <div className="shrink-0 sm:text-right">
+                  <div className="min-w-0 break-words sm:shrink-0 sm:text-right">
                     <p className="text-xs text-muted-foreground">
                       {reward.isClaimed ? "Claimed amount" : "Estimated tranche"}
                     </p>
@@ -166,7 +166,7 @@ export function TrancheClaims({
                 </div>
 
                 <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs leading-relaxed text-muted-foreground">
+                  <p className="break-words text-xs leading-relaxed text-muted-foreground">
                     {reward.claimable
                       ? "Ready to claim. Signed Pi payment settles to your wallet."
                       : reward.status === "LOCKED"

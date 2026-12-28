@@ -38,13 +38,13 @@ function EvidencePreview({
   evidence: Evidence;
 }) {
   return (
-    <div className="overflow-hidden rounded-sm border border-border bg-muted">
+    <div className="overflow-hidden rounded-sm border border-border bg-muted/40">
       {evidence.type === "IMAGE" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={evidence.url}
           alt={`Tree Evidence for Tree #${treeId.slice(-6)}`}
-          className="aspect-video w-full object-cover"
+          className="max-h-60 w-full bg-muted/40 object-contain"
           loading="lazy"
         />
       ) : (
@@ -101,12 +101,17 @@ export function TreeEvidenceSection({
     session.isLoggedIn &&
     session.id === planterId &&
     !verificationStarted;
-  const canAddEvidence =
-    isAuthorized && evidences.length < treeLogicConfig.maxNoOfTreeEvidences;
-  const hasMilestones = milestones.length > 0;
   const uploadablePlanting = findUploadablePlantingMilestone(milestones);
+  const isAtEvidenceCap =
+    evidences.length >= treeLogicConfig.maxNoOfTreeEvidences;
+  const isAiRejectedReupload =
+    uploadablePlanting?.status === "AI_REJECTED";
+  const canAddEvidence =
+    isAuthorized && (!isAtEvidenceCap || isAiRejectedReupload);
+  const hasMilestones = milestones.length > 0;
   const showPhotoTab = !hasMilestones || uploadablePlanting !== null;
   const milestoneId = hasMilestones ? uploadablePlanting?.id : undefined;
+  const photoOnly = isAtEvidenceCap && isAiRejectedReupload;
 
   return (
     <section
@@ -166,6 +171,7 @@ export function TreeEvidenceSection({
             treeId={treeId}
             milestoneId={milestoneId}
             showPhotoTab={showPhotoTab}
+            photoOnly={photoOnly}
           />
         </div>
       ) : null}
@@ -198,12 +204,17 @@ export function EvidenceModal({
     session.isLoggedIn &&
     session.id === planterId &&
     !verificationStarted;
-  const canAddEvidence =
-    isAuthorized && evidences.length < treeLogicConfig.maxNoOfTreeEvidences;
-  const hasMilestones = milestones.length > 0;
   const uploadablePlanting = findUploadablePlantingMilestone(milestones);
+  const isAtEvidenceCap =
+    evidences.length >= treeLogicConfig.maxNoOfTreeEvidences;
+  const isAiRejectedReupload =
+    uploadablePlanting?.status === "AI_REJECTED";
+  const canAddEvidence =
+    isAuthorized && (!isAtEvidenceCap || isAiRejectedReupload);
+  const hasMilestones = milestones.length > 0;
   const showPhotoTab = !hasMilestones || uploadablePlanting !== null;
   const milestoneId = hasMilestones ? uploadablePlanting?.id : undefined;
+  const photoOnly = isAtEvidenceCap && isAiRejectedReupload;
   const isVerificationPage = pathname.includes("verify");
 
   return (
@@ -213,7 +224,11 @@ export function EvidenceModal({
           type="button"
           variant={isVerificationPage ? "ghost" : "outline"}
           size={isVerificationPage ? "icon" : undefined}
-          className={cn(className)}
+          className={cn(
+            "min-h-11",
+            isVerificationPage && "min-w-11",
+            className,
+          )}
           aria-label={isVerificationPage ? "View Tree Evidence" : undefined}
           {...props}
         >
@@ -232,9 +247,9 @@ export function EvidenceModal({
             View and manage Tree Evidence for this Tree.
           </CredenzaDescription>
         </CredenzaHeader>
-        <div className="grid gap-4 py-4">
+        <div className="grid min-w-0 gap-4 py-4">
           {evidences.map((evidence) => (
-            <div key={evidence.id} className="space-y-3">
+            <div key={evidence.id} className="min-w-0 space-y-3">
               <EvidencePreview treeId={treeId} evidence={evidence} />
               <div className="flex flex-wrap items-center gap-2">
                 <MediaModal type={evidence.type} url={evidence.url} />
@@ -251,6 +266,7 @@ export function EvidenceModal({
                 treeId={treeId}
                 milestoneId={milestoneId}
                 showPhotoTab={showPhotoTab}
+                photoOnly={photoOnly}
               />
             </>
           ) : null}

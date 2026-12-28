@@ -230,23 +230,25 @@ const VerifyTreeForm = ({
             role="status"
             aria-live="polite"
             className={cn(
-              "flex flex-wrap items-center gap-2 rounded-sm border px-3 py-2.5 text-sm",
+              "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-sm border px-3 py-2.5 text-sm",
               withinRadius
                 ? "border-success/40 bg-success/10 text-success"
                 : "border-destructive/40 bg-destructive/10 text-destructive",
             )}
           >
-            {withinRadius ? (
-              <LocateFixed className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <MapPinOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
-            <span className="font-medium">
-              {withinRadius
-                ? `Within ${maxMeters} m`
-                : `Outside ${maxMeters} m`}
+            <span className="flex min-w-0 items-center gap-2 font-medium">
+              {withinRadius ? (
+                <LocateFixed className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <MapPinOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <span className="tabular-nums">
+                {withinRadius
+                  ? `Within ${maxMeters} m of the Tree`
+                  : `Outside ${maxMeters} m — move closer`}
+              </span>
             </span>
-            <span className="ml-auto font-mono text-xs tabular-nums">
+            <span className="whitespace-nowrap font-mono text-xs tabular-nums">
               {Math.round(distanceMeters)} m away
             </span>
           </div>
@@ -306,12 +308,12 @@ const VerifyTreeForm = ({
             </p>
             {photo ? (
               <div className="space-y-2">
-                <div className="overflow-hidden rounded-sm border border-border bg-muted">
+                <div className="overflow-hidden rounded-sm border border-border bg-muted/40">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={photo.url}
                     alt="Captured live verification photo"
-                    className="aspect-video w-full object-cover"
+                    className="max-h-64 w-full bg-muted/40 object-contain"
                   />
                 </div>
                 <CameraCaptureButton

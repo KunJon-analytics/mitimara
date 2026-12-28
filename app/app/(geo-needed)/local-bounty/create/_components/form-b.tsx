@@ -272,7 +272,7 @@ export function FormB() {
                   </label>
                 </RadioGroup>
               </FormControl>
-              <FormDescription>
+              <FormDescription className="tabular-nums">
                 {requiresSurvivalEscrow
                   ? `Total bounty is ${totalBountyValue} Pi, so this Local Bounty uses Survival Escrow mode.`
                   : `Choose Survival Escrow for staged survival accountability, or Quick Planting for a single end-of-bounty claim.`}

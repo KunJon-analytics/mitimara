@@ -79,6 +79,18 @@ function formatDate(value: Date | string | null): string | null {
   return date.toLocaleDateString();
 }
 
+function formatDateTime(value: Date | null): string | null {
+  if (!value || !Number.isFinite(value.getTime())) {
+    return null;
+  }
+  return value.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 type MilestoneCardProps = {
   stage: MilestoneStage;
   milestone: TreeMilestoneSummary | null;
@@ -144,6 +156,19 @@ function MilestoneCard({
           verificationV2Config.aiRejectGraceHours * HOUR_MS,
       )
     : null;
+  const graceMsLeft =
+    graceEndsAt !== null && Number.isFinite(now)
+      ? Math.max(0, graceEndsAt.getTime() - now)
+      : 0;
+  const graceHoursLeft = Math.floor(graceMsLeft / HOUR_MS);
+  const graceMinutesLeft = Math.floor((graceMsLeft % HOUR_MS) / 60_000);
+  const graceCountdown =
+    graceMsLeft <= 0
+      ? null
+      : graceHoursLeft < 1
+        ? "< 1h left"
+        : `${graceHoursLeft}h ${graceMinutesLeft}m left`;
+  const graceEndLabel = formatDateTime(graceEndsAt);
   const canFreeReupload =
     isPlanter &&
     milestone.status === "AI_REJECTED" &&
@@ -223,7 +248,7 @@ function MilestoneCard({
   }
 
   return (
-    <article className="flex h-full flex-col gap-3 rounded-sm border border-border bg-background p-4">
+    <article className="flex h-full min-w-0 flex-col gap-3 rounded-sm border border-border bg-background p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
           {stageLabel}
@@ -236,7 +261,7 @@ function MilestoneCard({
         </StatusBadge>
       </div>
 
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <p className="break-words text-sm leading-relaxed text-muted-foreground">
         {statusMeta.description}
       </p>
 
@@ -258,7 +283,7 @@ function MilestoneCard({
       ) : null}
 
       {milestone.status === "AI_REJECTED" && milestone.aiSummary ? (
-        <p className="rounded-sm border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
+        <p className="break-words rounded-sm border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
           Screening note: {milestone.aiSummary}
         </p>
       ) : null}
@@ -266,7 +291,7 @@ function MilestoneCard({
       {uploadError ? (
         <div
           role="alert"
-          className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+          className="break-words rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
         >
           {uploadError}
         </div>
@@ -297,40 +322,64 @@ function MilestoneCard({
       ) : null}
 
       {isPlanter && milestone.status === "AI_REJECTED" ? (
-        <div className="space-y-3 border-t border-border pt-3">
-          {canFreeReupload ? (
-            <div className="space-y-1.5">
-              <CameraCaptureButton
-                treeId={treeId}
-                purpose="evidence"
-                accessToken={accessToken}
-                label="Re-upload Photo (Free)"
-                workingLabel="Uploading Photo..."
-                variant="outline"
-                className="w-full"
-                onError={setUploadError}
-                onUploaded={handleEvidenceUploaded}
-              />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                One free re-upload is available within{" "}
-                {verificationV2Config.aiRejectGraceHours} hours.
-              </p>
-            </div>
-          ) : (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {milestone.aiReuploadUsed
-                ? "Free re-upload already used."
-                : "Free re-upload window has expired."}
-            </p>
-          )}
-
+        <div className="space-y-4 border-t border-border pt-3">
           <div className="space-y-2">
+            <p className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+              Free Re-upload
+            </p>
+            {canFreeReupload ? (
+              <div className="space-y-2">
+                <CameraCaptureButton
+                  treeId={treeId}
+                  purpose="evidence"
+                  accessToken={accessToken}
+                  label="Re-upload Photo (Free)"
+                  workingLabel="Uploading Photo..."
+                  className="w-full"
+                  onError={setUploadError}
+                  onUploaded={handleEvidenceUploaded}
+                />
+                <div className="space-y-1">
+                  <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                    {graceCountdown ? (
+                      <>
+                        One free re-upload available{" "}
+                        <span className="font-semibold text-foreground">
+                          {graceCountdown}
+                        </span>
+                        .
+                      </>
+                    ) : (
+                      "One free re-upload is available."
+                    )}
+                  </p>
+                  {graceEndLabel ? (
+                    <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                      Free re-upload cutoff: {graceEndLabel}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                {milestone.aiReuploadUsed
+                  ? "Free re-upload already used."
+                  : `Free re-upload window has expired${graceEndLabel ? ` (${graceEndLabel})` : ""}.`}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-3">
             <label
               htmlFor={`contest-${milestone.id}`}
-              className="text-sm font-medium leading-none text-foreground"
+              className="block text-sm font-medium leading-none text-foreground"
             >
               Contest with 1 Policing Point
             </label>
+            <p className="break-words text-xs leading-relaxed text-muted-foreground">
+              Disagree with the screening rejection? Escalate to a Steward Jury
+              for review.
+            </p>
             <Textarea
               id={`contest-${milestone.id}`}
               value={contestReason}
@@ -339,7 +388,7 @@ function MilestoneCard({
               placeholder="Explain why this photo is authentic..."
               onChange={(event) => setContestReason(event.target.value)}
             />
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs tabular-nums text-muted-foreground">
                 {contestReason.trim().length}/10 min · {policingPoints}{" "}
                 Policing Points

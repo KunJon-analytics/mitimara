@@ -73,7 +73,7 @@ const DeleteEvidenceForm = ({ evidenceId }: DeleteEvidenceFormProps) => {
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-9"
+          className="min-h-11"
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           Remove
@@ -95,7 +95,7 @@ const DeleteEvidenceForm = ({ evidenceId }: DeleteEvidenceFormProps) => {
         </CredenzaBody>
         <CredenzaFooter>
           <CredenzaClose asChild>
-            <Button type="button" variant="outline">
+            <Button type="button" variant="outline" className="min-h-11">
               Cancel
             </Button>
           </CredenzaClose>
@@ -103,6 +103,7 @@ const DeleteEvidenceForm = ({ evidenceId }: DeleteEvidenceFormProps) => {
             type="button"
             disabled={isPending}
             variant="destructive"
+            className="min-h-11"
             onClick={handleDelete}
           >
             {isPending ? <LoadingAnimation /> : "Remove Tree Evidence"}

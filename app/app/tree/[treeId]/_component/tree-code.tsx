@@ -71,7 +71,7 @@ const TreeCode = ({ treeId }: TreeCodeProps) => {
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-9"
+          className="min-h-11"
           onClick={() => void copyCode()}
         >
           {copied ? (

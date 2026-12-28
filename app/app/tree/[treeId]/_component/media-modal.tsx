@@ -20,7 +20,7 @@ const MediaModal = ({ type, url }: MediaModalProps) => {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="min-h-9">
+        <Button type="button" variant="outline" size="sm" className="min-h-11">
           <Maximize2 className="h-4 w-4" aria-hidden="true" />
           View Full Media
         </Button>

@@ -37,18 +37,29 @@ type EpochPanelProps = {
   onClaimEpoch: (claimId: string) => void;
 };
 
-function useCountdown(target: Date): number {
-  const targetMs = target.getTime();
+function useEpochNow(
+  epoch: EpochRewardsData["epoch"],
+  claims: readonly EpochPayoutClaimData[],
+): number {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const shouldTick =
+    epoch !== null ||
+    claims.some(
+      (claim) =>
+        claim.status === "CLAIMABLE" && claim.expiresAt.getTime() > nowMs,
+    );
 
   useEffect(() => {
+    if (!shouldTick) {
+      return;
+    }
     const tick = () => setNowMs(Date.now());
     tick();
     const interval = window.setInterval(tick, 1000);
     return () => window.clearInterval(interval);
-  }, [targetMs]);
+  }, [shouldTick]);
 
-  return Math.max(0, targetMs - nowMs);
+  return nowMs;
 }
 
 function claimStatus(claim: EpochPayoutClaimData, nowMs: number) {
@@ -66,10 +77,12 @@ function claimStatus(claim: EpochPayoutClaimData, nowMs: number) {
 
 function EpochOverview({
   epoch,
+  nowMs,
 }: {
   epoch: NonNullable<EpochRewardsData["epoch"]>;
+  nowMs: number;
 }) {
-  const msRemaining = useCountdown(epoch.endsAt);
+  const msRemaining = Math.max(0, epoch.endsAt.getTime() - nowMs);
 
   const budgets: Record<EpochPoolKey, number> = {
     WORK: epoch.workBudgetPi,
@@ -101,10 +114,10 @@ function EpochOverview({
           </p>
         </div>
 
-        <div className="shrink-0 rounded-sm border border-border bg-background px-4 py-3 sm:text-right">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:justify-end">
-            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-            Epoch ends {format(epoch.endsAt, "PPP p")}
+        <div className="min-w-0 max-w-full rounded-sm border border-border bg-background px-4 py-3 sm:shrink-0 sm:text-right">
+          <p className="flex items-start gap-1.5 text-xs font-semibold text-muted-foreground sm:items-center sm:justify-end">
+            <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0" aria-hidden="true" />
+            <span>Epoch ends {format(epoch.endsAt, "PPP p")}</span>
           </p>
           <p
             className="mt-1 font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
@@ -174,14 +187,16 @@ function EpochOverview({
         })}
       </dl>
 
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        Total scheduled across the three pools:{" "}
-        <span className="font-semibold text-foreground tabular-nums">
-          π {formatPiAmount(totalBudget)}
+      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+        <Coins className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          Total scheduled across the three pools:{" "}
+          <span className="font-semibold text-foreground tabular-nums">
+            π {formatPiAmount(totalBudget)}
+          </span>
+          . Claims below the {formatPiAmount(epochEconomyConfig.minClaimPi)} Pi
+          minimum roll over into the next Epoch.
         </span>
-        . Claims below the {formatPiAmount(epochEconomyConfig.minClaimPi)} Pi
-        minimum roll over into the next Epoch.
       </p>
     </section>
   );
@@ -191,18 +206,13 @@ function EpochClaimsSection({
   claims,
   claimingClaimId,
   onClaimEpoch,
+  nowMs,
 }: {
   claims: readonly EpochPayoutClaimData[];
   claimingClaimId: string | null;
   onClaimEpoch: (claimId: string) => void;
+  nowMs: number;
 }) {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, []);
-
   return (
     <section
       aria-labelledby="epoch-claims-heading"
@@ -242,7 +252,7 @@ function EpochClaimsSection({
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                    <p className="break-words font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
                       {EPOCH_POOL_META[claim.pool].label} payout
                       {claim.epochNumber > 0
                         ? ` · Epoch #${claim.epochNumber}`
@@ -261,7 +271,7 @@ function EpochClaimsSection({
                       {status.label}
                     </StatusBadge>
                   </div>
-                  <p className="text-xs text-muted-foreground tabular-nums">
+                  <p className="break-words text-xs text-muted-foreground tabular-nums">
                     {claim.shares.toLocaleString("en-US")} shares · Expires{" "}
                     {format(claim.expiresAt, "PPP p")}
                     {claim.claimedAt
@@ -310,10 +320,12 @@ export function EpochPanel({
   claimingClaimId,
   onClaimEpoch,
 }: EpochPanelProps) {
+  const nowMs = useEpochNow(epoch, epochClaims);
+
   return (
     <div className="space-y-4">
       {epoch ? (
-        <EpochOverview epoch={epoch} />
+        <EpochOverview epoch={epoch} nowMs={nowMs} />
       ) : (
         <section
           aria-labelledby="reward-epoch-empty-heading"
@@ -340,11 +352,14 @@ export function EpochPanel({
           </div>
         </section>
       )}
-      <EpochClaimsSection
-        claims={epochClaims}
-        claimingClaimId={claimingClaimId}
-        onClaimEpoch={onClaimEpoch}
-      />
+      {epoch !== null || epochClaims.length > 0 ? (
+        <EpochClaimsSection
+          claims={epochClaims}
+          claimingClaimId={claimingClaimId}
+          onClaimEpoch={onClaimEpoch}
+          nowMs={nowMs}
+        />
+      ) : null}
     </div>
   );
 }

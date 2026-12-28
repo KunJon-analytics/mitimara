@@ -318,8 +318,6 @@ export async function queryTreeById(
           windowClosesAt: true,
           openedLocalAt: true,
           verifiedAt: true,
-          aiVerdict: true,
-          aiConfidence: true,
           aiSummary: true,
           aiReuploadUsed: true,
           legacyGrandfathered: true,

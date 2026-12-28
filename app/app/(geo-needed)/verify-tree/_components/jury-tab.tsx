@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
   Clock,
+  Maximize2,
   Scale,
   ShieldCheck,
   XCircle,
@@ -18,6 +19,13 @@ import {
 } from "@/actions/tree/jury";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
@@ -44,6 +52,68 @@ type JuryAssignment = {
   exifStatus: string;
   aiSummary: string | null;
 };
+
+function EvidencePhoto({
+  url,
+  alt,
+  title,
+}: {
+  url: string;
+  alt: string;
+  title: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <figure className="min-w-0 overflow-hidden rounded-sm border border-border bg-card">
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        aria-label={`View full photo: ${alt}`}
+        className="block w-full bg-muted/40 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={url}
+          alt={alt}
+          className="max-h-64 w-full bg-muted/40 object-contain"
+          loading="lazy"
+        />
+      </button>
+      <figcaption className="border-t border-border p-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 w-full"
+          onClick={() => setIsOpen(true)}
+        >
+          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          View Full Photo
+        </Button>
+      </figcaption>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="max-h-[92dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              {title}
+            </DialogTitle>
+            <DialogDescription>
+              Full-size uncropped photo for inspecting tree codes and foliage
+              details.
+            </DialogDescription>
+          </DialogHeader>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={url}
+            alt={alt}
+            className="mx-auto h-auto max-h-[75dvh] w-auto max-w-full rounded-sm border border-border bg-muted/40 object-contain"
+          />
+        </DialogContent>
+      </Dialog>
+    </figure>
+  );
+}
 
 const JuryTab = ({
   accessToken,
@@ -239,20 +309,20 @@ const JuryTab = ({
           </div>
 
           <dl className="grid gap-2 text-xs sm:grid-cols-3">
-            <div className="rounded-sm border border-border bg-background px-3 py-2.5">
+            <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
               <dt className="text-muted-foreground">Exif Status</dt>
               <dd className="mt-1 font-medium text-foreground">
                 {assignment.exifStatus}
               </dd>
             </div>
-            <div className="rounded-sm border border-border bg-background px-3 py-2.5">
+            <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
               <dt className="text-muted-foreground">Tree Coordinates</dt>
-              <dd className="mt-1 font-mono text-foreground tabular-nums">
+              <dd className="mt-1 break-words font-mono text-foreground tabular-nums">
                 {assignment.latitude.toFixed(5)},{" "}
                 {assignment.longitude.toFixed(5)}
               </dd>
             </div>
-            <div className="rounded-sm border border-border bg-background px-3 py-2.5">
+            <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
               <dt className="text-muted-foreground">Evidence Photos</dt>
               <dd className="mt-1 font-medium tabular-nums text-foreground">
                 {assignment.mediaUrls.length}
@@ -261,7 +331,7 @@ const JuryTab = ({
           </dl>
 
           {assignment.aiSummary ? (
-            <p className="rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
+            <p className="break-words rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
               Screening note: {assignment.aiSummary}
             </p>
           ) : null}
@@ -273,18 +343,12 @@ const JuryTab = ({
             {assignment.mediaUrls.length > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {assignment.mediaUrls.map((url, index) => (
-                  <figure
-                    key={url}
-                    className="overflow-hidden rounded-sm border border-border bg-background"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt={`Assigned milestone evidence ${index + 1}`}
-                      className="aspect-video w-full object-cover"
-                      loading="lazy"
-                    />
-                  </figure>
+                  <EvidencePhoto
+                    key={`${url}-${index}`}
+                    url={url}
+                    alt={`Assigned milestone evidence ${index + 1}`}
+                    title={`Milestone Evidence ${index + 1}`}
+                  />
                 ))}
               </div>
             ) : (
@@ -301,18 +365,12 @@ const JuryTab = ({
               </h3>
               <div className="grid gap-3 sm:grid-cols-3">
                 {assignment.priorMediaUrls.map((url, index) => (
-                  <figure
-                    key={url}
-                    className="overflow-hidden rounded-sm border border-border bg-background"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt={`Earlier milestone photo ${index + 1}`}
-                      className="aspect-video w-full object-cover"
-                      loading="lazy"
-                    />
-                  </figure>
+                  <EvidencePhoto
+                    key={`${url}-${index}`}
+                    url={url}
+                    alt={`Earlier milestone photo ${index + 1}`}
+                    title={`Earlier Milestone Photo ${index + 1}`}
+                  />
                 ))}
               </div>
             </div>

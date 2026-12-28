@@ -1,7 +1,14 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Scale, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Maximize2,
+  Scale,
+  XCircle,
+} from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +19,13 @@ import {
 import { StatusBadge } from "@/components/app/operate-primitives";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
@@ -39,6 +53,79 @@ type DisputeAssignment = {
   longitude: number;
   mediaUrls: string[];
 };
+
+function EvidencePhoto({
+  url,
+  alt,
+  title,
+}: {
+  url: string;
+  alt: string;
+  title: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <figure className="min-w-0 overflow-hidden rounded-sm border border-border bg-card">
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        aria-label={`View full photo: ${alt}`}
+        className="block w-full bg-muted/40 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={url}
+          alt={alt}
+          className="max-h-64 w-full bg-muted/40 object-contain"
+          loading="lazy"
+        />
+      </button>
+      <figcaption className="border-t border-border p-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 w-full"
+          onClick={() => setIsOpen(true)}
+        >
+          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          View Full Photo
+        </Button>
+      </figcaption>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="max-h-[92dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              {title}
+            </DialogTitle>
+            <DialogDescription>
+              Full-size uncropped photo for reviewing the Tree Report evidence.
+            </DialogDescription>
+          </DialogHeader>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={url}
+            alt={alt}
+            className="mx-auto h-auto max-h-[75dvh] w-auto max-w-full rounded-sm border border-border bg-muted/40 object-contain"
+          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-11 w-full sm:w-auto"
+            >
+              <a href={url} target="_blank" rel="noreferrer noopener">
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                Open original
+              </a>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </figure>
+  );
+}
 
 const DisputePanelTab = ({
   accessToken,
@@ -254,13 +341,13 @@ const DisputePanelTab = ({
               >
                 Tree Report
               </h3>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
+              <p className="whitespace-pre-line break-words text-sm leading-relaxed text-foreground">
                 {assignment.reportText}
               </p>
             </div>
 
             <dl className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-sm border border-border bg-card px-3 py-2.5">
+              <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5">
                 <dt className="text-xs text-muted-foreground">Tree</dt>
                 <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
                   <span className="tabular-nums">
@@ -284,7 +371,7 @@ const DisputePanelTab = ({
                   </StatusBadge>
                 </dd>
               </div>
-              <div className="rounded-sm border border-border bg-card px-3 py-2.5">
+              <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5">
                 <dt className="text-xs text-muted-foreground">
                   Tree Milestone
                 </dt>
@@ -294,11 +381,11 @@ const DisputePanelTab = ({
                     : "No milestone linked"}
                 </dd>
               </div>
-              <div className="rounded-sm border border-border bg-card px-3 py-2.5 sm:col-span-2">
+              <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5 sm:col-span-2">
                 <dt className="text-xs text-muted-foreground">
                   Tree Coordinates
                 </dt>
-                <dd className="mt-1 font-mono text-sm text-foreground tabular-nums">
+                <dd className="mt-1 break-words font-mono text-sm text-foreground tabular-nums">
                   {assignment.latitude.toFixed(5)},{" "}
                   {assignment.longitude.toFixed(5)}
                 </dd>
@@ -312,25 +399,12 @@ const DisputePanelTab = ({
                 </h4>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {safeMediaUrls.map((url, index) => (
-                    <figure
+                    <EvidencePhoto
                       key={`${url}-${index}`}
-                      className="overflow-hidden rounded-sm border border-border bg-card"
-                    >
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={url}
-                          alt={`Dispute evidence photo ${index + 1}`}
-                          className="aspect-video w-full object-cover"
-                          loading="lazy"
-                        />
-                      </a>
-                    </figure>
+                      url={url}
+                      alt={`Dispute evidence photo ${index + 1}`}
+                      title={`Dispute Evidence Photo ${index + 1}`}
+                    />
                   ))}
                 </div>
               </div>

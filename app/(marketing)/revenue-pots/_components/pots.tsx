@@ -62,8 +62,8 @@ export default async function Pots() {
     <>
       <DepotCourse tone="calico" seamTop={false} className="py-10 sm:py-14">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="depot-display text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)]">
+          <div className="min-w-0">
+            <h1 className="depot-display break-words text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)]">
               Open Revenue Pots
             </h1>
             <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-[var(--depot-calico-muted)] sm:text-base">
@@ -73,12 +73,12 @@ export default async function Pots() {
             </p>
           </div>
 
-          <div className="depot-weave-green shrink-0 px-6 py-5 text-[var(--depot-on-green)]">
+          <div className="depot-weave-green min-w-0 max-w-full px-6 py-5 text-[var(--depot-on-green)] sm:shrink-0">
             <p className="depot-label flex items-center gap-1.5 text-xs font-bold text-[var(--depot-on-green-muted)]">
               <Coins aria-hidden="true" className="h-3.5 w-3.5 text-[var(--depot-yellow)]" />
               Total Open Pool
             </p>
-            <p className="depot-display mt-1 text-4xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-5xl">
+            <p className="depot-display mt-1 break-words text-4xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-5xl">
               π {totalBalance.toFixed(2)}
             </p>
           </div>
@@ -91,7 +91,7 @@ export default async function Pots() {
           className="mb-6 border border-[#ffd200]/45 bg-[#09271f]/60 p-5"
         >
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <CalendarClock
                   aria-hidden="true"
@@ -99,7 +99,7 @@ export default async function Pots() {
                 />
                 <h2
                   id="active-reward-epoch-heading"
-                  className="depot-display text-2xl font-bold text-[var(--depot-on-green)] sm:text-3xl"
+                  className="depot-display min-w-0 break-words text-2xl font-bold text-[var(--depot-on-green)] sm:text-3xl"
                 >
                   {activeEpoch
                     ? `Reward Epoch #${activeEpoch.epochNumber}`
@@ -114,12 +114,12 @@ export default async function Pots() {
             </div>
 
             {activeEpoch ? (
-              <div className="shrink-0 border border-[#ffd200]/45 px-4 py-3 text-[var(--depot-on-green)]">
-                <p className="depot-label text-xs font-bold text-[var(--depot-on-green-muted)] tabular-nums">
+              <div className="min-w-0 max-w-full border border-[#ffd200]/45 px-4 py-3 text-[var(--depot-on-green)] lg:shrink-0">
+                <p className="depot-label break-words text-xs font-bold text-[var(--depot-on-green-muted)] tabular-nums">
                   Epoch #{activeEpoch.epochNumber} ends{" "}
                   {format(activeEpoch.endsAt, "PPP p")}
                 </p>
-                <p className="depot-display mt-1 text-3xl font-extrabold text-[var(--depot-yellow)]">
+                <p className="depot-display mt-1 break-words text-3xl font-extrabold text-[var(--depot-yellow)] tabular-nums">
                   <EpochCountdown endsAt={activeEpoch.endsAt.toISOString()} />
                 </p>
               </div>
@@ -159,10 +159,10 @@ export default async function Pots() {
               return (
                 <li
                   key={pot.name}
-                  className="flex flex-col justify-between border border-[#ffd200]/45 bg-[#09271f]/60 p-5"
+                  className="flex min-w-0 flex-col justify-between border border-[#ffd200]/45 bg-[#09271f]/60 p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="depot-display text-2xl font-bold text-[var(--depot-on-green)]">
+                    <h2 className="depot-display min-w-0 break-words text-2xl font-bold text-[var(--depot-on-green)]">
                       {pot.name}
                     </h2>
                     <span className="depot-label shrink-0 border border-[#ffd200]/45 px-2 py-0.5 text-xs font-bold text-[var(--depot-yellow)] tabular-nums">
@@ -171,10 +171,10 @@ export default async function Pots() {
                   </div>
 
                   <div className="mt-6">
-                    <p className="depot-display text-3xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-4xl">
+                    <p className="depot-display break-words text-3xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-4xl">
                       π {pot.balance.toFixed(2)}
                     </p>
-                    <p className="mt-1 text-xs text-[var(--depot-on-green-muted)] tabular-nums">
+                    <p className="mt-1 break-words text-xs text-[var(--depot-on-green-muted)] tabular-nums">
                       {sharePct.toFixed(1)}% of inbound revenue ·{" "}
                       {barValue.toFixed(1)}% of open pool
                     </p>

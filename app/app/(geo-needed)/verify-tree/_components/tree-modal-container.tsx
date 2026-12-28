@@ -136,7 +136,7 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
           <h3 className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
             Planter Notes
           </h3>
-          <p className="rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-foreground">
+          <p className="break-words rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-foreground">
             {nearbyTree.additionalInfo?.trim()
               ? nearbyTree.additionalInfo
               : "No additional notes provided by the planter."}
@@ -161,12 +161,12 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
                   className="overflow-hidden rounded-sm border border-border bg-background"
                 >
                   {item.type === "IMAGE" ? (
-                    <div className="aspect-video w-full overflow-hidden bg-muted">
+                    <div className="w-full overflow-hidden bg-muted/40">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={item.url}
                         alt={`Tree Evidence ${index + 1} for Tree #${nearbyTree.id.slice(-6)}`}
-                        className="h-full w-full object-cover"
+                        className="max-h-64 w-full bg-muted/40 object-contain"
                         loading="lazy"
                       />
                     </div>

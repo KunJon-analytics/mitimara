@@ -26,7 +26,7 @@ export function DatePicker({
         <Button
           variant={"outline"}
           className={cn(
-            "w-[280px] justify-start text-left font-normal",
+            "min-h-11 w-full min-w-0 justify-start text-left font-normal",
             !date && "text-muted-foreground"
           )}
         >

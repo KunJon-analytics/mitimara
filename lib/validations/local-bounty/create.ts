@@ -9,7 +9,7 @@ const localBountyModeSchema = z
 
 const SURVIVAL_ESCROW_REQUIRED_MESSAGE = `Bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow mode.`;
 
-function requiresSurvivalEscrow(data: {
+function isValidBountyModeForAmount(data: {
   totalBounty: number;
   mode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
 }): boolean {
@@ -73,7 +73,7 @@ export const createBountySchema = z
     centerLongitude: z.coerce.number().min(-180).max(180),
     mode: localBountyModeSchema,
   })
-  .refine((data) => requiresSurvivalEscrow(data), {
+  .refine((data) => isValidBountyModeForAmount(data), {
     message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,
     path: ["mode"],
   })
@@ -131,7 +131,7 @@ export const formBSchema = z
       .min(subDays(new Date(), 1), { message: "The past is not allowed" }),
     mode: localBountyModeSchema,
   })
-  .refine((data) => requiresSurvivalEscrow(data), {
+  .refine((data) => isValidBountyModeForAmount(data), {
     message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,
     path: ["mode"],
   })

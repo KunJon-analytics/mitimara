@@ -19,7 +19,9 @@ function useEpochRewards() {
           }
           const json = await response.json();
           const parsed = epochRewardsSchema.safeParse(json);
-          if (!parsed.success) return null;
+          if (!parsed.success) {
+            throw new Error("Unexpected Reward Epochs response format");
+          }
           return parsed.data;
         }
       : skipToken,
