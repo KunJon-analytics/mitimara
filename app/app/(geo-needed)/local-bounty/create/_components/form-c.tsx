@@ -128,7 +128,7 @@ export function FormC() {
           mode,
         });
         if (result.success) {
-          toast.success("Local Bounty created successfully");
+          toast.success("Local Bounty created");
           router.push(`/app/local-bounty/${result.localBountyId}`);
           queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
           queryClient.invalidateQueries({
@@ -202,7 +202,7 @@ export function FormC() {
           <dl className="grid gap-3 sm:grid-cols-3">
             <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
               <dt className="text-sm font-medium text-foreground">
-                Total Bounty
+                Pi pool
               </dt>
               <dd className="font-display text-lg font-extrabold tabular-nums text-foreground">
                 π {Number.isFinite(totalBounty) ? totalBounty : 0}
@@ -210,16 +210,18 @@ export function FormC() {
             </div>
             <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
               <dt className="text-sm text-muted-foreground">
-                Platform fee ({feePercent}%)
+                Service fee ({feePercent}%)
               </dt>
               <dd className="text-sm font-medium tabular-nums text-foreground">
                 π {feeAmount}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
-              <dt className="text-sm text-muted-foreground">Bounty mode</dt>
+              <dt className="text-sm text-muted-foreground">Payout style</dt>
               <dd className="text-sm font-semibold text-foreground">
-                {isSurvivalEscrow ? "Survival Escrow" : "Quick Planting"}
+                {isSurvivalEscrow
+                  ? "Staged survival payouts"
+                  : "Quick payout"}
               </dd>
             </div>
           </dl>
@@ -227,7 +229,7 @@ export function FormC() {
           {isSurvivalEscrow && trancheRows.length > 0 ? (
             <div className="space-y-2 rounded-sm border border-border bg-background p-4">
               <p className="text-sm font-semibold text-foreground">
-                Survival Escrow tranche schedule
+                Payout schedule
               </p>
               <ul className="space-y-2">
                 {trancheRows.map((row) => (
@@ -241,33 +243,32 @@ export function FormC() {
                     <span className="text-muted-foreground tabular-nums">
                       π {row.budgetPi.toFixed(2)} ·{" "}
                       {row.unlockDate
-                        ? `unlocks ${format(row.unlockDate, "PPP")}`
-                        : "unlocks after the bounty ends"}
+                        ? `opens ${format(row.unlockDate, "PPP")}`
+                        : "opens after the drive ends"}
                     </span>
                   </li>
                 ))}
               </ul>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                After the {feePercent}% deposit fee, net escrow splits{" "}
+                After the {feePercent}% fee, the pool splits{" "}
                 {Math.round(survivalEscrowConfig.trancheFractions.PLANTING * 100)}
-                % planting /{" "}
+                % for planting,{" "}
                 {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100)}
-                % 90-day survival /{" "}
+                % for trees alive at 90 days, and{" "}
                 {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}
-                % 1-year survival. Tranches unlock at the Local Bounty end date, +
-                {survivalEscrowConfig.day90UnlockOffsetDays} days, and +
-                {survivalEscrowConfig.day365UnlockOffsetDays} days. Empty
-                survival tranches sweep back to the Planter / Verifier Rewards
-                Pot.
+                % for trees alive at 1 year. Stages open when the drive ends,{" "}
+                {survivalEscrowConfig.day90UnlockOffsetDays} days later, and{" "}
+                {survivalEscrowConfig.day365UnlockOffsetDays} days later. If a
+                survival stage has no trees, that Pi goes back to the Planter /
+                Verifier Rewards pool.
               </p>
             </div>
           ) : null}
 
           <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
             <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            After creation, deposit π{" "}
-            {Number.isFinite(totalBounty) ? totalBounty : 0} to activate this
-            Local Bounty.
+            After you create this drive, deposit π{" "}
+            {Number.isFinite(totalBounty) ? totalBounty : 0} to make it live.
           </p>
         </div>
 

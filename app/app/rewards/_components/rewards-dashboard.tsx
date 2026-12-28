@@ -22,7 +22,7 @@ function RewardsDashboardSkeleton() {
   return (
     <div
       role="status"
-      aria-label="Loading Reward Epochs"
+      aria-label="Loading rewards"
       className="space-y-4"
     >
       <div className="space-y-4 rounded-sm border border-border bg-card p-5">
@@ -98,15 +98,15 @@ export default function RewardsDashboard() {
       const amount = extractAmount(result, "amountPi", "amount");
       toast.success(
         amount !== null
-          ? `Epoch payout claimed: π ${formatPiAmount(amount)}.`
-          : "Epoch payout claimed.",
+          ? `Reward payout claimed: π ${formatPiAmount(amount)}.`
+          : "Reward payout claimed.",
       );
       await invalidateRewardQueries();
     } catch (claimError) {
       toast.error(
         claimError instanceof Error
           ? claimError.message
-          : "Unable to claim this Epoch payout. Please try again.",
+          : "Could not claim this reward payout. Please try again.",
       );
     } finally {
       setClaimingEpochId(null);
@@ -124,15 +124,15 @@ export default function RewardsDashboard() {
       const amount = extractAmount(result, "amount");
       toast.success(
         amount !== null
-          ? `Tranche claim submitted: π ${formatPiAmount(amount)}.`
-          : "Tranche claim submitted.",
+          ? `Staged payout claim submitted: π ${formatPiAmount(amount)}.`
+          : "Staged payout claim submitted.",
       );
       await invalidateRewardQueries();
     } catch (claimError) {
       toast.error(
         claimError instanceof Error
           ? claimError.message
-          : "Unable to claim this tranche. Please try again.",
+          : "Could not claim this staged payout. Please try again.",
       );
     } finally {
       setClaimingTrancheId(null);
@@ -145,15 +145,13 @@ export default function RewardsDashboard() {
     try {
       const result = await claimOperationalRefill(accessToken);
       if (result.success) {
-        toast.success(
-          `Rescue refill claimed. Operational points balance: ${result.points}.`,
-        );
+        toast.success(`Top-up claimed. You now have ${result.points} points.`);
         await invalidateRewardQueries();
       } else {
         toast.error(result.error);
       }
     } catch {
-      toast.error("Unable to claim the rescue refill. Please try again.");
+      toast.error("Could not claim the top-up. Please try again.");
     } finally {
       setClaimingRefill(false);
     }
@@ -166,8 +164,8 @@ export default function RewardsDashboard() {
   if (!session.isLoggedIn) {
     return (
       <AuthGateCard
-        title="Sign in to view Reward Epochs"
-        description="Sign in with Pi Browser to see the active 28-day Reward Epoch, claim payouts and Survival Escrow tranches, and check your Trust Tier and operational points."
+        title="Sign in to view your rewards"
+        description="Sign in with Pi Browser to see this 28-day payout cycle, claim Pi rewards and Local Bounty payouts, and check your trust level and points."
         redirect="/app/rewards"
       />
     );
@@ -180,8 +178,8 @@ export default function RewardsDashboard() {
   if (error || !data) {
     return (
       <ErrorStateCard
-        title="Unable to load Reward Epochs"
-        description="We could not load your Reward Epoch summary, claims, and account standing. Check your connection and try again."
+        title="Unable to load your rewards"
+        description="We could not load your payout cycle, claims, and trust status. Check your connection and try again."
         onRetry={() => {
           void refetch();
         }}

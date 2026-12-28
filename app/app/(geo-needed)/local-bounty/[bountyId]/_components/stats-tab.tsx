@@ -59,15 +59,15 @@ function getTrancheStatusLabel(
         ? localHunt.survival365SweptAt
         : null;
   if (sweptAt) {
-    return { label: "Swept to Pot", tone: "neutral" };
+    return { label: "Back to rewards pool", tone: "neutral" };
   }
   if (now.getTime() < unlockDate.getTime()) {
-    return { label: "Locked", tone: "warning" };
+    return { label: "Not open yet", tone: "warning" };
   }
   if (rewards.length > 0 && rewards.every((reward) => reward.isClaimed)) {
     return { label: "Claimed", tone: "success" };
   }
-  return { label: "Unlocked", tone: "success" };
+  return { label: "Open", tone: "success" };
 }
 
 export function StatsTab({ bountyHunt }: StatsTabProps) {
@@ -102,34 +102,34 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
         <MetricTile
           label="Trees Planted"
           value={totalTrees}
-          sublabel="Active, non-archived Trees"
+          sublabel="Active trees in this drive"
           icon={<Trees />}
         />
         <MetricTile
-          label="Verified Authentic"
+          label="Confirmed Real"
           value={verifiedTrees}
-          sublabel="Authentic Trees in this Local Bounty"
+          sublabel="Trees confirmed as real in this drive"
           icon={<BadgeCheck />}
           accent="success"
         />
         <MetricTile
           label="Participants"
           value={totalParticipants}
-          sublabel="Unique Users in this Local Bounty"
+          sublabel="People who joined this drive"
           icon={<Users />}
           accent="info"
         />
         <MetricTile
-          label="Net Escrow (π)"
+          label="Reward Pool (π)"
           value={`π ${formatPi(netEscrow)}`}
-          sublabel={`After ${Math.round(taxRate * 100)}% platform fee`}
+          sublabel={`After the ${Math.round(taxRate * 100)}% service fee`}
           icon={<Coins />}
           accent="primary"
         />
         <MetricTile
           label="Claimed (π)"
           value={`π ${formatPi(claimed)}`}
-          sublabel="Platform fee plus paid claims"
+          sublabel="Service fee plus payouts claimed"
           icon={<Coins />}
           accent="warning"
         />
@@ -146,11 +146,11 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
         <Card>
           <CardHeader className="space-y-1">
             <CardTitle className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
-              Survival Escrow Tranches
+              Staged Payouts
             </CardTitle>
             <CardDescription>
-              Budget, unlock date, verified Trees, and claim state for each
-              tranche.
+              Amount, open date, confirmed trees, and claim status for each
+              stage.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -185,8 +185,8 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
                         {label}
                       </p>
                       <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                        π {formatPi(budget)} · Unlocks{" "}
-                        {formatDate(unlockDate)} · {verifiedTrees} verified Tree
+                        π {formatPi(budget)} · Opens{" "}
+                        {formatDate(unlockDate)} · {verifiedTrees} confirmed tree
                         {verifiedTrees === 1 ? "" : "s"}
                       </p>
                     </div>

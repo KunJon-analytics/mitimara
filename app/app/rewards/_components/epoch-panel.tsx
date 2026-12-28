@@ -83,6 +83,9 @@ function EpochOverview({
   nowMs: number;
 }) {
   const msRemaining = Math.max(0, epoch.endsAt.getTime() - nowMs);
+  const releasePct = Math.round(
+    epochEconomyConfig.potReleaseFraction * 100,
+  );
 
   const budgets: Record<EpochPoolKey, number> = {
     WORK: epoch.workBudgetPi,
@@ -103,21 +106,21 @@ function EpochOverview({
               id="reward-epoch-heading"
               className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground sm:text-2xl"
             >
-              Reward Epoch #{epoch.epochNumber}
+              Reward Cycle #{epoch.epochNumber}
             </h2>
             <StatusBadge tone="success">Open</StatusBadge>
           </div>
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            A {epochEconomyConfig.epochDurationDays}-day Reward Epoch releases
-            up to {Math.round(epochEconomyConfig.potReleaseFraction * 100)}%
-            of each active Revenue Pot. Shares settle when the Epoch closes.
+            Each {epochEconomyConfig.epochDurationDays}-day cycle pays out up to{" "}
+            {releasePct}% of each active pool. Your shares turn into claimable
+            Pi when the cycle closes.
           </p>
         </div>
 
         <div className="min-w-0 max-w-full rounded-sm border border-border bg-background px-4 py-3 sm:shrink-0 sm:text-right">
           <p className="flex items-start gap-1.5 text-xs font-semibold text-muted-foreground sm:items-center sm:justify-end">
             <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0" aria-hidden="true" />
-            <span>Epoch ends {format(epoch.endsAt, "PPP p")}</span>
+            <span>Cycle ends {format(epoch.endsAt, "PPP p")}</span>
           </p>
           <p
             className="mt-1 font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
@@ -149,7 +152,7 @@ function EpochOverview({
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    Epoch budget
+                    Cycle budget
                   </span>
                   <span className="font-display text-lg font-extrabold text-foreground tabular-nums">
                     π {formatPiAmount(budgets[pool])}
@@ -157,7 +160,7 @@ function EpochOverview({
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    Active shares
+                    Total shares
                   </span>
                   <span className="text-sm font-semibold text-foreground tabular-nums">
                     {epoch.totalShares[pool].toLocaleString("en-US")}
@@ -190,12 +193,12 @@ function EpochOverview({
       <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
         <Coins className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Total scheduled across the three pools:{" "}
+          Total available across the three pools:{" "}
           <span className="font-semibold text-foreground tabular-nums">
             π {formatPiAmount(totalBudget)}
           </span>
           . Claims below the {formatPiAmount(epochEconomyConfig.minClaimPi)} Pi
-          minimum roll over into the next Epoch.
+          minimum carry over to the next cycle.
         </span>
       </p>
     </section>
@@ -223,19 +226,18 @@ function EpochClaimsSection({
           id="epoch-claims-heading"
           className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
         >
-          Epoch Payout Claims
+          Your Reward Payouts
         </h2>
         <p className="text-sm text-muted-foreground">
-          Closed Epoch payouts are claimable for{" "}
-          {epochEconomyConfig.claimExpiryDays} days. Unclaimed payouts return
-          to their originating Revenue Pot after expiry.
+          After a cycle closes, you have {epochEconomyConfig.claimExpiryDays}{" "}
+          days to claim your Pi. Unclaimed rewards go back to their open pool
+          after that.
         </p>
       </div>
 
       {claims.length === 0 ? (
         <div className="rounded-sm border border-dashed border-border bg-background p-5 text-sm text-muted-foreground">
-          No Epoch payout claims yet. Claims appear here after a Reward Epoch
-          closes.
+          No reward payouts yet. They appear here after a cycle closes.
         </div>
       ) : (
         <ul className="space-y-3">
@@ -255,7 +257,7 @@ function EpochClaimsSection({
                     <p className="break-words font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
                       {EPOCH_POOL_META[claim.pool].label} payout
                       {claim.epochNumber > 0
-                        ? ` · Epoch #${claim.epochNumber}`
+                        ? ` · Cycle #${claim.epochNumber}`
                         : ""}
                     </p>
                     <StatusBadge
@@ -300,7 +302,7 @@ function EpochClaimsSection({
                           Claiming payout...
                         </>
                       ) : (
-                        "Claim Epoch Payout"
+                        "Claim Payout"
                       )}
                     </Button>
                   ) : null}
@@ -342,12 +344,12 @@ export function EpochPanel({
               id="reward-epoch-empty-heading"
               className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
             >
-              Reward Epoch #1 has not opened yet
+              The reward cycle has not opened yet
             </h2>
             <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
-              The 28-day Reward Epoch cycle begins after the Mainnet Genesis
-              migration. Pool budgets, countdowns, and your shares will appear
-              here as soon as Epoch #1 is open.
+              Pool budgets, the countdown, and your shares will appear here as
+              soon as the next {epochEconomyConfig.epochDurationDays}-day cycle
+              opens.
             </p>
           </div>
         </section>

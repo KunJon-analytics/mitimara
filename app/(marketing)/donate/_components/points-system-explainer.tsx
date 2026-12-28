@@ -138,7 +138,7 @@ export function PointsSystemExplainer() {
             <div className={rowClass}>
               <dt>Cost to start</dt>
               <dd className={valueClass}>
-                {localBountyLogicConfig.minCreatorPoints} starter points
+                {localBountyLogicConfig.minCreatorPoints} operational points
               </dd>
             </div>
             <div className={rowClass}>

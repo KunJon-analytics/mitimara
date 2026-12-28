@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CheckCircle2, Image as ImageIcon, MapPin } from "lucide-react";
 
 import { PageHeader } from "@/components/app/operate-primitives";
@@ -8,11 +9,11 @@ import TreeLocationContainer from "./_components/tree-location-container";
 import { TreeRecommendation } from "./_components/tree-recommendation";
 
 const PLANTING_STEPS = [
-  { step: "1", label: "Pin GPS Location", icon: MapPin },
-  { step: "2", label: "Add Tree Evidence & Code", icon: ImageIcon },
+  { step: "1", label: "Pin the spot", icon: MapPin },
+  { step: "2", label: "Add a photo and tree code", icon: ImageIcon },
   {
     step: "3",
-    label: `${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications} Verification`,
+    label: `${CUTOFF_VERIFICATIONS} of ${treeLogicConfig.maxNoOfTreeVerifications} neighbor checks`,
     icon: CheckCircle2,
   },
 ] as const;
@@ -31,7 +32,7 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
     <div className="space-y-6">
       <PageHeader
         title="Plant a Tree"
-        description="Confirm your GPS coordinates where you planted your Tree, then add Tree Evidence."
+        description="Stand by your tree, lock its location, and add a clear photo with its tree code."
         actions={
           <>
             <PlantTreeInfo />
@@ -68,6 +69,16 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
           );
         })}
       </ol>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Want the exact windows and payout rules? Read{" "}
+        <Link
+          href="/docs/verification-and-survival"
+          className="font-medium text-foreground underline underline-offset-2"
+        >
+          Verification and survival
+        </Link>
+        .
+      </p>
 
       <div className="space-y-4">
         <TreeLocationContainer />

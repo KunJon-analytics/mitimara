@@ -57,7 +57,7 @@ const FormStates = ({ states, pointsBalance = 0 }: FormStatesProp) => {
 
   return (
     <InsufficientPoints
-      title="Insufficient Ecosystem Points"
+      title="Not Enough Points"
       bodyText="launch a Local Bounty"
       pointsBalance={pointsBalance}
       minPoints={localBountyLogicConfig.minCreatorPoints}

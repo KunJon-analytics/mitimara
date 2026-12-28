@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Copy, Share2 } from "lucide-react";
 
@@ -70,8 +71,8 @@ export default function UserReferrals() {
   if (!session.isLoggedIn) {
     return (
       <AuthGateCard
-        title="Sign in to view your Referrals"
-        description="Sign in with Pi Browser to get your invite link, track your referrals, and share MitiMara with new Users."
+        title="Sign in to view your referrals"
+        description="Sign in with Pi Browser to get your invite link, track your referrals, and share MitiMara with friends."
         redirect="/app/referrals"
       />
     );
@@ -84,7 +85,7 @@ export default function UserReferrals() {
   if (error || !data) {
     return (
       <ErrorStateCard
-        title="Unable to load your Referrals"
+        title="Unable to load your referrals"
         description="We could not load your referral stats and invite link. Check your connection and try again."
         onRetry={() => {
           void refetch();
@@ -138,17 +139,28 @@ export default function UserReferrals() {
             Your Referral Stats
           </CardTitle>
           <CardDescription>
-            Users who joined MitiMara with your invite link. Referrals mint 0
-            shares on signup, +{epochShareWeights.referralActivate} REFERRAL
-            Epoch Shares on the referred User&apos;s first authentic PLANTING,
-            and +{epochShareWeights.referral90d} more on their first authentic
-            SURVIVAL_90D, settled via {epochEconomyConfig.epochDurationDays}-day
-            Reward Epochs.
+            Friends who joined MitiMara with your invite link. You earn no
+            shares just for a signup. You get +
+            {epochShareWeights.referralActivate} referral shares when a
+            friend&apos;s first tree is confirmed, and +
+            {epochShareWeights.referral90d} more when it passes the 90-day
+            check. Shares settle into Pi every{" "}
+            {epochEconomyConfig.epochDurationDays} days.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-2">
           <p className="font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
             {referralCountLabel}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Want the exact referral rules? Read{" "}
+            <Link
+              href="/docs/points-and-rewards"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              Points and rewards
+            </Link>
+            .
           </p>
         </CardContent>
       </Card>
@@ -159,7 +171,7 @@ export default function UserReferrals() {
             Your Referral Link
           </CardTitle>
           <CardDescription>
-            Share your invite link with new Users.
+            Share your invite link with friends.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

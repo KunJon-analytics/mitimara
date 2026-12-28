@@ -74,21 +74,20 @@ export function TreeReportForm({
         });
 
         if (result.success) {
-          toast.success("Tree Report filed", {
-            description:
-              "Your Tree Report was submitted for Admin resolution.",
+          toast.success("Report sent", {
+            description: "An Admin will review your report.",
           });
           router.push(`/app/tree/${treeId}`);
         } else {
-          toast.error("Tree Report not filed", {
+          toast.error("Report not sent", {
             icon: <AlertCircle className="h-4 w-4" aria-hidden="true" />,
             description: result.error || "Something went wrong",
           });
         }
       } catch {
-        toast.error("Tree Report not filed", {
+        toast.error("Report not sent", {
           icon: <AlertCircle className="h-4 w-4" aria-hidden="true" />,
-          description: "An unexpected error occurred. Please try again.",
+          description: "Something went wrong. Please try again.",
         });
       }
     });
@@ -104,22 +103,31 @@ export function TreeReportForm({
           id="tree-report-guidelines"
           className="font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground"
         >
-          Important Information
+          Before You Report
         </h3>
         <ul className="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground">
-          <li>Filing a Tree Report uses 1 Policing Point from your balance.</li>
+          <li>Sending a report uses 1 Policing Point.</li>
           <li className="tabular-nums">
-            You currently have {userPolicingPoints} Policing Point
-            {userPolicingPoints === 1 ? "" : "s"}.
+            You have {userPolicingPoints} Policing Point
+            {userPolicingPoints === 1 ? "" : "s"} now.
           </li>
           <li>
-            Admin resolves Tree Reports. False Tree Reports may result in
-            penalties.
+            An Admin reviews each report. False reports can lead to penalties.
           </li>
           <li>
             {isAuthentic
-              ? "You are reporting a Tree marked authentic that you believe is fake."
-              : "You are contesting a Tree marked fake that you believe is authentic."}
+              ? "You are reporting a tree marked real that you think is fake."
+              : "You are standing up for a tree marked fake that you think is real."}
+          </li>
+          <li>
+            Read the{" "}
+            <Link
+              href="/docs/policing-and-disputes"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              policing and disputes rules
+            </Link>{" "}
+            for how reports are handled.
           </li>
         </ul>
       </section>
@@ -132,22 +140,22 @@ export function TreeReportForm({
             render={({ field }) => (
               <FormItem>
                 <div className="flex items-center justify-between gap-2">
-                  <FormLabel>Tree Report Details</FormLabel>
+                  <FormLabel>What happened?</FormLabel>
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {reportLength}/{MAX_REPORT_LENGTH}
                   </span>
                 </div>
                 <FormControl>
                   <Textarea
-                    placeholder="Explain why you are filing this Tree Report. Include what you observed at the Tree location and any supporting details."
+                    placeholder="Tell us why this tree looks wrong or why a fake mark is mistaken. Share what you saw at the spot and any helpful details."
                     className="min-h-[160px]"
                     maxLength={MAX_REPORT_LENGTH}
                     {...field}
                   />
                 </FormControl>
                 <FormDescription>
-                  Include any details or links to supporting Tree Evidence and
-                  observations. Minimum {MIN_REPORT_LENGTH} characters.
+                  Add any details or links to photos that help. At least{" "}
+                  {MIN_REPORT_LENGTH} characters.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -167,7 +175,7 @@ export function TreeReportForm({
               disabled={isPending || userPolicingPoints < 1}
               className="min-h-11 w-full sm:w-auto"
             >
-              {isPending ? <LoadingAnimation /> : "Submit Tree Report"}
+              {isPending ? <LoadingAnimation /> : "Send Report"}
             </Button>
           </div>
         </form>

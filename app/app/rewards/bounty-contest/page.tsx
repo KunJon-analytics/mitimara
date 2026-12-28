@@ -8,8 +8,8 @@ export default function RewardsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Bounty Claims"
-        description="Claim your share of Pi from ended Local Bounties."
+        title="Local Bounty Payouts"
+        description="Claim your share of Pi from ended local tree drives."
         backHref="/app/rewards"
         backLabel="Rewards"
       />

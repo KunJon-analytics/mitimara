@@ -14,6 +14,7 @@ import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  epochEconomyConfig,
   epochShareWeights,
   operationalPointsConfig,
   subscriptionConfig,
@@ -96,19 +97,19 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
 
   async function handleConfirm() {
     if (localhunt && !canPlantTreeForBounty) {
-      toast.error("Outside Local Bounty radius", {
-        description: `Move within ${localhunt.radius} km of the Local Bounty center, or plant a standard Tree from the Plant Tree page.`,
+      toast.error("Outside this Local Bounty area", {
+        description: `Move within ${localhunt.radius} km of the center, or plant a standard tree from the Plant Tree page.`,
       });
       return;
     }
 
     if (!session.isLoggedIn) {
-      toast.error("Sign in to plant a Tree.");
+      toast.error("Sign in to plant a tree.");
       return;
     }
 
     if (latitude === null || longitude === null) {
-      toast.error("Waiting for your GPS location.");
+      toast.error("Waiting for your location.");
       return;
     }
 
@@ -124,12 +125,12 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
         const result = await createTree(createTreeparams);
 
         if (result.success) {
-          toast.success("Tree created. Add Tree Evidence next.");
+          toast.success("Tree added. Next, add your photo and tree code.");
           queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
           queryClient.invalidateQueries({ queryKey: ["my-trees", session.id] });
           router.push(`/app/tree/${result.treeId}`);
         } else {
-          toast.error(result.error || "Unable to create Tree");
+          toast.error(result.error || "Could not add this tree");
         }
       } catch {
         toast.error("Network error. Please try again.");
@@ -152,8 +153,8 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
   if (profileError) {
     return (
       <ErrorStateCard
-        title="Unable to load your Ecosystem Points"
-        description="We could not load your Ecosystem Points balance. Try again before planting a Tree."
+        title="Unable to load your points"
+        description="We could not load your points balance. Try again before planting your tree."
         onRetry={() => {
           void refetchProfile();
         }}
@@ -198,37 +199,40 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
           Confirm Tree Planting
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Stake{" "}
+          Set aside{" "}
           <span className="font-semibold tabular-nums text-foreground">
-            {effectiveStake} operational Ecosystem Points
-          </span>
-          . An authentic PLANTING refunds your stake, adds{" "}
-          <span className="font-semibold tabular-nums text-foreground">
-            +{operationalPointsConfig.plantingRefill} operational points
-          </span>
-          , and earns{" "}
-          <span className="font-semibold tabular-nums text-foreground">
-            {epochShareWeights.planting} WORK Epoch Shares
+            {effectiveStake} operational points
           </span>{" "}
-          {`(+${epochShareWeights.survival90d} at 90-day survival, +${epochShareWeights.survival365d} at 1-year survival)`}{" "}
-          on open-world Trees, or Survival Escrow tranches inside a Local
-          Bounty.
+          (your trust level sets the exact amount). When your photo is
+          confirmed, you get those points back,{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            +{operationalPointsConfig.plantingRefill} points
+          </span>
+          , and{" "}
+          <span className="font-semibold tabular-nums text-foreground">
+            {epochShareWeights.planting} planting shares
+          </span>{" "}
+          for the {epochEconomyConfig.epochDurationDays}-day payout cycle.
+          You can earn more at the 90-day check
+          (+{epochShareWeights.survival90d}) and the 1-year check (+
+          {epochShareWeights.survival365d}). Inside a Local Bounty, this tree
+          earns staged Pi payouts instead.
         </p>
       </div>
 
       {!hasEnoughPoints ? (
         <div className="space-y-3 rounded-sm border border-warning/40 bg-warning/10 p-4">
           <p className="text-sm leading-relaxed text-foreground">
-            You need {shortfall} more operational Ecosystem Points to plant a
-            Tree. You have {points} and need {effectiveStake}.
+            You need {shortfall} more points to plant a tree. You have {points}{" "}
+            and need {effectiveStake}.
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            If you hold fewer than{" "}
-            {operationalPointsConfig.rescueRefillAmount} points, have no
-            pending Trees, and are not RESTRICTED, you can claim a{" "}
-            {`+${operationalPointsConfig.rescueRefillAmount}`} rescue refill
-            once every {operationalPointsConfig.rescueRefillCooldownDays} days
-            on the{" "}
+            If you have fewer than{" "}
+            {operationalPointsConfig.rescueRefillAmount} points, no trees
+            waiting for a check, and are not Restricted, you can claim a free{" "}
+            {`+${operationalPointsConfig.rescueRefillAmount}`} top-up once
+            every {operationalPointsConfig.rescueRefillCooldownDays} days on
+            the{" "}
             <Link
               href="/app/rewards"
               className="font-medium text-foreground underline underline-offset-2"
@@ -236,15 +240,25 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
               Rewards
             </Link>{" "}
             page. A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
-            {`+${subscriptionConfig.userPointsPerPi}`} operational points,{" "}
+            {`+${subscriptionConfig.userPointsPerPi}`} points,{" "}
             {operationalPointsConfig.supporterDurationDays} days of Supporter
             status, and {operationalPointsConfig.supporterFreeAiRecs} free AI
-            Tree Recommendations with 0 Epoch Shares.
+            tree tips. It does not change your reward shares.
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            See the{" "}
+            <Link
+              href="/docs/points-and-rewards"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              points and rewards rules
+            </Link>
+            .
           </p>
           <Subscribe
             className="min-h-11 w-full sm:w-auto"
-            buttonText="Subscribe for Ecosystem Points"
-            modalDescription={`You need ${shortfall} more operational Ecosystem Points to plant a Tree. You have ${points} and need ${effectiveStake}. Subscribe with ${subscriptionConfig.fee} Pi for +${subscriptionConfig.userPointsPerPi} operational points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI Tree Recommendations (0 Epoch Shares).`}
+            buttonText="Get Points with Supporter"
+            modalDescription={`You need ${shortfall} more points to plant a tree. You have ${points} and need ${effectiveStake}. A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not change your reward shares.`}
           />
         </div>
       ) : locationLoading || locationError || noTreeLocation ? (
@@ -253,8 +267,8 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
           <Skeleton className="h-10 w-full rounded-sm sm:w-56" />
           <p className="text-xs text-muted-foreground">
             {locationError
-              ? "Enable location access above to confirm your Tree location."
-              : "Waiting for your GPS location..."}
+              ? "Turn on location access above so we can pin your tree."
+              : "Waiting for your location..."}
           </p>
         </div>
       ) : (
@@ -270,19 +284,19 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
               />
               <div className="space-y-1">
                 <p className="font-medium leading-snug text-foreground">
-                  You are outside this Local Bounty&apos;s radius.
+                  You are outside this Local Bounty area.
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Move within {localhunt.radius} km of the Local Bounty center to
-                  plant for this Local Bounty.
+                  Move within {localhunt.radius} km of the center to plant for
+                  this drive.
                 </p>
               </div>
             </div>
           ) : null}
 
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Is this the exact location where you planted the Tree? Confirm to
-            create your Tree record, then add Tree Evidence and its Tree Code.
+            Is this the exact spot where you planted the tree? Confirm to save
+            it, then add a photo of the tree and its tree code.
           </p>
 
           <ConfirmTreeModal

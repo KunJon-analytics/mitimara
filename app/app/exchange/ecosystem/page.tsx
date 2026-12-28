@@ -27,8 +27,8 @@ function PointExchangeContent() {
   if (!session.isLoggedIn) {
     return (
       <AuthGateCard
-        title="Sign in to view Points Exchange Archive"
-        description="Sign in with Pi Browser to view your read-only legacy Points Exchange history."
+        title="Sign in to view your exchange archive"
+        description="Sign in with Pi Browser to see your old Points Exchange records. This archive is read-only."
         redirect="/app/exchange/ecosystem"
       />
     );
@@ -41,8 +41,8 @@ function PointExchangeContent() {
   if (error || !data) {
     return (
       <ErrorStateCard
-        title="Unable to load Points Exchange Archive"
-        description="We could not load your historical Points Exchange records. Check your connection and try again."
+        title="Unable to load your exchange archive"
+        description="We could not load your old Points Exchange records. Check your connection and try again."
         onRetry={() => {
           void refetch();
         }}
@@ -77,17 +77,23 @@ function PointExchangeContent() {
               Read-only legacy archive
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Legacy Points Exchange has ended and no new exchanges can be
-              submitted. Pi reward payouts now run through {epochDays}-day
-              Reward Epochs, releasing up to {potReleasePct}% of each active
-              Revenue Pot per Epoch, plus Survival Escrow tranches for Local
-              Bounties.
+              The old Points Exchange has ended, so no new exchanges can be
+              made. Pi rewards now pay out through {epochDays}-day cycles: each
+              cycle uses up to {potReleasePct}% of each active pool, plus
+              staged payouts for Local Bounties. Read the{" "}
+              <Link
+                href="/docs/points-and-rewards"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                points and rewards rules
+              </Link>{" "}
+              for details.
             </p>
           </div>
         </div>
         <Button asChild className="min-h-11 shrink-0">
           <Link href="/app/rewards">
-            Open Reward Epochs
+            Open Rewards
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Button>
@@ -106,10 +112,9 @@ function PointExchangeContent() {
               Operational Points Balance
             </h2>
             <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Ecosystem Points are now operational points used for planting,
-              verification, Local Bounty creation, and Tree Recommendations.
-              They are no longer converted directly to Pi through Points
-              Exchange.
+              Points are now used for planting, checking trees, creating Local
+              Bounties, and asking for tree tips. They no longer convert
+              directly to Pi through the old Points Exchange.
             </p>
           </div>
           <div className="text-left sm:text-right">
@@ -135,8 +140,7 @@ function PointExchangeContent() {
             Points Exchange History
           </h2>
           <p className="text-sm text-muted-foreground">
-            Historical Points Exchange records are kept read-only for
-            reference.
+            Old Points Exchange records are kept here as a read-only record.
           </p>
         </div>
         <ExchangeDataTable data={exchangeHistory} />
@@ -152,7 +156,7 @@ export default function PointExchangeArchivePage() {
         title="Points Exchange Archive"
         backHref="/app/rewards"
         backLabel="Rewards"
-        description="Read-only archive of legacy Points Exchange records. New Pi reward payouts run through 28-day Reward Epochs."
+        description="A read-only look back at old Points Exchange records. New Pi rewards pay out through 28-day cycles."
       />
       <Suspense fallback={<PointExchangeSkeleton />}>
         <PointExchangeContent />

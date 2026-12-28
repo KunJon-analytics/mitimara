@@ -10,22 +10,21 @@ import LinkCardButton from "./link-card-button";
 const links = [
   {
     title: "Dashboard",
-    description:
-      "Track your Ecosystem Points, Trees, and Tree Verifications.",
+    description: "Track your points, trees, and tree checks.",
     href: "/app",
     cta: "Open Dashboard",
   },
   {
     title: "Plant a Tree",
     description:
-      "Record a geotagged Tree and earn Ecosystem Points once Tree Verification confirms it is authentic.",
+      "Pin where you planted a tree and earn points once neighbors confirm it is real.",
     href: "/app/plant-tree",
     cta: "Plant a Tree",
   },
   {
     title: "Verify a Tree",
     description:
-      "Submit Tree Verification for nearby Trees and earn Ecosystem Points.",
+      "Check nearby trees with a fresh photo and earn points.",
     href: "/app/verify-tree",
     cta: "Verify a Tree",
   },

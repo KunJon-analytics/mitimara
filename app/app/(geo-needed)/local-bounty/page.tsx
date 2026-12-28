@@ -16,7 +16,7 @@ export default function BountyHuntsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Local Bounties"
-        description="Plant and verify Trees inside a Local Bounty radius to share its Pi reward pool."
+        description="Plant or check trees inside a local tree drive to share its Pi pool."
         actions={
           <Button asChild className="min-h-11">
             <Link href="/app/local-bounty/create">
@@ -26,6 +26,16 @@ export default function BountyHuntsPage() {
           </Button>
         }
       />
+      <p className="-mt-3 text-xs leading-relaxed text-muted-foreground">
+        Want the exact payout stages and fees? Read{" "}
+        <Link
+          href="/docs/local-bounties-and-escrow"
+          className="font-medium text-foreground underline underline-offset-2"
+        >
+          Local Bounties and escrow
+        </Link>
+        .
+      </p>
       <BountyNavTabs />
       <Suspense fallback={<BountyHuntsSkeleton />}>
         <BountyHuntList bountyHuntsPromise={bountyHuntsPromise} />

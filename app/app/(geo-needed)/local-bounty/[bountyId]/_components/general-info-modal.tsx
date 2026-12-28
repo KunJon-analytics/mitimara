@@ -56,7 +56,7 @@ const GeneralInfoModal = ({
         <CredenzaHeader>
           <CredenzaTitle>Local Bounty Details</CredenzaTitle>
           <CredenzaDescription>
-            Summary of this Local Bounty, its radius, dates, and Pi pool.
+            Summary of this local tree drive, its radius, dates, and Pi pool.
           </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
@@ -67,7 +67,7 @@ const GeneralInfoModal = ({
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {localHunt.description?.trim() ||
-                  "No description provided for this Local Bounty."}
+                  "No description provided for this tree drive."}
               </p>
             </div>
 
@@ -116,12 +116,12 @@ const GeneralInfoModal = ({
               />
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">
-                  Bounty Mode
+                  Payout Style
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {localHunt.mode === "SURVIVAL_ESCROW"
-                    ? "Survival Escrow"
-                    : "Quick Planting"}
+                    ? "Staged survival payouts"
+                    : "Quick payout"}
                 </p>
               </div>
             </div>
@@ -135,7 +135,7 @@ const GeneralInfoModal = ({
                   aria-hidden="true"
                 />
                 <p className="text-sm font-medium text-foreground">
-                  Total Bounty
+                  Pi Pool
                 </p>
               </div>
               <p className="font-display text-xl font-extrabold tabular-nums text-foreground">

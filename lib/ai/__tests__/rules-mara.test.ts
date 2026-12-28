@@ -328,6 +328,49 @@ describe("assembleRetrievedContext", () => {
       `${"a".repeat(3_000)}\n${"b".repeat(3_000)}`.slice(0, 4_500),
     );
   });
+
+  it("never splits a [Source: ...] header mid-label when capping context", () => {
+    const first = {
+      score: 0.9,
+      title: "Verification and Survival",
+      source: "/docs/verification-and-survival",
+      text: "Short first body.",
+    };
+    const second = {
+      score: 0.8,
+      title: "Points and Rewards",
+      source: "/docs/points-and-rewards",
+      text: "x".repeat(200),
+    };
+    const firstEntry =
+      "[Source: Verification and Survival (/docs/verification-and-survival)]\nShort first body.";
+    const secondHeader =
+      "[Source: Points and Rewards (/docs/points-and-rewards)]\n";
+
+    const cutInsideHeader = assembleRetrievedContext([first, second], {
+      maxContextChars: firstEntry.length + 2 + 10,
+    });
+    expect(cutInsideHeader).toBe(firstEntry);
+    expect(cutInsideHeader).not.toContain("Points and Rewards");
+
+    const cutInsideBody = assembleRetrievedContext([first, second], {
+      maxContextChars: firstEntry.length + 2 + secondHeader.length + 5,
+    });
+    expect(cutInsideBody).toBe(`${firstEntry}\n\n${secondHeader}xxxxx`);
+
+    const headerOnly = assembleRetrievedContext(
+      [
+        {
+          score: 0.9,
+          title: "Long Header Title",
+          source: "/docs/points-and-rewards",
+          text: "Body",
+        },
+      ],
+      { maxContextChars: 10 },
+    );
+    expect(headerOnly).toBe("");
+  });
 });
 
 describe("isAllowedPublicOrigin", () => {

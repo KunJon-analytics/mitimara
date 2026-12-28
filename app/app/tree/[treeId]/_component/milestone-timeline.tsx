@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -36,8 +37,8 @@ const STAGE_ORDER: readonly MilestoneStage[] = [
 
 const STAGE_LABELS: Readonly<Record<MilestoneStage, string>> = {
   PLANTING: "Planted",
-  SURVIVAL_90D: "90-Day Proven",
-  SURVIVAL_365D: "1-Year Proven",
+  SURVIVAL_90D: "90-Day Check",
+  SURVIVAL_365D: "1-Year Check",
 };
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -127,8 +128,8 @@ function MilestoneCard({
         </h3>
         <p className="text-sm text-muted-foreground">
           {stage === "PLANTING"
-            ? "Awaiting the initial planting record."
-            : "Not yet opened. This survival window unlocks after the prior stage is verified."}
+            ? "Waiting for the first planting photo."
+            : "Not open yet. This check starts after the earlier check is confirmed."}
         </p>
       </article>
     );
@@ -224,7 +225,7 @@ function MilestoneCard({
   function handleContest() {
     const trimmed = contestReason.trim();
     if (trimmed.length < 10) {
-      toast.error("Explain why this photo is authentic (at least 10 characters).");
+      toast.error("Explain why this photo is real (at least 10 characters).");
       return;
     }
 
@@ -240,7 +241,7 @@ function MilestoneCard({
         return;
       }
 
-      toast.success("Contest submitted to Steward Jury");
+      toast.success("Sent to the Steward Jury");
       setContestReason("");
       queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
       router.refresh();
@@ -284,7 +285,7 @@ function MilestoneCard({
 
       {milestone.status === "AI_REJECTED" && milestone.aiSummary ? (
         <p className="break-words rounded-sm border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
-          Screening note: {milestone.aiSummary}
+          Automatic check note: {milestone.aiSummary}
         </p>
       ) : null}
 
@@ -315,8 +316,8 @@ function MilestoneCard({
             onUploaded={handleEvidenceUploaded}
           />
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Live camera only. Photos must be captured on site (within 150 m for
-            survival check-ins).
+            Use your camera on site. Survival photos must be taken within{" "}
+            {verificationV2Config.maxPhysicalVerifyMeters} m of the tree.
           </p>
         </div>
       ) : null}
@@ -355,7 +356,7 @@ function MilestoneCard({
                   </p>
                   {graceEndLabel ? (
                     <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                      Free re-upload cutoff: {graceEndLabel}
+                      Free re-upload deadline: {graceEndLabel}
                     </p>
                   ) : null}
                 </div>
@@ -374,18 +375,18 @@ function MilestoneCard({
               htmlFor={`contest-${milestone.id}`}
               className="block text-sm font-medium leading-none text-foreground"
             >
-              Contest with 1 Policing Point
+              Ask for a second look (1 Policing Point)
             </label>
             <p className="break-words text-xs leading-relaxed text-muted-foreground">
-              Disagree with the screening rejection? Escalate to a Steward Jury
-              for review.
+              Think the automatic check got it wrong? Send this photo to a
+              Steward Jury for a second look.
             </p>
             <Textarea
               id={`contest-${milestone.id}`}
               value={contestReason}
               maxLength={500}
               disabled={isContesting}
-              placeholder="Explain why this photo is authentic..."
+              placeholder="Explain why this photo is real..."
               onChange={(event) => setContestReason(event.target.value)}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -405,7 +406,7 @@ function MilestoneCard({
                 onClick={handleContest}
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                {isContesting ? "Submitting..." : "Contest"}
+                {isContesting ? "Submitting..." : "Ask for Review"}
               </Button>
             </div>
           </div>
@@ -442,11 +443,17 @@ export default function MilestoneTimeline({
           id="milestone-timeline-heading"
           className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
         >
-          Verification Milestones
+          Tree Checks
         </h2>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Each Tree progresses through three verification stages: Planted,
-          90-Day Proven, and 1-Year Proven.
+          Each tree has three checks: planting, 90 days, and 1 year. Read{" "}
+          <Link
+            href="/docs/verification-and-survival"
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            Verification and survival
+          </Link>{" "}
+          for the exact timing.
         </p>
       </div>
 
@@ -461,8 +468,8 @@ export default function MilestoneTimeline({
               Legacy Verified
             </p>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              This Tree was verified under the original MitiMara process and is
-              excluded from new survival check-ins.
+              This tree was confirmed under the original MitiMara process, so
+              it does not need the new survival checks.
             </p>
           </div>
         </div>

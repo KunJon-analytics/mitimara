@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpen,
   CheckSquare,
   Coins,
   Globe,
@@ -42,6 +43,12 @@ const NAV_ICONS: Record<AppNavIcon, LucideIcon> = {
 };
 
 const QUIET_LINKS = [
+  {
+    href: "/docs",
+    label: "Docs",
+    icon: BookOpen,
+    external: false,
+  },
   {
     href: "/donate#one-time-impact",
     label: "Donate Pi",

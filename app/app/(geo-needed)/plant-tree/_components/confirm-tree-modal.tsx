@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import useCurrentLocation from "@/components/providers/location-provider";
 import { Button, ButtonProps } from "@/components/ui/button";
@@ -41,12 +43,12 @@ const ConfirmTreeModal = ({
 
   const hasCoordinates = latitude !== null && longitude !== null;
   const notifications = [
-    "Your GPS coordinates will be recorded as this Tree's location.",
-    `${stake} operational Ecosystem Points are staked when you create this Tree.`,
-    `An authentic PLANTING refunds the stake, adds +${operationalPointsConfig.plantingRefill} operational points, and earns ${epochShareWeights.planting} WORK Epoch Shares at planting (+${epochShareWeights.survival90d} at 90-day survival, +${epochShareWeights.survival365d} at 1-year survival) on open-world Trees.`,
-    "Inside a Local Bounty, this Tree earns Survival Escrow tranches instead of open-world WORK shares.",
-    `Local verification resolves with a ${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications} quorum within 7 days, or moves to a 3-of-5 blind Steward Jury.`,
-    "The Tree location cannot be changed after confirmation.",
+    "We will save this spot as the tree's location.",
+    `${stake} operational points are set aside when you add this tree.`,
+    `When your photo is confirmed, you get those points back, +${operationalPointsConfig.plantingRefill} points, and ${epochShareWeights.planting} planting shares. More shares follow at the 90-day check (+${epochShareWeights.survival90d}) and 1-year check (+${epochShareWeights.survival365d}).`,
+    "Inside a Local Bounty, this tree earns staged Pi payouts instead of reward shares.",
+    `Neighbors have 7 days to check the tree. If ${CUTOFF_VERIFICATIONS} of ${treeLogicConfig.maxNoOfTreeVerifications} agree, the check is done. If not, 3 of 5 trusted community reviewers decide on their own.`,
+    "You cannot move a tree's location after you confirm it.",
   ];
 
   return (
@@ -60,7 +62,7 @@ const ConfirmTreeModal = ({
         <CredenzaHeader>
           <CredenzaTitle>Confirm Tree Location</CredenzaTitle>
           <CredenzaDescription>
-            Confirm the GPS location where you planted this Tree.
+            Check the exact spot where you planted this tree.
           </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody className="space-y-4">
@@ -85,26 +87,24 @@ const ConfirmTreeModal = ({
             </dl>
           ) : (
             <p className="rounded-sm border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-              Waiting for your GPS coordinates.
+              Waiting for your location.
             </p>
           )}
 
           <p className="rounded-sm border border-border bg-card px-3 py-2 text-xs font-medium leading-relaxed text-foreground">
-            Stake{" "}
+            Set aside{" "}
+            <span className="tabular-nums">{stake} operational points</span>.
+            When confirmed, you get them back,{" "}
             <span className="tabular-nums">
-              {stake} operational Ecosystem Points
-            </span>{" "}
-            · Stake refunded,{" "}
-            <span className="tabular-nums">
-              +{operationalPointsConfig.plantingRefill} operational points
+              +{operationalPointsConfig.plantingRefill} points
             </span>
-            ,{" "}
+            , and{" "}
             <span className="tabular-nums">
-              {epochShareWeights.planting} WORK Epoch Shares
+              {epochShareWeights.planting} planting shares
             </span>{" "}
-            at planting ({`+${epochShareWeights.survival90d}`} at 90d,{" "}
-            {`+${epochShareWeights.survival365d}`} at 1y) on open-world Trees,
-            or Survival Escrow tranches inside a Local Bounty
+            (+{epochShareWeights.survival90d} at 90 days, +
+            {epochShareWeights.survival365d} at 1 year). Inside a Local Bounty,
+            you earn staged Pi payouts instead.
           </p>
 
           <ul className="space-y-2">
@@ -121,6 +121,16 @@ const ConfirmTreeModal = ({
               </li>
             ))}
           </ul>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Read the{" "}
+            <Link
+              href="/docs/verification-and-survival"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              verification and survival rules
+            </Link>{" "}
+            for exact check-in windows.
+          </p>
         </CredenzaBody>
         <CredenzaFooter>
           <Button

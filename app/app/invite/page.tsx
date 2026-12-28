@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CheckCircle2, Link2Off } from "lucide-react";
 
 import { PageHeader } from "@/components/app/operate-primitives";
@@ -45,8 +46,8 @@ export default async function InvitePage(props: {
           </CardHeader>
           <CardContent>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Sign in with Pi Browser to plant Trees, submit Tree Verifications,
-              and earn operational Ecosystem Points and Reward Epoch Shares.
+              Sign in with Pi Browser to plant trees, check nearby trees, and
+              earn points and reward shares.
             </p>
           </CardContent>
         </Card>
@@ -71,16 +72,24 @@ export default async function InvitePage(props: {
             You were invited by @{referrer.username}
           </p>
           <p className="leading-relaxed text-muted-foreground">
-            Sign in with Pi Browser to plant Trees, submit Tree Verifications,
-            and earn operational Ecosystem Points and Reward Epoch Shares.
+            Sign in with Pi Browser to plant trees, check nearby trees, and
+            earn points and reward shares.
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Referral rewards are zero-Sybil and settle via{" "}
-            {epochEconomyConfig.epochDurationDays}-day Reward Epochs: 0 shares on
-            signup, +{epochShareWeights.referralActivate} REFERRAL Epoch Shares
-            after your first authentic PLANTING, and{" "}
-            {`+${epochShareWeights.referral90d}`} more after your first
-            authentic SURVIVAL_90D.
+            Referral rewards only count real work: no shares for signing up
+            alone. Your friend earns +
+            {epochShareWeights.referralActivate} referral shares after your
+            first tree is confirmed, and +
+            {epochShareWeights.referral90d} more after it passes the 90-day
+            check. Shares settle into Pi every{" "}
+            {epochEconomyConfig.epochDurationDays} days. Read the{" "}
+            <Link
+              href="/docs/points-and-rewards"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              points and rewards rules
+            </Link>
+            .
           </p>
         </div>
       </div>

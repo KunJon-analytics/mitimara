@@ -16,7 +16,7 @@ export default function ActiveBountyHuntsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Live Local Bounties"
-        description="Local Bounties open right now for Tree planting and Tree Verification."
+        description="Local tree drives that are open right now for planting and checking trees."
         actions={
           <Button asChild className="min-h-11">
             <Link href="/app/local-bounty/create">

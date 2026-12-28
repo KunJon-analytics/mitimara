@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { PageHeader } from "@/components/app/operate-primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
@@ -6,12 +8,22 @@ import ReferralLeaderboard from "./_components/referral-leaderboard";
 
 export const revalidate = 18000;
 
-const referralDescription = `Zero-Sybil referrals: 0 shares on signup, +${epochShareWeights.referralActivate} REFERRAL Epoch Shares on a referral's first authentic PLANTING, and +${epochShareWeights.referral90d} more on their first authentic SURVIVAL_90D, settled via ${epochEconomyConfig.epochDurationDays}-day Reward Epochs.`;
+const referralDescription = `Invite friends to MitiMara. You earn nothing just for a signup. When a friend's first tree is confirmed, you get +${epochShareWeights.referralActivate} referral shares, and +${epochShareWeights.referral90d} more when their tree passes the 90-day check. Shares settle into Pi every ${epochEconomyConfig.epochDurationDays} days.`;
 
 export default function ReferralsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Referrals" description={referralDescription} />
+      <p className="-mt-3 text-xs leading-relaxed text-muted-foreground">
+        Want the exact referral rules? Read{" "}
+        <Link
+          href="/docs/points-and-rewards"
+          className="font-medium text-foreground underline underline-offset-2"
+        >
+          Points and rewards
+        </Link>
+        .
+      </p>
       <Tabs defaultValue="user-referrals" className="space-y-4">
         <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm border border-border bg-card p-1 sm:inline-grid sm:w-auto">
           <TabsTrigger

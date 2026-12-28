@@ -70,7 +70,7 @@ function LocalVerificationTab({
     return (
       <NoNearbyTree
         title="No Trees Nearby"
-        description={`There are no open Tree Milestones within ${treeLogicConfig.maxVerifierDistance} km of your location.`}
+        description={`There are no trees waiting for a check within ${treeLogicConfig.maxVerifierDistance} km of you.`}
         showAuth={false}
       />
     );
@@ -80,11 +80,11 @@ function LocalVerificationTab({
     return (
       <section className="mx-auto w-full max-w-xl rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground">
         <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
-          Nearby (Local)
+          Nearby Trees
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Restricted accounts cannot submit local Tree Verification. Build your
-          Trust Score with accurate participation to regain access.
+          Your trust level is Restricted, so you cannot check trees right now.
+          Keep taking part carefully to rebuild your Trust Score.
         </p>
       </section>
     );
@@ -93,10 +93,10 @@ function LocalVerificationTab({
   if (profile.points < stake) {
     return (
       <InsufficientPoints
-        bodyText="Verify Trees"
+        bodyText="check a nearby tree"
         minPoints={stake}
         pointsBalance={profile.points}
-        title="Insufficient Points"
+        title="Not Enough Points"
       />
     );
   }
@@ -133,23 +133,23 @@ export default function VerifyTreeClient({ nowIso }: { nowIso: string }) {
   if (!session.isLoggedIn) {
     return (
       <NoNearbyTree
-        title="Sign in to Verify Trees"
-        description={`Sign in to inspect nearby Tree Evidence within ${treeLogicConfig.maxVerifierDistance} km and submit Tree Verification.`}
+        title="Sign in to Check Trees"
+        description={`Sign in to find trees within ${treeLogicConfig.maxVerifierDistance} km, take a fresh photo on site, and record your check.`}
         showAuth={true}
       />
     );
   }
 
   if (isProfileLoading) {
-    return <LoadingSkeleton loadingText="Checking your Trust Tier..." />;
+    return <LoadingSkeleton loadingText="Checking your trust level..." />;
   }
 
   if (profileError || !profile) {
     return (
       <ErrorStateCard
-        title="Unable to load your Trust Tier"
-        description="We could not load your Trust Score and Trust Tier. Check your connection and try again."
-        retryLabel="Reload trust profile"
+        title="Unable to load your trust level"
+        description="We could not load your Trust Score and trust level. Check your connection and try again."
+        retryLabel="Reload trust score"
         onRetry={() => void refetch()}
         className="mx-auto max-w-xl"
       />
@@ -164,7 +164,7 @@ export default function VerifyTreeClient({ nowIso }: { nowIso: string }) {
           className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
         >
           <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Nearby (Local)
+          Nearby
         </TabsTrigger>
         <TabsTrigger
           value="jury"

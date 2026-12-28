@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import {
+  epochEconomyConfig,
   epochShareWeights,
   operationalPointsConfig,
   trustTierConfig,
@@ -64,19 +65,20 @@ export default function QuickLinks() {
               />
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Stake{" "}
+              Set aside{" "}
               <span className="font-semibold tabular-nums text-foreground">
                 {trustTierConfig.baseStakes.PLANTING} operational points
               </span>{" "}
-              (Trust Tier adjusted) → stake refunded,{" "}
+              (your trust level can change this). When neighbors confirm your
+              tree, you get the points back,{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                +{operationalPointsConfig.plantingRefill} operational point
-              </span>{" "}
-              and{" "}
+                +{operationalPointsConfig.plantingRefill} points
+              </span>
+              , and{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                {epochShareWeights.planting} WORK Epoch Shares
+                {epochShareWeights.planting} planting shares
               </span>{" "}
-              at planting.
+              for the {epochEconomyConfig.epochDurationDays}-day payout cycle.
             </p>
           </Link>
 
@@ -102,26 +104,37 @@ export default function QuickLinks() {
               />
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Stake{" "}
+              Set aside{" "}
               <span className="font-semibold tabular-nums text-foreground">
                 {trustTierConfig.baseStakes.LOCAL_VERIFY} operational points
               </span>{" "}
-              → stake refunded,{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                +{operationalPointsConfig.verifyRefill} operational point
-              </span>{" "}
-              and{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {epochShareWeights.localVerify} WORK Epoch Shares
-              </span>{" "}
-              ·{" "}
+              (your trust level can change this). Walk within{" "}
               <span className="font-semibold tabular-nums text-foreground">
                 {verificationV2Config.maxPhysicalVerifyMeters} m
               </span>{" "}
-              on-site verify.
+              of the tree and take a fresh photo. When your check agrees with
+              other neighbors, you get the points back,{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                +{operationalPointsConfig.verifyRefill} point
+              </span>
+              , and{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {epochShareWeights.localVerify} check shares
+              </span>{" "}
+              for the {epochEconomyConfig.epochDurationDays}-day payout cycle.
             </p>
           </Link>
         </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Want the exact rules? Read{" "}
+          <Link
+            href="/docs/verification-and-survival"
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            Verification and survival
+          </Link>
+          .
+        </p>
       </section>
 
       <section aria-labelledby="workspace-links-heading" className="space-y-3">

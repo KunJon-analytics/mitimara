@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Coins, Percent } from "lucide-react";
 
 import {
@@ -47,8 +48,8 @@ export function CreateBountyForm() {
   } else if (profileError) {
     content = (
       <ErrorStateCard
-        title="Unable to load your Ecosystem Points"
-        description="We could not load your Ecosystem Points balance. Try again before creating a Local Bounty."
+        title="Unable to load your points"
+        description="We could not load your points balance. Try again before creating a Local Bounty."
         onRetry={() => {
           void refetchProfile();
         }}
@@ -71,9 +72,9 @@ export function CreateBountyForm() {
               className="h-4 w-4 text-muted-foreground"
               aria-hidden="true"
             />
-            Creation stake:{" "}
+            Setup cost:{" "}
             <strong className="font-semibold tabular-nums">
-              {localBountyLogicConfig.minCreatorPoints} Ecosystem Points
+              {localBountyLogicConfig.minCreatorPoints} points
             </strong>
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -81,11 +82,11 @@ export function CreateBountyForm() {
               className="h-4 w-4 text-muted-foreground"
               aria-hidden="true"
             />
-            Platform fee:{" "}
+            Service fee:{" "}
             <strong className="font-semibold tabular-nums">
               {Math.round(localBountyLogicConfig.tax * 100)}%
             </strong>{" "}
-            of Pi pool
+            of the Pi pool
           </span>
         </div>
 
@@ -109,8 +110,18 @@ export function CreateBountyForm() {
         title="Create Local Bounty"
         backHref="/app/local-bounty"
         backLabel="Local Bounties"
-        description="Set the location, radius, Pi pool, and dates for a Local Bounty that rewards nearby Tree planting and Tree Verification."
+        description="Pick the place, radius, Pi pool, and dates for a local tree drive that rewards nearby planting and tree checks."
       />
+      <p className="-mt-3 text-xs leading-relaxed text-muted-foreground">
+        Want to see how payouts and fees work? Read{" "}
+        <Link
+          href="/docs/local-bounties-and-escrow"
+          className="font-medium text-foreground underline underline-offset-2"
+        >
+          Local Bounties and escrow
+        </Link>
+        .
+      </p>
       {content}
     </div>
   );

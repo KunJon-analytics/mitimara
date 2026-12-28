@@ -1,8 +1,13 @@
+import Link from "next/link";
 import { Lock } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
 import type { TrustTier } from "@/generated/prisma/enums";
 import { trustTierConfig } from "@/config/rules";
+
+function formatTrustTier(value: TrustTier): string {
+  return value.charAt(0) + value.slice(1).toLowerCase();
+}
 
 type TrustGateProps = {
   title: string;
@@ -42,10 +47,12 @@ const TrustGate = ({
       <div className="mt-4 space-y-2 rounded-sm border border-border bg-background p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
-            Your current Trust Tier
+            Your current trust level
           </p>
           <div className="flex items-center gap-2">
-            <StatusBadge tone="neutral">{trustTier}</StatusBadge>
+            <StatusBadge tone="neutral">
+              {formatTrustTier(trustTier)}
+            </StatusBadge>
             <span className="text-xs font-medium tabular-nums text-muted-foreground">
               {trustScore}/100
             </span>
@@ -53,7 +60,7 @@ const TrustGate = ({
         </div>
         <div
           role="progressbar"
-          aria-label="Progress toward STEWARD Trust Tier"
+          aria-label="Progress toward Steward trust level"
           aria-valuemin={0}
           aria-valuemax={required}
           aria-valuenow={Math.min(trustScore, required)}
@@ -62,8 +69,15 @@ const TrustGate = ({
           <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Unlocks at STEWARD ({required} Trust Score plus accurate verification
-          history). GUARDIAN is the highest tier.
+          Opens at Steward ({required} Trust Score plus a record of accurate
+          checks). Guardian is the highest level. Read the{" "}
+          <Link
+            href="/docs/points-and-rewards"
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            trust level rules
+          </Link>
+          .
         </p>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 
 import { PageHeader } from "@/components/app/operate-primitives";
 import {
@@ -17,11 +18,21 @@ export default async function TreeReportPage(props: { params: Params }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="File Tree Report"
+        title="Report a Tree"
         backHref={`/app/tree/${treeId}`}
         backLabel="Tree Details"
-        description="Submit a Tree Report for Admin resolution. Filing a Tree Report uses 1 Policing Point."
+        description="Tell us if a tree looks wrong or if a real tree was marked fake. Sending a report uses 1 Policing Point."
       />
+      <p className="-mt-3 text-xs leading-relaxed text-muted-foreground">
+        Want to know how reports are handled? Read{" "}
+        <Link
+          href="/docs/policing-and-disputes"
+          className="font-medium text-foreground underline underline-offset-2"
+        >
+          Policing and disputes
+        </Link>
+        .
+      </p>
       <Suspense fallback={<TreeReportSkeleton />}>
         <TreeReportContent treeId={treeId} />
       </Suspense>

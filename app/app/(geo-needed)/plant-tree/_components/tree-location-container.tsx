@@ -51,8 +51,8 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
   if (!session.isLoggedIn) {
     return (
       <AuthGateCard
-        title="Sign in to plant a Tree"
-        description="Sign in with Pi Browser to pin your Tree location, add Tree Evidence, and earn Ecosystem Points."
+        title="Sign in to plant a tree"
+        description="Sign in with Pi Browser to pin your tree, add a photo and tree code, and earn points."
       />
     );
   }
@@ -89,7 +89,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
             aria-hidden="true"
           />
           <p className="min-w-0 flex-1 leading-relaxed">
-            Here to verify Trees? Visit{" "}
+            Here to check trees? Visit{" "}
             <Link
               href="/app/verify-tree"
               className="inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -97,7 +97,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
               Verify Tree
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>{" "}
-            to submit Tree Verification near you.
+            to add a check near you.
           </p>
         </div>
 
@@ -118,13 +118,13 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
         <div className="space-y-2 rounded-sm border border-border bg-card p-3 text-sm text-card-foreground">
           <p className="text-xs leading-relaxed text-muted-foreground">
             {withinBounty.withinEvent
-              ? "You are within this Local Bounty's radius. Trees planted here count toward the Local Bounty."
-              : `You are ${distanceLabel ?? "—"} from the Local Bounty center. Move within ${localBounty.radius} km to participate.`}
+              ? "You are inside this Local Bounty area. Trees planted here count toward this drive."
+              : `You are ${distanceLabel ?? "—"} from the drive center. Move within ${localBounty.radius} km to join this drive.`}
           </p>
           <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
             <div className="rounded-sm border border-border bg-muted/40 p-2">
               <dt className="font-display font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                Local Bounty Center
+                Drive Center
               </dt>
               <dd className="mt-1 tabular-nums text-foreground">
                 {localBounty.centerLatitude.toFixed(6)},{" "}

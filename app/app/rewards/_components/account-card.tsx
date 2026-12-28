@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import {
@@ -57,13 +58,12 @@ export function AccountCard({
           id="account-rewards-heading"
           className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
         >
-          Trust Tier &amp; Operational Points
+          Trust Level &amp; Points
         </h2>
         <p className="max-w-2xl break-words text-sm leading-relaxed text-muted-foreground">
-          Trust Score and operational Ecosystem Points track your standing and
-          access to planting, verification, and Local Bounty actions. Pi
-          rewards settle separately through Reward Epochs and Survival Escrow
-          tranches.
+          Your Trust Score and points show what you can do: plant, check trees,
+          create Local Bounties, and more. Pi rewards are paid separately
+          through 28-day cycles and Local Bounty stages.
         </p>
       </div>
 
@@ -71,7 +71,7 @@ export function AccountCard({
         <div className="space-y-1.5 rounded-sm border border-border bg-background p-4">
           <dt className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Trust Tier
+            Trust Level
           </dt>
           <dd className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground">
             {formatTrustTier(account.trustTier)}
@@ -131,7 +131,7 @@ export function AccountCard({
                 aria-hidden="true"
               />
               <span>
-                Free AI Tree Recommendations remaining:{" "}
+                Free AI tree tips left:{" "}
                 <span className="font-semibold text-foreground">
                   {account.freeAiRecsRemaining}
                 </span>
@@ -139,20 +139,35 @@ export function AccountCard({
             </p>
           </div>
         ) : (
-          <p className="text-sm leading-relaxed text-muted-foreground tabular-nums">
-            A {subscriptionConfig.fee} Pi subscription is a non-dilutive perk:
-            it adds +{subscriptionConfig.userPointsPerPi} operational points,{" "}
-            {operationalPointsConfig.supporterDurationDays} days of Supporter
-            status, and {operationalPointsConfig.supporterFreeAiRecs} free AI
-            Tree Recommendations without minting Epoch shares.
-          </p>
+          <div className="space-y-1.5 text-sm leading-relaxed text-muted-foreground tabular-nums">
+            <p>
+              A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
+              <span className="font-semibold text-foreground">
+                +{subscriptionConfig.userPointsPerPi} operational points
+              </span>
+              , {operationalPointsConfig.supporterDurationDays} days of
+              Supporter status, and{" "}
+              {operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.
+              It does not add any reward shares.
+            </p>
+            <p>
+              Read the{" "}
+              <Link
+                href="/docs/points-and-rewards"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                points and rewards rules
+              </Link>{" "}
+              for the full details.
+            </p>
+          </div>
         )}
       </div>
 
       <div className="space-y-3 rounded-sm border border-border bg-background p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
-            Operational Rescue Refill
+            Free +{refillAmount} Point Top-Up
           </p>
           {refill.eligible ? (
             <StatusBadge tone="success">Eligible</StatusBadge>
@@ -162,10 +177,10 @@ export function AccountCard({
         </div>
 
         <p className="text-sm leading-relaxed text-muted-foreground tabular-nums">
-          Users below {refillAmount} operational points with no pending Trees
-          can claim +{refillAmount} points once every{" "}
-          {operationalPointsConfig.rescueRefillCooldownDays} days. Restricted
-          accounts are not eligible.
+          If you have fewer than {refillAmount} points, no trees waiting for a
+          check, and your trust level is not Restricted, you can claim +
+          {refillAmount} points once every{" "}
+          {operationalPointsConfig.rescueRefillCooldownDays} days.
         </p>
 
         {refill.eligible ? (
@@ -178,10 +193,10 @@ export function AccountCard({
             {claimingRefill ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Claiming refill...
+                Claiming top-up...
               </>
             ) : (
-              `Claim +${refillAmount} Rescue Refill`
+              `Claim +${refillAmount} Points`
             )}
           </Button>
         ) : (

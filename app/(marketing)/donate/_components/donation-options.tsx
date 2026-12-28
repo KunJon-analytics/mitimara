@@ -6,6 +6,7 @@ import { Trees } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { operationalPointsConfig, subscriptionConfig } from "@/config/rules";
+import { pots } from "@/lib/pots/constants";
 import { cn } from "@/lib/utils";
 import PaymentButton from "@/components/payments/payment-button";
 import {
@@ -22,12 +23,17 @@ const quickAmounts = [
   { amount: 100, label: "Watershed Grant" },
 ] as const;
 
-const poolSplit = [
-  { name: "Planter & Verifier Rewards", pct: 70 },
-  { name: "Community Policing", pct: 5 },
-  { name: "Referrals", pct: 5 },
-  { name: "Platform Development", pct: 20 },
-] as const;
+const poolSplit = [...pots]
+  .map((pot) => ({
+    name: (pot.name ?? "Open pool").replace(/\s+Pot$/, ""),
+    fraction: Number(pot.revenueFraction ?? 0),
+  }))
+  .filter((pot) => Number.isFinite(pot.fraction) && pot.fraction > 0)
+  .sort((a, b) => b.fraction - a.fraction)
+  .map((pot) => ({
+    name: pot.name,
+    pct: Math.round(pot.fraction * 100),
+  }));
 
 export function DonationOptions() {
   const [customAmount, setCustomAmount] = useState(1);

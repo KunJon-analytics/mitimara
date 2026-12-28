@@ -139,8 +139,8 @@ export function FormB() {
                 />
               </FormControl>
               <FormDescription>
-                Describe the Local Bounty, its rules, and how participants earn
-                a share of the Pi pool.
+                Explain the goal, the rules, and how people earn a share of the
+                Pi pool.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -197,8 +197,8 @@ export function FormB() {
                 />
               </FormControl>
               <FormDescription>
-                Set the Pi pool for this Local Bounty. A {feePercent}% platform
-                fee applies when it is activated.
+                Set the Pi pool for this local tree drive. A {feePercent}% fee
+                is taken when you activate it.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -210,7 +210,7 @@ export function FormB() {
           name="mode"
           render={({ field }) => (
             <FormItem className="space-y-3">
-              <FormLabel>Bounty Mode</FormLabel>
+              <FormLabel>Payout Style</FormLabel>
               <FormControl>
                 <RadioGroup
                   value={requiresSurvivalEscrow ? "SURVIVAL_ESCROW" : field.value}
@@ -229,16 +229,16 @@ export function FormB() {
                     <span className="min-w-0 space-y-1.5">
                       <span className="flex items-center gap-2 font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
                         <Timer className="h-4 w-4 text-primary" aria-hidden="true" />
-                        Survival Escrow
+                        Staged survival payouts
                       </span>
                       <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">
-                        Pre-funded tranches: {plantingPct}% planting,{" "}
-                        {survival90Pct}% 90-day survival, {survival365Pct}%
-                        1-year survival. Unlocks at bounty end, +
-                        {survivalEscrowConfig.day90UnlockOffsetDays} days, and +
-                        {survivalEscrowConfig.day365UnlockOffsetDays} days.
-                        Empty survival tranches sweep back to the Planter /
-                        Verifier Rewards Pot.
+                        Pays in 3 stages: {plantingPct}% at planting,{" "}
+                        {survival90Pct}% at 90 days, and {survival365Pct}% at 1
+                        year. Stages open when the drive ends,{" "}
+                        {survivalEscrowConfig.day90UnlockOffsetDays} days later,
+                        and {survivalEscrowConfig.day365UnlockOffsetDays} days
+                        later. If no trees reach a survival stage, that stage&apos;s
+                        Pi goes back to the Planter / Verifier Rewards pool.
                       </span>
                     </span>
                   </label>
@@ -261,12 +261,12 @@ export function FormB() {
                     <span className="min-w-0 space-y-1.5">
                       <span className="flex items-center gap-2 font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
                         <Sprout className="h-4 w-4 text-primary" aria-hidden="true" />
-                        Quick Planting
+                        Quick payout
                       </span>
                       <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">
                         {requiresSurvivalEscrow
-                          ? `Available only below ${survivalEscrowConfig.defaultMinPi} Pi. Bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow mode.`
-                          : "Participants claim a proportional share of the remaining pool when the Local Bounty ends."}
+                          ? `Only for drives under ${survivalEscrowConfig.defaultMinPi} Pi. Drives of ${survivalEscrowConfig.defaultMinPi} Pi or more use staged survival payouts.`
+                          : "Everyone who joins claims a share of what is left when the drive ends."}
                       </span>
                     </span>
                   </label>
@@ -274,8 +274,8 @@ export function FormB() {
               </FormControl>
               <FormDescription className="tabular-nums">
                 {requiresSurvivalEscrow
-                  ? `Total bounty is ${totalBountyValue} Pi, so this Local Bounty uses Survival Escrow mode.`
-                  : `Choose Survival Escrow for staged survival accountability, or Quick Planting for a single end-of-bounty claim.`}
+                  ? `Your pool is ${totalBountyValue} Pi, so this drive uses staged survival payouts.`
+                  : "Choose staged survival payouts for long-term accountability, or a quick payout at the end."}
               </FormDescription>
               <FormMessage />
             </FormItem>

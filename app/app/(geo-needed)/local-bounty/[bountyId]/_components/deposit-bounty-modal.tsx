@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, Pi } from "lucide-react";
@@ -61,17 +62,17 @@ const DepositBountyModal = ({
   const tax = floorToStroops(amount * taxRate);
   const netEscrow = floorToStroops(amount - tax);
   const modeLabel =
-    mode === "SURVIVAL_ESCROW" ? "Survival Escrow" : "Quick Planting";
+    mode === "SURVIVAL_ESCROW" ? "Staged survival payouts" : "Quick payout";
 
   const onCopyPageUrl = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
       toast.success(
-        "Page URL copied — open it in Pi Browser to deposit for this Local Bounty",
+        "Page link copied. Open it in Pi Browser to deposit for this Local Bounty.",
       );
     } catch {
       toast.error(
-        "Copy this URL from your address bar to open in Pi Browser.",
+        "Copy this page link from your address bar to open it in Pi Browser.",
       );
     }
   };
@@ -79,7 +80,7 @@ const DepositBountyModal = ({
   function depositBounty() {
     if (disabled) return;
     if (!isPiBrowser) {
-      toast.info("Open MitiMara in Pi Browser to complete Pi Payments.");
+      toast.info("Open MitiMara in Pi Browser to complete Pi payments.");
       return;
     }
 
@@ -134,9 +135,7 @@ const DepositBountyModal = ({
           logout();
           toast.error("Session expired, please sign in again.");
         } else {
-          toast.error(
-            "Unable to start the Pi Payment. Try again from Pi Browser.",
-          );
+          toast.error("Could not start the Pi payment. Try again in Pi Browser.");
         }
       }
     });
@@ -159,12 +158,11 @@ const DepositBountyModal = ({
         <CredenzaHeader>
           <CredenzaTitle>Activate Local Bounty</CredenzaTitle>
           <CredenzaDescription>
-            Deposit π{formatPi(amount)} to activate{" "}
+            Deposit π{formatPi(amount)} to make{" "}
             <span className="font-semibold text-foreground">
               {bountyTitle}
-            </span>
-            . This makes the Local Bounty public so participants can plant and
-            verify Trees within its radius.
+            </span>{" "}
+            live. People can then plant and check trees inside its radius.
           </CredenzaDescription>
         </CredenzaHeader>
 
@@ -172,7 +170,7 @@ const DepositBountyModal = ({
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <div className="rounded-sm border border-border bg-muted/40 p-3">
               <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                Bounty Mode
+                Payout Style
               </dt>
               <dd className="mt-1 font-semibold text-foreground">
                 {modeLabel}
@@ -180,7 +178,7 @@ const DepositBountyModal = ({
             </div>
             <div className="rounded-sm border border-border bg-muted/40 p-3">
               <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                Gross Pool
+                Pi Pool
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
                 π {formatPi(amount)}
@@ -188,7 +186,7 @@ const DepositBountyModal = ({
             </div>
             <div className="rounded-sm border border-border bg-muted/40 p-3">
               <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                {feePercent}% Platform Fee
+                {feePercent}% Service Fee
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
                 π {formatPi(tax)}
@@ -196,7 +194,7 @@ const DepositBountyModal = ({
             </div>
             <div className="rounded-sm border border-border bg-muted/40 p-3">
               <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                Net Escrow
+                Pi for Rewards
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
                 π {formatPi(netEscrow)}
@@ -204,12 +202,23 @@ const DepositBountyModal = ({
             </div>
           </dl>
 
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Want the exact payout schedule? Read{" "}
+            <Link
+              href="/docs/local-bounties-and-escrow"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              Local Bounties and escrow
+            </Link>
+            .
+          </p>
+
           {!isPiBrowser ? (
             <>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                On-chain Pi Payments run inside Pi Browser for native wallet
-                signing. Copy this page link and open it in Pi Browser to
-                deposit. Your Pi Sign-In session here stays active.
+                Pi payments run inside Pi Browser so you can approve them in
+                your Pi wallet. Copy this page link, open it in Pi Browser, and
+                deposit there. You stay signed in here.
               </p>
               <CredenzaFooter>
                 <Button type="button" onClick={onCopyPageUrl}>

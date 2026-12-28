@@ -35,7 +35,7 @@ function formatDate(value: Date | string): string {
 }
 
 function getModeLabel(mode?: LocalBountyMode): string {
-  return mode === "SURVIVAL_ESCROW" ? "Survival Escrow" : "Quick Planting";
+  return mode === "SURVIVAL_ESCROW" ? "Staged payouts" : "Quick payout";
 }
 
 export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {

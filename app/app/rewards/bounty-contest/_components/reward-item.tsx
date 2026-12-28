@@ -36,7 +36,7 @@ export function RewardItem({
   const isSurvivalEscrow = mode === "SURVIVAL_ESCROW";
   const href = isSurvivalEscrow ? "/app/rewards" : `/app/rewards/bounty-contest/${id}`;
   const linkLabel = isSurvivalEscrow
-    ? "Claim Tranche Rewards"
+    ? "Claim Staged Payouts"
     : "View Claim Details";
 
   return (

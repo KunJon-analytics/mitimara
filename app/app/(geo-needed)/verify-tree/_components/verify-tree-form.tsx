@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  epochEconomyConfig,
   epochShareWeights,
   operationalPointsConfig,
   trustTierConfig,
@@ -96,17 +97,16 @@ const VerifyTreeForm = ({
 
     const nextErrors: VerifyTreeFieldErrors = {};
     if (!photo) {
-      nextErrors.photo = "Capture a live verification photo of the Tree.";
+      nextErrors.photo = "Take a fresh photo of the tree.";
     }
     if (isAuthentic === null) {
-      nextErrors.isAuthentic = "Select Authentic (Real) or Fraudulent (Fake).";
+      nextErrors.isAuthentic = "Choose Real tree or Fake or wrong spot.";
     }
     if (!withinRadius) {
-      nextErrors.form = `Move within ${maxMeters} m of the Tree before submitting. You are ${Math.round(distanceMeters)} m away.`;
+      nextErrors.form = `Move within ${maxMeters} m of the tree before submitting. You are ${Math.round(distanceMeters)} m away.`;
     }
     if (!milestone) {
-      nextErrors.form =
-        "This Tree has no open milestone available for local verification.";
+      nextErrors.form = "This tree has no check open right now.";
     }
 
     const validatedFields = localVerificationSubmissionSchema.safeParse({
@@ -128,8 +128,7 @@ const VerifyTreeForm = ({
       for (const issue of validatedFields.error.issues) {
         const field = issue.path[0];
         if (field === "isAuthentic" && !nextErrors.isAuthentic) {
-          nextErrors.isAuthentic =
-            "Select Authentic (Real) or Fraudulent (Fake).";
+          nextErrors.isAuthentic = "Choose Real tree or Fake or wrong spot.";
         } else if (field === "videoUrl" && !nextErrors.url) {
           nextErrors.url =
             issue.message === "Invalid YouTube URL"
@@ -143,7 +142,7 @@ const VerifyTreeForm = ({
             field === "capturedAt") &&
           !nextErrors.photo
         ) {
-          nextErrors.photo = "Capture a live verification photo of the Tree.";
+          nextErrors.photo = "Take a fresh photo of the tree.";
         } else if (!nextErrors.form && field !== "videoUrl") {
           nextErrors.form = issue.message;
         }
@@ -162,10 +161,10 @@ const VerifyTreeForm = ({
       const result = await submitLocalVerification(payload);
 
       if (result.success) {
-        toast.success("Tree Verification submitted", {
+        toast.success("Check submitted", {
           description: result.settled
-            ? "This milestone reached its Verification Quorum."
-            : "Thank you for contributing to the Verification Quorum.",
+            ? "Enough neighbors agreed, so this check is complete."
+            : "Thank you for helping confirm this tree.",
         });
         setIsAuthentic(null);
         setVideoUrl("");
@@ -178,7 +177,7 @@ const VerifyTreeForm = ({
           message: result.error,
         });
         setFieldErrors((previous) => ({ ...previous, form: message }));
-        toast.error("Verification not submitted", {
+        toast.error("Check not submitted", {
           description: message,
         });
       }
@@ -202,26 +201,27 @@ const VerifyTreeForm = ({
             id="tree-verification-form-heading"
             className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
           >
-            Submit Local Verification
+            Submit Local Check
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Stake{" "}
+            Set aside{" "}
             <span className="font-semibold tabular-nums text-foreground">
-              {stake} operational Ecosystem Points
+              {stake} operational points
             </span>{" "}
-            · Aligned verification refunds your stake and adds{" "}
+            (your trust level sets the exact amount). If your check agrees with
+            other neighbors, you get your points back,{" "}
             <span className="font-semibold tabular-nums text-foreground">
-              +{operationalPointsConfig.verifyRefill} operational point
-            </span>{" "}
-            plus{" "}
+              +{operationalPointsConfig.verifyRefill} point
+            </span>
+            , and{" "}
             <span className="font-semibold tabular-nums text-foreground">
               {isLocalBounty
-                ? "a Local Bounty share"
-                : `${epochShareWeights.localVerify} WORK Epoch Shares`}
-            </span>{" "}
+                ? "a share of the Local Bounty pool"
+                : `${epochShareWeights.localVerify} check shares`}
+            </span>
             {isLocalBounty
-              ? "through Survival Escrow tranches."
-              : "on open-world Trees."}
+              ? "."
+              : ` for the ${epochEconomyConfig.epochDurationDays}-day payout cycle.`}
           </p>
         </div>
 
@@ -244,8 +244,8 @@ const VerifyTreeForm = ({
               )}
               <span className="tabular-nums">
                 {withinRadius
-                  ? `Within ${maxMeters} m of the Tree`
-                  : `Outside ${maxMeters} m — move closer`}
+                  ? `You are within ${maxMeters} m of the tree`
+                  : `Too far away. Move within ${maxMeters} m`}
               </span>
             </span>
             <span className="whitespace-nowrap font-mono text-xs tabular-nums">
@@ -255,7 +255,7 @@ const VerifyTreeForm = ({
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium leading-none">
-              Is this Tree authentic?
+              Is this a real tree?
             </legend>
             <div className="grid grid-cols-2 gap-2">
               <Button
@@ -273,7 +273,7 @@ const VerifyTreeForm = ({
                 }}
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                Authentic (Real)
+                Real tree
               </Button>
               <Button
                 type="button"
@@ -292,7 +292,7 @@ const VerifyTreeForm = ({
                 }}
               >
                 <XCircle className="h-4 w-4" aria-hidden="true" />
-                Fraudulent (Fake)
+                Fake or wrong spot
               </Button>
             </div>
             {fieldErrors?.isAuthentic ? (
@@ -304,7 +304,7 @@ const VerifyTreeForm = ({
 
           <div className="space-y-2">
             <p className="text-sm font-medium leading-none text-foreground">
-              Live Verification Photo
+              Fresh Photo
             </p>
             {photo ? (
               <div className="space-y-2">
@@ -312,7 +312,7 @@ const VerifyTreeForm = ({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={photo.url}
-                    alt="Captured live verification photo"
+                    alt="Fresh photo of the tree"
                     className="max-h-64 w-full bg-muted/40 object-contain"
                   />
                 </div>
@@ -320,7 +320,7 @@ const VerifyTreeForm = ({
                   treeId={nearbyTree.id}
                   purpose="verification"
                   accessToken={accessToken}
-                  label="Retake Live Photo"
+                  label="Retake Photo"
                   workingLabel="Uploading Photo..."
                   variant="outline"
                   className="w-full sm:w-auto"
@@ -338,7 +338,7 @@ const VerifyTreeForm = ({
                 treeId={nearbyTree.id}
                 purpose="verification"
                 accessToken={accessToken}
-                label="Capture Live Photo"
+                label="Take Fresh Photo"
                 workingLabel="Uploading Photo..."
                 variant="outline"
                 className="w-full sm:w-auto"
@@ -357,14 +357,14 @@ const VerifyTreeForm = ({
               </p>
             ) : (
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Camera only and mandatory: capture a fresh photo on site within{" "}
-                {maxMeters} m. Up to 8 MB.
+                Use your camera on site, within {maxMeters} m of the tree.
+                Photos up to 8 MB work.
               </p>
             )}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="videoUrl">YouTube Video URL (Optional)</Label>
+            <Label htmlFor="videoUrl">YouTube Video Link (Optional)</Label>
             <Input
               id="videoUrl"
               disabled={isSubmitting}
@@ -389,8 +389,7 @@ const VerifyTreeForm = ({
               </p>
             ) : (
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Add a YouTube link if you recorded supporting video for this
-                Tree Verification.
+                Add a YouTube link if you took a video of the tree.
               </p>
             )}
           </div>
@@ -406,7 +405,7 @@ const VerifyTreeForm = ({
             </div>
             <Textarea
               id="additionalInfo"
-              placeholder="Share any extra context about this Tree Verification..."
+              placeholder="Share anything else you noticed about the tree..."
               value={additionalInfo}
               maxLength={200}
               disabled={isSubmitting}
@@ -447,10 +446,10 @@ const VerifyTreeForm = ({
             {isSubmitting ? (
               <>
                 <LoadingAnimation />
-                Submitting Tree Verification...
+                Submitting your check...
               </>
             ) : (
-              "Submit Tree Verification"
+              "Submit Tree Check"
             )}
           </Button>
         </form>

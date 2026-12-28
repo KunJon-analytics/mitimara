@@ -9,6 +9,7 @@ import {
   Scale,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -100,7 +101,7 @@ function EvidencePhoto({
               {title}
             </DialogTitle>
             <DialogDescription>
-              Full-size uncropped photo for reviewing the Tree Report evidence.
+              Full-size photo for reading the tree report.
             </DialogDescription>
           </DialogHeader>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -158,7 +159,7 @@ const DisputePanelTab = ({
     return (
       <TrustGate
         title="Dispute Panel"
-        description="Review escalated Tree Reports on a 3-member panel. A unanimous 3-of-3 vote resolves the report automatically; split panels escalate to an Admin."
+        description="Help settle escalated tree reports with two other reviewers. If all 3 agree, the report is closed right away. If you split, an Admin makes the final call."
         trustTier={profile.trustTier}
         trustScore={profile.trustScore}
       />
@@ -180,7 +181,7 @@ const DisputePanelTab = ({
               Dispute Panel
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Your dispute panel privileges are suspended until{" "}
+              Your dispute panel role is paused until{" "}
               <span className="font-medium tabular-nums text-foreground">
                 {new Date(suspendedUntil).toLocaleDateString()}
               </span>
@@ -220,7 +221,7 @@ const DisputePanelTab = ({
       return;
     }
     if (vote === null) {
-      setFormError("Vote AGREED or DECLINED.");
+      setFormError("Choose Upheld or Dismissed.");
       return;
     }
     if (notes.trim().length < 10) {
@@ -246,9 +247,9 @@ const DisputePanelTab = ({
           `Dispute resolved: ${result.resolution ?? "closed"}`,
         );
       } else if (result.escalatedToAdmin) {
-        toast.info("Dispute escalated to an Admin");
+        toast.info("Case sent to an Admin");
       } else {
-        toast.success("Dispute panel vote recorded");
+        toast.success("Panel decision recorded");
       }
 
       setAssignment(null);
@@ -265,9 +266,16 @@ const DisputePanelTab = ({
           Dispute Panel
         </h2>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Arbitrate escalated Tree Reports as part of a 3-member panel. Panel
-          decisions time out after {verificationV2Config.disputePanelTimeoutHours}{" "}
-          hours.
+          Work with two other reviewers to settle escalated tree reports. Each
+          panel has {verificationV2Config.disputePanelTimeoutHours} hours to
+          decide before it moves to an Admin. Read the{" "}
+          <Link
+            href="/docs/policing-and-disputes"
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            policing and disputes rules
+          </Link>{" "}
+          for how reports are handled.
         </p>
       </div>
 
@@ -287,7 +295,7 @@ const DisputePanelTab = ({
             ) : (
               <>
                 <Scale className="h-4 w-4" aria-hidden="true" />
-                Claim Next Dispute Case
+                Pick Up Next Dispute Case
               </>
             )}
           </Button>
@@ -297,7 +305,7 @@ const DisputePanelTab = ({
               role="status"
               className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground"
             >
-              No dispute panel cases are available right now. Check back soon.
+              No dispute cases are waiting right now. Check back soon.
             </p>
           ) : null}
 
@@ -315,7 +323,7 @@ const DisputePanelTab = ({
                 Dispute #{assignment.reportId.slice(-6)}
               </h3>
               <p className="text-sm text-muted-foreground">
-                Review the Tree Report and return your panel vote.
+                Read the tree report and share your decision.
               </p>
             </div>
             <p className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
@@ -373,17 +381,17 @@ const DisputePanelTab = ({
               </div>
               <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5">
                 <dt className="text-xs text-muted-foreground">
-                  Tree Milestone
+                  Tree Check
                 </dt>
                 <dd className="mt-1 text-sm font-medium text-foreground">
                   {assignment.milestoneStage
                     ? MILESTONE_STAGE_LABELS[assignment.milestoneStage]
-                    : "No milestone linked"}
+                    : "No check linked"}
                 </dd>
               </div>
               <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5 sm:col-span-2">
                 <dt className="text-xs text-muted-foreground">
-                  Tree Coordinates
+                  Tree Location
                 </dt>
                 <dd className="mt-1 break-words font-mono text-sm text-foreground tabular-nums">
                   {assignment.latitude.toFixed(5)},{" "}
@@ -395,32 +403,33 @@ const DisputePanelTab = ({
             {safeMediaUrls.length > 0 ? (
               <div className="space-y-2">
                 <h4 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
-                  Evidence Photos
+                  Photos
                 </h4>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {safeMediaUrls.map((url, index) => (
                     <EvidencePhoto
                       key={`${url}-${index}`}
                       url={url}
-                      alt={`Dispute evidence photo ${index + 1}`}
-                      title={`Dispute Evidence Photo ${index + 1}`}
+                      alt={`Dispute photo ${index + 1}`}
+                      title={`Dispute Photo ${index + 1}`}
                     />
                   ))}
                 </div>
               </div>
             ) : (
               <p className="rounded-sm border border-dashed border-border bg-card p-3 text-sm text-muted-foreground">
-                No image evidence is attached to this case.
+                There are no photos attached to this case.
               </p>
             )}
           </section>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium leading-none">
-              Your panel vote
+              Your decision
             </legend>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Choose AGREED to uphold the Tree Report or DECLINED to dismiss it.
+              Choose Upheld to support the tree report, or Dismissed to close
+              it.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <Button
@@ -438,7 +447,7 @@ const DisputePanelTab = ({
                 }}
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                Agreed
+                Upheld
               </Button>
               <Button
                 type="button"
@@ -457,7 +466,7 @@ const DisputePanelTab = ({
                 }}
               >
                 <XCircle className="h-4 w-4" aria-hidden="true" />
-                Declined
+                Dismissed
               </Button>
             </div>
           </fieldset>
@@ -475,7 +484,7 @@ const DisputePanelTab = ({
               maxLength={500}
               required
               disabled={isSubmitting}
-              placeholder="Explain the basis for your panel vote..."
+              placeholder="Explain why you chose Upheld or Dismissed..."
               aria-invalid={formError ? true : undefined}
               onChange={(event) => setNotes(event.target.value)}
             />
@@ -498,12 +507,12 @@ const DisputePanelTab = ({
               {isSubmitting ? (
                 <>
                   <LoadingAnimation />
-                  Submitting Vote...
+                  Submitting decision...
                 </>
               ) : (
                 <>
                   <Scale className="h-4 w-4" aria-hidden="true" />
-                  Submit Panel Vote
+                  Submit Decision
                 </>
               )}
             </Button>

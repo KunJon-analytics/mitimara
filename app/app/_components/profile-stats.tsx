@@ -67,7 +67,7 @@ const ProfileStats = () => {
       <div className="space-y-5">
         <PageHeader
           title="MitiMara Workspace"
-          description="Plant Trees, verify Trees, and track Reward Epochs from Pi Browser."
+          description="Plant trees, check nearby trees, and follow your Pi rewards in Pi Browser."
         />
         <section className="flex flex-col gap-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div className="flex items-start gap-3">
@@ -82,8 +82,7 @@ const ProfileStats = () => {
                 Sign in with Pi to track your progress
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                View your Ecosystem Points, Policing Points, Trees, and
-                Referrals in one place.
+                See your points, trees, and referrals in one place.
               </p>
             </div>
           </div>
@@ -103,7 +102,7 @@ const ProfileStats = () => {
   const header = (
     <PageHeader
       title={`Welcome back, @${session.username}`}
-      description="Your Ecosystem Points, Policing Points, Trees, and Referrals at a glance."
+      description="Your points, trees, referrals, and progress at a glance."
       actions={
         supporterActive ? (
           <>
@@ -114,7 +113,7 @@ const ProfileStats = () => {
             >
               <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
               <span className="tabular-nums">
-                {freeRecs} free AI rec{freeRecs === 1 ? "" : "s"}
+                {freeRecs} free AI tree tip{freeRecs === 1 ? "" : "s"}
               </span>
             </Link>
           </>
@@ -138,7 +137,7 @@ const ProfileStats = () => {
         {header}
         <ErrorStateCard
           title="Unable to load your stats"
-          description="We could not load your Ecosystem Points and Tree totals. Check your connection and try again."
+          description="We could not load your points and tree totals. Check your connection and try again."
           retryLabel="Reload stats"
           onRetry={() => void refetch()}
         />
@@ -151,9 +150,9 @@ const ProfileStats = () => {
       {header}
       <div className={STATS_GRID_CLASS}>
         <MetricTile
-          label="Ecosystem Points"
+          label="Operational Points"
           value={stats.points}
-          sublabel="Operational balance"
+          sublabel="For planting and checking"
           href="/app/rewards"
           icon={<Coins />}
           accent="primary"
@@ -161,7 +160,7 @@ const ProfileStats = () => {
         <MetricTile
           label="Policing Points"
           value={stats.policingPoints}
-          sublabel="For Tree Reports"
+          sublabel="For filing Tree Reports"
           href="/app/my-trees"
           icon={<ShieldCheck />}
           accent="info"
@@ -169,7 +168,7 @@ const ProfileStats = () => {
         <MetricTile
           label="Trees Planted"
           value={stats._count.plantedTrees}
-          sublabel="Your recorded Trees"
+          sublabel="Trees you have recorded"
           href="/app/my-trees"
           icon={<Trees />}
           accent="success"
@@ -177,7 +176,7 @@ const ProfileStats = () => {
         <MetricTile
           label="Trees Verified"
           value={stats._count.treeVerifications}
-          sublabel="Tree Verifications submitted"
+          sublabel="Trees you have checked"
           href="/app/verify-tree"
           icon={<CheckSquare />}
           accent="success"
@@ -185,12 +184,22 @@ const ProfileStats = () => {
         <MetricTile
           label="Referrals"
           value={stats.noOfReferrals}
-          sublabel="Joined with your link"
+          sublabel="Friends who joined with your link"
           href="/app/referrals"
           icon={<Users />}
           accent="default"
         />
       </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Want to know how points and rewards work? Read{" "}
+        <Link
+          href="/docs/points-and-rewards"
+          className="font-medium text-foreground underline underline-offset-2"
+        >
+          Points and rewards
+        </Link>
+        .
+      </p>
     </div>
   );
 };

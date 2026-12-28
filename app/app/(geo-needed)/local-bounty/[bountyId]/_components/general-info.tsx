@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { format } from "date-fns";
 import {
   Calendar,
@@ -44,7 +45,9 @@ function formatPi(value: number): string {
 }
 
 function getModeLabel(mode: string | undefined): string {
-  return mode === "SURVIVAL_ESCROW" ? "Survival Escrow" : "Quick Planting";
+  return mode === "SURVIVAL_ESCROW"
+    ? "Staged survival payouts"
+    : "Quick payout";
 }
 
 function getTrancheState(
@@ -62,13 +65,13 @@ function getTrancheState(
         ? localHunt.survival365SweptAt
         : null;
   if (sweptAt) {
-    return { label: "Swept to Pot", tone: "neutral" };
+    return { label: "Back to rewards pool", tone: "neutral" };
   }
   const unlockDate = getTrancheUnlockDate(new Date(localHunt.endDate), stage);
   if (now.getTime() >= unlockDate.getTime()) {
-    return { label: "Unlocked", tone: "success" };
+    return { label: "Open", tone: "success" };
   }
-  return { label: "Locked", tone: "warning" };
+  return { label: "Not open yet", tone: "warning" };
 }
 
 export function GeneralInfo({ localHunt }: GeneralInfoProps) {
@@ -164,15 +167,15 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
           )}
           <div className="min-w-0">
             <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-              Bounty Mode
+              Payout Style
             </dt>
             <dd className="mt-1 text-sm font-medium text-foreground">
               {getModeLabel(mode)}
             </dd>
             <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               {isSurvivalEscrow
-                ? "Escrowed into planting and survival tranches."
-                : "Single end-of-bounty proportional claim."}
+                ? "Pays in 3 stages as trees are planted and survive."
+                : "One payout shared when the drive ends."}
             </dd>
           </div>
         </div>
@@ -185,11 +188,11 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                Pool Breakdown
+                Where the Pi goes
               </dt>
               <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
-                Gross π {formatPi(totalBounty)} · {taxPercent}% Platform Fee π{" "}
-                {formatPi(tax)} · Net Escrow π {formatPi(netEscrow)}
+                Pool π {formatPi(totalBounty)} · {taxPercent}% service fee π{" "}
+                {formatPi(tax)} · For rewards π {formatPi(netEscrow)}
               </dd>
             </div>
             <dd className="shrink-0 text-right font-display text-2xl font-extrabold tabular-nums text-foreground">
@@ -203,12 +206,19 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
         <section className="space-y-2.5 rounded-sm border border-border bg-background p-3">
           <div>
             <h3 className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-              Survival Escrow Schedule
+              Payout Schedule
             </h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Each tranche unlocks relative to the Local Bounty end date. Empty
-              survival tranches sweep back to the Planter / Verifier Rewards
-              Pot.
+              Each stage opens from the day the drive ends. If a survival stage
+              has no trees, that Pi goes back to the Planter / Verifier Rewards
+              pool. Read the{" "}
+              <Link
+                href="/docs/local-bounties-and-escrow"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                Local Bounties and escrow rules
+              </Link>{" "}
+              for the exact schedule.
             </p>
           </div>
           <ul className="divide-y divide-border rounded-sm border border-border">
@@ -231,7 +241,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
                       {label} {percent}%
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      π {formatPi(budget)} · Unlocks {formatDate(unlockDate)}
+                      π {formatPi(budget)} · Opens {formatDate(unlockDate)}
                     </p>
                   </div>
                   <StatusBadge tone={state.tone} className="w-fit">

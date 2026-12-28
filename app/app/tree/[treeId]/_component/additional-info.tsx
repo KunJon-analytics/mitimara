@@ -136,14 +136,13 @@ export function AdditionalInfo({
                       disabled={isPending}
                       maxLength={MAX_ADDITIONAL_INFO_LENGTH}
                       className="min-h-24"
-                      placeholder="Share any details that help nearby Users verify this Tree."
+                      placeholder="Share anything that helps neighbors confirm this tree."
                       {...field}
                     />
                   </FormControl>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <FormDescription>
-                      Any details that help nearby Users during Tree
-                      Verification.
+                      Anything useful for neighbors who check this tree.
                     </FormDescription>
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                       {currentLength}/{MAX_ADDITIONAL_INFO_LENGTH}
@@ -177,7 +176,7 @@ export function AdditionalInfo({
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
           {initialInfo.trim() || (
             <span className="text-muted-foreground">
-              No Additional Notes for this Tree.
+              No notes for this tree yet.
             </span>
           )}
         </p>

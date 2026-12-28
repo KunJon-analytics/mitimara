@@ -33,7 +33,7 @@ export default async function PlantBountyTree({
         title="Plant in Local Bounty"
         backHref={`/app/local-bounty/${activeBounty.id}`}
         backLabel={activeBounty.title}
-        description="Confirm your GPS location inside this Local Bounty radius, then plant a Tree and add Tree Evidence."
+        description="Confirm your location inside this Local Bounty area, then add your tree and a clear photo with its tree code."
         actions={
           <>
             <PlantTreeInfo />
@@ -51,11 +51,11 @@ export default async function PlantBountyTree({
           {activeBounty.title}
         </span>
         <span className="text-muted-foreground">
-          Mode{" "}
+          Payout style{" "}
           <strong className="font-semibold text-foreground">
             {activeBounty.mode === "SURVIVAL_ESCROW"
-              ? "Survival Escrow"
-              : "Quick Planting"}
+              ? "Staged survival payouts"
+              : "Quick payout"}
           </strong>
         </span>
         <span className="text-muted-foreground">

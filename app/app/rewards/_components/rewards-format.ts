@@ -1,15 +1,17 @@
+import { survivalEscrowConfig } from "@/config/rules";
+
 export const EPOCH_POOL_META = {
   WORK: {
-    label: "Planter / Verifier",
-    code: "WORK",
+    label: "Planting & Checking",
+    code: "Work",
   },
   POLICING: {
-    label: "Community Policing",
-    code: "POLICING",
+    label: "Community Reports",
+    code: "Reports",
   },
   REFERRAL: {
-    label: "Referral",
-    code: "REFERRAL",
+    label: "Referrals",
+    code: "Referral",
   },
 } as const;
 
@@ -17,16 +19,16 @@ export type EpochPoolKey = keyof typeof EPOCH_POOL_META;
 
 export const TRANCHE_STAGE_META = {
   PLANTING: {
-    label: "Planting tranche",
-    description: "Releases when the Local Bounty ends.",
+    label: "Planting payout",
+    description: "Paid after the Local Bounty ends.",
   },
   SURVIVAL_90D: {
-    label: "90-Day Survival tranche",
-    description: "Releases 120 days after the Local Bounty ends.",
+    label: "90-day survival payout",
+    description: `Paid ${survivalEscrowConfig.day90UnlockOffsetDays} days after the Local Bounty ends.`,
   },
   SURVIVAL_365D: {
-    label: "1-Year Survival tranche",
-    description: "Releases 410 days after the Local Bounty ends.",
+    label: "1-year survival payout",
+    description: `Paid ${survivalEscrowConfig.day365UnlockOffsetDays} days after the Local Bounty ends.`,
   },
 } as const;
 

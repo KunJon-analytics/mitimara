@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -150,7 +151,7 @@ const JuryTab = ({
     return (
       <TrustGate
         title="Steward Jury"
-        description="Blindly inspect rural or escalated Tree Milestones and vote toward the 3-of-5 jury quorum. Available to STEWARD and GUARDIAN Trust Tiers."
+        description="Help decide rural or stalled tree checks. You look at the photos on your own, then answer Real tree or Fake. When 3 of 5 reviewers agree, the case is settled. This role opens at the Steward and Guardian trust levels."
         trustTier={profile.trustTier}
         trustScore={profile.trustScore}
       />
@@ -172,7 +173,7 @@ const JuryTab = ({
               Steward Jury
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Your Steward privileges are suspended until{" "}
+              Your jury role is paused until{" "}
               <span className="font-medium tabular-nums text-foreground">
                 {new Date(suspendedUntil).toLocaleDateString()}
               </span>
@@ -212,7 +213,7 @@ const JuryTab = ({
       return;
     }
     if (isAuthentic === null) {
-      setFormError("Select Authentic (Real) or Fraudulent (Fake).");
+      setFormError("Choose Real tree or Fake or wrong spot.");
       return;
     }
 
@@ -228,10 +229,10 @@ const JuryTab = ({
         setFormError(result.error);
         return;
       }
-      toast.success("Jury vote submitted");
+      toast.success("Jury answer submitted");
       if (result.suspendedUntil) {
         toast.error(
-          `Steward privileges suspended until ${new Date(
+          `Jury role paused until ${new Date(
             result.suspendedUntil,
           ).toLocaleDateString()}`,
         );
@@ -251,9 +252,16 @@ const JuryTab = ({
           Steward Jury
         </h2>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Claim a blind case to inspect a Tree Milestone and vote toward the
-          3-of-5 jury quorum. Assignments expire after{" "}
-          {verificationV2Config.juryAssignmentTtlMinutes} minutes.
+          Pick up a case to check a tree on your own and help reach 3 of 5
+          answers. Each case expires after{" "}
+          {verificationV2Config.juryAssignmentTtlMinutes} minutes. Read the{" "}
+          <Link
+            href="/docs/policing-and-disputes"
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            policing and disputes rules
+          </Link>{" "}
+          for how jury cases work.
         </p>
       </div>
 
@@ -273,7 +281,7 @@ const JuryTab = ({
             ) : (
               <>
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Claim Next Case
+                Pick Up Next Case
               </>
             )}
           </Button>
@@ -283,7 +291,7 @@ const JuryTab = ({
               role="status"
               className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground"
             >
-              No jury assignments are available right now. Check back soon.
+              No jury cases are waiting right now. Check back soon.
             </p>
           ) : null}
 
@@ -301,7 +309,7 @@ const JuryTab = ({
                 Case #{assignment.assignmentId.slice(-6)}
               </h3>
               <p className="text-sm text-muted-foreground">
-                {MILESTONE_STAGE_LABELS[assignment.stage]} milestone
+                {MILESTONE_STAGE_LABELS[assignment.stage]} check
               </p>
             </div>
             <p className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
@@ -316,20 +324,20 @@ const JuryTab = ({
 
           <dl className="grid gap-2 text-xs sm:grid-cols-3">
             <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
-              <dt className="text-muted-foreground">Exif Status</dt>
+              <dt className="text-muted-foreground">Photo check</dt>
               <dd className="mt-1 font-medium text-foreground">
                 {assignment.exifStatus}
               </dd>
             </div>
             <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
-              <dt className="text-muted-foreground">Tree Coordinates</dt>
+              <dt className="text-muted-foreground">Tree location</dt>
               <dd className="mt-1 break-words font-mono text-foreground tabular-nums">
                 {assignment.latitude.toFixed(5)},{" "}
                 {assignment.longitude.toFixed(5)}
               </dd>
             </div>
             <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
-              <dt className="text-muted-foreground">Evidence Photos</dt>
+              <dt className="text-muted-foreground">Photos</dt>
               <dd className="mt-1 font-medium tabular-nums text-foreground">
                 {safeMediaUrls.length}
               </dd>
@@ -338,13 +346,13 @@ const JuryTab = ({
 
           {assignment.aiSummary ? (
             <p className="break-words rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
-              Screening note: {assignment.aiSummary}
+              Automatic check note: {assignment.aiSummary}
             </p>
           ) : null}
 
           <div className="space-y-2">
             <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
-              Milestone Evidence
+              Check Photos
             </h3>
             {safeMediaUrls.length > 0 ? (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -352,14 +360,14 @@ const JuryTab = ({
                   <EvidencePhoto
                     key={`${url}-${index}`}
                     url={url}
-                    alt={`Assigned milestone evidence ${index + 1}`}
-                    title={`Milestone Evidence ${index + 1}`}
+                    alt={`Case photo ${index + 1}`}
+                    title={`Case Photo ${index + 1}`}
                   />
                 ))}
               </div>
             ) : (
               <p className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-                No evidence photos are attached to this case.
+                There are no photos attached to this case.
               </p>
             )}
           </div>
@@ -367,15 +375,15 @@ const JuryTab = ({
           {safePriorMediaUrls.length > 0 ? (
             <div className="space-y-2">
               <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
-                Earlier Milestone Photos
+                Earlier Photos
               </h3>
               <div className="grid gap-3 sm:grid-cols-3">
                 {safePriorMediaUrls.map((url, index) => (
                   <EvidencePhoto
                     key={`${url}-${index}`}
                     url={url}
-                    alt={`Earlier milestone photo ${index + 1}`}
-                    title={`Earlier Milestone Photo ${index + 1}`}
+                    alt={`Earlier photo ${index + 1}`}
+                    title={`Earlier Photo ${index + 1}`}
                   />
                 ))}
               </div>
@@ -384,7 +392,7 @@ const JuryTab = ({
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium leading-none">
-              Is this milestone authentic?
+              Does this look like a real tree at this check?
             </legend>
             <div className="grid grid-cols-2 gap-2">
               <Button
@@ -402,7 +410,7 @@ const JuryTab = ({
                 }}
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                Authentic (Real)
+                Real tree
               </Button>
               <Button
                 type="button"
@@ -421,19 +429,19 @@ const JuryTab = ({
                 }}
               >
                 <XCircle className="h-4 w-4" aria-hidden="true" />
-                Fraudulent (Fake)
+                Fake or wrong spot
               </Button>
             </div>
           </fieldset>
 
           <div className="space-y-2">
-            <Label htmlFor="jury-notes">Notes (Optional)</Label>
+            <Label htmlFor="jury-notes">Notes (optional)</Label>
             <Textarea
               id="jury-notes"
               value={notes}
               maxLength={500}
               disabled={isSubmitting}
-              placeholder="Share what you observed in the evidence..."
+              placeholder="Share what you saw in the photos..."
               onChange={(event) => setNotes(event.target.value)}
             />
           </div>
@@ -453,12 +461,12 @@ const JuryTab = ({
               {isSubmitting ? (
                 <>
                   <LoadingAnimation />
-                  Submitting Vote...
+                  Submitting answer...
                 </>
               ) : (
                 <>
                   <Scale className="h-4 w-4" aria-hidden="true" />
-                  Submit Jury Vote
+                  Submit Answer
                 </>
               )}
             </Button>

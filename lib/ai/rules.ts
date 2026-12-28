@@ -319,7 +319,7 @@ export function assembleRetrievedContext(
   policyOverrides?: Partial<MaraPolicy>,
 ): string {
   const policy = resolvePolicy(policyOverrides);
-  const entries: string[] = [];
+  const entries: Array<{ text: string; headerLength: number }> = [];
   let hasSourceHeader = false;
 
   for (const match of matches) {
@@ -335,16 +335,42 @@ export function assembleRetrievedContext(
         title.length > 0
           ? `${title}${source.length > 0 ? ` (${source})` : ""}`
           : source;
-      entries.push(`[Source: ${label}]\n${text}`);
+      const header = `[Source: ${label}]\n`;
+      entries.push({ text: `${header}${text}`, headerLength: header.length });
     } else {
-      entries.push(text);
+      entries.push({ text, headerLength: 0 });
     }
   }
 
   if (entries.length === 0) return "";
-  return entries
-    .join(hasSourceHeader ? "\n\n" : "\n")
-    .slice(0, policy.maxContextChars);
+
+  if (!hasSourceHeader) {
+    return entries
+      .map((entry) => entry.text)
+      .join("\n")
+      .slice(0, policy.maxContextChars);
+  }
+
+  const separator = "\n\n";
+  let result = "";
+  for (const entry of entries) {
+    const prefix = result.length > 0 ? separator : "";
+    const remaining =
+      policy.maxContextChars - result.length - prefix.length;
+    if (remaining <= 0) break;
+
+    if (entry.text.length <= remaining) {
+      result += `${prefix}${entry.text}`;
+      continue;
+    }
+
+    const minimumLength = entry.headerLength > 0 ? entry.headerLength + 1 : 1;
+    if (remaining < minimumLength) break;
+
+    result += `${prefix}${entry.text.slice(0, remaining)}`;
+    break;
+  }
+  return result;
 }
 
 export function buildMaraSystemPrompt(context: string): string {
