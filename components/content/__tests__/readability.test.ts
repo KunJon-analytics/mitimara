@@ -130,6 +130,21 @@ describe("content readability static contracts", () => {
     expect(sectionMatch?.[0]).toContain("not-prose");
   });
 
+  it("Docs detail page bottom navigation opts out of prose", () => {
+    const source = read("app/(content)/docs/[slug]/page.tsx");
+    const sectionMatch = source.match(
+      /<section[\s\S]*?aria-label="More technical documentation"[\s\S]*?>/,
+    );
+    expect(sectionMatch).not.toBeNull();
+    expect(sectionMatch?.[0]).toContain("not-prose");
+  });
+
+  it("CustomMDX wires remarkGfm so Markdown tables render cleanly", () => {
+    const source = read("components/content/mdx.tsx");
+    expect(source).toContain("remark-gfm");
+    expect(source).toContain("remarkPlugins: [remarkGfm]");
+  });
+
   it("ContentContainer scopes prose styles and does not override code colors via prose-code utilities", () => {
     const source = read("components/content/content-container.tsx");
     expect(source).toContain("depot-prose");

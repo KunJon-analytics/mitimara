@@ -24,6 +24,15 @@ export type BlogPostingJsonLdInput = {
   readonly image?: string;
 };
 
+export type DocArticleJsonLdInput = {
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly publishedAt: string;
+  readonly image?: string;
+  readonly category?: string;
+};
+
 function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, "");
 }
@@ -212,6 +221,75 @@ export function buildBlogPostingJsonLd(
         { name: "Home", path: "/" },
         { name: "Blog", path: "/blog" },
         { name: post.title, path: `/blog/${post.slug}` },
+      ]),
+    ],
+  };
+}
+
+export function buildDocsDirectoryJsonLd(baseUrl: string, docCount: number) {
+  const origin = normalizeBaseUrl(baseUrl);
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: `Technical Documentation | ${siteConfig.name}`,
+        description:
+          "Exact verification, economy, bounty, policing, and Pi payment rules for MitiMara on Pi Mainnet.",
+        url: `${origin}/docs`,
+        numberOfItems: docCount,
+      },
+      buildBreadcrumbListNode(origin, [
+        { name: "Home", path: "/" },
+        { name: "Docs", path: "/docs" },
+      ]),
+    ],
+  };
+}
+
+export function buildDocArticleJsonLd(
+  baseUrl: string,
+  doc: DocArticleJsonLdInput,
+) {
+  const origin = normalizeBaseUrl(baseUrl);
+  const url = `${origin}/docs/${doc.slug}`;
+  const imagePath = doc.image
+    ? doc.image.startsWith("http")
+      ? doc.image
+      : toAbsoluteUrl(origin, doc.image)
+    : `${origin}/assets/og/blog/default.png`;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        headline: doc.title,
+        description: doc.summary,
+        datePublished: doc.publishedAt,
+        url,
+        image: imagePath,
+        ...(doc.category ? { articleSection: doc.category } : {}),
+        author: {
+          "@type": "Organization",
+          name: siteConfig.name,
+          url: origin,
+        },
+        publisher: {
+          "@type": "Organization",
+          name: siteConfig.name,
+          url: origin,
+          logo: {
+            "@type": "ImageObject",
+            url: `${origin}/logo-green.png`,
+          },
+        },
+      },
+      buildBreadcrumbListNode(origin, [
+        { name: "Home", path: "/" },
+        { name: "Docs", path: "/docs" },
+        { name: doc.title, path: `/docs/${doc.slug}` },
       ]),
     ],
   };

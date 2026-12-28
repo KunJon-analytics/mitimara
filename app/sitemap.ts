@@ -4,6 +4,7 @@ import { env } from "@/env.mjs";
 import {
   getBlogPosts,
   getContentPosts,
+  getDocPosts,
   getLegalPosts,
 } from "@/lib/content/utils";
 import { getPublicTreeSitemapItems } from "@/lib/queries";
@@ -30,6 +31,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: post.metadata.publishedAt,
   }));
 
+  const docPosts: MetadataRoute.Sitemap = getDocPosts().map((doc) => ({
+    url: `${origin}/docs/${doc.slug}`,
+    lastModified: doc.metadata.publishedAt,
+  }));
+
   const publicTrees = await getPublicTreeSitemapItems(200);
   const treeEntries: MetadataRoute.Sitemap = publicTrees.map((tree) => ({
     url: `${origin}/trees/${tree.id}`,
@@ -54,6 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: addPath("/blog"),
       ...(latestBlogDate ? { lastModified: latestBlogDate } : {}),
     },
+    { url: addPath("/docs") },
     { url: addPath("/llms.txt") },
   ];
 
@@ -62,6 +69,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...routes,
     ...contentPosts,
     ...blogs,
+    ...docPosts,
     ...legalPosts,
     ...treeEntries,
   ]) {

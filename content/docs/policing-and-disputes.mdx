@@ -1,0 +1,61 @@
+---
+title: "Policing and Disputes"
+publishedAt: "2026-12-28"
+summary: "Policing Points, Tree Reports, the 3-member Dispute Panel, and 10% Honeypot Audits for Steward Jurors — what each outcome pays, refunds, and costs in Trust Score."
+order: "4"
+category: "Integrity"
+---
+
+# Policing and Disputes
+
+Policing keeps the verified ledger honest. Any User who is not part of a Tree's planting or verification can challenge it, and a planter who disagrees with a fake verdict can contest it. {siteName} handles both through staked Tree Reports, a 3-member Dispute Panel, and Honeypot Audits on the Steward Jury. This page is the exact reference.
+
+## Policing Points
+
+Policing Points are a **separate balance** from operational Ecosystem Points. They are spent only to file Tree Reports and earned back through upheld reports.
+
+- **Cost to file:** 1 Policing Point staked per Tree Report.
+- **Upheld report:** the reporter earns **+2 Policing Points** (the stake plus a 1-point reward), **10 `POLICING` Epoch Shares**, and **+6 Trust Score**.
+- **Declined report:** the reporter loses the staked point and **−6 Trust Score**.
+- **Successful planter contest:** when a planter contests a fake verdict and wins, the Policing Point spent on the contest is **refunded**.
+
+Staking a point on every report is what stops spam reporting: filing costs something real, and being right pays more than the stake.
+
+## The 3-Member Dispute Panel
+
+A Tree Report opens a **3-member Dispute Panel** drawn from eligible `STEWARD`- or `GUARDIAN`-tier reviewers.
+
+- **Unanimous vote:** auto-resolves the case immediately. No Admin time is spent.
+- **Aligned panelist reward:** a panelist whose vote matches the final outcome earns **3 `POLICING` Epoch Shares**.
+- **Escalation to Admin:** any of the following sends the case to Admin review instead of auto-resolving:
+  - A **split vote** on the panel.
+  - A **72-hour timeout** with no panel decision.
+  - The disputed Tree sits inside a bounty of **5 Pi or more**.
+
+An Admin decision is final for that milestone. The Trust Score and Policing Point consequences above follow the final outcome.
+
+## Honeypot Audits
+
+Honeypot Audits are anonymized, known-outcome calibration cases injected into the Steward Jury queue.
+
+- **Injection rate:** **10%** of jury cases.
+- **Pass:** **+3 Trust Score** and **3 `WORK` Epoch Shares** for careful inspection.
+- **Fail:** **−15 Trust Score**.
+- **Suspension:** **2 failed audits within 30 days** suspends the juror from Steward Jury duty for **30 days**.
+
+Honeypot cases look exactly like ordinary rural milestones. A juror cannot tell which cases are audits, which is what makes them a fair test of careful inspection rather than test-taking.
+
+## Anti-Collusion Limits
+
+Two standing limits protect local verification and jury votes from quiet collusion:
+
+- **Pairwise cap:** any single verifier–planter pair is limited to **3 pairwise verifications per 30 days**.
+- **Referral exclusion:** a User cannot verify a Tree planted by someone they referred, and panelists and jurors are excluded from cases involving their own referrals and plantings.
+
+These rules apply everywhere — open-world Trees, Local Bounty Trees, and jury cases alike.
+
+## Related Reference
+
+- [Verification and Survival](/docs/verification-and-survival) — local verification, the Steward Jury, and Trust Score deltas.
+- [Points and Rewards](/docs/points-and-rewards) — how `POLICING` Epoch Shares settle into Pi.
+- [Local Bounties and Escrow](/docs/local-bounties-and-escrow) — why bounties of 5 Pi or more escalate to Admin.

@@ -1,5 +1,5 @@
 import { env } from "@/env.mjs";
-import { getBlogPosts } from "@/lib/content/utils";
+import { getBlogPosts, getDocPosts } from "@/lib/content/utils";
 import { buildLlmsTxt } from "@/lib/seo/llms-txt";
 
 export async function GET() {
@@ -15,9 +15,16 @@ export async function GET() {
       summary: post.metadata.summary,
     }));
 
+  const docs = getDocPosts().map((doc) => ({
+    slug: doc.slug,
+    title: doc.metadata.title,
+    summary: doc.metadata.summary,
+  }));
+
   const body = buildLlmsTxt({
     baseUrl: env.NEXT_PUBLIC_APP_URL,
     posts,
+    docs,
   });
 
   return new Response(body, {

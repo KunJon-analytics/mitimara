@@ -1,0 +1,57 @@
+---
+title: "Local Bounties and Survival Escrow"
+publishedAt: "2026-12-28"
+summary: "How geographically bounded Local Bounties are funded, taxed 10% into Revenue Pots, and settled through Survival Escrow tranches unlocking at the bounty end date, +120 days, and +410 days."
+order: "3"
+category: "Bounties"
+---
+
+# Local Bounties and Survival Escrow
+
+A Local Bounty is a geographically bounded, time-limited Pi reward pool funded by its creator. A school, a farmers' cooperative, or a Pi donor can sponsor planting in one neighborhood for one season — and every claim is checked against the same verification rules as open-world Trees. This page is the exact {siteName} reference for funding and settlement.
+
+## Creating a Local Bounty
+
+- **Cost to create:** 5 operational Ecosystem Points, debited from the creator's balance when the bounty is created.
+- **Bounded by place and time:** every bounty covers a defined geographic area and a defined end date. Trees outside the boundary or planted after the end date do not claim from that bounty.
+- **Funded in Pi:** the creator deposits Pi into the bounty. The deposit settles as a Pi Payment before the bounty can accept claims.
+
+## The 10% Deposit Tax
+
+Every Local Bounty deposit pays a **10% tax** that routes into the open Revenue Pots (the same 70 / 5 / 5 / 20 split as other inbound Pi). The tax is taken off the top of the deposit, so **90% net** of the deposit enters the bounty escrow. The tax funds the shared Planter / Verifier, Policing, Referral, and Platform Development pots — it is not kept by the bounty creator.
+
+## Survival Escrow Mode
+
+Bounties of **10 Pi or more** (the default minimum) settle through `SURVIVAL_ESCROW`, not as a simple pay-on-plant pool. The 90% net escrow unlocks in three tranches that mirror the three survival milestones:
+
+| Tranche | Share of net escrow | Unlocks |
+| --- | --- | --- |
+| `PLANTING` | 30% | At the bounty end date |
+| `SURVIVAL_90D` | 35% | 120 days after the bounty end date |
+| `SURVIVAL_365D` | 35% | 410 days after the bounty end date |
+
+So a 100 Pi deposit pays 10 Pi in deposit tax, then escrows 90 Pi: 27 Pi unlocks at the end date against verified plantings, 31.5 Pi unlocks 120 days later against verified 90-day survival, and 31.5 Pi unlocks 410 days later against verified one-year survival.
+
+### Empty tranches sweep cleanly
+
+If a survival tranche has no eligible verified Trees — for example, nobody's Tree survived to 90 days — that tranche does not sit locked forever. Empty survival tranches **sweep to the Planter / Verifier Rewards Pot**, where they fund future Reward Epochs for open-world planters and verifiers.
+
+### No Track 2 shares on bounty Trees
+
+Trees planted inside a Local Bounty mint **0 Track 2 `WORK` Epoch Shares**. Their reward is the escrow payout itself. This keeps the two reward tracks separate: open-world Trees earn Epoch Shares, bounty Trees earn escrow claims, and neither dilutes the other.
+
+## Quick Planting for Small Bounties
+
+Bounties **under 10 Pi** may optionally use `QUICK_PLANTING` instead of Survival Escrow. Quick Planting settles against the verified `PLANTING` milestone without the 120-day and 410-day survival tranches. It exists for small, fast, neighborhood drives where staging payouts over a year would cost more attention than the bounty is worth.
+
+Survival Escrow remains the default and required mode at 10 Pi and above.
+
+## High-Value Bounty Escalation
+
+Disputes and Tree Reports involving Trees inside a bounty of **5 Pi or more** escalate to Admin review rather than resolving at the Dispute Panel level. The higher the sponsored value, the higher the review authority — see [Policing and Disputes](/docs/policing-and-disputes).
+
+## Related Reference
+
+- [Points and Rewards](/docs/points-and-rewards) — the 10% tax destination, Revenue Pots, and Reward Epochs.
+- [Verification and Survival](/docs/verification-and-survival) — the milestone rules every bounty Tree must pass.
+- [Policing and Disputes](/docs/policing-and-disputes) — Tree Reports inside bounties and the Admin escalation threshold.

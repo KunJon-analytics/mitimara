@@ -1,0 +1,119 @@
+---
+title: "Verification and Survival Rules"
+publishedAt: "2026-12-28"
+summary: "How a Tree moves through PLANTING, SURVIVAL_90D, and SURVIVAL_365D: live camera evidence, pHash checks, local physical verification, Steward Jury fallback, Honeypot Audits, and the 0–100 Trust Score tiers."
+order: "1"
+category: "Verification"
+---
+
+# Verification and Survival Rules
+
+Release 1 is live on Pi Mainnet. This page is the exact {siteName} reference for how a Tree is evidenced, verified, and kept alive through its three milestones. Every number below matches the live configuration in `config/rules.ts`.
+
+## The Three Survival Milestones
+
+Every Tree progresses through three stages, each with its own evidence round and verification:
+
+- `PLANTING` — Day 0, 30% weight. Opened when the planter submits Tree Evidence.
+- `SURVIVAL_90D` — Days 75–120, 35% weight. Confirms the Tree is still alive roughly 90 days after planting.
+- `SURVIVAL_365D` — Days 335–410, 35% weight. Confirms the Tree is still alive roughly one year after planting.
+
+The weights are 30 / 35 / 35. Survival milestones reuse the live camera, duplicate-check, and verification rules below.
+
+## Live Camera Evidence
+
+Evidence photos must come from the live in-app camera shutter (`capture="environment"`). Gallery uploads are not accepted for the planting and verification photo flow, so the photo is taken at the Tree, at that moment, on that device.
+
+- **Size cap:** 8 MB maximum per photo.
+- **Captured data:** GPS position, capture timestamp, and device timezone offset are recorded at capture time and checked on the server.
+
+### Perceptual hash (pHash) duplicate checks
+
+A perceptual hash (pHash) fingerprints each photo so the same image cannot be recycled as fresh evidence.
+
+- A new evidence photo that matches an existing photo within a pHash distance of **6 or less** (`<= 6`) is rejected as a duplicate.
+- A verifier's fresh photo must be clearly distinct from the planter's evidence photo, with a pHash distance **greater than 10** (`> 10`).
+
+### EXIF handling: soft-safe, never a hard reject on its own
+
+When a photo carries EXIF metadata, the server extracts its GPS coordinates, capture date, timezone offset, and capture-time skew, then checks them against the live capture record:
+
+- EXIF GPS more than **250 m** from the recorded position is flagged for review.
+- EXIF capture time older than **24 hours** is flagged for review.
+- A capture-time skew greater than **15 minutes** between the EXIF timestamp and the server record is flagged for review.
+
+Photos with stripped EXIF metadata are handled softly. Missing or stripped metadata never rejects a genuine photo on its own; the live capture record and the human verification rounds carry the decision.
+
+## PII-Free AI Vision Pre-Screen
+
+Before human verification, each evidence photo passes a PII-free AI vision pre-screen. The request carries the image only — no Pi username, no Pi UID, and no other personal identifiers.
+
+- The pre-screen **fails open**: a service outage never blocks a genuine planting. The photo proceeds to human verification.
+- If the screen rejects a photo with confidence **0.85 or higher** (`>= 0.85`), the planter gets two options:
+  - **1 free re-upload within 48 hours** — retake and resubmit the photo at no extra operational point cost.
+  - **Contest to the Steward Jury** — spend 1 Policing Point to send the rejection to blind Steward Jury review.
+
+## Tree Evidence
+
+- Up to {maxNoOfTreeEvidences} Tree Evidence items per Tree.
+- Each item is a photo or a YouTube video showing the Tree **and** its unique Tree code.
+- Evidence is submitted before verification begins and is what verifiers, jurors, and dispute panelists actually judge.
+
+## Local Physical Verification
+
+Nearby verification is physical, not remote. A verifier must go to the Tree.
+
+- **Discovery:** unverified Trees are discoverable within {maxVerifierDistance} km.
+- **On-site check:** the verifier must be within **150 m** of the Tree, confirmed by a server-checked GPS match — the browser-reported position is never trusted on its own.
+- **Fresh photo:** the verifier captures a fresh, distinct live photo at the Tree (pHash distance `> 10` from the planter's evidence).
+- **Blind vote:** votes are submitted without seeing other verifiers' votes.
+- **Quorum:** {CUTOFF_VERIFICATIONS}-of-{maxNoOfTreeVerifications} matching local verifications resolve the milestone as authentic. A tie stays unresolved until an additional assessment breaks it.
+- **Referral exclusion:** a User cannot verify a Tree planted by someone they referred, and referrers do not verify their own referrals.
+- **Pairwise cap:** any single verifier–planter pair is limited to **3 pairwise verifications per 30 days**.
+
+## Steward Jury Fallback
+
+If a milestone has no local quorum after **7 days**, it escalates automatically to the blind Steward Jury. This is the normal path for rural Trees with no neighbors nearby.
+
+- **Eligibility:** `STEWARD` and `GUARDIAN` tier Users only (see Trust Score below).
+- **Quorum:** 3-of-5 blind votes resolve the milestone.
+- **Assignment TTL:** a jury assignment expires after **20 minutes** if not completed. Expired assignments return to the queue for another eligible Steward or Guardian.
+- **Unresolved expiry:** a milestone that the jury never resolves expires after **90 days** unresolved.
+- **Honeypot Audits:** **10%** of jury cases are anonymized Honeypot Audits — known-outcome calibration cases injected into the jury queue to detect rubber-stamping. Passing earns +3 Trust Score; failing costs −15 Trust Score.
+- **Suspension:** **2 failed Honeypot Audits in 30 days** suspends a Steward or Guardian from jury duty for **30 days**.
+
+## Trust Score and Trust Tiers
+
+Trust Score is a non-cashable **0–100** reliability score. New Users start at the default score of **40**. It is earned from accurate planting, verification, and policing, and it governs stake multipliers, daily planting caps, and jury eligibility.
+
+| Tier | Score band | Stake multiplier | Daily plant cap |
+| --- | --- | --- | --- |
+| `RESTRICTED` | 0–24 | 2.0x | 1 |
+| `SEEDLING` | 25–49 | 1.0x | 3 |
+| `PLANTER` | 50–74 | 1.0x | 5 |
+| `STEWARD` | 75–89 | 0.6x | 10 |
+| `GUARDIAN` | 90–100 | 0.4x | 20 |
+
+Stake multipliers are **2.0x / 1.0x / 1.0x / 0.6x / 0.4x** in tier order. Daily plant caps are **1 / 3 / 5 / 10 / 20**. A new User at the default score of 40 sits in `SEEDLING`.
+
+### Steward and Guardian qualification
+
+`STEWARD` requires all of: score 75–89, at least 5 accurate verifications, at least 0.85 verification accuracy, and an account age of at least 14 days.
+
+`GUARDIAN` requires all of: score 90–100, at least 15 accurate verifications, at least 0.92 verification accuracy, and an account age of at least 30 days.
+
+### Trust Score deltas
+
+- Authentic planter milestones: `PLANTING` **+4**, `SURVIVAL_90D` **+6**, `SURVIVAL_365D` **+8**.
+- Verification matching the final outcome: **+2**. Verification missing the final outcome: **−5**.
+- Honeypot Audit pass: **+3**. Honeypot Audit fail: **−15**.
+- Fake milestone found: planter **−25**, colluding verifier **−12**.
+- Tree Report upheld: reporter **+6**. Tree Report declined: reporter **−6**.
+
+Trust Score never converts to Pi and never spends like points. It only gates limits, stakes, and jury eligibility.
+
+## Related Reference
+
+- [Points and Rewards](/docs/points-and-rewards) — operational points, Revenue Pots, and 28-day Reward Epochs.
+- [Policing and Disputes](/docs/policing-and-disputes) — Tree Reports, the Dispute Panel, and Honeypot Audits.
+- [Live Trees Map](/trees) — every planted and verified Tree on Pi Mainnet.

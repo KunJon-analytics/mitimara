@@ -27,12 +27,23 @@ export type LlmsPostEntry = {
 export function buildLlmsTxt(input: {
   readonly baseUrl: string;
   readonly posts: readonly LlmsPostEntry[];
+  readonly docs?: readonly LlmsPostEntry[];
 }): string {
   const origin = input.baseUrl.replace(/\/+$/, "");
 
   const postLines = input.posts.map(
     (post) => `- [${post.title}](${origin}/blog/${post.slug}): ${post.summary}`,
   );
+
+  const docLines =
+    input.docs && input.docs.length > 0
+      ? [
+          `- [Technical Documentation](${origin}/docs): Exact verification, economy, bounty, policing, and Pi payment rules.`,
+          ...input.docs.map(
+            (doc) => `- [${doc.title}](${origin}/docs/${doc.slug}): ${doc.summary}`,
+          ),
+        ]
+      : [];
 
   const juryQuorum = getVerificationQuorum(
     verificationV2Config.juryQuorumMaxVerifications,
@@ -92,13 +103,17 @@ export function buildLlmsTxt(input: {
     `- [Open Revenue Pots](${origin}/revenue-pots): Live public balances and inbound Pi split fractions.`,
     `- [Donate Pi](${origin}/donate): Fund verified reforestation and open Revenue Pots.`,
     `- [About](${origin}/about): Mission, story, values, and 2030 vision.`,
-    `- [Roadmap](${origin}/roadmap): Live Pi Mainnet features, Testnet releases, and upcoming milestones.`,
+    `- [Roadmap](${origin}/roadmap): Live Pi Mainnet features and upcoming milestones.`,
     `- [Blog & Field Guides](${origin}/blog): Planting, verification, policing, and economic model guides.`,
+    `- [Technical Documentation](${origin}/docs): Exact rules for verification, rewards, bounties, policing, and Pi payments.`,
     "",
     "## Field Guides",
     "",
     ...postLines,
     "",
+    ...(input.docs && input.docs.length > 0
+      ? ["## Technical Reference Docs", "", ...docLines, ""]
+      : []),
     "## Official Channels",
     "",
     `- X / Twitter: ${siteConfig.links.twitter}`,

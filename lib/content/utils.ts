@@ -6,6 +6,8 @@ type Metadata = {
   publishedAt: string;
   summary: string;
   image?: string;
+  order?: string;
+  category?: string;
 };
 
 function parseFrontmatter(fileContent: string) {
@@ -13,7 +15,10 @@ function parseFrontmatter(fileContent: string) {
   const match = frontmatterRegex.exec(fileContent);
   const frontMatterBlock = match![1];
   const content = fileContent.replace(frontmatterRegex, "").trim();
-  const frontMatterLines = frontMatterBlock.trim().split("\n");
+  const frontMatterLines = frontMatterBlock
+    .trim()
+    .split("\n")
+    .map((line) => line.replace(/\r$/, ""));
   const metadata: Partial<Metadata> = {};
 
   frontMatterLines.forEach((line) => {
@@ -59,6 +64,14 @@ export function getContentPosts() {
 
 export function getLegalPosts() {
   return getMDXData(path.join(process.cwd(), "content", "legal"));
+}
+
+export function getDocPosts() {
+  return getMDXData(path.join(process.cwd(), "content", "docs")).sort(
+    (a, b) =>
+      Number(a.metadata.order ?? 999) - Number(b.metadata.order ?? 999) ||
+      a.metadata.title.localeCompare(b.metadata.title),
+  );
 }
 
 export function formatDate(date: string, includeRelative = false) {

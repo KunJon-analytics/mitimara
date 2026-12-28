@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { MDXRemote, MDXRemoteProps } from "next-mdx-remote/rsc";
+import remarkGfm from "remark-gfm";
 import { resolveCodeHighlight } from "./code-highlight";
 import React from "react";
 
@@ -142,7 +143,12 @@ export function CustomMDX(props: MDXRemoteProps) {
       {...props}
       // Safe only because callers load trusted local content/**/*.mdx files (dynamicParams = false).
       // Do not pass user-supplied MDX here while blockJS is disabled for {siteName} / rule interpolation.
-      options={{ scope: data, blockJS: false, blockDangerousJS: true }}
+      options={{
+        scope: data,
+        blockJS: false,
+        blockDangerousJS: true,
+        mdxOptions: { remarkPlugins: [remarkGfm] },
+      }}
       components={{ ...components, ...(props.components || {}) }}
     />
   );

@@ -1,0 +1,94 @@
+---
+title: "Points and Rewards"
+publishedAt: "2026-12-28"
+summary: "Operational Ecosystem Points, the 70/5/5/20 Revenue Pots, 28-day Reward Epochs and Epoch Share weights, the 1 Pi Supporter subscription, and the retired Points Exchange archive."
+order: "2"
+category: "Economy"
+---
+
+# Points and Rewards
+
+Release 2 is live on Pi Mainnet. {siteName} runs three separate ledgers that never blur together: operational Ecosystem Points you spend to act, Epoch Shares that settle into Pi at the close of each Reward Epoch, and real Pi moving in and out of open Revenue Pots. This page is the exact reference; every number matches the live configuration.
+
+## Operational Ecosystem Points
+
+Operational Ecosystem Points are **non-exchangeable** credits. They never convert to Pi. You spend them to plant, verify, serve, and launch, and you earn them back as stake refunds plus refills.
+
+- **Starting balance:** 10 starter points for every new User.
+- **Trust-tier-adjusted stakes** (scaled by your Trust Tier stake multiplier — `RESTRICTED` 2.0x, `SEEDLING` and `PLANTER` 1.0x, `STEWARD` 0.6x, `GUARDIAN` 0.4x — and refunded on authentic resolution):
+  - Plant a Tree: **5 base points**
+  - Verify a Tree locally: **3 base points**
+  - Serve on a Steward Jury: **2 base points**
+- **Flat operational fees** (not scaled by Trust Tier):
+  - Request an AI Tree Recommendation: **2 points** (non-refundable on completion; free while Supporter recommendation credits remain)
+  - Create a Local Bounty: **5 points**
+- **Refills:**
+  - An authentic planting milestone refunds the plant stake and adds **+5 points**.
+  - A completed local verification adds **+1 point** on top of the verify stake refund earned through the milestone flow.
+  - Refills and activity earnings are soft-capped at **500** lifetime activity points.
+- **Rescue refill:** if your balance drops **below 5 points**, you have **0 pending Trees**, and you are not `RESTRICTED`, you can claim a **+5 rescue refill once per 30 days** on `/app/rewards`.
+
+Because refills exist only to keep honest activity flowing, a balance that sits at zero with pending Trees simply waits for the milestone to resolve. The rescue refill is the safety valve for a low balance with nothing pending.
+
+## Revenue Pots
+
+Inbound Pi splits **70 / 5 / 5 / 20** across four public pots:
+
+| Share | Pot |
+| --- | --- |
+| 70% | Planter / Verifier Rewards Pot |
+| 5% | Community Policing Rewards Pot |
+| 5% | Referral Rewards Pot |
+| 20% | Platform Development Pot |
+
+All four pots are public. Live balances are visible at [Revenue Pots](/revenue-pots), and every inbound Pi Payment from donations, subscriptions, or Local Bounty deposit taxes is tracked into the Revenue Pot accounting.
+
+## 28-Day Reward Epochs
+
+Epoch Shares are non-transferable credits earned inside one Reward Epoch. At the close of each **28-day** epoch they settle into claimable Pi.
+
+- **Epoch budget:** up to **25%** of each active pot is budgeted per epoch.
+- **Minimum active pot:** a pot must hold at least **0.40 Pi** to become an active epoch pool.
+- **Minimum claim:** **0.01 Pi**. Any payout below 0.01 Pi does not mint a claim — instead the shares roll forward as `ROLLOVER` shares into the next epoch.
+- **Claim expiry:** unclaimed Pi expires after **90 days** and returns to the originating Revenue Pot.
+- **Per-share ceilings:** **0.005 Pi** per `WORK` share, **0.02 Pi** per `POLICING` share, and **0.01 Pi** per `REFERRAL` share.
+- **Concentration cap:** a single User can earn at most **10%** of the `WORK` pool in an epoch once there are **10 or more** earners in that pool. This stops one whale from draining a small epoch.
+
+## Epoch Share Weights
+
+| Action | Epoch Shares |
+| --- | --- |
+| Authentic `PLANTING` milestone | 30 `WORK` |
+| Authentic `SURVIVAL_90D` milestone | 35 `WORK` |
+| Authentic `SURVIVAL_365D` milestone | 35 `WORK` |
+| Local verification matching the outcome | 8 `WORK` |
+| Steward Jury verification matching the outcome | 3 `WORK` |
+| Honeypot Audit passed | 3 `WORK` |
+| Upheld Tree Report | 10 `POLICING` |
+| Aligned Dispute Panelist vote | 3 `POLICING` |
+| Zero-Sybil referral activation (referred User's first authentic `PLANTING`) | 10 `REFERRAL` |
+| Referred User's first authentic `SURVIVAL_90D` | 5 `REFERRAL` |
+
+Referral shares pay **0 on signup**. A referral only mints shares when the invited User plants an authentic Tree, which is how the referral pool stays Sybil-resistant.
+
+Trees planted inside a Local Bounty do not mint Track 2 `WORK` shares. Local Bounty Trees earn through the bounty escrow instead — see [Local Bounties and Escrow](/docs/local-bounties-and-escrow).
+
+## 1 Pi Supporter Subscription
+
+The Supporter subscription is **non-dilutive**: it grants operational perks only and mints **0 Epoch Shares**, so it never dilutes the rewards other Users earn.
+
+- **Price:** 1 Pi.
+- **Grants:** **+100 operational points**, **30 days** of Supporter status, and **3 free AI Tree Recommendations**.
+- **Epoch Shares:** 0. The subscription buys convenience and capacity, never reward weight.
+
+## Legacy Points Exchange Sunset
+
+The legacy Points Exchange — the old conversion of Ecosystem Points into Pi — is **sunset at 410**. It no longer accepts conversions. `/app/exchange/ecosystem` remains as a **read-only historical archive** so past records stay auditable.
+
+Operational points are for operating. Epoch Shares settle into Pi through Reward Epochs. Nothing else converts.
+
+## Related Reference
+
+- [Verification and Survival](/docs/verification-and-survival) — milestones, live camera rules, and Trust Score tiers.
+- [Local Bounties and Escrow](/docs/local-bounties-and-escrow) — Survival Escrow tranches and the 10% deposit tax.
+- [Open Revenue Pots](/revenue-pots) — live public pot balances on Pi Mainnet.

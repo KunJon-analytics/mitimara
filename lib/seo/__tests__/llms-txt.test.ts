@@ -88,5 +88,46 @@ describe("buildLlmsTxt", () => {
     expect(text).not.toContain("//trees");
     expect(text).not.toContain("+30 pts");
     expect(text).not.toContain("Minimum Points Exchange");
+    expect(text).not.toContain("## Technical Reference Docs");
+  });
+
+  it("lists optional docs under Technical Reference Docs when supplied", () => {
+    const text = buildLlmsTxt({
+      baseUrl: "https://mitimara.com/",
+      posts: [],
+      docs: [
+        {
+          slug: "verification-and-survival",
+          title: "Verification and Survival Rules",
+          summary: "Exact verification rules.",
+        },
+        {
+          slug: "points-and-rewards",
+          title: "Points and Rewards",
+          summary: "Exact economy rules.",
+        },
+      ],
+    });
+
+    expect(text).toContain("## Technical Reference Docs");
+    expect(text).toContain(
+      "[Technical Documentation](https://mitimara.com/docs)",
+    );
+    expect(text).toContain(
+      "[Verification and Survival Rules](https://mitimara.com/docs/verification-and-survival)",
+    );
+    expect(text).toContain(
+      "[Points and Rewards](https://mitimara.com/docs/points-and-rewards)",
+    );
+  });
+
+  it("omits the docs section for an empty docs list", () => {
+    const text = buildLlmsTxt({
+      baseUrl: "https://mitimara.com/",
+      posts: [],
+      docs: [],
+    });
+
+    expect(text).not.toContain("## Technical Reference Docs");
   });
 });

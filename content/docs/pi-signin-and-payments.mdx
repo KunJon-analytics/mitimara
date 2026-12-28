@@ -1,0 +1,69 @@
+---
+title: "Pi Sign-In and Payments"
+publishedAt: "2026-12-28"
+summary: "Pi Browser native SDK versus external-browser Pi Sign-In OAuth, which Pi Payments run inside Pi Browser, live inbound Pi streams split 70/5/5/20, public Explorer transparency, and planned streams not yet live."
+order: "5"
+category: "Platform"
+---
+
+# Pi Sign-In and Payments
+
+{siteName} meets Pioneers where they already are: inside the Pi Browser, and now in any ordinary browser through Pi Sign-In. This page states exactly which authenticated actions work in each browser, which Pi Payments are live today, and which revenue streams are still planned.
+
+## Two Ways to Sign In
+
+### Pi Browser native SDK
+
+Inside the Pi Browser, sign-in uses the native Pi SDK. The platform authentication and on-chain Pi Payments both run through the Pi Browser environment, which is the original and fullest way to use {siteName}. Every write action — planting, verifying, funding, and claiming — works here.
+
+### Pi Sign-In OAuth in external browsers
+
+In an ordinary desktop or mobile browser, sign-in uses **Pi Sign-In** OAuth with the `username` and `wallet_address` scopes. That proves the same Pi Identity (username and wallet address) without the Pi Browser WebView.
+
+With Pi Sign-In in any browser you can:
+
+- Browse the live [Trees Map](/trees), [Revenue Pots](/revenue-pots), [Blog](/blog), and these [Docs](/docs).
+- Chat with Mara Assistant as a signed-in User.
+
+On-chain Pi Payments still run inside the Pi Browser. If an external-browser User starts a payment flow — a donation, a 1 Pi subscription, Local Bounty funding, an Epoch payout claim, or a Survival Escrow tranche claim — {siteName} directs them into the Pi Browser to complete it. Reading and asking work anywhere; paying happens in Pi Browser.
+
+## Live Pi Payments
+
+Inbound Pi Payments today come from three live flows:
+
+- **Donations** via `/donate` split **100%** along **70 / 5 / 5 / 20** across the Planter / Verifier Rewards Pot, the Community Policing Rewards Pot, the Referral Rewards Pot, and the Platform Development Pot. Donations do **not** grant operational points: there is no "100 points per Pi" exchange on donations. Points-per-Pi applies only to the Supporter subscription below.
+- **1 Pi Supporter subscriptions** split **100%** along **70 / 5 / 5 / 20** like donations, and grant the subscriber +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations — with 0 Epoch Shares. See [Points and Rewards](/docs/points-and-rewards).
+- **Local Bounty deposits** deduct a **10%** deposit tax that routes into the same **70 / 5 / 5 / 20** Revenue Pots, while the remaining **90%** net escrow funds the bounty's payouts. See [Local Bounties and Escrow](/docs/local-bounties-and-escrow).
+
+Outbound Pi Payments leave the platform for Epoch payout claims and Survival Escrow tranche claims. Those claims complete inside Pi Browser, then settle on-chain.
+
+## Public Transparency on the Pi Explorer
+
+Every inbound and outbound Pi Payment is a real Pi Network transfer. Balances at [Revenue Pots](/revenue-pots) are accounting views over those transfers, and any Pioneer can cross-check a payout or a deposit on the public Pi Explorer. Nothing in {siteName} is an off-chain IOU dressed as Pi.
+
+## Planned Streams — Not Live Yet
+
+The following are **planned future streams and are NOT live yet**. They appear here so evaluators can distinguish roadmap items from shipped behavior:
+
+- **Pi Ads** — advertising revenue integration for the Revenue Pots. Not live.
+- **Adopt-a-Tree** — sponsorship of individual Trees with milestone updates. Not live.
+- **Sponsor Groves** — organization and community grove sponsorships. Not live.
+- **Carbon credit integration** — connecting verified plantings to carbon markets. Not live.
+- **Event sponsorships** — sponsored planting events. Not live.
+
+Until a stream is announced as live, assume no money moves through it.
+
+## Mara Assistant: Guest vs. Signed-In
+
+Mara Assistant answers grounded questions from {siteName} documentation and declines to invent answers it cannot support from retrieved context.
+
+- **Public guests** (no sign-in) get a tighter, shorter answer budget and are encouraged to sign in with Pi Sign-In or continue on Telegram for longer help.
+- **Signed-in Pi Users** get the full answer budget and can ask both plain-English help questions and exact technical questions, which Mara answers from the same rules published in these docs.
+
+See the [Blog](/blog) for plain-English guides, and this reference section for the exact numbers behind them.
+
+## Related Reference
+
+- [Points and Rewards](/docs/points-and-rewards) — where inbound Pi goes and how Epoch Shares settle.
+- [Local Bounties and Escrow](/docs/local-bounties-and-escrow) — bounty deposits and Survival Escrow tranche claims.
+- [Roadmap](/roadmap) — shipped releases and upcoming milestones.

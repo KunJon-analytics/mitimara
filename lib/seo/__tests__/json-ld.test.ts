@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
+  buildDocArticleJsonLd,
+  buildDocsDirectoryJsonLd,
   buildHomeJsonLd,
   buildTreeDetailJsonLd,
   buildTreesDirectoryJsonLd,
@@ -175,5 +177,76 @@ describe("buildBlogPostingJsonLd", () => {
     expect(doc["@graph"][1]).toMatchObject({
       "@type": "BreadcrumbList",
     });
+  });
+});
+
+describe("buildDocsDirectoryJsonLd", () => {
+  it("combines CollectionPage and BreadcrumbList for /docs", () => {
+    const doc = buildDocsDirectoryJsonLd(BASE, 5);
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "CollectionPage",
+      url: `${BASE}/docs`,
+      numberOfItems: 5,
+    });
+    expect(doc["@graph"][1]).toMatchObject({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        expect.objectContaining({ position: 1, name: "Home", item: BASE }),
+        expect.objectContaining({
+          position: 2,
+          name: "Docs",
+          item: `${BASE}/docs`,
+        }),
+      ],
+    });
+  });
+});
+
+describe("buildDocArticleJsonLd", () => {
+  it("builds TechArticle with fallback image, category, and BreadcrumbList", () => {
+    const doc = buildDocArticleJsonLd(BASE, {
+      slug: "verification-and-survival",
+      title: "Verification and Survival Rules",
+      summary: "Exact verification rules.",
+      publishedAt: "2026-12-28",
+      category: "Verification",
+    });
+
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "TechArticle",
+      headline: "Verification and Survival Rules",
+      description: "Exact verification rules.",
+      datePublished: "2026-12-28",
+      url: `${BASE}/docs/verification-and-survival`,
+      image: `${BASE}/assets/og/blog/default.png`,
+      articleSection: "Verification",
+    });
+    expect(doc["@graph"][1]).toMatchObject({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        expect.objectContaining({ position: 1, name: "Home", item: BASE }),
+        expect.objectContaining({
+          position: 2,
+          name: "Docs",
+          item: `${BASE}/docs`,
+        }),
+        expect.objectContaining({
+          position: 3,
+          name: "Verification and Survival Rules",
+          item: `${BASE}/docs/verification-and-survival`,
+        }),
+      ],
+    });
+  });
+
+  it("omits articleSection when category is not supplied", () => {
+    const doc = buildDocArticleJsonLd(BASE, {
+      slug: "points-and-rewards",
+      title: "Points and Rewards",
+      summary: "Exact economy rules.",
+      publishedAt: "2026-12-28",
+    });
+
+    expect(doc["@graph"][0]).not.toHaveProperty("articleSection");
   });
 });
