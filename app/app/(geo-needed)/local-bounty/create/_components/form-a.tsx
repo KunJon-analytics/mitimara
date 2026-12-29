@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { MapPin } from "lucide-react";
 
-import { MapWithRadius } from "@/components/map/map-with-radius";
+import { DynamicMapWithRadius } from "@/components/map/dynamic-maps";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -77,7 +77,7 @@ export function FormA() {
                 </p>
               </div>
             </div>
-            <MapWithRadius
+            <DynamicMapWithRadius
               center={{ lat: centerLatitude, lng: centerLongitude }}
               radius={radius}
             />

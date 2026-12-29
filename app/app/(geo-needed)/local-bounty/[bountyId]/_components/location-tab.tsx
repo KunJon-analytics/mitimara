@@ -2,7 +2,7 @@
 
 import { LocateFixed } from "lucide-react";
 
-import { MapWithRadius } from "@/components/map/map-with-radius";
+import { DynamicMapWithRadius } from "@/components/map/dynamic-maps";
 import useCurrentLocation from "@/components/providers/location-provider";
 import {
   Card,
@@ -49,7 +49,7 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <MapWithRadius
+        <DynamicMapWithRadius
           className="w-full"
           center={{
             lat: bountyHunt.centerLatitude,

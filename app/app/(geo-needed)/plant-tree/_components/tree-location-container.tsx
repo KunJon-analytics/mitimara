@@ -4,8 +4,10 @@ import Link from "next/link";
 import { ArrowRight, Info } from "lucide-react";
 
 import { AuthGate } from "@/components/app/auth-gate";
-import { MapWithRadius } from "@/components/map/map-with-radius";
-import TreeMap from "@/components/map/tree-map";
+import {
+  DynamicMapWithRadius,
+  DynamicTreeMap,
+} from "@/components/map/dynamic-maps";
 import useCurrentLocation from "@/components/providers/location-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
@@ -94,7 +96,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
               </div>
 
               <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
-                <MapWithRadius
+                <DynamicMapWithRadius
                   className="relative h-full w-full rounded-none border-0"
                   center={{
                     lat: localBounty.centerLatitude,
@@ -145,7 +147,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
         return (
           <div className="w-full space-y-3">
             <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
-              <TreeMap latitude={latitude} longitude={longitude} />
+              <DynamicTreeMap latitude={latitude} longitude={longitude} />
             </div>
             <CoordinateBar latitude={latitude} longitude={longitude} />
           </div>

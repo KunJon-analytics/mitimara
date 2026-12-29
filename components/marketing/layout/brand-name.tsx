@@ -8,7 +8,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { siteConfig } from "@/config/site";
-import { Icons } from "@/components/common/icons";
+import { BrandLogo } from "@/components/common/brand-logo";
 import { cn } from "@/lib/utils";
 
 type BrandNameProps = {
@@ -34,7 +34,7 @@ export function BrandName({
             className
           )}
         >
-          <Icons.logo
+          <BrandLogo
             className={cn(
               variant === "depot"
                 ? "h-9 w-9 shrink-0 rounded-full border-[1.5px] border-[var(--depot-yellow)] bg-transparent p-0.5 text-[var(--depot-yellow)]"

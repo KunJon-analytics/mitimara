@@ -1,9 +1,7 @@
-import type { ValidIcon } from "@/components/common/icons";
-
 export type Social = {
   title: string;
   href: string;
-  icon: ValidIcon;
+  icon: "telegram" | "twitter";
 };
 
 export const socialsConfig: Social[] = [

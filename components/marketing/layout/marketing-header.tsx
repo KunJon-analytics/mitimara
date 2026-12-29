@@ -1,8 +1,5 @@
-"use client";
-
 import { Suspense } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,23 +11,13 @@ import {
 import { BrandName } from "./brand-name";
 import { LoginButton } from "./login-button";
 import { MarketingMenu } from "./marketing-menu";
-
-const navLinks = [
-  { href: "/trees", label: "Trees" },
-  { href: "/donate", label: "Donate" },
-  { href: "/revenue-pots", label: "Pots" },
-  { href: "/blog", label: "Guides" },
-  { href: "/docs", label: "Docs" },
-  { href: "/about", label: "About" },
-] as const;
+import { MarketingNavLinks } from "./marketing-nav-links";
 
 interface Props {
   className?: string;
 }
 
 export function MarketingHeader({ className }: Props) {
-  const pathname = usePathname();
-
   return (
     <header
       className={cn(
@@ -41,31 +28,7 @@ export function MarketingHeader({ className }: Props) {
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <BrandName variant="depot" className="shrink-0" />
 
-        <nav
-          aria-label="Primary navigation"
-          className="hidden items-center gap-1 md:flex"
-        >
-          {navLinks.map((link) => {
-            const isActive =
-              pathname === link.href || pathname.startsWith(`${link.href}/`);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "depot-label inline-flex min-h-9 items-center px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]",
-                  isActive
-                    ? "depot-bias bg-[var(--depot-yellow)] font-bold text-[var(--depot-yellow-ink)]"
-                    : "text-[var(--depot-on-green)] hover:text-[var(--depot-yellow)]"
-                )}
-              >
-                <span className={isActive ? "inline-block" : undefined}>
-                  {link.label}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
+        <MarketingNavLinks />
 
         <div className="flex items-center gap-2.5 sm:gap-3">
           <ModeToggle className="relative h-10 w-10 rounded-none border-[var(--depot-yellow)]/45 bg-transparent text-[var(--depot-on-green)] shadow-none hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)] focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]" />

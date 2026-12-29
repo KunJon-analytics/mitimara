@@ -1,9 +1,16 @@
+import type { ComponentType } from "react";
 import Link from "next/link";
+import type { LucideProps } from "lucide-react";
 
 import type { Social } from "@/config/socials";
-import { Icons } from "@/components/common/icons";
+import { Telegram, Twitter } from "@/components/common/social-icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+const SOCIAL_ICONS: Record<Social["icon"], ComponentType<LucideProps>> = {
+  telegram: Telegram,
+  twitter: Twitter,
+};
 
 export function SocialIconButton({
   href,
@@ -11,7 +18,7 @@ export function SocialIconButton({
   icon,
   className,
 }: Social & { className?: string }) {
-  const Icon = Icons[icon];
+  const Icon = SOCIAL_ICONS[icon];
 
   return (
     <Button

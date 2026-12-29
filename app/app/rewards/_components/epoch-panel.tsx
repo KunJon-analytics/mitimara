@@ -38,29 +38,45 @@ type EpochPanelProps = {
   onClaimEpoch: (claimId: string) => void;
 };
 
-function useEpochNow(
-  epoch: EpochRewardsData["epoch"],
-  claims: readonly EpochPayoutClaimData[],
-): number {
+function useTickingNow(shouldTick: (nowMs: number) => boolean): number {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const shouldTick =
-    epoch !== null ||
-    claims.some(
-      (claim) =>
-        claim.status === "CLAIMABLE" && claim.expiresAt.getTime() > nowMs,
-    );
+  const active = shouldTick(nowMs);
 
   useEffect(() => {
-    if (!shouldTick) {
+    if (!active) {
       return;
     }
     const tick = () => setNowMs(Date.now());
     tick();
     const interval = window.setInterval(tick, 1000);
     return () => window.clearInterval(interval);
-  }, [shouldTick]);
+  }, [active]);
 
   return nowMs;
+}
+
+function useDateReached(target: Date): boolean {
+  const targetMs = target.getTime();
+  const [reached, setReached] = useState(() => Date.now() >= targetMs);
+
+  useEffect(() => {
+    if (reached) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const remaining = targetMs - Date.now();
+      if (remaining <= 0) {
+        setReached(true);
+        return;
+      }
+      timer = setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+    };
+    timer = setTimeout(schedule, 0);
+    return () => clearTimeout(timer);
+  }, [reached, targetMs]);
+
+  return reached;
 }
 
 function claimStatus(claim: EpochPayoutClaimData, nowMs: number) {
@@ -102,14 +118,45 @@ function claimStatus(claim: EpochPayoutClaimData, nowMs: number) {
   };
 }
 
+function EpochStatusBadge({ endsAt }: { endsAt: Date }) {
+  const reached = useDateReached(endsAt);
+
+  return reached ? (
+    <StatusBadge tone="warning">Settling soon</StatusBadge>
+  ) : (
+    <StatusBadge tone="success">Open</StatusBadge>
+  );
+}
+
+function EpochTimerBadge({ endsAt }: { endsAt: Date }) {
+  const endsAtMs = endsAt.getTime();
+  const nowMs = useTickingNow((now) => endsAtMs > now);
+  const msRemaining = Math.max(0, endsAtMs - nowMs);
+
+  return (
+    <div className="min-w-0 max-w-full rounded-sm border border-border bg-background px-4 py-3 sm:shrink-0 sm:text-right">
+      <p className="flex items-start gap-1.5 text-xs font-semibold text-muted-foreground sm:items-center sm:justify-end">
+        <CalendarClock
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0"
+          aria-hidden="true"
+        />
+        <span>Cycle ends {format(endsAt, "PPP p")}</span>
+      </p>
+      <p
+        className="mt-1 font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
+        aria-live="off"
+      >
+        {formatCountdown(msRemaining)}
+      </p>
+    </div>
+  );
+}
+
 function EpochOverview({
   epoch,
-  nowMs,
 }: {
   epoch: NonNullable<EpochRewardsData["epoch"]>;
-  nowMs: number;
 }) {
-  const msRemaining = Math.max(0, epoch.endsAt.getTime() - nowMs);
   const releasePct = Math.round(
     epochEconomyConfig.potReleaseFraction * 100,
   );
@@ -135,11 +182,7 @@ function EpochOverview({
             >
               Reward Cycle #{epoch.epochNumber}
             </h2>
-            {msRemaining === 0 ? (
-              <StatusBadge tone="warning">Settling soon</StatusBadge>
-            ) : (
-              <StatusBadge tone="success">Open</StatusBadge>
-            )}
+            <EpochStatusBadge endsAt={epoch.endsAt} />
           </div>
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
             Each {epochEconomyConfig.epochDurationDays}-day cycle pays out up to{" "}
@@ -148,18 +191,7 @@ function EpochOverview({
           </p>
         </div>
 
-        <div className="min-w-0 max-w-full rounded-sm border border-border bg-background px-4 py-3 sm:shrink-0 sm:text-right">
-          <p className="flex items-start gap-1.5 text-xs font-semibold text-muted-foreground sm:items-center sm:justify-end">
-            <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0" aria-hidden="true" />
-            <span>Cycle ends {format(epoch.endsAt, "PPP p")}</span>
-          </p>
-          <p
-            className="mt-1 font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
-            aria-live="off"
-          >
-            {formatCountdown(msRemaining)}
-          </p>
-        </div>
+        <EpochTimerBadge endsAt={epoch.endsAt} />
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-3">
@@ -250,16 +282,65 @@ function EpochOverview({
   );
 }
 
+function ClaimExpiryCell({ claim }: { claim: EpochPayoutClaimData }) {
+  const nowMs = useTickingNow(
+    (now) => claim.status === "CLAIMABLE" && claim.expiresAt.getTime() > now,
+  );
+  const status = claimStatus(claim, nowMs);
+
+  return (
+    <StatusBadge
+      tone={status.tone}
+      icon={status.icon === "check" ? <CheckCircle2 /> : <Clock />}
+    >
+      {status.label}
+    </StatusBadge>
+  );
+}
+
+function ClaimActionCell({
+  claim,
+  claimingClaimId,
+  onClaimEpoch,
+}: {
+  claim: EpochPayoutClaimData;
+  claimingClaimId: string | null;
+  onClaimEpoch: (claimId: string) => void;
+}) {
+  const expired = useDateReached(claim.expiresAt);
+  const isClaiming = claimingClaimId === claim.id;
+
+  if (expired) {
+    return null;
+  }
+
+  return (
+    <Button
+      type="button"
+      className="min-h-11 w-full sm:w-auto"
+      disabled={claimingClaimId !== null}
+      onClick={() => onClaimEpoch(claim.id)}
+    >
+      {isClaiming ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          Claiming payout...
+        </>
+      ) : (
+        "Claim Payout"
+      )}
+    </Button>
+  );
+}
+
 function EpochClaimsSection({
   claims,
   claimingClaimId,
   onClaimEpoch,
-  nowMs,
 }: {
   claims: readonly EpochPayoutClaimData[];
   claimingClaimId: string | null;
   onClaimEpoch: (claimId: string) => void;
-  nowMs: number;
 }) {
   return (
     <section
@@ -287,11 +368,6 @@ function EpochClaimsSection({
       ) : (
         <ul className="space-y-3">
           {claims.map((claim) => {
-            const status = claimStatus(claim, nowMs);
-            const isClaiming = claimingClaimId === claim.id;
-            const canClaim =
-              claim.status === "CLAIMABLE" &&
-              claim.expiresAt.getTime() > nowMs;
             const isRetryPending =
               claim.status === "CLAIMED" &&
               (claim.paymentStatus === null ||
@@ -310,18 +386,7 @@ function EpochClaimsSection({
                         ? ` · Cycle #${claim.epochNumber}`
                         : ""}
                     </p>
-                    <StatusBadge
-                      tone={status.tone}
-                      icon={
-                        status.icon === "check" ? (
-                          <CheckCircle2 />
-                        ) : (
-                          <Clock />
-                        )
-                      }
-                    >
-                      {status.label}
-                    </StatusBadge>
+                    <ClaimExpiryCell claim={claim} />
                   </div>
                   <p className="break-words text-xs text-muted-foreground tabular-nums">
                     {claim.shares.toLocaleString("en-US")} shares · Expires{" "}
@@ -344,25 +409,12 @@ function EpochClaimsSection({
                   <p className="font-display text-xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
                     π {formatPiAmount(claim.amountPi)}
                   </p>
-                  {canClaim ? (
-                    <Button
-                      type="button"
-                      className="min-h-11 w-full sm:w-auto"
-                      disabled={claimingClaimId !== null}
-                      onClick={() => onClaimEpoch(claim.id)}
-                    >
-                      {isClaiming ? (
-                        <>
-                          <Loader2
-                            className="h-4 w-4 animate-spin"
-                            aria-hidden="true"
-                          />
-                          Claiming payout...
-                        </>
-                      ) : (
-                        "Claim Payout"
-                      )}
-                    </Button>
+                  {claim.status === "CLAIMABLE" ? (
+                    <ClaimActionCell
+                      claim={claim}
+                      claimingClaimId={claimingClaimId}
+                      onClaimEpoch={onClaimEpoch}
+                    />
                   ) : null}
                   {claim.status === "CLAIMED" &&
                   claim.paymentStatus === "COMPLETED" &&
@@ -396,12 +448,10 @@ export function EpochPanel({
   claimingClaimId,
   onClaimEpoch,
 }: EpochPanelProps) {
-  const nowMs = useEpochNow(epoch, epochClaims);
-
   return (
     <div className="space-y-4">
       {epoch ? (
-        <EpochOverview epoch={epoch} nowMs={nowMs} />
+        <EpochOverview key={epoch.epochNumber} epoch={epoch} />
       ) : (
         <section
           aria-labelledby="reward-epoch-empty-heading"
@@ -433,7 +483,6 @@ export function EpochPanel({
           claims={epochClaims}
           claimingClaimId={claimingClaimId}
           onClaimEpoch={onClaimEpoch}
-          nowMs={nowMs}
         />
       ) : null}
     </div>

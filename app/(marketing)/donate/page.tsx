@@ -6,6 +6,7 @@ import {
   ogMetadata,
   twitterMetadata,
 } from "@/app/shared-metadata";
+import { PiProvider } from "@/components/providers/pi-provider";
 import { JsonLd } from "@/components/seo/json-ld";
 import { env } from "@/env.mjs";
 import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
@@ -46,8 +47,9 @@ export const metadata: Metadata = {
 
 export default function DonatePage() {
   return (
-    <div className="flex w-full flex-col">
-      <JsonLd
+    <>
+      <div className="flex w-full flex-col">
+        <JsonLd
         data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
           { name: "Home", path: "/" },
           { name: "Donate", path: "/donate" },
@@ -63,8 +65,10 @@ export default function DonatePage() {
 
       <DonationOptions />
 
-      <TransparencySection />
-    </div>
+        <TransparencySection />
+      </div>
+      <PiProvider />
+    </>
   );
 }
 

@@ -73,8 +73,14 @@ const CHAT_TRANSPORT = new DefaultChatTransport({
   api: "/api/ai-chat",
 });
 
-export default function ChatSupport() {
-  const [isOpen, setIsOpen] = useState(false);
+type ChatSupportProps = {
+  initialOpen?: boolean;
+};
+
+export default function ChatSupport({
+  initialOpen = false,
+}: ChatSupportProps = {}) {
+  const [isOpen, setIsOpen] = useState(initialOpen);
   const [input, setInput] = useState("");
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);

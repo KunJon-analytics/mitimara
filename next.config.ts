@@ -9,6 +9,17 @@ const nextConfig: NextConfig = {
   pageExtensions: ["js", "jsx", "md", "mdx", "ts", "tsx"],
   // Pin the workspace root so lockfiles in parent directories are ignored
   outputFileTracingRoot: path.resolve(process.cwd()),
+  experimental: {
+    optimizePackageImports: ["lucide-react", "date-fns"],
+  },
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com" },
+      { protocol: "https", hostname: "utfs.io" },
+      { protocol: "https", hostname: "**.ufs.sh" },
+      { protocol: "https", hostname: "images.unsplash.com" },
+    ],
+  },
   async headers() {
     return [
       {

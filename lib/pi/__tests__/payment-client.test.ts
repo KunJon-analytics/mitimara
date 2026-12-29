@@ -315,6 +315,72 @@ describe("Pi SDK store", () => {
     expect(createElement).toHaveBeenCalledTimes(1);
   });
 
+  it("injects the Pi SDK script on demand when no SDK tag is present", async () => {
+    type FakeScript = {
+      src?: string;
+      async?: boolean;
+      onload?: (() => void) | null;
+      onerror?: (() => void) | null;
+      setAttribute: ReturnType<typeof vi.fn>;
+      parentNode?: unknown;
+    };
+    const windowObject: { Pi?: unknown } = {};
+    const appendedScripts: FakeScript[] = [];
+    const head = {
+      appendChild: vi.fn((node: FakeScript) => {
+        node.parentNode = { removeChild: vi.fn() };
+        appendedScripts.push(node);
+        return node;
+      }),
+    };
+    const createElement = vi.fn(() => {
+      const script: FakeScript = { setAttribute: vi.fn() };
+      return script;
+    });
+    const querySelector = vi.fn(() => null);
+
+    vi.stubGlobal("window", windowObject);
+    vi.stubGlobal("document", { createElement, head, querySelector });
+
+    const readyPromise = ensurePiSdkReady({
+      sandbox: false,
+      timeoutMs: 1000,
+      pollMs: 10,
+    });
+
+    expect(querySelector).toHaveBeenCalledWith('script[src*="sdk.minepi.com"]');
+    expect(createElement).toHaveBeenCalledTimes(1);
+    expect(appendedScripts).toHaveLength(1);
+    expect(appendedScripts[0].src).toBe("https://sdk.minepi.com/pi-sdk.js");
+
+    windowObject.Pi = makePi();
+    appendedScripts[0].onload?.();
+
+    await expect(readyPromise).resolves.toBe(true);
+    expect(getPiSdkStatus()).toBe("ready");
+  });
+
+  it("does not inject a duplicate Pi SDK script when the tag is already present", async () => {
+    const windowObject: { Pi?: unknown } = {};
+    const createElement = vi.fn();
+    const appendChild = vi.fn();
+    const querySelector = vi.fn(() => ({}));
+
+    vi.stubGlobal("window", windowObject);
+    vi.stubGlobal("document", {
+      createElement,
+      head: { appendChild },
+      querySelector,
+    });
+
+    await expect(
+      ensurePiSdkReady({ sandbox: false, timeoutMs: 35, pollMs: 10 }),
+    ).resolves.toBe(false);
+    expect(querySelector).toHaveBeenCalledWith('script[src*="sdk.minepi.com"]');
+    expect(createElement).not.toHaveBeenCalled();
+    expect(appendChild).not.toHaveBeenCalled();
+  });
+
   it("returns false when polling times out", async () => {
     vi.stubGlobal("window", {});
 

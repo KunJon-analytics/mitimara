@@ -4,7 +4,7 @@ import {
   PageHeader,
   StalledQuorumStrip,
 } from "@/components/app/operate-primitives";
-import TreeMap from "@/components/map/tree-map";
+import { DynamicTreeMap } from "@/components/map/dynamic-maps";
 import {
   Card,
   CardContent,
@@ -106,7 +106,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
           </CardHeader>
           <CardContent className="flex flex-1 flex-col gap-4">
             <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
-              <TreeMap
+              <DynamicTreeMap
                 latitude={tree.latitude}
                 longitude={tree.longitude}
               />

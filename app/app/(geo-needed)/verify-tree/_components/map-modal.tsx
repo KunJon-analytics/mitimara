@@ -2,7 +2,7 @@
 
 import { MapPin } from "lucide-react";
 
-import TreeMap from "@/components/map/tree-map";
+import { DynamicTreeMap } from "@/components/map/dynamic-maps";
 import { Button } from "@/components/ui/button";
 import {
   Credenza,
@@ -55,7 +55,7 @@ export function MapModal({ nearbyTree, userLocation }: MapModalProps) {
         </CredenzaHeader>
         <CredenzaBody className="space-y-3">
           <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
-            <TreeMap
+            <DynamicTreeMap
               latitude={latitude}
               longitude={longitude}
               userLocation={userLocation}

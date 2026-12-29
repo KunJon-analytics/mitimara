@@ -14,7 +14,7 @@ import { StalledQuorumStrip } from "@/components/app/operate-primitives";
 import { SupporterBadge } from "@/components/app/supporter-badge";
 import VideoPlayer from "@/components/common/video-player";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
-import TreeMap from "@/components/map/tree-map";
+import { DynamicTreeMap } from "@/components/map/dynamic-maps";
 import {
   DepotButtonLabel,
   DepotCourse,
@@ -293,7 +293,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
               </p>
             </div>
             <div className="h-72 w-full overflow-hidden border border-[var(--depot-green)]/30 sm:h-80 dark:border-[#ffd200]/35">
-              <TreeMap latitude={tree.latitude} longitude={tree.longitude} />
+              <DynamicTreeMap latitude={tree.latitude} longitude={tree.longitude} />
             </div>
           </section>
         </div>

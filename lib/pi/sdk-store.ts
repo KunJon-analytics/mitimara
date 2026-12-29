@@ -120,6 +120,15 @@ export async function ensurePiSdkReady(
     return true;
   }
 
+  if (
+    typeof window !== "undefined" &&
+    !hasPiPaymentMethods() &&
+    typeof document !== "undefined" &&
+    !document.querySelector('script[src*="sdk.minepi.com"]')
+  ) {
+    return retryLoadPiSdk(sandbox, timeoutMs);
+  }
+
   const deadline = Date.now() + Math.max(0, timeoutMs);
   while (status === "loading" && Date.now() < deadline) {
     await wait(Math.max(1, pollMs));

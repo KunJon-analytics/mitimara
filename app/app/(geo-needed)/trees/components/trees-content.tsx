@@ -1,5 +1,5 @@
 import { TreesFilters } from "@/components/trees/trees-filters";
-import { TreesMap } from "@/components/trees/trees-map";
+import { DynamicTreesMap } from "@/components/trees/dynamic-trees-map";
 import { UserLocationLegend } from "@/components/trees/user-location-legend";
 import { getTrees } from "@/lib/queries";
 import { TREE_MARKER_COLORS } from "@/lib/trees/map-utils";
@@ -15,7 +15,7 @@ async function TreesContent() {
       <TreesFilters treeCount={trees.length} locationMode="provider" />
 
       <div className="relative h-[calc(100dvh-16rem)] min-h-[420px] w-full overflow-hidden rounded-sm border border-border lg:h-[calc(100dvh-13rem)]">
-        <TreesMap
+        <DynamicTreesMap
           trees={trees}
           treeDetailHrefBase="/app/tree"
           emptyPlantHref="/app/plant-tree"

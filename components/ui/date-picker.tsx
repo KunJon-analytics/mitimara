@@ -1,17 +1,27 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { format } from "date-fns";
 import { CalendarIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+
+const DynamicCalendar = dynamic(
+  () => import("./calendar").then((m) => m.Calendar),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[280px] w-[252px] animate-pulse rounded-sm bg-muted/40" />
+    ),
+  },
+);
 
 export function DatePicker({
   date,
@@ -20,7 +30,7 @@ export function DatePicker({
 }: {
   date?: Date;
   setDate: (date: Date | undefined) => void;
-  disabled?: React.ComponentProps<typeof Calendar>["disabled"];
+  disabled?: React.ComponentProps<typeof DynamicCalendar>["disabled"];
 }) {
   return (
     <Popover>
@@ -37,7 +47,7 @@ export function DatePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0">
-        <Calendar
+        <DynamicCalendar
           mode="single"
           selected={date}
           onSelect={setDate}

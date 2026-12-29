@@ -4,7 +4,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 
 import { DepotCourse } from "@/components/marketing/depot-primitives";
 import { TreesFilters } from "@/components/trees/trees-filters";
-import { TreesMap } from "@/components/trees/trees-map";
+import { DynamicTreesMap } from "@/components/trees/dynamic-trees-map";
 import { UserLocationLegend } from "@/components/trees/user-location-legend";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
@@ -92,7 +92,7 @@ export function PublicTreesView({
 
           <div className="relative h-[62dvh] min-h-[420px] max-h-[680px] w-full overflow-hidden border-2 border-[#0b2d23] dark:border-[#ffd200]/55">
             {interactive ? (
-              <TreesMap
+              <DynamicTreesMap
                 trees={trees}
                 treeDetailHrefBase="/trees"
                 emptyPlantHref="/app/plant-tree"

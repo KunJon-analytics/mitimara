@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import React from "react";
 
+import { PiProvider } from "@/components/providers/pi-provider";
 import AppLayoutContainer from "./_components/app-layout-container";
 
 export const metadata: Metadata = {
@@ -11,7 +12,12 @@ export const metadata: Metadata = {
 };
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
-  return <AppLayoutContainer>{children}</AppLayoutContainer>;
+  return (
+    <>
+      <AppLayoutContainer>{children}</AppLayoutContainer>
+      <PiProvider />
+    </>
+  );
 };
 
 export default AppLayout;
