@@ -119,7 +119,7 @@ describe("media inngest delete workers wiring", () => {
 
 describe("lib/trees provider decoupling", () => {
   it.each([
-    ["lib/trees/core.ts", () => readSource("lib/trees/core.ts")],
+    ["lib/trees/core", () => readSourceDir("lib/trees/core")],
     ["lib/trees/rules", () => readSourceDir("lib/trees/rules")],
     ["lib/trees/types", () => readSourceDir("lib/trees/types")],
   ])("%s contains zero legacy provider strings", (_label, loadSource) => {

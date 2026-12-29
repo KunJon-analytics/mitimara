@@ -1,0 +1,293 @@
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+
+import type {
+  LocalVerificationContext,
+  MilestoneEvidenceContext,
+  MilestoneScreeningContext,
+  MilestoneStage,
+  TreeLifecycleStorePort,
+} from "../../types";
+import { DAY_MS, priorStagesForStage } from "./shared";
+
+export function createMilestoneQueryStore(
+  prisma: PrismaClient,
+): Pick<
+  TreeLifecycleStorePort,
+  | "getVerificationUploadAuthSnapshot"
+  | "getMilestoneEvidenceContext"
+  | "getMilestoneScreeningContext"
+  | "getLocalVerificationContext"
+> {
+  async function getVerificationUploadAuthSnapshot(
+    treeId: string,
+    callerId: string,
+  ) {
+    const tree = await prisma.tree.findUnique({
+      where: { id: treeId },
+      select: {
+        id: true,
+        planterId: true,
+        archivedAt: true,
+        status: true,
+        localBounty: { select: { creatorId: true } },
+        milestones: {
+          where: { status: "OPEN_LOCAL" },
+          select: { id: true },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+    if (!tree) {
+      return null;
+    }
+    const caller = await prisma.user.findUnique({
+      where: { id: callerId },
+      select: { trustTier: true },
+    });
+    const openIds = tree.milestones.map((milestone) => milestone.id);
+    const alreadyVerified =
+      openIds.length > 0
+        ? (await prisma.milestoneVerification.findFirst({
+            where: {
+              verifierId: callerId,
+              milestoneId: { in: openIds },
+            },
+            select: { id: true },
+          })) !== null
+        : false;
+    return {
+      treeId: tree.id,
+      planterId: tree.planterId,
+      archivedAt: tree.archivedAt,
+      callerId,
+      callerTrustTier: caller?.trustTier ?? "RESTRICTED",
+      hasOpenLocalMilestone: openIds.length > 0,
+      alreadyVerifiedByCaller: alreadyVerified,
+      bountyCreatorId: tree.localBounty?.creatorId ?? null,
+      treeStatus: tree.status,
+    };
+  }
+
+  async function getMilestoneEvidenceContext(
+    milestoneId: string,
+  ): Promise<MilestoneEvidenceContext | null> {
+    const milestone = await prisma.treeMilestone.findUnique({
+      where: { id: milestoneId },
+      select: {
+        id: true,
+        treeId: true,
+        stage: true,
+        status: true,
+        aiReuploadUsed: true,
+        updatedAt: true,
+        rejectedAt: true,
+        windowOpensAt: true,
+        windowClosesAt: true,
+        tree: {
+          select: {
+            id: true,
+            planterId: true,
+            latitude: true,
+            longitude: true,
+            archivedAt: true,
+            status: true,
+          },
+        },
+      },
+    });
+    if (!milestone || !milestone.tree) {
+      return null;
+    }
+    return {
+      milestoneId: milestone.id,
+      treeId: milestone.tree.id,
+      planterId: milestone.tree.planterId,
+      stage: milestone.stage,
+      status: milestone.status,
+      treeLatitude: milestone.tree.latitude,
+      treeLongitude: milestone.tree.longitude,
+      treeArchivedAt: milestone.tree.archivedAt,
+      treeStatus: milestone.tree.status,
+      aiReuploadUsed: milestone.aiReuploadUsed,
+      rejectedAt:
+        milestone.status === "AI_REJECTED"
+          ? (milestone.rejectedAt ?? milestone.updatedAt)
+          : null,
+      windowOpensAt: milestone.windowOpensAt ?? null,
+      windowClosesAt: milestone.windowClosesAt ?? null,
+    };
+  }
+
+  async function loadPriorImages(
+    tx: Prisma.TransactionClient | PrismaClient,
+    treeId: string,
+    stage: MilestoneStage,
+  ): Promise<string[]> {
+    const stages = priorStagesForStage(stage);
+    if (stages.length === 0) {
+      return [];
+    }
+    const priorMilestones = await tx.treeMilestone.findMany({
+      where: {
+        treeId,
+        status: "VERIFIED_AUTHENTIC",
+        stage: { in: stages },
+      },
+      orderBy: { createdAt: "asc" },
+      select: {
+        media: {
+          where: { type: "IMAGE" },
+          orderBy: { id: "asc" },
+          select: { url: true },
+        },
+      },
+    });
+    const urls: string[] = [];
+    for (const milestone of priorMilestones) {
+      for (const item of milestone.media) {
+        urls.push(item.url);
+      }
+    }
+    return urls;
+  }
+
+  async function getMilestoneScreeningContext(
+    milestoneId: string,
+    mediaId?: string,
+  ): Promise<MilestoneScreeningContext | null> {
+    const milestone = await prisma.treeMilestone.findUnique({
+      where: { id: milestoneId },
+      select: {
+        id: true,
+        treeId: true,
+        stage: true,
+        status: true,
+        aiSummary: true,
+        tree: {
+          select: {
+            id: true,
+            code: true,
+            latitude: true,
+            longitude: true,
+          },
+        },
+        media: {
+          where: {
+            type: "IMAGE",
+            ...(mediaId !== undefined ? { id: mediaId } : {}),
+          },
+          orderBy: { id: "asc" },
+          select: { url: true, exifStatus: true },
+        },
+      },
+    });
+    if (!milestone || !milestone.tree) {
+      return null;
+    }
+    const priorImageUrls = await loadPriorImages(
+      prisma,
+      milestone.tree.id,
+      milestone.stage,
+    );
+    return {
+      milestoneId: milestone.id,
+      treeId: milestone.tree.id,
+      stage: milestone.stage,
+      status: milestone.status,
+      code: milestone.tree.code,
+      latitude: milestone.tree.latitude,
+      longitude: milestone.tree.longitude,
+      exifStatus: milestone.media[0]?.exifStatus ?? "UNKNOWN",
+      imageUrls: milestone.media.map((item) => item.url),
+      priorImageUrls,
+      aiSummary: milestone.aiSummary,
+    };
+  }
+
+  async function getLocalVerificationContext(
+    milestoneId: string,
+    callerId: string,
+    now: Date,
+  ): Promise<LocalVerificationContext | null> {
+    const milestone = await prisma.treeMilestone.findUnique({
+      where: { id: milestoneId },
+      select: {
+        id: true,
+        treeId: true,
+        stage: true,
+        status: true,
+        tree: {
+          select: {
+            id: true,
+            planterId: true,
+            latitude: true,
+            longitude: true,
+            status: true,
+            archivedAt: true,
+            localBounty: { select: { creatorId: true } },
+            planter: { select: { username: true, referrer: true } },
+          },
+        },
+      },
+    });
+    if (!milestone || !milestone.tree) {
+      return null;
+    }
+    const tree = milestone.tree;
+    const caller = await prisma.user.findUnique({
+      where: { id: callerId },
+      select: { username: true, referrer: true, trustTier: true },
+    });
+    const existing = await prisma.milestoneVerification.findUnique({
+      where: {
+        milestoneId_verifierId: { milestoneId: milestone.id, verifierId: callerId },
+      },
+      select: { id: true },
+    });
+    const windowStart = new Date(now.getTime() - 30 * DAY_MS);
+    const pairwiseCount30d = await prisma.milestoneVerification.count({
+      where: {
+        verifierId: callerId,
+        createdAt: { gte: windowStart },
+        milestone: { tree: { planterId: tree.planterId } },
+      },
+    });
+    const planterMedia = await prisma.media.findMany({
+      where: { treeId: tree.id, phash: { not: null } },
+      select: { phash: true },
+    });
+    const planterPhashes: string[] = [];
+    for (const item of planterMedia) {
+      if (typeof item.phash === "string" && item.phash.length > 0) {
+        planterPhashes.push(item.phash);
+      }
+    }
+    return {
+      milestoneId: milestone.id,
+      treeId: tree.id,
+      planterId: tree.planterId,
+      stage: milestone.stage,
+      status: milestone.status,
+      treeLatitude: tree.latitude,
+      treeLongitude: tree.longitude,
+      treeStatus: tree.status,
+      treeArchivedAt: tree.archivedAt,
+      planterUsername: tree.planter.username,
+      planterReferrer: tree.planter.referrer,
+      callerUsername: caller?.username ?? "",
+      callerReferrer: caller?.referrer ?? null,
+      callerTrustTier: caller?.trustTier ?? "RESTRICTED",
+      alreadyVerified: existing !== null,
+      pairwiseCount30d,
+      planterPhashes,
+      bountyCreatorId: tree.localBounty?.creatorId ?? null,
+    };
+  }
+
+  return {
+    getVerificationUploadAuthSnapshot,
+    getMilestoneEvidenceContext,
+    getMilestoneScreeningContext,
+    getLocalVerificationContext,
+  };
+}

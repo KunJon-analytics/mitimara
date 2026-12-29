@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { addDays } from "date-fns";
@@ -1599,14 +1599,16 @@ describe("getActiveEpochSummary", () => {
 });
 
 describe("env-free seam isolation", () => {
-  const envFreeFiles = [
+  const envFreeFiles: readonly string[] = [
     "lib/epochs/types.ts",
     "lib/epochs/rules.ts",
     "lib/epochs/core.ts",
-    "lib/epochs/adapters.ts",
+    ...readdirSync(join(process.cwd(), "lib/epochs/adapters"))
+      .filter((file) => file.endsWith(".ts"))
+      .map((file) => `lib/epochs/adapters/${file}`),
     "lib/epochs/workers.ts",
     "lib/epochs/testing.ts",
-  ] as const;
+  ];
 
   it.each(envFreeFiles)(
     "%s does not import env, prisma singleton, inngest client, or next modules",
