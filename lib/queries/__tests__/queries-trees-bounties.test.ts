@@ -744,13 +744,13 @@ describe("tree single and list queries", () => {
       milestones: {
         where: { status: { in: ["VERIFIED_FAKE", "EXPIRED_DEAD"] } },
         orderBy: { createdAt: "asc" },
-        select: { stage: true },
+        select: { stage: true, status: true },
       },
     });
     expect(args.orderBy).toEqual({ updatedAt: "desc" });
   });
 
-  it("queryTreesAwaitingVerification returns isAuthentic and derives failedMilestoneStage without leaking milestone rows", async () => {
+  it("queryTreesAwaitingVerification returns isAuthentic and derives failedMilestoneStage/failedMilestoneStatus without leaking milestone rows", async () => {
     const db = createFakeDb();
     const createdAt = new Date("2026-12-20T00:00:00.000Z");
     db.tree.findMany.mockResolvedValue([
@@ -770,18 +770,63 @@ describe("tree single and list queries", () => {
         createdAt,
         status: "ESTABLISHED",
         isAuthentic: true,
-        milestones: [{ stage: "SURVIVAL_90D" }],
+        milestones: [{ stage: "SURVIVAL_90D", status: "VERIFIED_FAKE" }],
       },
       {
-        id: "t-year",
+        id: "t-missed",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [{ stage: "SURVIVAL_90D", status: "EXPIRED_DEAD" }],
+      },
+      {
+        id: "t-year-missed",
         latitude: 1,
         longitude: 2,
         createdAt,
         status: "ESTABLISHED",
         isAuthentic: true,
         milestones: [
-          { stage: "SURVIVAL_90D" },
-          { stage: "SURVIVAL_365D" },
+          { stage: "SURVIVAL_90D", status: "VERIFIED_FAKE" },
+          { stage: "SURVIVAL_365D", status: "EXPIRED_DEAD" },
+        ],
+      },
+      {
+        id: "t-year-failed",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [
+          { stage: "SURVIVAL_365D", status: "VERIFIED_FAKE" },
+          { stage: "SURVIVAL_90D", status: "EXPIRED_DEAD" },
+        ],
+      },
+      {
+        id: "t-same-stage-expired-first",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [
+          { stage: "SURVIVAL_90D", status: "EXPIRED_DEAD" },
+          { stage: "SURVIVAL_90D", status: "VERIFIED_FAKE" },
+        ],
+      },
+      {
+        id: "t-same-stage-fake-first",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [
+          { stage: "SURVIVAL_90D", status: "VERIFIED_FAKE" },
+          { stage: "SURVIVAL_90D", status: "EXPIRED_DEAD" },
         ],
       },
     ]);
@@ -801,6 +846,7 @@ describe("tree single and list queries", () => {
         status: "ESTABLISHED",
         isAuthentic: true,
         failedMilestoneStage: null,
+        failedMilestoneStatus: null,
       },
       {
         id: "t-failed",
@@ -810,15 +856,57 @@ describe("tree single and list queries", () => {
         status: "ESTABLISHED",
         isAuthentic: true,
         failedMilestoneStage: "SURVIVAL_90D",
+        failedMilestoneStatus: "VERIFIED_FAKE",
       },
       {
-        id: "t-year",
+        id: "t-missed",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        failedMilestoneStage: "SURVIVAL_90D",
+        failedMilestoneStatus: "EXPIRED_DEAD",
+      },
+      {
+        id: "t-year-missed",
         latitude: 1,
         longitude: 2,
         createdAt,
         status: "ESTABLISHED",
         isAuthentic: true,
         failedMilestoneStage: "SURVIVAL_365D",
+        failedMilestoneStatus: "EXPIRED_DEAD",
+      },
+      {
+        id: "t-year-failed",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        failedMilestoneStage: "SURVIVAL_365D",
+        failedMilestoneStatus: "VERIFIED_FAKE",
+      },
+      {
+        id: "t-same-stage-expired-first",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        failedMilestoneStage: "SURVIVAL_90D",
+        failedMilestoneStatus: "VERIFIED_FAKE",
+      },
+      {
+        id: "t-same-stage-fake-first",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        failedMilestoneStage: "SURVIVAL_90D",
+        failedMilestoneStatus: "VERIFIED_FAKE",
       },
     ]);
     expect(result[0]).not.toHaveProperty("milestones");

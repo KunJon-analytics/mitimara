@@ -25,9 +25,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import useMyTrees from "@/hooks/queries/use-my-trees";
 import {
-  getTreeStageMeta,
-  getVerificationBadgeTone,
-} from "@/lib/app/status-mappers";
+  bucketMyTrees,
+  getMyTreeBadge,
+} from "@/lib/app/my-trees-helpers";
 import type { UnverifiedTreeSummary } from "@/lib/queries/types";
 
 function MyTreesSkeleton() {
@@ -83,20 +83,7 @@ function TreeGrid({
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {trees.map((tree) => {
-        const failedBadge =
-          tree.failedMilestoneStage === "SURVIVAL_365D"
-            ? "1-Year Failed"
-            : tree.failedMilestoneStage === "SURVIVAL_90D"
-              ? "90-Day Failed"
-              : null;
-        const stageMeta = getTreeStageMeta(
-          tree.status,
-          tree.status === "MATURED" ? tree.isAuthentic : undefined,
-        );
-        const badgeLabel = failedBadge ?? stageMeta.label;
-        const badgeTone = failedBadge
-          ? getVerificationBadgeTone(failedBadge)
-          : stageMeta.tone;
+        const badge = getMyTreeBadge(tree);
 
         return (
           <Card key={tree.id} className="flex h-full flex-col">
@@ -105,7 +92,7 @@ function TreeGrid({
                 <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
                   Tree #{tree.id.slice(-6)}
                 </CardTitle>
-                <StatusBadge tone={badgeTone}>{badgeLabel}</StatusBadge>
+                <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
               </div>
               <CardDescription className="text-xs">
                 Planted{" "}
@@ -175,12 +162,7 @@ const MyTrees = () => {
   }
 
   const allTrees = trees ?? [];
-  const needsActionTrees = allTrees.filter(
-    (tree) => tree.status !== "MATURED",
-  );
-  const markedFakeTrees = allTrees.filter(
-    (tree) => tree.status === "MATURED",
-  );
+  const { needsActionTrees, markedFakeTrees } = bucketMyTrees(allTrees);
 
   return (
     <Tabs defaultValue="needs-action" className="space-y-4">

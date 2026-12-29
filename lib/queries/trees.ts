@@ -232,6 +232,42 @@ const ACTIVE_MILESTONE_STATUSES = new Set([
   "OPEN_JURY",
 ]);
 
+const SETTLED_OR_EXPIRED_MILESTONE_STATUSES = new Set([
+  "VERIFIED_AUTHENTIC",
+  "VERIFIED_FAKE",
+  "EXPIRED_DEAD",
+  "EXPIRED_UNRESOLVED",
+]);
+
+const QUORUM_STAGE_PRIORITY: Readonly<Record<string, number>> = {
+  PLANTING: 0,
+  SURVIVAL_90D: 1,
+  SURVIVAL_365D: 2,
+};
+
+type QuorumMilestoneInput = Readonly<{
+  stage?: string;
+  status: string;
+  verificationCount?: number;
+  escalatedJuryAt?: Date | string | null;
+  legacyGrandfathered?: boolean;
+}>;
+
+function pickHighestStageMilestone<T extends { stage?: string }>(
+  milestones: readonly T[],
+): T | undefined {
+  let selected: T | undefined;
+  let selectedPriority = Number.NEGATIVE_INFINITY;
+  for (const milestone of milestones) {
+    const priority = QUORUM_STAGE_PRIORITY[milestone.stage ?? ""] ?? 0;
+    if (priority >= selectedPriority) {
+      selected = milestone;
+      selectedPriority = priority;
+    }
+  }
+  return selected;
+}
+
 export type ActiveQuorumDisplay = {
   currentCount: number;
   quorumCount: number;
@@ -240,10 +276,7 @@ export type ActiveQuorumDisplay = {
 
 export function deriveActiveQuorumDisplay(
   tree: {
-    milestones?: readonly Readonly<{
-      status: string;
-      verificationCount?: number;
-    }>[];
+    milestones?: readonly QuorumMilestoneInput[];
   },
   mergedVerifications: readonly unknown[],
 ): ActiveQuorumDisplay {
@@ -252,29 +285,35 @@ export function deriveActiveQuorumDisplay(
     quorumCount: CUTOFF_VERIFICATIONS,
     maxCount: treeLogicConfig.maxNoOfTreeVerifications,
   };
-  const milestones = tree.milestones ?? [];
-  if (milestones.length === 0) {
+  const nonLegacyMilestones = (tree.milestones ?? []).filter(
+    (milestone) => milestone.legacyGrandfathered !== true,
+  );
+  if (nonLegacyMilestones.length === 0) {
     return legacy;
   }
 
-  let active:
-    | Readonly<{ status: string; verificationCount?: number }>
-    | undefined;
-  for (const milestone of milestones) {
-    if (ACTIVE_MILESTONE_STATUSES.has(milestone.status)) {
-      active = milestone;
-    }
-  }
-  if (!active) {
+  const target =
+    pickHighestStageMilestone(
+      nonLegacyMilestones.filter((milestone) =>
+        ACTIVE_MILESTONE_STATUSES.has(milestone.status),
+      ),
+    ) ??
+    pickHighestStageMilestone(
+      nonLegacyMilestones.filter((milestone) =>
+        SETTLED_OR_EXPIRED_MILESTONE_STATUSES.has(milestone.status),
+      ),
+    );
+  if (!target) {
     return legacy;
   }
 
-  const isJury = active.status === "OPEN_JURY";
+  const isJury =
+    target.status === "OPEN_JURY" || target.escalatedJuryAt != null;
   const maxCount = isJury
     ? verificationV2Config.juryQuorumMaxVerifications
     : treeLogicConfig.maxNoOfTreeVerifications;
   return {
-    currentCount: Math.max(0, active.verificationCount ?? 0),
+    currentCount: Math.max(0, target.verificationCount ?? 0),
     quorumCount: getVerificationQuorum(maxCount),
     maxCount,
   };
@@ -556,34 +595,62 @@ export async function queryTreeById(
   } as TreeDetail;
 }
 
-function deriveFailedMilestoneStage(
+type FailedMilestoneStatus = NonNullable<
+  UnverifiedTreeSummary["failedMilestoneStatus"]
+>;
+
+type FailedMilestoneOutcome = {
+  failedMilestoneStage: MilestoneStage | null;
+  failedMilestoneStatus: FailedMilestoneStatus | null;
+};
+
+function deriveFailedMilestoneOutcome(
   milestones:
     | readonly Readonly<{ stage: MilestoneStage; status?: string }>[]
     | undefined,
-): MilestoneStage | null {
-  let failed90 = false;
-  let failed365 = false;
+): FailedMilestoneOutcome {
+  const byStage = new Map<
+    MilestoneStage,
+    { hasFake: boolean; hasExpired: boolean }
+  >();
   for (const milestone of milestones ?? []) {
     if (
-      milestone.status !== undefined &&
       milestone.status !== "VERIFIED_FAKE" &&
       milestone.status !== "EXPIRED_DEAD"
     ) {
       continue;
     }
-    if (milestone.stage === "SURVIVAL_365D") {
-      failed365 = true;
-    } else if (milestone.stage === "SURVIVAL_90D") {
-      failed90 = true;
+    if (
+      milestone.stage !== "SURVIVAL_365D" &&
+      milestone.stage !== "SURVIVAL_90D"
+    ) {
+      continue;
     }
+    const entry = byStage.get(milestone.stage) ?? {
+      hasFake: false,
+      hasExpired: false,
+    };
+    if (milestone.status === "VERIFIED_FAKE") {
+      entry.hasFake = true;
+    } else {
+      entry.hasExpired = true;
+    }
+    byStage.set(milestone.stage, entry);
   }
-  if (failed365) {
-    return "SURVIVAL_365D";
+
+  const stage: MilestoneStage | null = byStage.has("SURVIVAL_365D")
+    ? "SURVIVAL_365D"
+    : byStage.has("SURVIVAL_90D")
+      ? "SURVIVAL_90D"
+      : null;
+  if (!stage) {
+    return { failedMilestoneStage: null, failedMilestoneStatus: null };
   }
-  if (failed90) {
-    return "SURVIVAL_90D";
-  }
-  return null;
+  const entry = byStage.get(stage);
+  return {
+    failedMilestoneStage: stage,
+    failedMilestoneStatus: entry?.hasFake ? "VERIFIED_FAKE" : "EXPIRED_DEAD",
+  };
 }
 
 export async function queryTreesAwaitingVerification(
@@ -651,17 +718,20 @@ export async function queryTreesAwaitingVerification(
       milestones: {
         where: { status: { in: ["VERIFIED_FAKE", "EXPIRED_DEAD"] } },
         orderBy: { createdAt: "asc" },
-        select: { stage: true },
+        select: { stage: true, status: true },
       },
     },
     orderBy: { updatedAt: "desc" },
-  })) as (Omit<UnverifiedTreeSummary, "failedMilestoneStage"> & {
-    milestones?: readonly { stage: MilestoneStage }[];
+  })) as (Omit<
+    UnverifiedTreeSummary,
+    "failedMilestoneStage" | "failedMilestoneStatus"
+  > & {
+    milestones?: readonly { stage: MilestoneStage; status?: string }[];
   })[];
 
   return rows.map(({ milestones: failedMilestones, ...tree }) => ({
     ...tree,
-    failedMilestoneStage: deriveFailedMilestoneStage(failedMilestones),
+    ...deriveFailedMilestoneOutcome(failedMilestones),
   }));
 }
 

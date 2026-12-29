@@ -4,6 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  bucketMyTrees,
+  getMyTreeBadge,
+  isMarkedFakeTree,
+} from "@/lib/app/my-trees-helpers";
+import {
   deriveActiveQuorumDisplay,
   isPubliclyIndexableTree,
   isPubliclyVisibleTree,
@@ -135,6 +140,216 @@ describe("deriveActiveQuorumDisplay", () => {
     expect(
       deriveActiveQuorumDisplay({ milestones: [] }, [{}, {}] as never),
     ).toEqual({ currentCount: 2, quorumCount: 2, maxCount: 3 });
+  });
+
+  it("uses 3-of-5 for jury-escalated active and settled/expired milestones while keeping 2-of-3 for legacy trees", () => {
+    const escalatedAt = new Date("2026-12-01T00:00:00.000Z");
+
+    expect(
+      deriveActiveQuorumDisplay(
+        {
+          milestones: [
+            {
+              stage: "SURVIVAL_90D",
+              status: "VERIFIED_FAKE",
+              escalatedJuryAt: escalatedAt,
+              verificationCount: 4,
+            },
+          ],
+        },
+        [{}, {}],
+      ),
+    ).toEqual({ currentCount: 4, quorumCount: 3, maxCount: 5 });
+
+    expect(
+      deriveActiveQuorumDisplay(
+        {
+          milestones: [
+            {
+              stage: "SURVIVAL_365D",
+              status: "EXPIRED_UNRESOLVED",
+              escalatedJuryAt: "2026-12-01T00:00:00.000Z",
+              verificationCount: 2,
+            },
+          ],
+        },
+        [],
+      ),
+    ).toEqual({ currentCount: 2, quorumCount: 3, maxCount: 5 });
+
+    expect(
+      deriveActiveQuorumDisplay(
+        {
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "OPEN_LOCAL",
+              escalatedJuryAt: escalatedAt,
+              verificationCount: 1,
+            },
+          ],
+        },
+        [],
+      ),
+    ).toEqual({ currentCount: 1, quorumCount: 3, maxCount: 5 });
+
+    expect(
+      deriveActiveQuorumDisplay(
+        {
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "OPEN_JURY",
+              escalatedJuryAt: null,
+              verificationCount: 2,
+            },
+          ],
+        },
+        [],
+      ),
+    ).toEqual({ currentCount: 2, quorumCount: 3, maxCount: 5 });
+
+    expect(
+      deriveActiveQuorumDisplay(
+        {
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "VERIFIED_AUTHENTIC",
+              verificationCount: 3,
+            },
+            {
+              stage: "SURVIVAL_90D",
+              status: "VERIFIED_AUTHENTIC",
+              verificationCount: 3,
+            },
+            {
+              stage: "SURVIVAL_365D",
+              status: "VERIFIED_AUTHENTIC",
+              escalatedJuryAt: escalatedAt,
+              verificationCount: 4,
+            },
+          ],
+        },
+        [{}, {}, {}],
+      ),
+    ).toEqual({ currentCount: 4, quorumCount: 3, maxCount: 5 });
+
+    expect(
+      deriveActiveQuorumDisplay(
+        {
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "VERIFIED_AUTHENTIC",
+              legacyGrandfathered: true,
+              verificationCount: 3,
+            },
+          ],
+        },
+        [{}, {}],
+      ),
+    ).toEqual({ currentCount: 2, quorumCount: 2, maxCount: 3 });
+  });
+});
+
+describe("My Trees failed/missed badges and buckets", () => {
+  it("labels VERIFIED_FAKE as destructive Failed and EXPIRED_DEAD as warning Missed", () => {
+    const base = {
+      status: "ESTABLISHED" as const,
+      isAuthentic: true,
+    };
+
+    expect(
+      getMyTreeBadge({
+        ...base,
+        failedMilestoneStage: "SURVIVAL_90D",
+        failedMilestoneStatus: "VERIFIED_FAKE",
+      }),
+    ).toEqual({ label: "90-Day Failed", tone: "destructive" });
+    expect(
+      getMyTreeBadge({
+        ...base,
+        failedMilestoneStage: "SURVIVAL_365D",
+        failedMilestoneStatus: "VERIFIED_FAKE",
+      }),
+    ).toEqual({ label: "1-Year Failed", tone: "destructive" });
+    expect(
+      getMyTreeBadge({
+        ...base,
+        failedMilestoneStage: "SURVIVAL_90D",
+        failedMilestoneStatus: "EXPIRED_DEAD",
+      }),
+    ).toEqual({ label: "90-Day Missed", tone: "warning" });
+    expect(
+      getMyTreeBadge({
+        ...base,
+        failedMilestoneStage: "SURVIVAL_365D",
+        failedMilestoneStatus: "EXPIRED_DEAD",
+      }),
+    ).toEqual({ label: "1-Year Missed", tone: "warning" });
+  });
+
+  it("keeps EXPIRED_DEAD missed check-ins out of Marked Fake and routes VERIFIED_FAKE trees there", () => {
+    const missedTree = {
+      id: "missed",
+      status: "MATURED" as const,
+      isAuthentic: true,
+      failedMilestoneStage: "SURVIVAL_365D" as const,
+      failedMilestoneStatus: "EXPIRED_DEAD" as const,
+    };
+    const establishedMissed = {
+      id: "established-missed",
+      status: "ESTABLISHED" as const,
+      isAuthentic: true,
+      failedMilestoneStage: "SURVIVAL_90D" as const,
+      failedMilestoneStatus: "EXPIRED_DEAD" as const,
+    };
+    const fakeMilestoneTree = {
+      id: "fake-milestone",
+      status: "ESTABLISHED" as const,
+      isAuthentic: true,
+      failedMilestoneStage: "SURVIVAL_90D" as const,
+      failedMilestoneStatus: "VERIFIED_FAKE" as const,
+    };
+    const maturedFake = {
+      id: "matured-fake",
+      status: "MATURED" as const,
+      isAuthentic: false,
+    };
+    const maturedUnsettled = {
+      id: "matured-unsettled",
+      status: "MATURED" as const,
+      isAuthentic: undefined,
+    };
+
+    const { needsActionTrees, markedFakeTrees } = bucketMyTrees([
+      missedTree,
+      establishedMissed,
+      fakeMilestoneTree,
+      maturedFake,
+      maturedUnsettled,
+    ]);
+
+    expect(markedFakeTrees.map((tree) => tree.id)).toEqual([
+      "fake-milestone",
+      "matured-fake",
+      "matured-unsettled",
+    ]);
+    expect(needsActionTrees.map((tree) => tree.id)).toEqual([
+      "missed",
+      "established-missed",
+    ]);
+    expect(isMarkedFakeTree(missedTree)).toBe(false);
+    expect(isMarkedFakeTree(fakeMilestoneTree)).toBe(true);
+  });
+
+  it("wires My Trees badges and buckets through the shared helper", () => {
+    const source = readSource(
+      "app/app/my-trees/_components/my-trees.tsx",
+    );
+    expect(source).toContain("getMyTreeBadge");
+    expect(source).toContain("bucketMyTrees");
   });
 });
 

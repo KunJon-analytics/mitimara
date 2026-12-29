@@ -180,6 +180,7 @@ export type UnverifiedTreeSummary = {
   status: $Enums.TreeStatus;
   isAuthentic?: boolean;
   failedMilestoneStage?: $Enums.MilestoneStage | null;
+  failedMilestoneStatus?: "VERIFIED_FAKE" | "EXPIRED_DEAD" | null;
 };
 
 export type TreeForReportRecord = {
