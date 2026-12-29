@@ -110,8 +110,7 @@ export async function ensurePiSdkReady(
 
   const tryReady = (): boolean => {
     if (hasPiPaymentMethods()) {
-      initializePiSdkSafely(sandbox);
-      return true;
+      return initializePiSdkSafely(sandbox);
     }
     return false;
   };
@@ -140,8 +139,11 @@ export async function retryLoadPiSdk(
   }
 
   if (typeof window.Pi === "object" && window.Pi !== null) {
-    initializePiSdkSafely(sandbox);
-    return hasPiPaymentMethods();
+    if (initFailed) {
+      initialized = false;
+      initFailed = false;
+    }
+    return initializePiSdkSafely(sandbox);
   }
 
   if (typeof document === "undefined") {
@@ -172,11 +174,13 @@ export async function retryLoadPiSdk(
       script.onerror = null;
 
       if (loaded) {
-        initializePiSdkSafely(sandbox);
-        if (!hasPiPaymentMethods() && script.parentNode) {
+        initialized = false;
+        initFailed = false;
+        const ready = initializePiSdkSafely(sandbox);
+        if (!ready && script.parentNode) {
           script.parentNode.removeChild(script);
         }
-        resolve(hasPiPaymentMethods());
+        resolve(ready);
         return;
       }
 

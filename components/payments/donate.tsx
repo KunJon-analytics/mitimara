@@ -73,6 +73,9 @@ const Donate = ({
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && payment.isSettling) {
+      return;
+    }
     if (!nextOpen) {
       payment.reset();
     }
@@ -240,7 +243,8 @@ const Donate = ({
                 />
               </CredenzaBody>
               <CredenzaFooter>
-                {payment.flowState.phase === "succeeded" ? (
+                {payment.flowState.phase === "succeeded" ||
+                payment.flowState.phase === "restored" ? (
                   <Button
                     type="button"
                     size="lg"
@@ -265,7 +269,11 @@ const Donate = ({
                       )}
                     </Button>
                     <CredenzaClose asChild>
-                      <Button variant={"outline"} type="button">
+                      <Button
+                        variant={"outline"}
+                        type="button"
+                        disabled={payment.isSettling}
+                      >
                         Cancel
                       </Button>
                     </CredenzaClose>

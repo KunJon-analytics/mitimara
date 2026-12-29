@@ -176,6 +176,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (params?: LoginParams) => {
+    if (
+      detectPiBrowserNow() &&
+      typeof window.Pi?.authenticate !== "function"
+    ) {
+      await ensurePiSdkReady({
+        sandbox: process.env.NODE_ENV !== "production",
+      });
+    }
     const canUseNativeBridge =
       detectPiBrowserNow() && typeof window.Pi?.authenticate === "function";
 

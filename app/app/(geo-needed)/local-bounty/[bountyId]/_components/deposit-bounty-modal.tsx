@@ -64,6 +64,9 @@ const DepositBountyModal = ({
   const payment = usePiPayment();
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && payment.isSettling) {
+      return;
+    }
     if (!nextOpen) {
       payment.reset();
     }
@@ -259,7 +262,8 @@ const DepositBountyModal = ({
           </CredenzaFooter>
         ) : (
           <CredenzaFooter>
-            {payment.flowState.phase === "succeeded" ? (
+            {payment.flowState.phase === "succeeded" ||
+            payment.flowState.phase === "restored" ? (
               <Button
                 type="button"
                 size="lg"
@@ -271,7 +275,11 @@ const DepositBountyModal = ({
             ) : (
               <>
                 <CredenzaClose asChild>
-                  <Button type="button" variant="outline">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={payment.isSettling}
+                  >
                     Cancel
                   </Button>
                 </CredenzaClose>

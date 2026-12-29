@@ -13,6 +13,7 @@ import {
   initializePiSdkSafely,
   markPiSdkError,
   resetPiSdkStoreForTests,
+  retryLoadPiSdk,
 } from "@/lib/pi/sdk-store";
 
 function stubPi(pi: unknown) {
@@ -241,6 +242,37 @@ describe("Pi SDK store", () => {
 
     await expect(readyPromise).resolves.toBe(true);
     expect(init).toHaveBeenCalledTimes(1);
+    expect(getPiSdkStatus()).toBe("ready");
+  });
+
+  it("returns false from ensurePiSdkReady when Pi init throws", async () => {
+    const init = vi.fn(() => {
+      throw new Error("sdk init exploded");
+    });
+    stubPi(makePi(init));
+
+    await expect(
+      ensurePiSdkReady({ sandbox: false, timeoutMs: 50, pollMs: 10 }),
+    ).resolves.toBe(false);
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(getPiSdkStatus()).toBe("unavailable");
+  });
+
+  it("retries window.Pi.init in retryLoadPiSdk after a transient failure", async () => {
+    let attempts = 0;
+    const init = vi.fn(() => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error("transient init failure");
+      }
+    });
+    stubPi(makePi(init));
+
+    expect(initializePiSdkSafely(false)).toBe(false);
+    expect(getPiSdkStatus()).toBe("unavailable");
+
+    await expect(retryLoadPiSdk(false)).resolves.toBe(true);
+    expect(init).toHaveBeenCalledTimes(2);
     expect(getPiSdkStatus()).toBe("ready");
   });
 

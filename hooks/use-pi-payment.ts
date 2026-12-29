@@ -62,6 +62,7 @@ export function usePiPayment(options?: {
   const [isRetryingSdk, setIsRetryingSdk] = useState(false);
   const busyRef = useRef(false);
   const callbackSettledRef = useRef(false);
+  const attemptIdRef = useRef(0);
   const lastAttemptRef = useRef<PaymentAttempt | null>(null);
 
   const isBusy =
@@ -75,9 +76,17 @@ export function usePiPayment(options?: {
   const performPayment = useCallback(
     async (
       buildPayment: (sessionId: string) => PaymentData,
-      callbacks?: StartPaymentCallbacks,
+      callbacks: StartPaymentCallbacks | undefined,
+      attemptId: number,
       overrideAuth?: AuthOverride,
     ) => {
+      const isCurrentAttempt = () => attemptId === attemptIdRef.current;
+      const setCurrentFlowState = (state: PaymentFlowState) => {
+        if (isCurrentAttempt()) {
+          setFlowState(state);
+        }
+      };
+
       try {
         if (!isPiBrowser) {
           toast.info(
@@ -88,12 +97,15 @@ export function usePiPayment(options?: {
 
         const sandbox = process.env.NODE_ENV !== "production";
         const sdkReady = await ensurePiSdkReady({ sandbox });
+        if (!isCurrentAttempt()) {
+          return;
+        }
         if (
           !sdkReady ||
           typeof window === "undefined" ||
           typeof window.Pi?.createPayment !== "function"
         ) {
-          setFlowState({
+          setCurrentFlowState({
             phase: "no_pi_sdk",
             message:
               "Pi Wallet isn't connected in this view yet. Retry connection or reload MitiMara inside Pi Browser.",
@@ -105,22 +117,28 @@ export function usePiPayment(options?: {
         let activeSessionId = overrideAuth?.sessionId ?? session.id;
 
         if (!overrideAuth && (!activeToken || !hasNativePaymentsAuth)) {
-          setFlowState({
+          setCurrentFlowState({
             phase: "reauthenticating",
             message: "Connecting your Pi Wallet session...",
           });
           const auth = await reauthenticateForPayments();
+          if (!isCurrentAttempt()) {
+            return;
+          }
           if (!auth.ok) {
             if (auth.reason === "no_pi_sdk") {
-              setFlowState({ phase: "no_pi_sdk", message: auth.message });
+              setCurrentFlowState({
+                phase: "no_pi_sdk",
+                message: auth.message,
+              });
             } else if (auth.reason === "cancelled") {
-              setFlowState({
+              setCurrentFlowState({
                 phase: "needs_reauth",
                 message:
                   "Sign-in was cancelled. Sign in with Pi when you are ready to continue.",
               });
             } else {
-              setFlowState({
+              setCurrentFlowState({
                 phase: "needs_reauth",
                 message: auth.message,
               });
@@ -129,7 +147,7 @@ export function usePiPayment(options?: {
             return;
           }
           if (auth.accountChanged) {
-            setFlowState({
+            setCurrentFlowState({
               phase: "error",
               message: `Signed in as @${auth.session.username}. Review the details and confirm again to continue.`,
             });
@@ -144,7 +162,7 @@ export function usePiPayment(options?: {
         }
 
         if (!activeToken) {
-          setFlowState({
+          setCurrentFlowState({
             phase: "needs_reauth",
             message:
               "Your Pi payment session expired. Sign in with Pi again to continue without losing your details.",
@@ -153,7 +171,7 @@ export function usePiPayment(options?: {
         }
 
         const paymentData = buildPayment(activeSessionId);
-        setFlowState({
+        setCurrentFlowState({
           phase: "starting",
           message: "Opening Pi Wallet...",
         });
@@ -163,54 +181,61 @@ export function usePiPayment(options?: {
           createPiPaymentCallbacks(activeToken, {
             successMessage: callbacks?.successMessage,
             onApprovalStarted: () => {
-              setFlowState({
+              setCurrentFlowState({
                 phase: "approving",
                 message: "Approving payment with MitiMara...",
               });
             },
             onApproved: () => {
-              setFlowState({
+              setCurrentFlowState({
                 phase: "approving",
                 message: "Waiting for Pi Wallet confirmation...",
               });
             },
             onCompletionStarted: () => {
-              setFlowState({
+              setCurrentFlowState({
                 phase: "completing",
                 message: "Confirming transaction on Pi Network...",
               });
             },
             onCompleted: () => {
-              callbackSettledRef.current = true;
-              setFlowState({
-                phase: "succeeded",
-                message:
-                  callbacks?.successMessage ?? "Payment successfully completed",
-              });
+              if (isCurrentAttempt()) {
+                callbackSettledRef.current = true;
+                setFlowState({
+                  phase: "succeeded",
+                  message:
+                    callbacks?.successMessage ??
+                    "Payment successfully completed",
+                });
+              }
               callbacks?.onCompleted?.();
             },
             onCancelled: () => {
-              callbackSettledRef.current = true;
-              setFlowState({
-                phase: "cancelled",
-                message: "Payment was cancelled. You were not charged.",
-              });
+              if (isCurrentAttempt()) {
+                callbackSettledRef.current = true;
+                setFlowState({
+                  phase: "cancelled",
+                  message: "Payment was cancelled. You were not charged.",
+                });
+              }
               callbacks?.onCancelled?.();
             },
             onAuthError: (stage) => {
-              callbackSettledRef.current = true;
               invalidateNativePaymentsAuth();
-              setFlowState({
-                phase: "needs_reauth",
-                duringCompletion: stage === "complete",
-                message:
-                  stage === "complete"
-                    ? "Your payment was submitted, but your session expired before confirmation. Sign in with Pi again to finish — do not pay twice."
-                    : "Your Pi payment session expired. Sign in with Pi again to continue without losing your details.",
-              });
+              if (isCurrentAttempt()) {
+                callbackSettledRef.current = true;
+                setFlowState({
+                  phase: "needs_reauth",
+                  duringCompletion: stage === "complete",
+                  message:
+                    stage === "complete"
+                      ? "Your payment was submitted, but your session expired before confirmation. Sign in with Pi again to finish — do not pay twice."
+                      : "Your Pi payment session expired. Sign in with Pi again to continue without losing your details.",
+                });
+              }
             },
             onApprovalError: (error) => {
-              if (!callbackSettledRef.current) {
+              if (isCurrentAttempt() && !callbackSettledRef.current) {
                 callbackSettledRef.current = true;
                 setFlowState({
                   phase: "error",
@@ -223,14 +248,14 @@ export function usePiPayment(options?: {
               callbacks?.onApprovalError?.(error);
             },
             onCompletionError: (error, message) => {
-              if (!callbackSettledRef.current) {
+              if (isCurrentAttempt() && !callbackSettledRef.current) {
                 callbackSettledRef.current = true;
                 setFlowState({ phase: "error", message });
               }
               callbacks?.onCompletionError?.(error, message);
             },
             onError: (error, message, payment) => {
-              if (!callbackSettledRef.current) {
+              if (isCurrentAttempt() && !callbackSettledRef.current) {
                 callbackSettledRef.current = true;
                 setFlowState({ phase: "error", message });
               }
@@ -239,7 +264,7 @@ export function usePiPayment(options?: {
           }),
         );
       } catch (error) {
-        if (callbackSettledRef.current) {
+        if (!isCurrentAttempt() || callbackSettledRef.current) {
           return;
         }
         const classified = classifyPaymentStartError(error);
@@ -279,10 +304,12 @@ export function usePiPayment(options?: {
         return;
       }
       busyRef.current = true;
+      attemptIdRef.current += 1;
+      const attemptId = attemptIdRef.current;
       lastAttemptRef.current = { buildPayment, callbacks };
       callbackSettledRef.current = false;
       try {
-        await performPayment(buildPayment, callbacks);
+        await performPayment(buildPayment, callbacks, attemptId);
       } finally {
         busyRef.current = false;
       }
@@ -329,9 +356,9 @@ export function usePiPayment(options?: {
           return;
         }
         setFlowState({
-          phase: "succeeded",
+          phase: "restored",
           message:
-            "Session restored. If your previous payment was submitted, MitiMara is checking and completing it automatically.",
+            "Session restored. If your previous payment was submitted, MitiMara is checking and completing it automatically — do not pay again.",
         });
         lastAttemptRef.current?.callbacks?.onSessionRestored?.();
         return;
@@ -374,7 +401,9 @@ export function usePiPayment(options?: {
         return;
       }
       callbackSettledRef.current = false;
-      await performPayment(attempt.buildPayment, attempt.callbacks, {
+      attemptIdRef.current += 1;
+      const attemptId = attemptIdRef.current;
+      await performPayment(attempt.buildPayment, attempt.callbacks, attemptId, {
         accessToken: auth.accessToken,
         sessionId: auth.session.id,
       });
@@ -413,6 +442,7 @@ export function usePiPayment(options?: {
   }, []);
 
   const reset = useCallback(() => {
+    attemptIdRef.current += 1;
     callbackSettledRef.current = false;
     setFlowState({ phase: "idle" });
   }, []);

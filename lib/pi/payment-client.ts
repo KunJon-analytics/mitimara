@@ -5,6 +5,7 @@ export type PaymentFlowState =
   | { phase: "approving"; message: string }
   | { phase: "completing"; message: string }
   | { phase: "succeeded"; message: string }
+  | { phase: "restored"; message: string }
   | { phase: "cancelled"; message: string }
   | { phase: "needs_reauth"; message: string; duringCompletion?: boolean }
   | { phase: "no_pi_sdk"; message: string }

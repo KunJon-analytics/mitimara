@@ -105,7 +105,14 @@ export default function RewardsDashboard() {
   }
 
   async function handleClaimEpoch(claimId: string) {
-    if (!accessToken || claimingEpochId !== null) return;
+    if (claimingEpochId !== null) return;
+    if (!accessToken) {
+      const message =
+        "Your session expired. Sign in with Pi to claim this payout.";
+      toast.error(message);
+      setClaimFeedback({ tone: "error", message, needsAuth: true });
+      return;
+    }
     setClaimingEpochId(claimId);
     setClaimFeedback(null);
     try {
@@ -136,7 +143,14 @@ export default function RewardsDashboard() {
   }
 
   async function handleClaimTranche(trancheRewardId: string) {
-    if (!accessToken || claimingTrancheId !== null) return;
+    if (claimingTrancheId !== null) return;
+    if (!accessToken) {
+      const message =
+        "Your session expired. Sign in with Pi to claim this payout.";
+      toast.error(message);
+      setClaimFeedback({ tone: "error", message, needsAuth: true });
+      return;
+    }
     setClaimingTrancheId(trancheRewardId);
     setClaimFeedback(null);
     try {

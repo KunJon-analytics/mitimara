@@ -59,6 +59,9 @@ const Subscribe = ({
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && payment.isSettling) {
+      return;
+    }
     if (!nextOpen) {
       payment.reset();
     }
@@ -178,21 +181,24 @@ const Subscribe = ({
           </>
         ) : (
           <>
-            <CredenzaBody>
-              <PaymentFeedback
-                state={payment.flowState}
-                onReauthenticate={() => {
-                  void payment.reauthenticateAndRetry();
-                }}
-                onRetrySdk={() => {
-                  void payment.retryPiSdk();
-                }}
-                onCopyUrl={onCopyPageUrl}
-                isRetryingSdk={payment.isRetryingSdk}
-              />
-            </CredenzaBody>
+            {payment.flowState.phase !== "idle" ? (
+              <CredenzaBody>
+                <PaymentFeedback
+                  state={payment.flowState}
+                  onReauthenticate={() => {
+                    void payment.reauthenticateAndRetry();
+                  }}
+                  onRetrySdk={() => {
+                    void payment.retryPiSdk();
+                  }}
+                  onCopyUrl={onCopyPageUrl}
+                  isRetryingSdk={payment.isRetryingSdk}
+                />
+              </CredenzaBody>
+            ) : null}
             <CredenzaFooter>
-              {payment.flowState.phase === "succeeded" ? (
+              {payment.flowState.phase === "succeeded" ||
+              payment.flowState.phase === "restored" ? (
                 <Button
                   type="button"
                   size="lg"
@@ -210,7 +216,11 @@ const Subscribe = ({
                     {payment.isBusy ? <LoadingAnimation /> : "Subscribe"}
                   </Button>
                   <CredenzaClose asChild>
-                    <Button variant={"outline"} type="button">
+                    <Button
+                      variant={"outline"}
+                      type="button"
+                      disabled={payment.isSettling}
+                    >
                       Cancel
                     </Button>
                   </CredenzaClose>

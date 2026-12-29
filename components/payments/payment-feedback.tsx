@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  Info,
   Loader2,
   LogIn,
   RefreshCw,
@@ -88,6 +89,21 @@ export function PaymentFeedback({
           className="mt-0.5 h-4 w-4 shrink-0 text-success"
           aria-hidden="true"
         />
+        <p className="min-w-0 flex-1 break-words leading-relaxed">
+          {state.message}
+        </p>
+      </div>
+    );
+  }
+
+  if (state.phase === "restored") {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-start gap-2.5 rounded-sm border border-info/40 bg-info/10 p-3 text-sm text-foreground"
+      >
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
         <p className="min-w-0 flex-1 break-words leading-relaxed">
           {state.message}
         </p>
