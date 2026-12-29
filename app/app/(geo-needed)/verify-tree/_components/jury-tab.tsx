@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import {
   claimJuryAssignment,
+  releaseJuryAssignment,
   submitJuryVote,
 } from "@/actions/tree/jury";
 import { LoadingAnimation } from "@/components/common/loading-animation";
@@ -51,7 +52,7 @@ type JuryAssignment = {
   latitude: number;
   longitude: number;
   exifStatus: string;
-  aiSummary: string | null;
+  contestReason: string | null;
 };
 
 function EvidencePhoto({
@@ -140,6 +141,7 @@ const JuryTab = ({
   const [emptyMessage, setEmptyMessage] = useState(false);
   const [isClaiming, startClaim] = useTransition();
   const [isSubmitting, startSubmit] = useTransition();
+  const [isReleasing, startRelease] = useTransition();
   const safeMediaUrls = (assignment?.mediaUrls ?? []).filter((url) =>
     url.startsWith("https://"),
   );
@@ -245,6 +247,36 @@ const JuryTab = ({
     });
   }
 
+  function handleRelease() {
+    if (!assignment) {
+      return;
+    }
+    const assignmentId = assignment.assignmentId;
+    setFormError(null);
+    startRelease(async () => {
+      const result = await releaseJuryAssignment({
+        accessToken,
+        assignmentId,
+      });
+      if (!result.success) {
+        if ("inactive" in result && result.inactive) {
+          setAssignment(null);
+          setIsAuthentic(null);
+          setNotes("");
+          return;
+        }
+        setFormError(result.error);
+        return;
+      }
+
+      setAssignment(null);
+      setIsAuthentic(null);
+      setNotes("");
+      toast.success("Case released");
+      queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
+    });
+  }
+
   return (
     <section className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5">
       <div className="space-y-1.5">
@@ -344,10 +376,15 @@ const JuryTab = ({
             </div>
           </dl>
 
-          {assignment.aiSummary ? (
-            <p className="break-words rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
-              Automatic check note: {assignment.aiSummary}
-            </p>
+          {assignment.contestReason?.trim() ? (
+            <div className="space-y-1.5 rounded-sm border border-border bg-muted/40 p-3">
+              <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+                Planter Contest Note
+              </h3>
+              <p className="break-words text-sm leading-relaxed text-muted-foreground">
+                {assignment.contestReason}
+              </p>
+            </div>
           ) : null}
 
           <div className="space-y-2">
@@ -456,7 +493,7 @@ const JuryTab = ({
             <Button
               type="submit"
               className="min-h-11 w-full sm:flex-1"
-              disabled={isSubmitting || isAuthentic === null}
+              disabled={isSubmitting || isReleasing || isAuthentic === null}
             >
               {isSubmitting ? (
                 <>
@@ -474,13 +511,17 @@ const JuryTab = ({
               type="button"
               variant="outline"
               className="min-h-11 w-full sm:w-auto"
-              disabled={isSubmitting}
-              onClick={() => {
-                setAssignment(null);
-                setFormError(null);
-              }}
+              disabled={isSubmitting || isReleasing}
+              onClick={handleRelease}
             >
-              Close Case
+              {isReleasing ? (
+                <>
+                  <LoadingAnimation />
+                  Releasing Case...
+                </>
+              ) : (
+                "Release Case"
+              )}
             </Button>
           </div>
         </form>

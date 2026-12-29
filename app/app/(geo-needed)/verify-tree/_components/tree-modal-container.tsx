@@ -16,7 +16,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { treeLogicConfig, verificationV2Config } from "@/config/rules";
-import { formatDistanceKm } from "@/lib/app/status-mappers";
+import {
+  formatDistanceKm,
+  MILESTONE_STAGE_LABELS,
+} from "@/lib/app/status-mappers";
 import { calculateDistance } from "@/lib/utils";
 import type { NearbyTreeReturnType } from "@/lib/validations/tree";
 import { MapModal } from "./map-modal";
@@ -85,6 +88,10 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
   const distanceLabel = formatDistanceKm(distance ?? undefined);
   const evidence = nearbyTree.mediaEvidence ?? [];
   const localBounty = nearbyTree.localBounty;
+  const activeMilestone = nearbyTree.milestones[0];
+  const stageLabel = activeMilestone
+    ? MILESTONE_STAGE_LABELS[activeMilestone.stage]
+    : null;
 
   return (
     <section
@@ -101,10 +108,15 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
             Tree #{nearbyTree.id.slice(-6)}
           </h2>
           <p className="text-sm text-muted-foreground">
-            Planted by{" "}
-            <span className="font-medium text-foreground">
-              {nearbyTree.planter.username}
-            </span>
+            {stageLabel ? (
+              <>
+                <span className="font-medium text-foreground">
+                  {stageLabel}
+                </span>
+                <span aria-hidden="true"> · </span>
+              </>
+            ) : null}
+            Blind local verification
           </p>
         </div>
 

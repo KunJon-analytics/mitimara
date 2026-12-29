@@ -193,6 +193,13 @@ export const juryVoteSchema = z.object({
 
 export type JuryVoteSchema = z.infer<typeof juryVoteSchema>;
 
+export const juryReleaseSchema = z.object({
+  accessToken: z.string().min(1),
+  assignmentId: z.string().min(1),
+});
+
+export type JuryReleaseSchema = z.infer<typeof juryReleaseSchema>;
+
 export const disputePanelClaimSchema = z.object({
   accessToken: z.string().min(1),
 });

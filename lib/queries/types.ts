@@ -114,7 +114,6 @@ export type NearbyTree = {
   latitude: number;
   longitude: number;
   additionalInfo: string | null;
-  planter: { username: string };
   localBounty: LocalBountySummary | null;
   mediaEvidence: { id: string; type: $Enums.MediaType; url: string }[];
   milestones: { id: string; stage: $Enums.MilestoneStage }[];
@@ -134,7 +133,9 @@ export type TreeMilestoneSummary = {
   windowOpensAt: Date | null;
   windowClosesAt: Date | null;
   openedLocalAt: Date | null;
+  escalatedJuryAt?: Date | null;
   verifiedAt: Date | null;
+  rejectedAt?: Date | null;
   aiSummary: string | null;
   aiReuploadUsed: boolean;
   legacyGrandfathered: boolean;

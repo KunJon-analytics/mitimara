@@ -148,6 +148,7 @@ export function createInMemoryWorkersV2Store(
           aiVerdict: result.verdict,
           aiConfidence: result.confidence,
           aiSummary: result.summary,
+          rejectedAt: rejected ? cloneDate(now) : null,
           aiRawSignals: result.rawSignals ?? null,
           updatedAt: cloneDate(now),
         });
@@ -226,6 +227,8 @@ export function createInMemoryWorkersV2Store(
           aiVerdict: null,
           aiConfidence: null,
           aiSummary: null,
+          contestReason: null,
+          rejectedAt: null,
           aiRawSignals: null,
           aiReuploadUsed: false,
           legacyGrandfathered: false,
@@ -400,9 +403,10 @@ export function createInMemoryWorkersV2Store(
       }
 
       for (const milestone of [...state.milestones.values()]) {
+        const graceAnchor = milestone.rejectedAt ?? milestone.updatedAt;
         if (
           milestone.status === "AI_REJECTED" &&
-          milestone.updatedAt.getTime() <= graceCutoff
+          graceAnchor.getTime() <= graceCutoff
         ) {
           const tree = state.trees.get(milestone.treeId);
           if (!tree) {

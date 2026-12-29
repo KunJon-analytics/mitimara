@@ -181,6 +181,8 @@ export function makeMilestone(
     aiVerdict: null,
     aiConfidence: null,
     aiSummary: null,
+    contestReason: null,
+    rejectedAt: null,
     aiRawSignals: null,
     aiReuploadUsed: false,
     legacyGrandfathered: false,

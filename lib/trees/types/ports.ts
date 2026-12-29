@@ -208,6 +208,10 @@ export type TreeLifecycleStorePort = Readonly<{
     },
     now: Date,
   ): Promise<TreeResult<JuryVoteResult>>;
+  releaseJuryAssignment(
+    input: { stewardId: string; assignmentId: string },
+    now: Date,
+  ): Promise<TreeResult<{ assignmentId: string }>>;
   claimOperationalRefill(
     input: { callerId: string },
     now: Date,
@@ -458,6 +462,10 @@ export type TreeLifecycle = Readonly<{
     caller: TreeCaller,
     input: { assignmentId: string; isAuthentic: boolean; notes?: string },
   ): Promise<TreeResult<JuryVoteResult>>;
+  releaseJuryAssignment(
+    caller: TreeCaller,
+    input: { assignmentId: string },
+  ): Promise<TreeResult<{ assignmentId: string }>>;
   claimOperationalRefill(
     caller: TreeCaller,
   ): Promise<TreeResult<{ points: number }>>;

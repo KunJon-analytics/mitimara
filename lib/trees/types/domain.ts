@@ -313,7 +313,7 @@ export type JuryAssignmentDto = Readonly<{
   latitude: number;
   longitude: number;
   exifStatus: ExifStatus;
-  aiSummary: string | null;
+  contestReason: string | null;
 }>;
 
 export type JuryVoteResult = Readonly<{

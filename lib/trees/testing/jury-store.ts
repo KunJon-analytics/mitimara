@@ -107,7 +107,7 @@ function buildJuryDto(
     latitude: tree?.latitude ?? 0,
     longitude: tree?.longitude ?? 0,
     exifStatus,
-    aiSummary: target.aiSummary,
+    contestReason: target.contestReason ?? null,
   };
 }
 
@@ -142,7 +142,7 @@ export function createInMemoryJuryStore(
   state: InMemoryTreeState,
 ): Pick<
   TreeLifecycleStorePort,
-  "claimNextJuryAssignment" | "submitJuryVote"
+  "claimNextJuryAssignment" | "submitJuryVote" | "releaseJuryAssignment"
 > {
   async function claimNextJuryAssignment(
     input: { stewardId: string; random: () => number },
@@ -177,11 +177,17 @@ export function createInMemoryJuryStore(
         }
 
         const assignedMilestoneIds = new Set<string>();
+        const usedHoneypotIds = new Set<string>();
         for (const assignment of state.juryAssignments.values()) {
+          if (assignment.stewardId !== user.id) {
+            continue;
+          }
+          if (assignment.isHoneypot && assignment.honeypotMilestoneId !== null) {
+            usedHoneypotIds.add(assignment.honeypotMilestoneId);
+          }
           if (
-            assignment.stewardId !== user.id ||
-            (assignment.status !== "ASSIGNED" &&
-              assignment.status !== "SUBMITTED")
+            assignment.status !== "ASSIGNED" &&
+            assignment.status !== "SUBMITTED"
           ) {
             continue;
           }
@@ -201,7 +207,10 @@ export function createInMemoryJuryStore(
             ) {
               return false;
             }
-            if (assignedMilestoneIds.has(milestone.id)) {
+            if (
+              assignedMilestoneIds.has(milestone.id) ||
+              usedHoneypotIds.has(milestone.id)
+            ) {
               return false;
             }
             const tree = state.trees.get(milestone.treeId);
@@ -220,6 +229,13 @@ export function createInMemoryJuryStore(
               return false;
             }
             if (imagesForMilestone(state, milestone.id).length === 0) {
+              return false;
+            }
+            if (
+              milestoneVerificationsFor(state, milestone.id).some(
+                (verification) => verification.verifierId === user.id,
+              )
+            ) {
               return false;
             }
             const planter = state.users.get(tree.planterId);
@@ -247,7 +263,11 @@ export function createInMemoryJuryStore(
           input.random() < verificationV2Config.honeypotRate &&
           resolvedMilestones.length > 0
         ) {
-          selected = resolvedMilestones[0] ?? null;
+          const index = Math.min(
+            resolvedMilestones.length - 1,
+            Math.floor(input.random() * resolvedMilestones.length),
+          );
+          selected = resolvedMilestones[index] ?? null;
           isHoneypot = selected !== null;
         }
 
@@ -404,6 +424,13 @@ export function createInMemoryJuryStore(
         const user = state.users.get(input.stewardId);
         if (!user) {
           return failure("not_found", 404, "User not found");
+        }
+        if (!isEligibleJuror(user, now)) {
+          return failure(
+            "forbidden",
+            403,
+            "Only active Stewards and Guardians can vote on jury assignments",
+          );
         }
 
         if (assignment.isHoneypot) {
@@ -660,5 +687,41 @@ export function createInMemoryJuryStore(
     );
   }
 
-  return { claimNextJuryAssignment, submitJuryVote };
+  async function releaseJuryAssignment(
+    input: { stewardId: string; assignmentId: string },
+    now: Date,
+  ): Promise<TreeResult<{ assignmentId: string }>> {
+    return state.runSerializable<TreeResult<{ assignmentId: string }>>(
+      () => {
+        const assignment = state.juryAssignments.get(input.assignmentId);
+        if (!assignment) {
+          return failure("not_found", 404, "Jury assignment not found");
+        }
+        if (assignment.stewardId !== input.stewardId) {
+          return failure(
+            "forbidden",
+            403,
+            "This jury assignment belongs to another steward",
+          );
+        }
+        if (assignment.status !== "ASSIGNED") {
+          return failure(
+            "assignment_not_active",
+            409,
+            "This jury assignment is no longer active",
+          );
+        }
+        state.juryAssignments.set(assignment.id, {
+          ...assignment,
+          status: "EXPIRED",
+          expiresAt: cloneDate(now),
+          updatedAt: cloneDate(now),
+        });
+        return { ok: true as const, assignmentId: assignment.id };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  return { claimNextJuryAssignment, submitJuryVote, releaseJuryAssignment };
 }

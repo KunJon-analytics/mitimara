@@ -176,6 +176,7 @@ export function createWorkersV2Store(
         aiVerdict: result.verdict,
         aiConfidence: result.confidence,
         aiSummary: result.summary,
+        rejectedAt: rejected ? now : null,
         updatedAt: now,
       };
       if (rejected) {
@@ -423,7 +424,10 @@ export function createWorkersV2Store(
       const rejected = await tx.treeMilestone.findMany({
         where: {
           status: "AI_REJECTED",
-          updatedAt: { lte: graceCutoff },
+          OR: [
+            { rejectedAt: { lte: graceCutoff } },
+            { rejectedAt: null, updatedAt: { lte: graceCutoff } },
+          ],
         },
         select: {
           id: true,

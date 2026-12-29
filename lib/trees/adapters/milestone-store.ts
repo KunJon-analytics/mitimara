@@ -148,6 +148,7 @@ export function createMilestoneStore(
         status: true,
         aiReuploadUsed: true,
         updatedAt: true,
+        rejectedAt: true,
         windowOpensAt: true,
         windowClosesAt: true,
         tree: {
@@ -177,7 +178,9 @@ export function createMilestoneStore(
       treeStatus: milestone.tree.status,
       aiReuploadUsed: milestone.aiReuploadUsed,
       rejectedAt:
-        milestone.status === "AI_REJECTED" ? milestone.updatedAt : null,
+        milestone.status === "AI_REJECTED"
+          ? (milestone.rejectedAt ?? milestone.updatedAt)
+          : null,
       windowOpensAt: milestone.windowOpensAt ?? null,
       windowClosesAt: milestone.windowClosesAt ?? null,
     };
@@ -298,6 +301,7 @@ export function createMilestoneStore(
               status: true,
               aiReuploadUsed: true,
               updatedAt: true,
+              rejectedAt: true,
               windowOpensAt: true,
               windowClosesAt: true,
               tree: {
@@ -340,8 +344,9 @@ export function createMilestoneStore(
                 "Free re-upload has already been used",
               );
             }
+            const rejectedAt = milestone.rejectedAt ?? milestone.updatedAt;
             if (
-              now.getTime() - milestone.updatedAt.getTime() >
+              now.getTime() - rejectedAt.getTime() >
               verificationV2Config.aiRejectGraceHours * HOUR_MS
             ) {
               return failure(
@@ -444,6 +449,8 @@ export function createMilestoneStore(
               aiVerdict: null,
               aiConfidence: null,
               aiSummary: null,
+              contestReason: null,
+              rejectedAt: null,
               aiRawSignals: Prisma.JsonNull,
               aiReuploadUsed,
               updatedAt: now,
@@ -501,6 +508,7 @@ export function createMilestoneStore(
             id: true,
             status: true,
             updatedAt: true,
+            rejectedAt: true,
             windowClosesAt: true,
             tree: {
               select: { id: true, planterId: true, status: true, archivedAt: true },
@@ -534,9 +542,10 @@ export function createMilestoneStore(
             "This milestone is not awaiting an AI rejection contest",
           );
         }
+        const rejectedAt = milestone.rejectedAt ?? milestone.updatedAt;
         if (
-          (milestone.updatedAt instanceof Date &&
-            now.getTime() - milestone.updatedAt.getTime() >
+          (rejectedAt instanceof Date &&
+            now.getTime() - rejectedAt.getTime() >
               verificationV2Config.aiRejectGraceHours * HOUR_MS) ||
           (milestone.windowClosesAt != null &&
             now.getTime() > milestone.windowClosesAt.getTime())
@@ -586,6 +595,7 @@ export function createMilestoneStore(
           where: { id: milestone.id, status: "AI_REJECTED" },
           data: {
             status: "OPEN_JURY",
+            contestReason: input.reason.trim(),
             escalatedJuryAt: now,
             updatedAt: now,
           },

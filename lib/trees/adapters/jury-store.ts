@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import {
   epochShareWeights,
   operationalPointsConfig,
@@ -51,7 +51,10 @@ function priorStagesForStage(stage: MilestoneStage): MilestoneStage[] {
 export function createJuryStore(
   prisma: PrismaClient,
   runSerializable: SerializableRunner,
-): Pick<TreeLifecycleStorePort, "claimNextJuryAssignment" | "submitJuryVote"> {
+): Pick<
+  TreeLifecycleStorePort,
+  "claimNextJuryAssignment" | "submitJuryVote" | "releaseJuryAssignment"
+> {
   async function claimNextJuryAssignment(
     input: { stewardId: string; random: () => number },
     now: Date,
@@ -163,22 +166,22 @@ export function createJuryStore(
         return guard.ok;
       };
 
-      let selected:
-        | {
-            id: string;
-            treeId: string;
-            stage: MilestoneStage;
-            aiSummary: string | null;
-            tree: {
-              id: string;
-              planterId: string;
-              latitude: number;
-              longitude: number;
-              planter: { username: string; referrer: string | null };
-            };
-            media: Array<{ url: string; exifStatus: ExifStatus }>;
-          }
-        | null = null;
+      type Candidate = {
+        id: string;
+        treeId: string;
+        stage: MilestoneStage;
+        contestReason: string | null;
+        tree: {
+          id: string;
+          planterId: string;
+          latitude: number;
+          longitude: number;
+          localBounty?: { creatorId: string } | null;
+          planter: { username: string; referrer: string | null };
+        };
+        media: Array<{ url: string; exifStatus: ExifStatus }>;
+      };
+      let selected: Candidate | null = null;
       let isHoneypot = false;
 
       if (input.random() < verificationV2Config.honeypotRate) {
@@ -191,67 +194,109 @@ export function createJuryStore(
             .map((assignment) => assignment.honeypotMilestoneId)
             .filter((id): id is string => id !== null),
         );
-        const candidates = await tx.treeMilestone.findMany({
-          where: {
-            status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
-            media: { some: { type: "IMAGE" } },
-            tree: {
-              archivedAt: null,
-              status: { not: "FLAGGED" },
-              planterId: { not: user.id },
-              OR: [
-                { localBountyId: null },
-                { localBounty: { is: { creatorId: { not: user.id } } } },
-              ],
+        const honeypotWhere: Prisma.TreeMilestoneWhereInput = {
+          status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+          media: { some: { type: "IMAGE" } },
+          tree: {
+            archivedAt: null,
+            status: { not: "FLAGGED" },
+            planterId: { not: user.id },
+            OR: [
+              { localBountyId: null },
+              { localBounty: { is: { creatorId: { not: user.id } } } },
+            ],
+          },
+        };
+        const honeypotSelect = {
+          id: true,
+          treeId: true,
+          stage: true,
+          contestReason: true,
+          tree: {
+            select: {
+              id: true,
+              planterId: true,
+              latitude: true,
+              longitude: true,
+              localBounty: { select: { creatorId: true } },
+              planter: { select: { username: true, referrer: true } },
             },
           },
-          orderBy: { id: "asc" },
-          take: 50,
-          select: {
-            id: true,
-            treeId: true,
-            stage: true,
-            aiSummary: true,
-            tree: {
-              select: {
-                id: true,
-                planterId: true,
-                latitude: true,
-                longitude: true,
-                localBounty: { select: { creatorId: true } },
-                planter: { select: { username: true, referrer: true } },
-              },
-            },
-            media: {
-              where: { type: "IMAGE" },
-              orderBy: { id: "asc" },
-              select: { url: true, exifStatus: true },
-            },
+          media: {
+            where: { type: "IMAGE" as const },
+            orderBy: { id: "asc" as const },
+            select: { url: true, exifStatus: true },
           },
+        } satisfies Prisma.TreeMilestoneSelect;
+        const honeypotTotal = await tx.treeMilestone.count({
+          where: honeypotWhere,
         });
-        const honeypotCandidateIds = candidates.map((candidate) => candidate.id);
-        if (honeypotCandidateIds.length > 0) {
-          const honeypotVotes = await tx.milestoneVerification.findMany({
-            where: {
-              verifierId: user.id,
-              milestoneId: { in: honeypotCandidateIds },
-            },
-            select: { milestoneId: true },
+        if (honeypotTotal > 0) {
+          const pageSize = 25;
+          const maxSkip = Math.max(0, honeypotTotal - pageSize);
+          const skip =
+            maxSkip > 0
+              ? Math.min(
+                  maxSkip,
+                  Math.floor(input.random() * (maxSkip + 1)),
+                )
+              : 0;
+          const eligibleHoneypotCandidates = async (
+            candidates: Candidate[],
+          ): Promise<Candidate[]> => {
+            if (candidates.length === 0) {
+              return [];
+            }
+            const honeypotVotes = await tx.milestoneVerification.findMany({
+              where: {
+                verifierId: user.id,
+                milestoneId: {
+                  in: candidates.map((candidate) => candidate.id),
+                },
+              },
+              select: { milestoneId: true },
+            });
+            const votedIds = new Set(
+              honeypotVotes.map((vote) => vote.milestoneId),
+            );
+            return candidates.filter(
+              (candidate) =>
+                !usedHoneypotIds.has(candidate.id) &&
+                !assignedMilestoneIds.has(candidate.id) &&
+                !votedIds.has(candidate.id) &&
+                !votedMilestoneIds.has(candidate.id) &&
+                isCandidateEligible(candidate),
+            );
+          };
+          const pageCandidates = await tx.treeMilestone.findMany({
+            where: honeypotWhere,
+            orderBy: { id: "asc" },
+            skip,
+            take: pageSize,
+            select: honeypotSelect,
           });
-          for (const vote of honeypotVotes) {
-            votedMilestoneIds.add(vote.milestoneId);
+          let eligible = await eligibleHoneypotCandidates(pageCandidates);
+          if (
+            eligible.length === 0 &&
+            (skip > 0 || honeypotTotal > pageSize)
+          ) {
+            const fallbackCandidates = await tx.treeMilestone.findMany({
+              where: honeypotWhere,
+              orderBy: { id: "asc" },
+              skip: 0,
+              take: 50,
+              select: honeypotSelect,
+            });
+            eligible = await eligibleHoneypotCandidates(fallbackCandidates);
           }
-        }
-        const match = candidates.find(
-          (candidate) =>
-            !usedHoneypotIds.has(candidate.id) &&
-            !assignedMilestoneIds.has(candidate.id) &&
-            !votedMilestoneIds.has(candidate.id) &&
-            isCandidateEligible(candidate),
-        );
-        if (match) {
-          selected = match;
-          isHoneypot = true;
+          if (eligible.length > 0) {
+            const index = Math.min(
+              eligible.length - 1,
+              Math.floor(input.random() * eligible.length),
+            );
+            selected = eligible[index] ?? null;
+            isHoneypot = selected !== null;
+          }
         }
       }
 
@@ -275,7 +320,7 @@ export function createJuryStore(
             id: true,
             treeId: true,
             stage: true,
-            aiSummary: true,
+            contestReason: true,
             tree: {
               select: {
                 id: true,
@@ -400,7 +445,7 @@ export function createJuryStore(
         latitude: selected.tree.latitude,
         longitude: selected.tree.longitude,
         exifStatus: selected.media[0]?.exifStatus ?? "UNKNOWN",
-        aiSummary: selected.aiSummary,
+        contestReason: selected.contestReason ?? null,
       };
     });
   }
@@ -465,6 +510,21 @@ export function createJuryStore(
           if (!user) {
             return failure("not_found", 404, "User not found");
           }
+          const voterTier = user.trustTier ?? "SEEDLING";
+          const voterSuspendedUntil = user.stewardSuspendedUntil ?? null;
+          const voterSuspended =
+            voterSuspendedUntil !== null &&
+            voterSuspendedUntil.getTime() > now.getTime();
+          if (
+            (voterTier !== "STEWARD" && voterTier !== "GUARDIAN") ||
+            voterSuspended
+          ) {
+            return failure(
+              "forbidden",
+              403,
+              "Only active Stewards and Guardians can vote on jury assignments",
+            );
+          }
 
           if (assignment.isHoneypot) {
             const target = assignment.honeypotMilestoneId
@@ -521,6 +581,9 @@ export function createJuryStore(
               trustTierConfig.baseStakes.JURY_VERIFY,
               tier,
             );
+            if (user.points < stake) {
+              return failure("insufficient_points", 400, "Insufficient points");
+            }
             const nextSuspendedUntil =
               outcome.suspendUntil ?? user.stewardSuspendedUntil ?? null;
             const verifiedTrees = await tx.tree.count({
@@ -689,8 +752,11 @@ export function createJuryStore(
           }
           const stake = computeEffectiveStake(
             trustTierConfig.baseStakes.JURY_VERIFY,
-            user.trustTier ?? "SEEDLING",
+            voterTier,
           );
+          if (user.points < stake) {
+            return failure("insufficient_points", 400, "Insufficient points");
+          }
           const stakeDebit = await tx.user.updateMany({
             where: { id: user.id, points: { gte: stake } },
             data: { points: { decrement: stake } },
@@ -862,5 +928,52 @@ export function createJuryStore(
     }
   }
 
-  return { claimNextJuryAssignment, submitJuryVote };
+  async function releaseJuryAssignment(
+    input: { stewardId: string; assignmentId: string },
+    now: Date,
+  ): Promise<TreeResult<{ assignmentId: string }>> {
+    return runSerializable<TreeResult<{ assignmentId: string }>>(
+      async (tx) => {
+        const assignment = await tx.juryAssignment.findUnique({
+          where: { id: input.assignmentId },
+          select: { id: true, stewardId: true, status: true },
+        });
+        if (!assignment) {
+          return failure("not_found", 404, "Jury assignment not found");
+        }
+        if (assignment.stewardId !== input.stewardId) {
+          return failure(
+            "forbidden",
+            403,
+            "This jury assignment belongs to another steward",
+          );
+        }
+        if (assignment.status !== "ASSIGNED") {
+          return failure(
+            "assignment_not_active",
+            409,
+            "This jury assignment is no longer active",
+          );
+        }
+        const released = await tx.juryAssignment.updateMany({
+          where: {
+            id: assignment.id,
+            stewardId: input.stewardId,
+            status: "ASSIGNED",
+          },
+          data: { status: "EXPIRED", expiresAt: now, updatedAt: now },
+        });
+        if (released.count !== 1) {
+          return failure(
+            "assignment_not_active",
+            409,
+            "This jury assignment is no longer active",
+          );
+        }
+        return { ok: true as const, assignmentId: assignment.id };
+      },
+    );
+  }
+
+  return { claimNextJuryAssignment, submitJuryVote, releaseJuryAssignment };
 }

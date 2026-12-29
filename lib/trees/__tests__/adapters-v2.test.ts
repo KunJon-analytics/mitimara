@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
+import { verificationV2Config } from "@/config/rules";
 import { createPrismaTreeStores } from "@/lib/trees/adapters";
 
 import { NOW, argsAt, createPrismaMock } from "./fixtures";
@@ -574,5 +575,721 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
       ),
     ).rejects.toThrow("Jury assignment changed during submission");
     expect(mock.callsFor("milestoneVerification.create")).toHaveLength(1);
+  });
+});
+
+describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const OLD_49H = new Date(NOW.getTime() - 49 * HOUR_MS);
+  const RECENT_1H = new Date(NOW.getTime() - HOUR_MS);
+
+  function makeCandidate(
+    id: string,
+    options: { planterId?: string } = {},
+  ) {
+    return {
+      id,
+      treeId: `tree-${id}`,
+      stage: "PLANTING",
+      contestReason: `Contest ${id}`,
+      tree: {
+        id: `tree-${id}`,
+        planterId: options.planterId ?? "planter-1",
+        latitude: 1.5,
+        longitude: 2.5,
+        localBounty: null,
+        planter: { username: "planter-1", referrer: null },
+      },
+      media: [
+        {
+          url: `https://cdn.example.com/${id}.jpg`,
+          exifStatus: "STRIPPED",
+        },
+      ],
+    };
+  }
+
+  function setupAttachMock(options: {
+    status: "AI_REJECTED" | "AWAITING_EVIDENCE";
+    updatedAt: Date;
+    rejectedAt: Date | null;
+    aiReuploadUsed?: boolean;
+  }) {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      treeId: "tree-1",
+      status: options.status,
+      aiReuploadUsed: options.aiReuploadUsed ?? false,
+      updatedAt: options.updatedAt,
+      rejectedAt: options.rejectedAt,
+      windowOpensAt: null,
+      windowClosesAt: null,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "PLANTED",
+        archivedAt: null,
+      },
+    }));
+    mock.on("$queryRaw", () => [{ duplicate: false }]);
+    mock.on("media.findMany", () => []);
+    mock.on("media.deleteMany", () => ({ count: 0 }));
+    mock.on("media.create", () => ({ id: "media-new" }));
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("tree.updateMany", () => ({ count: 1 }));
+    return mock;
+  }
+
+  function attachInput() {
+    return {
+      callerId: "planter-1",
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/new.jpg",
+      type: "IMAGE" as const,
+      handle: "handle-new",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW,
+      phash: PHASH,
+      exifStatus: "STRIPPED" as const,
+      exifTakenAt: null,
+      exifLat: null,
+      exifLng: null,
+    };
+  }
+
+  function setupVoteMock(options: {
+    honeypot?: boolean;
+    userOverrides?: Record<string, unknown>;
+  } = {}) {
+    const mock = createPrismaMock();
+    mock.on("juryAssignment.findUnique", () => ({
+      id: "jury-1",
+      stewardId: "steward-1",
+      milestoneId: options.honeypot ? null : "milestone-1",
+      honeypotMilestoneId: options.honeypot ? "milestone-h" : null,
+      isHoneypot: options.honeypot === true,
+      status: "ASSIGNED",
+      expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000),
+    }));
+    mock.on("user.findUnique", () => ({
+      id: "steward-1",
+      points: 20,
+      trustScore: 95,
+      trustTier: "STEWARD",
+      accurateVerifications: 10,
+      totalVerifications: 10,
+      createdAt: new Date(NOW.getTime() - 60 * 24 * HOUR_MS),
+      stewardSuspendedUntil: null,
+      ...(options.userOverrides ?? {}),
+    }));
+    mock.on("treeMilestone.findUnique", () =>
+      options.honeypot
+        ? {
+            id: "milestone-h",
+            status: "VERIFIED_AUTHENTIC",
+            tree: { localBounty: null },
+          }
+        : {
+            id: "milestone-1",
+            treeId: "tree-1",
+            stage: "PLANTING",
+            status: "OPEN_JURY",
+            stakeDebited: 5,
+            tree: {
+              id: "tree-1",
+              planterId: "planter-1",
+              status: "LISTED",
+              isAuthentic: false,
+              dateVerified: null,
+              localBountyId: null,
+              localBounty: { mode: "QUICK_PLANTING", creatorId: "creator-1" },
+              archivedAt: null,
+              planter: {
+                points: 10,
+                trustTier: "SEEDLING",
+                referrer: null,
+                referralActivatedAt: null,
+                referralSurvivalBonusAt: null,
+              },
+            },
+          },
+    );
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("juryAssignment.count", () => 0);
+    return mock;
+  }
+
+  it("applyMilestoneScreen persists rejectedAt and clears it on OPEN_LOCAL", async () => {
+    for (const setting of [
+      {
+        route: "AI_REJECTED" as const,
+        verdict: "REJECT" as const,
+        expectedStatus: "AI_REJECTED",
+        rejectedAt: NOW,
+      },
+      {
+        route: "OPEN_LOCAL" as const,
+        verdict: "PASS" as const,
+        expectedStatus: "OPEN_LOCAL",
+        rejectedAt: null,
+      },
+    ]) {
+      const mock = createPrismaMock();
+      mock.on("treeMilestone.findUnique", () => ({
+        id: "milestone-1",
+        stage: "PLANTING",
+        status: "AI_SCREENING",
+        openedLocalAt: null,
+        tree: { id: "tree-1", status: "LISTED" },
+      }));
+      mock.on("media.count", () => 1);
+      mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+      mock.on("tree.updateMany", () => ({ count: 1 }));
+      const stores = createPrismaTreeStores(mock.prisma);
+
+      const result = await stores.workers.applyMilestoneScreen(
+        "milestone-1",
+        {
+          route: setting.route,
+          verdict: setting.verdict,
+          confidence: 0.9,
+          summary: "Screen note",
+        },
+        NOW,
+      );
+
+      expect(result.outcome).toBe(
+        setting.route === "AI_REJECTED" ? "ai_rejected" : "open_local",
+      );
+      expect(argsAt(mock, "treeMilestone.updateMany").data).toMatchObject({
+        status: setting.expectedStatus,
+        rejectedAt: setting.rejectedAt,
+      });
+    }
+  });
+
+  it("getMilestoneEvidenceContext returns rejectedAt and falls back to updatedAt", async () => {
+    for (const setting of [
+      { rejectedAt: RECENT_1H, expected: RECENT_1H },
+      { rejectedAt: null, expected: OLD_49H },
+    ]) {
+      const mock = createPrismaMock();
+      mock.on("treeMilestone.findUnique", () => ({
+        id: "milestone-1",
+        treeId: "tree-1",
+        stage: "PLANTING",
+        status: "AI_REJECTED",
+        aiReuploadUsed: false,
+        updatedAt: OLD_49H,
+        rejectedAt: setting.rejectedAt,
+        windowOpensAt: null,
+        windowClosesAt: null,
+        tree: {
+          id: "tree-1",
+          planterId: "planter-1",
+          latitude: 1.5,
+          longitude: 2.5,
+          archivedAt: null,
+          status: "PLANTED",
+        },
+      }));
+      const stores = createPrismaTreeStores(mock.prisma);
+
+      const context =
+        await stores.lifecycle.getMilestoneEvidenceContext("milestone-1");
+
+      expect(context?.rejectedAt).toEqual(setting.expected);
+      expect(argsAt(mock, "treeMilestone.findUnique").select).toMatchObject({
+        rejectedAt: true,
+      });
+    }
+  });
+
+  it("attachMilestoneEvidence anchors the grace window on rejectedAt and clears rejectedAt and contestReason on re-upload", async () => {
+    const allowed = setupAttachMock({
+      status: "AI_REJECTED",
+      updatedAt: OLD_49H,
+      rejectedAt: RECENT_1H,
+    });
+    const allowedStores = createPrismaTreeStores(allowed.prisma);
+
+    const allowedResult = await allowedStores.lifecycle.attachMilestoneEvidence(
+      attachInput(),
+      NOW,
+    );
+
+    expect(allowedResult.ok).toBe(true);
+    expect(argsAt(allowed, "treeMilestone.findUnique").select).toMatchObject({
+      rejectedAt: true,
+    });
+    expect(argsAt(allowed, "treeMilestone.updateMany").data).toMatchObject({
+      status: "AI_SCREENING",
+      rejectedAt: null,
+      contestReason: null,
+    });
+
+    const blocked = setupAttachMock({
+      status: "AI_REJECTED",
+      updatedAt: RECENT_1H,
+      rejectedAt: OLD_49H,
+    });
+    const blockedStores = createPrismaTreeStores(blocked.prisma);
+
+    const blockedResult = await blockedStores.lifecycle.attachMilestoneEvidence(
+      attachInput(),
+      NOW,
+    );
+
+    expect(blockedResult).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+    expect(blocked.callsFor("media.create")).toHaveLength(0);
+  });
+
+  it("contestAiRejection anchors grace on rejectedAt and persists trimmed contestReason", async () => {
+    const allowed = createPrismaMock();
+    allowed.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      status: "AI_REJECTED",
+      updatedAt: OLD_49H,
+      rejectedAt: RECENT_1H,
+      windowClosesAt: null,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "LISTED",
+        archivedAt: null,
+      },
+    }));
+    allowed.on("media.count", () => 1);
+    allowed.on("user.findUnique", () => ({ policingPoints: 1 }));
+    allowed.on("user.updateMany", () => ({ count: 1 }));
+    allowed.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    const allowedStores = createPrismaTreeStores(allowed.prisma);
+
+    const allowedResult = await allowedStores.lifecycle.contestAiRejection(
+      {
+        callerId: "planter-1",
+        milestoneId: "milestone-1",
+        reason: "  Sapling visible behind the fence  ",
+      },
+      NOW,
+    );
+
+    expect(allowedResult).toEqual({ ok: true, milestoneId: "milestone-1" });
+    expect(argsAt(allowed, "treeMilestone.findUnique").select).toMatchObject({
+      rejectedAt: true,
+    });
+    expect(argsAt(allowed, "treeMilestone.updateMany").data).toMatchObject({
+      status: "OPEN_JURY",
+      contestReason: "Sapling visible behind the fence",
+      escalatedJuryAt: NOW,
+      updatedAt: NOW,
+    });
+
+    const blocked = createPrismaMock();
+    blocked.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      status: "AI_REJECTED",
+      updatedAt: RECENT_1H,
+      rejectedAt: OLD_49H,
+      windowClosesAt: null,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "LISTED",
+        archivedAt: null,
+      },
+    }));
+    const blockedStores = createPrismaTreeStores(blocked.prisma);
+
+    const blockedResult = await blockedStores.lifecycle.contestAiRejection(
+      {
+        callerId: "planter-1",
+        milestoneId: "milestone-1",
+        reason: "Sapling visible behind the fence",
+      },
+      NOW,
+    );
+
+    expect(blockedResult).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+    expect(blocked.callsFor("user.updateMany")).toHaveLength(0);
+    expect(blocked.callsFor("treeMilestone.updateMany")).toHaveLength(0);
+  });
+
+  it("expireAiRejectedMilestones selects AI_REJECTED rows by rejectedAt ?? updatedAt grace cutoff", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findMany", () => []);
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await stores.workers.expireAiRejectedMilestones(NOW);
+
+    const cutoff = new Date(
+      NOW.getTime() - verificationV2Config.aiRejectGraceHours * HOUR_MS,
+    );
+    const rejectedQuery = mock
+      .callsFor("treeMilestone.findMany")
+      .map((call) => call.args as { where?: { status?: string; OR?: unknown } })
+      .find((args) => args.where?.status === "AI_REJECTED");
+
+    expect(rejectedQuery?.where?.OR).toEqual([
+      { rejectedAt: { lte: cutoff } },
+      { rejectedAt: null, updatedAt: { lte: cutoff } },
+    ]);
+  });
+
+  it("claimNextJuryAssignment randomizes honeypot pages and omits aiSummary from both DTOs", async () => {
+    const randomValues = [0.05, 0.5, 0.99];
+    let randomIndex = 0;
+    const random = () => {
+      const value =
+        randomValues[Math.min(randomIndex, randomValues.length - 1)] ?? 0;
+      randomIndex += 1;
+      return value;
+    };
+
+    const honeyMock = createPrismaMock();
+    honeyMock.on("user.findUnique", () => ({
+      id: "steward-1",
+      username: "steward-1",
+      referrer: null,
+      trustTier: "STEWARD",
+      stewardSuspendedUntil: null,
+      points: 20,
+    }));
+    honeyMock.on("juryAssignment.count", () => 0);
+    honeyMock.on("juryAssignment.findMany", () => []);
+    honeyMock.on("milestoneVerification.findMany", () => []);
+    honeyMock.on("treeMilestone.count", () => 60);
+    honeyMock.on("treeMilestone.findMany", (args) => {
+      const status = (args as { where?: { status?: unknown } }).where?.status;
+      if (status === "OPEN_JURY") {
+        return [];
+      }
+      return [makeCandidate("a"), makeCandidate("b")];
+    });
+    honeyMock.on("juryAssignment.create", () => ({ id: "assignment-1" }));
+    const honeyStores = createPrismaTreeStores(honeyMock.prisma);
+
+    const honeyResult = await honeyStores.lifecycle.claimNextJuryAssignment(
+      { stewardId: "steward-1", random },
+      NOW,
+    );
+
+    expect(honeyResult).toMatchObject({
+      ok: true,
+      assignmentId: "assignment-1",
+      stage: "PLANTING",
+      exifStatus: "STRIPPED",
+      contestReason: "Contest b",
+    });
+    expect(honeyResult).not.toHaveProperty("aiSummary");
+    expect(Object.keys(honeyResult).sort()).toEqual(
+      [
+        "ok",
+        "assignmentId",
+        "stage",
+        "expiresAt",
+        "mediaUrls",
+        "priorMediaUrls",
+        "latitude",
+        "longitude",
+        "exifStatus",
+        "contestReason",
+      ].sort(),
+    );
+    expect(argsAt(honeyMock, "treeMilestone.count").where).toMatchObject({
+      status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
+      tree: { status: { not: "FLAGGED" } },
+    });
+    const honeyFindMany = honeyMock
+      .callsFor("treeMilestone.findMany")
+      .map(
+        (call) =>
+          call.args as {
+            where?: { status?: unknown };
+            skip?: number;
+            take?: number;
+            select?: Record<string, unknown>;
+          },
+      )
+      .find((args) => typeof args.where?.status === "object");
+    expect(honeyFindMany).toMatchObject({ skip: 18, take: 25 });
+    expect(honeyFindMany?.select).toMatchObject({ contestReason: true });
+    expect(honeyFindMany?.select).not.toHaveProperty("aiSummary");
+    expect(argsAt(honeyMock, "juryAssignment.create").data).toMatchObject({
+      isHoneypot: true,
+      honeypotMilestoneId: "b",
+      milestoneId: null,
+    });
+
+    const realMock = createPrismaMock();
+    realMock.on("user.findUnique", () => ({
+      id: "steward-1",
+      username: "steward-1",
+      referrer: null,
+      trustTier: "STEWARD",
+      stewardSuspendedUntil: null,
+      points: 20,
+    }));
+    realMock.on("juryAssignment.count", () => 0);
+    realMock.on("juryAssignment.findMany", () => []);
+    realMock.on("milestoneVerification.findMany", () => []);
+    realMock.on("milestoneVerification.count", () => 0);
+    realMock.on("treeMilestone.findMany", () => [makeCandidate("open")]);
+    realMock.on("juryAssignment.create", () => ({ id: "assignment-real" }));
+    const realStores = createPrismaTreeStores(realMock.prisma);
+
+    const realResult = await realStores.lifecycle.claimNextJuryAssignment(
+      { stewardId: "steward-1", random: () => 0.99 },
+      NOW,
+    );
+
+    expect(realResult).toMatchObject({
+      ok: true,
+      assignmentId: "assignment-real",
+      contestReason: "Contest open",
+    });
+    expect(realResult).not.toHaveProperty("aiSummary");
+    expect(Object.keys(realResult).sort()).toEqual(
+      Object.keys(honeyResult).sort(),
+    );
+    const realFindMany = argsAt(realMock, "treeMilestone.findMany");
+    expect(realFindMany.select).toMatchObject({ contestReason: true });
+    expect(realFindMany.select).not.toHaveProperty("aiSummary");
+  });
+
+  it("claimNextJuryAssignment falls back once to skip 0 take 50 when the sampled honeypot page has no eligible candidates", async () => {
+    const randomValues = [0.05, 0, 0];
+    let randomIndex = 0;
+    const random = () => {
+      const value = randomValues[randomIndex] ?? 0;
+      randomIndex += 1;
+      return value;
+    };
+    const mock = createPrismaMock();
+    mock.on("user.findUnique", () => ({
+      id: "steward-1",
+      username: "steward-1",
+      referrer: null,
+      trustTier: "STEWARD",
+      stewardSuspendedUntil: null,
+      points: 20,
+    }));
+    mock.on("juryAssignment.count", () => 0);
+    mock.on("juryAssignment.findMany", () => []);
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("treeMilestone.count", () => 60);
+    let honeypotPage = 0;
+    mock.on("treeMilestone.findMany", () => {
+      honeypotPage += 1;
+      if (honeypotPage === 1) {
+        return [makeCandidate("ineligible", { planterId: "steward-1" })];
+      }
+      return [makeCandidate("eligible")];
+    });
+    mock.on("juryAssignment.create", () => ({ id: "assignment-fallback" }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    const result = await stores.lifecycle.claimNextJuryAssignment(
+      { stewardId: "steward-1", random },
+      NOW,
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      assignmentId: "assignment-fallback",
+      contestReason: "Contest eligible",
+    });
+    const findManyCalls = mock
+      .callsFor("treeMilestone.findMany")
+      .map(
+        (call) =>
+          call.args as {
+            where?: { status?: unknown };
+            skip?: number;
+            take?: number;
+          },
+      );
+    expect(findManyCalls).toHaveLength(2);
+    expect(findManyCalls[0]).toMatchObject({ skip: 0, take: 25 });
+    expect(findManyCalls[1]).toMatchObject({ skip: 0, take: 50 });
+    expect(argsAt(mock, "juryAssignment.create").data).toMatchObject({
+      isHoneypot: true,
+      honeypotMilestoneId: "eligible",
+    });
+  });
+
+  it("submitJuryVote rejects demoted or suspended stewards before loading targets or mutating", async () => {
+    for (const userOverrides of [
+      { trustTier: "SEEDLING" },
+      {
+        trustTier: "STEWARD",
+        stewardSuspendedUntil: new Date(NOW.getTime() + HOUR_MS),
+      },
+    ]) {
+      const mock = setupVoteMock({ userOverrides });
+      const stores = createPrismaTreeStores(mock.prisma);
+
+      const result = await stores.lifecycle.submitJuryVote(
+        {
+          stewardId: "steward-1",
+          assignmentId: "jury-1",
+          isAuthentic: true,
+        },
+        NOW,
+      );
+
+      expect(result).toMatchObject({
+        ok: false,
+        failure: "forbidden",
+        status: 403,
+      });
+      expect(mock.callsFor("treeMilestone.findUnique")).toHaveLength(0);
+      expect(mock.callsFor("user.updateMany")).toHaveLength(0);
+      expect(mock.callsFor("milestoneVerification.create")).toHaveLength(0);
+      expect(mock.callsFor("juryAssignment.updateMany")).toHaveLength(0);
+    }
+  });
+
+  it("submitJuryVote rejects insufficient stake before mutations on both honeypot and real paths", async () => {
+    const honeypotMock = setupVoteMock({
+      honeypot: true,
+      userOverrides: { points: 0 },
+    });
+    const honeypotStores = createPrismaTreeStores(honeypotMock.prisma);
+
+    const honeypotResult = await honeypotStores.lifecycle.submitJuryVote(
+      {
+        stewardId: "steward-1",
+        assignmentId: "jury-1",
+        isAuthentic: true,
+      },
+      NOW,
+    );
+
+    expect(honeypotResult).toMatchObject({
+      ok: false,
+      failure: "insufficient_points",
+      status: 400,
+    });
+    expect(honeypotMock.callsFor("user.updateMany")).toHaveLength(0);
+    expect(honeypotMock.callsFor("juryAssignment.updateMany")).toHaveLength(0);
+    expect(honeypotMock.callsFor("epochShare.createMany")).toHaveLength(0);
+
+    const realMock = setupVoteMock({ userOverrides: { points: 0 } });
+    const realStores = createPrismaTreeStores(realMock.prisma);
+
+    const realResult = await realStores.lifecycle.submitJuryVote(
+      {
+        stewardId: "steward-1",
+        assignmentId: "jury-1",
+        isAuthentic: true,
+      },
+      NOW,
+    );
+
+    expect(realResult).toMatchObject({
+      ok: false,
+      failure: "insufficient_points",
+      status: 400,
+    });
+    expect(realMock.callsFor("user.updateMany")).toHaveLength(0);
+    expect(realMock.callsFor("milestoneVerification.create")).toHaveLength(0);
+    expect(realMock.callsFor("juryAssignment.updateMany")).toHaveLength(0);
+    expect(realMock.callsFor("tree.updateMany")).toHaveLength(0);
+  });
+
+  it("releaseJuryAssignment expires an active lease and enforces 404/403/409 guards", async () => {
+    const success = createPrismaMock();
+    success.on("juryAssignment.findUnique", () => ({
+      id: "jury-1",
+      stewardId: "steward-1",
+      status: "ASSIGNED",
+    }));
+    success.on("juryAssignment.updateMany", () => ({ count: 1 }));
+    const successStores = createPrismaTreeStores(success.prisma);
+
+    await expect(
+      successStores.lifecycle.releaseJuryAssignment(
+        { stewardId: "steward-1", assignmentId: "jury-1" },
+        NOW,
+      ),
+    ).resolves.toEqual({ ok: true, assignmentId: "jury-1" });
+    expect(argsAt(success, "juryAssignment.findUnique").select).toMatchObject({
+      id: true,
+      stewardId: true,
+      status: true,
+    });
+    expect(argsAt(success, "juryAssignment.updateMany")).toEqual({
+      where: { id: "jury-1", stewardId: "steward-1", status: "ASSIGNED" },
+      data: { status: "EXPIRED", expiresAt: NOW, updatedAt: NOW },
+    });
+
+    const missing = createPrismaMock();
+    missing.on("juryAssignment.findUnique", () => null);
+    const missingStores = createPrismaTreeStores(missing.prisma);
+    await expect(
+      missingStores.lifecycle.releaseJuryAssignment(
+        { stewardId: "steward-1", assignmentId: "missing" },
+        NOW,
+      ),
+    ).resolves.toEqual({
+      ok: false,
+      failure: "not_found",
+      status: 404,
+      message: "Jury assignment not found",
+    });
+    expect(missing.callsFor("juryAssignment.updateMany")).toHaveLength(0);
+
+    const wrongSteward = createPrismaMock();
+    wrongSteward.on("juryAssignment.findUnique", () => ({
+      id: "jury-1",
+      stewardId: "steward-2",
+      status: "ASSIGNED",
+    }));
+    const wrongStores = createPrismaTreeStores(wrongSteward.prisma);
+    await expect(
+      wrongStores.lifecycle.releaseJuryAssignment(
+        { stewardId: "steward-1", assignmentId: "jury-1" },
+        NOW,
+      ),
+    ).resolves.toEqual({
+      ok: false,
+      failure: "forbidden",
+      status: 403,
+      message: "This jury assignment belongs to another steward",
+    });
+    expect(wrongSteward.callsFor("juryAssignment.updateMany")).toHaveLength(0);
+
+    for (const status of ["EXPIRED", "SUBMITTED"]) {
+      const inactive = createPrismaMock();
+      inactive.on("juryAssignment.findUnique", () => ({
+        id: "jury-1",
+        stewardId: "steward-1",
+        status,
+      }));
+      const inactiveStores = createPrismaTreeStores(inactive.prisma);
+      await expect(
+        inactiveStores.lifecycle.releaseJuryAssignment(
+          { stewardId: "steward-1", assignmentId: "jury-1" },
+          NOW,
+        ),
+      ).resolves.toEqual({
+        ok: false,
+        failure: "assignment_not_active",
+        status: 409,
+        message: "This jury assignment is no longer active",
+      });
+      expect(inactive.callsFor("juryAssignment.updateMany")).toHaveLength(0);
+    }
   });
 });

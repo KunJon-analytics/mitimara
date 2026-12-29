@@ -159,7 +159,7 @@ export function createInMemoryMilestoneStore(
       aiReuploadUsed: milestone.aiReuploadUsed,
       rejectedAt:
         milestone.status === "AI_REJECTED"
-          ? cloneDate(milestone.updatedAt)
+          ? cloneDate(milestone.rejectedAt ?? milestone.updatedAt)
           : null,
       windowOpensAt: milestone.windowOpensAt
         ? cloneDate(milestone.windowOpensAt)
@@ -259,8 +259,9 @@ export function createInMemoryMilestoneStore(
               "Free re-upload has already been used",
             );
           }
+          const rejectedAt = milestone.rejectedAt ?? milestone.updatedAt;
           if (
-            now.getTime() - milestone.updatedAt.getTime() >
+            now.getTime() - rejectedAt.getTime() >
             verificationV2Config.aiRejectGraceHours * HOUR_MS
           ) {
             return failure(
@@ -376,6 +377,8 @@ export function createInMemoryMilestoneStore(
           aiVerdict: null,
           aiConfidence: null,
           aiSummary: null,
+          contestReason: null,
+          rejectedAt: null,
           aiRawSignals: null,
           aiReuploadUsed,
           updatedAt: cloneDate(now),
@@ -441,7 +444,8 @@ export function createInMemoryMilestoneStore(
           );
         }
         if (
-          now.getTime() - milestone.updatedAt.getTime() >
+          now.getTime() -
+            (milestone.rejectedAt ?? milestone.updatedAt).getTime() >
             verificationV2Config.aiRejectGraceHours * HOUR_MS ||
           (milestone.windowClosesAt != null &&
             now.getTime() > milestone.windowClosesAt.getTime())
@@ -480,6 +484,7 @@ export function createInMemoryMilestoneStore(
         state.milestones.set(milestone.id, {
           ...milestone,
           status: "OPEN_JURY",
+          contestReason: input.reason.trim(),
           escalatedJuryAt: cloneDate(now),
           updatedAt: cloneDate(now),
         });

@@ -89,6 +89,7 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
           status: "OPEN_JURY",
           escalatedJuryAt: NOW,
           aiSummary: "Needs jury review",
+          contestReason: "Planter says the sapling is behind the fence",
         }),
         makeMilestone({
           id: "milestone-hist",
@@ -96,6 +97,7 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
           status: "VERIFIED_AUTHENTIC",
           verifiedAt: daysFromNow(-5),
           aiSummary: "Historic",
+          contestReason: null,
         }),
       ],
       media: [
@@ -125,8 +127,12 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
         "latitude",
         "longitude",
         "exifStatus",
-        "aiSummary",
+        "contestReason",
       ].sort(),
+    );
+    expect(realResult).not.toHaveProperty("aiSummary");
+    expect(realResult.contestReason).toBe(
+      "Planter says the sapling is behind the fence",
     );
     expect(real.stores.juryAssignments.get(realResult.assignmentId)).toMatchObject({
       isHoneypot: false,
@@ -144,6 +150,7 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
     expect(Object.keys(honeyResult).sort()).toEqual(
       Object.keys(realResult).sort(),
     );
+    expect(honeyResult).toHaveProperty("contestReason", null);
     expect(JSON.stringify(honeyResult)).not.toContain("hidden-planter");
     expect(JSON.stringify(honeyResult)).not.toContain("isHoneypot");
     expect(honey.stores.juryAssignments.get(honeyResult.assignmentId)).toMatchObject({

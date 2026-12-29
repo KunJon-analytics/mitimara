@@ -154,7 +154,7 @@ function MilestoneCard({
     (closesAt === null || now <= closesAt.getTime());
   const verifiedLabel = formatDate(milestone.verifiedAt);
   const opensLabel = formatDate(opensAt);
-  const rejectedAt = new Date(milestone.updatedAt);
+  const rejectedAt = new Date(milestone.rejectedAt ?? milestone.updatedAt);
   const graceEndsAt = Number.isFinite(rejectedAt.getTime())
     ? new Date(
         rejectedAt.getTime() +

@@ -94,6 +94,8 @@ export const treeLifecycle: TreeLifecycle = {
     getTreeLifecycle().claimNextJuryAssignment(caller),
   submitJuryVote: (caller, input) =>
     getTreeLifecycle().submitJuryVote(caller, input),
+  releaseJuryAssignment: (caller, input) =>
+    getTreeLifecycle().releaseJuryAssignment(caller, input),
   claimOperationalRefill: (caller) =>
     getTreeLifecycle().claimOperationalRefill(caller),
 };

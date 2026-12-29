@@ -263,6 +263,7 @@ export async function queryNearbyTree(
     const trees = (await db.tree.findMany({
       where: {
         archivedAt: null,
+        status: { not: "FLAGGED" },
         planterId: { not: userId },
         OR: [
           { localBountyId: null },
@@ -278,7 +279,6 @@ export async function queryNearbyTree(
         ...buildGeoWhereFilter(box),
       },
       select: {
-        planter: { select: { username: true } },
         localBounty: {
           select: {
             centerLatitude: true,
@@ -374,7 +374,9 @@ export async function queryTreeById(
           windowOpensAt: true,
           windowClosesAt: true,
           openedLocalAt: true,
+          escalatedJuryAt: true,
           verifiedAt: true,
+          rejectedAt: true,
           aiSummary: true,
           aiReuploadUsed: true,
           legacyGrandfathered: true,

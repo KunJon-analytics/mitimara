@@ -666,6 +666,7 @@ describe("local bounty creator self-dealing ban — Prisma adapters", () => {
       mock.on("juryAssignment.findMany", () => []);
       mock.on("juryAssignment.create", () => ({ id: "assignment-1" }));
       mock.on("milestoneVerification.findMany", () => []);
+      mock.on("treeMilestone.count", () => (candidate ? 1 : 0));
       mock.on("treeMilestone.findMany", (args) => {
         const status = (
           args as { where?: { status?: unknown } }

@@ -2,7 +2,11 @@
 
 import { requireCaller } from "@/lib/auth";
 import { treeLifecycle } from "@/lib/trees";
-import { juryClaimSchema, juryVoteSchema } from "@/lib/validations/tree";
+import {
+  juryClaimSchema,
+  juryReleaseSchema,
+  juryVoteSchema,
+} from "@/lib/validations/tree";
 
 export async function claimJuryAssignment(params: unknown) {
   const validatedFields = juryClaimSchema.safeParse(params);
@@ -37,7 +41,7 @@ export async function claimJuryAssignment(params: unknown) {
       latitude: result.latitude,
       longitude: result.longitude,
       exifStatus: result.exifStatus,
-      aiSummary: result.aiSummary,
+      contestReason: result.contestReason,
     },
   };
 }
@@ -77,5 +81,39 @@ export async function submitJuryVote(params: unknown) {
     suspendedUntil: result.suspendedUntil,
     settled: result.settled,
     milestoneStatus: result.milestoneStatus,
+  };
+}
+
+export async function releaseJuryAssignment(params: unknown) {
+  const validatedFields = juryReleaseSchema.safeParse(params);
+
+  if (!validatedFields.success) {
+    return { success: false as const, error: "Invalid Params" };
+  }
+
+  const { accessToken, assignmentId } = validatedFields.data;
+
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+
+  const result = await treeLifecycle.releaseJuryAssignment(auth.caller, {
+    assignmentId,
+  });
+
+  if (!result.ok) {
+    return {
+      success: false as const,
+      error: result.message,
+      inactive:
+        result.failure === "assignment_not_active" ||
+        result.failure === "not_found",
+    };
+  }
+
+  return {
+    success: true as const,
+    assignmentId: result.assignmentId,
   };
 }

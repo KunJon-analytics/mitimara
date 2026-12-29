@@ -939,6 +939,20 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     }
   }
 
+  async function releaseJuryAssignment(
+    caller: TreeCaller,
+    input: { assignmentId: string },
+  ): Promise<TreeResult<{ assignmentId: string }>> {
+    try {
+      return await stores.lifecycle.releaseJuryAssignment(
+        { stewardId: caller.id, assignmentId: input.assignmentId },
+        now(),
+      );
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
   async function claimOperationalRefill(
     caller: TreeCaller,
   ): Promise<TreeResult<{ points: number }>> {
@@ -965,6 +979,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     submitLocalVerification,
     claimNextJuryAssignment,
     submitJuryVote,
+    releaseJuryAssignment,
     claimOperationalRefill,
   };
 }

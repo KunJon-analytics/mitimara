@@ -162,6 +162,8 @@ export type InMemoryTreeMilestone = {
   aiVerdict: AiScreenVerdict | null;
   aiConfidence: number | null;
   aiSummary: string | null;
+  contestReason?: string | null;
+  rejectedAt?: Date | null;
   aiRawSignals?: unknown;
   aiReuploadUsed: boolean;
   legacyGrandfathered: boolean;
@@ -451,6 +453,7 @@ function cloneMilestone(
       ? cloneDate(milestone.escalatedJuryAt)
       : null,
     verifiedAt: milestone.verifiedAt ? cloneDate(milestone.verifiedAt) : null,
+    rejectedAt: milestone.rejectedAt ? cloneDate(milestone.rejectedAt) : null,
     createdAt: cloneDate(milestone.createdAt),
     updatedAt: cloneDate(milestone.updatedAt),
   };

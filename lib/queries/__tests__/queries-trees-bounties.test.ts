@@ -391,8 +391,9 @@ describe("queryNearbyTree", () => {
       { localBountyId: null },
       { localBounty: { is: { creatorId: { not: "u1" } } } },
     ]);
-    expect(args.where.status).toBeUndefined();
+    expect(args.where.status).toEqual({ not: "FLAGGED" });
     expect(args.select).not.toHaveProperty("verifications");
+    expect(args.select).not.toHaveProperty("planter");
     expect(args.select).toMatchObject({
       milestones: {
         where: { status: "OPEN_LOCAL" },
@@ -456,6 +457,10 @@ describe("tree single and list queries", () => {
     });
     expect(args.select.planter).toEqual({
       select: { id: true, username: true, supporterUntil: true },
+    });
+    expect(args.select.milestones.select).toMatchObject({
+      rejectedAt: true,
+      escalatedJuryAt: true,
     });
   });
 
