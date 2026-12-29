@@ -92,6 +92,7 @@ describe("zero-env isolation for lib/ai seam", () => {
       "getMaraAssistant",
       "getTreeRecommender",
       "getTreeRecommendationWorkers",
+      "getTreeRecommendationRecovery",
       "getKnowledgeIndexer",
     ]) {
       expect(source, getter).toMatch(

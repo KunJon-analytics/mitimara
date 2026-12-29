@@ -31,6 +31,10 @@ type FailurePayload = {
 };
 
 type CapturedConfig = {
+  id?: unknown;
+  triggers?: unknown;
+  retries?: unknown;
+  timeouts?: unknown;
   onFailure: (args: FailurePayload) => Promise<void>;
 };
 
@@ -52,6 +56,17 @@ function failurePayload(
     step,
   };
 }
+
+describe("treeRecommendationRequested configuration", () => {
+  it("keeps id and trigger while configuring retries and a 10m finish timeout", () => {
+    expect(config.id).toBe("process-tree-recommendation");
+    expect(config.triggers).toEqual([
+      { event: "tree.recommendation.requested" },
+    ]);
+    expect(config.retries).toBe(2);
+    expect(config.timeouts).toEqual({ finish: "10m" });
+  });
+});
 
 describe("treeRecommendationRequested onFailure", () => {
   beforeEach(() => {

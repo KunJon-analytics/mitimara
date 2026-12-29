@@ -43,6 +43,38 @@ const validRecommendation: TreeRecommendationFields = {
   recommendationReason: "Thrives in the local climate.",
 };
 
+const SHORT_RECOMMENDATION_FIELDS = [
+  "commonName",
+  "scientificName",
+  "plantingSeason",
+  "plantingDepth",
+  "spacing",
+  "growthRate",
+  "matureHeight",
+  "matureWidth",
+  "recommendedClimate",
+] as const;
+
+const MEDIUM_RECOMMENDATION_FIELDS = [
+  "wateringNeeds",
+  "sunlightNeeds",
+  "soilRequirements",
+  "carbonSequestration",
+  "wildlifeValue",
+] as const;
+
+const LONG_RECOMMENDATION_FIELDS = [
+  "description",
+  "otherBenefits",
+  "recommendationReason",
+] as const;
+
+const REQUIRED_RECOMMENDATION_STRING_FIELDS = [
+  ...SHORT_RECOMMENDATION_FIELDS,
+  ...MEDIUM_RECOMMENDATION_FIELDS,
+  ...LONG_RECOMMENDATION_FIELDS,
+] as const;
+
 describe("recommendation rules", () => {
   it("validates all 19 fields with recommendationSchema", () => {
     const shape = (
@@ -70,6 +102,120 @@ describe("recommendation rules", () => {
     const missing = { ...validRecommendation } as Record<string, unknown>;
     delete missing.commonName;
     expect(recommendationSchema.safeParse(missing).success).toBe(false);
+  });
+
+  it("trims every string field and allows an empty indigenousUses value", () => {
+    const padded: Record<string, unknown> = { ...validRecommendation };
+    for (const field of [
+      ...REQUIRED_RECOMMENDATION_STRING_FIELDS,
+      "indigenousUses",
+    ] as const) {
+      padded[field] = `  ${validRecommendation[field]}  `;
+    }
+
+    const parsed = recommendationSchema.safeParse(padded);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toEqual(validRecommendation);
+    }
+
+    for (const empty of ["", "   ", "\t\n"]) {
+      const withEmptyUses = recommendationSchema.safeParse({
+        ...validRecommendation,
+        indigenousUses: empty,
+      });
+      expect(withEmptyUses.success).toBe(true);
+      if (withEmptyUses.success) {
+        expect(withEmptyUses.data.indigenousUses).toBe("");
+      }
+    }
+  });
+
+  it("rejects blank or whitespace-only required strings but not nativeToRegion", () => {
+    for (const field of REQUIRED_RECOMMENDATION_STRING_FIELDS) {
+      for (const blank of ["", "   ", "\t\n"]) {
+        expect(
+          recommendationSchema.safeParse({
+            ...validRecommendation,
+            [field]: blank,
+          }).success,
+          field,
+        ).toBe(false);
+      }
+    }
+
+    expect(
+      recommendationSchema.safeParse({
+        ...validRecommendation,
+        nativeToRegion: false,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("bounds string lengths at 120, 300, and 1000 characters (indigenousUses max 1000)", () => {
+    for (const field of SHORT_RECOMMENDATION_FIELDS) {
+      expect(
+        recommendationSchema.safeParse({
+          ...validRecommendation,
+          [field]: "a".repeat(120),
+        }).success,
+        `${field} 120`,
+      ).toBe(true);
+      expect(
+        recommendationSchema.safeParse({
+          ...validRecommendation,
+          [field]: "a".repeat(121),
+        }).success,
+        `${field} 121`,
+      ).toBe(false);
+    }
+
+    for (const field of MEDIUM_RECOMMENDATION_FIELDS) {
+      expect(
+        recommendationSchema.safeParse({
+          ...validRecommendation,
+          [field]: "a".repeat(300),
+        }).success,
+        `${field} 300`,
+      ).toBe(true);
+      expect(
+        recommendationSchema.safeParse({
+          ...validRecommendation,
+          [field]: "a".repeat(301),
+        }).success,
+        `${field} 301`,
+      ).toBe(false);
+    }
+
+    for (const field of LONG_RECOMMENDATION_FIELDS) {
+      expect(
+        recommendationSchema.safeParse({
+          ...validRecommendation,
+          [field]: "a".repeat(1000),
+        }).success,
+        `${field} 1000`,
+      ).toBe(true);
+      expect(
+        recommendationSchema.safeParse({
+          ...validRecommendation,
+          [field]: "a".repeat(1001),
+        }).success,
+        `${field} 1001`,
+      ).toBe(false);
+    }
+
+    expect(
+      recommendationSchema.safeParse({
+        ...validRecommendation,
+        indigenousUses: "a".repeat(1000),
+      }).success,
+    ).toBe(true);
+    expect(
+      recommendationSchema.safeParse({
+        ...validRecommendation,
+        indigenousUses: "a".repeat(1001),
+      }).success,
+    ).toBe(false);
   });
 
   it("builds a recommendation prompt containing only location and climate values", () => {

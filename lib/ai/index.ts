@@ -27,7 +27,10 @@ import type {
   TreeVisionScreener,
 } from "./types";
 import { createTreeVisionScreener } from "./vision-screener";
-import { createTreeRecommendationWorkers } from "./workers";
+import {
+  createTreeRecommendationRecovery,
+  createTreeRecommendationWorkers,
+} from "./workers";
 
 type Env = (typeof import("@/env.mjs"))["env"];
 
@@ -272,6 +275,28 @@ async function getTreeRecommendationWorkers(): Promise<TreeRecommendationWorkers
   return treeRecommendationWorkersPromise;
 }
 
+let treeRecommendationRecoveryPromise:
+  | Promise<Pick<TreeRecommendationWorkers, "fail" | "expireStalePending">>
+  | undefined;
+
+async function getTreeRecommendationRecovery(): Promise<
+  Pick<TreeRecommendationWorkers, "fail" | "expireStalePending">
+> {
+  if (!treeRecommendationRecoveryPromise) {
+    treeRecommendationRecoveryPromise = (async () => {
+      const { prisma } = await import("@/lib/prisma");
+      return createTreeRecommendationRecovery({
+        store: createPrismaTreeRecommendationStore(prisma),
+        cost: TREE_RECOMMENDATION_COST,
+      });
+    })().catch((error: unknown) => {
+      treeRecommendationRecoveryPromise = undefined;
+      throw error;
+    });
+  }
+  return treeRecommendationRecoveryPromise;
+}
+
 let treeVisionScreenerPromise: Promise<TreeVisionScreener> | undefined;
 
 async function getTreeVisionScreener(): Promise<TreeVisionScreener> {
@@ -336,8 +361,12 @@ export const treeRecommendationWorkers: TreeRecommendationWorkers = {
     return workers.process(requestId, steps);
   },
   async fail(requestId, steps, refundKind) {
-    const workers = await getTreeRecommendationWorkers();
-    return workers.fail(requestId, steps, refundKind);
+    const recovery = await getTreeRecommendationRecovery();
+    return recovery.fail(requestId, steps, refundKind);
+  },
+  async expireStalePending(steps, options) {
+    const recovery = await getTreeRecommendationRecovery();
+    return recovery.expireStalePending(steps, options);
   },
 };
 

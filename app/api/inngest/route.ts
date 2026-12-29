@@ -25,6 +25,7 @@ import { screenMilestoneEvent } from "@/inngest/functions/trees/screen-milestone
 import { treeReportedEvent } from "@/inngest/functions/trees/new-report";
 import { reportResolvedEvent } from "@/inngest/functions/trees/report-resolved";
 import { treeRecommendationRequested } from "@/inngest/functions/tree-recommendations/requested";
+import { expireStaleTreeRecommendations } from "@/inngest/functions/tree-recommendations/expire-stale";
 import { deleteMediaFile } from "@/inngest/functions/media/delete-file";
 import { deleteUploadThingFile } from "@/inngest/functions/uploadthing/delete-file";
 import { deleteCloudinaryFile } from "@/inngest/functions/cloudinary/delete-file";
@@ -66,6 +67,7 @@ export const { GET, POST, PUT } = serve({
     treeReportedEvent,
     reportResolvedEvent,
     treeRecommendationRequested,
+    expireStaleTreeRecommendations,
     deleteCloudinaryFile,
     closeRewardEpoch,
     expireUnclaimedPayouts,

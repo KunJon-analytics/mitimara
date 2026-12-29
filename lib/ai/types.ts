@@ -209,6 +209,20 @@ export type TreeRecommendationCompleteResult =
   | Readonly<{ outcome: "completed"; id: string }>
   | Readonly<{ outcome: "not_pending" }>;
 
+export type TreeRecommendationExpireStaleOptions = Readonly<{
+  now?: Date;
+  staleAfterMinutes?: number;
+  limit?: number;
+}>;
+
+export type TreeRecommendationExpireStaleResult = Readonly<{
+  scanned: number;
+  expired: number;
+  skipped: number;
+  failed: number;
+  refundedPoints: number;
+}>;
+
 export type TreeRecommendationDebitKind = "free_rec" | "points";
 
 export type TreeRecommendationCreateResult =
@@ -323,6 +337,10 @@ export type TreeRecommendationWorkers = Readonly<{
     steps: AiStepPort,
     refundKind?: TreeRecommendationDebitKind,
   ): Promise<TreeRecommendationFailResult>;
+  expireStalePending(
+    steps: AiStepPort,
+    options?: TreeRecommendationExpireStaleOptions,
+  ): Promise<TreeRecommendationExpireStaleResult>;
 }>;
 
 export type TreeRecommendationWorkerDeps = Readonly<{
@@ -331,6 +349,10 @@ export type TreeRecommendationWorkerDeps = Readonly<{
   climate: ClimateResolver;
   images: SpeciesImageFinder;
   cost: number;
+  generationTimeoutMs?: number;
+  maxOutputTokens?: number;
+  maxRetries?: number;
+  now?: () => Date;
 }>;
 
 export type ReindexReport = Readonly<{

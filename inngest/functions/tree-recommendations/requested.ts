@@ -35,6 +35,8 @@ export const treeRecommendationRequested = inngest.createFunction(
   {
     id: "process-tree-recommendation",
     triggers: [{ event: "tree.recommendation.requested" }],
+    retries: 2,
+    timeouts: { finish: "10m" },
     onFailure: async ({ event, step }) => {
       const eventData =
         isRecord(event.data) &&

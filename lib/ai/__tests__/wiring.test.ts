@@ -260,6 +260,82 @@ describe("tree recommendation Inngest wiring", () => {
     ).toEqual([]);
     expect(source).not.toMatch(/prisma\.|generateObject|recAgentModel/);
   });
+
+  it("configures retries and a 10m finish timeout on the requested worker", () => {
+    const source = readSource(functionPath);
+
+    expect(source).toMatch(/retries:\s*2\b/);
+    expect(source).toMatch(/timeouts:\s*\{\s*finish:\s*["']10m["']\s*\}/);
+  });
+
+  it("wires the stale recommendation sweeper cron and registers it in app/api/inngest/route.ts", () => {
+    const sweeperPath = "inngest/functions/tree-recommendations/expire-stale.ts";
+    expect(existsSync(join(projectRoot, sweeperPath))).toBe(true);
+    const source = readSource(sweeperPath);
+
+    expect(source).toMatch(/export\s+const\s+expireStaleTreeRecommendations\b/);
+    expect(source).toMatch(/id:\s*["']tree-recommendations\/stale\.expire["']/);
+    expect(source).toMatch(
+      /triggers:\s*\[\s*\{\s*cron:\s*["']\*\/15 \* \* \* \*["']\s*\}\s*\]/,
+    );
+    expect(source).toMatch(
+      /import\s*\{[^}]*\bcreateInngestAiStepPort\b[^}]*\}\s*from\s*["']@\/lib\/ai["']/,
+    );
+    expect(source).toMatch(
+      /import\s*\{[^}]*\btreeRecommendationWorkers\b[^}]*\}\s*from\s*["']@\/lib\/ai["']/,
+    );
+    expect(source).toMatch(/treeRecommendationWorkers\.expireStalePending\s*\(/);
+    expect(source).toMatch(
+      /createInngestAiStepPort\(\s*step\s+as\s+unknown\s+as\s+Parameters<typeof\s+createInngestAiStepPort>\[0\]\s*,?\s*\)/,
+    );
+
+    const routeSource = readSource("app/api/inngest/route.ts");
+    expect(routeSource).toMatch(
+      /import\s*\{[^}]*\bexpireStaleTreeRecommendations\b[^}]*\}\s*from\s*["']@\/inngest\/functions\/tree-recommendations\/expire-stale["']/,
+    );
+    expect(routeSource).toMatch(
+      /functions:\s*\[[\s\S]*?\bexpireStaleTreeRecommendations\b[\s\S]*?\]/,
+    );
+  });
+
+  it("gives fail and expireStalePending a Prisma-only recovery getter without env or LLM keys", () => {
+    const source = readSource("lib/ai/index.ts");
+    const recoveryStart = source.indexOf(
+      "async function getTreeRecommendationRecovery",
+    );
+    const recoveryEnd = source.indexOf(
+      "let treeVisionScreenerPromise",
+      recoveryStart,
+    );
+    expect(recoveryStart).toBeGreaterThan(-1);
+    expect(recoveryEnd).toBeGreaterThan(recoveryStart);
+    const recoveryBlock = source.slice(recoveryStart, recoveryEnd);
+
+    expect(recoveryBlock).toMatch(/import\(\s*["']@\/lib\/prisma["']\s*\)/);
+    expect(recoveryBlock).toMatch(/createTreeRecommendationRecovery\s*\(/);
+    expect(recoveryBlock).toMatch(/TREE_RECOMMENDATION_COST/);
+    expect(recoveryBlock).not.toMatch(
+      /getEnv|getLanguageModel|UNSPLASH|OPENROUTER_API_KEY|NANOGPT_API_KEY|getOpenRouter|getNanoGpt/,
+    );
+
+    const facadeStart = source.indexOf(
+      "export const treeRecommendationWorkers",
+    );
+    const facadeEnd = source.indexOf(
+      "export const treeVisionScreener",
+      facadeStart,
+    );
+    expect(facadeStart).toBeGreaterThan(-1);
+    expect(facadeEnd).toBeGreaterThan(facadeStart);
+    const facade = source.slice(facadeStart, facadeEnd);
+
+    expect(facade).toMatch(
+      /async\s+fail\s*\([\s\S]*?getTreeRecommendationRecovery\s*\(\s*\)/,
+    );
+    expect(facade).toMatch(
+      /async\s+expireStalePending\s*\([\s\S]*?getTreeRecommendationRecovery\s*\(\s*\)/,
+    );
+  });
 });
 
 describe("AI env override configuration", () => {

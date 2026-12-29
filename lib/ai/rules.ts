@@ -255,29 +255,45 @@ export function isAllowedPublicOrigin(
 export const SAFE_RECOMMENDATION_FAILURE_MESSAGE =
   "We couldn't generate a tree recommendation right now. Please try again later.";
 
+function shortRecommendationText(description: string) {
+  return z.string().trim().min(1).max(120).describe(description);
+}
+
+function mediumRecommendationText(description: string) {
+  return z.string().trim().min(1).max(300).describe(description);
+}
+
+function longRecommendationText(description: string) {
+  return z.string().trim().min(1).max(1000).describe(description);
+}
+
 export const recommendationSchema: z.ZodType<TreeRecommendationFields> =
   z.object({
-    commonName: z.string().describe("Name of the tree"),
-    scientificName: z.string().describe("Scientific name"),
-    description: z.string().describe("Brief description of the tree"),
-    plantingSeason: z.string().describe("Best season to plant"),
-    plantingDepth: z.string().describe("How deep to plant"),
-    spacing: z.string().describe("How far from other trees/structures"),
-    wateringNeeds: z.string().describe("Watering requirements"),
-    sunlightNeeds: z.string().describe("Sunlight requirements"),
-    soilRequirements: z.string().describe("Soil preferences"),
-    growthRate: z.string().describe("How fast it grows"),
-    matureHeight: z.string().describe("Height at maturity"),
-    matureWidth: z.string().describe("Width at maturity"),
-    recommendedClimate: z.string().describe("Ideal climate"),
+    commonName: shortRecommendationText("Name of the tree"),
+    scientificName: shortRecommendationText("Scientific name"),
+    description: longRecommendationText("Brief description of the tree"),
+    plantingSeason: shortRecommendationText("Best season to plant"),
+    plantingDepth: shortRecommendationText("How deep to plant"),
+    spacing: shortRecommendationText("How far from other trees/structures"),
+    wateringNeeds: mediumRecommendationText("Watering requirements"),
+    sunlightNeeds: mediumRecommendationText("Sunlight requirements"),
+    soilRequirements: mediumRecommendationText("Soil preferences"),
+    growthRate: shortRecommendationText("How fast it grows"),
+    matureHeight: shortRecommendationText("Height at maturity"),
+    matureWidth: shortRecommendationText("Width at maturity"),
+    recommendedClimate: shortRecommendationText("Ideal climate"),
     nativeToRegion: z.boolean().describe("true or false"),
-    indigenousUses: z.string().describe("Traditional uses if any"),
-    carbonSequestration: z.string().describe("Carbon capture ability"),
-    wildlifeValue: z.string().describe("Benefits to wildlife"),
-    otherBenefits: z.string().describe("Additional benefits"),
-    recommendationReason: z
+    indigenousUses: z
       .string()
-      .describe("Why this tree is recommended for this location"),
+      .trim()
+      .max(1000)
+      .describe("Traditional uses if any"),
+    carbonSequestration: mediumRecommendationText("Carbon capture ability"),
+    wildlifeValue: mediumRecommendationText("Benefits to wildlife"),
+    otherBenefits: longRecommendationText("Additional benefits"),
+    recommendationReason: longRecommendationText(
+      "Why this tree is recommended for this location",
+    ),
   });
 
 export const aiVisionScreenSchema: z.ZodType<AiVisionScreenOutput> = z.object({
