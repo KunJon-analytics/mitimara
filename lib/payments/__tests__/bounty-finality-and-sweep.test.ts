@@ -165,6 +165,71 @@ describe("bounty finality constants and rules", () => {
     });
   });
 
+  it("rejects PLANTING-stage survival tranche claims with 409 PENDING_STAGE_TREES_MESSAGE while pendingStageTrees > 0", () => {
+    const base: SurvivalTrancheClaimSnapshot = {
+      reward: {
+        id: "tranche-planting",
+        userId: CALLER.id,
+        uid: CALLER.uid,
+        stage: "PLANTING",
+        isClaimed: false,
+        treesPlanted: 1,
+        treesVerified: 0,
+        claimedAmount: null,
+        bounty: {
+          id: "bounty-1",
+          totalBounty: 100,
+          bountyClaimed: 10,
+          paymentId: "pay-1",
+          mode: "SURVIVAL_ESCROW",
+          endDate: new Date(NOW.getTime() - DAY_MS),
+          survival90SweptAt: null,
+          survival365SweptAt: null,
+          stageRewards: [
+            {
+              userId: CALLER.id,
+              treesPlanted: 1,
+              treesVerified: 0,
+              isClaimed: false,
+              claimedAmount: null,
+            },
+            {
+              userId: "user-2",
+              treesPlanted: 1,
+              treesVerified: 0,
+              isClaimed: false,
+              claimedAmount: null,
+            },
+          ],
+          pendingStageTrees: 1,
+        },
+      },
+    };
+
+    expect(decideSurvivalTrancheClaim(base, CALLER.id, NOW)).toEqual({
+      action: "reject",
+      code: "not_claimable",
+      status: 409,
+      message: PENDING_STAGE_TREES_MESSAGE,
+    });
+
+    const cleared: SurvivalTrancheClaimSnapshot = {
+      reward: {
+        ...base.reward!,
+        bounty: {
+          ...base.reward!.bounty,
+          pendingStageTrees: 0,
+        },
+      },
+    };
+
+    expect(decideSurvivalTrancheClaim(cleared, CALLER.id, NOW)).toEqual({
+      action: "claim",
+      amount: 13.5,
+      uid: CALLER.uid,
+    });
+  });
+
   it("propagates pendingStageTrees from the in-memory bounty seed into claim decisions", async () => {
     const pendingHarness = createTestPaymentHarness({
       now: NOW,
@@ -738,6 +803,60 @@ describe("buildPendingBountyStageTreesWhere", () => {
         "SURVIVAL_365D",
       ),
     ).toBe(false);
+  });
+
+  it("matches upstream PLANTING open AWAITING_EVIDENCE windows for SURVIVAL_90D and SURVIVAL_365D, excluding abandoned null windows", () => {
+    const openWindowTree: TestTree = {
+      localBountyId: "bounty-1",
+      milestones: [
+        {
+          stage: "PLANTING",
+          status: "AWAITING_EVIDENCE",
+          windowClosesAt: new Date(NOW.getTime() + DAY_MS),
+        },
+      ],
+    };
+    const abandonedTree: TestTree = {
+      localBountyId: "bounty-1",
+      milestones: [
+        {
+          stage: "PLANTING",
+          status: "AWAITING_EVIDENCE",
+          windowClosesAt: null,
+        },
+      ],
+    };
+
+    expect(matchesStage(openWindowTree, "SURVIVAL_90D")).toBe(true);
+    expect(matchesStage(openWindowTree, "SURVIVAL_365D")).toBe(true);
+    expect(matchesStage(abandonedTree, "SURVIVAL_90D")).toBe(false);
+    expect(matchesStage(abandonedTree, "SURVIVAL_365D")).toBe(false);
+  });
+
+  it("matches upstream pending legacy trees without milestones for SURVIVAL_90D and SURVIVAL_365D, but not legacy trees with milestones", () => {
+    for (const status of LEGACY_PENDING_TREE_STATUSES) {
+      const legacyPendingTree: TestTree = {
+        localBountyId: "bounty-1",
+        status,
+        milestones: [],
+      };
+      expect(matchesStage(legacyPendingTree, "SURVIVAL_90D")).toBe(true);
+      expect(matchesStage(legacyPendingTree, "SURVIVAL_365D")).toBe(true);
+    }
+
+    const legacyWithMilestone: TestTree = {
+      localBountyId: "bounty-1",
+      status: "LISTED",
+      milestones: [
+        {
+          stage: "PLANTING",
+          status: "VERIFIED_AUTHENTIC",
+          legacyGrandfathered: true,
+        },
+      ],
+    };
+    expect(matchesStage(legacyWithMilestone, "SURVIVAL_90D")).toBe(false);
+    expect(matchesStage(legacyWithMilestone, "SURVIVAL_365D")).toBe(false);
   });
 });
 
@@ -1475,6 +1594,119 @@ describe("sweepExpiredBountyTranches finality, empty tranches, dust, and QUICK_P
       }),
     ).toMatchObject({ sweptQuickCount: 0, totalSweptPi: 0 });
     expect(pending.bounties[0]?.bountyClaimed).toBe(0.5);
+  });
+
+  it("skips SURVIVAL_ESCROW bounties whose claimed tranche row has claimedAmount null", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        {
+          id: "bounty-1",
+          totalBounty: 100,
+          bountyClaimed: 37,
+          paymentId: "pay-fund",
+          mode: "SURVIVAL_ESCROW",
+          endDate: new Date(NOW.getTime() - 411 * DAY_MS),
+        },
+      ],
+      tranches: [
+        {
+          id: "legacy-claimed",
+          localBountyId: "bounty-1",
+          stage: "PLANTING",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: null,
+        },
+      ],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 0,
+      swept365Count: 0,
+      sweptQuickCount: 0,
+      totalSweptPi: 0,
+    });
+    expect(fake.bounties[0]).toMatchObject({
+      bountyClaimed: 37,
+      survival90SweptAt: null,
+      survival365SweptAt: null,
+    });
+    expect(fake.pots.get(POT_NAME)).toBe(5);
+  });
+
+  it("stamps zero-delta empty SURVIVAL_90D and SURVIVAL_365D stages and stays idempotent", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        {
+          id: "bounty-1",
+          totalBounty: 0.0000001,
+          bountyClaimed: 0,
+          paymentId: "pay-fund",
+          mode: "SURVIVAL_ESCROW",
+          endDate: new Date(NOW.getTime() - 411 * DAY_MS),
+        },
+      ],
+      pots: { [POT_NAME]: 0 },
+    });
+    const options = {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    };
+
+    const first = await sweepExpiredBountyTranches(
+      fake.prisma as never,
+      options,
+    );
+    expect(first).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 1,
+      swept365Count: 1,
+      sweptQuickCount: 0,
+    });
+    expect(first.totalSweptPi).toBeCloseTo(0.0000001, 10);
+    expect(fake.bounties[0]?.bountyClaimed).toBeCloseTo(0.0000001, 10);
+    expect(fake.bounties[0]).toMatchObject({
+      survival90SweptAt: NOW,
+      survival365SweptAt: NOW,
+    });
+    expect(fake.pots.get(POT_NAME)).toBeCloseTo(0.0000001, 10);
+
+    const transactionCountAfterFirst =
+      fake.prisma.$transaction.mock.calls.length;
+    const second = await sweepExpiredBountyTranches(
+      fake.prisma as never,
+      options,
+    );
+    expect(second).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 0,
+      swept365Count: 0,
+      sweptQuickCount: 0,
+      totalSweptPi: 0,
+    });
+    expect(fake.prisma.$transaction.mock.calls.length).toBe(
+      transactionCountAfterFirst,
+    );
+    expect(fake.bounties[0]).toMatchObject({
+      survival90SweptAt: NOW,
+      survival365SweptAt: NOW,
+    });
   });
 
   it("skips opening a transaction when nothing remains and no unlocked survival stage is unstamped", async () => {

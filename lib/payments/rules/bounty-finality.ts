@@ -87,6 +87,19 @@ export function buildPendingBountyStageTreesWhere(
           },
         },
         {
+          milestones: {
+            some: {
+              stage: "PLANTING",
+              status: "AWAITING_EVIDENCE",
+              windowClosesAt: { gt: now },
+            },
+          },
+        },
+        {
+          milestones: { none: {} },
+          status: LEGACY_PENDING_IN,
+        },
+        {
           dateVerified: { gt: day90Cutoff },
           milestones: {
             some: {
@@ -122,11 +135,24 @@ export function buildPendingBountyStageTreesWhere(
       {
         milestones: {
           some: {
+            stage: "PLANTING",
+            status: "AWAITING_EVIDENCE",
+            windowClosesAt: { gt: now },
+          },
+        },
+      },
+      {
+        milestones: {
+          some: {
             stage: "SURVIVAL_90D",
             status: "AWAITING_EVIDENCE",
             windowClosesAt: { gt: now },
           },
         },
+      },
+      {
+        milestones: { none: {} },
+        status: LEGACY_PENDING_IN,
       },
       {
         dateVerified: { gt: day365Cutoff },

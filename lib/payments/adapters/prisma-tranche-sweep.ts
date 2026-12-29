@@ -272,19 +272,26 @@ async function sweepSurvivalBounty(
           if (!isNewlySweepable(info)) continue;
           const delta =
             info.stageUnusedStroops - (allocated.get(info.stage) ?? 0);
-          if (delta <= 0) continue;
-          deltaStroops += delta;
+          if (delta > 0) {
+            deltaStroops += delta;
+          }
           if (info.stage === "PLANTING") {
-            sweptPlantingCount += 1;
+            if (delta > 0) {
+              sweptPlantingCount += 1;
+            }
           } else if (info.stage === "SURVIVAL_90D") {
-            swept90Count += 1;
             if (info.activeRowCount === 0) {
               stamp90 = true;
             }
+            if (delta > 0 || stamp90) {
+              swept90Count += 1;
+            }
           } else {
-            swept365Count += 1;
             if (info.activeRowCount === 0) {
               stamp365 = true;
+            }
+            if (delta > 0 || stamp365) {
+              swept365Count += 1;
             }
           }
         }
