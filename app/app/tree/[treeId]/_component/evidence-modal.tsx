@@ -15,7 +15,7 @@ import {
   CredenzaTitle,
   CredenzaTrigger,
 } from "@/components/ui/credenza";
-import { treeLogicConfig } from "@/config/rules";
+import { treeLogicConfig, verificationV2Config } from "@/config/rules";
 import type * as $Enums from "@/generated/prisma/enums";
 import type { TreeMilestoneSummary } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,8 @@ const DELETABLE_MILESTONE_STATUSES = [
   "AI_SCREENING",
   "OPEN_LOCAL",
 ] as const;
+
+const HOUR_MS = 60 * 60 * 1000;
 
 function canDeleteEvidence({
   evidence,
@@ -70,7 +72,7 @@ function canDeleteEvidence({
     ) {
       return false;
     }
-    if (milestone.stage === "PLANTING" && verificationStarted) {
+    if ((milestone.verificationCount ?? 0) > 0) {
       return false;
     }
     if (
@@ -87,7 +89,13 @@ function canDeleteEvidence({
   const planting = milestones.find(
     (milestone) => milestone.stage === "PLANTING",
   );
-  return planting?.status !== "OPEN_JURY";
+  if (!planting) {
+    return true;
+  }
+  return (
+    planting.status !== "OPEN_JURY" &&
+    (planting.verificationCount ?? 0) === 0
+  );
 }
 
 function EvidencePreview({
@@ -123,20 +131,73 @@ function findUploadablePlantingMilestone(
   if (!planting) {
     return null;
   }
+  if ((planting.verificationCount ?? 0) > 0) {
+    return null;
+  }
+  const now = Date.now();
+  const closesOk =
+    planting.windowClosesAt === null ||
+    new Date(planting.windowClosesAt).getTime() >= now;
+  if (!closesOk) {
+    return null;
+  }
   if (planting.status === "AI_REJECTED") {
-    return planting.aiReuploadUsed ? null : planting;
+    if (planting.aiReuploadUsed) {
+      return null;
+    }
+    const rejectedAt = new Date(planting.rejectedAt ?? planting.updatedAt);
+    if (!Number.isFinite(rejectedAt.getTime())) {
+      return null;
+    }
+    if (
+      now - rejectedAt.getTime() >
+      verificationV2Config.aiRejectGraceHours * HOUR_MS
+    ) {
+      return null;
+    }
+    return planting;
   }
   if (planting.status !== "AWAITING_EVIDENCE") {
     return null;
   }
-  const now = Date.now();
   const opensOk =
     planting.windowOpensAt === null ||
     new Date(planting.windowOpensAt).getTime() <= now;
-  const closesOk =
-    planting.windowClosesAt === null ||
-    new Date(planting.windowClosesAt).getTime() >= now;
-  return opensOk && closesOk ? planting : null;
+  return opensOk ? planting : null;
+}
+
+function deriveEvidenceAddState({
+  evidences,
+  milestones,
+  isOwner,
+  verificationStarted,
+  treeStatus,
+}: {
+  evidences: readonly Evidence[];
+  milestones: readonly TreeMilestoneSummary[];
+  isOwner: boolean;
+  verificationStarted: boolean;
+  treeStatus?: $Enums.TreeStatus;
+}) {
+  const hasMilestones = milestones.length > 0;
+  const isFlagged = treeStatus === "FLAGGED";
+  const uploadablePlanting = findUploadablePlantingMilestone(milestones);
+  const isAtEvidenceCap =
+    evidences.length >= treeLogicConfig.maxNoOfTreeEvidences;
+  const isAuthorized = isOwner && !verificationStarted;
+  const canAddVideo = hasMilestones
+    ? isAuthorized &&
+      !isFlagged &&
+      !isAtEvidenceCap &&
+      uploadablePlanting?.status === "AWAITING_EVIDENCE"
+    : isAuthorized && !isAtEvidenceCap;
+  const showTreeCode =
+    isOwner && !isFlagged && (canAddVideo || uploadablePlanting !== null);
+  return {
+    hasMilestones,
+    canAddVideo,
+    showTreeCode,
+  };
 }
 
 type TreeEvidenceSectionProps = {
@@ -160,18 +221,14 @@ export function TreeEvidenceSection({
 }: TreeEvidenceSectionProps) {
   const { session } = useCurrentSession();
   const isOwner = session.isLoggedIn && session.id === planterId;
-  const isAuthorized = isOwner && !verificationStarted;
-  const uploadablePlanting = findUploadablePlantingMilestone(milestones);
-  const isAtEvidenceCap =
-    evidences.length >= treeLogicConfig.maxNoOfTreeEvidences;
-  const isAiRejectedReupload =
-    uploadablePlanting?.status === "AI_REJECTED";
-  const canAddEvidence =
-    isAuthorized && (!isAtEvidenceCap || isAiRejectedReupload);
-  const hasMilestones = milestones.length > 0;
-  const showPhotoTab = !hasMilestones || uploadablePlanting !== null;
-  const milestoneId = hasMilestones ? uploadablePlanting?.id : undefined;
-  const photoOnly = isAtEvidenceCap && isAiRejectedReupload;
+  const { hasMilestones, canAddVideo, showTreeCode } =
+    deriveEvidenceAddState({
+      evidences,
+      milestones,
+      isOwner,
+      verificationStarted,
+      treeStatus,
+    });
 
   return (
     <section
@@ -200,6 +257,13 @@ export function TreeEvidenceSection({
           Photos and YouTube videos attached by the planter to show the Tree and
           its Tree Code before Tree Verification begins.
         </p>
+        {hasMilestones ? (
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            Live camera photos for each check are captured in{" "}
+            <span className="font-semibold text-foreground">Tree Checks</span>{" "}
+            above.
+          </p>
+        ) : null}
       </div>
 
       {evidences.length > 0 ? (
@@ -232,15 +296,16 @@ export function TreeEvidenceSection({
         </div>
       )}
 
-      {canAddEvidence ? (
+      {showTreeCode ? (
         <div className="space-y-4 border-t border-border pt-4">
           <TreeCode treeId={treeId} />
-          <AddEvidenceTabs
-            treeId={treeId}
-            milestoneId={milestoneId}
-            showPhotoTab={showPhotoTab}
-            photoOnly={photoOnly}
-          />
+          {canAddVideo ? (
+            hasMilestones ? (
+              <AddEvidenceTabs treeId={treeId} showPhotoTab={false} />
+            ) : (
+              <AddEvidenceTabs treeId={treeId} showPhotoTab />
+            )
+          ) : null}
         </div>
       ) : null}
     </section>
@@ -271,18 +336,14 @@ export function EvidenceModal({
   const [isOpen, setIsOpen] = useState(false);
 
   const isOwner = session.isLoggedIn && session.id === planterId;
-  const isAuthorized = isOwner && !verificationStarted;
-  const uploadablePlanting = findUploadablePlantingMilestone(milestones);
-  const isAtEvidenceCap =
-    evidences.length >= treeLogicConfig.maxNoOfTreeEvidences;
-  const isAiRejectedReupload =
-    uploadablePlanting?.status === "AI_REJECTED";
-  const canAddEvidence =
-    isAuthorized && (!isAtEvidenceCap || isAiRejectedReupload);
-  const hasMilestones = milestones.length > 0;
-  const showPhotoTab = !hasMilestones || uploadablePlanting !== null;
-  const milestoneId = hasMilestones ? uploadablePlanting?.id : undefined;
-  const photoOnly = isAtEvidenceCap && isAiRejectedReupload;
+  const { hasMilestones, canAddVideo, showTreeCode } =
+    deriveEvidenceAddState({
+      evidences,
+      milestones,
+      isOwner,
+      verificationStarted,
+      treeStatus,
+    });
   const isVerificationPage = pathname.includes("verify");
 
   return (
@@ -313,6 +374,9 @@ export function EvidenceModal({
           <CredenzaTitle>Tree Evidence</CredenzaTitle>
           <CredenzaDescription>
             View and manage Tree Evidence for this Tree.
+            {hasMilestones
+              ? " Live camera photos for each check are captured in Tree Checks above."
+              : null}
           </CredenzaDescription>
         </CredenzaHeader>
         <div className="grid min-w-0 gap-4 py-4">
@@ -333,15 +397,16 @@ export function EvidenceModal({
               </div>
             </div>
           ))}
-          {canAddEvidence ? (
+          {showTreeCode ? (
             <>
               <TreeCode treeId={treeId} />
-              <AddEvidenceTabs
-                treeId={treeId}
-                milestoneId={milestoneId}
-                showPhotoTab={showPhotoTab}
-                photoOnly={photoOnly}
-              />
+              {canAddVideo ? (
+                hasMilestones ? (
+                  <AddEvidenceTabs treeId={treeId} showPhotoTab={false} />
+                ) : (
+                  <AddEvidenceTabs treeId={treeId} showPhotoTab />
+                )
+              ) : null}
             </>
           ) : null}
         </div>

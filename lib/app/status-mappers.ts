@@ -61,6 +61,7 @@ export function getTreeStageMeta(
         tone: "success",
       };
     case "PLANTERS_PAID":
+      // Legacy/deprecated status retained for historical rows.
       return {
         label: "Planter Rewarded",
         shortLabel: "Planter Paid",
@@ -69,6 +70,7 @@ export function getTreeStageMeta(
         tone: "success",
       };
     case "VERIFIERS_PAID":
+      // Legacy/deprecated status retained for historical rows.
       return {
         label: "Verifiers Rewarded",
         shortLabel: "Verifiers Paid",

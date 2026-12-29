@@ -29,5 +29,5 @@ export async function addTreeEvidence(params: unknown) {
     return { success: false, error: result.message };
   }
 
-  return { success: true, treeId: result.evidenceId };
+  return { success: true, treeId: result.treeId, evidenceId: result.evidenceId };
 }

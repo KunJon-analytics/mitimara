@@ -321,9 +321,9 @@ export function createInMemoryLifecycleStore(
               (milestone) => milestone.stage === "PLANTING",
             );
             if (
-              planting &&
-              (planting.status === "OPEN_JURY" ||
-                milestoneVerificationsFor(state, planting.id).length > 0)
+              !planting ||
+              planting.status !== "AWAITING_EVIDENCE" ||
+              milestoneVerificationsFor(state, planting.id).length > 0
             ) {
               return failure("tree_not_editable", 409, "Tree is not editable");
             }

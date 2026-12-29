@@ -1382,7 +1382,7 @@ describe("TreeLifecycle v2 milestone evidence hardening", () => {
     expect(eventsNamed(harness.events.sent, "media/file.delete")).toEqual([]);
   });
 
-  it("keeps v2 supplemental VIDEO uploads from flipping PLANTED to LISTED and locks them after jury escalation or votes", async () => {
+  it("keeps v2 supplemental VIDEO uploads from flipping PLANTED to LISTED and locks them to PLANTING AWAITING_EVIDENCE with zero verifications", async () => {
     const { harness } = setup({
       users: [makeUser({ points: 10 })],
       trees: [makeTree({ status: "PLANTED" })],
@@ -1405,22 +1405,30 @@ describe("TreeLifecycle v2 milestone evidence hardening", () => {
       treeId: "tree-1",
     });
 
-    const jury = setup({
-      users: [makeUser({ points: 10 })],
-      trees: [makeTree({ status: "LISTED" })],
-      milestones: [makeMilestone({ status: "OPEN_JURY" })],
-    });
-    expect(
-      await jury.harness.lifecycle.addTreeEvidence(PLANTER, {
-        treeId: "tree-1",
-        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        type: "VIDEO",
-      }),
-    ).toMatchObject({
-      ok: false,
-      failure: "tree_not_editable",
-      status: 409,
-    });
+    for (const status of [
+      "AI_SCREENING",
+      "OPEN_LOCAL",
+      "OPEN_JURY",
+      "AI_REJECTED",
+    ] as const) {
+      const locked = setup({
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ status: "LISTED" })],
+        milestones: [makeMilestone({ status })],
+      });
+      expect(
+        await locked.harness.lifecycle.addTreeEvidence(PLANTER, {
+          treeId: "tree-1",
+          url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          type: "VIDEO",
+        }),
+      ).toMatchObject({
+        ok: false,
+        failure: "tree_not_editable",
+        status: 409,
+      });
+      expect(locked.harness.stores.snapshot().media).toHaveLength(0);
+    }
 
     const voted = setup({
       users: [makeUser({ points: 10 })],

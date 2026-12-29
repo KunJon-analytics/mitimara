@@ -20,6 +20,8 @@ Every Tree progresses through three stages, each with its own evidence round and
 
 The weights are 30 / 35 / 35. Survival milestones reuse the live camera, duplicate-check, and verification rules below.
 
+If a survival check is failed or missed, the Tree shows an explicit `90-Day Failed`, `1-Year Failed`, `90-Day Missed`, or `1-Year Missed` badge. Planting authenticity stays intact: a failed or missed survival check does not mark the Tree fake or archive it.
+
 ## Live Camera Evidence
 
 Evidence photos must come from the live in-app camera shutter (`capture="environment"`). Gallery uploads are not accepted for the planting and verification photo flow, so the photo is taken at the Tree, at that moment, on that device.
@@ -52,6 +54,7 @@ Before human verification, each evidence photo passes a PII-free AI vision pre-s
 - If the screen rejects a photo with confidence **0.85 or higher** (`>= 0.85`), the planter gets two options:
   - **1 free re-upload within 48 hours** — retake and resubmit the photo at no extra operational point cost.
   - **Contest to the Steward Jury** — spend 1 Policing Point to send the rejection to blind Steward Jury review.
+- **Video evidence lock:** a YouTube Tree Evidence video can only be added while the `PLANTING` milestone is `AWAITING_EVIDENCE` with zero verifications. Once AI pre-screening begins — or local verification opens, the case escalates to the Steward Jury, or any vote is cast — video upload is locked. Live camera photos for each milestone continue through Tree Checks.
 
 ## Tree Evidence
 

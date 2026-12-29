@@ -34,7 +34,8 @@ const actionCases: readonly ActionCase[] = [
     file: "actions/tree/add-evidence.ts",
     name: "addTreeEvidence",
     method: /treeLifecycle\.addTreeEvidence\s*\(/,
-    successPattern: /success:\s*true,\s*treeId:\s*result\.evidenceId/,
+    successPattern:
+      /success:\s*true,\s*treeId:\s*result\.treeId,\s*evidenceId:\s*result\.evidenceId/,
   },
   {
     file: "actions/tree/delete-evidence.ts",

@@ -119,8 +119,8 @@ export default function CameraCaptureButton({
         throw new Error("Photo upload is not configured.");
       }
 
-      const position = await getShutterPosition();
       const capturedAt = new Date().toISOString();
+      const position = await getShutterPosition();
 
       if (!isSafeTreeIdSegment(treeId)) {
         throw new Error("Invalid tree id for photo upload.");

@@ -4,22 +4,14 @@ import * as $Enums from "@/generated/prisma/enums";
 import type { NearbyTree, UnverifiedTreeSummary } from "@/lib/queries/types";
 
 export function validateYouTubeUrl(url: string) {
-  if (url != undefined || url != "") {
+  if (typeof url === "string" && url.trim().length > 0) {
     const regExp =
       /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|\?v=)([^#\&\?]*).*/;
     const match = url.match(regExp);
     if (match && match[2].length == 11) {
-      // Do anything for being valid
-      // if need to change the url to embed url then use below line
-      // $("#ytplayerSide").attr(
-      //   "src",
-      //   "https://www.youtube.com/embed/" + match[2] + "?autoplay=0"
-      // );
       return match[2];
-    } else {
-      // Do anything for not being valid
-      return false;
     }
+    return false;
   }
   return false;
 }

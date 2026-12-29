@@ -27,7 +27,9 @@ type PublicTreesContentProps = {
 
 export function PublicTreesContent({ trees }: PublicTreesContentProps) {
   const verifiedCount = trees.filter(
-    (tree) => tree.status === "MATURED" && tree.isAuthentic,
+    (tree) =>
+      (tree.status === "ESTABLISHED" || tree.status === "MATURED") &&
+      tree.isAuthentic,
   ).length;
   const needsVerificationCount = trees.filter(
     (tree) => tree.status === "LISTED" || tree.status === "VERIFYING",

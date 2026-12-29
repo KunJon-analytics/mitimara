@@ -2,6 +2,7 @@ import {
   operationalPointsConfig,
   treeLogicConfig,
   trustTierConfig,
+  verificationV2Config,
 } from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
@@ -21,6 +22,7 @@ import { createLifecycleEvidenceStore } from "./lifecycle-evidence";
 import { failure, isEditableStatus, type SerializableRunner } from "./shared";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 export function createLifecycleStore(
   prisma: PrismaClient,
@@ -270,6 +272,8 @@ export function createLifecycleStore(
             windowOpensAt: true,
             windowClosesAt: true,
             aiReuploadUsed: true,
+            rejectedAt: true,
+            updatedAt: true,
             media: {
               where: { type: "IMAGE" },
               select: { id: true },
@@ -286,7 +290,24 @@ export function createLifecycleStore(
       tree.status !== "FLAGGED" &&
       tree.milestones.some((milestone) => {
         if (milestone.status === "AI_REJECTED") {
-          return !milestone.aiReuploadUsed;
+          if (milestone.aiReuploadUsed) {
+            return false;
+          }
+          const graceAnchor = milestone.rejectedAt ?? milestone.updatedAt;
+          if (
+            graceAnchor instanceof Date &&
+            now.getTime() - graceAnchor.getTime() >
+              verificationV2Config.aiRejectGraceHours * HOUR_MS
+          ) {
+            return false;
+          }
+          if (
+            milestone.windowClosesAt !== null &&
+            now.getTime() > milestone.windowClosesAt.getTime()
+          ) {
+            return false;
+          }
+          return true;
         }
         const opensOk =
           milestone.windowOpensAt === null ||

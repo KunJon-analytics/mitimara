@@ -141,6 +141,7 @@ export type TreeMilestoneSummary = {
   legacyGrandfathered: boolean;
   createdAt: Date;
   updatedAt: Date;
+  verificationCount?: number;
   verifications?: TreeMilestoneVerificationSummary[];
 };
 
@@ -177,6 +178,8 @@ export type UnverifiedTreeSummary = {
   longitude: number;
   createdAt: Date;
   status: $Enums.TreeStatus;
+  isAuthentic?: boolean;
+  failedMilestoneStage?: $Enums.MilestoneStage | null;
 };
 
 export type TreeForReportRecord = {

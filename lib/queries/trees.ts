@@ -1,5 +1,11 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { treeLogicConfig } from "@/config/rules";
+import type { MilestoneStage } from "@/generated/prisma/enums";
+import {
+  CUTOFF_VERIFICATIONS,
+  getVerificationQuorum,
+  treeLogicConfig,
+  verificationV2Config,
+} from "@/config/rules";
 import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 import {
   DEFAULT_TREES_RADIUS_KM,
@@ -180,6 +186,100 @@ export function deriveTreeVerificationBadge(
   return null;
 }
 
+const PUBLIC_LISTING_OPEN_STATUSES = ["LISTED", "VERIFYING"] as const;
+const PUBLIC_LISTING_SETTLED_STATUSES = ["ESTABLISHED", "MATURED"] as const;
+
+function buildPublicListingOrFilter() {
+  return [
+    { status: { in: [...PUBLIC_LISTING_OPEN_STATUSES] } },
+    {
+      status: { in: [...PUBLIC_LISTING_SETTLED_STATUSES] },
+      isAuthentic: true,
+    },
+  ];
+}
+
+/** Public detail pages render every non-draft, unarchived tree. */
+export function isPubliclyVisibleTree(tree: {
+  status: string;
+  archivedAt?: Date | null;
+}): boolean {
+  if (tree.archivedAt !== undefined && tree.archivedAt !== null) {
+    return false;
+  }
+  return tree.status !== "PLANTED";
+}
+
+/** Search-indexable trees match the public listing/sitemap defaults. */
+export function isPubliclyIndexableTree(tree: {
+  status: string;
+  isAuthentic: boolean;
+}): boolean {
+  if (tree.status === "LISTED" || tree.status === "VERIFYING") {
+    return true;
+  }
+  if (tree.status === "ESTABLISHED" || tree.status === "MATURED") {
+    return tree.isAuthentic === true;
+  }
+  return false;
+}
+
+const ACTIVE_MILESTONE_STATUSES = new Set([
+  "AWAITING_EVIDENCE",
+  "AI_SCREENING",
+  "AI_REJECTED",
+  "OPEN_LOCAL",
+  "OPEN_JURY",
+]);
+
+export type ActiveQuorumDisplay = {
+  currentCount: number;
+  quorumCount: number;
+  maxCount: number;
+};
+
+export function deriveActiveQuorumDisplay(
+  tree: {
+    milestones?: readonly Readonly<{
+      status: string;
+      verificationCount?: number;
+    }>[];
+  },
+  mergedVerifications: readonly unknown[],
+): ActiveQuorumDisplay {
+  const legacy: ActiveQuorumDisplay = {
+    currentCount: mergedVerifications.length,
+    quorumCount: CUTOFF_VERIFICATIONS,
+    maxCount: treeLogicConfig.maxNoOfTreeVerifications,
+  };
+  const milestones = tree.milestones ?? [];
+  if (milestones.length === 0) {
+    return legacy;
+  }
+
+  let active:
+    | Readonly<{ status: string; verificationCount?: number }>
+    | undefined;
+  for (const milestone of milestones) {
+    if (ACTIVE_MILESTONE_STATUSES.has(milestone.status)) {
+      active = milestone;
+    }
+  }
+  if (!active) {
+    return legacy;
+  }
+
+  const isJury = active.status === "OPEN_JURY";
+  const maxCount = isJury
+    ? verificationV2Config.juryQuorumMaxVerifications
+    : treeLogicConfig.maxNoOfTreeVerifications;
+  return {
+    currentCount: Math.max(0, active.verificationCount ?? 0),
+    quorumCount: getVerificationQuorum(maxCount),
+    maxCount,
+  };
+}
+
 export async function queryTrees(
   db: TreeQueryDb,
   params: TreeMapQueryParams = {},
@@ -201,6 +301,8 @@ export async function queryTrees(
       where.status = { in: ["ESTABLISHED", "MATURED"] };
       where.isAuthentic = true;
     }
+  } else {
+    where.OR = buildPublicListingOrFilter();
   }
 
   if (isValidCoordinate(latitude, longitude)) {
@@ -382,6 +484,7 @@ export async function queryTreeById(
           legacyGrandfathered: true,
           createdAt: true,
           updatedAt: true,
+          _count: { select: { verifications: true } },
           verifications: {
             where: {
               milestone: {
@@ -420,16 +523,24 @@ export async function queryTreeById(
 
   const { reports, milestones: rawMilestones, ...rest } = tree;
   const milestones = rawMilestones?.map((milestone) => {
+    const { _count, ...milestoneWithoutCount } = milestone as
+      TreeMilestoneSummary & {
+        _count?: { verifications: number };
+      };
+    const verificationCount = _count?.verifications;
+    const mapped: TreeMilestoneSummary = {
+      ...milestoneWithoutCount,
+      ...(verificationCount !== undefined ? { verificationCount } : {}),
+    };
     if (
       (SETTLED_MILESTONE_STATUSES as readonly string[]).includes(
         milestone.status,
       )
     ) {
-      return milestone;
+      return mapped;
     }
-    const withoutVerifications = { ...milestone };
-    delete (withoutVerifications as { verifications?: unknown }).verifications;
-    return withoutVerifications as TreeMilestoneSummary;
+    delete mapped.verifications;
+    return mapped;
   });
   const hasVerificationData =
     Array.isArray(rest.verifications) || Array.isArray(rawMilestones);
@@ -445,34 +556,86 @@ export async function queryTreeById(
   } as TreeDetail;
 }
 
+function deriveFailedMilestoneStage(
+  milestones:
+    | readonly Readonly<{ stage: MilestoneStage; status?: string }>[]
+    | undefined,
+): MilestoneStage | null {
+  let failed90 = false;
+  let failed365 = false;
+  for (const milestone of milestones ?? []) {
+    if (
+      milestone.status !== undefined &&
+      milestone.status !== "VERIFIED_FAKE" &&
+      milestone.status !== "EXPIRED_DEAD"
+    ) {
+      continue;
+    }
+    if (milestone.stage === "SURVIVAL_365D") {
+      failed365 = true;
+    } else if (milestone.stage === "SURVIVAL_90D") {
+      failed90 = true;
+    }
+  }
+  if (failed365) {
+    return "SURVIVAL_365D";
+  }
+  if (failed90) {
+    return "SURVIVAL_90D";
+  }
+  return null;
+}
+
 export async function queryTreesAwaitingVerification(
   db: TreeQueryDb,
   userId: string,
   now: Date = new Date(),
 ): Promise<UnverifiedTreeSummary[]> {
-  return (await db.tree.findMany({
+  const rows = (await db.tree.findMany({
     where: {
       planterId: userId,
       archivedAt: null,
       OR: [
         { status: { in: [...EDITABLE_TREE_STATUSES] } },
+        { status: "VERIFYING" },
+        { status: "FLAGGED" },
         { status: "MATURED", isAuthentic: false },
         {
           status: "ESTABLISHED",
           milestones: {
             some: {
-              status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
-              AND: [
+              OR: [
                 {
-                  OR: [{ windowOpensAt: null }, { windowOpensAt: { lte: now } }],
-                },
-                {
-                  OR: [
-                    { windowClosesAt: null },
-                    { windowClosesAt: { gte: now } },
+                  status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+                  AND: [
+                    {
+                      OR: [
+                        { windowOpensAt: null },
+                        { windowOpensAt: { lte: now } },
+                      ],
+                    },
+                    {
+                      OR: [
+                        { windowClosesAt: null },
+                        { windowClosesAt: { gte: now } },
+                      ],
+                    },
                   ],
                 },
+                {
+                  status: {
+                    in: ["AI_SCREENING", "OPEN_LOCAL", "OPEN_JURY"],
+                  },
+                },
               ],
+            },
+          },
+        },
+        {
+          status: "ESTABLISHED",
+          milestones: {
+            some: {
+              status: { in: ["VERIFIED_FAKE", "EXPIRED_DEAD"] },
             },
           },
         },
@@ -484,9 +647,22 @@ export async function queryTreesAwaitingVerification(
       longitude: true,
       createdAt: true,
       status: true,
+      isAuthentic: true,
+      milestones: {
+        where: { status: { in: ["VERIFIED_FAKE", "EXPIRED_DEAD"] } },
+        orderBy: { createdAt: "asc" },
+        select: { stage: true },
+      },
     },
     orderBy: { updatedAt: "desc" },
-  })) as UnverifiedTreeSummary[];
+  })) as (Omit<UnverifiedTreeSummary, "failedMilestoneStage"> & {
+    milestones?: readonly { stage: MilestoneStage }[];
+  })[];
+
+  return rows.map(({ milestones: failedMilestones, ...tree }) => ({
+    ...tree,
+    failedMilestoneStage: deriveFailedMilestoneStage(failedMilestones),
+  }));
 }
 
 export async function queryTreeForReport(
@@ -648,7 +824,7 @@ export async function queryPublicTreeSitemapItems(
     return (await db.tree.findMany({
       where: {
         archivedAt: null,
-        status: { in: ["LISTED", "VERIFYING", "ESTABLISHED", "MATURED"] },
+        OR: buildPublicListingOrFilter(),
       },
       orderBy: { updatedAt: "desc" },
       take: limit,

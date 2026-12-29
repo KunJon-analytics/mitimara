@@ -21,6 +21,7 @@ export const TREE_MARKER_COLORS: Readonly<Record<TreeMarkerStatus, string>> =
 export const getTreeMarkerStatus = (tree: TreeData): TreeMarkerStatus => {
   switch (tree.status) {
     case "MATURED":
+    case "ESTABLISHED":
       return tree.isAuthentic ? "verified" : "rejected";
     case "VERIFIED":
     case "PLANTERS_PAID":
@@ -31,6 +32,8 @@ export const getTreeMarkerStatus = (tree: TreeData): TreeMarkerStatus => {
     case "LISTED":
     case "VERIFYING":
       return "verifying";
+    case "FLAGGED":
+      return "rejected";
     default:
       return "planted";
   }

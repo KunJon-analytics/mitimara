@@ -1,4 +1,4 @@
-import { treeLogicConfig } from "@/config/rules";
+import { treeLogicConfig, verificationV2Config } from "@/config/rules";
 
 import type {
   BountyRewardAdjustment,
@@ -46,6 +46,8 @@ export function countTreeMedia(
   return count;
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
 export function buildEvidenceSnapshot(
   state: InMemoryTreeState,
   tree: InMemoryTree,
@@ -61,7 +63,23 @@ export function buildEvidenceSnapshot(
         return false;
       }
       if (milestone.status === "AI_REJECTED") {
-        return !milestone.aiReuploadUsed;
+        if (milestone.aiReuploadUsed) {
+          return false;
+        }
+        const graceAnchor = milestone.rejectedAt ?? milestone.updatedAt;
+        if (
+          now.getTime() - graceAnchor.getTime() >
+          verificationV2Config.aiRejectGraceHours * HOUR_MS
+        ) {
+          return false;
+        }
+        if (
+          milestone.windowClosesAt !== null &&
+          now.getTime() > milestone.windowClosesAt.getTime()
+        ) {
+          return false;
+        }
+        return true;
       }
       const opensOk =
         milestone.windowOpensAt === null ||

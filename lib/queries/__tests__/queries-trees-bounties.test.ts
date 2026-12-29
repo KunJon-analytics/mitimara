@@ -290,6 +290,16 @@ describe("queryTrees", () => {
       status: { in: ["ESTABLISHED", "MATURED"] },
       isAuthentic: true,
     });
+
+    await queryTrees(db, {});
+    args = lastArgs(db.tree.findMany);
+    expect(args.where).toEqual({
+      archivedAt: null,
+      OR: [
+        { status: { in: ["LISTED", "VERIFYING"] } },
+        { status: { in: ["ESTABLISHED", "MATURED"] }, isAuthentic: true },
+      ],
+    });
   });
 
   it("maps verified milestone badges on tree map rows", async () => {
@@ -461,6 +471,7 @@ describe("tree single and list queries", () => {
     expect(args.select.milestones.select).toMatchObject({
       rejectedAt: true,
       escalatedJuryAt: true,
+      _count: { select: { verifications: true } },
     });
   });
 
@@ -481,6 +492,7 @@ describe("tree single and list queries", () => {
         {
           id: "m-local",
           status: "OPEN_LOCAL",
+          _count: { verifications: 1 },
           verifications: [
             {
               id: "mv-local",
@@ -493,6 +505,7 @@ describe("tree single and list queries", () => {
         {
           id: "m-jury",
           status: "OPEN_JURY",
+          _count: { verifications: 1 },
           verifications: [
             {
               id: "mv-jury",
@@ -505,6 +518,7 @@ describe("tree single and list queries", () => {
         {
           id: "m-fake",
           status: "VERIFIED_FAKE",
+          _count: { verifications: 2 },
           verifications: [
             {
               id: "mv-duplicate",
@@ -523,6 +537,7 @@ describe("tree single and list queries", () => {
         {
           id: "m-auth",
           status: "VERIFIED_AUTHENTIC",
+          _count: { verifications: 1 },
           verifications: [
             {
               id: "mv-carol",
@@ -547,13 +562,20 @@ describe("tree single and list queries", () => {
       (milestone) => milestone.id === "m-local",
     );
     expect(openMilestone).toBeDefined();
+    expect(openMilestone).toMatchObject({ verificationCount: 1 });
     expect("verifications" in (openMilestone as object)).toBe(false);
+    expect("_count" in (openMilestone as object)).toBe(false);
     const juryMilestone = result?.milestones.find(
       (milestone) => milestone.id === "m-jury",
     );
+    expect(juryMilestone).toMatchObject({ verificationCount: 1 });
     expect("verifications" in (juryMilestone as object)).toBe(false);
+    expect("_count" in (juryMilestone as object)).toBe(false);
 
     const args = lastArgs(db.tree.findUnique);
+    expect(args.select.milestones.select._count).toEqual({
+      select: { verifications: true },
+    });
     expect(args.select.milestones.select.verifications).toMatchObject({
       where: {
         milestone: {
@@ -659,7 +681,7 @@ describe("tree single and list queries", () => {
     });
   });
 
-  it("queryTreesAwaitingVerification filters archived and editable statuses", async () => {
+  it("queryTreesAwaitingVerification filters archived and editable statuses, VERIFYING, FLAGGED, and active/failed ESTABLISHED trees", async () => {
     const db = createFakeDb();
     db.tree.findMany.mockResolvedValue([]);
     const now = new Date("2026-12-21T12:00:00.000Z");
@@ -671,32 +693,135 @@ describe("tree single and list queries", () => {
       planterId: "u1",
       archivedAt: null,
     });
-    expect(args.where.OR).toEqual(
-      expect.arrayContaining([
-        { status: { in: [...EDITABLE_TREE_STATUSES] } },
-        { status: "MATURED", isAuthentic: false },
-        {
-          status: "ESTABLISHED",
-          milestones: {
-            some: {
-              status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
-              AND: [
-                {
-                  OR: [{ windowOpensAt: null }, { windowOpensAt: { lte: now } }],
-                },
-                {
-                  OR: [
-                    { windowClosesAt: null },
-                    { windowClosesAt: { gte: now } },
-                  ],
-                },
-              ],
-            },
+    expect(args.where.OR).toEqual([
+      { status: { in: [...EDITABLE_TREE_STATUSES] } },
+      { status: "VERIFYING" },
+      { status: "FLAGGED" },
+      { status: "MATURED", isAuthentic: false },
+      {
+        status: "ESTABLISHED",
+        milestones: {
+          some: {
+            OR: [
+              {
+                status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+                AND: [
+                  {
+                    OR: [
+                      { windowOpensAt: null },
+                      { windowOpensAt: { lte: now } },
+                    ],
+                  },
+                  {
+                    OR: [
+                      { windowClosesAt: null },
+                      { windowClosesAt: { gte: now } },
+                    ],
+                  },
+                ],
+              },
+              {
+                status: { in: ["AI_SCREENING", "OPEN_LOCAL", "OPEN_JURY"] },
+              },
+            ],
           },
         },
-      ]),
-    );
+      },
+      {
+        status: "ESTABLISHED",
+        milestones: {
+          some: { status: { in: ["VERIFIED_FAKE", "EXPIRED_DEAD"] } },
+        },
+      },
+    ]);
+    expect(args.select).toEqual({
+      id: true,
+      latitude: true,
+      longitude: true,
+      createdAt: true,
+      status: true,
+      isAuthentic: true,
+      milestones: {
+        where: { status: { in: ["VERIFIED_FAKE", "EXPIRED_DEAD"] } },
+        orderBy: { createdAt: "asc" },
+        select: { stage: true },
+      },
+    });
     expect(args.orderBy).toEqual({ updatedAt: "desc" });
+  });
+
+  it("queryTreesAwaitingVerification returns isAuthentic and derives failedMilestoneStage without leaking milestone rows", async () => {
+    const db = createFakeDb();
+    const createdAt = new Date("2026-12-20T00:00:00.000Z");
+    db.tree.findMany.mockResolvedValue([
+      {
+        id: "t-active",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [],
+      },
+      {
+        id: "t-failed",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [{ stage: "SURVIVAL_90D" }],
+      },
+      {
+        id: "t-year",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        milestones: [
+          { stage: "SURVIVAL_90D" },
+          { stage: "SURVIVAL_365D" },
+        ],
+      },
+    ]);
+
+    const result = await queryTreesAwaitingVerification(
+      db,
+      "u1",
+      new Date("2026-12-21T12:00:00.000Z"),
+    );
+
+    expect(result).toEqual([
+      {
+        id: "t-active",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        failedMilestoneStage: null,
+      },
+      {
+        id: "t-failed",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        failedMilestoneStage: "SURVIVAL_90D",
+      },
+      {
+        id: "t-year",
+        latitude: 1,
+        longitude: 2,
+        createdAt,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        failedMilestoneStage: "SURVIVAL_365D",
+      },
+    ]);
+    expect(result[0]).not.toHaveProperty("milestones");
   });
 
   it("queryTreeForReport filters matured trees, maps the pending report, and catches rejections", async () => {
@@ -801,7 +926,10 @@ describe("tree single and list queries", () => {
     const args = lastArgs(db.tree.findMany);
     expect(args.where).toEqual({
       archivedAt: null,
-      status: { in: ["LISTED", "VERIFYING", "ESTABLISHED", "MATURED"] },
+      OR: [
+        { status: { in: ["LISTED", "VERIFYING"] } },
+        { status: { in: ["ESTABLISHED", "MATURED"] }, isAuthentic: true },
+      ],
     });
     expect(args.orderBy).toEqual({ updatedAt: "desc" });
     expect(args.take).toBe(200);

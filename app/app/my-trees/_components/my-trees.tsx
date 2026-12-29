@@ -24,7 +24,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import useMyTrees from "@/hooks/queries/use-my-trees";
-import { getTreeStageMeta } from "@/lib/app/status-mappers";
+import {
+  getTreeStageMeta,
+  getVerificationBadgeTone,
+} from "@/lib/app/status-mappers";
 import type { UnverifiedTreeSummary } from "@/lib/queries/types";
 
 function MyTreesSkeleton() {
@@ -80,10 +83,20 @@ function TreeGrid({
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {trees.map((tree) => {
+        const failedBadge =
+          tree.failedMilestoneStage === "SURVIVAL_365D"
+            ? "1-Year Failed"
+            : tree.failedMilestoneStage === "SURVIVAL_90D"
+              ? "90-Day Failed"
+              : null;
         const stageMeta = getTreeStageMeta(
           tree.status,
-          tree.status === "MATURED" ? false : undefined,
+          tree.status === "MATURED" ? tree.isAuthentic : undefined,
         );
+        const badgeLabel = failedBadge ?? stageMeta.label;
+        const badgeTone = failedBadge
+          ? getVerificationBadgeTone(failedBadge)
+          : stageMeta.tone;
 
         return (
           <Card key={tree.id} className="flex h-full flex-col">
@@ -92,9 +105,7 @@ function TreeGrid({
                 <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
                   Tree #{tree.id.slice(-6)}
                 </CardTitle>
-                <StatusBadge tone={stageMeta.tone}>
-                  {stageMeta.label}
-                </StatusBadge>
+                <StatusBadge tone={badgeTone}>{badgeLabel}</StatusBadge>
               </div>
               <CardDescription className="text-xs">
                 Planted{" "}

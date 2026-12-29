@@ -13,14 +13,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  CUTOFF_VERIFICATIONS,
   getVerificationQuorum,
-  treeLogicConfig,
   verificationV2Config,
 } from "@/config/rules";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
 import {
+  deriveActiveQuorumDisplay,
   deriveTreeVerificationBadge,
   mergeTreeVerifications,
 } from "@/lib/queries/trees";
@@ -58,6 +57,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
     milestones,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
+  const activeQuorum = deriveActiveQuorumDisplay(tree, treeVerifications);
   const juryQuorum = getVerificationQuorum(
     verificationV2Config.juryQuorumMaxVerifications,
   );
@@ -73,9 +73,9 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
       />
 
       <StalledQuorumStrip
-        currentCount={treeVerifications.length}
-        quorumCount={CUTOFF_VERIFICATIONS}
-        maxCount={treeLogicConfig.maxNoOfTreeVerifications}
+        currentCount={activeQuorum.currentCount}
+        quorumCount={activeQuorum.quorumCount}
+        maxCount={activeQuorum.maxCount}
         statusLabel={stageMeta.label}
         isAuthentic={
           tree.status === "MATURED" ? tree.isAuthentic : undefined
@@ -147,10 +147,9 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
           </CardTitle>
           <CardDescription>
             Local physical checks within{" "}
-            {verificationV2Config.maxPhysicalVerifyMeters} m count toward the{" "}
-            {CUTOFF_VERIFICATIONS}-of-{treeLogicConfig.maxNoOfTreeVerifications}{" "}
-            local Verification Quorum across all 3 Tree Milestone stages. If
-            local quorum does not close within{" "}
+            {verificationV2Config.maxPhysicalVerifyMeters} m count toward the
+            active {activeQuorum.quorumCount}-of-{activeQuorum.maxCount}{" "}
+            Verification Quorum. If local quorum does not close within{" "}
             {verificationV2Config.localVerificationWindowDays} days, the stage
             escalates to a blind Steward Jury ({juryQuorumLabel}).
           </CardDescription>
@@ -158,8 +157,8 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
         <CardContent>
           <VerificationTable
             verifications={treeVerifications}
-            maxVerifications={treeLogicConfig.maxNoOfTreeVerifications}
-            quorumCount={CUTOFF_VERIFICATIONS}
+            maxVerifications={activeQuorum.maxCount}
+            quorumCount={activeQuorum.quorumCount}
           />
         </CardContent>
       </Card>

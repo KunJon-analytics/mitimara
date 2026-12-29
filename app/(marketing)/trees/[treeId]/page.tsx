@@ -22,7 +22,7 @@ import {
   depotPrimaryBtnClass,
 } from "@/components/marketing/depot-primitives";
 import { JsonLd } from "@/components/seo/json-ld";
-import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
+import { treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
 import {
   getTreeStageMeta,
@@ -30,7 +30,10 @@ import {
 } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
 import {
+  deriveActiveQuorumDisplay,
   deriveTreeVerificationBadge,
+  isPubliclyIndexableTree,
+  isPubliclyVisibleTree,
   mergeTreeVerifications,
 } from "@/lib/queries/trees";
 import { buildTreeDetailJsonLd } from "@/lib/seo/json-ld";
@@ -58,7 +61,7 @@ export async function generateMetadata({
   const { treeId } = await params;
   const tree = await getCachedPublicTree(treeId);
 
-  if (!tree) {
+  if (!tree || !isPubliclyVisibleTree(tree)) {
     return {
       ...defaultMetadata,
       title: "Tree Not Found",
@@ -71,12 +74,9 @@ export async function generateMetadata({
     tree.status,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
-  const verifiedMilestones = (tree.milestones ?? []).filter(
-    (milestone) => milestone.status === "VERIFIED_AUTHENTIC",
-  );
   const verificationBadge = deriveTreeVerificationBadge(
     tree.status,
-    verifiedMilestones,
+    tree.milestones ?? [],
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
   const title = `Tree #${shortId} — ${verificationBadge ?? stageMeta.label}`;
@@ -89,14 +89,11 @@ export async function generateMetadata({
       ? `&image=${encodeURIComponent(firstImage)}`
       : "";
   const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}${imageQuery}`;
-
-  return {
+  const isIndexable = isPubliclyIndexableTree(tree);
+  const sharedMetadata: Metadata = {
     ...defaultMetadata,
     title,
     description,
-    alternates: {
-      canonical: `/trees/${tree.id}`,
-    },
     openGraph: {
       ...ogMetadata,
       title,
@@ -110,45 +107,58 @@ export async function generateMetadata({
       images: [ogImage],
     },
   };
+
+  return isIndexable
+    ? {
+        ...sharedMetadata,
+        alternates: {
+          canonical: `/trees/${tree.id}`,
+        },
+      }
+    : {
+        ...sharedMetadata,
+        robots: { index: false, follow: false },
+      };
 }
 
 export default async function PublicTreeDetailPage({ params }: PageProps) {
   const { treeId } = await params;
   const tree = await getCachedPublicTree(treeId);
 
-  if (!tree) notFound();
+  if (!tree || !isPubliclyVisibleTree(tree)) notFound();
 
   const shortId = tree.id.slice(-6);
   const stageMeta = getTreeStageMeta(
     tree.status,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
-  const verifiedMilestones = (tree.milestones ?? []).filter(
-    (milestone) => milestone.status === "VERIFIED_AUTHENTIC",
-  );
   const verificationBadge = deriveTreeVerificationBadge(
     tree.status,
-    verifiedMilestones,
+    tree.milestones ?? [],
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
   const firstImage = tree.mediaEvidence.find((item) => item.type === "IMAGE")?.url;
   const treeVerifications = mergeTreeVerifications(tree);
+  const activeQuorum = deriveActiveQuorumDisplay(tree, treeVerifications);
+  const isIndexable = isPubliclyIndexableTree(tree);
   const canVerifyStage = tree.status === "LISTED" || tree.status === "VERIFYING";
 
   return (
     <div className="flex w-full flex-col">
-      <JsonLd
-        data={buildTreeDetailJsonLd(env.NEXT_PUBLIC_APP_URL, {
-          id: tree.id,
-          latitude: tree.latitude,
-          longitude: tree.longitude,
-          createdAt: tree.createdAt,
-          planterUsername: tree.planter.username,
-          statusLabel: verificationBadge ?? stageMeta.label,
-          verificationCount: treeVerifications.length,
-          imageUrl: firstImage,
-        })}
-      />
+      {isIndexable ? (
+        <JsonLd
+          data={buildTreeDetailJsonLd(env.NEXT_PUBLIC_APP_URL, {
+            id: tree.id,
+            latitude: tree.latitude,
+            longitude: tree.longitude,
+            createdAt: tree.createdAt,
+            planterUsername: tree.planter.username,
+            statusLabel: verificationBadge ?? stageMeta.label,
+            verificationCount: treeVerifications.length,
+            imageUrl: firstImage,
+          })}
+        />
+      ) : null}
 
       <DepotCourse tone="calico" seamTop={false} className="py-8 sm:py-12">
         <Breadcrumbs
@@ -180,9 +190,9 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
           </div>
 
           <StalledQuorumStrip
-            currentCount={treeVerifications.length}
-            quorumCount={CUTOFF_VERIFICATIONS}
-            maxCount={treeLogicConfig.maxNoOfTreeVerifications}
+            currentCount={activeQuorum.currentCount}
+            quorumCount={activeQuorum.quorumCount}
+            maxCount={activeQuorum.maxCount}
             statusLabel={verificationBadge ?? stageMeta.label}
             isAuthentic={
               tree.status === "MATURED" ? tree.isAuthentic : undefined
@@ -339,16 +349,16 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
               Verification Quorum Ledger
             </h2>
             <p className="mt-1.5 text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
-              Each nearby User assessment counts toward the{" "}
-              {CUTOFF_VERIFICATIONS}-of-{treeLogicConfig.maxNoOfTreeVerifications}{" "}
+              Each nearby User assessment counts toward the active{" "}
+              {activeQuorum.quorumCount}-of-{activeQuorum.maxCount}{" "}
               Verification Quorum.
             </p>
           </div>
 
           <VerificationTable
             verifications={treeVerifications}
-            maxVerifications={treeLogicConfig.maxNoOfTreeVerifications}
-            quorumCount={CUTOFF_VERIFICATIONS}
+            maxVerifications={activeQuorum.maxCount}
+            quorumCount={activeQuorum.quorumCount}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-[#0e3a2e]/25 pt-6 dark:border-[#ffd200]/25">

@@ -94,11 +94,11 @@ export function createLifecycleEvidenceStore(
             select: { id: true, status: true },
           });
           if (
-            planting &&
-            (planting.status === "OPEN_JURY" ||
-              (await tx.milestoneVerification.count({
-                where: { milestoneId: planting.id },
-              })) > 0)
+            !planting ||
+            planting.status !== "AWAITING_EVIDENCE" ||
+            (await tx.milestoneVerification.count({
+              where: { milestoneId: planting.id },
+            })) > 0
           ) {
             return failure("tree_not_editable", 409, "Tree is not editable");
           }

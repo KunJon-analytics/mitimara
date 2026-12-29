@@ -358,15 +358,31 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     expect(argsAt(mock, "tree.update").data).toEqual({ updatedAt: NOW });
   });
 
-  it("addEvidence rejects supplemental VIDEO on v2 trees after a vote or jury escalation", async () => {
+  it("addEvidence locks supplemental VIDEO on v2 trees to PLANTING AWAITING_EVIDENCE with zero verifications", async () => {
     for (const setup of [
+      {
+        planting: { id: "milestone-1", status: "AI_SCREENING" },
+        verificationCount: 0,
+      },
+      {
+        planting: { id: "milestone-1", status: "OPEN_LOCAL" },
+        verificationCount: 0,
+      },
       {
         planting: { id: "milestone-1", status: "OPEN_JURY" },
         verificationCount: 0,
       },
       {
+        planting: { id: "milestone-1", status: "AI_REJECTED" },
+        verificationCount: 0,
+      },
+      {
         planting: { id: "milestone-1", status: "AWAITING_EVIDENCE" },
         verificationCount: 1,
+      },
+      {
+        planting: null,
+        verificationCount: 0,
       },
     ]) {
       const mock = createPrismaMock();
@@ -401,6 +417,111 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       });
       expect(mock.callsFor("media.create")).toHaveLength(0);
     }
+  });
+
+  it("getEvidenceAuthSnapshot selects rejectedAt/updatedAt and enforces AI_REJECTED grace, window, re-upload, and FLAGGED freeze", async () => {
+    const HOUR_MS = 60 * 60 * 1000;
+    const snapshotFor = async (overrides: {
+      treeStatus?: string;
+      milestoneStatus?: string;
+      aiReuploadUsed?: boolean;
+      rejectedAt?: Date | null;
+      updatedAt?: Date;
+      windowClosesAt?: Date | null;
+    }) => {
+      const mock = createPrismaMock();
+      mock.on("tree.findUnique", () => ({
+        id: "tree-1",
+        planterId: "planter-1",
+        status: overrides.treeStatus ?? "LISTED",
+        archivedAt: null,
+        _count: { mediaEvidence: 1 },
+        milestones: [
+          {
+            status: overrides.milestoneStatus ?? "AI_REJECTED",
+            windowOpensAt: null,
+            windowClosesAt: overrides.windowClosesAt ?? null,
+            aiReuploadUsed: overrides.aiReuploadUsed ?? false,
+            rejectedAt:
+              overrides.rejectedAt === undefined
+                ? new Date(NOW.getTime() - HOUR_MS)
+                : overrides.rejectedAt,
+            updatedAt: overrides.updatedAt ?? NOW,
+            media: [],
+          },
+        ],
+      }));
+      const stores = createPrismaTreeStores(mock.prisma);
+      const snapshot = await stores.lifecycle.getEvidenceAuthSnapshot(
+        "tree-1",
+        NOW,
+      );
+      return { snapshot, mock };
+    };
+
+    const fresh = await snapshotFor({
+      rejectedAt: new Date(NOW.getTime() - HOUR_MS),
+      updatedAt: new Date(NOW.getTime() - 50 * HOUR_MS),
+    });
+    expect(fresh.snapshot?.hasUploadableMilestone).toBe(true);
+    const select = argsAt(fresh.mock, "tree.findUnique").select as {
+      milestones: { select: Record<string, unknown> };
+    };
+    expect(select.milestones.select).toMatchObject({
+      rejectedAt: true,
+      updatedAt: true,
+    });
+
+    expect(
+      (
+        await snapshotFor({
+          rejectedAt: new Date(NOW.getTime() - 49 * HOUR_MS),
+          updatedAt: NOW,
+        })
+      ).snapshot?.hasUploadableMilestone,
+    ).toBe(false);
+
+    expect(
+      (
+        await snapshotFor({
+          rejectedAt: null,
+          updatedAt: new Date(NOW.getTime() - 47 * HOUR_MS),
+        })
+      ).snapshot?.hasUploadableMilestone,
+    ).toBe(true);
+    expect(
+      (
+        await snapshotFor({
+          rejectedAt: null,
+          updatedAt: new Date(NOW.getTime() - 49 * HOUR_MS),
+        })
+      ).snapshot?.hasUploadableMilestone,
+    ).toBe(false);
+
+    expect(
+      (
+        await snapshotFor({
+          rejectedAt: new Date(NOW.getTime() - HOUR_MS),
+          windowClosesAt: new Date(NOW.getTime() - 1),
+        })
+      ).snapshot?.hasUploadableMilestone,
+    ).toBe(false);
+    expect(
+      (
+        await snapshotFor({
+          rejectedAt: new Date(NOW.getTime() - HOUR_MS),
+          aiReuploadUsed: true,
+        })
+      ).snapshot?.hasUploadableMilestone,
+    ).toBe(false);
+    expect(
+      (
+        await snapshotFor({
+          treeStatus: "FLAGGED",
+          milestoneStatus: "AWAITING_EVIDENCE",
+        })
+      ).snapshot?.hasUploadableMilestone,
+    ).toBe(false);
   });
 
   it("deleteEvidence retracts linked v2 milestone evidence, resets the milestone with Prisma.JsonNull, preserves aiReuploadUsed, and flips LISTED → PLANTED", async () => {
