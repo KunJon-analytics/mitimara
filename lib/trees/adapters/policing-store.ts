@@ -249,12 +249,18 @@ async function applyReportResolutionTrustAdjustments(
         stage: settledTarget.stage,
         treeLocalBountyId: input.treeLocalBountyId,
       });
-      if (settledTarget.stage === "PLANTING") {
+      const downstreamStages: readonly MilestoneStage[] =
+        settledTarget.stage === "PLANTING"
+          ? ["SURVIVAL_90D", "SURVIVAL_365D"]
+          : settledTarget.stage === "SURVIVAL_90D"
+            ? ["SURVIVAL_365D"]
+            : [];
+      if (downstreamStages.length > 0) {
         const downstreamMilestones = await tx.treeMilestone.findMany({
           where: {
             treeId: input.treeId,
             status: "VERIFIED_AUTHENTIC",
-            stage: { in: ["SURVIVAL_90D", "SURVIVAL_365D"] },
+            stage: { in: [...downstreamStages] },
           },
           select: { id: true, stage: true },
         });
@@ -635,7 +641,6 @@ export function createPolicingStore(
         return failure("not_found", 404, "Tree not found");
       }
 
-      const treeWasAuthentic = tree.isAuthentic;
       const rewards = await loadBountyRewards(tx, tree.localBountyId);
       const openEpochId = await getOpenEpochId(tx);
       const targetMilestone = await loadSettledTargetMilestone(
@@ -825,7 +830,7 @@ export function createPolicingStore(
         treeId: plan.treeId,
         resolution: plan.resolution,
         resolver: plan.reportPatch.resolver,
-        treeWasAuthentic,
+        treeWasAuthentic: targetWasAuthentic,
       };
     });
   }
@@ -1341,6 +1346,7 @@ export function createPolicingStore(
           reportId: report.id,
           panelistId: input.panelistId,
           status: "ASSIGNED",
+          expiresAt: { gt: now },
         },
         data: {
           status: "SUBMITTED",
@@ -1596,6 +1602,7 @@ export function createPolicingStore(
         autoResolved: true,
         escalatedToAdmin: false,
         resolution: verdict.resolution,
+        treeWasAuthentic: targetWasAuthentic,
       };
     });
   }

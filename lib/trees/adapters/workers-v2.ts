@@ -405,6 +405,7 @@ export function createWorkersV2Store(
         where: {
           status: "AI_SCREENING",
           updatedAt: { lte: screeningCutoff },
+          tree: { status: { not: "FLAGGED" } },
         },
         select: { id: true },
         take: 100,
@@ -428,6 +429,7 @@ export function createWorkersV2Store(
             { rejectedAt: { lte: graceCutoff } },
             { rejectedAt: null, updatedAt: { lte: graceCutoff } },
           ],
+          tree: { status: { not: "FLAGGED" } },
         },
         select: {
           id: true,
@@ -565,6 +567,7 @@ export function createWorkersV2Store(
             { escalatedJuryAt: { lte: unresolvedCutoff } },
             { escalatedJuryAt: null, updatedAt: { lte: unresolvedCutoff } },
           ],
+          tree: { status: { not: "FLAGGED" } },
         },
         select: {
           id: true,

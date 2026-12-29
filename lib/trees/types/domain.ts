@@ -342,6 +342,7 @@ export type DisputePanelVoteResult = Readonly<{
   autoResolved: boolean;
   escalatedToAdmin: boolean;
   resolution: "AGREED" | "DECLINED" | null;
+  treeWasAuthentic?: boolean;
 }>;
 
 export type MilestoneScreenApplyResult = Readonly<{

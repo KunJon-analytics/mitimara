@@ -8,6 +8,8 @@ import {
 } from "../rules";
 import type {
   MediaType,
+  MilestoneStage,
+  MilestoneStatus,
   ReportResolutionSnapshot,
   TreeStatus,
   TreeWorkerStorePort,
@@ -314,6 +316,8 @@ export function createInMemoryWorkersStore(
     treeId: string;
     treeIsAuthentic: boolean;
     treeArchivedAt: Date | null;
+    milestoneStage: MilestoneStage | null;
+    milestoneStatus: MilestoneStatus | null;
   }> | null> {
     const report = state.reports.get(reportId);
     if (!report || report.status === "PENDING" || report.resolver === null) {
@@ -323,6 +327,9 @@ export function createInMemoryWorkersStore(
     if (!tree) {
       return null;
     }
+    const milestone = report.milestoneId
+      ? state.milestones.get(report.milestoneId)
+      : null;
     const adminLog = [...state.adminLogs.values()].find(
       (log) => log.action === `REPORT_RESOLUTION_${report.id}`,
     );
@@ -334,6 +341,8 @@ export function createInMemoryWorkersStore(
       treeId: tree.id,
       treeIsAuthentic: tree.isAuthentic,
       treeArchivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+      milestoneStage: milestone?.stage ?? null,
+      milestoneStatus: milestone?.status ?? null,
     };
   }
 
@@ -369,10 +378,17 @@ export function createInMemoryWorkersStore(
       if (!tree) {
         return null;
       }
+      const milestone = report.milestoneId
+        ? state.milestones.get(report.milestoneId)
+        : null;
       const existingLog = [...state.adminLogs.values()].find(
         (log) => log.action === `REPORT_RESOLUTION_${report.id}`,
       );
       if (existingLog) {
+        const currentTargetAuthentic =
+          milestone?.status != null
+            ? milestone.status === "VERIFIED_AUTHENTIC"
+            : tree.isAuthentic;
         return {
           reportId: report.id,
           resolution: report.status,
@@ -381,8 +397,8 @@ export function createInMemoryWorkersStore(
           treeId: tree.id,
           treeWasAuthentic:
             report.status === "AGREED"
-              ? !tree.isAuthentic
-              : tree.isAuthentic,
+              ? !currentTargetAuthentic
+              : currentTargetAuthentic,
         };
       }
 
@@ -451,7 +467,10 @@ export function createInMemoryWorkersStore(
         resolver: report.resolver,
         notes,
         treeId: tree.id,
-        treeWasAuthentic: tree.isAuthentic,
+        treeWasAuthentic:
+          milestone?.status != null
+            ? milestone.status === "VERIFIED_AUTHENTIC"
+            : tree.isAuthentic,
       };
     });
   }

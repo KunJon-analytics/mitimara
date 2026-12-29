@@ -5,6 +5,65 @@ import {
   type TreeStageMeta,
 } from "@/lib/app/status-mappers";
 
+const HOUR_MS = 60 * 60 * 1000;
+
+type DateLike = Date | string | null | undefined;
+
+function parseDateLike(value: DateLike): Date | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+export type FreeReuploadState = Readonly<{
+  canFreeReupload: boolean;
+  windowClosed: boolean;
+  graceEndsAt: Date | null;
+  effectiveEndsAt: Date | null;
+}>;
+
+export function resolveFreeReuploadState(input: {
+  isPlanter: boolean;
+  isFlagged: boolean;
+  status: string;
+  aiReuploadUsed: boolean;
+  rejectedAt: DateLike;
+  updatedAt: DateLike;
+  windowClosesAt: DateLike;
+  nowMs: number;
+  aiRejectGraceHours: number;
+}): FreeReuploadState {
+  const closesAt = parseDateLike(input.windowClosesAt);
+  const windowClosed =
+    closesAt !== null &&
+    Number.isFinite(input.nowMs) &&
+    input.nowMs > closesAt.getTime();
+  const graceAnchor =
+    parseDateLike(input.rejectedAt) ?? parseDateLike(input.updatedAt);
+  const graceEndsAt =
+    graceAnchor !== null
+      ? new Date(
+          graceAnchor.getTime() + input.aiRejectGraceHours * HOUR_MS,
+        )
+      : null;
+  const effectiveEndsAt =
+    closesAt && graceEndsAt
+      ? new Date(Math.min(closesAt.getTime(), graceEndsAt.getTime()))
+      : graceEndsAt;
+  const canFreeReupload =
+    input.isPlanter &&
+    !input.isFlagged &&
+    input.status === "AI_REJECTED" &&
+    !input.aiReuploadUsed &&
+    !windowClosed &&
+    graceEndsAt !== null &&
+    Number.isFinite(input.nowMs) &&
+    input.nowMs < graceEndsAt.getTime();
+  return { canFreeReupload, windowClosed, graceEndsAt, effectiveEndsAt };
+}
+
 export type TreeInfoBadgeIcon = "alert" | "x-circle" | "badge-check" | "leaf";
 
 export type TreeInfoBadge = {

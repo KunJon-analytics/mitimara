@@ -226,6 +226,86 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
     );
   });
 
+  it("getReportResolutionContext returns milestoneStage and milestoneStatus from the report milestone", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.findUnique", () => ({
+      id: "report-1",
+      status: "AGREED",
+      resolver: "admin",
+      milestone: { stage: "SURVIVAL_90D", status: "VERIFIED_FAKE" },
+      tree: {
+        id: "tree-1",
+        isAuthentic: true,
+        archivedAt: null,
+      },
+    }));
+    mock.on("adminLogAction.findFirst", () => ({ reason: "Survival fake" }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const context = await stores.workers.getReportResolutionContext("report-1");
+
+    expect(context).toEqual({
+      reportId: "report-1",
+      resolution: "AGREED",
+      resolver: "admin",
+      notes: "Survival fake",
+      treeId: "tree-1",
+      treeIsAuthentic: true,
+      treeArchivedAt: null,
+      milestoneStage: "SURVIVAL_90D",
+      milestoneStatus: "VERIFIED_FAKE",
+    });
+    expect(argsAt(mock, "treeReport.findUnique").select).toMatchObject({
+      milestone: { select: { stage: true, status: true } },
+    });
+  });
+
+  it("settleLegacyResolvedReport existing-log branch uses post-flip milestone.status for survival reports", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.findUnique", () => ({
+      id: "report-1",
+      status: "AGREED",
+      resolver: "admin",
+      reporterId: "reporter-1",
+      reporter: { policingPoints: 1 },
+      milestone: { stage: "SURVIVAL_90D", status: "VERIFIED_FAKE" },
+      tree: {
+        id: "tree-1",
+        isAuthentic: true,
+        archivedAt: NOW,
+        planterId: "planter-1",
+        localBountyId: "bounty-1",
+        rewardClaimed: false,
+        planter: { points: 0 },
+        verifications: [],
+      },
+    }));
+    mock.on("adminLogAction.findFirst", () => ({
+      reason: "Stored legacy notes",
+    }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.workers.settleLegacyResolvedReport(
+      "report-1",
+      "",
+      NOW,
+    );
+
+    expect(result).toEqual({
+      reportId: "report-1",
+      resolution: "AGREED",
+      resolver: "admin",
+      notes: "Stored legacy notes",
+      treeId: "tree-1",
+      treeWasAuthentic: true,
+    });
+    expect(argsAt(mock, "treeReport.findUnique").select).toMatchObject({
+      milestone: { select: { stage: true, status: true } },
+    });
+    expect(mock.callsFor("adminLogAction.create")).toHaveLength(0);
+    expect(mock.callsFor("tree.update")).toHaveLength(0);
+  });
+
   it("settleLegacyResolvedReport returns an existing AdminLogAction resolution with zero writes and inverts post-flip tree.isAuthentic for AGREED", async () => {
     const mock = createPrismaMock();
     mock.on("treeReport.findUnique", () => ({

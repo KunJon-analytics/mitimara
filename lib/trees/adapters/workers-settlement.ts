@@ -2,6 +2,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 
 import { planReportResolution } from "../rules";
 import type {
+  MilestoneStage,
+  MilestoneStatus,
   ReportResolutionSnapshot,
   TreeReportStatus,
   TreeWorkerStorePort,
@@ -33,6 +35,8 @@ export function createWorkersSettlementStore(
     treeId: string;
     treeIsAuthentic: boolean;
     treeArchivedAt: Date | null;
+    milestoneStage: MilestoneStage | null;
+    milestoneStatus: MilestoneStatus | null;
   }> | null> {
     const report = await prisma.treeReport.findUnique({
       where: { id: reportId },
@@ -40,6 +44,7 @@ export function createWorkersSettlementStore(
         id: true,
         status: true,
         resolver: true,
+        milestone: { select: { stage: true, status: true } },
         tree: {
           select: { id: true, isAuthentic: true, archivedAt: true },
         },
@@ -73,6 +78,8 @@ export function createWorkersSettlementStore(
       treeId: tree.id,
       treeIsAuthentic: tree.isAuthentic,
       treeArchivedAt: tree.archivedAt,
+      milestoneStage: report.milestone?.stage ?? null,
+      milestoneStatus: report.milestone?.status ?? null,
     };
   }
 
@@ -104,7 +111,7 @@ export function createWorkersSettlementStore(
           resolver: true,
           reporterId: true,
           milestoneId: true,
-          milestone: { select: { stage: true } },
+          milestone: { select: { stage: true, status: true } },
           reporter: { select: { policingPoints: true } },
           tree: {
             select: {
@@ -155,6 +162,10 @@ export function createWorkersSettlementStore(
         orderBy: { createdAt: "asc" },
       });
       if (existingLog) {
+        const currentTargetAuthentic =
+          report.milestone?.status != null
+            ? report.milestone.status === "VERIFIED_AUTHENTIC"
+            : tree.isAuthentic;
         return {
           reportId: report.id,
           resolution: report.status,
@@ -163,8 +174,8 @@ export function createWorkersSettlementStore(
           treeId: tree.id,
           treeWasAuthentic:
             report.status === "AGREED"
-              ? !tree.isAuthentic
-              : tree.isAuthentic,
+              ? !currentTargetAuthentic
+              : currentTargetAuthentic,
         };
       }
 
@@ -237,7 +248,10 @@ export function createWorkersSettlementStore(
         resolver: report.resolver,
         notes,
         treeId: tree.id,
-        treeWasAuthentic: tree.isAuthentic,
+        treeWasAuthentic:
+          report.milestone?.status != null
+            ? report.milestone.status === "VERIFIED_AUTHENTIC"
+            : tree.isAuthentic,
       };
     });
   }

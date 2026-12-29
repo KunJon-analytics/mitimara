@@ -1211,6 +1211,125 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     );
   });
 
+  it("revokes downstream SURVIVAL_365D WORK shares when SURVIVAL_90D flips fake without referral revocation for SURVIVAL_365D", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.findUnique", () => ({
+      id: "report-1",
+      status: "PENDING",
+      reporterId: "reporter-1",
+      milestoneId: "milestone-90",
+      reporter: { policingPoints: 1 },
+      panelVotes: [],
+      tree: {
+        id: "tree-1",
+        status: "FLAGGED",
+        isAuthentic: true,
+        archivedAt: null,
+        planterId: "planter-1",
+        localBountyId: null,
+        localBounty: null,
+        rewardClaimed: true,
+        planter: { points: 100 },
+        milestones: [
+          {
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+          {
+            stage: "SURVIVAL_90D",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+          {
+            stage: "SURVIVAL_365D",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+        ],
+        verifications: [],
+      },
+    }));
+    mock.on("rewardEpoch.findFirst", () => ({ id: "epoch-1" }));
+    mock.on("treeMilestone.findFirst", () => ({
+      id: "milestone-90",
+      status: "VERIFIED_AUTHENTIC",
+      stage: "SURVIVAL_90D",
+    }));
+    mock.on("treeMilestone.findMany", () => [
+      { id: "milestone-365", stage: "SURVIVAL_365D" },
+    ]);
+    mock.on("treeMilestone.count", () => 0);
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("epochShare.updateMany", () => ({ count: 1 }));
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
+    mock.on("tree.update", () => ({ id: "tree-1" }));
+    mock.on("tree.count", () => 0);
+    mock.on("user.findUnique", () => ({
+      id: "planter-1",
+      points: 100,
+      policingPoints: 0,
+      trustScore: 40,
+      trustTier: "SEEDLING",
+      accurateVerifications: 0,
+      totalVerifications: 0,
+      stewardSuspendedUntil: null,
+      createdAt: NOW,
+    }));
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("adminLogAction.create", () => ({ id: "admin-log-1" }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "AGREED",
+        notes: "90-day evidence was fake",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({ ok: true, reportId: "report-1" });
+
+    const downstreamQuery = argsAt(mock, "treeMilestone.findMany");
+    expect(downstreamQuery.where).toEqual({
+      treeId: "tree-1",
+      status: "VERIFIED_AUTHENTIC",
+      stage: { in: ["SURVIVAL_365D"] },
+    });
+    expect(downstreamQuery.select).toEqual({ id: true, stage: true });
+
+    const revokedSourceIds = mock
+      .callsFor("epochShare.updateMany")
+      .filter(
+        (call) =>
+          (call.args as { data?: { status?: string } }).data?.status ===
+          "REVOKED",
+      )
+      .map(
+        (call) =>
+          (call.args as { where: { sourceId: string } }).where.sourceId,
+      );
+    expect(revokedSourceIds).toEqual(
+      expect.arrayContaining(["milestone-90", "milestone-365"]),
+    );
+
+    const referralUpdates = mock
+      .callsFor("epochShare.updateMany")
+      .filter(
+        (call) =>
+          (call.args as { where?: { pool?: string } }).where?.pool ===
+          "REFERRAL",
+      );
+    expect(referralUpdates).toHaveLength(1);
+    expect(
+      (referralUpdates[0]!.args as { where?: { sourceType?: string } }).where
+        ?.sourceType,
+    ).toBe("REFERRAL_90D");
+  });
+
   it("revokes REFERRAL_90D and clears referralSurvivalBonusAt when PLANTING flips fake with downstream SURVIVAL_90D", async () => {
     const mock = createPlantingOverturnMock({ localBountyId: null });
     const stores = createPrismaTreeStores(mock.prisma);
@@ -1548,6 +1667,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
         reportId: "report-1",
         panelistId: "steward-1",
         status: "ASSIGNED",
+        expiresAt: { gt: NOW },
       },
       data: { status: "SUBMITTED", submittedAt: NOW, updatedAt: NOW },
     });

@@ -149,13 +149,18 @@ function applyReportResolutionTrustMirror(
       } else {
         applyEpochShareRevocations(state, target.id, now);
       }
-      if (target.stage === "PLANTING") {
+      const downstreamStages: readonly MilestoneStage[] =
+        target.stage === "PLANTING"
+          ? ["SURVIVAL_90D", "SURVIVAL_365D"]
+          : target.stage === "SURVIVAL_90D"
+            ? ["SURVIVAL_365D"]
+            : [];
+      if (downstreamStages.length > 0) {
         const tree = state.trees.get(input.treeId);
         for (const downstream of treeMilestones(state, input.treeId)) {
           if (
-            (downstream.stage === "SURVIVAL_90D" ||
-              downstream.stage === "SURVIVAL_365D") &&
-            downstream.status === "VERIFIED_AUTHENTIC"
+            downstream.status === "VERIFIED_AUTHENTIC" &&
+            downstreamStages.includes(downstream.stage)
           ) {
             applyEpochShareRevocations(
               state,
@@ -598,7 +603,6 @@ export function createInMemoryPolicingStore(
           return failure("not_found", 404, "Tree not found");
         }
 
-        const treeWasAuthentic = tree.isAuthentic;
         const reporterUser = state.users.get(report.reporterId);
         const planterUser = state.users.get(tree.planterId);
         const openEpoch = findOpenEpoch(state);
@@ -798,7 +802,7 @@ export function createInMemoryPolicingStore(
           treeId: plan.treeId,
           resolution: plan.resolution,
           resolver: plan.reportPatch.resolver,
-          treeWasAuthentic,
+          treeWasAuthentic: targetWasAuthentic,
         };
       },
       (result) => result.ok,
@@ -1419,6 +1423,7 @@ export function createInMemoryPolicingStore(
           autoResolved: true,
           escalatedToAdmin: false,
           resolution: verdict.resolution,
+          treeWasAuthentic: targetWasAuthentic,
         };
       },
       (result) => result.ok,

@@ -976,6 +976,79 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     );
   });
 
+  it("skips AI_SCREENING, AI_REJECTED, and OPEN_JURY milestones on FLAGGED trees while transitioning identical milestones on non-FLAGGED trees", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({ id: "tree-flagged", status: "FLAGGED" }),
+        makeTree({ id: "tree-open", status: "LISTED" }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "flagged-screening",
+          treeId: "tree-flagged",
+          status: "AI_SCREENING",
+          updatedAt: new Date(NOW.getTime() - 2 * HOUR_MS),
+        }),
+        makeMilestone({
+          id: "open-screening",
+          treeId: "tree-open",
+          status: "AI_SCREENING",
+          updatedAt: new Date(NOW.getTime() - 2 * HOUR_MS),
+        }),
+        makeMilestone({
+          id: "flagged-rejected",
+          treeId: "tree-flagged",
+          status: "AI_REJECTED",
+          rejectedAt: new Date(NOW.getTime() - 49 * HOUR_MS),
+          updatedAt: new Date(NOW.getTime() - 49 * HOUR_MS),
+        }),
+        makeMilestone({
+          id: "open-rejected",
+          treeId: "tree-open",
+          status: "AI_REJECTED",
+          rejectedAt: new Date(NOW.getTime() - 49 * HOUR_MS),
+          updatedAt: new Date(NOW.getTime() - 49 * HOUR_MS),
+        }),
+        makeMilestone({
+          id: "flagged-unresolved",
+          treeId: "tree-flagged",
+          status: "OPEN_JURY",
+          escalatedJuryAt: new Date(NOW.getTime() - 91 * DAY_MS),
+        }),
+        makeMilestone({
+          id: "open-unresolved",
+          treeId: "tree-open",
+          status: "OPEN_JURY",
+          escalatedJuryAt: new Date(NOW.getTime() - 91 * DAY_MS),
+        }),
+      ],
+    });
+
+    const result = await harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(result).toEqual({ expiredFakeCount: 1, expiredUnresolvedCount: 1 });
+    expect(
+      harness.stores.milestones.get("flagged-screening")?.status,
+    ).toBe("AI_SCREENING");
+    expect(
+      harness.stores.milestones.get("flagged-rejected")?.status,
+    ).toBe("AI_REJECTED");
+    expect(
+      harness.stores.milestones.get("flagged-unresolved")?.status,
+    ).toBe("OPEN_JURY");
+    expect(harness.stores.milestones.get("open-screening")?.status).toBe(
+      "OPEN_LOCAL",
+    );
+    expect(harness.stores.milestones.get("open-rejected")?.status).toBe(
+      "VERIFIED_FAKE",
+    );
+    expect(harness.stores.milestones.get("open-unresolved")?.status).toBe(
+      "EXPIRED_UNRESOLVED",
+    );
+  });
+
   it("expires stale ASSIGNED jury assignments past their TTL", async () => {
     const { harness } = setup({
       users: [makeUser({ points: 10 })],

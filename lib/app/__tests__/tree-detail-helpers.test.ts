@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import {
   getPlanterReportLinkAction,
+  resolveFreeReuploadState,
   resolveTreeInfoBadge,
 } from "@/lib/app/tree-detail-helpers";
 
@@ -226,6 +227,78 @@ describe("getPlanterReportLinkAction", () => {
         username: "planter",
       }),
     ).toBeNull();
+  });
+});
+
+describe("resolveFreeReuploadState", () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const NOW_MS = new Date("2026-12-21T12:00:00.000Z").getTime();
+
+  function baseInput() {
+    return {
+      isPlanter: true,
+      isFlagged: false,
+      status: "AI_REJECTED",
+      aiReuploadUsed: false,
+      rejectedAt: new Date(NOW_MS - 10 * HOUR_MS),
+      updatedAt: new Date(NOW_MS - 10 * HOUR_MS),
+      windowClosesAt: new Date(NOW_MS + 24 * HOUR_MS),
+      nowMs: NOW_MS,
+      aiRejectGraceHours: 48,
+    };
+  }
+
+  it("denies free re-upload when now is within rejectedAt grace but past windowClosesAt", () => {
+    const state = resolveFreeReuploadState({
+      ...baseInput(),
+      rejectedAt: new Date(NOW_MS - 1 * HOUR_MS),
+      updatedAt: new Date(NOW_MS - 1 * HOUR_MS),
+      windowClosesAt: new Date(NOW_MS - 1 * HOUR_MS),
+    });
+
+    expect(state).toMatchObject({
+      canFreeReupload: false,
+      windowClosed: true,
+    });
+  });
+
+  it("keeps the window open at the exact windowClosesAt boundary", () => {
+    const windowClosesAt = new Date(NOW_MS);
+    const state = resolveFreeReuploadState({
+      ...baseInput(),
+      windowClosesAt,
+      nowMs: NOW_MS,
+    });
+
+    expect(state).toMatchObject({
+      canFreeReupload: true,
+      windowClosed: false,
+    });
+    expect(state.effectiveEndsAt?.getTime()).toBe(windowClosesAt.getTime());
+  });
+
+  it("clamps effectiveEndsAt to windowClosesAt when it is earlier than graceEndsAt", () => {
+    const windowClosesAt = new Date(NOW_MS + 2 * HOUR_MS);
+    const state = resolveFreeReuploadState({
+      ...baseInput(),
+      rejectedAt: new Date(NOW_MS - 1 * HOUR_MS),
+      updatedAt: new Date(NOW_MS - 1 * HOUR_MS),
+      windowClosesAt,
+    });
+
+    expect(state.graceEndsAt?.getTime()).toBe(
+      NOW_MS - 1 * HOUR_MS + 48 * HOUR_MS,
+    );
+    expect(state.effectiveEndsAt?.getTime()).toBe(windowClosesAt.getTime());
+  });
+
+  it("denies free re-upload on a flagged tree", () => {
+    const state = resolveFreeReuploadState({
+      ...baseInput(),
+      isFlagged: true,
+    });
+
+    expect(state.canFreeReupload).toBe(false);
   });
 });
 

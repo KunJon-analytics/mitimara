@@ -1124,10 +1124,15 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
           reportError(deps, error, "tree/report.resolved");
         }
         if (context) {
-          const treeWasAuthentic =
-            context.resolution === "AGREED"
-              ? !context.treeIsAuthentic
+          const postResolutionTargetAuthentic =
+            context.milestoneStatus != null
+              ? context.milestoneStatus === "VERIFIED_AUTHENTIC"
               : context.treeIsAuthentic;
+          const treeWasAuthentic =
+            result.treeWasAuthentic ??
+            (context.resolution === "AGREED"
+              ? !postResolutionTargetAuthentic
+              : postResolutionTargetAuthentic);
           const payload = {
             reportId: result.reportId,
             notes: context.notes || input.notes,

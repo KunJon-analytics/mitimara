@@ -419,6 +419,8 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       treeId: "tree-1",
       treeIsAuthentic: false,
       treeArchivedAt: null,
+      milestoneStage: null,
+      milestoneStatus: null,
     });
 
     const logLookup = argsAt(mock, "adminLogAction.findFirst");

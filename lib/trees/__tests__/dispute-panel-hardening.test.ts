@@ -738,6 +738,7 @@ describe("Dispute Panel hardening — persisted leases, blinding, and collusion"
       autoResolved: true,
       escalatedToAdmin: false,
       resolution: "AGREED",
+      treeWasAuthentic: true,
     });
     const assignments = assignmentsFor(harness, "report-1");
     expect(assignments).toEqual(
@@ -753,6 +754,109 @@ describe("Dispute Panel hardening — persisted leases, blinding, and collusion"
           updatedAt: NOW,
         }),
       ]),
+    );
+  });
+
+  it("emits treeWasAuthentic true when auto-resolve overturns an authentic SURVIVAL_90D", async () => {
+    const harness = setup({
+      milestones: [
+        makeMilestone({
+          id: "milestone-planting",
+          treeId: "tree-1",
+          stage: "PLANTING",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-100),
+        }),
+        makeMilestone({
+          id: "milestone-90",
+          treeId: "tree-1",
+          stage: "SURVIVAL_90D",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-10),
+        }),
+      ],
+      reports: [
+        makeReport({
+          id: "report-1",
+          treeId: "tree-1",
+          reporterId: "reporter-1",
+          status: "PENDING",
+          milestoneId: "milestone-90",
+        }),
+      ],
+    });
+
+    for (const panelist of [PANELIST_1, PANELIST_2, PANELIST_3]) {
+      await claim(harness, panelist);
+      await harness.policing.submitDisputePanelVote(panelist, {
+        reportId: "report-1",
+        vote: "AGREED",
+        notes: "Survival evidence is fake",
+      });
+    }
+
+    expect(harness.events.sent).toContainEqual(
+      expect.objectContaining({
+        name: "tree/report.resolved",
+        data: expect.objectContaining({
+          reportId: "report-1",
+          resolution: "AGREED",
+          treeWasAuthentic: true,
+        }),
+      }),
+    );
+  });
+
+  it("emits treeWasAuthentic false when auto-resolve restores a VERIFIED_FAKE SURVIVAL_90D on an authentic tree", async () => {
+    const harness = setup({
+      milestones: [
+        makeMilestone({
+          id: "milestone-planting",
+          treeId: "tree-1",
+          stage: "PLANTING",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-100),
+        }),
+        makeMilestone({
+          id: "milestone-90",
+          treeId: "tree-1",
+          stage: "SURVIVAL_90D",
+          status: "VERIFIED_FAKE",
+          verifiedAt: daysFromNow(-10),
+        }),
+      ],
+      reports: [
+        makeReport({
+          id: "report-1",
+          treeId: "tree-1",
+          reporterId: "reporter-1",
+          status: "PENDING",
+          milestoneId: "milestone-90",
+        }),
+      ],
+    });
+
+    for (const panelist of [PANELIST_1, PANELIST_2, PANELIST_3]) {
+      await claim(harness, panelist);
+      await harness.policing.submitDisputePanelVote(panelist, {
+        reportId: "report-1",
+        vote: "AGREED",
+        notes: "Survival evidence was misclassified",
+      });
+    }
+
+    expect(
+      harness.stores.milestones.get("milestone-90")?.status,
+    ).toBe("VERIFIED_AUTHENTIC");
+    expect(harness.events.sent).toContainEqual(
+      expect.objectContaining({
+        name: "tree/report.resolved",
+        data: expect.objectContaining({
+          reportId: "report-1",
+          resolution: "AGREED",
+          treeWasAuthentic: false,
+        }),
+      }),
     );
   });
 

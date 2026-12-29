@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
 import type { MilestoneStage, TreeStatus } from "@/generated/prisma/enums";
 import { getMilestoneStatusMeta } from "@/lib/app/status-mappers";
+import { resolveFreeReuploadState } from "@/lib/app/tree-detail-helpers";
 import { formatCaptureServerError } from "@/lib/media/upload-errors";
 import type { TreeMilestoneSummary } from "@/lib/queries/types";
 import useProfile from "@/hooks/queries/use-profile";
@@ -154,16 +155,22 @@ function MilestoneCard({
     (closesAt === null || now <= closesAt.getTime());
   const verifiedLabel = formatDate(milestone.verifiedAt);
   const opensLabel = formatDate(opensAt);
-  const rejectedAt = new Date(milestone.rejectedAt ?? milestone.updatedAt);
-  const graceEndsAt = Number.isFinite(rejectedAt.getTime())
-    ? new Date(
-        rejectedAt.getTime() +
-          verificationV2Config.aiRejectGraceHours * HOUR_MS,
-      )
-    : null;
+  const freeReuploadState = resolveFreeReuploadState({
+    isPlanter,
+    isFlagged,
+    status: milestone.status,
+    aiReuploadUsed: milestone.aiReuploadUsed,
+    rejectedAt: milestone.rejectedAt,
+    updatedAt: milestone.updatedAt,
+    windowClosesAt: milestone.windowClosesAt,
+    nowMs: now,
+    aiRejectGraceHours: verificationV2Config.aiRejectGraceHours,
+  });
+  const { canFreeReupload, windowClosed, effectiveEndsAt } =
+    freeReuploadState;
   const graceMsLeft =
-    graceEndsAt !== null && Number.isFinite(now)
-      ? Math.max(0, graceEndsAt.getTime() - now)
+    effectiveEndsAt !== null && Number.isFinite(now)
+      ? Math.max(0, effectiveEndsAt.getTime() - now)
       : 0;
   const graceHoursLeft = Math.floor(graceMsLeft / HOUR_MS);
   const graceMinutesLeft = Math.floor((graceMsLeft % HOUR_MS) / 60_000);
@@ -173,15 +180,7 @@ function MilestoneCard({
       : graceHoursLeft < 1
         ? "< 1h left"
         : `${graceHoursLeft}h ${graceMinutesLeft}m left`;
-  const graceEndLabel = formatDateTime(graceEndsAt);
-  const canFreeReupload =
-    isPlanter &&
-    !isFlagged &&
-    milestone.status === "AI_REJECTED" &&
-    !milestone.aiReuploadUsed &&
-    graceEndsAt !== null &&
-    Number.isFinite(now) &&
-    now < graceEndsAt.getTime();
+  const graceEndLabel = formatDateTime(effectiveEndsAt);
 
   const canUploadAwaiting =
     isPlanter &&
@@ -378,7 +377,9 @@ function MilestoneCard({
               <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                 {milestone.aiReuploadUsed
                   ? "Free re-upload already used."
-                  : `Free re-upload window has expired${graceEndLabel ? ` (${graceEndLabel})` : ""}.`}
+                  : windowClosed
+                    ? "Check-in window has closed."
+                    : `Free re-upload window has expired${graceEndLabel ? ` (${graceEndLabel})` : ""}.`}
               </p>
             )}
           </div>

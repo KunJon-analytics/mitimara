@@ -15,6 +15,8 @@ import type {
   LocalVerificationContext,
   LocalVerificationSubmissionResult,
   MediaType,
+  MilestoneStage,
+  MilestoneStatus,
   MilestoneEvidenceContext,
   MilestoneEvidenceSubmissionResult,
   MilestoneScreenApplyResult,
@@ -330,6 +332,8 @@ export type TreeWorkerStorePort = Readonly<{
     treeId: string;
     treeIsAuthentic: boolean;
     treeArchivedAt: Date | null;
+    milestoneStage?: MilestoneStage | null;
+    milestoneStatus?: MilestoneStatus | null;
   }> | null>;
   settleLegacyResolvedReport(
     reportId: string,

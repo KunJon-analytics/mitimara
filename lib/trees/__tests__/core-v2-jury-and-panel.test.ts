@@ -901,6 +901,7 @@ describe("TreePolicing v2 Dispute Panel", () => {
       autoResolved: true,
       escalatedToAdmin: false,
       resolution: "AGREED",
+      treeWasAuthentic: true,
     });
     const snapshot = harness.stores.snapshot();
     expect(snapshot.reports.find((report) => report.id === "report-1")).toMatchObject({

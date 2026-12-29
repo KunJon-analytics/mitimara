@@ -392,6 +392,10 @@ export function createInMemoryWorkersV2Store(
           milestone.status === "AI_SCREENING" &&
           milestone.updatedAt.getTime() <= screeningCutoff
         ) {
+          const tree = state.trees.get(milestone.treeId);
+          if (!tree || tree.status === "FLAGGED") {
+            continue;
+          }
           state.milestones.set(milestone.id, {
             ...milestone,
             status: "OPEN_LOCAL",
@@ -409,7 +413,7 @@ export function createInMemoryWorkersV2Store(
           graceAnchor.getTime() <= graceCutoff
         ) {
           const tree = state.trees.get(milestone.treeId);
-          if (!tree) {
+          if (!tree || tree.status === "FLAGGED") {
             continue;
           }
           const snapshot = buildMilestoneSettlementSnapshot(
@@ -439,7 +443,7 @@ export function createInMemoryWorkersV2Store(
           continue;
         }
         const tree = state.trees.get(milestone.treeId);
-        if (!tree) {
+        if (!tree || tree.status === "FLAGGED") {
           continue;
         }
         state.milestones.set(milestone.id, {

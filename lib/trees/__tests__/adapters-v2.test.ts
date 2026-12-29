@@ -946,6 +946,31 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
     ]);
   });
 
+  it("expireAiRejectedMilestones excludes FLAGGED trees from all three sweeps", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findMany", () => []);
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await stores.workers.expireAiRejectedMilestones(NOW);
+
+    const queries = mock
+      .callsFor("treeMilestone.findMany")
+      .map(
+        (call) =>
+          call.args as {
+            where?: { status?: string; tree?: unknown };
+          },
+      );
+    expect(queries.map((query) => query.where?.status).sort()).toEqual([
+      "AI_REJECTED",
+      "AI_SCREENING",
+      "OPEN_JURY",
+    ]);
+    for (const query of queries) {
+      expect(query.where?.tree).toEqual({ status: { not: "FLAGGED" } });
+    }
+  });
+
   it("claimNextJuryAssignment randomizes honeypot pages and omits aiSummary from both DTOs", async () => {
     const randomValues = [0.05, 0.5, 0.99];
     let randomIndex = 0;
