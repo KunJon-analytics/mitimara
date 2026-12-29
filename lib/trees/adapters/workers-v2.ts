@@ -279,26 +279,22 @@ export function createWorkersV2Store(
           continue;
         }
         const anchor = tree.dateVerified;
-        const loadMilestones = () =>
-          tx.treeMilestone.findMany({
-            where: { treeId: tree.id },
-            select: {
-              id: true,
-              stage: true,
-              status: true,
-              windowClosesAt: true,
-            },
-          });
+        const milestones = tree.milestones.map((milestone) => ({
+          ...milestone,
+        }));
         const createWindow = async (
           stage: "SURVIVAL_90D" | "SURVIVAL_365D",
           window: { opensAt: Date; closesAt: Date },
         ): Promise<void> => {
           const expired = now.getTime() > window.closesAt.getTime();
-          await tx.treeMilestone.create({
+          const status: "EXPIRED_DEAD" | "AWAITING_EVIDENCE" = expired
+            ? "EXPIRED_DEAD"
+            : "AWAITING_EVIDENCE";
+          const created = await tx.treeMilestone.create({
             data: {
               treeId: tree.id,
               stage,
-              status: expired ? "EXPIRED_DEAD" : "AWAITING_EVIDENCE",
+              status,
               windowOpensAt: window.opensAt,
               windowClosesAt: window.closesAt,
               createdAt: now,
@@ -306,15 +302,24 @@ export function createWorkersV2Store(
             },
             select: { id: true },
           });
+          milestones.push({
+            id: created.id,
+            stage,
+            status,
+            windowClosesAt: window.closesAt,
+            legacyGrandfathered: false,
+          });
           if (expired) {
             expiredDeadCount += 1;
           } else {
             openedCount += 1;
           }
         };
-        const expireIfOverdue = async (
-          milestone: { id: string; status: string; windowClosesAt: Date | null },
-        ): Promise<boolean> => {
+        const expireIfOverdue = async (milestone: {
+          id: string;
+          status: string;
+          windowClosesAt: Date | null;
+        }): Promise<boolean> => {
           if (
             (milestone.status === "AWAITING_EVIDENCE" ||
               milestone.status === "AI_REJECTED") &&
@@ -328,13 +333,13 @@ export function createWorkersV2Store(
             if (updated.count !== 1) {
               return false;
             }
+            milestone.status = "EXPIRED_DEAD";
             expiredDeadCount += 1;
             return true;
           }
           return false;
         };
 
-        let milestones = await loadMilestones();
         let survival90 = milestones.find(
           (milestone) => milestone.stage === "SURVIVAL_90D",
         );
@@ -342,16 +347,12 @@ export function createWorkersV2Store(
         if (!survival90) {
           if (now.getTime() >= window90.opensAt.getTime()) {
             await createWindow("SURVIVAL_90D", window90);
-            milestones = await loadMilestones();
             survival90 = milestones.find(
               (milestone) => milestone.stage === "SURVIVAL_90D",
             );
           }
-        } else if (await expireIfOverdue(survival90)) {
-          milestones = await loadMilestones();
-          survival90 = milestones.find(
-            (milestone) => milestone.stage === "SURVIVAL_90D",
-          );
+        } else {
+          await expireIfOverdue(survival90);
         }
         if (!survival90 || survival90.status !== "VERIFIED_AUTHENTIC") {
           continue;

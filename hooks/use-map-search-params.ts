@@ -8,13 +8,18 @@ import {
   searchParamsUrlKeys,
 } from "@/lib/trees/map-search-params";
 
-export function useMapSearchParams() {
+type UseMapSearchParamsOptions = {
+  shallow?: boolean;
+};
+
+export function useMapSearchParams(options: UseMapSearchParamsOptions = {}) {
+  const { shallow = false } = options;
   const [isLoading, startTransition] = useTransition();
 
   const [searchParams, updateSearchParams] = useQueryStates(
     searchParamsParsers,
     {
-      shallow: false,
+      shallow,
       urlKeys: searchParamsUrlKeys,
       startTransition,
     },

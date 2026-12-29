@@ -30,10 +30,20 @@ import type {
   UnverifiedTreeSummary,
 } from "./types";
 
+export const DEFAULT_TREES_LIMIT = 500;
+export const MAX_TREES_LIMIT = 1000;
+
 export const SETTLED_MILESTONE_STATUSES = [
   "VERIFIED_AUTHENTIC",
   "VERIFIED_FAKE",
 ] as const;
+
+function clampTreesLimit(limit?: number): number {
+  if (limit === undefined || !Number.isFinite(limit)) {
+    return DEFAULT_TREES_LIMIT;
+  }
+  return Math.min(MAX_TREES_LIMIT, Math.max(1, Math.trunc(limit)));
+}
 
 export type TreeVerificationView = TreeDetail["verifications"][number];
 
@@ -329,6 +339,7 @@ export async function queryTrees(
     status,
     sortBy = "newest",
     radius = DEFAULT_TREES_RADIUS_KM,
+    limit,
   } = params;
 
   const where: Record<string, unknown> = { archivedAt: null };
@@ -368,6 +379,7 @@ export async function queryTrees(
     where,
     select: TREE_MAP_SELECT,
     orderBy,
+    take: clampTreesLimit(limit),
   })) as (TreeMapItem & { milestones?: MilestoneBadgeInput[] })[];
 
   const treesWithBadge = trees.map((tree) => ({
@@ -446,6 +458,7 @@ export async function queryNearbyTree(
         },
       },
       orderBy: { createdAt: "asc" },
+      take: 250,
     })) as NearbyTree[];
 
     const sanitizedTrees = trees.map((tree) => {
@@ -722,6 +735,7 @@ export async function queryTreesAwaitingVerification(
       },
     },
     orderBy: { updatedAt: "desc" },
+    take: 200,
   })) as (Omit<
     UnverifiedTreeSummary,
     "failedMilestoneStage" | "failedMilestoneStatus"

@@ -9,6 +9,8 @@ import {
 } from "@/lib/content/utils";
 import { getPublicTreeSitemapItems } from "@/lib/queries";
 
+export const revalidate = 3600;
+
 const normalizeOrigin = (url: string) => url.replace(/\/+$/, "");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

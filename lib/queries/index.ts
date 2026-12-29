@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import { env } from "@/env.mjs";
 import { prisma } from "@/lib/prisma";
 
@@ -54,7 +56,7 @@ export const findNearbyTree = (
   longitude: number,
 ) => queryNearbyTree(prisma, userId, latitude, longitude);
 
-export const getTree = (id: string) => queryTreeById(prisma, id);
+export const getTree = cache((id: string) => queryTreeById(prisma, id));
 
 export const getTreesAwaitingVerification = (userId: string) =>
   queryTreesAwaitingVerification(prisma, userId);
@@ -71,8 +73,9 @@ export const getRecentVerifiedTrees = (limit?: number) =>
 export const getPublicTreeSitemapItems = (limit?: number) =>
   queryPublicTreeSitemapItems(prisma, limit);
 
-export const getBountyHuntById = (id: string) =>
-  queryBountyHuntById(prisma, id);
+export const getBountyHuntById = cache((id: string) =>
+  queryBountyHuntById(prisma, id),
+);
 
 export const getActiveContest = (bountyId: string, now?: Date) =>
   queryActiveContest(prisma, bountyId, now);
@@ -95,24 +98,27 @@ export const getUserProfile = (userId: string) =>
 export const getUserRewardsSummary = (userId: string) =>
   queryUserRewardsSummary(prisma, userId);
 
-export const getReferrer = (username: string) =>
-  queryReferrer(prisma, username);
+export const getReferrer = cache((username: string) =>
+  queryReferrer(prisma, username),
+);
 
 export const getReferralLeaderboard = (limit?: number) =>
   queryReferralLeaderboard(prisma, limit);
 
-export const getPublicOpenPots = () => queryPublicOpenPots(prisma);
+export const getPublicOpenPots = cache(() => queryPublicOpenPots(prisma));
 
-export const getReservedEpochClaimsPi = () =>
-  queryReservedEpochClaimsPi(prisma);
+export const getReservedEpochClaimsPi = cache(() =>
+  queryReservedEpochClaimsPi(prisma),
+);
 
-export const getActiveRewardEpoch = () =>
-  queryActivePublicRewardEpoch(prisma);
+export const getActiveRewardEpoch = cache(() =>
+  queryActivePublicRewardEpoch(prisma),
+);
 
 export const getEpochRewardsSummaryData = (userId: string) =>
   queryEpochRewardsSummaryData(prisma, userId, env.PI_EXPLORER_LINK);
 
-export const getSiteStats = () => querySiteStats(prisma);
+export const getSiteStats = cache(() => querySiteStats(prisma));
 
 export const getExchangeDetails = (id: string) =>
   queryExchangeDetails(prisma, id, env.PI_EXPLORER_LINK);

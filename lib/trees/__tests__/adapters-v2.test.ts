@@ -323,15 +323,14 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
             windowClosesAt: null,
             legacyGrandfathered: false,
           },
+          {
+            id: "m-90",
+            stage: "SURVIVAL_90D",
+            status: "AWAITING_EVIDENCE",
+            windowClosesAt: new Date(NOW.getTime() - 10 * 24 * 60 * 60 * 1000),
+            legacyGrandfathered: false,
+          },
         ],
-      },
-    ]);
-    mock.on("treeMilestone.findMany", () => [
-      {
-        id: "m-90",
-        stage: "SURVIVAL_90D",
-        status: "AWAITING_EVIDENCE",
-        windowClosesAt: new Date(NOW.getTime() - 10 * 24 * 60 * 60 * 1000),
       },
     ]);
     mock.on("treeMilestone.updateMany", () => ({ count: 0 }));
@@ -341,7 +340,41 @@ describe("createPrismaTreeStores — v2 milestone evidence adapter", () => {
       openedCount: 0,
       expiredDeadCount: 0,
     });
+    expect(mock.callsFor("treeMilestone.findMany")).toHaveLength(0);
     expect(mock.callsFor("treeMilestone.updateMany")).toHaveLength(1);
+  });
+
+  it("openSurvivalWindows reuses outer tree milestones and opens SURVIVAL_90D without per-tree treeMilestone.findMany", async () => {
+    const mock = createPrismaMock();
+    const dayMs = 24 * 60 * 60 * 1000;
+    mock.on("tree.findMany", () => [
+      {
+        id: "tree-1",
+        dateVerified: new Date(NOW.getTime() - 90 * dayMs),
+        milestones: [
+          {
+            id: "m-planting",
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            windowClosesAt: null,
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+    ]);
+    mock.on("treeMilestone.create", () => ({ id: "m-created" }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(stores.workers.openSurvivalWindows(NOW)).resolves.toEqual({
+      openedCount: 1,
+      expiredDeadCount: 0,
+    });
+    expect(mock.callsFor("treeMilestone.findMany")).toHaveLength(0);
+    expect(argsAt(mock, "treeMilestone.create").data).toMatchObject({
+      treeId: "tree-1",
+      stage: "SURVIVAL_90D",
+      status: "AWAITING_EVIDENCE",
+    });
   });
 
   it("expireAiRejectedMilestones selects and refunds persisted stakeDebited, verifier stakes, archives the tree, and expires jury leases on EXPIRED_UNRESOLVED", async () => {

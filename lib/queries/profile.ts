@@ -66,6 +66,7 @@ export async function queryUserProfile(
           treesVerified: true,
           localBounty: { select: { title: true, endDate: true, mode: true } },
         },
+        take: 100,
       },
       treeRecommendations: {
         select: {
@@ -115,6 +116,7 @@ export async function queryUserRewardsSummary(
       pointsExchanges: {
         select: { status: true, updatedAt: true, id: true, amount: true },
         orderBy: { createdAt: "desc" },
+        take: 100,
       },
       createdAt: true,
     },

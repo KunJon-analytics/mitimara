@@ -282,28 +282,46 @@ describe("queryEpochRewardsSummaryData", () => {
         },
       }),
     ]);
-    const count = vi.fn().mockImplementation((args: unknown) => {
-      const where = (args as { where?: { localBountyId?: string } }).where;
-      if (where?.localBountyId === "bounty-1") return Promise.resolve(2);
-      return Promise.resolve(4);
+    const groupBy = vi.fn().mockImplementation((args: unknown) => {
+      const where = (
+        args as { where?: { localBountyId?: { in?: string[] } } }
+      ).where;
+      const ids = where?.localBountyId?.in ?? [];
+      return Promise.resolve(
+        ids.map((localBountyId) => ({
+          localBountyId,
+          _count: { _all: localBountyId === "bounty-1" ? 2 : 4 },
+        })),
+      );
     });
+    const count = vi.fn().mockResolvedValue(4);
 
     const result = await queryEpochRewardsSummaryData(
       {
         bountyTrancheReward: { findMany: findTranches },
         epochPayoutClaim: { findMany: vi.fn().mockResolvedValue([]) },
         user: { findUnique: vi.fn().mockResolvedValue(account) },
-        tree: { count },
+        tree: { count, groupBy },
       },
       "user-1",
       "",
       now,
     );
 
-    expect(count).toHaveBeenCalledWith({
-      where: buildPendingBountyStageTreesWhere("bounty-1", "PLANTING", now),
+    expect(groupBy).toHaveBeenCalledTimes(1);
+    const expectedWhere = {
+      ...buildPendingBountyStageTreesWhere("bounty-1", "PLANTING", now),
+    };
+    delete (expectedWhere as Record<string, unknown>).localBountyId;
+    expect(groupBy).toHaveBeenCalledWith({
+      by: ["localBountyId"],
+      where: {
+        ...expectedWhere,
+        localBountyId: { in: ["bounty-1"] },
+      },
+      _count: { _all: true },
     });
-    expect(count).toHaveBeenCalledTimes(2);
+    expect(count).toHaveBeenCalledTimes(1);
     expect(result.pendingTrees).toBe(4);
     expect(
       result.trancheRewards.map((row) => ({
@@ -316,6 +334,87 @@ describe("queryEpochRewardsSummaryData", () => {
       { id: "tr-locked", pendingStageTrees: 0 },
       { id: "tr-claimed", pendingStageTrees: 0 },
       { id: "tr-swept", pendingStageTrees: 0 },
+    ]);
+  });
+
+  it("batches pendingStageTrees into one groupBy per stage across multiple bounties and falls back to count when groupBy is unavailable", async () => {
+    const now = new Date("2027-02-01T12:00:00.000Z");
+    const makeTranche = (id: string, localBountyId: string) => ({
+      id,
+      localBountyId,
+      userId: "user-1",
+      stage: "PLANTING",
+      treesPlanted: 1,
+      treesVerified: 1,
+      isClaimed: false,
+      claimedAmount: null,
+      createdAt: new Date("2027-01-01T00:00:00.000Z"),
+      localBounty: {
+        id: localBountyId,
+        title: localBountyId,
+        endDate: new Date("2026-01-01T00:00:00.000Z"),
+        totalBounty: 100,
+        bountyClaimed: 10,
+        mode: "SURVIVAL_ESCROW",
+        paymentId: `pay-${localBountyId}`,
+        survival90SweptAt: null,
+        survival365SweptAt: null,
+        trancheRewards: [],
+      },
+    });
+    const tranches = [makeTranche("t1", "bounty-1"), makeTranche("t2", "bounty-2")];
+    const groupBy = vi.fn().mockResolvedValue([
+      { localBountyId: "bounty-1", _count: { _all: 3 } },
+      { localBountyId: "bounty-2", _count: { _all: 5 } },
+    ]);
+    const count = vi.fn().mockResolvedValue(0);
+
+    const batched = await queryEpochRewardsSummaryData(
+      {
+        bountyTrancheReward: { findMany: vi.fn().mockResolvedValue(tranches) },
+        epochPayoutClaim: { findMany: vi.fn().mockResolvedValue([]) },
+        user: { findUnique: vi.fn().mockResolvedValue(account) },
+        tree: { count, groupBy },
+      },
+      "user-1",
+      "",
+      now,
+    );
+
+    expect(groupBy).toHaveBeenCalledTimes(1);
+    expect(groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ["localBountyId"],
+        where: expect.objectContaining({
+          localBountyId: { in: ["bounty-1", "bounty-2"] },
+        }),
+        _count: { _all: true },
+      }),
+    );
+    expect(
+      batched.trancheRewards.map((row) => [row.id, row.pendingStageTrees]),
+    ).toEqual([
+      ["t1", 3],
+      ["t2", 5],
+    ]);
+
+    count.mockImplementation((args: unknown) => {
+      const where = (args as { where?: { localBountyId?: string } }).where;
+      return Promise.resolve(where?.localBountyId === "bounty-1" ? 3 : 5);
+    });
+    const fallback = await queryEpochRewardsSummaryData(
+      {
+        bountyTrancheReward: { findMany: vi.fn().mockResolvedValue(tranches) },
+        epochPayoutClaim: { findMany: vi.fn().mockResolvedValue([]) },
+        user: { findUnique: vi.fn().mockResolvedValue(account) },
+        tree: { count },
+      },
+      "user-1",
+      "",
+      now,
+    );
+    expect(fallback.trancheRewards.map((row) => row.pendingStageTrees)).toEqual([
+      3, 5,
     ]);
   });
 

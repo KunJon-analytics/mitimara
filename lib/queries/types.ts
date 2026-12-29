@@ -54,6 +54,7 @@ export type TreeMapQueryParams = {
   status?: $Enums.TreeStatus | null;
   sortBy?: "distance" | "newest" | "oldest";
   radius?: number;
+  limit?: number;
 };
 
 export type LocalBountySummary = {

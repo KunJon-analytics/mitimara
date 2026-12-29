@@ -7,7 +7,7 @@ import {
 export const expireStaleJuryAssignments = inngest.createFunction(
   {
     id: "trees/stale-jury-assignments.expire",
-    triggers: [{ cron: "*/15 * * * *" }],
+    triggers: [{ cron: "0 * * * *" }],
   },
   async ({ step }) => {
     return treeWorkers.expireStaleJuryAssignments(

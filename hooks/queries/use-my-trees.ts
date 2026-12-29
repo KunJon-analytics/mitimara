@@ -8,7 +8,6 @@ function useMyTrees() {
 
   const { status, data, isLoading, refetch, isFetching, error } = useQuery({
     queryKey: ["my-trees", session.id],
-    refetchInterval: 1000 * 60 * 10,
     queryFn: Boolean(accessToken && session.isLoggedIn)
       ? async () => {
           const response = await fetch("/api/trees", {

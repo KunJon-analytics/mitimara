@@ -77,51 +77,8 @@ export async function queryBountyHuntById(
   id: string,
   now: Date = new Date(),
 ): Promise<BountyHuntDetail | null> {
-  const row = (await db.localBounty.findUnique({
-    where: { id },
-    select: {
-      centerLatitude: true,
-      id: true,
-      centerLongitude: true,
-      paymentId: true,
-      description: true,
-      location: true,
-      radius: true,
-      startDate: true,
-      endDate: true,
-      title: true,
-      totalBounty: true,
-      mode: true,
-      bountyClaimed: true,
-      survival90SweptAt: true,
-      survival365SweptAt: true,
-      creator: {
-        select: { username: true, id: true },
-      },
-      trees: {
-        where: { archivedAt: null },
-        select: { isAuthentic: true, status: true },
-      },
-      participantRewards: { select: { userId: true } },
-      trancheRewards: {
-        select: {
-          userId: true,
-          stage: true,
-          treesPlanted: true,
-          treesVerified: true,
-          isClaimed: true,
-        },
-      },
-      _count: { select: { participantRewards: true } },
-    } satisfies Prisma.LocalBountySelect,
-  })) as RawBountyHuntRow | null;
-
-  if (!row) {
-    return null;
-  }
-
-  const pendingDeposit = db.payment
-    ? await db.payment.findFirst({
+  const pendingDepositPromise = db.payment
+    ? db.payment.findFirst({
         where: {
           type: "LOCAL_BOUNTY",
           purposeId: id,
@@ -129,7 +86,52 @@ export async function queryBountyHuntById(
         },
         select: { paymentId: true },
       })
-    : null;
+    : Promise.resolve(null);
+  const [row, pendingDeposit] = await Promise.all([
+    db.localBounty.findUnique({
+      where: { id },
+      select: {
+        centerLatitude: true,
+        id: true,
+        centerLongitude: true,
+        paymentId: true,
+        description: true,
+        location: true,
+        radius: true,
+        startDate: true,
+        endDate: true,
+        title: true,
+        totalBounty: true,
+        mode: true,
+        bountyClaimed: true,
+        survival90SweptAt: true,
+        survival365SweptAt: true,
+        creator: {
+          select: { username: true, id: true },
+        },
+        trees: {
+          where: { archivedAt: null },
+          select: { isAuthentic: true, status: true },
+        },
+        participantRewards: { select: { userId: true } },
+        trancheRewards: {
+          select: {
+            userId: true,
+            stage: true,
+            treesPlanted: true,
+            treesVerified: true,
+            isClaimed: true,
+          },
+        },
+        _count: { select: { participantRewards: true } },
+      } satisfies Prisma.LocalBountySelect,
+    }) as Promise<RawBountyHuntRow | null>,
+    pendingDepositPromise,
+  ]);
+
+  if (!row) {
+    return null;
+  }
 
   const rawTrancheRewards = Array.isArray(row.trancheRewards)
     ? row.trancheRewards
@@ -232,6 +234,7 @@ export async function queryActiveBountyContests(
     },
     orderBy: { endDate: "asc" },
     select: BOUNTY_CARD_SELECT,
+    take: 100,
   })) as BountyCardItem[];
 }
 
@@ -246,6 +249,7 @@ export async function queryOpenBountyContests(
     },
     orderBy: { endDate: "asc" },
     select: BOUNTY_CARD_SELECT,
+    take: 100,
   })) as BountyCardItem[];
 }
 
@@ -257,6 +261,7 @@ export async function queryBountiesByCreator(
     where: { creatorId, paymentId: { not: null } },
     orderBy: { createdAt: "desc" },
     select: BOUNTY_CARD_SELECT,
+    take: 100,
   })) as BountyCardItem[];
 }
 
@@ -268,5 +273,6 @@ export async function queryDraftBountiesByCreator(
     where: { creatorId, paymentId: null },
     orderBy: { createdAt: "desc" },
     select: BOUNTY_CARD_SELECT,
+    take: 100,
   })) as BountyCardItem[];
 }

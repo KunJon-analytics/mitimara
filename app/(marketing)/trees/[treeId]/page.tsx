@@ -42,6 +42,8 @@ import { EvidenceImageLightbox } from "./_components/evidence-image-lightbox";
 import { PublicTreeActions } from "./_components/public-tree-actions";
 import { ShareTreeButton } from "./_components/share-tree-button";
 
+export const revalidate = 300;
+
 const getCachedPublicTree = cache(async (treeId: string) => {
   try {
     return await getTree(treeId);

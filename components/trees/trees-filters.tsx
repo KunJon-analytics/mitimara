@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 type TreesFiltersProps = {
   treeCount?: number;
   locationMode?: "provider" | "opt-in";
+  shallow?: boolean;
 };
 
 type LocationControlsState = {
@@ -98,9 +99,11 @@ function optionButtonClass(selected: boolean) {
 function TreesFiltersView({
   treeCount,
   location,
+  shallow,
 }: {
   treeCount?: number;
   location: LocationControlsState;
+  shallow?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -114,7 +117,7 @@ function TreesFiltersView({
     },
     updateSearchParams,
     isLoading,
-  } = useMapSearchParams();
+  } = useMapSearchParams({ shallow });
 
   const hasLocation = latitude !== null && longitude !== null;
   const currentRadiusValue = currentRadius ?? defaultRadius;
@@ -442,11 +445,17 @@ function TreesFiltersView({
   );
 }
 
-function ProviderTreesFilters({ treeCount }: { treeCount?: number }) {
+function ProviderTreesFilters({
+  treeCount,
+  shallow,
+}: {
+  treeCount?: number;
+  shallow?: boolean;
+}) {
   const {
     searchParams: { latitude, longitude },
     updateSearchParams,
-  } = useMapSearchParams();
+  } = useMapSearchParams({ shallow });
 
   const {
     state: {
@@ -500,6 +509,7 @@ function ProviderTreesFilters({ treeCount }: { treeCount?: number }) {
   return (
     <TreesFiltersView
       treeCount={treeCount}
+      shallow={shallow}
       location={{
         locationLoading,
         hasLocationError: Boolean(locationError),
@@ -509,11 +519,17 @@ function ProviderTreesFilters({ treeCount }: { treeCount?: number }) {
   );
 }
 
-function OptInTreesFilters({ treeCount }: { treeCount?: number }) {
+function OptInTreesFilters({
+  treeCount,
+  shallow,
+}: {
+  treeCount?: number;
+  shallow?: boolean;
+}) {
   const {
     searchParams: { latitude, longitude },
     updateSearchParams,
-  } = useMapSearchParams();
+  } = useMapSearchParams({ shallow });
 
   const { status, latitude: deviceLat, longitude: deviceLng, error, requestLocation } =
     useOptInLocation();
@@ -563,6 +579,7 @@ function OptInTreesFilters({ treeCount }: { treeCount?: number }) {
   return (
     <TreesFiltersView
       treeCount={treeCount}
+      shallow={shallow}
       location={{
         locationLoading: status === "locating",
         hasLocationError: Boolean(error),
@@ -575,10 +592,11 @@ function OptInTreesFilters({ treeCount }: { treeCount?: number }) {
 export function TreesFilters({
   treeCount,
   locationMode = "provider",
+  shallow,
 }: TreesFiltersProps) {
   if (locationMode === "opt-in") {
-    return <OptInTreesFilters treeCount={treeCount} />;
+    return <OptInTreesFilters treeCount={treeCount} shallow={shallow} />;
   }
 
-  return <ProviderTreesFilters treeCount={treeCount} />;
+  return <ProviderTreesFilters treeCount={treeCount} shallow={shallow} />;
 }

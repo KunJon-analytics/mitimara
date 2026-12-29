@@ -20,12 +20,14 @@ type TreesMapProps = {
   trees: (TreeData & { distance?: number })[];
   treeDetailHrefBase?: TreeDetailHrefBase;
   emptyPlantHref?: string;
+  shallow?: boolean;
 };
 
 export function TreesMap({
   trees,
   treeDetailHrefBase = "/app/tree",
   emptyPlantHref = "/app/plant-tree",
+  shallow,
 }: TreesMapProps) {
   const mapRef = useRef<MapRef>(null);
   const [selectedPopup, setSelectedPopup] = useState<{
@@ -36,7 +38,7 @@ export function TreesMap({
   const {
     searchParams: { latitude, longitude, status, sortBy, radius },
     updateSearchParams,
-  } = useMapSearchParams();
+  } = useMapSearchParams({ shallow });
 
   const filterKey = `${latitude ?? ""},${longitude ?? ""},${status ?? ""},${sortBy ?? ""},${radius ?? ""}`;
 

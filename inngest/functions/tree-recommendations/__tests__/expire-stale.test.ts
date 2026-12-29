@@ -46,9 +46,9 @@ describe("expireStaleTreeRecommendations", () => {
     });
   });
 
-  it("configures id and the 15-minute cron trigger", () => {
+  it("configures id and the hourly cron trigger", () => {
     expect(config.id).toBe("tree-recommendations/stale.expire");
-    expect(config.triggers).toEqual([{ cron: "*/15 * * * *" }]);
+    expect(config.triggers).toEqual([{ cron: "0 * * * *" }]);
   });
 
   it("delegates to treeRecommendationWorkers.expireStalePending with the Inngest step port", async () => {

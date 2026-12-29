@@ -8,7 +8,7 @@ function useEpochRewards() {
 
   const { status, data, isLoading, refetch, isFetching, error } = useQuery({
     queryKey: ["epoch-rewards", session.id],
-    refetchInterval: 1000 * 60,
+    staleTime: 1000 * 60 * 5,
     queryFn: Boolean(accessToken && session.isLoggedIn)
       ? async () => {
           const response = await fetch("/api/epochs/summary", {

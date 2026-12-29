@@ -14,6 +14,9 @@ const globalForPrisma = globalThis as unknown as {
 function createPrismaClient() {
   const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL!,
+    max: 5,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
   });
 
   return new PrismaClient({ adapter });
@@ -21,6 +24,8 @@ function createPrismaClient() {
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Persist the client across warm invocations in every environment so a single
+// bounded connection pool is reused instead of opening pools per invocation.
+globalForPrisma.prisma = prisma;
 
 export default prisma;

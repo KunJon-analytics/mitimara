@@ -32,6 +32,7 @@ type EpochRewardsQueryDb = {
   };
   tree: {
     count(args?: unknown): Promise<number>;
+    groupBy?(args: unknown): Promise<unknown>;
   };
 };
 
@@ -137,6 +138,7 @@ export async function queryEpochRewardsSummaryData(
         db.bountyTrancheReward.findMany({
           where: { userId },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 200,
           select: {
             id: true,
             localBountyId: true,
@@ -177,6 +179,7 @@ export async function queryEpochRewardsSummaryData(
         db.epochPayoutClaim.findMany({
           where: { userId },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 200,
           select: {
             id: true,
             epochId: true,
@@ -283,22 +286,80 @@ export async function queryEpochRewardsSummaryData(
   }
 
   const pendingStageTreesByKey = new Map<string, number>();
-  if (pendingPairs.size > 0 && typeof db.tree?.count === "function") {
-    const entries = [...pendingPairs.entries()];
-    const counts = await Promise.all(
-      entries.map(async ([key, pair]) => {
-        const count = await db.tree.count({
-          where: buildPendingBountyStageTreesWhere(
-            pair.localBountyId,
-            pair.stage,
-            now,
-          ),
-        });
-        return [key, count] as const;
-      }),
-    );
-    for (const [key, count] of counts) {
-      pendingStageTreesByKey.set(key, count);
+  if (pendingPairs.size > 0) {
+    if (typeof db.tree?.groupBy === "function") {
+      const idsByStage = new Map<
+        EpochTrancheRewardQueryRow["stage"],
+        Set<string>
+      >();
+      for (const pair of pendingPairs.values()) {
+        let ids = idsByStage.get(pair.stage);
+        if (!ids) {
+          ids = new Set<string>();
+          idsByStage.set(pair.stage, ids);
+        }
+        ids.add(pair.localBountyId);
+      }
+
+      const groupedByStage = await Promise.all(
+        [...idsByStage.entries()].map(async ([stage, ids]) => {
+          const localBountyIds = [...ids];
+          const stageWhere = {
+            ...buildPendingBountyStageTreesWhere(
+              localBountyIds[0],
+              stage,
+              now,
+            ),
+          } as Record<string, unknown>;
+          delete stageWhere.localBountyId;
+          const rows = (await db.tree.groupBy!({
+            by: ["localBountyId"],
+            where: { ...stageWhere, localBountyId: { in: localBountyIds } },
+            _count: { _all: true },
+          })) as {
+            localBountyId?: string | null;
+            _count?: { _all?: number } | number;
+          }[];
+          return { stage, localBountyIds, rows };
+        }),
+      );
+
+      for (const { stage, localBountyIds, rows } of groupedByStage) {
+        const countsByBounty = new Map<string, number>();
+        for (const row of rows) {
+          if (typeof row.localBountyId !== "string") {
+            continue;
+          }
+          const count =
+            typeof row._count === "number"
+              ? row._count
+              : (row._count?._all ?? 0);
+          countsByBounty.set(row.localBountyId, count);
+        }
+        for (const localBountyId of localBountyIds) {
+          pendingStageTreesByKey.set(
+            `${localBountyId}:${stage}`,
+            countsByBounty.get(localBountyId) ?? 0,
+          );
+        }
+      }
+    } else if (typeof db.tree?.count === "function") {
+      const entries = [...pendingPairs.entries()];
+      const counts = await Promise.all(
+        entries.map(async ([key, pair]) => {
+          const count = await db.tree.count({
+            where: buildPendingBountyStageTreesWhere(
+              pair.localBountyId,
+              pair.stage,
+              now,
+            ),
+          });
+          return [key, count] as const;
+        }),
+      );
+      for (const [key, count] of counts) {
+        pendingStageTreesByKey.set(key, count);
+      }
     }
   }
 

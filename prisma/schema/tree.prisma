@@ -24,6 +24,11 @@ model Tree {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   archivedAt DateTime?
+
+  @@index([archivedAt, status, createdAt])
+  @@index([planterId, createdAt])
+  @@index([status, isAuthentic, archivedAt])
+  @@index([latitude, longitude])
 }
 
 model TreeMilestone {
