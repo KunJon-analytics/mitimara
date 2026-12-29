@@ -1858,4 +1858,45 @@ describe("sweepExpiredBountyTranches finality, empty tranches, dust, and QUICK_P
     expect(fake.bounties[0]?.bountyClaimed).toBeCloseTo(100, 7);
     expect(fake.pots.get(POT_NAME)).toBeCloseTo(50, 7);
   });
+
+  it("clamps each stage to the remaining budget so zero-budget sweeps do not count PLANTING but still stamp an empty SURVIVAL_90D stage", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        {
+          id: "bounty-1",
+          totalBounty: 100,
+          bountyClaimed: 100,
+          paymentId: "pay-fund",
+          mode: "SURVIVAL_ESCROW",
+          endDate: new Date(NOW.getTime() - 121 * DAY_MS),
+        },
+      ],
+      pots: { [POT_NAME]: 0 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 1,
+      swept365Count: 0,
+      sweptQuickCount: 0,
+      totalSweptPi: 0,
+    });
+    expect(fake.bounties[0]).toMatchObject({
+      bountyClaimed: 100,
+      survival90SweptAt: NOW,
+      survival365SweptAt: null,
+    });
+    expect(fake.bounties[0]?.bountyClaimed).toBeLessThanOrEqual(100);
+    expect(fake.pots.get(POT_NAME)).toBe(0);
+    expect(fake.prisma.pot.updateMany).not.toHaveBeenCalled();
+  });
 });

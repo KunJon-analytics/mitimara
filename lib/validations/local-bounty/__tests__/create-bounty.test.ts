@@ -1,3 +1,4 @@
+import { endOfDay, startOfDay } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ import {
   formASchema,
   formBSchema,
   getCreateDefaultValues,
+  toUtcNoonCalendarDate,
 } from "@/lib/validations/local-bounty/create";
 import { updateBountySchema } from "@/lib/validations/local-bounty/update";
 
@@ -51,6 +53,31 @@ function baseParams(overrides: Record<string, unknown> = {}) {
     centerLongitude: -74.006,
     ...overrides,
   };
+}
+
+function persistedCreateDates() {
+  const call = mocks.userUpdate.mock.calls[0]?.[0] as
+    | {
+        data: {
+          createdBounties: {
+            create: { startDate: Date; endDate: Date };
+          };
+        };
+      }
+    | undefined;
+  return call?.data.createdBounties.create;
+}
+
+function expectLocalCalendarDate(
+  date: Date | undefined,
+  year: number,
+  monthIndex: number,
+  day: number,
+) {
+  expect(date).toBeInstanceOf(Date);
+  expect(date?.getFullYear()).toBe(year);
+  expect(date?.getMonth()).toBe(monthIndex);
+  expect(date?.getDate()).toBe(day);
 }
 
 function parseDateSchemas(startDate: Date, endDate: Date) {
@@ -585,6 +612,73 @@ describe("createBounty action mode persistence", () => {
     mocks.userUpdate.mockResolvedValue({
       createdBounties: [{ id: "bounty-1" }],
     });
+  });
+
+  it("maps local calendar dates to UTC noon without drifting across day boundaries", () => {
+    expect(
+      toUtcNoonCalendarDate(new Date(2026, 11, 29, 0, 0, 0)).toISOString(),
+    ).toBe("2026-12-29T12:00:00.000Z");
+    expect(
+      toUtcNoonCalendarDate(new Date(2026, 11, 29, 23, 59, 59)).toISOString(),
+    ).toBe("2026-12-29T12:00:00.000Z");
+    expect(
+      toUtcNoonCalendarDate(new Date(2026, 11, 31, 23, 59, 59)).toISOString(),
+    ).toBe("2026-12-31T12:00:00.000Z");
+    expect(
+      toUtcNoonCalendarDate(new Date(2027, 0, 1, 0, 0, 0)).toISOString(),
+    ).toBe("2027-01-01T12:00:00.000Z");
+  });
+
+  it("persists a UTC+8 client's 1-day Dec 29 drive on 2026-12-29 (not Dec 28 or Dec 30)", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T02:00:00.000Z"));
+      const normalized = toUtcNoonCalendarDate(new Date(2026, 11, 29, 0, 0, 0));
+      expect(normalized.toISOString()).toBe("2026-12-29T12:00:00.000Z");
+
+      const result = await createBounty(
+        baseParams({ startDate: normalized, endDate: normalized }),
+      );
+
+      expect(result).toEqual({ success: true, localBountyId: "bounty-1" });
+      const persisted = persistedCreateDates();
+      expect(persisted?.startDate).toEqual(
+        startOfDay(new Date("2026-12-29T12:00:00.000Z")),
+      );
+      expect(persisted?.endDate).toEqual(
+        endOfDay(new Date("2026-12-29T12:00:00.000Z")),
+      );
+      expectLocalCalendarDate(persisted?.startDate, 2026, 11, 29);
+      expectLocalCalendarDate(persisted?.endDate, 2026, 11, 29);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("persists a UTC-5 client's Dec 30 date on 2026-12-30 (not Dec 31)", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T15:00:00.000Z"));
+      const normalized = toUtcNoonCalendarDate(new Date(2026, 11, 30, 0, 0, 0));
+      expect(normalized.toISOString()).toBe("2026-12-30T12:00:00.000Z");
+
+      const result = await createBounty(
+        baseParams({ startDate: normalized, endDate: normalized }),
+      );
+
+      expect(result).toEqual({ success: true, localBountyId: "bounty-1" });
+      const persisted = persistedCreateDates();
+      expect(persisted?.startDate).toEqual(
+        startOfDay(new Date("2026-12-30T12:00:00.000Z")),
+      );
+      expect(persisted?.endDate).toEqual(
+        endOfDay(new Date("2026-12-30T12:00:00.000Z")),
+      );
+      expectLocalCalendarDate(persisted?.startDate, 2026, 11, 30);
+      expectLocalCalendarDate(persisted?.endDate, 2026, 11, 30);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("defaults mode to SURVIVAL_ESCROW for bounties of 10 Pi or more and persists it", async () => {

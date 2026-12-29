@@ -277,6 +277,7 @@ async function sweepSurvivalBounty(
         }
 
         let deltaStroops = 0;
+        let remainingBudget = maxRemainingStroops;
         let sweptPlantingCount = 0;
         let swept90Count = 0;
         let swept365Count = 0;
@@ -285,10 +286,14 @@ async function sweepSurvivalBounty(
 
         for (const info of infos) {
           if (!isNewlySweepable(info)) continue;
-          const delta =
-            info.stageUnusedStroops - (allocated.get(info.stage) ?? 0);
+          const rawDelta = Math.max(
+            0,
+            info.stageUnusedStroops - (allocated.get(info.stage) ?? 0),
+          );
+          const delta = Math.min(rawDelta, remainingBudget);
           if (delta > 0) {
             deltaStroops += delta;
+            remainingBudget -= delta;
           }
           if (info.stage === "PLANTING") {
             if (delta > 0) {
@@ -311,7 +316,6 @@ async function sweepSurvivalBounty(
           }
         }
 
-        deltaStroops = Math.min(deltaStroops, maxRemainingStroops);
         if (deltaStroops === 0 && !stamp90 && !stamp365) {
           return null;
         }

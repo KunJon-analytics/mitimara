@@ -3,7 +3,7 @@
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { endOfDay, isPast, startOfDay } from "date-fns";
+import { isPast, startOfDay } from "date-fns";
 import { Info, Sprout, Timer } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import {
   MAX_LOCAL_BOUNTY_PI,
   survivalEscrowConfig,
 } from "@/config/rules";
+import { toUtcNoonCalendarDate } from "@/lib/validations/local-bounty/create";
 import {
   updateBountySchema,
   UpdateBountySchema,
@@ -99,7 +100,8 @@ export function EditGeneralInfo({
       try {
         const result = await updateBountyHunt({
           ...values,
-          endDate: endOfDay(values.endDate),
+          startDate: toUtcNoonCalendarDate(values.startDate),
+          endDate: toUtcNoonCalendarDate(values.endDate),
           mode,
         });
         if (result.success) {

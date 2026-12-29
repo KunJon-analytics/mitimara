@@ -74,6 +74,18 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 export const notBeforeTodayRefinement = (value: Date) =>
   value.getTime() > Date.now() - MS_PER_DAY;
 
+/**
+ * Converts a client-local Date (from DatePicker) into UTC noon for the same
+ * local calendar date (YYYY-MM-DDT12:00:00.000Z), so server-side UTC
+ * startOfDay/endOfDay preserves the user's chosen day for both positive
+ * (UTC+1..+14) and negative (UTC-1..-12) offsets without day drift.
+ */
+export function toUtcNoonCalendarDate(value: Date): Date {
+  return new Date(
+    Date.UTC(value.getFullYear(), value.getMonth(), value.getDate(), 12, 0, 0),
+  );
+}
+
 // add refine to ensure end date is not before start date (1-day drives allowed)
 // and start date is not later than today
 

@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { endOfDay, format } from "date-fns";
+import { format } from "date-fns";
 import { AlertCircle, Calendar, Coins, MapPin } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import {
 import {
   createBountySchema,
   CreateBountySchema,
+  toUtcNoonCalendarDate,
 } from "@/lib/validations/local-bounty/create";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
 import useBountyForm from "./bounty-form-context";
@@ -126,7 +127,8 @@ export function FormC() {
       try {
         const result = await createBounty({
           ...values,
-          endDate: endOfDay(values.endDate),
+          startDate: toUtcNoonCalendarDate(values.startDate),
+          endDate: toUtcNoonCalendarDate(values.endDate),
           mode,
         });
         if (result.success) {

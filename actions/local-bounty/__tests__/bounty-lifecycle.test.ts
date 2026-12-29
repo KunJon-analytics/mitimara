@@ -1,3 +1,4 @@
+import { endOfDay, startOfDay } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ vi.mock("@/lib/prisma", () => {
 import { deleteBountyHunt } from "@/actions/local-bounty/delete-bounty";
 import { updateBountyHunt } from "@/actions/local-bounty/update-bounty";
 import { localBountyLogicConfig } from "@/config/rules";
+import { toUtcNoonCalendarDate } from "@/lib/validations/local-bounty/create";
 
 const CALLER = {
   id: "user-1",
@@ -73,6 +75,91 @@ describe("updateBountyHunt lifecycle hardening", () => {
           user: mocks.user,
         }),
     );
+  });
+
+  function stubEditableDraft() {
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "SURVIVAL_ESCROW",
+    });
+    mocks.payment.findFirst.mockResolvedValue(null);
+    mocks.tree.count.mockResolvedValue(0);
+    mocks.localBounty.updateMany.mockResolvedValue({ count: 1 });
+  }
+
+  function persistedUpdateDates() {
+    const call = mocks.localBounty.updateMany.mock.calls[0]?.[0] as
+      | { data: { startDate: Date; endDate: Date } }
+      | undefined;
+    return call?.data;
+  }
+
+  function expectLocalCalendarDate(
+    date: Date | undefined,
+    year: number,
+    monthIndex: number,
+    day: number,
+  ) {
+    expect(date).toBeInstanceOf(Date);
+    expect(date?.getFullYear()).toBe(year);
+    expect(date?.getMonth()).toBe(monthIndex);
+    expect(date?.getDate()).toBe(day);
+  }
+
+  it("persists a UTC+8 client's 1-day Dec 29 update on 2026-12-29 (not Dec 28 or Dec 30)", async () => {
+    stubEditableDraft();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T02:00:00.000Z"));
+      const normalized = toUtcNoonCalendarDate(new Date(2026, 11, 29, 0, 0, 0));
+      expect(normalized.toISOString()).toBe("2026-12-29T12:00:00.000Z");
+
+      const result = await updateBountyHunt(
+        baseUpdate({ startDate: normalized, endDate: normalized }),
+      );
+
+      expect(result).toEqual({ success: true });
+      const persisted = persistedUpdateDates();
+      expect(persisted?.startDate).toEqual(
+        startOfDay(new Date("2026-12-29T12:00:00.000Z")),
+      );
+      expect(persisted?.endDate).toEqual(
+        endOfDay(new Date("2026-12-29T12:00:00.000Z")),
+      );
+      expectLocalCalendarDate(persisted?.startDate, 2026, 11, 29);
+      expectLocalCalendarDate(persisted?.endDate, 2026, 11, 29);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("persists a UTC-5 client's Dec 30 update on 2026-12-30 (not Dec 31)", async () => {
+    stubEditableDraft();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T15:00:00.000Z"));
+      const normalized = toUtcNoonCalendarDate(new Date(2026, 11, 30, 0, 0, 0));
+      expect(normalized.toISOString()).toBe("2026-12-30T12:00:00.000Z");
+
+      const result = await updateBountyHunt(
+        baseUpdate({ startDate: normalized, endDate: normalized }),
+      );
+
+      expect(result).toEqual({ success: true });
+      const persisted = persistedUpdateDates();
+      expect(persisted?.startDate).toEqual(
+        startOfDay(new Date("2026-12-30T12:00:00.000Z")),
+      );
+      expect(persisted?.endDate).toEqual(
+        endOfDay(new Date("2026-12-30T12:00:00.000Z")),
+      );
+      expectLocalCalendarDate(persisted?.startDate, 2026, 11, 30);
+      expectLocalCalendarDate(persisted?.endDate, 2026, 11, 30);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("forces SURVIVAL_ESCROW when an edited draft crosses 10 Pi and revalidates the bounty page", async () => {
