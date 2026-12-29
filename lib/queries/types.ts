@@ -85,12 +85,10 @@ export type BountyCardItem = {
 };
 
 export type BountyHuntTrancheReward = {
-  userId: string;
   stage: $Enums.MilestoneStage;
   treesPlanted: number;
   treesVerified: number;
   isClaimed: boolean;
-  claimedAmount: number | null;
 };
 
 export type BountyHuntDetail = LocalBountySummary & {
@@ -105,7 +103,6 @@ export type BountyHuntDetail = LocalBountySummary & {
   bountyClaimed?: number;
   survival90SweptAt?: Date | null;
   survival365SweptAt?: Date | null;
-  participantRewards?: { userId: string }[];
   trancheRewards?: BountyHuntTrancheReward[];
   hasPendingDeposit?: boolean;
   participantCount?: number;
@@ -289,6 +286,7 @@ export type EpochTrancheRewardQueryRow = {
   treesVerified: number;
   isClaimed: boolean;
   claimedAmount: number | null;
+  pendingStageTrees?: number;
   createdAt: Date;
   localBounty: {
     id: string;
@@ -373,6 +371,8 @@ export type ParticipantRewardDetail = {
   treesVerified: number;
   isClaimed: boolean;
   userId: string;
+  claimedAmount?: number | null;
+  pendingStageTrees?: number;
 };
 
 export type CompletedTreeRecommendation = {

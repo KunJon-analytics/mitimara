@@ -15,6 +15,7 @@ import {
 import {
   decideSurvivalTrancheClaim,
   floorToStroops,
+  PENDING_STAGE_TREES_MESSAGE,
   STROOP_SCALE,
 } from "@/lib/payments/rules";
 
@@ -46,6 +47,7 @@ export type TrancheRewardInput = Readonly<{
     treesVerified: number;
     isClaimed: boolean;
     claimedAmount: number | null;
+    pendingStageTrees?: number;
   }>;
   bounty: Readonly<{
     id: string;
@@ -193,6 +195,7 @@ export function buildTrancheRewardSummary(
           paymentId: bounty.paymentId,
           mode: bounty.mode,
           endDate: bounty.endDate,
+          pendingStageTrees: reward.pendingStageTrees ?? 0,
           survival90SweptAt: bounty.survival90SweptAt,
           survival365SweptAt: bounty.survival365SweptAt,
           stageRewards,
@@ -213,6 +216,12 @@ export function buildTrancheRewardSummary(
           trancheBudgetPi,
         });
 
+  const pendingFinalityHold =
+    !reward.isClaimed &&
+    !isSweptTranche(stage, bounty) &&
+    decision.action === "reject" &&
+    (reward.pendingStageTrees ?? 0) > 0;
+
   let status: TrancheRewardStatus;
   if (reward.isClaimed) {
     status = "CLAIMED";
@@ -220,6 +229,8 @@ export function buildTrancheRewardSummary(
     status = "SWEPT";
   } else if (decision.action === "claim") {
     status = "CLAIMABLE";
+  } else if (pendingFinalityHold) {
+    status = "LOCKED";
   } else if (now.getTime() < unlockDate.getTime()) {
     status = "LOCKED";
   } else {
@@ -247,7 +258,11 @@ export function buildTrancheRewardSummary(
     estimatedAmountPi,
     status,
     claimable: decision.action === "claim",
-    reason: decision.action === "reject" ? decision.message : null,
+    reason: pendingFinalityHold
+      ? PENDING_STAGE_TREES_MESSAGE
+      : decision.action === "reject"
+        ? decision.message
+        : null,
   };
 }
 

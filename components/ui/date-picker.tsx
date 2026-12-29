@@ -16,9 +16,11 @@ import {
 export function DatePicker({
   date,
   setDate,
+  disabled,
 }: {
   date?: Date;
   setDate: (date: Date | undefined) => void;
+  disabled?: React.ComponentProps<typeof Calendar>["disabled"];
 }) {
   return (
     <Popover>
@@ -40,6 +42,7 @@ export function DatePicker({
           selected={date}
           onSelect={setDate}
           autoFocus
+          disabled={disabled}
         />
       </PopoverContent>
     </Popover>

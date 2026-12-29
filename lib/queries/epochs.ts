@@ -1,4 +1,7 @@
 import type * as $Enums from "@/generated/prisma/enums";
+import { getTrancheUnlockDate } from "@/lib/local-bounty/utils";
+import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules";
+
 import { formatPiExplorerTxLink } from "./rewards";
 import type {
   EpochAccountQueryRow,
@@ -101,10 +104,32 @@ export async function queryActivePublicRewardEpoch(
   }
 }
 
+function isTrancheSwept(row: EpochTrancheRewardQueryRow): boolean {
+  if (row.stage === "SURVIVAL_90D") {
+    return Boolean(row.localBounty.survival90SweptAt);
+  }
+  if (row.stage === "SURVIVAL_365D") {
+    return Boolean(row.localBounty.survival365SweptAt);
+  }
+  return false;
+}
+
+function needsPendingStageTrees(
+  row: EpochTrancheRewardQueryRow,
+  now: Date,
+): boolean {
+  if (row.isClaimed || isTrancheSwept(row)) {
+    return false;
+  }
+  const unlockAt = getTrancheUnlockDate(row.localBounty.endDate, row.stage);
+  return now.getTime() >= unlockAt.getTime();
+}
+
 export async function queryEpochRewardsSummaryData(
   db: EpochRewardsQueryDb,
   userId: string,
   explorerBaseUrl = "",
+  now: Date = new Date(),
 ): Promise<EpochRewardsSummaryQueryData> {
   const [trancheRewards, rawEpochClaims, account, pendingTrees] =
     await Promise.all([
@@ -240,8 +265,55 @@ export async function queryEpochRewardsSummaryData(
     },
   );
 
+  const pendingPairs = new Map<
+    string,
+    { localBountyId: string; stage: EpochTrancheRewardQueryRow["stage"] }
+  >();
+  for (const row of trancheRewards) {
+    if (!needsPendingStageTrees(row, now)) {
+      continue;
+    }
+    const key = `${row.localBountyId}:${row.stage}`;
+    if (!pendingPairs.has(key)) {
+      pendingPairs.set(key, {
+        localBountyId: row.localBountyId,
+        stage: row.stage,
+      });
+    }
+  }
+
+  const pendingStageTreesByKey = new Map<string, number>();
+  if (pendingPairs.size > 0 && typeof db.tree?.count === "function") {
+    const entries = [...pendingPairs.entries()];
+    const counts = await Promise.all(
+      entries.map(async ([key, pair]) => {
+        const count = await db.tree.count({
+          where: buildPendingBountyStageTreesWhere(
+            pair.localBountyId,
+            pair.stage,
+            now,
+          ),
+        });
+        return [key, count] as const;
+      }),
+    );
+    for (const [key, count] of counts) {
+      pendingStageTreesByKey.set(key, count);
+    }
+  }
+
+  const enrichedTrancheRewards = trancheRewards.map((row) => {
+    const key = `${row.localBountyId}:${row.stage}`;
+    return {
+      ...row,
+      pendingStageTrees: needsPendingStageTrees(row, now)
+        ? (pendingStageTreesByKey.get(key) ?? 0)
+        : 0,
+    };
+  });
+
   return {
-    trancheRewards,
+    trancheRewards: enrichedTrancheRewards,
     epochClaims,
     account: account as EpochAccountQueryRow | null,
     pendingTrees,

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules";
+
 import {
   queryActivePublicRewardEpoch,
   queryEpochRewardsSummaryData,
@@ -233,6 +235,88 @@ describe("queryEpochRewardsSummaryData", () => {
     );
     expect(findPayments).not.toHaveBeenCalled();
     expect(result.epochClaims).toEqual([]);
+  });
+
+  it("attaches pendingStageTrees only to distinct unlocked, unclaimed, unswept tranche pairs", async () => {
+    const now = new Date("2027-02-01T12:00:00.000Z");
+    const makeTranche = (
+      overrides: Record<string, unknown> = {},
+    ) => ({
+      id: "tr-1",
+      localBountyId: "bounty-1",
+      userId: "user-1",
+      stage: "PLANTING",
+      treesPlanted: 2,
+      treesVerified: 1,
+      isClaimed: false,
+      claimedAmount: null,
+      createdAt: new Date("2027-01-01T00:00:00.000Z"),
+      localBounty: {
+        id: "bounty-1",
+        title: "Riverside",
+        endDate: new Date("2026-01-01T00:00:00.000Z"),
+        totalBounty: 100,
+        bountyClaimed: 10,
+        mode: "SURVIVAL_ESCROW",
+        paymentId: "payment-1",
+        survival90SweptAt: null,
+        survival365SweptAt: null,
+        trancheRewards: [],
+      },
+      ...overrides,
+    });
+    const findTranches = vi.fn().mockResolvedValue([
+      makeTranche({ id: "tr-1" }),
+      makeTranche({ id: "tr-2" }),
+      makeTranche({
+        id: "tr-locked",
+        stage: "SURVIVAL_365D",
+      }),
+      makeTranche({ id: "tr-claimed", isClaimed: true }),
+      makeTranche({
+        id: "tr-swept",
+        stage: "SURVIVAL_90D",
+        localBounty: {
+          ...makeTranche().localBounty,
+          survival90SweptAt: new Date("2027-01-15T00:00:00.000Z"),
+        },
+      }),
+    ]);
+    const count = vi.fn().mockImplementation((args: unknown) => {
+      const where = (args as { where?: { localBountyId?: string } }).where;
+      if (where?.localBountyId === "bounty-1") return Promise.resolve(2);
+      return Promise.resolve(4);
+    });
+
+    const result = await queryEpochRewardsSummaryData(
+      {
+        bountyTrancheReward: { findMany: findTranches },
+        epochPayoutClaim: { findMany: vi.fn().mockResolvedValue([]) },
+        user: { findUnique: vi.fn().mockResolvedValue(account) },
+        tree: { count },
+      },
+      "user-1",
+      "",
+      now,
+    );
+
+    expect(count).toHaveBeenCalledWith({
+      where: buildPendingBountyStageTreesWhere("bounty-1", "PLANTING", now),
+    });
+    expect(count).toHaveBeenCalledTimes(2);
+    expect(result.pendingTrees).toBe(4);
+    expect(
+      result.trancheRewards.map((row) => ({
+        id: row.id,
+        pendingStageTrees: row.pendingStageTrees,
+      })),
+    ).toEqual([
+      { id: "tr-1", pendingStageTrees: 2 },
+      { id: "tr-2", pendingStageTrees: 2 },
+      { id: "tr-locked", pendingStageTrees: 0 },
+      { id: "tr-claimed", pendingStageTrees: 0 },
+      { id: "tr-swept", pendingStageTrees: 0 },
+    ]);
   });
 
   it("returns empty epochClaims and trancheRewards on P2021 missing tables while keeping account", async () => {

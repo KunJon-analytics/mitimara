@@ -1,6 +1,8 @@
 import { addDays } from "date-fns";
 import { describe, expect, it } from "vitest";
 
+import { PENDING_STAGE_TREES_MESSAGE } from "@/lib/payments/rules";
+
 import {
   buildOperationalRefillStatus,
   buildTrancheRewardSummary,
@@ -129,6 +131,58 @@ describe("buildTrancheRewardSummary", () => {
     expect(claimed.status).toBe("CLAIMED");
     expect(claimed.claimable).toBe(false);
     expect(claimed.estimatedAmountPi).toBe(5);
+  });
+
+  it("holds a due tranche as LOCKED while stage trees are pending finality", () => {
+    const input = baseInput();
+    const summary = buildTrancheRewardSummary({
+      ...input,
+      reward: { ...input.reward, pendingStageTrees: 2 },
+    });
+
+    expect(summary.status).toBe("LOCKED");
+    expect(summary.claimable).toBe(false);
+    expect(summary.reason).toBe(PENDING_STAGE_TREES_MESSAGE);
+  });
+
+  it("keeps claimed and swept tranches terminal when pending stage trees remain", () => {
+    const input = baseInput();
+    const claimed = buildTrancheRewardSummary({
+      ...input,
+      reward: {
+        ...input.reward,
+        isClaimed: true,
+        claimedAmount: 5,
+        pendingStageTrees: 2,
+      },
+    });
+    expect(claimed.status).toBe("CLAIMED");
+    expect(claimed.claimable).toBe(false);
+
+    const swept = buildTrancheRewardSummary({
+      ...input,
+      reward: {
+        ...input.reward,
+        stage: "SURVIVAL_90D",
+        pendingStageTrees: 2,
+      },
+      bounty: {
+        ...input.bounty,
+        survival90SweptAt: NOW,
+        trancheRewards: [
+          {
+            userId: "u_1",
+            stage: "SURVIVAL_90D",
+            treesPlanted: 2,
+            treesVerified: 0,
+            isClaimed: false,
+            claimedAmount: null,
+          },
+        ],
+      },
+    });
+    expect(swept.status).toBe("SWEPT");
+    expect(swept.claimable).toBe(false);
   });
 });
 

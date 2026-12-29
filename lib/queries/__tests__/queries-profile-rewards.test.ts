@@ -6,6 +6,7 @@ import {
   queryUserProfile,
   queryUserRewardsSummary,
 } from "@/lib/queries/profile";
+import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules";
 import { queryParticipantRewardDetail, queryCompletedTreeRecommendation, queryExchangeDetails } from "@/lib/queries/rewards";
 import { queryReportDetails, queryUserForAdmin } from "@/lib/queries/reports";
 import {
@@ -337,18 +338,67 @@ describe("rewards queries", () => {
 
   it("queryParticipantRewardDetail queries by id and selects bounty mode/paymentId", async () => {
     const db = createFakeDb();
-    db.participantReward.findUnique.mockResolvedValue({ userId: "u1" });
+    db.participantReward.findUnique.mockResolvedValue({
+      userId: "u1",
+      localBounty: { id: "bounty-1" },
+    });
+    db.tree.count.mockResolvedValue(0);
 
     await expect(queryParticipantRewardDetail(db, "r1")).resolves.toEqual({
       userId: "u1",
+      localBounty: { id: "bounty-1" },
+      pendingStageTrees: 0,
     });
     const args = lastArgs(db.participantReward.findUnique);
     expect(args.where).toEqual({
       id: "r1",
     });
+    expect(args.select).toMatchObject({ claimedAmount: true });
     expect(args.select.localBounty.select).toMatchObject({
       mode: true,
       paymentId: true,
+    });
+  });
+
+  it("queryParticipantRewardDetail attaches pendingStageTrees from the PLANTING finality count", async () => {
+    const db = createFakeDb();
+    const now = new Date("2027-01-15T00:00:00.000Z");
+    db.participantReward.findUnique.mockResolvedValue({
+      userId: "u1",
+      claimedAmount: 1.25,
+      localBounty: { id: "bounty-1" },
+    });
+    db.tree.count.mockResolvedValue(3);
+
+    const result = await queryParticipantRewardDetail(db, "r1", now);
+
+    expect(result).toEqual({
+      userId: "u1",
+      claimedAmount: 1.25,
+      localBounty: { id: "bounty-1" },
+      pendingStageTrees: 3,
+    });
+    expect(db.tree.count).toHaveBeenCalledWith({
+      where: buildPendingBountyStageTreesWhere("bounty-1", "PLANTING", now),
+    });
+  });
+
+  it("queryParticipantRewardDetail skips pendingStageTrees when the reward is missing or tree.count is unavailable", async () => {
+    const db = createFakeDb();
+    db.participantReward.findUnique.mockResolvedValue(null);
+
+    await expect(queryParticipantRewardDetail(db, "missing")).resolves.toBeNull();
+    expect(db.tree.count).not.toHaveBeenCalled();
+
+    db.participantReward.findUnique.mockResolvedValue({
+      userId: "u1",
+      localBounty: { id: "bounty-1" },
+    });
+    const partialDb = { ...db, tree: undefined };
+
+    await expect(queryParticipantRewardDetail(partialDb, "r1")).resolves.toEqual({
+      userId: "u1",
+      localBounty: { id: "bounty-1" },
     });
   });
 });

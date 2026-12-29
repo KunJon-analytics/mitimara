@@ -3,7 +3,7 @@
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { isPast } from "date-fns";
+import { isPast, startOfDay } from "date-fns";
 import { Info, Sprout, Timer } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import {
   localBountyLogicConfig,
+  MAX_LOCAL_BOUNTY_PI,
   survivalEscrowConfig,
 } from "@/config/rules";
 import {
@@ -209,7 +210,11 @@ export function EditGeneralInfo({
               <FormItem className="flex flex-col">
                 <FormLabel>Start Date</FormLabel>
                 <FormControl>
-                  <DatePicker date={field.value} setDate={field.onChange} />
+                  <DatePicker
+                    date={field.value}
+                    setDate={field.onChange}
+                    disabled={{ before: startOfDay(new Date()) }}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -222,7 +227,11 @@ export function EditGeneralInfo({
               <FormItem className="flex flex-col">
                 <FormLabel>End Date</FormLabel>
                 <FormControl>
-                  <DatePicker date={field.value} setDate={field.onChange} />
+                  <DatePicker
+                    date={field.value}
+                    setDate={field.onChange}
+                    disabled={{ before: startOfDay(new Date()) }}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -240,6 +249,7 @@ export function EditGeneralInfo({
                 <Input
                   type="number"
                   min={1}
+                  max={MAX_LOCAL_BOUNTY_PI}
                   step="any"
                   {...field}
                   onChange={(e) => {

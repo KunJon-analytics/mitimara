@@ -164,10 +164,17 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
                 const rewards = (bountyHunt.trancheRewards ?? []).filter(
                   (reward) => reward.stage === stage,
                 );
-                const verifiedTrees = rewards.reduce(
+                const confirmedTrees = rewards.reduce(
+                  (sum, reward) => sum + reward.treesPlanted,
+                  0,
+                );
+                const verifierChecks = rewards.reduce(
                   (sum, reward) => sum + reward.treesVerified,
                   0,
                 );
+                const stageSummary = `${confirmedTrees} confirmed tree${
+                  confirmedTrees === 1 ? "" : "s"
+                } · ${verifierChecks} check${verifierChecks === 1 ? "" : "s"}`;
                 const status = getTrancheStatusLabel(
                   bountyHunt,
                   stage,
@@ -186,8 +193,7 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
                       </p>
                       <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                         π {formatPi(budget)} · Opens{" "}
-                        {formatDate(unlockDate)} · {verifiedTrees} confirmed tree
-                        {verifiedTrees === 1 ? "" : "s"}
+                        {formatDate(unlockDate)} · {stageSummary}
                       </p>
                     </div>
                     <StatusBadge tone={status.tone} className="w-fit">

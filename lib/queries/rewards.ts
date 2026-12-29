@@ -1,4 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules";
+
 import { formatPiExplorerTxLink } from "./rules";
 
 export { formatPiExplorerTxLink };
@@ -20,6 +22,9 @@ type RewardsQueryDb = {
   };
   treeRecommendation: {
     findUnique(args: unknown): Promise<unknown>;
+  };
+  tree?: {
+    count(args: unknown): Promise<number>;
   };
 };
 
@@ -102,8 +107,9 @@ export async function queryExchangeDetails(
 export async function queryParticipantRewardDetail(
   db: RewardsQueryDb,
   rewardId: string,
+  now: Date = new Date(),
 ): Promise<ParticipantRewardDetail | null> {
-  return (await db.participantReward.findUnique({
+  const row = (await db.participantReward.findUnique({
     where: { id: rewardId },
     select: {
       localBounty: {
@@ -125,9 +131,28 @@ export async function queryParticipantRewardDetail(
       treesPlanted: true,
       treesVerified: true,
       isClaimed: true,
+      claimedAmount: true,
       userId: true,
     } satisfies Prisma.ParticipantRewardSelect,
   })) as ParticipantRewardDetail | null;
+
+  if (!row) {
+    return null;
+  }
+
+  if (typeof db.tree?.count !== "function") {
+    return row;
+  }
+
+  const pendingStageTrees = await db.tree.count({
+    where: buildPendingBountyStageTreesWhere(
+      row.localBounty.id,
+      "PLANTING",
+      now,
+    ),
+  });
+
+  return { ...row, pendingStageTrees };
 }
 
 export async function queryCompletedTreeRecommendation(

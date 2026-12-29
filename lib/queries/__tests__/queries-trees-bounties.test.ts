@@ -745,6 +745,78 @@ describe("bounty queries", () => {
     expect(fallback?.participantCount).toBe(4);
   });
 
+  it("queryBountyHuntById strips participantRewards and private tranche reward fields from the result", async () => {
+    const db = createFakeDb();
+    db.localBounty.findUnique.mockResolvedValue({
+      id: "b1",
+      mode: "SURVIVAL_ESCROW",
+      participantRewards: [{ userId: "u1" }, { userId: "u2" }],
+      trancheRewards: [
+        {
+          userId: "u1",
+          stage: "PLANTING",
+          treesPlanted: 2,
+          treesVerified: 1,
+          isClaimed: false,
+          claimedAmount: null,
+        },
+        {
+          userId: "u2",
+          stage: "PLANTING",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 0.5,
+        },
+      ],
+      _count: { participantRewards: 2 },
+    });
+
+    const result = await queryBountyHuntById(db, "b1");
+
+    expect(result).not.toHaveProperty("participantRewards");
+    expect(result?.trancheRewards).toEqual([
+      {
+        stage: "PLANTING",
+        treesPlanted: 2,
+        treesVerified: 1,
+        isClaimed: false,
+      },
+      {
+        stage: "PLANTING",
+        treesPlanted: 1,
+        treesVerified: 0,
+        isClaimed: true,
+      },
+    ]);
+    for (const reward of result?.trancheRewards ?? []) {
+      expect(reward).not.toHaveProperty("id");
+      expect(reward).not.toHaveProperty("userId");
+      expect(reward).not.toHaveProperty("claimedAmount");
+    }
+    expect(result?.participantCount).toBe(2);
+    expect(
+      lastArgs(db.localBounty.findUnique).select.trancheRewards.select,
+    ).not.toHaveProperty("id");
+  });
+
+  it("queryBountyHuntById omits participantRewards for QUICK_PLANTING bounties too", async () => {
+    const db = createFakeDb();
+    db.localBounty.findUnique.mockResolvedValue({
+      id: "b-quick",
+      mode: "QUICK_PLANTING",
+      participantRewards: [{ userId: "u1" }],
+      trancheRewards: [],
+      _count: { participantRewards: 1 },
+    });
+
+    const result = await queryBountyHuntById(db, "b-quick");
+
+    expect(result).not.toHaveProperty("participantRewards");
+    expect(result?.trancheRewards).toEqual([]);
+    expect(result?.participantCount).toBe(1);
+  });
+
   it("BOUNTY_CARD_SELECT includes paymentId and mode", () => {
     expect(BOUNTY_CARD_SELECT).toMatchObject({
       paymentId: true,

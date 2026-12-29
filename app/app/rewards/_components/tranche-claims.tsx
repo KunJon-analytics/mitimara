@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
@@ -29,12 +30,16 @@ type TrancheClaimsProps = {
   onClaimTranche: (trancheRewardId: string) => void;
 };
 
-function trancheStatusMeta(reward: TrancheRewardData) {
+function trancheStatusMeta(reward: TrancheRewardData, nowMs: number) {
   switch (reward.status) {
     case "CLAIMABLE":
       return { label: "Ready to claim", tone: "success" as const };
     case "LOCKED":
-      return { label: "Not open yet", tone: "warning" as const };
+      return {
+        label:
+          reward.unlockDate.getTime() <= nowMs ? "Finalizing" : "Not open yet",
+        tone: "warning" as const,
+      };
     case "SWEPT":
       return { label: "Returned to pool", tone: "neutral" as const };
     case "CLAIMED":
@@ -49,6 +54,7 @@ export function TrancheClaims({
   claimingTrancheId,
   onClaimTranche,
 }: TrancheClaimsProps) {
+  const [nowMs] = useState(() => Date.now());
   const plantingPct = Math.round(
     survivalEscrowConfig.trancheFractions.PLANTING * 100,
   );
@@ -113,7 +119,10 @@ export function TrancheClaims({
         <ul className="space-y-3">
           {trancheRewards.map((reward) => {
             const stageMeta = TRANCHE_STAGE_META[reward.stage];
-            const statusMeta = trancheStatusMeta(reward);
+            const statusMeta = trancheStatusMeta(reward, nowMs);
+            const isFinalizing =
+              reward.status === "LOCKED" &&
+              reward.unlockDate.getTime() <= nowMs;
             const isClaiming = claimingTrancheId === reward.id;
             const displayAmount = reward.isClaimed
               ? (reward.claimedAmount ?? reward.estimatedAmountPi)
@@ -154,9 +163,11 @@ export function TrancheClaims({
                         {reward.treesPlanted} planted · {reward.treesVerified}{" "}
                         verified
                       </span>
-                      <span>
-                        Opens {format(reward.unlockDate, "PPP")}
-                      </span>
+                      {isFinalizing ? null : (
+                        <span>
+                          Opens {format(reward.unlockDate, "PPP")}
+                        </span>
+                      )}
                     </p>
                   </div>
 
@@ -176,12 +187,15 @@ export function TrancheClaims({
                 <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="break-words text-xs leading-relaxed text-muted-foreground">
                     {reward.claimable
-                      ? "Ready to claim. Approve the Pi payment to send it to your wallet."
+                      ? "Ready to claim. Click Claim Payout to send the Pi transfer directly to your wallet."
                       : reward.status === "LOCKED"
-                        ? `${stageMeta.description} Opens ${format(
-                            reward.unlockDate,
-                            "PPP",
-                          )}.`
+                        ? isFinalizing
+                          ? (reward.reason ??
+                            "Payouts open once all trees in this stage finish verification.")
+                          : `${stageMeta.description} Opens ${format(
+                              reward.unlockDate,
+                              "PPP",
+                            )}.`
                         : reward.status === "SWEPT"
                           ? "No trees in this stage survived, so the Pi went back to the Planter / Verifier Rewards pool."
                           : reward.status === "CLAIMED"

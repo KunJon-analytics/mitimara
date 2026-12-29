@@ -30,6 +30,7 @@ type LocalHunt = {
   centerLatitude: number;
   centerLongitude: number;
   radius: number;
+  creatorId?: string;
 };
 
 type PlantTreeFormProps = {
@@ -83,6 +84,11 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
   } = useCurrentLocation();
 
   const noTreeLocation = latitude === null || longitude === null;
+  const isCreator = Boolean(
+    session.isLoggedIn &&
+      localhunt?.creatorId &&
+      localhunt.creatorId === session.id,
+  );
   const withinBounty =
     localhunt && latitude !== null && longitude !== null
       ? isWithinEvent({
@@ -96,6 +102,11 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
   const canPlantTreeForBounty = !localhunt || Boolean(withinBounty?.withinEvent);
 
   async function handleConfirm() {
+    if (isCreator) {
+      toast.error("You cannot plant trees inside a Local Bounty you created.");
+      return;
+    }
+
     if (localhunt && !canPlantTreeForBounty) {
       toast.error("Outside this Local Bounty area", {
         description: `Move within ${localhunt.radius} km of the center, or plant a standard tree from the Plant Tree page.`,
@@ -220,6 +231,22 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
         </p>
       </div>
 
+      {isCreator ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            aria-hidden="true"
+          />
+          <p className="leading-relaxed text-foreground">
+            You created this Local Bounty, so you cannot plant trees inside it.
+            Plant an open-world tree from the Plant Tree page instead.
+          </p>
+        </div>
+      ) : null}
+
       {!hasEnoughPoints ? (
         <div className="space-y-3 rounded-sm border border-warning/40 bg-warning/10 p-4">
           <p className="text-sm leading-relaxed text-foreground">
@@ -303,7 +330,7 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
             handleConfirm={handleConfirm}
             isPending={isSubmitting}
             stake={effectiveStake}
-            disabled={Boolean(localhunt && !canPlantTreeForBounty)}
+            disabled={Boolean(localhunt && !canPlantTreeForBounty) || isCreator}
             className="min-h-11 w-full sm:w-auto"
           />
         </>

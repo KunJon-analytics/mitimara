@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { startOfDay } from "date-fns";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Sprout, Timer } from "lucide-react";
@@ -21,6 +22,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import {
   localBountyLogicConfig,
+  MAX_LOCAL_BOUNTY_PI,
   survivalEscrowConfig,
 } from "@/config/rules";
 import { formBSchema } from "@/lib/validations/local-bounty/create";
@@ -155,7 +157,11 @@ export function FormB() {
               <FormItem className="flex flex-col">
                 <FormLabel>Start Date</FormLabel>
                 <FormControl>
-                  <DatePicker date={field.value} setDate={field.onChange} />
+                  <DatePicker
+                    date={field.value}
+                    setDate={field.onChange}
+                    disabled={{ before: startOfDay(new Date()) }}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -168,7 +174,11 @@ export function FormB() {
               <FormItem className="flex flex-col">
                 <FormLabel>End Date</FormLabel>
                 <FormControl>
-                  <DatePicker date={field.value} setDate={field.onChange} />
+                  <DatePicker
+                    date={field.value}
+                    setDate={field.onChange}
+                    disabled={{ before: startOfDay(new Date()) }}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -186,6 +196,7 @@ export function FormB() {
                 <Input
                   type="number"
                   min={1}
+                  max={MAX_LOCAL_BOUNTY_PI}
                   step="any"
                   {...field}
                   onChange={(e) => {

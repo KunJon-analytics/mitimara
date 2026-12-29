@@ -17,6 +17,8 @@ type RewardFooterProps = {
   rewardClaimed: boolean;
   userId: string;
   rewardId: string;
+  hasPendingVerifications?: boolean;
+  onClaimed?: () => void;
 };
 
 const RewardFooter = ({
@@ -25,6 +27,8 @@ const RewardFooter = ({
   rewardClaimed,
   userId,
   rewardId,
+  hasPendingVerifications = false,
+  onClaimed,
 }: RewardFooterProps) => {
   const [isPending, startTransition] = useTransition();
   const {
@@ -51,6 +55,7 @@ const RewardFooter = ({
           toast.success(
             "Bounty Claim submitted. Pi will arrive in your wallet soon (check your wallet in 2 minutes)."
           );
+          onClaimed?.();
           router.refresh();
         } else {
           toast.error(response.data.error || "Unable to claim this reward.");
@@ -101,6 +106,11 @@ const RewardFooter = ({
           {session.isLoggedIn
             ? "Only the participating User can claim this Bounty Claim."
             : "Sign in as the participating User to claim this Bounty Claim."}
+        </div>
+      ) : hasPendingVerifications ? (
+        <div className="flex w-full items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+          <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Waiting for remaining tree checks in this drive to finish
         </div>
       ) : (
         <Button

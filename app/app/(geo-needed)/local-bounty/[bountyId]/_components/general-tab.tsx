@@ -150,7 +150,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
             </div>
             {hasActions ? (
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                {isActive ? (
+                {isActive && !isCreator ? (
                   <Button asChild className="min-h-11 w-full sm:w-auto">
                     <Link href={`/app/local-bounty/${bountyHunt.id}/hunt`}>
                       <Sprout className="h-4 w-4" aria-hidden="true" />
@@ -217,6 +217,22 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                   {totalBountyLabel}
                 </span>{" "}
                 to activate it and make it public.
+              </p>
+            </div>
+          ) : null}
+
+          {isActive && isCreator ? (
+            <div
+              role="note"
+              className="flex items-start gap-2.5 rounded-sm border border-info/40 bg-info/10 p-3 text-sm"
+            >
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-info"
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed text-foreground">
+                You created this Local Bounty, so you can track progress here
+                while other participants plant and check trees.
               </p>
             </div>
           ) : null}

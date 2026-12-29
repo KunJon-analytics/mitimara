@@ -9,6 +9,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { createBounty } from "@/actions/local-bounty/create-bounty";
+import { formatPiAmount } from "@/app/app/rewards/_components/rewards-format";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -82,7 +83,7 @@ export function FormC() {
   const isSurvivalEscrow = mode === "SURVIVAL_ESCROW";
   const feePercent = Math.round(localBountyLogicConfig.tax * 100);
   const feeAmount = Number.isFinite(totalBounty)
-    ? (totalBounty * localBountyLogicConfig.tax).toFixed(2)
+    ? formatPiAmount(totalBounty * localBountyLogicConfig.tax)
     : "0.00";
   const trancheRows = isSurvivalEscrow
     ? (["PLANTING", "SURVIVAL_90D", "SURVIVAL_365D"] as const).map(
@@ -241,7 +242,7 @@ export function FormC() {
                       {row.label}
                     </span>
                     <span className="text-muted-foreground tabular-nums">
-                      π {row.budgetPi.toFixed(2)} ·{" "}
+                      π {formatPiAmount(row.budgetPi)} ·{" "}
                       {row.unlockDate
                         ? `opens ${format(row.unlockDate, "PPP")}`
                         : "opens after the drive ends"}

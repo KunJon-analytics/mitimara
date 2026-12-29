@@ -2,8 +2,23 @@ import type { Prisma } from "@/generated/prisma/client";
 import type {
   BountyCardItem,
   BountyHuntDetail,
+  BountyHuntTrancheReward,
   LocalBountySummary,
 } from "./types";
+
+type RawBountyHuntTrancheReward = {
+  userId: string;
+  stage: BountyHuntTrancheReward["stage"];
+  treesPlanted: number;
+  treesVerified: number;
+  isClaimed: boolean;
+  claimedAmount: number | null;
+};
+
+type RawBountyHuntRow = Omit<BountyHuntDetail, "trancheRewards"> & {
+  participantRewards?: { userId: string }[];
+  trancheRewards?: RawBountyHuntTrancheReward[];
+};
 
 type BountyQueryDb = {
   localBounty: {
@@ -86,7 +101,7 @@ export async function queryBountyHuntById(
       },
       _count: { select: { participantRewards: true } },
     } satisfies Prisma.LocalBountySelect,
-  })) as BountyHuntDetail | null;
+  })) as RawBountyHuntRow | null;
 
   if (!row) {
     return null;
@@ -103,14 +118,16 @@ export async function queryBountyHuntById(
       })
     : null;
 
-  const trancheRewards = Array.isArray(row.trancheRewards)
+  const rawTrancheRewards = Array.isArray(row.trancheRewards)
     ? row.trancheRewards
     : [];
   const participantRewards = Array.isArray(row.participantRewards)
     ? row.participantRewards
     : [];
   const participantSource =
-    row.mode === "SURVIVAL_ESCROW" ? trancheRewards : participantRewards;
+    row.mode === "SURVIVAL_ESCROW"
+      ? rawTrancheRewards
+      : participantRewards;
   const distinctParticipants = new Set(
     participantSource.map((participant) => participant.userId),
   ).size;
@@ -119,10 +136,20 @@ export async function queryBountyHuntById(
       ? distinctParticipants
       : (row._count?.participantRewards ?? 0);
 
+  const sanitized = { ...row };
+  delete sanitized.participantRewards;
+  delete sanitized.trancheRewards;
+
   return {
-    ...row,
+    ...sanitized,
     hasPendingDeposit: Boolean(pendingDeposit),
     participantCount,
+    trancheRewards: rawTrancheRewards.map((reward) => ({
+      stage: reward.stage,
+      treesPlanted: reward.treesPlanted,
+      treesVerified: reward.treesVerified,
+      isClaimed: reward.isClaimed,
+    })),
   };
 }
 

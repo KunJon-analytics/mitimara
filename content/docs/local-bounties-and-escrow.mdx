@@ -15,6 +15,7 @@ A Local Bounty is a geographically bounded, time-limited Pi reward pool funded b
 - **Cost to create:** a **5-point** operational Ecosystem Points creation stake is debited when the bounty is created and refunded when the Pi deposit completes, for a net cost of **0 points**.
 - **Bounded by place and time:** every bounty covers a defined geographic area and a defined end date. Trees outside the boundary or planted after the end date do not claim from that bounty.
 - **Funded in Pi:** the creator deposits Pi into the bounty. The deposit settles as a Pi Payment before the bounty can accept claims.
+- **Creators cannot participate:** a Local Bounty creator cannot plant Trees inside their own bounty, submit verification photos or local/legacy verifications, sit on a Steward Jury for its Trees, or receive its Trees through nearby checks. Creators can track progress, while other participants plant and check Trees.
 
 ## The 10% Deposit Tax
 
@@ -32,9 +33,13 @@ Bounties of **10 Pi or more** (the default minimum) settle through `SURVIVAL_ESC
 
 So a 100 Pi deposit pays 10 Pi in deposit tax, then escrows 90 Pi: 27 Pi unlocks at the end date against verified plantings, 31.5 Pi unlocks 120 days later against verified 90-day survival, and 31.5 Pi unlocks 410 days later against verified one-year survival.
 
+### Stage finality holds
+
+A tranche does not open for claims or sweeping while any unarchived Tree in that stage — or an upstream stage it depends on — is still waiting on AI screening, local checks, or Steward Jury review, or has an open survival evidence window. This keeps payouts and sweeps from running while a Tree's outcome is still in question. Abandoned `AWAITING_EVIDENCE` planting submissions with no open survival window do not freeze a bounty.
+
 ### Empty tranches sweep cleanly
 
-If a survival tranche has no eligible verified Trees — for example, nobody's Tree survived to 90 days — that tranche does not sit locked forever. Empty survival tranches **sweep to the Planter / Verifier Rewards Pot**, where they fund future Reward Epochs for open-world planters and verifiers.
+If a survival tranche has no eligible verified Trees — for example, nobody's Tree survived to 90 days — that tranche does not sit locked forever. Empty survival tranches **sweep to the Planter / Verifier Rewards Pot**, where they fund future Reward Epochs for open-world planters and verifiers. The same clean sweep returns empty `PLANTING` tranches, unclaimed `QUICK_PLANTING` remainders, and rounding dust left after all claims in a tranche to the Planter / Verifier Rewards Pot, so no Pi is stranded and no unclaimed dust dilutes other stages.
 
 ### No Track 2 shares on bounty Trees
 
