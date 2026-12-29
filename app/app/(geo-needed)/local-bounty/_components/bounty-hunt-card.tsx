@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { format } from "date-fns";
 import { Calendar, Coins, MapPin } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
@@ -9,6 +8,7 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
+import { formatDate } from "@/lib/app/format";
 import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 import {
   getLocalBountyCountdown,
@@ -27,12 +27,6 @@ export type BountyHunt = {
   paymentId?: string | null;
   mode?: LocalBountyMode;
 };
-
-function formatDate(value: Date | string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return format(date, "MMM d, yyyy");
-}
 
 function getModeLabel(mode?: LocalBountyMode): string {
   return mode === "SURVIVAL_ESCROW" ? "Staged payouts" : "Quick payout";
@@ -65,7 +59,8 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
           </div>
           <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
             <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-            {formatDate(bounty.startDate)} – {formatDate(bounty.endDate)}
+            {formatDate(bounty.startDate, { fallback: "—" })} –{" "}
+            {formatDate(bounty.endDate, { fallback: "—" })}
           </p>
           <span className="inline-flex w-fit items-center rounded-sm border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold leading-none text-foreground">
             {modeLabel}

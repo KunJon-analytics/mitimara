@@ -27,9 +27,6 @@ export const env = createEnv({
     // UPLOADTHING
     UPLOADTHING_TOKEN: z.string().min(1),
 
-    // SENTRY
-    SENTRY_AUTH_TOKEN: z.string().min(1),
-
     // AI PROVIDER
     AI_PROVIDER: z.string().optional(),
     NANOGPT_API_KEY: z.string().optional(),
@@ -75,9 +72,6 @@ export const env = createEnv({
 
     // GOOGLE ADSENSE
     NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT_ID: z.string().min(1),
-
-    // SENTRY
-    NEXT_PUBLIC_SENTRY_DSN: z.string().url(),
   },
   runtimeEnv: {
     DATABASE_URL: process.env.DATABASE_URL,
@@ -104,10 +98,6 @@ export const env = createEnv({
 
     // UPLOADTHING
     UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
-
-    // SENTRY
-    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
-    SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
 
     // AI PROVIDER
     AI_PROVIDER: process.env.AI_PROVIDER,

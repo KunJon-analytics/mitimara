@@ -34,7 +34,6 @@ import {
 } from "./http";
 import { ALLOWED_HORIZON_ORIGINS, AMOUNT_TOLERANCE } from "./rules";
 import type {
-  PaymentCaller,
   PaymentSettlement,
   PaymentSettlementDeps,
   PaymentWorkers,
@@ -122,10 +121,6 @@ export const paymentWorkers: PaymentWorkers = {
   finishDeposit: (input, steps) =>
     getPaymentWorkers().finishDeposit(input, steps),
 };
-
-export async function initiatePointsExchange(caller: PaymentCaller) {
-  return getPaymentSettlement().initiateExchange(caller);
-}
 
 function getPaymentHttpAuth(): Pick<HttpAuth, "withCaller"> {
   const wrapped = (

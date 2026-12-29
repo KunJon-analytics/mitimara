@@ -111,7 +111,6 @@ Establish a lean, repeatable hybrid workflow across **Antigravity (Google AI Pro
 | Session handoff | `handoff`\* | — |
 
 - **`*` = user-invoked only** (`disable-model-invocation: true`): `grill-with-docs`, `improve-codebase-architecture`, `to-tickets`, `triage`, `wayfinder`, `handoff`.
-- **Retired from active routing:** `prisma-upgrade-v7` (repo is already on Prisma `7.10.1`).
 - **Optional:** `next-dev-loop` (kept installed; `agent-browser` is not required globally).
 - **Local tracker convention** (for `to-tickets`, `wayfinder`, `triage`): `.scratch/<feature-slug>/issues/<NN>-<slug>.md` (git-ignored, numbered in dependency order).
 - **Mandatory closing gate on every code task:** `test-driven-development` → `verification-before-completion` (`pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`, plus `pnpm build` when routes/config/rendering change) → `requesting-code-review` / `receiving-code-review` → `finishing-a-development-branch`.

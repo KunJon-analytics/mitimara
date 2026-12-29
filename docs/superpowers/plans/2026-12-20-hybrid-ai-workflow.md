@@ -275,7 +275,7 @@ Include concise, scannable sections copied accurately from the spec (no skill-bo
 2. Guardrails & branching (`develop` = testnet, `main` = mainnet; **default to normal git branches off `develop`, skip `using-git-worktrees` unless running parallel write-capable agents or explicitly requested**; never touch `.env*`; ask-first checklist; Windows Git Bash at `C:\Program Files\Git\bin\bash.exe` for Superpowers scripts).
 3. Privacy blocklist (`opencode/*-free`, `opencode-go/beam-contributor` banned on proprietary code) and T3 dispatch rule (`invoke_subagent` for default Antigravity children vs `delegate_task` for OpenCode Go, custom `thought_level`/`variant`, or opt-in worktrees).
 4. Verified 7-role Provider/Model/Option routing table (exact live IDs and options from spec Section 6) + cross-family final review rule + `file:line` citation mandate for Explorer/Researcher.
-5. Task → Directing Skill → Supporting Skills table (spec Section 7), marking the 6 user-invoked skills, retiring `prisma-upgrade-v7`, noting `next-dev-loop` optional, and documenting `.scratch/<feature-slug>/issues/<NN>-<slug>.md`.
+5. Task → Directing Skill → Supporting Skills table (spec Section 7), marking the 6 user-invoked skills, noting `next-dev-loop` optional, and documenting `.scratch/<feature-slug>/issues/<NN>-<slug>.md`.
 6. Mandatory closing verification gate (`pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test`, plus `pnpm build` when routes/config/rendering change).
 
 - [ ] **Step 2: Create `CLAUDE.md` (~10 lines)**

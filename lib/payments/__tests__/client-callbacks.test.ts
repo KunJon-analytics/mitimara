@@ -11,16 +11,8 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("@/lib/axios-client", () => ({
-  default: {
-    post: mocks.post,
-  },
-  axiosConfig: {
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-    },
-  },
+vi.mock("@/lib/http/post-json", () => ({
+  postJson: mocks.post,
 }));
 
 vi.mock("sonner", () => ({
@@ -69,7 +61,7 @@ describe("Pi client payment callbacks", () => {
     mocks.post.mockResolvedValue({ data: { ok: true } });
   });
 
-  it("approves with POST /payments/approve, { paymentId }, and Bearer header", async () => {
+  it("approves with POST /api/payments/approve, { paymentId }, and Bearer header", async () => {
     const callbacks = await loadCallbacks();
     const piCallbacks = callbacks.createPiPaymentCallbacks("token-abc");
 
@@ -80,14 +72,12 @@ describe("Pi client payment callbacks", () => {
 
     expect(mocks.post).toHaveBeenCalledTimes(1);
     expect(mocks.post).toHaveBeenCalledWith(
-      "/payments/approve",
+      "/api/payments/approve",
       { paymentId: "pay-1" },
       {
-        headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          Authorization: "Bearer token-abc",
-        },
+        headers: { Authorization: "Bearer token-abc" },
+        timeout: 10000,
+        credentials: "include",
       }
     );
   });
@@ -104,14 +94,12 @@ describe("Pi client payment callbacks", () => {
     ) as unknown as Promise<void>;
 
     expect(mocks.post).toHaveBeenCalledWith(
-      "/payments/complete",
+      "/api/payments/complete",
       { paymentId: "pay-2", txid: "tx-2" },
       {
-        headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          Authorization: "Bearer token-xyz",
-        },
+        headers: { Authorization: "Bearer token-xyz" },
+        timeout: 10000,
+        credentials: "include",
       }
     );
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
@@ -160,18 +148,17 @@ describe("Pi client payment callbacks", () => {
     errorSpy.mockRestore();
   });
 
-  it("prefers response.data.error and response.data.message when approval fails", async () => {
+  it("prefers data.error and data.message when approval fails", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const callbacks = await loadCallbacks();
     const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
 
     const errorResponse = {
-      response: {
-        data: {
-          error:
-            "Local bounty end date has already passed. Update the bounty dates before depositing.",
-          message: "fallback message",
-        },
+      status: 400,
+      data: {
+        error:
+          "Local bounty end date has already passed. Update the bounty dates before depositing.",
+        message: "fallback message",
       },
     };
     mocks.post.mockRejectedValueOnce(errorResponse);
@@ -184,9 +171,8 @@ describe("Pi client payment callbacks", () => {
     );
 
     const messageResponse = {
-      response: {
-        data: { message: "Payment already approved on another device" },
-      },
+      status: 400,
+      data: { message: "Payment already approved on another device" },
     };
     mocks.post.mockRejectedValueOnce(messageResponse);
 
@@ -209,7 +195,8 @@ describe("Pi client payment callbacks", () => {
       onApprovalError,
     });
     const error = {
-      response: { data: { error: "Local bounty already has a deposit" } },
+      status: 400,
+      data: { error: "Local bounty already has a deposit" },
     };
     mocks.post.mockRejectedValueOnce(error);
 
@@ -228,13 +215,14 @@ describe("Pi client payment callbacks", () => {
     errorSpy.mockRestore();
   });
 
-  it("extracts response.data.error and message when completion fails while resolving undefined", async () => {
+  it("extracts data.error and message when completion fails while resolving undefined", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const callbacks = await loadCallbacks();
     const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
 
     mocks.post.mockRejectedValueOnce({
-      response: { data: { error: "Completion rejected by server" } },
+      status: 400,
+      data: { error: "Completion rejected by server" },
     });
     await expect(
       piCallbacks.onReadyForServerCompletion("pay-c-error", "tx-c-error"),
@@ -244,7 +232,8 @@ describe("Pi client payment callbacks", () => {
     );
 
     mocks.post.mockRejectedValueOnce({
-      response: { data: { message: "Completion message fallback" } },
+      status: 400,
+      data: { message: "Completion message fallback" },
     });
     await expect(
       piCallbacks.onReadyForServerCompletion("pay-c-message", "tx-c-message"),
@@ -280,14 +269,12 @@ describe("Pi client payment callbacks", () => {
     await result;
 
     expect(mocks.post).toHaveBeenCalledWith(
-      "/payments/cancel",
+      "/api/payments/cancel",
       { paymentId: "pay-5" },
       {
-        headers: {
-          "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          Authorization: "Bearer token-cancel",
-        },
+        headers: { Authorization: "Bearer token-cancel" },
+        timeout: 10000,
+        credentials: "include",
       }
     );
     expect(mocks.toastError).toHaveBeenCalledWith("Payment was cancelled");
@@ -323,9 +310,11 @@ describe("Pi client payment callbacks", () => {
     await callbacks.onIncompletePaymentFound(payment);
 
     expect(mocks.post).toHaveBeenCalledTimes(1);
-    expect(mocks.post).toHaveBeenCalledWith("/payments/incomplete", {
-      paymentId: "pay-6",
-    });
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/api/payments/incomplete",
+      { paymentId: "pay-6" },
+      { timeout: 10000, credentials: "include" },
+    );
     const [, body, config] = mocks.post.mock.calls[0];
     expect(body).not.toHaveProperty("payment");
     expect(body).not.toHaveProperty("transaction");
@@ -348,9 +337,11 @@ describe("Pi client payment callbacks", () => {
       callbacks.onIncompletePaymentFound(payment),
     ).resolves.toBeUndefined();
 
-    expect(mocks.post).toHaveBeenCalledWith("/payments/incomplete", {
-      paymentId: "pay-incomplete-fail",
-    });
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/api/payments/incomplete",
+      { paymentId: "pay-incomplete-fail" },
+      { timeout: 10000, credentials: "include" },
+    );
     expect(errorSpy).toHaveBeenCalledWith("onIncompletePaymentFound", error);
     expect(mocks.toastError).toHaveBeenCalledWith(
       "A previous Pi payment needs attention. Reopen MitiMara in Pi Browser to retry.",
@@ -449,7 +440,7 @@ describe("Pi client payment callbacks", () => {
 
     expect(onCancelled).toHaveBeenCalledTimes(1);
     expect(mocks.post).toHaveBeenCalledWith(
-      "/payments/cancel",
+      "/api/payments/cancel",
       { paymentId: "pay-cancel-hook-error" },
       expect.objectContaining({
         headers: expect.objectContaining({
@@ -510,7 +501,8 @@ describe("Pi client payment callbacks", () => {
       onCompletionError,
     });
     const error = {
-      response: { data: { error: "Completion rejected" } },
+      status: 400,
+      data: { error: "Completion rejected" },
     };
     mocks.post.mockRejectedValueOnce(error);
 
@@ -533,7 +525,8 @@ describe("Pi client payment callbacks", () => {
       onApprovalError,
     });
     const authError = {
-      response: { status: 401, data: { error: "Unauthorized" } },
+      status: 401,
+      data: { error: "Unauthorized" },
     };
     mocks.post.mockRejectedValueOnce(authError);
 
@@ -562,7 +555,8 @@ describe("Pi client payment callbacks", () => {
       onCompleted,
     });
     const authError = {
-      response: { status: 401, data: { error: "Unauthorized" } },
+      status: 401,
+      data: { error: "Unauthorized" },
     };
     mocks.post.mockRejectedValueOnce(authError);
 
@@ -640,9 +634,11 @@ describe("Pi client payment callbacks", () => {
 
     await callbacks.onIncompletePaymentFound(payment);
 
-    expect(mocks.post).toHaveBeenCalledWith("/payments/incomplete", {
-      paymentId: "pay-completed-incomplete",
-    });
+    expect(mocks.post).toHaveBeenCalledWith(
+      "/api/payments/incomplete",
+      { paymentId: "pay-completed-incomplete" },
+      { timeout: 10000, credentials: "include" },
+    );
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       "Your previous Pi payment was completed.",
     );

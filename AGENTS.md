@@ -12,7 +12,7 @@ Pi Network app (Next.js App Router, Prisma/Neon, Tailwind, Inngest, AI SDK, Vite
 - **Model split:** Use **Antigravity** for planning/orchestration and high-stakes merges (Pi money/settlement, Pi UIDs, auth/security, Prisma migrations). Delegate coding, debugging, exploration, and routine/UI reviews to **OpenCode Go** via T3 `delegate_task`.
 - **Routing source of truth:** Read [docs/AI_SETUP_AND_WORKFLOW.md](docs/AI_SETUP_AND_WORKFLOW.md) before calling `delegate_task` or invoking subagents for exact models, `variant` options, and dispatch rules.
 - **Review & scan rules:** Final merge review must be cross-family from the implementer. UI/screenshot reviews require a vision-capable model (never text-only `glm-5.3`). Explorers must cite exact `file:line`.
-- **Skills:** Engineering → Superpowers & Matt Pocock; UI → `impeccable` + [DESIGN.md](DESIGN.md); positioning/CRO/copy/SEO → global `marketingskills` (read `.agents/product-marketing.md` first). Never trigger marketing skills (`schema`, `referrals`, `site-architecture`) on backend, Prisma, payment, or refactor tasks. Ignore `prisma-upgrade-v7`; `next-dev-loop` is optional. Local tickets: `.scratch/<feature-slug>/issues/<NN>-<slug>.md`.
+- **Skills:** Engineering → Superpowers & Matt Pocock; UI → `impeccable` + [DESIGN.md](DESIGN.md); positioning/CRO/copy/SEO → global `marketingskills` (read `.agents/product-marketing.md` first). Never trigger marketing skills (`schema`, `referrals`, `site-architecture`) on backend, Prisma, payment, or refactor tasks. `next-dev-loop` is optional. Local tickets: `.scratch/<feature-slug>/issues/<NN>-<slug>.md`.
 - **Windows shell:** PowerShell 5.1; run bash scripts via `C:\Program Files\Git\bin\bash.exe` (never WSL `C:\windows\system32\bash.exe`).
 
 ## Verification

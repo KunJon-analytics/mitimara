@@ -104,12 +104,6 @@
       "source": "vercel/next.js",
       "sourceType": "github"
     },
-    "prisma-upgrade-v7": {
-      "computedHash": "b712a82a7d3292c7666a4cbc595d8a24bc8fa7e2073e9bfd56cdbec184faaa47",
-      "skillPath": "prisma-upgrade-v7/SKILL.md",
-      "source": "prisma/skills",
-      "sourceType": "github"
-    },
     "prototype": {
       "computedHash": "3401d13909707b567ebffae8759651699929ab1a4a771b71a2de9730712c6361",
       "skillPath": "skills/engineering/prototype/SKILL.md",

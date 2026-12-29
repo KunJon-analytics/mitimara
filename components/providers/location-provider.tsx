@@ -9,7 +9,19 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { GeolocationState } from "@uidotdev/usehooks";
+
+export type GeolocationState = {
+  loading: boolean;
+  accuracy: number | null;
+  altitude: number | null;
+  altitudeAccuracy: number | null;
+  heading: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  speed: number | null;
+  timestamp: number | null;
+  error: GeolocationPositionError | null;
+};
 
 // A "provider" is used to encapsulate only the
 // components that needs the state in this context

@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { BadgeCheck, Coins, Trees, Users } from "lucide-react";
 
 import { MetricTile, StatusBadge } from "@/components/app/operate-primitives";
@@ -10,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { localBountyLogicConfig, survivalEscrowConfig } from "@/config/rules";
+import { formatDate, formatPi } from "@/lib/app/format";
 import { getBountyTrancheDisplayStatus } from "@/lib/local-bounty/tranche-status";
 import {
   getTrancheBudgetPi,
@@ -40,17 +40,6 @@ const TRANCHE_STAGES: ReadonlyArray<{
     label: `1-Year Survival ${Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}%`,
   },
 ];
-
-function formatDate(value: Date | string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return format(date, "MMM d, yyyy");
-}
-
-function formatPi(value: number): string {
-  if (!Number.isFinite(value)) return "0";
-  return String(Math.round(value * 1e7) / 1e7);
-}
 
 export function StatsTab({ bountyHunt }: StatsTabProps) {
   if (!bountyHunt) {
@@ -181,7 +170,8 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
                       </p>
                       <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                         π {formatPi(budget)} · Opens{" "}
-                        {formatDate(unlockDate)} · {stageSummary}
+                        {formatDate(unlockDate, { fallback: "—" })} ·{" "}
+                        {stageSummary}
                       </p>
                     </div>
                     <StatusBadge tone={status.tone} className="w-fit">

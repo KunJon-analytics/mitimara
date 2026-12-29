@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import useCurrentSession from "@/components/providers/session-provider";
-import axiosClient from "@/lib/axios-client";
+import { postJson } from "@/lib/http/post-json";
 import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import {
   classifyPaymentStartError,
@@ -412,9 +412,13 @@ export function usePiPayment(options?: {
         lastPaymentIdRef.current = null;
         let res: { data?: unknown } | undefined;
         try {
-          res = await axiosClient.post("/payments/incomplete", {
-            paymentId: priorPaymentId,
-          });
+          res = await postJson(
+            "/api/payments/incomplete",
+            {
+              paymentId: priorPaymentId,
+            },
+            { timeout: 10000, credentials: "include" }
+          );
         } catch (error) {
           console.error("Failed to reconcile incomplete payment", error);
         }

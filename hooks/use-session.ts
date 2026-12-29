@@ -1,6 +1,6 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
-import axios from "axios";
 
+import { postJson } from "@/lib/http/post-json";
 import {
   defaultSession,
   LoginPayload,
@@ -33,7 +33,7 @@ function useSession(token: string) {
     status: mutateStatus,
   } = useMutation({
     mutationFn: (payload: LoginPayload) => {
-      return axios.post("/api/session", payload);
+      return postJson("/api/session", payload);
     },
   });
 

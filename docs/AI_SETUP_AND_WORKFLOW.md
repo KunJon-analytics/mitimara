@@ -92,7 +92,7 @@ Operational guide for running **Antigravity (planning + high-stakes merges)** wi
 
 - **Non-triggers:** Never invoke `schema` for Prisma/DB work, `referrals` for backend referral refactors, or `site-architecture` for internal TypeScript architecture. Never let marketing skills override [DESIGN.md](../DESIGN.md) or install partner tools without approval.
 - **`*` User-invoked only:** `grill-with-docs`, `improve-codebase-architecture`, `to-tickets`, `triage`, `wayfinder`, `handoff`.
-- **Retired / optional:** Ignore `prisma-upgrade-v7` (repo is on Prisma `7.10.1`); `next-dev-loop` is optional.
+- **Optional:** `next-dev-loop` is optional.
 
 ---
 

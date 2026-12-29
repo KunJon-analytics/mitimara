@@ -1,12 +1,12 @@
 import { toast } from "sonner";
 
+import { postJson } from "@/lib/http/post-json";
 import {
   OnIncompletePaymentFound,
   PaymentDTO,
   PaymentDTOMemo,
   PiCallbacks,
 } from "@/types/pi";
-import axiosClient, { axiosConfig } from "../axios-client";
 import {
   formatPiSdkErrorMessage,
   isHttpUnauthorizedError,
@@ -16,12 +16,14 @@ export const onIncompletePaymentFound: OnIncompletePaymentFound = async (
   payment
 ) => {
   try {
-    const res = await axiosClient.post("/payments/incomplete", {
-      paymentId: payment.identifier,
-    });
-    if (
-      (res?.data as { outcome?: string } | undefined)?.outcome === "completed"
-    ) {
+    const res = await postJson<{ outcome?: string }>(
+      "/api/payments/incomplete",
+      {
+        paymentId: payment.identifier,
+      },
+      { timeout: 10000, credentials: "include" }
+    );
+    if (res.data?.outcome === "completed") {
       toast.success("Your previous Pi payment was completed.");
     }
   } catch (error) {
@@ -50,6 +52,10 @@ export type PiPaymentCallbackHooks = Readonly<{
 }>;
 
 type CallbackErrorResponse = {
+  data?: {
+    error?: unknown;
+    message?: unknown;
+  };
   response?: {
     data?: {
       error?: unknown;
@@ -62,8 +68,8 @@ export function extractCallbackErrorMessage(
   error: unknown,
   fallback: string
 ): string {
-  const data = (error as CallbackErrorResponse | null | undefined)?.response
-    ?.data;
+  const record = error as CallbackErrorResponse | null | undefined;
+  const data = record?.data ?? record?.response?.data;
   if (typeof data?.error === "string" && data.error.trim().length > 0) {
     return data.error.trim();
   }
@@ -93,9 +99,10 @@ export function createPiPaymentCallbacks(
 ): PiCallbacks<PaymentDTOMemo> {
   const authConfig = {
     headers: {
-      ...axiosConfig.headers,
       Authorization: `Bearer ${accessToken}`,
     },
+    timeout: 10000,
+    credentials: "include" as const,
   };
 
   const onReadyForServerApproval = async (paymentId: string) => {
@@ -103,8 +110,8 @@ export function createPiPaymentCallbacks(
       hooks?.onApprovalStarted?.(paymentId),
     );
     try {
-      await axiosClient.post(
-        "/payments/approve",
+      await postJson(
+        "/api/payments/approve",
         { paymentId },
         authConfig
       );
@@ -138,8 +145,8 @@ export function createPiPaymentCallbacks(
       hooks?.onCompletionStarted?.(paymentId, txid),
     );
     try {
-      await axiosClient.post(
-        "/payments/complete",
+      await postJson(
+        "/api/payments/complete",
         { paymentId, txid },
         authConfig
       );
@@ -172,7 +179,7 @@ export function createPiPaymentCallbacks(
     toast.error("Payment was cancelled");
     return (async () => {
       try {
-        await axiosClient.post("/payments/cancel", { paymentId }, authConfig);
+        await postJson("/api/payments/cancel", { paymentId }, authConfig);
       } catch (error) {
         console.error("onCancel", error);
       }

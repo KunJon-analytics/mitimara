@@ -1,9 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { REWARD_COOLDOWN_DAYS } from "@/config/rules";
 import { buildEventId } from "@/lib/payments/rules";
 import {
-  DEFAULT_TREE_REWARD_POT_NAME,
   createInMemoryPaymentStores,
   createTestPaymentHarness,
   type InMemoryPaymentStoreSeed,
@@ -287,41 +285,3 @@ describe("in-memory payout port timestamps and guards", () => {
   });
 });
 
-describe("PaymentSettlement.initiateExchange (sunset)", () => {
-  const SUNSET_MESSAGE =
-    "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.";
-
-  function exchangeSeed(): InMemoryPaymentStoreSeed {
-    return {
-      users: [
-        makeUser({
-          id: CALLER.id,
-          uid: CALLER.uid,
-          points: 210,
-          createdAt: daysAgo(100),
-          lastExchangeAt: daysAgo(REWARD_COOLDOWN_DAYS + 2),
-          eligibleAuthTrees: 1,
-        }),
-      ],
-      pots: [{ name: DEFAULT_TREE_REWARD_POT_NAME, balance: 100 }],
-    };
-  }
-
-  it("returns the 410 sunset notice without touching the reserve port, creating exchanges, events, or revalidating", async () => {
-    const harness = createTestPaymentHarness({ seed: exchangeSeed() });
-    const reserveSpy = vi.spyOn(harness.stores.ports.exchanges, "reserve");
-
-    const result = await harness.settlement.initiateExchange(CALLER);
-
-    expect(result).toEqual({
-      ok: false,
-      failure: "exchange_sunset",
-      status: 410,
-      message: SUNSET_MESSAGE,
-    });
-    expect(reserveSpy).not.toHaveBeenCalled();
-    expect(harness.stores.exchanges.size).toBe(0);
-    expect(harness.events.sent).toHaveLength(0);
-    expect(harness.revalidatedCount).toBe(0);
-  });
-});

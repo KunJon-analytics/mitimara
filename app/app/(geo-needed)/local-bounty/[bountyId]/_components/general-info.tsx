@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { format } from "date-fns";
 import {
   Calendar,
   Coins,
@@ -10,6 +9,7 @@ import {
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
+import { formatDate, formatPi } from "@/lib/app/format";
 import {
   localBountyLogicConfig,
   survivalEscrowConfig,
@@ -33,17 +33,6 @@ const TRANCHE_STAGES: ReadonlyArray<{
   { stage: "SURVIVAL_90D", label: "90-Day Survival" },
   { stage: "SURVIVAL_365D", label: "1-Year Survival" },
 ];
-
-function formatDate(value: Date | string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return format(date, "MMM d, yyyy");
-}
-
-function formatPi(value: number): string {
-  if (!Number.isFinite(value)) return "0";
-  return String(Math.round(value * 1e7) / 1e7);
-}
 
 function getModeLabel(mode: string | undefined): string {
   return mode === "SURVIVAL_ESCROW"
@@ -109,8 +98,8 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
               Dates
             </dt>
             <dd className="mt-1 text-xs tabular-nums text-foreground">
-              {formatDate(localHunt.startDate)} –{" "}
-              {formatDate(localHunt.endDate)}
+              {formatDate(localHunt.startDate, { fallback: "—" })} –{" "}
+              {formatDate(localHunt.endDate, { fallback: "—" })}
             </dd>
           </div>
         </div>
@@ -231,7 +220,8 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
                       {label} {percent}%
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      π {formatPi(budget)} · Opens {formatDate(unlockDate)}
+                      π {formatPi(budget)} · Opens{" "}
+                      {formatDate(unlockDate, { fallback: "—" })}
                     </p>
                   </div>
                   <StatusBadge tone={state.tone} className="w-fit">

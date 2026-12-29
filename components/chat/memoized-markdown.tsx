@@ -1,14 +1,62 @@
 import Link from "next/link";
-import { marked } from "marked";
 import { memo, useMemo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import CodeDisplayBlock from "./code-display-block";
 
-function parseMarkdownIntoBlocks(markdown: string): string[] {
-  const tokens = marked.lexer(markdown);
-  return tokens.map((token) => token.raw);
+const OPENING_FENCE_PATTERN = /^(`{3,}|~{3,})(.*)$/;
+const CLOSING_FENCE_PATTERN = /^(`{3,}|~{3,})\s*$/;
+
+export function parseMarkdownIntoBlocks(markdown: string): string[] {
+  const lines = markdown.split(/\r?\n/);
+  const blocks: string[] = [];
+  let current: string[] = [];
+  let fence: { marker: string; length: number } | null = null;
+
+  const flush = () => {
+    if (current.length === 0) return;
+    const block = current.join("\n").trim();
+    if (block.length > 0) {
+      blocks.push(block);
+    }
+    current = [];
+  };
+
+  for (const line of lines) {
+    const trimmedStart = line.trimStart();
+
+    if (fence) {
+      current.push(line);
+      const closing = CLOSING_FENCE_PATTERN.exec(trimmedStart);
+      if (
+        closing &&
+        closing[1][0] === fence.marker &&
+        closing[1].length >= fence.length
+      ) {
+        fence = null;
+      }
+      continue;
+    }
+
+    const opening = OPENING_FENCE_PATTERN.exec(trimmedStart);
+    if (opening) {
+      flush();
+      fence = { marker: opening[1][0], length: opening[1].length };
+      current.push(line);
+      continue;
+    }
+
+    if (trimmedStart.trim().length === 0) {
+      flush();
+      continue;
+    }
+
+    current.push(line);
+  }
+
+  flush();
+  return blocks;
 }
 
 const LANGUAGE_CLASS_PATTERN = /language-([\w-]+)/;

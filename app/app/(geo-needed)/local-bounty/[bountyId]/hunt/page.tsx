@@ -1,8 +1,8 @@
-import { format } from "date-fns";
 import { Target } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/app/operate-primitives";
+import { formatDate } from "@/lib/app/format";
 import { getActiveContest } from "@/lib/queries";
 import PlantTreeForm from "../../../plant-tree/_components/plant-tree-form";
 import PlantTreeInfo from "../../../plant-tree/_components/plant-tree-info";
@@ -10,12 +10,6 @@ import TreeLocationContainer from "../../../plant-tree/_components/tree-location
 import GeneralInfoModal from "../_components/general-info-modal";
 
 type PlantBountyTreeProps = { params: Promise<{ bountyId: string }> };
-
-function formatDate(value: Date | string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return format(date, "MMM d, yyyy");
-}
 
 export default async function PlantBountyTree({
   params,
@@ -73,7 +67,7 @@ export default async function PlantBountyTree({
         <span className="text-muted-foreground">
           Ends{" "}
           <strong className="font-semibold tabular-nums text-foreground">
-            {formatDate(activeBounty.endDate)}
+            {formatDate(activeBounty.endDate, { fallback: "—" })}
           </strong>
         </span>
       </div>

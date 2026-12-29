@@ -11,15 +11,18 @@ export type PaymentFlowState =
   | { phase: "no_pi_sdk"; message: string }
   | { phase: "error"; message: string };
 
+type ErrorData = {
+  error?: unknown;
+  message?: unknown;
+};
+
 type ErrorRecord = {
   message?: unknown;
   status?: unknown;
+  data?: ErrorData;
   response?: {
     status?: unknown;
-    data?: {
-      error?: unknown;
-      message?: unknown;
-    };
+    data?: ErrorData;
   };
 };
 
@@ -33,15 +36,16 @@ function asErrorRecord(error: unknown): ErrorRecord | null {
 function collectErrorMessages(error: unknown): string[] {
   const messages: string[] = [];
   const record = asErrorRecord(error);
+  const data = record?.data ?? record?.response?.data;
 
-  if (record?.response?.data?.error !== undefined) {
-    if (typeof record.response.data.error === "string") {
-      messages.push(record.response.data.error);
+  if (data?.error !== undefined) {
+    if (typeof data.error === "string") {
+      messages.push(data.error);
     }
   }
-  if (record?.response?.data?.message !== undefined) {
-    if (typeof record.response.data.message === "string") {
-      messages.push(record.response.data.message);
+  if (data?.message !== undefined) {
+    if (typeof data.message === "string") {
+      messages.push(data.message);
     }
   }
   if (record?.message !== undefined && typeof record.message === "string") {

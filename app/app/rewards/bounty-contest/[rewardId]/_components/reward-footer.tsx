@@ -1,6 +1,5 @@
 "use client";
 
-import axios from "axios";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -17,6 +16,7 @@ import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { CardFooter } from "@/components/ui/card";
 import { LoadingAnimation } from "@/components/common/loading-animation";
+import { isHttpJsonError, postJson } from "@/lib/http/post-json";
 
 type ClaimFeedback = {
   tone: "success" | "error";
@@ -60,7 +60,7 @@ const RewardFooter = ({
     setClaimFeedback(null);
     startTransition(async () => {
       try {
-        const response = await axios.post(
+        const response = await postJson<{ success?: boolean; error?: string }>(
           `/api/payments/reward/${rewardId}/claim`,
           {},
           {
@@ -69,7 +69,7 @@ const RewardFooter = ({
           }
         );
 
-        if (response.data.success) {
+        if (response.data?.success) {
           const message =
             "Bounty claim submitted. Pi is being sent directly to your wallet.";
           toast.success(message);
@@ -77,21 +77,20 @@ const RewardFooter = ({
           onClaimed?.();
           router.refresh();
         } else {
-          const message = response.data.error || "Unable to claim this reward.";
+          const message =
+            response.data?.error || "Unable to claim this reward.";
           toast.error(message);
           setClaimFeedback({ tone: "error", message });
         }
       } catch (error) {
-        const responseData = axios.isAxiosError(error)
-          ? (error.response?.data as { error?: unknown } | undefined)
+        const errorData = isHttpJsonError(error)
+          ? (error.data as { error?: unknown } | undefined)
           : undefined;
-        const status = axios.isAxiosError(error)
-          ? error.response?.status
-          : undefined;
+        const status = isHttpJsonError(error) ? error.status : undefined;
         const message =
-          typeof responseData?.error === "string" &&
-          responseData.error.trim().length > 0
-            ? responseData.error
+          typeof errorData?.error === "string" &&
+          errorData.error.trim().length > 0
+            ? errorData.error
             : "Unable to claim this reward. Please try again.";
         toast.error(message);
         setClaimFeedback({

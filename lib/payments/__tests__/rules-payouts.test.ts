@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { REWARD_COOLDOWN_DAYS, STARTER_POINTS } from "@/config/rules";
 import {
   AMOUNT_TOLERANCE,
+  LEGACY_EXCHANGE_SUNSET_MESSAGE,
   decideBountyClaim,
   decideExchangeReserve,
   decideExchangeSettle,
@@ -201,15 +202,15 @@ describe("decideBountyClaim", () => {
 });
 
 describe("decideExchangeReserve (sunset)", () => {
-  const SUNSET_MESSAGE =
-    "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.";
-
   it("always rejects eligible and ineligible snapshots with 410 exchange_sunset", () => {
+    expect(LEGACY_EXCHANGE_SUNSET_MESSAGE).toBe(
+      "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.",
+    );
     expect(decideExchangeReserve(makeExchangeReserveSnapshot(), NOW)).toEqual({
       action: "reject",
       code: "exchange_sunset",
       status: 410,
-      message: SUNSET_MESSAGE,
+      message: LEGACY_EXCHANGE_SUNSET_MESSAGE,
     });
     expect(
       decideExchangeReserve(
@@ -220,7 +221,7 @@ describe("decideExchangeReserve (sunset)", () => {
       action: "reject",
       code: "exchange_sunset",
       status: 410,
-      message: SUNSET_MESSAGE,
+      message: LEGACY_EXCHANGE_SUNSET_MESSAGE,
     });
   });
 });

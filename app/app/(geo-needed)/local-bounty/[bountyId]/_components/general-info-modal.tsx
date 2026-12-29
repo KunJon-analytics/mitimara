@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Calendar, Coins, MapPin, Target } from "lucide-react";
 import Link from "next/link";
-import { format } from "date-fns";
 
 import { Button, ButtonProps } from "@/components/ui/button";
 import {
@@ -18,18 +17,13 @@ import {
   CredenzaTrigger,
 } from "@/components/ui/credenza";
 import { Separator } from "@/components/ui/separator";
+import { formatDate } from "@/lib/app/format";
 import { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
 import { cn } from "@/lib/utils";
 
 type GeneralInfoModalProps = ButtonProps & {
   localHunt: BountyHuntModalParam;
 };
-
-function formatDate(value: Date | string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return format(date, "MMM d, yyyy");
-}
 
 const GeneralInfoModal = ({
   className,
@@ -103,8 +97,8 @@ const GeneralInfoModal = ({
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">Dates</p>
                 <p className="text-xs tabular-nums text-muted-foreground">
-                  {formatDate(localHunt.startDate)} –{" "}
-                  {formatDate(localHunt.endDate)}
+                  {formatDate(localHunt.startDate, { fallback: "—" })} –{" "}
+                  {formatDate(localHunt.endDate, { fallback: "—" })}
                 </p>
               </div>
             </div>

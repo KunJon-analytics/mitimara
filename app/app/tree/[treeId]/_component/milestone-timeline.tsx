@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
 import type { MilestoneStage, TreeStatus } from "@/generated/prisma/enums";
+import { formatDate, formatDateTime } from "@/lib/app/format";
 import { getMilestoneStatusMeta } from "@/lib/app/status-mappers";
 import { resolveFreeReuploadState } from "@/lib/app/tree-detail-helpers";
 import { formatCaptureServerError } from "@/lib/media/upload-errors";
@@ -69,29 +70,6 @@ function StageIcon({ status }: { status: string }) {
     return <Clock aria-hidden="true" />;
   }
   return <Leaf aria-hidden="true" />;
-}
-
-function formatDate(value: Date | string | null): string | null {
-  if (!value) {
-    return null;
-  }
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) {
-    return null;
-  }
-  return date.toLocaleDateString();
-}
-
-function formatDateTime(value: Date | null): string | null {
-  if (!value || !Number.isFinite(value.getTime())) {
-    return null;
-  }
-  return value.toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 type MilestoneCardProps = {
@@ -153,8 +131,8 @@ function MilestoneCard({
     Number.isFinite(now) &&
     (opensAt === null || now >= opensAt.getTime()) &&
     (closesAt === null || now <= closesAt.getTime());
-  const verifiedLabel = formatDate(milestone.verifiedAt);
-  const opensLabel = formatDate(opensAt);
+  const verifiedLabel = formatDate(milestone.verifiedAt, { locale: true });
+  const opensLabel = formatDate(opensAt, { locale: true });
   const freeReuploadState = resolveFreeReuploadState({
     isPlanter,
     isFlagged,
@@ -180,7 +158,7 @@ function MilestoneCard({
       : graceHoursLeft < 1
         ? "< 1h left"
         : `${graceHoursLeft}h ${graceMinutesLeft}m left`;
-  const graceEndLabel = formatDateTime(effectiveEndsAt);
+  const graceEndLabel = formatDateTime(effectiveEndsAt, { locale: true });
 
   const canUploadAwaiting =
     isPlanter &&

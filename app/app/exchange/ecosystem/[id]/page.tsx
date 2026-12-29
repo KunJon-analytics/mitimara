@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { format } from "date-fns";
 import { Calendar, Coins, ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
 
@@ -15,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDateTime } from "@/lib/app/format";
 import { getExchangeDetails } from "@/lib/queries";
 import { getExchangeStatusMeta } from "@/lib/app/status-mappers";
 
@@ -22,12 +22,6 @@ const EXCHANGE_TYPE_LABELS: Record<string, string> = {
   PLANTER_VERIFIER: "Planting & Tree Verification",
   REFERRAL: "Referral Earnings",
 };
-
-function formatDateTime(value: Date): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Unavailable";
-  return format(date, "PPP p");
-}
 
 async function ExchangeDetailContent({ id }: { id: string }) {
   const exchange = await getExchangeDetails(id);
@@ -79,7 +73,7 @@ async function ExchangeDetailContent({ id }: { id: string }) {
               Initiated
             </dt>
             <dd className="tabular-nums text-foreground">
-              {formatDateTime(exchange.createdAt)}
+              {formatDateTime(exchange.createdAt, { fallback: "Unavailable" })}
             </dd>
           </div>
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -88,7 +82,7 @@ async function ExchangeDetailContent({ id }: { id: string }) {
               Previous Exchange
             </dt>
             <dd className="tabular-nums text-foreground">
-              {formatDateTime(exchange.lastExchange)}
+              {formatDateTime(exchange.lastExchange, { fallback: "Unavailable" })}
             </dd>
           </div>
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">

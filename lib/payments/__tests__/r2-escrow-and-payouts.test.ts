@@ -8,7 +8,6 @@ import {
 } from "@/config/rules";
 import {
   decideBountyClaim,
-  decideExchangeReserve,
   decideSurvivalTrancheClaim,
   floorToStroops,
   getPaymentDisplayLabel,
@@ -31,10 +30,7 @@ import {
   getWeightedShares,
 } from "@/lib/local-bounty/utils";
 import { createTestPaymentHarness } from "@/lib/payments/testing";
-import type {
-  ExchangeReserveSnapshot,
-  SurvivalTrancheClaimSnapshot,
-} from "@/lib/payments/types";
+import type { SurvivalTrancheClaimSnapshot } from "@/lib/payments/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1480,70 +1476,3 @@ describe("Non-dilutive SUBSCRIBE fulfillment", () => {
   });
 });
 
-describe("Legacy Points Exchange sunset", () => {
-  const SUNSET_MESSAGE =
-    "Legacy Points Exchange has ended. Visit /app/rewards to claim 28-day Reward Epoch payouts.";
-
-  it("decideExchangeReserve always rejects with 410 exchange_sunset", () => {
-    const snapshot: ExchangeReserveSnapshot = {
-      user: {
-        points: 210,
-        createdAt: new Date(NOW.getTime() - 100 * DAY_MS),
-        lastExchangeAt: new Date(NOW.getTime() - 40 * DAY_MS),
-        eligibleAuthTrees: 1,
-      },
-      pendingExchangeCount: 0,
-      potBalance: 100,
-      totalUserPoints: 1_000,
-    };
-
-    expect(decideExchangeReserve(snapshot, NOW)).toEqual({
-      action: "reject",
-      code: "exchange_sunset",
-      status: 410,
-      message: SUNSET_MESSAGE,
-    });
-    expect(
-      decideExchangeReserve(
-        {
-          user: null,
-          pendingExchangeCount: 0,
-          potBalance: 0,
-          totalUserPoints: 0,
-        },
-        NOW,
-      ),
-    ).toEqual({
-      action: "reject",
-      code: "exchange_sunset",
-      status: 410,
-      message: SUNSET_MESSAGE,
-    });
-  });
-
-  it("initiateExchange returns the clear sunset notice without creating exchanges or events", async () => {
-    const harness = createTestPaymentHarness({
-      now: NOW,
-      seed: {
-        users: [makeUser({ points: 210 })],
-        pots: [
-          {
-            name: "Planter / Verifier Rewards Pot",
-            balance: 100,
-          },
-        ],
-      },
-    });
-
-    const result = await harness.settlement.initiateExchange(CALLER);
-
-    expect(result).toMatchObject({
-      ok: false,
-      failure: "exchange_sunset",
-      status: 410,
-      message: SUNSET_MESSAGE,
-    });
-    expect(harness.stores.exchanges.size).toBe(0);
-    expect(harness.events.sent).toHaveLength(0);
-  });
-});

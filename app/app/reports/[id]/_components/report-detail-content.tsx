@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { format } from "date-fns";
 import {
   Calendar,
   ExternalLink,
@@ -14,6 +13,7 @@ import {
   StatusBadge,
 } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
+import { formatDate, formatDateTime } from "@/lib/app/format";
 import {
   Card,
   CardContent,
@@ -35,18 +35,6 @@ const REPORT_STATUS_META = {
   DECLINED: { label: "Declined", tone: "destructive" },
 } as const;
 
-function formatDate(value: Date): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Unavailable";
-  return format(date, "PPP");
-}
-
-function formatDateTime(value: Date): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Unavailable";
-  return format(date, "PPP p");
-}
-
 export async function ReportDetailContent({ params }: { params: Params }) {
   const reportId = (await params).id;
 
@@ -61,7 +49,7 @@ export async function ReportDetailContent({ params }: { params: Params }) {
     <>
       <PageHeader
         title={`Tree Report #${report.id.slice(-6)}`}
-        description={`Created on ${formatDate(report.createdAt)}`}
+        description={`Created on ${formatDate(report.createdAt, { pattern: "PPP", fallback: "Unavailable" })}`}
         backHref={`/app/tree/${report.tree.id}`}
         backLabel="Tree Details"
         actions={
@@ -98,10 +86,18 @@ export async function ReportDetailContent({ params }: { params: Params }) {
               <div className="min-w-0 space-y-0.5">
                 <p className="font-semibold text-foreground">Dates</p>
                 <p className="text-muted-foreground tabular-nums">
-                  Created: {formatDateTime(report.createdAt)}
+                  Created:{" "}
+                  {formatDateTime(report.createdAt, {
+                    pattern: "PPP p",
+                    fallback: "Unavailable",
+                  })}
                 </p>
                 <p className="text-muted-foreground tabular-nums">
-                  Updated: {formatDateTime(report.updatedAt)}
+                  Updated:{" "}
+                  {formatDateTime(report.updatedAt, {
+                    pattern: "PPP p",
+                    fallback: "Unavailable",
+                  })}
                 </p>
               </div>
             </div>
@@ -148,7 +144,11 @@ export async function ReportDetailContent({ params }: { params: Params }) {
                   Planted by @{report.tree.planter.username}
                 </p>
                 <p className="text-muted-foreground tabular-nums">
-                  Planted on {formatDate(report.tree.createdAt)}
+                  Planted on{" "}
+                  {formatDate(report.tree.createdAt, {
+                    pattern: "PPP",
+                    fallback: "Unavailable",
+                  })}
                 </p>
                 <p className="text-muted-foreground tabular-nums">
                   Tree Verifications: {report.tree.verifications.length}
