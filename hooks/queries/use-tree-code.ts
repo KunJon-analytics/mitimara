@@ -11,7 +11,7 @@ function useTreeCode({ treeId }: Params) {
   const enabled = Boolean(accessToken && session.isLoggedIn);
 
   const { status, data, isLoading } = useQuery({
-    queryKey: ["tree-code", { accessToken, treeId }],
+    queryKey: ["tree-code", treeId, session.id],
     refetchInterval: 1000 * 60 * 10,
     queryFn: enabled
       ? async () => {

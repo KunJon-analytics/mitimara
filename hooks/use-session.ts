@@ -14,7 +14,7 @@ function useSession(token: string) {
   const { status, data, isLoading } = useQuery({
     queryKey: ["session", token],
     staleTime: 1000 * 60 * 15,
-    retry: false,
+    retry: 1,
     queryFn: isSessionToken(token)
       ? async () => {
           const response = await fetch("/api/session", {

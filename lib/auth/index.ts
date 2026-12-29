@@ -50,8 +50,8 @@ function getAuth(): CallerAuth {
       }),
       sessionTokens: createHmacSessionTokenCodec({
         secret: deriveSessionSigningSecret(env.AUTH_SESSION_SECRET, [
+          env.PI_SECRET_KEY,
           env.PI_API_KEY,
-          env.PI_VALIDATION_KEY,
         ]),
       }),
       userStore: createPrismaUserStore(prisma.user),

@@ -24,29 +24,67 @@ function tokenWithPayload(payload: unknown, secret = SECRET): string {
   return `${SESSION_TOKEN_PREFIX}.${payloadPart}.${signRaw(payloadPart, secret)}`;
 }
 
+const FALLBACK_MATERIAL_A = "pi-secret-key-0123456789";
+const FALLBACK_MATERIAL_B = "pi-api-key-0123456789";
+
 describe("deriveSessionSigningSecret", () => {
   it("uses an explicit secret of at least 16 characters after trimming", () => {
     expect(
       deriveSessionSigningSecret("  explicit-secret-123456  ", [
-        "pi-key",
-        "pi-validation",
+        FALLBACK_MATERIAL_A,
+        FALLBACK_MATERIAL_B,
       ]),
     ).toBe("explicit-secret-123456");
   });
 
-  it("falls back to a deterministic domain-separated HMAC-SHA256 hex digest", () => {
+  it("fails closed for a configured explicit secret shorter than 16 characters", () => {
+    expect(() =>
+      deriveSessionSigningSecret("short", [
+        FALLBACK_MATERIAL_A,
+        FALLBACK_MATERIAL_B,
+      ]),
+    ).toThrow("AUTH_SESSION_SECRET must be at least 16 non-whitespace characters");
+    expect(() =>
+      deriveSessionSigningSecret("   short   ", [
+        FALLBACK_MATERIAL_A,
+        FALLBACK_MATERIAL_B,
+      ]),
+    ).toThrow("AUTH_SESSION_SECRET must be at least 16 non-whitespace characters");
+    expect(() =>
+      deriveSessionSigningSecret("short", []),
+    ).toThrow("AUTH_SESSION_SECRET must be at least 16 non-whitespace characters");
+    expect(() =>
+      deriveSessionSigningSecret("123456789012345", [
+        FALLBACK_MATERIAL_A,
+        FALLBACK_MATERIAL_B,
+      ]),
+    ).toThrow("AUTH_SESSION_SECRET must be at least 16 non-whitespace characters");
+  });
+
+  it("treats a whitespace-only explicit secret as unset and falls back", () => {
     const expected = createHmac("sha256", "mitimara-session-token-v1")
-      .update("pi-key:pi-validation")
+      .update(`${FALLBACK_MATERIAL_A}:${FALLBACK_MATERIAL_B}`)
       .digest("hex");
 
     expect(
-      deriveSessionSigningSecret(undefined, [" pi-key ", "pi-validation", ""]),
+      deriveSessionSigningSecret("   ", [
+        FALLBACK_MATERIAL_A,
+        FALLBACK_MATERIAL_B,
+      ]),
     ).toBe(expected);
+  });
+
+  it("falls back to a deterministic domain-separated HMAC-SHA256 hex digest from high-entropy materials", () => {
+    const expected = createHmac("sha256", "mitimara-session-token-v1")
+      .update(`${FALLBACK_MATERIAL_A}:${FALLBACK_MATERIAL_B}`)
+      .digest("hex");
+
     expect(
-      deriveSessionSigningSecret("short", ["pi-key", "pi-validation"]),
-    ).toBe(expected);
-    expect(
-      deriveSessionSigningSecret("   ", ["pi-key", "pi-validation"]),
+      deriveSessionSigningSecret(undefined, [
+        ` ${FALLBACK_MATERIAL_A} `,
+        FALLBACK_MATERIAL_B,
+        "",
+      ]),
     ).toBe(expected);
     expect(expected).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -54,7 +92,34 @@ describe("deriveSessionSigningSecret", () => {
   it("throws when no explicit secret or fallback materials are available", () => {
     expect(() => deriveSessionSigningSecret(undefined, [])).toThrow();
     expect(() => deriveSessionSigningSecret(undefined, [" ", ""])).toThrow();
-    expect(() => deriveSessionSigningSecret("too-short", ["", "  "])).toThrow();
+    expect(() => deriveSessionSigningSecret("   ", [" ", ""])).toThrow();
+  });
+
+  it("throws when fallback materials are shorter than 16 characters instead of deriving a weak key", () => {
+    expect(() =>
+      deriveSessionSigningSecret(undefined, ["pi-key", "pi-validation"]),
+    ).toThrow();
+    expect(() =>
+      deriveSessionSigningSecret(undefined, [
+        FALLBACK_MATERIAL_A,
+        "short-fallback",
+      ]),
+    ).toThrow();
+    expect(() =>
+      deriveSessionSigningSecret(undefined, ["   short-materials   "]),
+    ).toThrow();
+  });
+
+  it("throws when combined fallback entropy is shorter than 32 characters", () => {
+    expect(() =>
+      deriveSessionSigningSecret(undefined, [
+        "fallback-material-16",
+        "short",
+      ]),
+    ).toThrow();
+    expect(() =>
+      deriveSessionSigningSecret(undefined, ["fallback-material-16"]),
+    ).toThrow();
   });
 });
 

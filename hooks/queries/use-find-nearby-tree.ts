@@ -14,7 +14,7 @@ function useFindNearbyTree({ latitude, longitude }: Params) {
   const enabled = Boolean(accessToken && session.isLoggedIn && userFound);
 
   const { status, data, isLoading } = useQuery({
-    queryKey: ["nearby-tree"],
+    queryKey: ["nearby-tree", session.id],
     refetchInterval: 1000 * 60 * 10,
     queryFn: enabled
       ? async () => {

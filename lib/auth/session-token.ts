@@ -28,13 +28,21 @@ export type SessionTokenPort = {
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const MAX_FUTURE_IAT_SKEW_SECONDS = 60;
 const DERIVATION_DOMAIN = "mitimara-session-token-v1";
+const MIN_EXPLICIT_SECRET_LENGTH = 16;
+const MIN_FALLBACK_MATERIAL_LENGTH = 16;
+const MIN_FALLBACK_COMBINED_LENGTH = 32;
 
 export function deriveSessionSigningSecret(
   explicitSecret: string | undefined,
   fallbackMaterials: readonly string[],
 ): string {
   const trimmedExplicit = explicitSecret?.trim();
-  if (trimmedExplicit && trimmedExplicit.length >= 16) {
+  if (trimmedExplicit && trimmedExplicit.length > 0) {
+    if (trimmedExplicit.length < MIN_EXPLICIT_SECRET_LENGTH) {
+      throw new Error(
+        "AUTH_SESSION_SECRET must be at least 16 non-whitespace characters",
+      );
+    }
     return trimmedExplicit;
   }
 
@@ -48,8 +56,25 @@ export function deriveSessionSigningSecret(
     );
   }
 
+  if (
+    materials.some(
+      (material) => material.length < MIN_FALLBACK_MATERIAL_LENGTH,
+    )
+  ) {
+    throw new Error(
+      "Fallback session signing materials must each be at least 16 non-whitespace characters.",
+    );
+  }
+
+  const combined = materials.join(":");
+  if (combined.length < MIN_FALLBACK_COMBINED_LENGTH) {
+    throw new Error(
+      "Fallback session signing materials must provide at least 32 non-whitespace characters of combined entropy.",
+    );
+  }
+
   return createHmac("sha256", DERIVATION_DOMAIN)
-    .update(materials.join(":"))
+    .update(combined)
     .digest("hex");
 }
 
