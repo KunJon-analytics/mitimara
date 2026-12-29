@@ -351,6 +351,21 @@ export function createInMemoryWorkersV2Store(
           expiredCount += 1;
         }
       }
+      for (const assignment of [
+        ...state.disputePanelAssignments.values(),
+      ]) {
+        if (
+          assignment.status === "ASSIGNED" &&
+          assignment.expiresAt.getTime() <= now.getTime()
+        ) {
+          state.disputePanelAssignments.set(assignment.id, {
+            ...assignment,
+            status: "EXPIRED",
+            updatedAt: cloneDate(now),
+          });
+          expiredCount += 1;
+        }
+      }
       return { expiredCount };
     });
   }
@@ -514,6 +529,23 @@ export function createInMemoryWorkersV2Store(
             updatedAt: cloneDate(now),
           });
           escalatedCount += 1;
+        }
+      }
+      for (const assignment of [...state.disputePanelAssignments.values()]) {
+        if (assignment.status !== "ASSIGNED") {
+          continue;
+        }
+        const report = state.reports.get(assignment.reportId);
+        if (
+          report &&
+          report.status === "PENDING" &&
+          report.createdAt.getTime() <= cutoff.getTime()
+        ) {
+          state.disputePanelAssignments.set(assignment.id, {
+            ...assignment,
+            status: "EXPIRED",
+            updatedAt: cloneDate(now),
+          });
         }
       }
       return { escalatedCount };

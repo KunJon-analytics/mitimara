@@ -379,7 +379,12 @@ export function createWorkersV2Store(
         where: { status: "ASSIGNED", expiresAt: { lte: now } },
         data: { status: "EXPIRED", updatedAt: now },
       });
-      return { expiredCount: updated.count };
+      const expiredPanelAssignments =
+        await tx.disputePanelAssignment.updateMany({
+          where: { status: "ASSIGNED", expiresAt: { lte: now } },
+          data: { status: "EXPIRED", updatedAt: now },
+        });
+      return { expiredCount: updated.count + expiredPanelAssignments.count };
     });
   }
 
@@ -648,6 +653,13 @@ export function createWorkersV2Store(
           escalatedToAdmin: true,
           updatedAt: now,
         },
+      });
+      await tx.disputePanelAssignment.updateMany({
+        where: {
+          status: "ASSIGNED",
+          report: { status: "PENDING", createdAt: { lte: cutoff } },
+        },
+        data: { status: "EXPIRED", updatedAt: now },
       });
       return { escalatedCount: updated.count };
     });

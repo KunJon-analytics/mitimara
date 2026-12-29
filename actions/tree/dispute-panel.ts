@@ -4,6 +4,7 @@ import { requireCaller } from "@/lib/auth";
 import { treePolicing } from "@/lib/trees";
 import {
   disputePanelClaimSchema,
+  disputePanelReleaseSchema,
   disputePanelVoteSchema,
 } from "@/lib/validations/tree";
 
@@ -36,9 +37,9 @@ export async function claimDisputeCase(params: unknown) {
     assignment: {
       reportId: result.reportId,
       expiresAt: result.expiresAt,
+      reportDueAt: result.reportDueAt,
       treeId: result.treeId,
       reportText: result.reportText,
-      treeIsAuthentic: result.treeIsAuthentic,
       milestoneStage: result.milestoneStage,
       latitude: result.latitude,
       longitude: result.longitude,
@@ -81,5 +82,40 @@ export async function submitDisputeVote(params: unknown) {
     autoResolved: result.autoResolved,
     escalatedToAdmin: result.escalatedToAdmin,
     resolution: result.resolution,
+  };
+}
+
+export async function releaseDisputeCase(params: unknown) {
+  const validatedFields = disputePanelReleaseSchema.safeParse(params);
+
+  if (!validatedFields.success) {
+    return { success: false as const, error: "Invalid Params" };
+  }
+
+  const { accessToken, reportId } = validatedFields.data;
+
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+
+  const result = await treePolicing.releaseDisputePanelAssignment(
+    auth.caller,
+    { reportId },
+  );
+
+  if (!result.ok) {
+    return {
+      success: false as const,
+      error: result.message,
+      inactive:
+        result.failure === "assignment_not_active" ||
+        result.failure === "not_found",
+    };
+  }
+
+  return {
+    success: true as const,
+    reportId: result.reportId,
   };
 }

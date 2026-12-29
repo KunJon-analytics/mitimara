@@ -3,6 +3,7 @@ import { expect, vi } from "vitest";
 import type {
   PrismaClient } from "@/generated/prisma/client";
 import type {
+  InMemoryDisputePanelAssignment,
   InMemoryDisputePanelVote,
   InMemoryJuryAssignment,
   InMemoryLocalBounty,
@@ -245,6 +246,23 @@ export function makeDisputePanelVote(
   };
 }
 
+export function makeDisputePanelAssignment(
+  overrides: Partial<InMemoryDisputePanelAssignment> = {},
+): InMemoryDisputePanelAssignment {
+  return {
+    id: "panel-assignment-1",
+    reportId: "report-1",
+    panelistId: "steward-1",
+    status: "ASSIGNED",
+    assignedAt: NOW,
+    expiresAt: new Date(NOW.getTime() + 20 * 60 * 1000),
+    submittedAt: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
 export function eventsNamed(events: readonly TreeEvent[], name: string): TreeEvent[] {
   return events.filter((event) => event.name === name);
 }
@@ -432,6 +450,15 @@ export function createPrismaMock(): PrismaMock {
       "findMany",
       "create",
       "deleteMany",
+    ],
+    disputePanelAssignment: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+      "count",
     ],
     participantReward: [
       "findUnique",

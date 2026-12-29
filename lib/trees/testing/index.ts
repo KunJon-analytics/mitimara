@@ -1,6 +1,7 @@
 export { DEFAULT_TEST_TREE_CONFIG } from "./state";
 export type {
   InMemoryAdminLogAction,
+  InMemoryDisputePanelAssignment,
   InMemoryDisputePanelVote,
   InMemoryJuryAssignment,
   InMemoryLocalBounty,

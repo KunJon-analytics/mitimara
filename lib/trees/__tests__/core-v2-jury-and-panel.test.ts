@@ -764,6 +764,16 @@ describe("TreePolicing v2 Dispute Panel", () => {
   const PANELIST_2 = { id: "steward-2", username: "steward-2" };
   const PANELIST_3 = { id: "steward-3", username: "steward-3" };
 
+  async function claimCase(
+    harness: ReturnType<typeof setup>,
+    panelist: { id: string; username: string },
+  ) {
+    const claim = await harness.policing.claimNextDisputePanelAssignment(
+      panelist,
+    );
+    expect(claim).toMatchObject({ ok: true, reportId: "report-1" });
+  }
+
   it("returns anonymized case facts on claim with zero identity or vote keys", async () => {
     const harness = setup(
       disputeSeed({
@@ -792,10 +802,10 @@ describe("TreePolicing v2 Dispute Panel", () => {
     expect(claim).toEqual({
       ok: true,
       reportId: "report-1",
-      expiresAt: new Date(NOW.getTime() + 72 * 60 * 60 * 1000),
+      expiresAt: new Date(NOW.getTime() + 20 * 60 * 1000),
+      reportDueAt: new Date(NOW.getTime() + 72 * 60 * 60 * 1000),
       treeId: "tree-1",
       reportText: "This tree looks fake",
-      treeIsAuthentic: true,
       milestoneStage: "PLANTING",
       latitude: 1.5,
       longitude: 2.5,
@@ -808,10 +818,10 @@ describe("TreePolicing v2 Dispute Panel", () => {
       "mediaUrls",
       "milestoneStage",
       "ok",
+      "reportDueAt",
       "reportId",
       "reportText",
       "treeId",
-      "treeIsAuthentic",
     ]);
     for (const forbidden of [
       "reporterId",
@@ -854,6 +864,9 @@ describe("TreePolicing v2 Dispute Panel", () => {
 
   it("auto-resolves 3-of-3 unanimous votes with resolver DISPUTE_PANEL and credits aligned panelists", async () => {
     const harness = setup(disputeSeed());
+    await claimCase(harness, PANELIST_1);
+    await claimCase(harness, PANELIST_2);
+    await claimCase(harness, PANELIST_3);
     const first = await harness.policing.submitDisputePanelVote(PANELIST_1, {
       reportId: "report-1",
       vote: "AGREED",
@@ -905,6 +918,9 @@ describe("TreePolicing v2 Dispute Panel", () => {
 
   it("escalates 2-1 splits and >= 5 Pi bounties to Admin without resolving", async () => {
     const split = setup(disputeSeed());
+    await claimCase(split, PANELIST_1);
+    await claimCase(split, PANELIST_2);
+    await claimCase(split, PANELIST_3);
     await split.policing.submitDisputePanelVote(PANELIST_1, {
       reportId: "report-1",
       vote: "AGREED",
@@ -960,6 +976,7 @@ describe("TreePolicing v2 Dispute Panel", () => {
       }),
     );
     for (const panelist of [PANELIST_1, PANELIST_2, PANELIST_3]) {
+      await claimCase(highValue, panelist);
       await highValue.policing.submitDisputePanelVote(panelist, {
         reportId: "report-1",
         vote: "DECLINED",
@@ -995,6 +1012,9 @@ describe("TreePolicing v2 Dispute Panel", () => {
     if (!claim.ok) return;
     expect(claim.reportId).toBe("report-1");
     expect(claim.expiresAt).toEqual(
+      new Date(NOW.getTime() + 20 * 60 * 1000),
+    );
+    expect(claim.reportDueAt).toEqual(
       new Date(NOW.getTime() + 72 * 60 * 60 * 1000),
     );
 
@@ -1036,6 +1056,7 @@ describe("TreePolicing v2 Dispute Panel", () => {
       ],
     });
     for (const panelist of [PANELIST_1, PANELIST_2, PANELIST_3]) {
+      await claimCase(harness, panelist);
       await harness.policing.submitDisputePanelVote(panelist, {
         reportId: "report-1",
         vote: "AGREED",
@@ -1075,6 +1096,9 @@ describe("TreePolicing v2 Dispute Panel", () => {
 
   it("emits a dispute panel escalation Telegram notice when a panel splits", async () => {
     const harness = setup(disputeSeed());
+    await claimCase(harness, PANELIST_1);
+    await claimCase(harness, PANELIST_2);
+    await claimCase(harness, PANELIST_3);
     await harness.policing.submitDisputePanelVote(PANELIST_1, {
       reportId: "report-1",
       vote: "AGREED",

@@ -573,6 +573,9 @@ describe("TreePolicing.resolveReport", () => {
         seed: makeEscalationSeed(milestoneId, true),
       });
       for (const panelist of PANELISTS) {
+        const claim =
+          await harness.policing.claimNextDisputePanelAssignment(panelist);
+        expect(claim).toMatchObject({ ok: true, reportId: "report-1" });
         await harness.policing.submitDisputePanelVote(panelist, {
           reportId: "report-1",
           vote: "AGREED",

@@ -328,9 +328,9 @@ export type JuryVoteResult = Readonly<{
 export type DisputePanelAssignmentDto = Readonly<{
   reportId: string;
   expiresAt: Date;
+  reportDueAt: Date;
   treeId: string;
   reportText: string;
-  treeIsAuthentic: boolean;
   milestoneStage: MilestoneStage | null;
   latitude: number;
   longitude: number;

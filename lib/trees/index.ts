@@ -107,6 +107,8 @@ export const treePolicing: TreePolicing = {
     getTreePolicing().claimNextDisputePanelAssignment(caller),
   submitDisputePanelVote: (caller, input) =>
     getTreePolicing().submitDisputePanelVote(caller, input),
+  releaseDisputePanelAssignment: (caller, input) =>
+    getTreePolicing().releaseDisputePanelAssignment(caller, input),
 };
 
 export const treeWorkers: TreeWorkers = {

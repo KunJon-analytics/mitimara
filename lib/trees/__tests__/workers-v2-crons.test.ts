@@ -11,6 +11,7 @@ import {
   NOW,
   PLANTER,
   daysFromNow,
+  makeDisputePanelAssignment,
   makeJuryAssignment,
   makeMilestone,
   makeMilestoneVerification,
@@ -992,16 +993,36 @@ describe("TreeWorkers v2 survival windows and crons", () => {
           expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000),
         }),
       ],
+      disputePanelAssignments: [
+        makeDisputePanelAssignment({
+          id: "panel-stale",
+          reportId: "report-1",
+          panelistId: "steward-1",
+          expiresAt: new Date(NOW.getTime() - 60 * 1000),
+        }),
+        makeDisputePanelAssignment({
+          id: "panel-active",
+          reportId: "report-1",
+          panelistId: "steward-2",
+          expiresAt: new Date(NOW.getTime() + 10 * 60 * 1000),
+        }),
+      ],
     });
     const result = await harness.workers.expireStaleJuryAssignments(
       createSimulatedTreeStepPort(),
     );
-    expect(result).toEqual({ expiredCount: 1 });
+    expect(result).toEqual({ expiredCount: 2 });
     expect(harness.stores.juryAssignments.get("jury-stale")?.status).toBe(
       "EXPIRED",
     );
     expect(harness.stores.juryAssignments.get("jury-active")?.status).toBe(
       "ASSIGNED",
     );
+    expect(harness.stores.disputePanelAssignments.get("panel-stale")?.status).toBe(
+      "EXPIRED",
+    );
+    expect(
+      harness.stores.disputePanelAssignments.get("panel-active")?.status,
+    ).toBe("ASSIGNED");
   });
 });

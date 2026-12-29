@@ -212,6 +212,15 @@ export const disputePanelVoteSchema = z.object({
 
 export type DisputePanelVoteSchema = z.infer<typeof disputePanelVoteSchema>;
 
+export const disputePanelReleaseSchema = z.object({
+  accessToken: z.string().min(1),
+  reportId: z.string().min(1),
+});
+
+export type DisputePanelReleaseSchema = z.infer<
+  typeof disputePanelReleaseSchema
+>;
+
 export type VerifyTreePhoto = {
   url: string;
   handle: string;

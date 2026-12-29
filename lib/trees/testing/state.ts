@@ -210,6 +210,18 @@ export type InMemoryDisputePanelVote = {
   createdAt: Date;
 };
 
+export type InMemoryDisputePanelAssignment = {
+  id: string;
+  reportId: string;
+  panelistId: string;
+  status: JuryAssignmentStatus;
+  assignedAt: Date;
+  expiresAt: Date;
+  submittedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type InMemoryTreeVerification = {
   id: string;
   treeId: string;
@@ -267,6 +279,7 @@ export type InMemoryTreeStoreSeed = {
   milestoneVerifications?: readonly InMemoryMilestoneVerification[];
   juryAssignments?: readonly InMemoryJuryAssignment[];
   disputePanelVotes?: readonly InMemoryDisputePanelVote[];
+  disputePanelAssignments?: readonly InMemoryDisputePanelAssignment[];
   rewardEpochs?: readonly InMemoryRewardEpoch[];
   epochShares?: readonly InMemoryEpochShare[];
   bountyTrancheRewards?: readonly InMemoryBountyTrancheReward[];
@@ -285,6 +298,7 @@ export type InMemoryTreeStoresSnapshot = {
   milestoneVerifications: InMemoryMilestoneVerification[];
   juryAssignments: InMemoryJuryAssignment[];
   disputePanelVotes: InMemoryDisputePanelVote[];
+  disputePanelAssignments: InMemoryDisputePanelAssignment[];
   rewardEpochs: InMemoryRewardEpoch[];
   epochShares: InMemoryEpochShare[];
   bountyTrancheRewards: InMemoryBountyTrancheReward[];
@@ -303,6 +317,7 @@ export type InMemoryTreeStores = {
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
+  disputePanelAssignments: Map<string, InMemoryDisputePanelAssignment>;
   rewardEpochs: Map<string, InMemoryRewardEpoch>;
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
@@ -475,6 +490,21 @@ function cloneDisputePanelVote(
   };
 }
 
+function cloneDisputePanelAssignment(
+  assignment: InMemoryDisputePanelAssignment,
+): InMemoryDisputePanelAssignment {
+  return {
+    ...assignment,
+    assignedAt: cloneDate(assignment.assignedAt),
+    expiresAt: cloneDate(assignment.expiresAt),
+    submittedAt: assignment.submittedAt
+      ? cloneDate(assignment.submittedAt)
+      : null,
+    createdAt: cloneDate(assignment.createdAt),
+    updatedAt: cloneDate(assignment.updatedAt),
+  };
+}
+
 function cloneVerification(
   verification: InMemoryTreeVerification,
 ): InMemoryTreeVerification {
@@ -536,6 +566,7 @@ type TreeStateBackup = {
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
+  disputePanelAssignments: Map<string, InMemoryDisputePanelAssignment>;
   rewardEpochs: Map<string, InMemoryRewardEpoch>;
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
@@ -561,6 +592,7 @@ export type InMemoryTreeState = {
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
+  disputePanelAssignments: Map<string, InMemoryDisputePanelAssignment>;
   rewardEpochs: Map<string, InMemoryRewardEpoch>;
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
@@ -596,6 +628,10 @@ export function createInMemoryState(
   >();
   const juryAssignments = new Map<string, InMemoryJuryAssignment>();
   const disputePanelVotes = new Map<string, InMemoryDisputePanelVote>();
+  const disputePanelAssignments = new Map<
+    string,
+    InMemoryDisputePanelAssignment
+  >();
   const rewardEpochs = new Map<string, InMemoryRewardEpoch>();
   const epochShares = new Map<string, InMemoryEpochShare>();
   const bountyTrancheRewards = new Map<string, InMemoryBountyTrancheReward>();
@@ -642,6 +678,12 @@ export function createInMemoryState(
   }
   for (const vote of seed.disputePanelVotes ?? []) {
     disputePanelVotes.set(vote.id, cloneDisputePanelVote(vote));
+  }
+  for (const assignment of seed.disputePanelAssignments ?? []) {
+    disputePanelAssignments.set(
+      assignment.id,
+      cloneDisputePanelAssignment(assignment),
+    );
   }
   for (const epoch of seed.rewardEpochs ?? []) {
     rewardEpochs.set(epoch.id, cloneRewardEpoch(epoch));
@@ -744,6 +786,12 @@ export function createInMemoryState(
           cloneDisputePanelVote(vote),
         ]),
       ),
+      disputePanelAssignments: new Map(
+        [...disputePanelAssignments.entries()].map(([id, assignment]) => [
+          id,
+          cloneDisputePanelAssignment(assignment),
+        ]),
+      ),
       rewardEpochs: new Map(
         [...rewardEpochs.entries()].map(([id, epoch]) => [
           id,
@@ -778,6 +826,7 @@ export function createInMemoryState(
     restoreMap(milestoneVerifications, backup.milestoneVerifications);
     restoreMap(juryAssignments, backup.juryAssignments);
     restoreMap(disputePanelVotes, backup.disputePanelVotes);
+    restoreMap(disputePanelAssignments, backup.disputePanelAssignments);
     restoreMap(rewardEpochs, backup.rewardEpochs);
     restoreMap(epochShares, backup.epochShares);
     restoreMap(bountyTrancheRewards, backup.bountyTrancheRewards);
@@ -830,6 +879,7 @@ export function createInMemoryState(
     milestoneVerifications,
     juryAssignments,
     disputePanelVotes,
+    disputePanelAssignments,
     rewardEpochs,
     epochShares,
     bountyTrancheRewards,
@@ -878,6 +928,9 @@ export function createInMemoryState(
           .sort((a, b) => a.id.localeCompare(b.id)),
         disputePanelVotes: [...disputePanelVotes.values()]
           .map(cloneDisputePanelVote)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        disputePanelAssignments: [...disputePanelAssignments.values()]
+          .map(cloneDisputePanelAssignment)
           .sort((a, b) => a.id.localeCompare(b.id)),
         rewardEpochs: [...rewardEpochs.values()]
           .map(cloneRewardEpoch)

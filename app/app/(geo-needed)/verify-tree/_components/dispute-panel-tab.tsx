@@ -15,9 +15,9 @@ import { toast } from "sonner";
 
 import {
   claimDisputeCase,
+  releaseDisputeCase,
   submitDisputeVote,
 } from "@/actions/tree/dispute-panel";
-import { StatusBadge } from "@/components/app/operate-primitives";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,14 +46,27 @@ type DisputePanelTabProps = {
 type DisputeAssignment = {
   reportId: string;
   expiresAt: Date | string;
+  reportDueAt: Date | string;
   treeId: string;
   reportText: string;
-  treeIsAuthentic: boolean;
   milestoneStage: MilestoneStage | null;
   latitude: number;
   longitude: number;
   mediaUrls: string[];
 };
+
+function formatDeadline(value: Date | string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return date.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 function EvidencePhoto({
   url,
@@ -151,6 +164,7 @@ const DisputePanelTab = ({
   const [emptyMessage, setEmptyMessage] = useState(false);
   const [isClaiming, startClaim] = useTransition();
   const [isSubmitting, startSubmit] = useTransition();
+  const [isReleasing, startRelease] = useTransition();
   const safeMediaUrls = (assignment?.mediaUrls ?? []).filter((url) =>
     url.startsWith("https://"),
   );
@@ -259,6 +273,36 @@ const DisputePanelTab = ({
     });
   }
 
+  function handleRelease() {
+    if (!assignment) {
+      return;
+    }
+    const reportId = assignment.reportId;
+    setFormError(null);
+    startRelease(async () => {
+      const result = await releaseDisputeCase({
+        accessToken,
+        reportId,
+      });
+      if (!result.success) {
+        if ("inactive" in result && result.inactive) {
+          setAssignment(null);
+          setVote(null);
+          setNotes("");
+          return;
+        }
+        setFormError(result.error);
+        return;
+      }
+
+      setAssignment(null);
+      setVote(null);
+      setNotes("");
+      toast.success("Case released");
+      queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
+    });
+  }
+
   return (
     <section className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5">
       <div className="space-y-1.5">
@@ -326,16 +370,21 @@ const DisputePanelTab = ({
                 Read the tree report and share your decision.
               </p>
             </div>
-            <p className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              Due{" "}
-              {new Date(assignment.expiresAt).toLocaleString([], {
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
+            <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
+              <div className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <dt>Lease ends</dt>
+                <dd className="font-medium text-foreground">
+                  {formatDeadline(assignment.expiresAt)}
+                </dd>
+              </div>
+              <div className="inline-flex items-center gap-1.5">
+                <dt>Panel deadline</dt>
+                <dd className="font-medium text-foreground">
+                  {formatDeadline(assignment.reportDueAt)}
+                </dd>
+              </div>
+            </dl>
           </div>
 
           <section
@@ -357,26 +406,8 @@ const DisputePanelTab = ({
             <dl className="grid gap-2 sm:grid-cols-2">
               <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5">
                 <dt className="text-xs text-muted-foreground">Tree</dt>
-                <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
-                  <span className="tabular-nums">
-                    Tree #{assignment.treeId.slice(-6)}
-                  </span>
-                  <StatusBadge
-                    tone={
-                      assignment.treeIsAuthentic ? "success" : "destructive"
-                    }
-                    icon={
-                      assignment.treeIsAuthentic ? (
-                        <CheckCircle2 aria-hidden="true" />
-                      ) : (
-                        <XCircle aria-hidden="true" />
-                      )
-                    }
-                  >
-                    {assignment.treeIsAuthentic
-                      ? "Authentic"
-                      : "Marked Fake"}
-                  </StatusBadge>
+                <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
+                  Tree #{assignment.treeId.slice(-6)}
                 </dd>
               </div>
               <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5">
@@ -520,13 +551,17 @@ const DisputePanelTab = ({
               type="button"
               variant="outline"
               className="min-h-11 w-full sm:w-auto"
-              disabled={isSubmitting}
-              onClick={() => {
-                setAssignment(null);
-                setFormError(null);
-              }}
+              disabled={isSubmitting || isReleasing}
+              onClick={handleRelease}
             >
-              Close Case
+              {isReleasing ? (
+                <>
+                  <LoadingAnimation />
+                  Releasing Case...
+                </>
+              ) : (
+                "Release Case"
+              )}
             </Button>
           </div>
         </form>

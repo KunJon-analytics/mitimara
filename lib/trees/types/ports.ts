@@ -260,6 +260,10 @@ export type TreePolicingStorePort = Readonly<{
     },
     now: Date,
   ): Promise<TreeResult<DisputePanelVoteResult>>;
+  releaseDisputePanelAssignment(
+    input: { panelistId: string; reportId: string },
+    now: Date,
+  ): Promise<TreeResult<{ reportId: string }>>;
 }>;
 
 export type VerificationCompletedStoreResult =
@@ -483,6 +487,10 @@ export type TreePolicing = Readonly<{
       notes: string;
     },
   ): Promise<TreeResult<DisputePanelVoteResult>>;
+  releaseDisputePanelAssignment(
+    caller: TreeCaller,
+    input: { reportId: string },
+  ): Promise<TreeResult<{ reportId: string }>>;
 }>;
 
 export type TreeWorkers = Readonly<{

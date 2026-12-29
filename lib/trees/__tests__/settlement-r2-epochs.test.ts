@@ -27,6 +27,7 @@ import {
   createPrismaMock,
   daysFromNow,
   makeBounty,
+  makeDisputePanelAssignment,
   makeDisputePanelVote,
   makeMedia,
   makeMilestone,
@@ -1372,8 +1373,12 @@ describe("R2 policing settlement — epoch shares and report revocation", () => 
       },
     });
     for (const panelistId of ["steward-1", "steward-2", "steward-3"]) {
+      const panelist = { id: panelistId, username: panelistId };
+      const claim =
+        await harness.policing.claimNextDisputePanelAssignment(panelist);
+      expect(claim).toMatchObject({ ok: true, reportId: "report-1" });
       await harness.policing.submitDisputePanelVote(
-        { id: panelistId, username: panelistId },
+        panelist,
         { reportId: "report-1", vote: "AGREED", notes: "Confirmed" },
       );
     }
@@ -2229,6 +2234,20 @@ describe("R2 additional settlement, referral, honeypot, and timeout guards", () 
             updatedAt: daysFromNow(-5),
           }),
         ],
+        disputePanelAssignments: [
+          makeDisputePanelAssignment({
+            id: "panel-old",
+            reportId: "report-old",
+            panelistId: "steward-1",
+            expiresAt: daysFromNow(1),
+          }),
+          makeDisputePanelAssignment({
+            id: "panel-recent",
+            reportId: "report-recent",
+            panelistId: "steward-2",
+            expiresAt: daysFromNow(1),
+          }),
+        ],
       },
     });
     const result = await harness.workers.escalateTimedOutDisputes(
@@ -2241,6 +2260,12 @@ describe("R2 additional settlement, referral, honeypot, and timeout guards", () 
     expect(
       harness.stores.reports.get("report-recent")?.escalatedToAdmin,
     ).toBe(false);
+    expect(
+      harness.stores.disputePanelAssignments.get("panel-old")?.status,
+    ).toBe("EXPIRED");
+    expect(
+      harness.stores.disputePanelAssignments.get("panel-recent")?.status,
+    ).toBe("ASSIGNED");
   });
 
   it("matches Prisma authorization on legacy VIDEO evidence for ESTABLISHED trees", async () => {
@@ -2887,8 +2912,12 @@ describe("R2 fix round 1 regressions", () => {
       },
     });
     for (const panelistId of ["steward-1", "steward-2", "steward-3"]) {
+      const panelist = { id: panelistId, username: panelistId };
+      const claim =
+        await harness.policing.claimNextDisputePanelAssignment(panelist);
+      expect(claim).toMatchObject({ ok: true, reportId: "report-1" });
       await harness.policing.submitDisputePanelVote(
-        { id: panelistId, username: panelistId },
+        panelist,
         { reportId: "report-1", vote: "DECLINED", notes: "Tree is real" },
       );
     }

@@ -142,6 +142,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       },
     ]);
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
     mock.on("treeMilestone.findFirst", () => null);
     mock.on("rewardEpoch.findFirst", () => null);
@@ -341,6 +342,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       },
     ]);
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
     mock.on("treeMilestone.findFirst", () => null);
     mock.on("rewardEpoch.findFirst", () => null);
@@ -519,6 +521,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       },
     }));
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
     mock.on("treeMilestone.findFirst", () => ({
       id: "milestone-1",
@@ -702,6 +705,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       },
     ]);
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
     mock.on("tree.count", () => 0);
     mock.on("user.findUnique", (args) => {
@@ -877,6 +881,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     mock.on("rewardEpoch.findFirst", () => null);
     mock.on("treeMilestone.findFirst", () => null);
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
     mock.on("adminLogAction.create", () => ({ id: "admin-log-1" }));
     mock.on("tree.count", () => 0);
     mock.on("user.findUnique", () => ({
@@ -1082,6 +1087,7 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     mock.on("epochShare.updateMany", () => ({ count: 1 }));
     mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
     mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
     mock.on("tree.update", () => ({ id: "tree-1" }));
     mock.on("tree.count", () => 0);
     mock.on("user.findUnique", () => ({
@@ -1127,5 +1133,376 @@ describe("createPrismaTreeStores — TreePolicing", () => {
         "milestone-365",
       ]),
     );
+  });
+
+  it("claimNextDisputePanelAssignment persists a bounded lease and returns a blind DTO", async () => {
+    const mock = createPrismaMock();
+    mock.on("user.findUnique", () => ({
+      id: "steward-2",
+      username: "steward-2",
+      referrer: null,
+      trustTier: "STEWARD",
+      stewardSuspendedUntil: null,
+    }));
+    mock.on("disputePanelAssignment.findMany", () => []);
+    mock.on("treeReport.findMany", () => [
+      {
+        id: "report-1",
+        reporterId: "reporter-1",
+        treeId: "tree-1",
+        report: "This tree looks fake",
+        createdAt: NOW,
+        reporter: {
+          id: "reporter-1",
+          username: "reporter",
+          referrer: null,
+        },
+        milestone: { stage: "PLANTING", media: [] },
+        panelVotes: [],
+        panelAssignments: [],
+        tree: {
+          planterId: "planter-1",
+          latitude: 1.5,
+          longitude: 2.5,
+          localBounty: null,
+          planter: { username: "planter", referrer: null },
+          mediaEvidence: [],
+          verifications: [],
+        },
+      },
+    ]);
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("disputePanelAssignment.create", () => ({
+      id: "panel-assignment-1",
+    }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.claimNextDisputePanelAssignment(
+      { panelistId: "steward-2" },
+      NOW,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      reportId: "report-1",
+      expiresAt: new Date(NOW.getTime() + 20 * 60 * 1000),
+      reportDueAt: new Date(NOW.getTime() + 72 * 60 * 60 * 1000),
+      treeId: "tree-1",
+      reportText: "This tree looks fake",
+      milestoneStage: "PLANTING",
+      latitude: 1.5,
+      longitude: 2.5,
+      mediaUrls: [],
+    });
+    expect(result).not.toHaveProperty("treeIsAuthentic");
+    expect(mock.transactionOptions).toEqual([
+      { isolationLevel: "Serializable" },
+    ]);
+    expect(argsAt(mock, "treeReport.findMany").where).toEqual({
+      status: "PENDING",
+      escalatedToAdmin: false,
+      createdAt: { gt: new Date(NOW.getTime() - 72 * 60 * 60 * 1000) },
+    });
+    expect(
+      (
+        argsAt(mock, "treeReport.findMany").select as {
+          tree: { select: Record<string, unknown> };
+        }
+      ).tree.select,
+    ).not.toHaveProperty("isAuthentic");
+    expect(argsAt(mock, "disputePanelAssignment.create")).toEqual({
+      data: {
+        reportId: "report-1",
+        panelistId: "steward-2",
+        status: "ASSIGNED",
+        assignedAt: NOW,
+        expiresAt: new Date(NOW.getTime() + 20 * 60 * 1000),
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      select: { id: true },
+    });
+  });
+
+  it("claimNextDisputePanelAssignment maps a concurrent P2002 claim to 409 active_assignment_exists", async () => {
+    const mock = createPrismaMock();
+    mock.on("user.findUnique", () => ({
+      id: "steward-2",
+      username: "steward-2",
+      referrer: null,
+      trustTier: "STEWARD",
+      stewardSuspendedUntil: null,
+    }));
+    mock.on("disputePanelAssignment.findMany", () => []);
+    mock.on("treeReport.findMany", () => [
+      {
+        id: "report-1",
+        reporterId: "reporter-1",
+        treeId: "tree-1",
+        report: "This tree looks fake",
+        createdAt: NOW,
+        reporter: {
+          id: "reporter-1",
+          username: "reporter",
+          referrer: null,
+        },
+        milestone: { stage: "PLANTING", media: [] },
+        panelVotes: [],
+        panelAssignments: [],
+        tree: {
+          planterId: "planter-1",
+          latitude: 1.5,
+          longitude: 2.5,
+          localBounty: null,
+          planter: { username: "planter", referrer: null },
+          mediaEvidence: [],
+          verifications: [],
+        },
+      },
+    ]);
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("disputePanelAssignment.create", () => {
+      throw P2002();
+    });
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    expect(
+      await stores.policing.claimNextDisputePanelAssignment(
+        { panelistId: "steward-2" },
+        NOW,
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "active_assignment_exists",
+      status: 409,
+    });
+  });
+
+  it("submitDisputePanelVote requires an active lease and marks it SUBMITTED", async () => {
+    function setupSubmitMock(assignment: unknown) {
+      const mock = createPrismaMock();
+      mock.on("user.findUnique", () => ({
+        id: "steward-1",
+        username: "steward-1",
+        referrer: null,
+        trustTier: "STEWARD",
+        stewardSuspendedUntil: null,
+      }));
+      mock.on("treeReport.findUnique", () => ({
+        id: "report-1",
+        status: "PENDING",
+        reporterId: "reporter-1",
+        escalatedToAdmin: false,
+        milestoneId: "milestone-1",
+        createdAt: NOW,
+        reporter: { policingPoints: 2, username: "reporter", referrer: null },
+        panelVotes: [],
+        tree: {
+          id: "tree-1",
+          status: "FLAGGED",
+          isAuthentic: true,
+          archivedAt: null,
+          planterId: "planter-1",
+          localBountyId: null,
+          localBounty: null,
+          rewardClaimed: true,
+          planter: { points: 10, username: "planter", referrer: null },
+          milestones: [],
+          verifications: [],
+        },
+      }));
+      mock.on("milestoneVerification.findFirst", () => null);
+      mock.on("milestoneVerification.count", () => 0);
+      mock.on("disputePanelAssignment.findUnique", () => assignment);
+      mock.on("disputePanelAssignment.updateMany", () => ({ count: 1 }));
+      mock.on("disputePanelVote.create", () => ({ id: "vote-1" }));
+      return mock;
+    }
+
+    const active = setupSubmitMock({
+      id: "panel-assignment-1",
+      status: "ASSIGNED",
+      expiresAt: new Date(NOW.getTime() + 20 * 60 * 1000),
+    });
+    const activeStores = createPrismaTreeStores(active.prisma);
+    expect(
+      await activeStores.policing.submitDisputePanelVote(
+        {
+          panelistId: "steward-1",
+          reportId: "report-1",
+          vote: "AGREED",
+          notes: "Evidence is fake",
+        },
+        NOW,
+      ),
+    ).toEqual({
+      ok: true,
+      reportId: "report-1",
+      autoResolved: false,
+      escalatedToAdmin: false,
+      resolution: null,
+    });
+    expect(argsAt(active, "disputePanelAssignment.updateMany")).toEqual({
+      where: {
+        reportId: "report-1",
+        panelistId: "steward-1",
+        status: "ASSIGNED",
+      },
+      data: { status: "SUBMITTED", submittedAt: NOW, updatedAt: NOW },
+    });
+    expect(argsAt(active, "disputePanelVote.create").data).toMatchObject({
+      reportId: "report-1",
+      panelistId: "steward-1",
+      vote: "AGREED",
+    });
+
+    const expired = setupSubmitMock({
+      id: "panel-assignment-1",
+      status: "ASSIGNED",
+      expiresAt: new Date(NOW.getTime() - 1000),
+    });
+    const expiredStores = createPrismaTreeStores(expired.prisma);
+    expect(
+      await expiredStores.policing.submitDisputePanelVote(
+        {
+          panelistId: "steward-1",
+          reportId: "report-1",
+          vote: "AGREED",
+          notes: "Evidence is fake",
+        },
+        NOW,
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "assignment_not_active",
+      status: 409,
+    });
+    expect(expired.callsFor("disputePanelVote.create")).toHaveLength(0);
+  });
+
+  it("resolveReport grants +1 policing point to aligned panelists when no epoch is open and expires leases", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.findUnique", () => ({
+      id: "report-1",
+      status: "PENDING",
+      reporterId: "reporter-1",
+      milestoneId: "milestone-1",
+      reporter: { policingPoints: 1 },
+      panelVotes: [
+        { panelistId: "panel-1", vote: "AGREED" },
+        { panelistId: "panel-2", vote: "DECLINED" },
+      ],
+      tree: {
+        id: "tree-1",
+        status: "MATURED",
+        isAuthentic: true,
+        archivedAt: null,
+        planterId: "planter-1",
+        localBountyId: null,
+        localBounty: null,
+        rewardClaimed: true,
+        planter: { points: 100 },
+        milestones: [],
+        verifications: [],
+      },
+    }));
+    mock.on("participantReward.findMany", () => []);
+    mock.on("rewardEpoch.findFirst", () => null);
+    mock.on("treeMilestone.findFirst", () => null);
+    mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 1 }));
+    mock.on("adminLogAction.create", () => ({ id: "admin-log-1" }));
+    mock.on("tree.count", () => 0);
+    mock.on("user.findUnique", (args) => {
+      const id = (args as { where: { id: string } }).where.id;
+      return {
+        id,
+        trustScore: 40,
+        trustTier: "SEEDLING",
+        accurateVerifications: 0,
+        totalVerifications: 0,
+        stewardSuspendedUntil: null,
+        createdAt: NOW,
+      };
+    });
+    mock.on("user.updateMany", () => ({ count: 1 }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "DECLINED",
+        notes: "Tree is real",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      reportId: "report-1",
+      resolution: "DECLINED",
+    });
+
+    const panelistUpdate = mock
+      .callsFor("user.updateMany")
+      .map((call) => call.args as { where: { id: string }; data: unknown })
+      .find((call) => call.where.id === "panel-2");
+    expect(panelistUpdate?.data).toEqual({
+      policingPoints: { increment: 1 },
+    });
+    expect(
+      mock
+        .callsFor("user.updateMany")
+        .some(
+          (call) =>
+            (call.args as { where: { id: string } }).where.id === "panel-1",
+        ),
+    ).toBe(false);
+    expect(argsAt(mock, "disputePanelAssignment.updateMany")).toEqual({
+      where: { reportId: "report-1", status: "ASSIGNED" },
+      data: { status: "EXPIRED", updatedAt: NOW },
+    });
+  });
+
+  it("expireStaleJuryAssignments expires stale panel leases and includes them in expiredCount", async () => {
+    const mock = createPrismaMock();
+    mock.on("juryAssignment.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 2 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    expect(await stores.workers.expireStaleJuryAssignments(NOW)).toEqual({
+      expiredCount: 3,
+    });
+    expect(argsAt(mock, "disputePanelAssignment.updateMany")).toEqual({
+      where: { status: "ASSIGNED", expiresAt: { lte: NOW } },
+      data: { status: "EXPIRED", updatedAt: NOW },
+    });
+  });
+
+  it("escalateTimedOutDisputes expires active panel leases on timed-out reports", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("disputePanelAssignment.updateMany", () => ({ count: 2 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+    const cutoff = new Date(NOW.getTime() - 72 * 60 * 60 * 1000);
+
+    expect(await stores.workers.escalateTimedOutDisputes(NOW)).toEqual({
+      escalatedCount: 1,
+    });
+    expect(argsAt(mock, "treeReport.updateMany")).toEqual({
+      where: {
+        status: "PENDING",
+        escalatedToAdmin: false,
+        createdAt: { lte: cutoff },
+      },
+      data: { escalatedToAdmin: true, updatedAt: NOW },
+    });
+    expect(argsAt(mock, "disputePanelAssignment.updateMany")).toEqual({
+      where: {
+        status: "ASSIGNED",
+        report: { status: "PENDING", createdAt: { lte: cutoff } },
+      },
+      data: { status: "EXPIRED", updatedAt: NOW },
+    });
   });
 });

@@ -1148,10 +1148,25 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
     }
   }
 
+  async function releaseDisputePanelAssignment(
+    caller: TreeCaller,
+    input: { reportId: string },
+  ): Promise<TreeResult<{ reportId: string }>> {
+    try {
+      return await stores.policing.releaseDisputePanelAssignment(
+        { panelistId: caller.id, reportId: input.reportId },
+        now(),
+      );
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
   return {
     createTreeReport,
     resolveReport,
     claimNextDisputePanelAssignment,
     submitDisputePanelVote,
+    releaseDisputePanelAssignment,
   };
 }

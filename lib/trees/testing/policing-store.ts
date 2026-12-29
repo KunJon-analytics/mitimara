@@ -6,6 +6,7 @@ import {
 
 import {
   evaluateDisputePanelVote,
+  evaluatePanelistCollusion,
   evaluateTreeReportEligibility,
   getAdditionalReversalStages,
   planReportResolution,
@@ -308,6 +309,35 @@ function isEligiblePanelist(user: InMemoryTreeUser, now: Date): boolean {
   }
   const suspended = user.stewardSuspendedUntil ?? null;
   return suspended === null || suspended.getTime() <= now.getTime();
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function pairwiseCount30d(
+  state: InMemoryTreeState,
+  panelistId: string,
+  planterId: string,
+  now: Date,
+): number {
+  const windowStart = now.getTime() - 30 * DAY_MS;
+  let count = 0;
+  for (const verification of state.milestoneVerifications.values()) {
+    if (
+      verification.verifierId !== panelistId ||
+      verification.createdAt.getTime() < windowStart
+    ) {
+      continue;
+    }
+    const milestone = state.milestones.get(verification.milestoneId);
+    if (!milestone) {
+      continue;
+    }
+    const tree = state.trees.get(milestone.treeId);
+    if (tree && tree.planterId === planterId) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 export function createInMemoryPolicingStore(
@@ -699,24 +729,45 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        for (const assignment of [...state.disputePanelAssignments.values()]) {
+          if (
+            assignment.reportId === report.id &&
+            assignment.status === "ASSIGNED"
+          ) {
+            state.disputePanelAssignments.set(assignment.id, {
+              ...assignment,
+              status: "EXPIRED",
+              updatedAt: cloneDate(now),
+            });
+          }
+        }
+        const alignedPanelistIds = [...state.disputePanelVotes.values()]
+          .filter(
+            (vote) =>
+              vote.reportId === report.id && vote.vote === plan.resolution,
+          )
+          .map((vote) => vote.panelistId);
         if (openEpoch) {
-          const alignedShares: EpochShareMint[] = [
-            ...state.disputePanelVotes.values(),
-          ]
-            .filter(
-              (vote) =>
-                vote.reportId === report.id &&
-                vote.vote === plan.resolution,
-            )
-            .map((vote) => ({
+          const alignedShares: EpochShareMint[] = alignedPanelistIds.map(
+            (panelistId) => ({
               epochId: openEpoch.id,
-              userId: vote.panelistId,
+              userId: panelistId,
               pool: "POLICING" as const,
               sourceType: "DISPUTE_PANEL" as const,
               sourceId: report.id,
               shares: epochShareWeights.disputePanel,
-            }));
+            }),
+          );
           applyEpochShares(state, alignedShares, now);
+        } else if (alignedPanelistIds.length > 0) {
+          applyUserPoints(
+            state,
+            alignedPanelistIds.map((panelistId) => ({
+              userId: panelistId,
+              ecosystemDelta: 0,
+              policingDelta: 1,
+            })),
+          );
         }
         applyReportResolutionTrustMirror(
           state,
@@ -746,102 +797,206 @@ export function createInMemoryPolicingStore(
     input: { panelistId: string },
     now: Date,
   ): Promise<TreeResult<DisputePanelAssignmentDto>> {
-    const user = state.users.get(input.panelistId);
-    if (!user) {
-      return failure("not_found", 404, "User not found");
-    }
-    if (!isEligiblePanelist(user, now)) {
-      return failure(
-        "forbidden",
-        403,
-        "Only active Stewards and Guardians can join the dispute panel",
-      );
-    }
-    const candidates = [...state.reports.values()]
-      .filter((report) => {
-        if (report.status !== "PENDING" || report.escalatedToAdmin === true) {
-          return false;
+    return state.runSerializable<TreeResult<DisputePanelAssignmentDto>>(
+      () => {
+        const user = state.users.get(input.panelistId);
+        if (!user) {
+          return failure("not_found", 404, "User not found");
         }
-        if (report.reporterId === user.id) {
-          return false;
+        if (!isEligiblePanelist(user, now)) {
+          return failure(
+            "forbidden",
+            403,
+            "Only active Stewards and Guardians can serve on the dispute panel",
+          );
+        }
+        const existingAssignments = [
+          ...state.disputePanelAssignments.values(),
+        ].filter((assignment) => assignment.panelistId === user.id);
+        if (
+          existingAssignments.some(
+            (assignment) =>
+              assignment.status === "ASSIGNED" &&
+              assignment.expiresAt.getTime() > now.getTime(),
+          )
+        ) {
+          return failure(
+            "active_assignment_exists",
+            409,
+            "You already have an active dispute panel assignment",
+          );
+        }
+        const previouslyAssignedReportIds = new Set(
+          existingAssignments.map((assignment) => assignment.reportId),
+        );
+        const timeoutMs =
+          verificationV2Config.disputePanelTimeoutHours * 60 * 60 * 1000;
+        const candidates = [...state.reports.values()]
+          .filter((report) => {
+            if (
+              report.status !== "PENDING" ||
+              report.escalatedToAdmin === true
+            ) {
+              return false;
+            }
+            if (
+              report.createdAt.getTime() + timeoutMs <=
+              now.getTime()
+            ) {
+              return false;
+            }
+            if (previouslyAssignedReportIds.has(report.id)) {
+              return false;
+            }
+            if (report.reporterId === user.id) {
+              return false;
+            }
+            const tree = state.trees.get(report.treeId);
+            if (!tree || tree.planterId === user.id) {
+              return false;
+            }
+            if (
+              treeVerifications(state, tree.id).some(
+                (verification) => verification.verifierId === user.id,
+              )
+            ) {
+              return false;
+            }
+            if (
+              [...state.milestoneVerifications.values()].some(
+                (verification) =>
+                  verification.verifierId === user.id &&
+                  state.milestones.get(verification.milestoneId)?.treeId ===
+                    tree.id,
+              )
+            ) {
+              return false;
+            }
+            const votes = [...state.disputePanelVotes.values()].filter(
+              (vote) => vote.reportId === report.id,
+            );
+            if (
+              votes.some((vote) => vote.panelistId === user.id)
+            ) {
+              return false;
+            }
+            const activeAssigned = [
+              ...state.disputePanelAssignments.values(),
+            ].filter(
+              (assignment) =>
+                assignment.reportId === report.id &&
+                assignment.status === "ASSIGNED" &&
+                assignment.expiresAt.getTime() > now.getTime(),
+            ).length;
+            if (
+              votes.length + activeAssigned >=
+              verificationV2Config.disputePanelSize
+            ) {
+              return false;
+            }
+            const planter = state.users.get(tree.planterId);
+            const reporter = state.users.get(report.reporterId);
+            const bounty =
+              tree.localBountyId !== null
+                ? state.localBounties.get(tree.localBountyId)
+                : undefined;
+            const collusion = evaluatePanelistCollusion({
+              panelistId: user.id,
+              panelistUsername: user.username,
+              panelistReferrer: user.referrer ?? null,
+              tree: {
+                planterId: tree.planterId,
+                planterUsername: planter?.username ?? "",
+                planterReferrer: planter?.referrer ?? null,
+                localBounty:
+                  bounty?.creatorId !== undefined
+                    ? { creatorId: bounty.creatorId }
+                    : null,
+              },
+              reporter: {
+                id: report.reporterId,
+                username: reporter?.username ?? "",
+                referrer: reporter?.referrer ?? null,
+              },
+              pairwiseCount30d: pairwiseCount30d(
+                state,
+                user.id,
+                tree.planterId,
+                now,
+              ),
+            });
+            if (!collusion.ok) {
+              return false;
+            }
+            return true;
+          })
+          .sort(
+            (a, b) =>
+              a.createdAt.getTime() - b.createdAt.getTime() ||
+              a.id.localeCompare(b.id),
+          );
+        const report = candidates[0];
+        if (!report) {
+          return failure("not_found", 404, "No dispute panel cases available");
         }
         const tree = state.trees.get(report.treeId);
-        if (!tree || tree.planterId === user.id) {
-          return false;
+        if (!tree) {
+          return failure("not_found", 404, "No dispute panel cases available");
         }
-        if (
-          treeVerifications(state, tree.id).some(
-            (verification) => verification.verifierId === user.id,
-          )
-        ) {
-          return false;
-        }
-        if (
-          [...state.milestoneVerifications.values()].some(
-            (verification) =>
-              verification.verifierId === user.id &&
-              state.milestones.get(verification.milestoneId)?.treeId ===
-                tree.id,
-          )
-        ) {
-          return false;
-        }
-        if (
-          [...state.disputePanelVotes.values()].some(
-            (vote) => vote.reportId === report.id && vote.panelistId === user.id,
-          )
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .sort(
-        (a, b) =>
-          a.createdAt.getTime() - b.createdAt.getTime() ||
-          a.id.localeCompare(b.id),
-      );
-    const report = candidates[0];
-    if (!report) {
-      return failure("not_found", 404, "No dispute panel cases available");
-    }
-    const tree = state.trees.get(report.treeId);
-    if (!tree) {
-      return failure("not_found", 404, "No dispute panel cases available");
-    }
-    const milestone = report.milestoneId
-      ? state.milestones.get(report.milestoneId)
-      : undefined;
-    const media = [...state.media.values()];
-    const milestoneMediaUrls = milestone
-      ? media
-          .filter(
-            (item) =>
-              item.type === "IMAGE" && item.milestoneId === milestone.id,
-          )
-          .map((item) => item.url)
-      : [];
-    const treeMediaUrls = media
-      .filter((item) => item.type === "IMAGE" && item.treeId === tree.id)
-      .map((item) => item.url);
-    const mediaUrls = dedupeUrls(
-      milestoneMediaUrls.length > 0 ? milestoneMediaUrls : treeMediaUrls,
+        const milestone = report.milestoneId
+          ? state.milestones.get(report.milestoneId)
+          : undefined;
+        const media = [...state.media.values()];
+        const milestoneMediaUrls = milestone
+          ? media
+              .filter(
+                (item) =>
+                  item.type === "IMAGE" && item.milestoneId === milestone.id,
+              )
+              .map((item) => item.url)
+          : [];
+        const treeMediaUrls = media
+          .filter((item) => item.type === "IMAGE" && item.treeId === tree.id)
+          .map((item) => item.url);
+        const mediaUrls = dedupeUrls(
+          milestoneMediaUrls.length > 0 ? milestoneMediaUrls : treeMediaUrls,
+        );
+        const reportDueAt = new Date(report.createdAt.getTime() + timeoutMs);
+        const expiresAt = new Date(
+          Math.min(
+            now.getTime() +
+              verificationV2Config.juryAssignmentTtlMinutes * 60 * 1000,
+            reportDueAt.getTime(),
+          ),
+        );
+        const assignmentId = state.nextId("panel-assignment", (candidate) =>
+          state.disputePanelAssignments.has(candidate),
+        );
+        state.disputePanelAssignments.set(assignmentId, {
+          id: assignmentId,
+          reportId: report.id,
+          panelistId: user.id,
+          status: "ASSIGNED",
+          assignedAt: cloneDate(now),
+          expiresAt: cloneDate(expiresAt),
+          submittedAt: null,
+          createdAt: cloneDate(now),
+          updatedAt: cloneDate(now),
+        });
+        return {
+          ok: true,
+          reportId: report.id,
+          expiresAt,
+          reportDueAt,
+          treeId: tree.id,
+          reportText: report.report,
+          milestoneStage: milestone?.stage ?? null,
+          latitude: tree.latitude,
+          longitude: tree.longitude,
+          mediaUrls,
+        };
+      },
     );
-    const expiresAt = new Date(
-      now.getTime() +
-        verificationV2Config.disputePanelTimeoutHours * 60 * 60 * 1000,
-    );
-    return {
-      ok: true,
-      reportId: report.id,
-      expiresAt,
-      treeId: tree.id,
-      reportText: report.report,
-      treeIsAuthentic: tree.isAuthentic,
-      milestoneStage: milestone?.stage ?? null,
-      latitude: tree.latitude,
-      longitude: tree.longitude,
-      mediaUrls,
-    };
   }
 
   async function submitDisputePanelVote(
@@ -891,6 +1046,17 @@ export function createInMemoryPolicingStore(
             "This report has been escalated to an admin",
           );
         }
+        if (
+          report.createdAt.getTime() +
+            verificationV2Config.disputePanelTimeoutHours * 60 * 60 * 1000 <=
+          now.getTime()
+        ) {
+          return failure(
+            "report_escalated",
+            409,
+            "This report has been escalated to an admin",
+          );
+        }
         const tree = state.trees.get(report.treeId);
         if (!tree) {
           return failure("not_found", 404, "Tree not found");
@@ -914,6 +1080,40 @@ export function createInMemoryPolicingStore(
             "You cannot judge a dispute you are involved in",
           );
         }
+        const planter = state.users.get(tree.planterId);
+        const reporter = state.users.get(report.reporterId);
+        const bountyForCollusion =
+          tree.localBountyId !== null
+            ? state.localBounties.get(tree.localBountyId)
+            : undefined;
+        const collusion = evaluatePanelistCollusion({
+          panelistId: user.id,
+          panelistUsername: user.username,
+          panelistReferrer: user.referrer ?? null,
+          tree: {
+            planterId: tree.planterId,
+            planterUsername: planter?.username ?? "",
+            planterReferrer: planter?.referrer ?? null,
+            localBounty:
+              bountyForCollusion?.creatorId !== undefined
+                ? { creatorId: bountyForCollusion.creatorId }
+                : null,
+          },
+          reporter: {
+            id: report.reporterId,
+            username: reporter?.username ?? "",
+            referrer: reporter?.referrer ?? null,
+          },
+          pairwiseCount30d: pairwiseCount30d(
+            state,
+            user.id,
+            tree.planterId,
+            now,
+          ),
+        });
+        if (!collusion.ok) {
+          return collusion;
+        }
         const priorVotes = [...state.disputePanelVotes.values()].filter(
           (vote) => vote.reportId === report.id,
         );
@@ -924,6 +1124,30 @@ export function createInMemoryPolicingStore(
             "You have already voted on this dispute",
           );
         }
+        const assignment = [
+          ...state.disputePanelAssignments.values(),
+        ].find(
+          (candidate) =>
+            candidate.reportId === report.id &&
+            candidate.panelistId === user.id,
+        );
+        if (
+          !assignment ||
+          assignment.status !== "ASSIGNED" ||
+          assignment.expiresAt.getTime() <= now.getTime()
+        ) {
+          return failure(
+            "assignment_not_active",
+            409,
+            "This dispute panel assignment is no longer active",
+          );
+        }
+        state.disputePanelAssignments.set(assignment.id, {
+          ...assignment,
+          status: "SUBMITTED",
+          submittedAt: cloneDate(now),
+          updatedAt: cloneDate(now),
+        });
         const voteId = state.nextId("panel-vote", (candidate) =>
           state.disputePanelVotes.has(candidate),
         );
@@ -961,6 +1185,18 @@ export function createInMemoryPolicingStore(
             escalatedToAdmin: true,
             updatedAt: cloneDate(now),
           });
+          for (const other of [...state.disputePanelAssignments.values()]) {
+            if (
+              other.reportId === report.id &&
+              other.status === "ASSIGNED"
+            ) {
+              state.disputePanelAssignments.set(other.id, {
+                ...other,
+                status: "EXPIRED",
+                updatedAt: cloneDate(now),
+              });
+            }
+          }
           return {
             ok: true,
             reportId: report.id,
@@ -1116,6 +1352,15 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        for (const other of [...state.disputePanelAssignments.values()]) {
+          if (other.reportId === report.id && other.status === "ASSIGNED") {
+            state.disputePanelAssignments.set(other.id, {
+              ...other,
+              status: "EXPIRED",
+              updatedAt: cloneDate(now),
+            });
+          }
+        }
         const panelistVotes = [
           ...priorVotes,
           { panelistId: user.id, vote: input.vote },
@@ -1168,10 +1413,49 @@ export function createInMemoryPolicingStore(
     );
   }
 
+  async function releaseDisputePanelAssignment(
+    input: { panelistId: string; reportId: string },
+    now: Date,
+  ): Promise<TreeResult<{ reportId: string }>> {
+    return state.runSerializable<TreeResult<{ reportId: string }>>(() => {
+      const assignment = [
+        ...state.disputePanelAssignments.values(),
+      ].find(
+        (candidate) =>
+          candidate.reportId === input.reportId &&
+          candidate.panelistId === input.panelistId,
+      );
+      if (!assignment) {
+        return failure(
+          "not_found",
+          404,
+          "Dispute panel assignment not found",
+        );
+      }
+      if (assignment.status === "EXPIRED") {
+        return { ok: true, reportId: input.reportId };
+      }
+      if (assignment.status !== "ASSIGNED") {
+        return failure(
+          "assignment_not_active",
+          409,
+          "This dispute panel assignment is no longer active",
+        );
+      }
+      state.disputePanelAssignments.set(assignment.id, {
+        ...assignment,
+        status: "EXPIRED",
+        updatedAt: cloneDate(now),
+      });
+      return { ok: true, reportId: input.reportId };
+    });
+  }
+
   return {
     createReport,
     resolveReport,
     claimNextDisputePanelAssignment,
     submitDisputePanelVote,
+    releaseDisputePanelAssignment,
   };
 }
