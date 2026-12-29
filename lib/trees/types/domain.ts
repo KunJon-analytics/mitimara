@@ -436,6 +436,7 @@ export type VerificationMaturitySnapshot = Readonly<{
     planterId: string;
     planterPoints?: number;
     localBountyId: string | null;
+    bountyMode?: LocalBountyMode | null;
     rewardClaimed: boolean;
     mediaEvidence: readonly Readonly<{
       url: string;
@@ -467,6 +468,22 @@ export type VerificationMaturityPlan = Readonly<{
   userPoints: readonly UserPointAdjustment[];
   verifierRewards: readonly VerifierClaimUpdate[];
   bountyRewards: readonly BountyRewardAdjustment[];
+}>;
+
+export type AdditionalTrancheReversalSnapshot = Readonly<{
+  stage: MilestoneStage;
+  planterTrancheReward: Readonly<{
+    isClaimed: boolean;
+    treesPlanted: number;
+  }> | null;
+  verifications: readonly Readonly<{
+    verifierId: string;
+    treeIsAuthentic: boolean;
+    trancheReward: Readonly<{
+      isClaimed: boolean;
+      treesVerified: number;
+    }> | null;
+  }>[];
 }>;
 
 export type ReportResolutionSnapshot = Readonly<{
@@ -527,6 +544,7 @@ export type ReportResolutionSnapshot = Readonly<{
       treesVerified: number;
     }> | null;
   }>[];
+  additionalTrancheReversals?: readonly AdditionalTrancheReversalSnapshot[];
 }>;
 
 export type ReportResolutionPlan = Readonly<{

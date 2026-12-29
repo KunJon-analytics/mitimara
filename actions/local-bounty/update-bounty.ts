@@ -81,6 +81,17 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
             };
           }
 
+          const treeCount = await tx.tree.count({
+            where: { localBountyId: id },
+          });
+          if (treeCount > 0) {
+            return {
+              success: false as const,
+              error:
+                "This Local Bounty already has planted Trees and cannot be edited.",
+            };
+          }
+
           const mode = resolveLocalBountyMode(
             data.totalBounty,
             requestedMode ?? existing.mode,

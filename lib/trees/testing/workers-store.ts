@@ -66,6 +66,10 @@ export function createInMemoryWorkersStore(
           tree.localBountyId !== null
             ? findReward(state, tree.localBountyId, tree.planterId)
             : undefined;
+        const bounty =
+          tree.localBountyId !== null
+            ? state.localBounties.get(tree.localBountyId)
+            : undefined;
         const evidence = treeMediaEvidence(state, tree.id).map((item) => ({
           url: item.url,
           type: item.type,
@@ -78,6 +82,7 @@ export function createInMemoryWorkersStore(
             planterId: tree.planterId,
             planterPoints: state.users.get(tree.planterId)?.points ?? 0,
             localBountyId: tree.localBountyId,
+            bountyMode: bounty?.mode ?? null,
             rewardClaimed: tree.rewardClaimed,
             mediaEvidence: evidence,
             planterBountyReward: planterReward

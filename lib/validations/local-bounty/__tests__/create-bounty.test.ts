@@ -23,6 +23,7 @@ import { createBounty } from "@/actions/local-bounty/create-bounty";
 import { MAX_LOCAL_BOUNTY_PI, localBountyLogicConfig } from "@/config/rules";
 import {
   createBountySchema,
+  formASchema,
   formBSchema,
   getCreateDefaultValues,
 } from "@/lib/validations/local-bounty/create";
@@ -360,6 +361,130 @@ describe("local bounty validation hardening", () => {
       }
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("allows 1-day drives where start date equals end date", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+      const today = new Date(2026, 11, 29, 9, 0, 0);
+      const future = new Date(2027, 0, 15, 9, 0, 0);
+
+      for (const day of [today, future]) {
+        expect(
+          createBountySchema.safeParse(
+            baseParams({ startDate: day, endDate: day }),
+          ).success,
+        ).toBe(true);
+        expect(
+          formBSchema.safeParse({
+            title: "Park cleanup",
+            description: "Plant trees together",
+            totalBounty: 5,
+            startDate: day,
+            endDate: day,
+          }).success,
+        ).toBe(true);
+        expect(
+          updateBountySchema.safeParse({
+            accessToken: "tok-1",
+            id: "bounty-1",
+            title: "Park cleanup",
+            description: "Plant trees together",
+            totalBounty: 5,
+            startDate: day,
+            endDate: day,
+          }).success,
+        ).toBe(true);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects an end date before the start date with the inclusive range message", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+      const today = new Date(2026, 11, 29, 9, 0, 0);
+      const tomorrow = new Date(2026, 11, 30, 9, 0, 0);
+
+      const createResult = createBountySchema.safeParse(
+        baseParams({ startDate: tomorrow, endDate: today }),
+      );
+      expect(createResult.success).toBe(false);
+      if (!createResult.success) {
+        expect(createResult.error.issues.map((issue) => issue.message)).toContain(
+          "End date cannot be before start date",
+        );
+      }
+
+      const formBResult = formBSchema.safeParse({
+        title: "Park cleanup",
+        description: "Plant trees together",
+        totalBounty: 5,
+        startDate: tomorrow,
+        endDate: today,
+      });
+      expect(formBResult.success).toBe(false);
+      if (!formBResult.success) {
+        expect(formBResult.error.issues.map((issue) => issue.message)).toContain(
+          "End date cannot be before start date",
+        );
+      }
+
+      const updateResult = updateBountySchema.safeParse({
+        accessToken: "tok-1",
+        id: "bounty-1",
+        title: "Park cleanup",
+        description: "Plant trees together",
+        totalBounty: 5,
+        startDate: tomorrow,
+        endDate: today,
+      });
+      expect(updateResult.success).toBe(false);
+      if (!updateResult.success) {
+        expect(updateResult.error.issues.map((issue) => issue.message)).toContain(
+          "End date cannot be before start date",
+        );
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("accepts radius 1000 km and rejects values above with the at-most message", () => {
+    expect(
+      createBountySchema.safeParse(baseParams({ radius: 1000 })).success,
+    ).toBe(true);
+    const createTooWide = createBountySchema.safeParse(
+      baseParams({ radius: 1000.1 }),
+    );
+    expect(createTooWide.success).toBe(false);
+    if (!createTooWide.success) {
+      expect(createTooWide.error.issues.map((issue) => issue.message)).toContain(
+        "Radius must be at most 1000 km.",
+      );
+    }
+
+    const formABase = {
+      accessToken: "tok-1",
+      centerLatitude: 40.7128,
+      centerLongitude: -74.006,
+    };
+    expect(
+      formASchema.safeParse({ ...formABase, radius: 1000 }).success,
+    ).toBe(true);
+    const formATooWide = formASchema.safeParse({
+      ...formABase,
+      radius: 1000.1,
+    });
+    expect(formATooWide.success).toBe(false);
+    if (!formATooWide.success) {
+      expect(formATooWide.error.issues.map((issue) => issue.message)).toContain(
+        "Radius must be at most 1000 km.",
+      );
     }
   });
 

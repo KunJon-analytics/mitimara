@@ -11,9 +11,13 @@ import axiosClient, { axiosConfig } from "../axios-client";
 export const onIncompletePaymentFound: OnIncompletePaymentFound = async (
   payment
 ) => {
-  await axiosClient.post("/payments/incomplete", {
-    paymentId: payment.identifier,
-  });
+  try {
+    await axiosClient.post("/payments/incomplete", {
+      paymentId: payment.identifier,
+    });
+  } catch (error) {
+    console.error("onIncompletePaymentFound", error);
+  }
 };
 
 export type PiPaymentCallbackHooks = Readonly<{

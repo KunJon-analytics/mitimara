@@ -518,6 +518,121 @@ describe("planReportResolution", () => {
     });
   });
 
+  it("reverses unclaimed additional tranches on AGREED + REAL SURVIVAL_ESCROW and skips claimed, non-authentic, zero, and duplicate-stage rows", () => {
+    const base = makeSnapshot(
+      {
+        isAuthentic: true,
+        localBountyId: "bounty-1",
+        bountyMode: "SURVIVAL_ESCROW",
+        planterTrancheReward: { isClaimed: false, treesPlanted: 2 },
+      },
+      [],
+    );
+    const plan = planReportResolution(
+      {
+        ...base,
+        report: {
+          ...base.report,
+          milestoneStage: "PLANTING",
+        },
+        additionalTrancheReversals: [
+          {
+            stage: "PLANTING",
+            planterTrancheReward: { isClaimed: false, treesPlanted: 5 },
+            verifications: [
+              {
+                verifierId: "duplicate-verifier",
+                treeIsAuthentic: true,
+                trancheReward: { isClaimed: false, treesVerified: 1 },
+              },
+            ],
+          },
+          {
+            stage: "SURVIVAL_90D",
+            planterTrancheReward: { isClaimed: false, treesPlanted: 1 },
+            verifications: [
+              {
+                verifierId: "verifier-90-unclaimed",
+                treeIsAuthentic: true,
+                trancheReward: { isClaimed: false, treesVerified: 1 },
+              },
+              {
+                verifierId: "verifier-90-claimed",
+                treeIsAuthentic: true,
+                trancheReward: { isClaimed: true, treesVerified: 3 },
+              },
+              {
+                verifierId: "verifier-90-fake",
+                treeIsAuthentic: false,
+                trancheReward: { isClaimed: false, treesVerified: 1 },
+              },
+              {
+                verifierId: "verifier-90-zero",
+                treeIsAuthentic: true,
+                trancheReward: { isClaimed: false, treesVerified: 0 },
+              },
+              {
+                verifierId: "verifier-90-null",
+                treeIsAuthentic: true,
+                trancheReward: null,
+              },
+            ],
+          },
+          {
+            stage: "SURVIVAL_365D",
+            planterTrancheReward: { isClaimed: true, treesPlanted: 4 },
+            verifications: [
+              {
+                verifierId: "verifier-365-unclaimed",
+                treeIsAuthentic: true,
+                trancheReward: { isClaimed: false, treesVerified: 2 },
+              },
+            ],
+          },
+        ],
+      },
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+
+    expect(plan.trancheRewards).toEqual([
+      {
+        userId: "planter-1",
+        localBountyId: "bounty-1",
+        stage: "PLANTING",
+        field: "treesPlanted",
+        delta: -1,
+        createIfMissing: false,
+      },
+      {
+        userId: "planter-1",
+        localBountyId: "bounty-1",
+        stage: "SURVIVAL_90D",
+        field: "treesPlanted",
+        delta: -1,
+        createIfMissing: false,
+      },
+      {
+        userId: "verifier-90-unclaimed",
+        localBountyId: "bounty-1",
+        stage: "SURVIVAL_90D",
+        field: "treesVerified",
+        delta: -1,
+        createIfMissing: false,
+      },
+      {
+        userId: "verifier-365-unclaimed",
+        localBountyId: "bounty-1",
+        stage: "SURVIVAL_365D",
+        field: "treesVerified",
+        delta: -1,
+        createIfMissing: false,
+      },
+    ]);
+  });
+
   it("soft-caps positive verifier credits on AGREED + REAL at the 500 activity cap", () => {
     const nearCapPlan = planReportResolution(
       makeSnapshot({ isAuthentic: true }, [

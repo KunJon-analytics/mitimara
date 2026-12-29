@@ -50,6 +50,7 @@ export function createWorkersStore(
             planterId: true,
             planter: { select: { points: true } },
             localBountyId: true,
+            localBounty: { select: { mode: true } },
             rewardClaimed: true,
             mediaEvidence: {
               select: { url: true, type: true },
@@ -90,6 +91,7 @@ export function createWorkersStore(
             planterId: tree.planterId,
             planterPoints: tree.planter?.points ?? 0,
             localBountyId: tree.localBountyId,
+            bountyMode: tree.localBounty?.mode ?? null,
             rewardClaimed: tree.rewardClaimed,
             mediaEvidence: evidence,
             planterBountyReward: rewards.get(tree.planterId) ?? null,

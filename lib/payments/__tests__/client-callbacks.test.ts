@@ -335,6 +335,26 @@ describe("Pi client payment callbacks", () => {
     expect(headers?.Authorization).toBeUndefined();
   });
 
+  it("logs and resolves when the incomplete-payment recovery POST rejects", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const error = new Error("incomplete recovery failed");
+    mocks.post.mockRejectedValueOnce(error);
+    const payment = {
+      identifier: "pay-incomplete-fail",
+    } as unknown as PaymentDTO<PaymentDTOMemo>;
+
+    await expect(
+      callbacks.onIncompletePaymentFound(payment),
+    ).resolves.toBeUndefined();
+
+    expect(mocks.post).toHaveBeenCalledWith("/payments/incomplete", {
+      paymentId: "pay-incomplete-fail",
+    });
+    expect(errorSpy).toHaveBeenCalledWith("onIncompletePaymentFound", error);
+    errorSpy.mockRestore();
+  });
+
   it("invokes onCompleted only after /payments/complete succeeds", async () => {
     const callbacks = await loadCallbacks();
     const onCompleted = vi.fn();

@@ -118,15 +118,22 @@ describe("local bounty status", () => {
     expect(getLocalBountyCountdown(bounty, now)).toBe("Ended");
   });
 
-  it("treats the exact end instant as ended", () => {
-    const bounty = {
+  it("treats the exact end instant as live and ending now, ending after it", () => {
+    const atEnd = {
       startDate: start,
       endDate: now,
       paymentId: "payment-1",
     };
+    expect(getLocalBountyStatus(atEnd, now)).toBe("LIVE");
+    expect(getLocalBountyCountdown(atEnd, now)).toBe("Ending now");
 
-    expect(getLocalBountyStatus(bounty, now)).toBe("ENDED");
-    expect(getLocalBountyCountdown(bounty, now)).toBe("Ended");
+    const pastEnd = {
+      startDate: start,
+      endDate: new Date(now.getTime() - 1),
+      paymentId: "payment-1",
+    };
+    expect(getLocalBountyStatus(pastEnd, now)).toBe("ENDED");
+    expect(getLocalBountyCountdown(pastEnd, now)).toBe("Ended");
   });
 
   it("formats sub-day remaining time without negative values", () => {

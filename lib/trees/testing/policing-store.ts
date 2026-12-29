@@ -11,9 +11,12 @@ import {
   planReportResolutionTrust,
 } from "../rules";
 import type {
+  AdditionalTrancheReversalSnapshot,
   DisputePanelAssignmentDto,
   DisputePanelVoteResult,
   EpochShareMint,
+  LocalBountyMode,
+  MilestoneStage,
   ReportResolutionSnapshot,
   ReportableTree,
   Reporter,
@@ -161,6 +164,101 @@ function applyReportResolutionTrustMirror(
   if (trustUpdates.length > 0) {
     applyUserTrustUpdates(state, trustUpdates, undefined, now);
   }
+}
+
+function getAdditionalReversalStages(
+  reportMilestoneId: string | null,
+  targetStage: MilestoneStage,
+): MilestoneStage[] {
+  if (reportMilestoneId === null) {
+    return (["PLANTING", "SURVIVAL_90D", "SURVIVAL_365D"] as const).filter(
+      (stage) => stage !== targetStage,
+    );
+  }
+  if (targetStage === "PLANTING") {
+    return ["SURVIVAL_90D", "SURVIVAL_365D"];
+  }
+  if (targetStage === "SURVIVAL_90D") {
+    return ["SURVIVAL_365D"];
+  }
+  return [];
+}
+
+function loadAdditionalTrancheReversals(
+  state: InMemoryTreeState,
+  input: {
+    treeId: string;
+    planterId: string;
+    localBountyId: string | null;
+    bountyMode: LocalBountyMode | null;
+    treeIsAuthentic: boolean;
+    resolution: "AGREED" | "DECLINED";
+    reportMilestoneId: string | null;
+    targetStage: MilestoneStage | null;
+  },
+): AdditionalTrancheReversalSnapshot[] {
+  if (
+    input.resolution !== "AGREED" ||
+    !input.treeIsAuthentic ||
+    input.localBountyId === null ||
+    input.bountyMode !== "SURVIVAL_ESCROW" ||
+    input.targetStage === null
+  ) {
+    return [];
+  }
+  const stages = getAdditionalReversalStages(
+    input.reportMilestoneId,
+    input.targetStage,
+  );
+  if (stages.length === 0) {
+    return [];
+  }
+  const localBountyId = input.localBountyId;
+  const milestones = treeMilestones(state, input.treeId).filter(
+    (milestone) =>
+      milestone.status === "VERIFIED_AUTHENTIC" &&
+      stages.includes(milestone.stage),
+  );
+  if (milestones.length === 0) {
+    return [];
+  }
+  return milestones.map((milestone) => {
+    const planterTranche = findTrancheReward(
+      state,
+      localBountyId,
+      input.planterId,
+      milestone.stage,
+    );
+    return {
+      stage: milestone.stage,
+      planterTrancheReward: planterTranche
+        ? {
+            isClaimed: planterTranche.isClaimed,
+            treesPlanted: planterTranche.treesPlanted,
+          }
+        : null,
+      verifications: milestoneVerificationsFor(state, milestone.id).map(
+        (verification) => {
+          const tranche = findTrancheReward(
+            state,
+            localBountyId,
+            verification.verifierId,
+            milestone.stage,
+          );
+          return {
+            verifierId: verification.verifierId,
+            treeIsAuthentic: verification.treeIsAuthentic,
+            trancheReward: tranche
+              ? {
+                  isClaimed: tranche.isClaimed,
+                  treesVerified: tranche.treesVerified,
+                }
+              : null,
+          };
+        },
+      ),
+    };
+  });
 }
 
 function buildMilestoneTrancheVerifications(
@@ -550,6 +648,16 @@ export function createInMemoryPolicingStore(
             targetMilestone?.id ?? null,
             targetStage,
           ),
+          additionalTrancheReversals: loadAdditionalTrancheReversals(state, {
+            treeId: tree.id,
+            planterId: tree.planterId,
+            localBountyId: tree.localBountyId,
+            bountyMode: bounty?.mode ?? null,
+            treeIsAuthentic: tree.isAuthentic,
+            resolution: input.resolution,
+            reportMilestoneId: report.milestoneId ?? null,
+            targetStage,
+          }),
         };
 
         const plan = planReportResolution(
@@ -954,6 +1062,16 @@ export function createInMemoryPolicingStore(
             targetMilestone?.id ?? null,
             targetStage,
           ),
+          additionalTrancheReversals: loadAdditionalTrancheReversals(state, {
+            treeId: tree.id,
+            planterId: tree.planterId,
+            localBountyId: tree.localBountyId,
+            bountyMode: localBountyRecord?.mode ?? null,
+            treeIsAuthentic: tree.isAuthentic,
+            resolution: verdict.resolution,
+            reportMilestoneId: report.milestoneId ?? null,
+            targetStage,
+          }),
         };
         const plan = planReportResolution(
           snapshot,

@@ -78,6 +78,7 @@ export function planVerificationMaturity(
   const userPoints: UserPointAdjustment[] = [];
   const verifierRewards: VerifierClaimUpdate[] = [];
   const bountyRewards: BountyRewardAdjustment[] = [];
+  const isQuickPlanting = tree.bountyMode !== "SURVIVAL_ESCROW";
 
   if (tree.isAuthentic) {
     const planterReward = computeSoftCappedRefill({
@@ -92,6 +93,7 @@ export function planVerificationMaturity(
     });
 
     if (
+      isQuickPlanting &&
       tree.localBountyId !== null &&
       tree.planterBountyReward?.isClaimed !== true
     ) {
@@ -128,6 +130,7 @@ export function planVerificationMaturity(
     });
 
     if (
+      isQuickPlanting &&
       tree.localBountyId !== null &&
       verification.bountyReward?.isClaimed !== true
     ) {
@@ -569,6 +572,46 @@ export function planReportResolution(
             delta: -1,
             createIfMissing: false,
           });
+        }
+      }
+    }
+
+    if (isSurvivalEscrow && tree.localBountyId !== null) {
+      const localBountyId = tree.localBountyId;
+      for (const entry of snapshot.additionalTrancheReversals ?? []) {
+        if (entry.stage === milestoneStage) {
+          continue;
+        }
+        if (
+          entry.planterTrancheReward !== null &&
+          !entry.planterTrancheReward.isClaimed &&
+          entry.planterTrancheReward.treesPlanted > 0
+        ) {
+          trancheRewards.push({
+            userId: tree.planterId,
+            localBountyId,
+            stage: entry.stage,
+            field: "treesPlanted",
+            delta: -1,
+            createIfMissing: false,
+          });
+        }
+        for (const verification of entry.verifications) {
+          if (
+            verification.treeIsAuthentic &&
+            verification.trancheReward !== null &&
+            !verification.trancheReward.isClaimed &&
+            verification.trancheReward.treesVerified > 0
+          ) {
+            trancheRewards.push({
+              userId: verification.verifierId,
+              localBountyId,
+              stage: entry.stage,
+              field: "treesVerified",
+              delta: -1,
+              createIfMissing: false,
+            });
+          }
         }
       }
     }

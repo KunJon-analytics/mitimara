@@ -1,5 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { MilestoneStage } from "@/generated/prisma/enums";
+import type {
+  LocalBountyMode,
+  MilestoneStage,
+} from "@/generated/prisma/enums";
 import {
   MIN_POLICING_POINTS,
   epochShareWeights,
@@ -14,6 +17,7 @@ import {
   planReportResolutionTrust,
 } from "../rules";
 import type {
+  AdditionalTrancheReversalSnapshot,
   DisputePanelAssignmentDto,
   DisputePanelVoteResult,
   EpochShareMint,
@@ -80,6 +84,108 @@ async function loadSettledTargetMilestone(
     status: target.status,
     stage: target.stage,
   };
+}
+
+function getAdditionalReversalStages(
+  reportMilestoneId: string | null,
+  targetStage: MilestoneStage,
+): MilestoneStage[] {
+  if (reportMilestoneId === null) {
+    return (["PLANTING", "SURVIVAL_90D", "SURVIVAL_365D"] as const).filter(
+      (stage) => stage !== targetStage,
+    );
+  }
+  if (targetStage === "PLANTING") {
+    return ["SURVIVAL_90D", "SURVIVAL_365D"];
+  }
+  if (targetStage === "SURVIVAL_90D") {
+    return ["SURVIVAL_365D"];
+  }
+  return [];
+}
+
+async function loadAdditionalTrancheReversals(
+  tx: Prisma.TransactionClient,
+  input: {
+    treeId: string;
+    planterId: string;
+    localBountyId: string | null;
+    bountyMode: LocalBountyMode | null;
+    treeIsAuthentic: boolean;
+    resolution: "AGREED" | "DECLINED";
+    reportMilestoneId: string | null;
+    targetStage: MilestoneStage | null;
+  },
+): Promise<AdditionalTrancheReversalSnapshot[]> {
+  if (
+    input.resolution !== "AGREED" ||
+    !input.treeIsAuthentic ||
+    input.localBountyId === null ||
+    input.bountyMode !== "SURVIVAL_ESCROW" ||
+    input.targetStage === null
+  ) {
+    return [];
+  }
+  const stages = getAdditionalReversalStages(
+    input.reportMilestoneId,
+    input.targetStage,
+  );
+  if (stages.length === 0) {
+    return [];
+  }
+  const milestones = await tx.treeMilestone.findMany({
+    where: {
+      treeId: input.treeId,
+      status: "VERIFIED_AUTHENTIC",
+      stage: { in: stages },
+    },
+    select: {
+      id: true,
+      stage: true,
+      verifications: {
+        select: {
+          verifierId: true,
+          treeIsAuthentic: true,
+        },
+      },
+    },
+  });
+  if (milestones.length === 0) {
+    return [];
+  }
+  const localBountyId = input.localBountyId;
+  const entries: AdditionalTrancheReversalSnapshot[] = [];
+  for (const milestone of milestones) {
+    const tranches = await loadBountyTrancheRewards(
+      tx,
+      localBountyId,
+      milestone.stage,
+    );
+    const planterTranche = tranches.get(input.planterId) ?? null;
+    entries.push({
+      stage: milestone.stage,
+      planterTrancheReward: planterTranche
+        ? {
+            isClaimed: planterTranche.isClaimed,
+            treesPlanted: planterTranche.treesPlanted,
+          }
+        : null,
+      verifications: milestone.verifications.map((verification) => {
+        const tranche = tranches.get(verification.verifierId) ?? null;
+        return {
+          verifierId: verification.verifierId,
+          treeIsAuthentic: verification.treeIsAuthentic,
+          trancheReward: tranche
+            ? {
+                isClaimed: tranche.isClaimed,
+                treesVerified: tranche.treesVerified,
+              }
+            : null,
+        };
+      }),
+    });
+  }
+  return entries;
 }
 
 async function applyReportResolutionTrustAdjustments(
@@ -477,6 +583,19 @@ export function createPolicingStore(
         tree.localBountyId,
         targetMilestone?.stage ?? null,
       );
+      const additionalTrancheReversals = await loadAdditionalTrancheReversals(
+        tx,
+        {
+          treeId: tree.id,
+          planterId: tree.planterId,
+          localBountyId: tree.localBountyId,
+          bountyMode: tree.localBounty?.mode ?? null,
+          treeIsAuthentic: tree.isAuthentic,
+          resolution: input.resolution,
+          reportMilestoneId: report.milestoneId ?? null,
+          targetStage: targetMilestone?.stage ?? null,
+        },
+      );
       const milestoneVerificationRows =
         targetMilestone !== null
           ? await tx.milestoneVerification.findMany({
@@ -537,6 +656,7 @@ export function createPolicingStore(
             };
           },
         ),
+        additionalTrancheReversals,
       };
 
       const plan = planReportResolution(
@@ -970,6 +1090,19 @@ export function createPolicingStore(
         tree.localBountyId,
         targetMilestone?.stage ?? null,
       );
+      const additionalTrancheReversals = await loadAdditionalTrancheReversals(
+        tx,
+        {
+          treeId: tree.id,
+          planterId: tree.planterId,
+          localBountyId: tree.localBountyId,
+          bountyMode: tree.localBounty?.mode ?? null,
+          treeIsAuthentic: tree.isAuthentic,
+          resolution: verdict.resolution,
+          reportMilestoneId: report.milestoneId ?? null,
+          targetStage: targetMilestone?.stage ?? null,
+        },
+      );
       const milestoneVerificationRows =
         targetMilestone !== null
           ? await tx.milestoneVerification.findMany({
@@ -1030,6 +1163,7 @@ export function createPolicingStore(
             };
           },
         ),
+        additionalTrancheReversals,
       };
       const plan = planReportResolution(
         snapshot,

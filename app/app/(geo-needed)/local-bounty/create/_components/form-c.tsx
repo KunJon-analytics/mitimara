@@ -119,7 +119,7 @@ export function FormC() {
     form.formState.errors.startDate?.message ??
     form.formState.errors.endDate?.message ??
     form.formState.errors.root?.message ??
-    (rangeInvalid ? "End date must be later than start date." : null);
+    (rangeInvalid ? "End date cannot be before start date." : null);
 
   function onSubmit(values: CreateBountySchema) {
     startTransition(async () => {

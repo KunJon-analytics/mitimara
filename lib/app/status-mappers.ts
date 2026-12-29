@@ -291,7 +291,7 @@ export function getLocalBountyStatus(
   }
 
   if (current < start) return "UPCOMING";
-  if (current >= end) return "ENDED";
+  if (current > end) return "ENDED";
   return "LIVE";
 }
 
@@ -310,7 +310,7 @@ export function getLocalBountyCountdown(
   const remaining = Math.max(0, target - now.getTime());
 
   if (!Number.isFinite(remaining) || remaining <= 0) {
-    return status === "UPCOMING" ? "Starting now" : "Ended";
+    return status === "UPCOMING" ? "Starting now" : "Ending now";
   }
 
   const formatted = formatRemaining(remaining);

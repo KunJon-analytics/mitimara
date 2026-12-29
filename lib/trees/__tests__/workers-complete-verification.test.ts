@@ -286,6 +286,64 @@ describe("TreeWorkers.completeVerification", () => {
     ).toBe(500);
   });
 
+  it("skips creating or incrementing ParticipantRewards for SURVIVAL_ESCROW bounties", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ id: PLANTER_ID, username: "planter", points: 10 }),
+          makeUser({ id: VERIFIER_ID, username: "verifier", points: 7 }),
+        ],
+        localBounties: [
+          makeBounty({ id: "bounty-1", mode: "SURVIVAL_ESCROW" }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            status: "VERIFIED",
+            isAuthentic: true,
+            localBountyId: "bounty-1",
+          }),
+        ],
+        verifications: [
+          makeVerification({
+            id: "verification-1",
+            verifierId: VERIFIER_ID,
+            treeIsAuthentic: true,
+          }),
+        ],
+        participantRewards: [
+          makeReward({
+            id: "reward-planter",
+            userId: PLANTER_ID,
+            treesPlanted: 2,
+            isClaimed: false,
+          }),
+        ],
+      },
+    });
+    const steps = createSimulatedTreeStepPort({ events: harness.events });
+
+    const result = await harness.workers.completeVerification(
+      "tree-1",
+      steps,
+    );
+
+    expect(result).toEqual({ outcome: "matured" });
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.verifications.find(
+        (verification) => verification.id === "verification-1",
+      )?.rewardClaimed,
+    ).toBe(true);
+    expect(snapshot.participantRewards).toHaveLength(1);
+    expect(snapshot.participantRewards[0]).toMatchObject({
+      id: "reward-planter",
+      treesPlanted: 2,
+      treesVerified: 0,
+    });
+  });
+
   it("returns ignored and emits nothing for a non-VERIFIED tree", async () => {
     const harness = createTestTreeHarness({
       now: NOW,

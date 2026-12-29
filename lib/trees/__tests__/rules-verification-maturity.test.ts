@@ -177,6 +177,57 @@ describe("planVerificationMaturity", () => {
     expect(plan!.bountyRewards).toEqual([]);
   });
 
+  it("skips ParticipantReward adjustments for SURVIVAL_ESCROW while keeping points and verifier rewards", () => {
+    const verifications = [
+      {
+        id: "verification-1",
+        verifierId: "verifier-1",
+        treeIsAuthentic: true,
+        rewardClaimed: false,
+        verifierPoints: 5,
+        bountyReward: { isClaimed: false, treesVerified: 0 },
+      },
+    ];
+    const survivalPlan = planVerificationMaturity(
+      makeSnapshot({ bountyMode: "SURVIVAL_ESCROW" }, verifications),
+    );
+    expect(survivalPlan).not.toBeNull();
+    expect(survivalPlan!.bountyRewards).toEqual([]);
+    expect(survivalPlan!.userPoints).toEqual([
+      { userId: "planter-1", ecosystemDelta: 30, policingDelta: 0 },
+      { userId: "verifier-1", ecosystemDelta: 6, policingDelta: 0 },
+    ]);
+    expect(survivalPlan!.verifierRewards).toEqual([
+      {
+        verificationId: "verification-1",
+        verifierId: "verifier-1",
+        rewardClaimed: true,
+      },
+    ]);
+
+    for (const bountyMode of ["QUICK_PLANTING", undefined] as const) {
+      const plan = planVerificationMaturity(
+        makeSnapshot({ bountyMode }, verifications),
+      );
+      expect(plan!.bountyRewards).toEqual([
+        {
+          userId: "planter-1",
+          localBountyId: "bounty-1",
+          field: "treesPlanted",
+          delta: 1,
+          createIfMissing: true,
+        },
+        {
+          userId: "verifier-1",
+          localBountyId: "bounty-1",
+          field: "treesVerified",
+          delta: 1,
+          createIfMissing: true,
+        },
+      ]);
+    }
+  });
+
   it("soft-caps planter and verifier maturity credits at the 500 activity cap", () => {
     const nearCap = planVerificationMaturity({
       tree: {

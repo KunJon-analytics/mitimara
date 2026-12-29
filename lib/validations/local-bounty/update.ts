@@ -58,7 +58,7 @@ export const updateBountySchema = z
       }
     },
     {
-      message: "End date must be later than start date",
+      message: "End date cannot be before start date",
       path: ["startDate", "endDate"],
     }
   );

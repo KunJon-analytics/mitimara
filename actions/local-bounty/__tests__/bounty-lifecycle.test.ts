@@ -63,6 +63,7 @@ describe("updateBountyHunt lifecycle hardening", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
+    mocks.tree.count.mockResolvedValue(0);
     mocks.transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
@@ -124,6 +125,26 @@ describe("updateBountyHunt lifecycle hardening", () => {
       success: false,
       error:
         "Another deposit payment is already in progress for this local bounty",
+    });
+    expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("blocks edits when trees already reference the Local Bounty", async () => {
+    mocks.localBounty.findUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "QUICK_PLANTING",
+    });
+    mocks.payment.findFirst.mockResolvedValue(null);
+    mocks.tree.count.mockResolvedValue(1);
+
+    const result = await updateBountyHunt(baseUpdate({ totalBounty: 5 }));
+
+    expect(result).toEqual({
+      success: false,
+      error: "This Local Bounty already has planted Trees and cannot be edited.",
     });
     expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();

@@ -67,7 +67,7 @@ export const localBountyAmountSchema = z.coerce
 export const notBeforeTodayRefinement = (value: Date) =>
   value.getTime() >= startOfDay(new Date()).getTime();
 
-// add refine to ensure end date is greater than start date
+// add refine to ensure end date is not before start date (1-day drives allowed)
 // and start date is not later than today
 
 export function getCreateDefaultValues(): {
@@ -116,7 +116,7 @@ export const createBountySchema = z
         message: "Radius must be at least 0.1 km.",
       })
       .max(1000, {
-        message: "Radius must be less than 1000 km.",
+        message: "Radius must be at most 1000 km.",
       }),
 
     startDate: z.coerce
@@ -151,7 +151,7 @@ export const createBountySchema = z
       }
     },
     {
-      message: "End date must be later than start date",
+      message: "End date cannot be before start date",
       path: ["startDate", "endDate"], // path of error
     }
   );
@@ -175,7 +175,7 @@ export const formASchema = z.object({
       message: "Radius must be at least 0.1 km.",
     })
     .max(1000, {
-      message: "Radius must be less than 1000 km.",
+      message: "Radius must be at most 1000 km.",
     }),
 });
 
@@ -212,7 +212,7 @@ export const formBSchema = z
       }
     },
     {
-      message: "End date must be later than start date",
+      message: "End date cannot be before start date",
       path: ["startDate", "endDate"],
     }
   );
