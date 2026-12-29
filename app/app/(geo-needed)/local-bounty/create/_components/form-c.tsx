@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { endOfDay, format } from "date-fns";
 import { AlertCircle, Calendar, Coins, MapPin } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -126,6 +126,7 @@ export function FormC() {
       try {
         const result = await createBounty({
           ...values,
+          endDate: endOfDay(values.endDate),
           mode,
         });
         if (result.success) {

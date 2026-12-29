@@ -341,7 +341,6 @@ export function createPrismaPaymentPorts(
                 select: {
                   totalBounty: true,
                   creatorId: true,
-                  endDate: true,
                   paymentId: true,
                 },
               });
@@ -372,17 +371,6 @@ export function createPrismaPaymentPorts(
                   "store",
                   "conflict",
                   "Payment amount does not match the local bounty total",
-                );
-              }
-
-              if (
-                bounty.endDate instanceof Date &&
-                bounty.endDate.getTime() <= clock().getTime()
-              ) {
-                throw new PaymentPortError(
-                  "store",
-                  "conflict",
-                  "Local bounty end date has already passed. Update the bounty dates before depositing.",
                 );
               }
 

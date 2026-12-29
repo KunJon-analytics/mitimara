@@ -17,6 +17,9 @@ export const onIncompletePaymentFound: OnIncompletePaymentFound = async (
     });
   } catch (error) {
     console.error("onIncompletePaymentFound", error);
+    toast.error(
+      "A previous Pi payment needs attention. Reopen MitiMara in Pi Browser to retry.",
+    );
   }
 };
 

@@ -352,6 +352,9 @@ describe("Pi client payment callbacks", () => {
       paymentId: "pay-incomplete-fail",
     });
     expect(errorSpy).toHaveBeenCalledWith("onIncompletePaymentFound", error);
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "A previous Pi payment needs attention. Reopen MitiMara in Pi Browser to retry.",
+    );
     errorSpy.mockRestore();
   });
 

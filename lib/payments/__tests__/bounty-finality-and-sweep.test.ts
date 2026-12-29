@@ -1742,4 +1742,120 @@ describe("sweepExpiredBountyTranches finality, empty tranches, dust, and QUICK_P
     });
     expect(fake.prisma.$transaction).not.toHaveBeenCalled();
   });
+
+  it("skips a fully settled survival bounty with claimed active survival rows without tree.count queries or updates", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        {
+          id: "bounty-1",
+          totalBounty: 100,
+          bountyClaimed: 100,
+          paymentId: "pay-fund",
+          mode: "SURVIVAL_ESCROW",
+          endDate: new Date(NOW.getTime() - 411 * DAY_MS),
+        },
+      ],
+      tranches: [
+        {
+          id: "planting-claimed",
+          localBountyId: "bounty-1",
+          stage: "PLANTING",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 27,
+        },
+        {
+          id: "survival-90-claimed",
+          localBountyId: "bounty-1",
+          stage: "SURVIVAL_90D",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 31.5,
+        },
+        {
+          id: "survival-365-claimed",
+          localBountyId: "bounty-1",
+          stage: "SURVIVAL_365D",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 31.5,
+        },
+      ],
+      pots: { [POT_NAME]: 0 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 0,
+      swept365Count: 0,
+      sweptQuickCount: 0,
+      totalSweptPi: 0,
+    });
+    expect(fake.prisma.tree.count).not.toHaveBeenCalled();
+    expect(fake.prisma.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(fake.prisma.pot.updateMany).not.toHaveBeenCalled();
+    expect(fake.bounties[0]).toMatchObject({
+      bountyClaimed: 100,
+      survival90SweptAt: null,
+      survival365SweptAt: null,
+    });
+  });
+
+  it("clamps the swept delta to remainingStroops so bountyClaimed never exceeds totalBounty", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        {
+          id: "bounty-1",
+          totalBounty: 100,
+          bountyClaimed: 50,
+          paymentId: "pay-fund",
+          mode: "SURVIVAL_ESCROW",
+          endDate: new Date(NOW.getTime() - 121 * DAY_MS),
+        },
+      ],
+      tranches: [
+        {
+          id: "overclaimed-365",
+          localBountyId: "bounty-1",
+          stage: "SURVIVAL_365D",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 40,
+        },
+      ],
+      pots: { [POT_NAME]: 0 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 1,
+      swept90Count: 1,
+      swept365Count: 0,
+      sweptQuickCount: 0,
+      totalSweptPi: 50,
+    });
+    expect(fake.bounties[0]?.bountyClaimed).toBeCloseTo(100, 7);
+    expect(fake.pots.get(POT_NAME)).toBeCloseTo(50, 7);
+  });
 });

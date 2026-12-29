@@ -516,7 +516,6 @@ describe("createPrismaPaymentStores — payments", () => {
       select: {
         totalBounty: true,
         creatorId: true,
-        endDate: true,
         paymentId: true,
       },
     });
@@ -631,7 +630,7 @@ describe("createPrismaPaymentStores — payments", () => {
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
   });
 
-  it("rejects LOCAL_BOUNTY completion when endDate has passed and rolls back the transaction", async () => {
+  it("completes and funds LOCAL_BOUNTY even when endDate has passed", async () => {
     const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
@@ -645,18 +644,42 @@ describe("createPrismaPaymentStores — payments", () => {
       paymentId: null,
       endDate: NOW,
     });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
 
     await expect(
       stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
-    ).rejects.toMatchObject({
-      name: "PaymentPortError",
-      port: "store",
-      reason: "conflict",
-      message:
-        "Local bounty end date has already passed. Update the bounty dates before depositing.",
+    ).resolves.toEqual({
+      transitioned: true,
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
     });
-    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      select: {
+        totalBounty: true,
+        creatorId: true,
+        paymentId: true,
+      },
+    });
+    expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
+      where: { id: "bounty-1", paymentId: null },
+      data: {
+        paymentId: "pay-1",
+        bountyClaimed: {
+          increment: floorToStroops(10 * localBountyLogicConfig.tax),
+        },
+      },
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "creator-1" },
+      data: {
+        points: {
+          increment: localBountyLogicConfig.minCreatorPoints,
+        },
+      },
+    });
   });
 
   it("rejects LOCAL_BOUNTY completion when totalBounty changed and rolls back the transaction", async () => {

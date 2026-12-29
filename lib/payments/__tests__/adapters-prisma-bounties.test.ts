@@ -105,7 +105,7 @@ describe("createPrismaPaymentStores — bounties", () => {
     });
   });
 
-  it("rejects completion when the bounty endDate has passed before booking tax or stake", async () => {
+  it("completes and funds when the bounty endDate has passed", async () => {
     const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
@@ -119,15 +119,26 @@ describe("createPrismaPaymentStores — bounties", () => {
       paymentId: null,
       endDate: NOW,
     });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
 
     await expect(
       stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
-    ).rejects.toMatchObject({
-      name: "PaymentPortError",
-      port: "store",
-      reason: "conflict",
+    ).resolves.toEqual({
+      transitioned: true,
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
     });
-    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
+      where: { id: "bounty-1", paymentId: null },
+      data: {
+        paymentId: "pay-1",
+        bountyClaimed: { increment: 1 },
+      },
+    });
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "creator-1" },
+      data: { points: { increment: 5 } },
+    });
   });
 });

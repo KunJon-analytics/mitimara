@@ -320,17 +320,12 @@ export function createU2APaymentMethods(
             "Payment amount does not match the local bounty total",
           );
         }
-        const currentNow = (deps.now ?? (() => new Date()))();
-        if (
-          bounty.endDate &&
-          bounty.endDate.getTime() <= currentNow.getTime()
-        ) {
-          return paymentFailure(
-            "payment_conflict",
-            409,
-            "Local bounty end date has already passed. Update the bounty dates before depositing.",
-          );
-        }
+        // `endDate` is intentionally checked only at approve/reserve before the
+        // user signs on-chain. Once Horizon has verified the transfer, completing
+        // and funding the bounty prevents permanently stranding Pi and blocking
+        // Pi SDK payments (an expired funded bounty settles cleanly through
+        // `sweepExpiredBountyTranches`). Keep the paymentId and totalBounty checks
+        // as defense-in-depth against corrupted legacy rows.
       }
 
       const completion = await stores.payments.completeU2A({

@@ -53,6 +53,28 @@ function baseParams(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function parseDateSchemas(startDate: Date, endDate: Date) {
+  return {
+    create: createBountySchema.safeParse(baseParams({ startDate, endDate })),
+    formB: formBSchema.safeParse({
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 5,
+      startDate,
+      endDate,
+    }),
+    update: updateBountySchema.safeParse({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 5,
+      startDate,
+      endDate,
+    }),
+  };
+}
+
 describe("local bounty mode validation", () => {
   it("rejects explicit QUICK_PLANTING at 10 Pi or more with a clear message", () => {
     const result = createBountySchema.safeParse(
@@ -134,6 +156,66 @@ describe("local bounty validation hardening", () => {
         endDate: staleEnd,
       });
       expect(updateResult.success).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("accepts a UTC+8 client's today midnight and rejects its yesterday on a UTC server", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T02:00:00.000Z"));
+      const todayMidnight = new Date("2026-12-28T16:00:00.000Z");
+      const yesterdayMidnight = new Date("2026-12-27T16:00:00.000Z");
+
+      const accepted = parseDateSchemas(todayMidnight, todayMidnight);
+      expect(accepted.create.success).toBe(true);
+      expect(accepted.formB.success).toBe(true);
+      expect(accepted.update.success).toBe(true);
+
+      const rejected = parseDateSchemas(yesterdayMidnight, yesterdayMidnight);
+      for (const result of [
+        rejected.create,
+        rejected.formB,
+        rejected.update,
+      ]) {
+        expect(result.success).toBe(false);
+        if (!result.success) {
+          expect(result.error.issues.map((issue) => issue.message)).toContain(
+            "The past is not allowed",
+          );
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("accepts a UTC-5 client's today midnight and rejects its yesterday on a UTC server", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T03:00:00.000Z"));
+      const todayMidnight = new Date("2026-12-28T05:00:00.000Z");
+      const yesterdayMidnight = new Date("2026-12-27T05:00:00.000Z");
+
+      const accepted = parseDateSchemas(todayMidnight, todayMidnight);
+      expect(accepted.create.success).toBe(true);
+      expect(accepted.formB.success).toBe(true);
+      expect(accepted.update.success).toBe(true);
+
+      const rejected = parseDateSchemas(yesterdayMidnight, yesterdayMidnight);
+      for (const result of [
+        rejected.create,
+        rejected.formB,
+        rejected.update,
+      ]) {
+        expect(result.success).toBe(false);
+        if (!result.success) {
+          expect(result.error.issues.map((issue) => issue.message)).toContain(
+            "The past is not allowed",
+          );
+        }
+      }
     } finally {
       vi.useRealTimers();
     }
@@ -274,12 +356,12 @@ describe("local bounty validation hardening", () => {
     }
   });
 
-  it("rejects yesterday 23:59:59 and accepts today 00:00:00 for start and end dates", () => {
+  it("rejects dates older than 24 hours and accepts today 00:00:00 for start and end dates", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
       const today = new Date(2026, 11, 29, 0, 0, 0);
-      const yesterday = new Date(2026, 11, 28, 23, 59, 59);
+      const tooOld = new Date(2026, 11, 27, 23, 59, 59);
       const later = new Date(2026, 11, 30, 12, 0, 0);
 
       expect(
@@ -309,7 +391,7 @@ describe("local bounty validation hardening", () => {
       ).toBe(true);
 
       const createPastStart = createBountySchema.safeParse(
-        baseParams({ startDate: yesterday, endDate: later }),
+        baseParams({ startDate: tooOld, endDate: later }),
       );
       expect(createPastStart.success).toBe(false);
       if (!createPastStart.success) {
@@ -318,7 +400,7 @@ describe("local bounty validation hardening", () => {
         );
       }
       const createPastEnd = createBountySchema.safeParse(
-        baseParams({ startDate: today, endDate: yesterday }),
+        baseParams({ startDate: today, endDate: tooOld }),
       );
       expect(createPastEnd.success).toBe(false);
       if (!createPastEnd.success) {
@@ -328,8 +410,8 @@ describe("local bounty validation hardening", () => {
       }
 
       for (const dates of [
-        { startDate: yesterday, endDate: later },
-        { startDate: today, endDate: yesterday },
+        { startDate: tooOld, endDate: later },
+        { startDate: today, endDate: tooOld },
       ]) {
         const formBResult = formBSchema.safeParse({
           title: "Park cleanup",
@@ -566,15 +648,15 @@ describe("createBounty action mode persistence", () => {
       error: "Total bounty can have at most 7 decimal places.",
     });
 
-    const yesterday = new Date(
+    const pastDate = new Date(
       new Date().getFullYear(),
       new Date().getMonth(),
-      new Date().getDate() - 1,
+      new Date().getDate() - 2,
       23,
       59,
       59,
     );
-    const past = await createBounty(baseParams({ startDate: yesterday }));
+    const past = await createBounty(baseParams({ startDate: pastDate }));
     expect(past).toEqual({
       success: false,
       error: "The past is not allowed",

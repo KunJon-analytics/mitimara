@@ -3,7 +3,7 @@
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { isPast, startOfDay } from "date-fns";
+import { endOfDay, isPast, startOfDay } from "date-fns";
 import { Info, Sprout, Timer } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -99,6 +99,7 @@ export function EditGeneralInfo({
       try {
         const result = await updateBountyHunt({
           ...values,
+          endDate: endOfDay(values.endDate),
           mode,
         });
         if (result.success) {

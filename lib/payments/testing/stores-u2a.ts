@@ -199,13 +199,6 @@ export function createInMemoryU2APorts(
             "Payment amount does not match the local bounty total",
           );
         }
-        if (bounty.endDate.getTime() <= clock().getTime()) {
-          throw new PaymentPortError(
-            "store",
-            "conflict",
-            "Local bounty end date has already passed. Update the bounty dates before depositing.",
-          );
-        }
         if (!users.has(bounty.creatorId)) {
           throw new PaymentPortError(
             "store",

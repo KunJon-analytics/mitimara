@@ -1,4 +1,3 @@
-import { startOfDay } from "date-fns";
 import { z } from "zod";
 
 import { MAX_LOCAL_BOUNTY_PI, survivalEscrowConfig } from "@/config/rules";
@@ -64,8 +63,16 @@ export const localBountyAmountSchema = z.coerce
     message: "Total bounty can have at most 7 decimal places.",
   });
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * In any timezone on Earth (UTC-12 through UTC+14), today's local midnight is
+ * always within (Date.now() - 24h, Date.now()], while yesterday's local midnight
+ * is always >= 24h ago. Comparing against Date.now() - 24h avoids rejecting
+ * "today" for non-UTC clients on a UTC server.
+ */
 export const notBeforeTodayRefinement = (value: Date) =>
-  value.getTime() >= startOfDay(new Date()).getTime();
+  value.getTime() > Date.now() - MS_PER_DAY;
 
 // add refine to ensure end date is not before start date (1-day drives allowed)
 // and start date is not later than today

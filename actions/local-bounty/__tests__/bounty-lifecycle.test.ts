@@ -151,34 +151,37 @@ describe("updateBountyHunt lifecycle hardening", () => {
   });
 
   it("blocks edits whose end date has already passed", async () => {
-    const now = new Date();
-    const today = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      0,
-      0,
-      0,
-    );
-    const yesterday = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - 1,
-      23,
-      59,
-      59,
-    );
-    const result = await updateBountyHunt(
-      baseUpdate({ startDate: today, endDate: yesterday }),
-    );
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
 
-    expect(result).toEqual({
-      success: false,
-      error: "The past is not allowed",
-    });
-    expect(mocks.transaction).not.toHaveBeenCalled();
-    expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
-    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+      const tooOld = new Date(2026, 11, 27, 23, 59, 59);
+      const past = await updateBountyHunt(
+        baseUpdate({ startDate: tooOld, endDate: tooOld }),
+      );
+      expect(past).toEqual({
+        success: false,
+        error: "The past is not allowed",
+      });
+      expect(mocks.transaction).not.toHaveBeenCalled();
+      expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+
+      const earlierToday = new Date(2026, 11, 28, 22, 0, 0);
+      const earlierEnd = new Date(2026, 11, 28, 23, 0, 0);
+      const expiredEnd = await updateBountyHunt(
+        baseUpdate({ startDate: earlierToday, endDate: earlierEnd }),
+      );
+      expect(expiredEnd).toEqual({
+        success: false,
+        error: "End date must be in the future",
+      });
+      expect(mocks.transaction).not.toHaveBeenCalled();
+      expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("retries a P2034 serialization conflict and succeeds on a later attempt", async () => {

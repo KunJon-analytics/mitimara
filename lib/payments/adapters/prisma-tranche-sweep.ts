@@ -209,6 +209,21 @@ async function sweepSurvivalBounty(
           };
         });
 
+        const maxRemainingStroops = remainingStroops(
+          bounty.totalBounty,
+          bounty.bountyClaimed,
+        );
+        const hasStampableEmptyStage = infos.some(
+          (info) =>
+            info.stage !== "PLANTING" &&
+            !info.alreadyStamped &&
+            info.unlocked &&
+            info.activeRowCount === 0,
+        );
+        if (maxRemainingStroops <= 0 && !hasStampableEmptyStage) {
+          return null;
+        }
+
         const blockedByPending = new Map<SurvivalTrancheStage, boolean>();
         for (const info of infos) {
           if (
@@ -296,6 +311,7 @@ async function sweepSurvivalBounty(
           }
         }
 
+        deltaStroops = Math.min(deltaStroops, maxRemainingStroops);
         if (deltaStroops === 0 && !stamp90 && !stamp365) {
           return null;
         }

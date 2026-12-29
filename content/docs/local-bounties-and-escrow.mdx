@@ -39,7 +39,7 @@ A tranche does not open for claims or sweeping while any unarchived Tree in that
 
 ### Empty tranches sweep cleanly
 
-If a survival tranche has no eligible verified Trees — for example, nobody's Tree survived to 90 days — that tranche does not sit locked forever. Empty survival tranches **sweep to the Planter / Verifier Rewards Pot**, where they fund future Reward Epochs for open-world planters and verifiers. The same clean sweep returns empty `PLANTING` tranches, unclaimed `QUICK_PLANTING` remainders, and rounding dust left after all claims in a tranche to the Planter / Verifier Rewards Pot, so no Pi is stranded and no unclaimed dust dilutes other stages.
+If a survival tranche has no eligible verified Trees — for example, nobody's Tree survived to 90 days — that tranche does not sit locked forever. Empty survival tranches **sweep to the Planter / Verifier Rewards Pot**, where they fund future Reward Epochs for open-world planters and verifiers. Empty `PLANTING` tranches sweep the same way, and once every active participant in a tranche (or in a `QUICK_PLANTING` bounty) has claimed, any `QUICK_PLANTING` remainder and rounding dust left after those claims also sweep to the Planter / Verifier Rewards Pot. Active participant shares stay reserved for their participants until claimed.
 
 ### No Track 2 shares on bounty Trees
 
