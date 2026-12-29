@@ -85,6 +85,7 @@ const DepositBountyModal = ({
     }
 
     startTransition(async () => {
+      let approvalFailed = false;
       try {
         if (!accessToken) {
           toast.error("Session expired, please sign in again.");
@@ -124,6 +125,7 @@ const DepositBountyModal = ({
             onCompleted,
             onCancelled: () => setOpen(false),
             onApprovalError: () => {
+              approvalFailed = true;
               setOpen(false);
               queryClient.invalidateQueries({
                 queryKey: ["bounty-draft", bountyId, session.id],
@@ -144,7 +146,7 @@ const DepositBountyModal = ({
         ) {
           logout();
           toast.error("Session expired, please sign in again.");
-        } else {
+        } else if (!approvalFailed) {
           toast.error("Could not start the Pi payment. Try again in Pi Browser.");
         }
       }

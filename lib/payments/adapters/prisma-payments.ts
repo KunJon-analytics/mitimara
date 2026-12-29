@@ -180,7 +180,7 @@ export function createPrismaPaymentPorts(
               }
 
               if (
-                input.callerId !== undefined &&
+                !input.callerId ||
                 bounty.creatorId !== input.callerId
               ) {
                 return "bounty_forbidden";

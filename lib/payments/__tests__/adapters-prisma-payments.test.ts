@@ -235,6 +235,29 @@ describe("createPrismaPaymentStores — payments", () => {
     },
   );
 
+  it("fails closed as bounty_forbidden when LOCAL_BOUNTY reserveU2A omits callerId", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      creatorId: "user-1",
+      paymentId: null,
+      totalBounty: 10,
+      endDate: new Date(NOW.getTime() + DAY_MS),
+    });
+
+    const result = await stores.payments.reserveU2A({
+      paymentId: "pay-bounty",
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+      now: NOW,
+    });
+
+    expect(result).toBe("bounty_forbidden");
+    expect(prisma.payment.findFirst).not.toHaveBeenCalled();
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+  });
+
   it("returns active_payment_exists when another non-cancelled LOCAL_BOUNTY payment targets the bounty", async () => {
     const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.findUnique.mockResolvedValueOnce(null);

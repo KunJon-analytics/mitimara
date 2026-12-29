@@ -90,7 +90,7 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
     retry: false,
     queryFn: async () => {
       const response = await fetch(
-        `/api/rewards/bounty-contest/${rewardId}`,
+        `/api/rewards/bounty-contest/${encodeURIComponent(rewardId)}`,
         {
           headers: { Authorization: `Bearer ${accessToken}` },
         },
@@ -121,7 +121,7 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
       <AuthGateCard
         title="Sign in to view this Local Bounty payout"
         description="Sign in with Pi Browser to see your reward details and claim your share."
-        redirect={`/app/rewards/bounty-contest/${rewardId}`}
+        redirect={`/app/rewards/bounty-contest/${encodeURIComponent(rewardId)}`}
       />
     );
   }

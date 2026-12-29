@@ -111,7 +111,7 @@ export function createInMemoryU2APorts(
           return "bounty_not_found";
         }
         if (
-          input.callerId !== undefined &&
+          !input.callerId ||
           bounty.creatorId !== input.callerId
         ) {
           return "bounty_forbidden";

@@ -489,4 +489,19 @@ describe("PaymentSettlement.approveU2A", () => {
       now: harness.now(),
     });
   });
+
+  it("fails closed in-memory when LOCAL_BOUNTY reserveU2A omits callerId", async () => {
+    const harness = createTestPaymentHarness({
+      seed: { bounties: [makeBounty()] },
+    });
+
+    const result = await harness.stores.ports.payments.reserveU2A({
+      paymentId: "pay-bounty",
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+
+    expect(result).toBe("bounty_forbidden");
+  });
 });

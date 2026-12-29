@@ -12,7 +12,6 @@ type RawBountyHuntTrancheReward = {
   treesPlanted: number;
   treesVerified: number;
   isClaimed: boolean;
-  claimedAmount: number | null;
 };
 
 type RawBountyHuntRow = Omit<BountyHuntDetail, "trancheRewards"> & {
@@ -96,7 +95,6 @@ export async function queryBountyHuntById(
           treesPlanted: true,
           treesVerified: true,
           isClaimed: true,
-          claimedAmount: true,
         },
       },
       _count: { select: { participantRewards: true } },

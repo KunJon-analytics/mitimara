@@ -684,7 +684,6 @@ describe("bounty queries", () => {
           treesPlanted: true,
           treesVerified: true,
           isClaimed: true,
-          claimedAmount: true,
         },
       },
       _count: { select: { participantRewards: true } },
@@ -798,6 +797,9 @@ describe("bounty queries", () => {
     expect(
       lastArgs(db.localBounty.findUnique).select.trancheRewards.select,
     ).not.toHaveProperty("id");
+    expect(
+      lastArgs(db.localBounty.findUnique).select.trancheRewards.select,
+    ).not.toHaveProperty("claimedAmount");
   });
 
   it("queryBountyHuntById omits participantRewards for QUICK_PLANTING bounties too", async () => {

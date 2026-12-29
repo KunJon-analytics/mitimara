@@ -220,7 +220,7 @@ export function buildTrancheRewardSummary(
     !reward.isClaimed &&
     !isSweptTranche(stage, bounty) &&
     decision.action === "reject" &&
-    (reward.pendingStageTrees ?? 0) > 0;
+    decision.message === PENDING_STAGE_TREES_MESSAGE;
 
   let status: TrancheRewardStatus;
   if (reward.isClaimed) {

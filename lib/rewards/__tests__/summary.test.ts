@@ -145,6 +145,31 @@ describe("buildTrancheRewardSummary", () => {
     expect(summary.reason).toBe(PENDING_STAGE_TREES_MESSAGE);
   });
 
+  it("does not mask permanent reject reasons with the pending finality hold", () => {
+    const input = baseInput();
+    const unfunded = buildTrancheRewardSummary({
+      ...input,
+      reward: { ...input.reward, pendingStageTrees: 2 },
+      bounty: { ...input.bounty, paymentId: null },
+    });
+
+    expect(unfunded.status).toBe("UNAVAILABLE");
+    expect(unfunded.claimable).toBe(false);
+    expect(unfunded.reason).toBe("Local bounty has not been funded");
+
+    const wrongMode = buildTrancheRewardSummary({
+      ...input,
+      reward: { ...input.reward, pendingStageTrees: 2 },
+      bounty: { ...input.bounty, mode: "QUICK_PLANTING" },
+    });
+
+    expect(wrongMode.status).toBe("UNAVAILABLE");
+    expect(wrongMode.claimable).toBe(false);
+    expect(wrongMode.reason).toBe(
+      "Reward is not part of a Survival Escrow bounty",
+    );
+  });
+
   it("keeps claimed and swept tranches terminal when pending stage trees remain", () => {
     const input = baseInput();
     const claimed = buildTrancheRewardSummary({

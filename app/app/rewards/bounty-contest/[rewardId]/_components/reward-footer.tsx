@@ -53,7 +53,7 @@ const RewardFooter = ({
 
         if (response.data.success) {
           toast.success(
-            "Bounty Claim submitted. Pi will arrive in your wallet soon (check your wallet in 2 minutes)."
+            "Bounty claim submitted. Pi is being sent directly to your wallet."
           );
           onClaimed?.();
           router.refresh();
