@@ -7,14 +7,23 @@ import {
   PiCallbacks,
 } from "@/types/pi";
 import axiosClient, { axiosConfig } from "../axios-client";
+import {
+  formatPiSdkErrorMessage,
+  isHttpUnauthorizedError,
+} from "./payment-client";
 
 export const onIncompletePaymentFound: OnIncompletePaymentFound = async (
   payment
 ) => {
   try {
-    await axiosClient.post("/payments/incomplete", {
+    const res = await axiosClient.post("/payments/incomplete", {
       paymentId: payment.identifier,
     });
+    if (
+      (res?.data as { outcome?: string } | undefined)?.outcome === "completed"
+    ) {
+      toast.success("Your previous Pi payment was completed.");
+    }
   } catch (error) {
     console.error("onIncompletePaymentFound", error);
     toast.error(
@@ -28,6 +37,16 @@ export type PiPaymentCallbackHooks = Readonly<{
   onCancelled?: () => void;
   onApprovalError?: (error: unknown) => void;
   successMessage?: string;
+  onApprovalStarted?: (paymentId: string) => void;
+  onApproved?: (paymentId: string) => void;
+  onCompletionStarted?: (paymentId: string, txid: string) => void;
+  onCompletionError?: (error: unknown, message: string) => void;
+  onError?: (
+    error: Error,
+    message: string,
+    payment?: PaymentDTO<PaymentDTOMemo>,
+  ) => void;
+  onAuthError?: (stage: "approve" | "complete", error: unknown) => void;
 }>;
 
 type CallbackErrorResponse = {
@@ -57,6 +76,17 @@ export function extractCallbackErrorMessage(
   return fallback;
 }
 
+function invokeHookSafely(label: string, fn?: () => void): void {
+  if (!fn) {
+    return;
+  }
+  try {
+    fn();
+  } catch (hookError) {
+    console.error(`${label} hook failed`, hookError);
+  }
+}
+
 export function createPiPaymentCallbacks(
   accessToken: string,
   hooks?: PiPaymentCallbackHooks
@@ -69,22 +99,33 @@ export function createPiPaymentCallbacks(
   };
 
   const onReadyForServerApproval = async (paymentId: string) => {
+    invokeHookSafely("onApprovalStarted", () =>
+      hooks?.onApprovalStarted?.(paymentId),
+    );
     try {
       await axiosClient.post(
         "/payments/approve",
         { paymentId },
         authConfig
       );
+      invokeHookSafely("onApproved", () => hooks?.onApproved?.(paymentId));
     } catch (error) {
       console.error("onReadyForServerApproval", error);
-      toast.error(
-        extractCallbackErrorMessage(error, "Failed to approve payment")
-      );
-      try {
-        hooks?.onApprovalError?.(error);
-      } catch (hookError) {
-        console.error("onApprovalError hook failed", hookError);
+      if (isHttpUnauthorizedError(error)) {
+        toast.error(
+          "Your Pi payment session expired. Sign in with Pi again to continue.",
+        );
+        invokeHookSafely("onAuthError", () =>
+          hooks?.onAuthError?.("approve", error),
+        );
+      } else {
+        toast.error(
+          extractCallbackErrorMessage(error, "Failed to approve payment")
+        );
       }
+      invokeHookSafely("onApprovalError", () =>
+        hooks?.onApprovalError?.(error),
+      );
       throw error;
     }
   };
@@ -93,6 +134,9 @@ export function createPiPaymentCallbacks(
     paymentId: string,
     txid: string
   ) => {
+    invokeHookSafely("onCompletionStarted", () =>
+      hooks?.onCompletionStarted?.(paymentId, txid),
+    );
     try {
       await axiosClient.post(
         "/payments/complete",
@@ -100,36 +144,49 @@ export function createPiPaymentCallbacks(
         authConfig
       );
       toast.success(hooks?.successMessage ?? "Payment successfully completed");
-      try {
-        hooks?.onCompleted?.();
-      } catch (hookError) {
-        console.error("onCompleted hook failed", hookError);
-      }
+      invokeHookSafely("onCompleted", () => hooks?.onCompleted?.());
     } catch (error) {
       console.error("onReadyForServerCompletion", error);
-      toast.error(
-        extractCallbackErrorMessage(error, "Failed to complete payment")
-      );
+      if (isHttpUnauthorizedError(error)) {
+        toast.error(
+          "Your payment was submitted, but your session expired before confirmation. Sign in with Pi again to finish — do not pay twice.",
+        );
+        invokeHookSafely("onAuthError", () =>
+          hooks?.onAuthError?.("complete", error),
+        );
+      } else {
+        const message = extractCallbackErrorMessage(
+          error,
+          "Failed to complete payment",
+        );
+        toast.error(message);
+        invokeHookSafely("onCompletionError", () =>
+          hooks?.onCompletionError?.(error, message),
+        );
+      }
     }
   };
 
   const onCancel = (paymentId: string) => {
-    try {
-      hooks?.onCancelled?.();
-    } catch (hookError) {
-      console.error("onCancelled hook failed", hookError);
-    }
+    invokeHookSafely("onCancelled", () => hooks?.onCancelled?.());
     toast.error("Payment was cancelled");
-    return axiosClient.post("/payments/cancel", { paymentId }, authConfig);
+    return (async () => {
+      try {
+        await axiosClient.post("/payments/cancel", { paymentId }, authConfig);
+      } catch (error) {
+        console.error("onCancel", error);
+      }
+    })();
   };
 
   const onError = (error: Error, payment?: PaymentDTO<PaymentDTOMemo>) => {
     console.error("onError", error);
-    toast.error(error.message);
-    if (payment) {
-      console.log(payment);
-      // handle the error accordingly send notification to admin
-    }
+    const message = formatPiSdkErrorMessage(
+      error,
+      "Pi Wallet reported an error. Please try again.",
+    );
+    toast.error(message);
+    invokeHookSafely("onError", () => hooks?.onError?.(error, message, payment));
   };
 
   return {

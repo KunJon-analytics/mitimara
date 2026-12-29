@@ -7,6 +7,7 @@ import {
   startTransition,
   useCallback,
   useContext,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,9 +25,15 @@ import {
 } from "@/lib/auth/pi-sign-in";
 import { onIncompletePaymentFound } from "@/lib/pi/callbacks";
 import {
+  formatPiSdkErrorMessage,
+  isUserCancelledPiError,
+} from "@/lib/pi/payment-client";
+import { ensurePiSdkReady } from "@/lib/pi/sdk-store";
+import {
   AuthResultSchema,
   defaultSession,
   LoginParams,
+  sessionSchema,
   SessionData,
 } from "@/lib/validations/session";
 import useSession from "@/hooks/use-session";
@@ -89,12 +96,28 @@ function getPiBrowserSnapshot(): boolean {
 
 const getServerIsPiBrowser = () => false;
 
+export type ReauthForPaymentsResult =
+  | {
+      ok: true;
+      accessToken: string;
+      session: SessionData;
+      accountChanged: boolean;
+    }
+  | {
+      ok: false;
+      reason: "not_pi_browser" | "no_pi_sdk" | "cancelled" | "failed";
+      message: string;
+    };
+
 type SessionContextType = {
   session: SessionData;
   isPending: boolean;
   accessToken: string;
   isPiBrowser: boolean;
   canUsePiSignIn: boolean;
+  hasNativePaymentsAuth: boolean;
+  invalidateNativePaymentsAuth: () => void;
+  reauthenticateForPayments: () => Promise<ReauthForPaymentsResult>;
   login: (params?: LoginParams) => Promise<void>;
   completeExternalSignIn: (accessToken: string) => void;
   logout: () => void;
@@ -110,6 +133,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     "access-token",
     "",
   );
+  const [hasNativePaymentsAuth, setHasNativePaymentsAuth] = useState(false);
   const isPiBrowser = useSyncExternalStore(
     subscribePiBrowser,
     getPiBrowserSnapshot,
@@ -117,7 +141,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
   const router = useRouter();
 
-  const { data, status, mutate, mutateStatus, isLoading } =
+  const { data, status, mutate, mutateAsync, mutateStatus, isLoading } =
     useSession(accessToken);
   const isPending = isLoading || mutateStatus === "pending";
 
@@ -129,8 +153,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [queryClient, setAccessToken],
   );
 
+  const invalidateNativePaymentsAuth = useCallback(() => {
+    setHasNativePaymentsAuth(false);
+  }, []);
+
   const logout = () => {
     setAccessToken("");
+    setHasNativePaymentsAuth(false);
     for (const queryKey of [
       ["session"],
       ["profile"],
@@ -138,6 +167,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ["my-trees"],
       ["nearby-tree"],
       ["tree-code"],
+      ["epoch-rewards"],
+      ["my-bounty-drafts"],
+      ["bounty-draft"],
     ]) {
       queryClient.removeQueries({ queryKey });
     }
@@ -207,10 +239,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         {
           onSuccess: (_data, variables) => {
             setAccessToken(variables.accessToken);
+            setHasNativePaymentsAuth(true);
             toast.success("You are successfully logged in");
           },
           onError: (error) => {
             setAccessToken("");
+            setHasNativePaymentsAuth(false);
             toast.error(error.message);
           },
           onSettled: () => {
@@ -227,6 +261,115 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const reauthenticateForPayments = useCallback(async (): Promise<ReauthForPaymentsResult> => {
+    if (!detectPiBrowserNow()) {
+      return {
+        ok: false,
+        reason: "not_pi_browser",
+        message: "Open MitiMara inside Pi Browser to sign in for Pi Payments.",
+      };
+    }
+
+    const sdkReady = await ensurePiSdkReady({
+      sandbox: process.env.NODE_ENV !== "production",
+    });
+    if (
+      !sdkReady ||
+      typeof window === "undefined" ||
+      typeof window.Pi?.authenticate !== "function"
+    ) {
+      return {
+        ok: false,
+        reason: "no_pi_sdk",
+        message:
+          "Pi Wallet connection isn't ready yet. Retry or reload this page in Pi Browser.",
+      };
+    }
+
+    let authResult: AuthResultSchema;
+    try {
+      authResult = await window.Pi.authenticate(
+        scopes,
+        onIncompletePaymentFound,
+      );
+    } catch (error) {
+      if (isUserCancelledPiError(error)) {
+        return {
+          ok: false,
+          reason: "cancelled",
+          message: "Pi sign-in was cancelled.",
+        };
+      }
+      return {
+        ok: false,
+        reason: "failed",
+        message: formatPiSdkErrorMessage(
+          error,
+          "Could not sign in with Pi. Please try again.",
+        ),
+      };
+    }
+
+    let response;
+    try {
+      response = await mutateAsync({ accessToken: authResult.accessToken });
+    } catch (error) {
+      return {
+        ok: false,
+        reason: "failed",
+        message: formatPiSdkErrorMessage(
+          error,
+          "Could not verify your Pi session. Please try signing in again.",
+        ),
+      };
+    }
+
+    const parsed = sessionSchema.safeParse(response.data);
+    if (!parsed.success || !parsed.data.isLoggedIn) {
+      return {
+        ok: false,
+        reason: "failed",
+        message: "Could not verify your Pi session. Please try signing in again.",
+      };
+    }
+
+    const currentSession = data || defaultSession;
+    const accountChanged = Boolean(
+      currentSession.isLoggedIn &&
+        currentSession.id &&
+        parsed.data.id !== currentSession.id,
+    );
+
+    setAccessToken(authResult.accessToken);
+    setHasNativePaymentsAuth(true);
+    queryClient.setQueryData(
+      ["session", authResult.accessToken],
+      parsed.data,
+    );
+    queryClient.invalidateQueries({ queryKey: ["session"] });
+
+    if (accountChanged) {
+      for (const queryKey of [
+        ["profile"],
+        ["profile-rewards"],
+        ["epoch-rewards"],
+        ["my-trees"],
+        ["nearby-tree"],
+        ["my-bounty-drafts"],
+        ["bounty-draft"],
+      ]) {
+        queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
+    return {
+      ok: true,
+      accessToken: authResult.accessToken,
+      session: parsed.data,
+      accountChanged,
+    };
+  }, [data, mutateAsync, queryClient, setAccessToken]);
+
   return (
     <SessionContext.Provider
       value={{
@@ -234,6 +377,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         isPending,
         isPiBrowser,
         canUsePiSignIn: Boolean(PI_SIGN_IN_CLIENT_ID),
+        hasNativePaymentsAuth,
+        invalidateNativePaymentsAuth,
+        reauthenticateForPayments,
         login,
         completeExternalSignIn,
         logout,

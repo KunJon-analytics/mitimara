@@ -40,7 +40,7 @@ function isTimestampPast(value: Date | string): boolean {
 }
 
 export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
-  const { session, isPending: isSessionPending, accessToken, logout } =
+  const { session, isPending: isSessionPending, accessToken } =
     useCurrentSession();
   const [isEditing, setIsEditing] = useState(false);
 
@@ -106,15 +106,8 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
         await window.Pi.openShareDialog("Share Local Bounty", shareUrl);
         return;
       }
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === 'Cannot create a payment without "payments" scope'
-      ) {
-        logout();
-        toast.error("Session expired, please sign in again.");
-        return;
-      }
+    } catch {
+      // Fall through to clipboard copy when the native share dialog fails.
     }
 
     try {

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { ReactNode, useState, useTransition } from "react";
+import React, { ReactNode, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Copy, HandCoins } from "lucide-react";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
@@ -8,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { siteConfig } from "@/config/site";
 import { subscriptionConfig } from "@/config/rules";
 import { LoadingAnimation } from "@/components/common/loading-animation";
+import { PaymentFeedback } from "@/components/payments/payment-feedback";
 import {
   Credenza,
   CredenzaBody,
@@ -29,9 +32,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { PaymentDTOMemo } from "@/types/pi";
+import { usePiPayment } from "@/hooks/use-pi-payment";
+import { formatDonationMemo, formatPiForMemo } from "@/lib/payments/rules/memos";
 import { donationSchema, DonationSchema } from "@/lib/validations/payments";
-import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import { cn } from "@/lib/utils";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
 import { Button, ButtonProps } from "../ui/button";
@@ -56,16 +59,25 @@ const Donate = ({
 }: DonateProps) => {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
+  const { session, isPiBrowser, isPending: isSessionPending } =
+    useCurrentSession();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const payment = usePiPayment();
+
   const setOpen = (nextOpen: boolean) => {
     if (controlledOpen === undefined) {
       setUncontrolledOpen(nextOpen);
     }
     onOpenChange?.(nextOpen);
   };
-  const { session, isPiBrowser, logout, status, accessToken } =
-    useCurrentSession();
-  const [isPending, startTransition] = useTransition();
-  const canTransact = status === "success";
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      payment.reset();
+    }
+    setOpen(nextOpen);
+  };
 
   const onCopyPageUrl = async () => {
     try {
@@ -87,7 +99,6 @@ const Donate = ({
       )
     );
 
-  // 1. Define your form.
   const form = useForm<DonationSchema>({
     resolver: zodFormResolver(donationSchema),
     defaultValues: {
@@ -95,49 +106,34 @@ const Donate = ({
     },
   });
 
-  function onSubmit(values: DonationSchema) {
-    if (!isPiBrowser) {
-      toast.info("Open MitiMara in Pi Browser to complete Pi Payments.");
-      return;
+  useEffect(() => {
+    if (open) {
+      form.reset({ amount: defaultAmount ?? subscriptionConfig.fee });
     }
+  }, [open, defaultAmount, form]);
 
-    startTransition(async () => {
-      try {
-        if (!accessToken) {
-          toast.error("Session expired, please sign in again.");
-          return;
-        }
+  const refreshDonorState = () => {
+    queryClient.invalidateQueries({ queryKey: ["profile", session.id] });
+    queryClient.invalidateQueries({ queryKey: ["epoch-rewards", session.id] });
+    router.refresh();
+  };
 
-        const paymentData: {
-          amount: number;
-          memo: string;
-          metadata: PaymentDTOMemo;
-        } = {
+  function onSubmit(values: DonationSchema) {
+    void payment.startPayment(
+      (activeSessionId) => ({
+        amount: values.amount,
+        memo: formatDonationMemo({
           amount: values.amount,
-          memo: `Donate π${values.amount} to ${siteConfig.name} `,
-          metadata: { purpose: session.id, type: "DONATE" },
-        };
-
-        await window.Pi.createPayment(
-          paymentData,
-          createPiPaymentCallbacks(accessToken)
-        );
-      } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message === 'Cannot create a payment without "payments" scope'
-        ) {
-          logout();
-          toast.error("Session expired, please sign in again.");
-        } else {
-          toast.error(
-            "Unable to start the Pi Payment. Try again from Pi Browser.",
-          );
-        }
-      } finally {
-        setOpen(false);
-      }
-    });
+          siteName: siteConfig.name,
+        }),
+        metadata: { purpose: activeSessionId, type: "DONATE" },
+      }),
+      {
+        successMessage: `Thank you! Your π${formatPiForMemo(values.amount)} donation to ${siteConfig.name}'s open Revenue Pots is confirmed.`,
+        onCompleted: refreshDonorState,
+        onSessionRestored: refreshDonorState,
+      },
+    );
   }
 
   if (!session.isLoggedIn) {
@@ -145,13 +141,13 @@ const Donate = ({
   }
 
   return (
-    <Credenza open={open} onOpenChange={setOpen}>
+    <Credenza open={open} onOpenChange={handleOpenChange}>
       {hideTrigger ? null : (
         <CredenzaTrigger asChild>
           <Button
             {...props}
             className={cn(className)}
-            disabled={props.disabled || !canTransact}
+            disabled={props.disabled || isSessionPending}
             aria-label={
               props["aria-label"] ??
               (props.size === "icon" ? "Donate Pi" : undefined)
@@ -163,7 +159,7 @@ const Donate = ({
           </Button>
         </CredenzaTrigger>
       )}
-      <CredenzaContent>
+      <CredenzaContent noInteractOutside={payment.isSettling}>
         <CredenzaHeader>
           <CredenzaTitle>{`Donate Pi to ${siteConfig.name}`}</CredenzaTitle>
           <CredenzaDescription>
@@ -182,6 +178,17 @@ const Donate = ({
                 Copy this page link and open it in Pi Browser to send your
                 donation. Your Pi Sign-In session here stays active.
               </p>
+              <PaymentFeedback
+                state={payment.flowState}
+                onReauthenticate={() => {
+                  void payment.reauthenticateAndRetry();
+                }}
+                onRetrySdk={() => {
+                  void payment.retryPiSdk();
+                }}
+                onCopyUrl={onCopyPageUrl}
+                isRetryingSdk={payment.isRetryingSdk}
+              />
             </CredenzaBody>
             <CredenzaFooter>
               <Button type="button" onClick={onCopyPageUrl}>
@@ -196,8 +203,8 @@ const Donate = ({
           </>
         ) : (
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-              <CredenzaBody>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <CredenzaBody className="space-y-4">
                 <FormField
                   control={form.control}
                   name="amount"
@@ -205,7 +212,13 @@ const Donate = ({
                     <FormItem>
                       <FormLabel>Amount</FormLabel>
                       <FormControl>
-                        <Input type="number" min={1} step="any" {...field} />
+                        <Input
+                          type="number"
+                          min={1}
+                          step="any"
+                          {...field}
+                          disabled={payment.isBusy}
+                        />
                       </FormControl>
                       <FormDescription>
                         Enter the amount of Pi you want to donate.
@@ -214,23 +227,50 @@ const Donate = ({
                     </FormItem>
                   )}
                 />
+                <PaymentFeedback
+                  state={payment.flowState}
+                  onReauthenticate={() => {
+                    void payment.reauthenticateAndRetry();
+                  }}
+                  onRetrySdk={() => {
+                    void payment.retryPiSdk();
+                  }}
+                  onCopyUrl={onCopyPageUrl}
+                  isRetryingSdk={payment.isRetryingSdk}
+                />
               </CredenzaBody>
               <CredenzaFooter>
-                <Button type="submit" disabled={isPending || !canTransact}>
-                  {isPending ? (
-                    <LoadingAnimation />
-                  ) : (
-                    <>
-                      <HandCoins className="h-4 w-4" aria-hidden="true" /> Donate
-                      Pi
-                    </>
-                  )}
-                </Button>
-                <CredenzaClose asChild>
-                  <Button variant={"outline"} type="button">
-                    Cancel
+                {payment.flowState.phase === "succeeded" ? (
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="min-h-11 w-full sm:w-auto"
+                    onClick={() => handleOpenChange(false)}
+                  >
+                    Done
                   </Button>
-                </CredenzaClose>
+                ) : (
+                  <>
+                    <Button
+                      type="submit"
+                      disabled={payment.isBusy || isSessionPending}
+                    >
+                      {payment.isBusy ? (
+                        <LoadingAnimation />
+                      ) : (
+                        <>
+                          <HandCoins className="h-4 w-4" aria-hidden="true" />{" "}
+                          Donate Pi
+                        </>
+                      )}
+                    </Button>
+                    <CredenzaClose asChild>
+                      <Button variant={"outline"} type="button">
+                        Cancel
+                      </Button>
+                    </CredenzaClose>
+                  </>
+                )}
               </CredenzaFooter>
             </form>
           </Form>

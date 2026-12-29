@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  LogIn,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { claimOperationalRefill } from "@/actions/rewards/claim-operational-refill";
@@ -10,13 +16,20 @@ import {
   ErrorStateCard,
 } from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import useEpochRewards from "@/hooks/queries/use-epoch-rewards";
 import { AccountCard } from "./account-card";
-import { postClaimRequest } from "./claim-request";
+import { ClaimRequestError, postClaimRequest } from "./claim-request";
 import { EpochPanel } from "./epoch-panel";
 import { formatPiAmount } from "./rewards-format";
 import { TrancheClaims } from "./tranche-claims";
+
+type ClaimFeedback = {
+  tone: "success" | "error";
+  message: string;
+  needsAuth?: boolean;
+};
 
 function RewardsDashboardSkeleton() {
   return (
@@ -65,6 +78,7 @@ export default function RewardsDashboard() {
     accessToken,
     session,
     isPending: isSessionPending,
+    login,
   } = useCurrentSession();
   const { data, isLoading, error, refetch } = useEpochRewards();
   const queryClient = useQueryClient();
@@ -74,6 +88,9 @@ export default function RewardsDashboard() {
     null,
   );
   const [claimingRefill, setClaimingRefill] = useState(false);
+  const [claimFeedback, setClaimFeedback] = useState<ClaimFeedback | null>(
+    null,
+  );
 
   async function invalidateRewardQueries() {
     await Promise.all([
@@ -90,24 +107,29 @@ export default function RewardsDashboard() {
   async function handleClaimEpoch(claimId: string) {
     if (!accessToken || claimingEpochId !== null) return;
     setClaimingEpochId(claimId);
+    setClaimFeedback(null);
     try {
       const result = await postClaimRequest(
         `/api/payments/epoch/${claimId}/claim`,
         accessToken,
       );
       const amount = extractAmount(result, "amountPi", "amount");
-      toast.success(
+      const message =
         amount !== null
           ? `Reward payout claim submitted: π ${formatPiAmount(amount)}. Pi is being sent to your wallet.`
-          : "Reward payout claim submitted. Pi is being sent to your wallet.",
-      );
+          : "Reward payout claim submitted. Pi is being sent to your wallet.";
+      toast.success(message);
+      setClaimFeedback({ tone: "success", message });
       await invalidateRewardQueries();
     } catch (claimError) {
-      toast.error(
+      const message =
         claimError instanceof Error
           ? claimError.message
-          : "Could not claim this reward payout. Please try again.",
-      );
+          : "Could not claim this reward payout. Please try again.";
+      const needsAuth =
+        claimError instanceof ClaimRequestError && claimError.status === 401;
+      toast.error(message);
+      setClaimFeedback({ tone: "error", message, needsAuth });
     } finally {
       setClaimingEpochId(null);
     }
@@ -116,24 +138,29 @@ export default function RewardsDashboard() {
   async function handleClaimTranche(trancheRewardId: string) {
     if (!accessToken || claimingTrancheId !== null) return;
     setClaimingTrancheId(trancheRewardId);
+    setClaimFeedback(null);
     try {
       const result = await postClaimRequest(
         `/api/payments/bounty-tranche/${trancheRewardId}/claim`,
         accessToken,
       );
       const amount = extractAmount(result, "amount");
-      toast.success(
+      const message =
         amount !== null
           ? `Staged payout claim submitted: π ${formatPiAmount(amount)}.`
-          : "Staged payout claim submitted.",
-      );
+          : "Staged payout claim submitted.";
+      toast.success(message);
+      setClaimFeedback({ tone: "success", message });
       await invalidateRewardQueries();
     } catch (claimError) {
-      toast.error(
+      const message =
         claimError instanceof Error
           ? claimError.message
-          : "Could not claim this staged payout. Please try again.",
-      );
+          : "Could not claim this staged payout. Please try again.";
+      const needsAuth =
+        claimError instanceof ClaimRequestError && claimError.status === 401;
+      toast.error(message);
+      setClaimFeedback({ tone: "error", message, needsAuth });
     } finally {
       setClaimingTrancheId(null);
     }
@@ -189,6 +216,55 @@ export default function RewardsDashboard() {
 
   return (
     <div className="space-y-5">
+      {claimFeedback ? (
+        <div
+          role={claimFeedback.tone === "success" ? "status" : "alert"}
+          className={
+            claimFeedback.tone === "success"
+              ? "flex items-start gap-2.5 rounded-sm border border-success/40 bg-success/10 p-3 text-sm"
+              : "flex items-start gap-2.5 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm"
+          }
+        >
+          {claimFeedback.tone === "success" ? (
+            <CheckCircle2
+              className="mt-0.5 h-4 w-4 shrink-0 text-success"
+              aria-hidden="true"
+            />
+          ) : (
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+              aria-hidden="true"
+            />
+          )}
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="break-words leading-relaxed text-foreground">
+              {claimFeedback.message}
+            </p>
+            {claimFeedback.needsAuth ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  className="min-h-10 sm:min-h-11"
+                  onClick={() => {
+                    void login({ redirect: "/app/rewards" });
+                  }}
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Sign in with Pi
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => setClaimFeedback(null)}
+            aria-label="Dismiss claim message"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
       <EpochPanel
         epoch={data.epoch}
         epochClaims={data.epochClaims}

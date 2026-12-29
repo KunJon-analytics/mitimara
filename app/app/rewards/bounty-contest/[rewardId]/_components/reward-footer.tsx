@@ -1,15 +1,28 @@
 "use client";
 
 import axios from "axios";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  LogIn,
+  X,
+} from "lucide-react";
 
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { CardFooter } from "@/components/ui/card";
 import { LoadingAnimation } from "@/components/common/loading-animation";
+
+type ClaimFeedback = {
+  tone: "success" | "error";
+  message: string;
+  needsAuth?: boolean;
+};
 
 type RewardFooterProps = {
   bountyEnded: boolean;
@@ -31,15 +44,20 @@ const RewardFooter = ({
   onClaimed,
 }: RewardFooterProps) => {
   const [isPending, startTransition] = useTransition();
+  const [claimFeedback, setClaimFeedback] = useState<ClaimFeedback | null>(
+    null,
+  );
   const {
     session,
     accessToken,
     isPending: isSessionPending,
+    login,
   } = useCurrentSession();
   const router = useRouter();
   const isOwner = session.isLoggedIn && session.id === userId;
 
   const onClick = () => {
+    setClaimFeedback(null);
     startTransition(async () => {
       try {
         const response = await axios.post(
@@ -52,17 +70,23 @@ const RewardFooter = ({
         );
 
         if (response.data.success) {
-          toast.success(
-            "Bounty claim submitted. Pi is being sent directly to your wallet."
-          );
+          const message =
+            "Bounty claim submitted. Pi is being sent directly to your wallet.";
+          toast.success(message);
+          setClaimFeedback({ tone: "success", message });
           onClaimed?.();
           router.refresh();
         } else {
-          toast.error(response.data.error || "Unable to claim this reward.");
+          const message = response.data.error || "Unable to claim this reward.";
+          toast.error(message);
+          setClaimFeedback({ tone: "error", message });
         }
       } catch (error) {
         const responseData = axios.isAxiosError(error)
           ? (error.response?.data as { error?: unknown } | undefined)
+          : undefined;
+        const status = axios.isAxiosError(error)
+          ? error.response?.status
           : undefined;
         const message =
           typeof responseData?.error === "string" &&
@@ -70,12 +94,23 @@ const RewardFooter = ({
             ? responseData.error
             : "Unable to claim this reward. Please try again.";
         toast.error(message);
+        setClaimFeedback({
+          tone: "error",
+          message,
+          needsAuth: status === 401,
+        });
       }
     });
   };
 
   return (
-    <CardFooter className="border-t border-border pt-4">
+    <CardFooter
+      className={
+        claimFeedback
+          ? "flex-col gap-3 border-t border-border pt-4"
+          : "border-t border-border pt-4"
+      }
+    >
       {isSessionPending ? (
         <div
           role="status"
@@ -128,6 +163,56 @@ const RewardFooter = ({
           )}
         </Button>
       )}
+
+      {claimFeedback ? (
+        <div
+          role={claimFeedback.tone === "success" ? "status" : "alert"}
+          className={
+            claimFeedback.tone === "success"
+              ? "flex w-full items-start gap-2.5 rounded-sm border border-success/40 bg-success/10 p-3 text-sm"
+              : "flex w-full items-start gap-2.5 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm"
+          }
+        >
+          {claimFeedback.tone === "success" ? (
+            <CheckCircle2
+              className="mt-0.5 h-4 w-4 shrink-0 text-success"
+              aria-hidden="true"
+            />
+          ) : (
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+              aria-hidden="true"
+            />
+          )}
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="break-words leading-relaxed text-foreground">
+              {claimFeedback.message}
+            </p>
+            {claimFeedback.needsAuth ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  className="min-h-10 sm:min-h-11"
+                  onClick={() => {
+                    void login();
+                  }}
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Sign in with Pi
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => setClaimFeedback(null)}
+            aria-label="Dismiss claim message"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
     </CardFooter>
   );
 };

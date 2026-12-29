@@ -1,3 +1,13 @@
+export class ClaimRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ClaimRequestError";
+    this.status = status;
+  }
+}
+
 export async function postClaimRequest(
   url: string,
   accessToken: string,
@@ -29,7 +39,7 @@ export async function postClaimRequest(
       record && typeof record.error === "string" && record.error.length > 0
         ? record.error
         : "Unable to claim this reward.";
-    throw new Error(message);
+    throw new ClaimRequestError(message, response.status);
   }
 
   return record;

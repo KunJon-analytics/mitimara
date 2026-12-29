@@ -465,6 +465,189 @@ describe("Pi client payment callbacks", () => {
     errorSpy.mockRestore();
   });
 
+  it("calls onApprovalStarted and onApproved around successful approval", async () => {
+    const callbacks = await loadCallbacks();
+    const onApprovalStarted = vi.fn();
+    const onApproved = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-hooks", {
+      onApprovalStarted,
+      onApproved,
+    });
+
+    await piCallbacks.onReadyForServerApproval("pay-approved");
+
+    expect(onApprovalStarted).toHaveBeenCalledWith("pay-approved");
+    expect(onApproved).toHaveBeenCalledWith("pay-approved");
+    expect(onApprovalStarted.mock.invocationCallOrder[0]).toBeLessThan(
+      onApproved.mock.invocationCallOrder[0],
+    );
+    expect(mocks.toastError).not.toHaveBeenCalled();
+  });
+
+  it("calls onCompletionStarted before completion and onCompleted after success", async () => {
+    const callbacks = await loadCallbacks();
+    const onCompletionStarted = vi.fn();
+    const onCompleted = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-hooks", {
+      onCompletionStarted,
+      onCompleted,
+    });
+
+    await piCallbacks.onReadyForServerCompletion("pay-complete", "tx-complete");
+
+    expect(onCompletionStarted).toHaveBeenCalledWith(
+      "pay-complete",
+      "tx-complete",
+    );
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("invokes onCompletionError for non-auth completion failures", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const onCompletionError = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err", {
+      onCompletionError,
+    });
+    const error = {
+      response: { data: { error: "Completion rejected" } },
+    };
+    mocks.post.mockRejectedValueOnce(error);
+
+    await expect(
+      piCallbacks.onReadyForServerCompletion("pay-complete-err", "tx-err"),
+    ).resolves.toBeUndefined();
+
+    expect(onCompletionError).toHaveBeenCalledWith(error, "Completion rejected");
+    expect(mocks.toastError).toHaveBeenCalledWith("Completion rejected");
+    errorSpy.mockRestore();
+  });
+
+  it("routes approval HTTP 401 to onAuthError with the session-expired toast", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const onAuthError = vi.fn();
+    const onApprovalError = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-auth", {
+      onAuthError,
+      onApprovalError,
+    });
+    const authError = {
+      response: { status: 401, data: { error: "Unauthorized" } },
+    };
+    mocks.post.mockRejectedValueOnce(authError);
+
+    await expect(
+      piCallbacks.onReadyForServerApproval("pay-auth"),
+    ).rejects.toBe(authError);
+
+    expect(onAuthError).toHaveBeenCalledWith("approve", authError);
+    expect(onApprovalError).toHaveBeenCalledWith(authError);
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "Your Pi payment session expired. Sign in with Pi again to continue.",
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("routes completion HTTP 401 to onAuthError with the non-double-pay warning", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const onAuthError = vi.fn();
+    const onCompletionError = vi.fn();
+    const onCompleted = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-auth", {
+      onAuthError,
+      onCompletionError,
+      onCompleted,
+    });
+    const authError = {
+      response: { status: 401, data: { error: "Unauthorized" } },
+    };
+    mocks.post.mockRejectedValueOnce(authError);
+
+    await expect(
+      piCallbacks.onReadyForServerCompletion("pay-finish", "tx-finish"),
+    ).resolves.toBeUndefined();
+
+    expect(onAuthError).toHaveBeenCalledWith("complete", authError);
+    expect(onCompletionError).not.toHaveBeenCalled();
+    expect(onCompleted).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "Your payment was submitted, but your session expired before confirmation. Sign in with Pi again to finish — do not pay twice.",
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("swallows cancel request failures without unhandled rejections", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-cancel");
+    const error = new Error("cancel request failed");
+    mocks.post.mockRejectedValueOnce(error);
+
+    await expect(piCallbacks.onCancel("pay-cancel-fail")).resolves.toBeUndefined();
+
+    expect(errorSpy).toHaveBeenCalledWith("onCancel", error);
+    expect(mocks.toastError).toHaveBeenCalledWith("Payment was cancelled");
+    errorSpy.mockRestore();
+  });
+
+  it("formats onError messages and forwards them to the onError hook", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const onError = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-hooks", {
+      onError,
+    });
+    const error = new Error("Wallet rejected the payment");
+
+    piCallbacks.onError(error);
+
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "Wallet rejected the payment",
+    );
+    expect(onError).toHaveBeenCalledWith(
+      error,
+      "Wallet rejected the payment",
+      undefined,
+    );
+
+    const rawError = new TypeError(
+      "Cannot read properties of undefined (reading 'createPayment')",
+    );
+    mocks.toastError.mockClear();
+    piCallbacks.onError(rawError);
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "Pi Wallet reported an error. Please try again.",
+    );
+    expect(onError).toHaveBeenLastCalledWith(
+      rawError,
+      "Pi Wallet reported an error. Please try again.",
+      undefined,
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("toasts success when an incomplete payment is found already completed", async () => {
+    const callbacks = await loadCallbacks();
+    mocks.post.mockResolvedValueOnce({ data: { outcome: "completed" } });
+    const payment = {
+      identifier: "pay-completed-incomplete",
+    } as unknown as PaymentDTO<PaymentDTOMemo>;
+
+    await callbacks.onIncompletePaymentFound(payment);
+
+    expect(mocks.post).toHaveBeenCalledWith("/payments/incomplete", {
+      paymentId: "pay-completed-incomplete",
+    });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "Your previous Pi payment was completed.",
+    );
+  });
+
   it("has zero remaining legacy singleton callback references under app, components, hooks, and lib", () => {
     const token = ["piPayment", "Callbacks"].join("");
     const roots = ["app", "components", "hooks", "lib"];

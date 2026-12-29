@@ -27,13 +27,17 @@ function useSession(token: string) {
       : skipToken,
   });
 
-  const { mutate, status: mutateStatus } = useMutation({
+  const {
+    mutate,
+    mutateAsync,
+    status: mutateStatus,
+  } = useMutation({
     mutationFn: (payload: LoginPayload) => {
       return axios.post("/api/session", payload);
     },
   });
 
-  return { status, data, mutate, mutateStatus, isLoading };
+  return { status, data, mutate, mutateAsync, mutateStatus, isLoading };
 }
 
 export default useSession;
