@@ -6,6 +6,82 @@ import { createPrismaTreeStores } from "@/lib/trees/adapters";
 
 import { NOW, P2002, argsAt, createPrismaMock } from "./fixtures";
 
+function createPlantingOverturnMock(options: {
+  localBountyId: string | null;
+  countForStage?: (stage: string) => number;
+}) {
+  const mock = createPrismaMock();
+  mock.on("treeReport.findUnique", () => ({
+    id: "report-1",
+    status: "PENDING",
+    reporterId: "reporter-1",
+    milestoneId: "milestone-planting",
+    reporter: { policingPoints: 1 },
+    panelVotes: [],
+    tree: {
+      id: "tree-1",
+      status: "FLAGGED",
+      isAuthentic: true,
+      archivedAt: null,
+      planterId: "planter-1",
+      localBountyId: options.localBountyId,
+      localBounty: null,
+      rewardClaimed: true,
+      planter: { points: 100 },
+      milestones: [
+        {
+          stage: "PLANTING",
+          status: "VERIFIED_AUTHENTIC",
+          legacyGrandfathered: false,
+        },
+        {
+          stage: "SURVIVAL_90D",
+          status: "VERIFIED_AUTHENTIC",
+          legacyGrandfathered: false,
+        },
+      ],
+      verifications: [],
+    },
+  }));
+  mock.on("participantReward.findMany", () => []);
+  mock.on("bountyTrancheReward.findMany", () => []);
+  mock.on("rewardEpoch.findFirst", () => ({ id: "epoch-1" }));
+  mock.on("treeMilestone.findFirst", () => ({
+    id: "milestone-planting",
+    status: "VERIFIED_AUTHENTIC",
+    stage: "PLANTING",
+  }));
+  mock.on("treeMilestone.findMany", () => [
+    { id: "milestone-90", stage: "SURVIVAL_90D" },
+  ]);
+  mock.on("treeMilestone.count", (args) => {
+    const stage = (args as { where: { stage: string } }).where.stage;
+    return options.countForStage ? options.countForStage(stage) : 0;
+  });
+  mock.on("milestoneVerification.findMany", () => []);
+  mock.on("epochShare.updateMany", () => ({ count: 1 }));
+  mock.on("epochShare.createMany", () => ({ count: 0 }));
+  mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+  mock.on("treeReport.updateMany", () => ({ count: 1 }));
+  mock.on("disputePanelAssignment.updateMany", () => ({ count: 0 }));
+  mock.on("tree.update", () => ({ id: "tree-1" }));
+  mock.on("tree.count", () => 0);
+  mock.on("user.findUnique", () => ({
+    id: "reporter-1",
+    points: 100,
+    policingPoints: 0,
+    trustScore: 40,
+    trustTier: "SEEDLING",
+    accurateVerifications: 0,
+    totalVerifications: 0,
+    stewardSuspendedUntil: null,
+    createdAt: NOW,
+  }));
+  mock.on("user.updateMany", () => ({ count: 1 }));
+  mock.on("adminLogAction.create", () => ({ id: "admin-log-1" }));
+  return mock;
+}
+
 describe("createPrismaTreeStores — TreePolicing", () => {
   it("createReport runs Serializable, queries archivedAt: null + status MATURED, and debits policing points >= 1", async () => {
     const mock = createPrismaMock();
@@ -1133,6 +1209,131 @@ describe("createPrismaTreeStores — TreePolicing", () => {
         "milestone-365",
       ]),
     );
+  });
+
+  it("revokes REFERRAL_90D and clears referralSurvivalBonusAt when PLANTING flips fake with downstream SURVIVAL_90D", async () => {
+    const mock = createPlantingOverturnMock({ localBountyId: null });
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "AGREED",
+        notes: "Planting was fake",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({ ok: true, reportId: "report-1" });
+    expect(argsAt(mock, "treeMilestone.findMany").select).toEqual({
+      id: true,
+      stage: true,
+    });
+
+    const referral90Updates = mock
+      .callsFor("epochShare.updateMany")
+      .filter(
+        (call) =>
+          (
+            call.args as {
+              where?: { pool?: string; sourceType?: string };
+            }
+          ).where?.sourceType === "REFERRAL_90D",
+      );
+    expect(referral90Updates).toHaveLength(1);
+    expect(referral90Updates[0]!.args).toEqual({
+      where: {
+        pool: "REFERRAL",
+        sourceType: "REFERRAL_90D",
+        sourceId: "planter-1",
+        status: "ACTIVE",
+        epoch: { status: "OPEN" },
+      },
+      data: { status: "REVOKED", updatedAt: NOW },
+    });
+
+    const clearedFlag = mock.callsFor("user.updateMany").find((call) => {
+      const args = call.args as {
+        where: { id: string };
+        data: Record<string, unknown>;
+      };
+      return (
+        args.where.id === "planter-1" &&
+        args.data.referralSurvivalBonusAt === null
+      );
+    });
+    expect(clearedFlag).toBeDefined();
+  });
+
+  it("preserves REFERRAL_90D when another authentic SURVIVAL_90D milestone exists", async () => {
+    const mock = createPlantingOverturnMock({
+      localBountyId: null,
+      countForStage: (stage) => (stage === "SURVIVAL_90D" ? 1 : 0),
+    });
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "AGREED",
+        notes: "Planting was fake",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({ ok: true, reportId: "report-1" });
+    expect(
+      mock
+        .callsFor("epochShare.updateMany")
+        .some(
+          (call) =>
+            (
+              call.args as {
+                where?: { sourceType?: string };
+              }
+            ).where?.sourceType === "REFERRAL_90D",
+        ),
+    ).toBe(false);
+    expect(
+      mock.callsFor("user.updateMany").some((call) => {
+        const args = call.args as { data: Record<string, unknown> };
+        return args.data.referralSurvivalBonusAt === null;
+      }),
+    ).toBe(false);
+  });
+
+  it("preserves REFERRAL_90D when the tree has a localBountyId", async () => {
+    const mock = createPlantingOverturnMock({
+      localBountyId: "bounty-1",
+    });
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "AGREED",
+        notes: "Planting was fake",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({ ok: true, reportId: "report-1" });
+    expect(
+      mock
+        .callsFor("epochShare.updateMany")
+        .some(
+          (call) =>
+            (
+              call.args as {
+                where?: { sourceType?: string };
+              }
+            ).where?.sourceType === "REFERRAL_90D",
+        ),
+    ).toBe(false);
+    expect(
+      mock.callsFor("user.updateMany").some((call) => {
+        const args = call.args as { data: Record<string, unknown> };
+        return args.data.referralSurvivalBonusAt === null;
+      }),
+    ).toBe(false);
+    expect(mock.callsFor("treeMilestone.count")).toHaveLength(0);
   });
 
   it("claimNextDisputePanelAssignment persists a bounded lease and returns a blind DTO", async () => {

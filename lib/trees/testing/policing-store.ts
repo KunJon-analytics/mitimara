@@ -150,13 +150,25 @@ function applyReportResolutionTrustMirror(
         applyEpochShareRevocations(state, target.id, now);
       }
       if (target.stage === "PLANTING") {
+        const tree = state.trees.get(input.treeId);
         for (const downstream of treeMilestones(state, input.treeId)) {
           if (
             (downstream.stage === "SURVIVAL_90D" ||
               downstream.stage === "SURVIVAL_365D") &&
             downstream.status === "VERIFIED_AUTHENTIC"
           ) {
-            applyEpochShareRevocations(state, downstream.id, now);
+            applyEpochShareRevocations(
+              state,
+              downstream.id,
+              now,
+              downstream.stage === "SURVIVAL_90D" && tree
+                ? {
+                    planterId: tree.planterId,
+                    stage: "SURVIVAL_90D",
+                    treeLocalBountyId: tree.localBountyId,
+                  }
+                : undefined,
+            );
           }
         }
       }

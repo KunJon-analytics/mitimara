@@ -256,10 +256,21 @@ async function applyReportResolutionTrustAdjustments(
             status: "VERIFIED_AUTHENTIC",
             stage: { in: ["SURVIVAL_90D", "SURVIVAL_365D"] },
           },
-          select: { id: true },
+          select: { id: true, stage: true },
         });
         for (const milestone of downstreamMilestones) {
-          await applyEpochShareRevocations(tx, milestone.id, now);
+          await applyEpochShareRevocations(
+            tx,
+            milestone.id,
+            now,
+            milestone.stage === "SURVIVAL_90D"
+              ? {
+                  planterId: input.treePlanterId,
+                  stage: "SURVIVAL_90D",
+                  treeLocalBountyId: input.treeLocalBountyId,
+                }
+              : undefined,
+          );
         }
       }
     }
@@ -1114,6 +1125,7 @@ export function createPolicingStore(
       );
     } catch (error) {
       if (isP2002Error(error)) {
+        // disputePanelAssignment.create (@@unique([reportId, panelistId])) is the only unique-constrained write in this transaction.
         return failure(
           "active_assignment_exists",
           409,
