@@ -175,9 +175,12 @@ describe("tree inngest workers wiring", () => {
 
 describe("tree read guards and cleanup", () => {
   it("filters archived trees in queryNearbyTree", () => {
-    const source = readSource("lib/queries/trees.ts");
+    const source = readSource("lib/queries/trees/map.ts");
     const start = source.indexOf("export async function queryNearbyTree");
-    const end = source.indexOf("export async function queryTreeById", start);
+    const end = source.indexOf(
+      "export async function queryRecentVerifiedTrees",
+      start,
+    );
 
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);

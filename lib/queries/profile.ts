@@ -66,6 +66,7 @@ export async function queryUserProfile(
           treesVerified: true,
           localBounty: { select: { title: true, endDate: true, mode: true } },
         },
+        orderBy: { createdAt: "desc" },
         take: 100,
       },
       treeRecommendations: {

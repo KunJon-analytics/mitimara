@@ -1,28 +1,18 @@
-import { verificationV2Config } from "@/config/rules";
-import { isPlainRecord } from "@/lib/shared/guards";
-import { calculateDistance } from "@/lib/utils";
-
-import type {
-  CaptureValidationInput,
-  CaptureValidationResult,
-  ExifStatus,
-  ExifTimestampPrecision,
-} from "../types";
+import type { ExifTimestampPrecision } from "../../types";
+import {
+  EXIF_DATE_KEYS,
+  EXIF_LATITUDE_KEYS,
+  EXIF_LONGITUDE_KEYS,
+  collectExifScopes,
+  findField,
+  isPresent,
+  type ExifScope,
+} from "./shared";
 
 export type ParsedExifTimestamp = Readonly<{
   date: Date;
   precision: Exclude<ExifTimestampPrecision, "none">;
 }>;
-
-const PHASH_PATTERN = /^[0-9a-fA-F]{16}$/;
-const NIBBLE_POPCOUNT = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4] as const;
-
-const EXIF_DATE_KEYS = [
-  "DateTimeOriginal",
-  "DateTimeDigitized",
-  "DateTime",
-  "CreateDate",
-] as const;
 
 const EXIF_DATE_OFFSET_KEYS: Readonly<
   Record<(typeof EXIF_DATE_KEYS)[number], string | null>
@@ -38,17 +28,6 @@ const EXIF_OFFSET_FALLBACK_KEYS = [
   "OffsetTimeDigitized",
   "OffsetTime",
 ] as const;
-const EXIF_LATITUDE_KEYS = [
-  "GPSLatitude",
-  "latitude",
-  "lat",
-] as const;
-const EXIF_LONGITUDE_KEYS = [
-  "GPSLongitude",
-  "longitude",
-  "lng",
-  "lon",
-] as const;
 const EXIF_LATITUDE_REF_KEYS = ["GPSLatitudeRef"] as const;
 const EXIF_LONGITUDE_REF_KEYS = ["GPSLongitudeRef"] as const;
 
@@ -61,119 +40,6 @@ const GPS_TIME_PATTERN =
   /^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.(\d+))?\s*Z?$/i;
 const EXPLICIT_TIMEZONE_PATTERN =
   /(?:[zZ]|[+-]\d{2}:?\d{2}|\b(?:GMT|UTC)\b)/;
-
-function assertPhash(value: string, label: string): string {
-  if (typeof value !== "string" || !PHASH_PATTERN.test(value)) {
-    throw new RangeError(
-      `Invalid ${label} pHash: expected 16 hexadecimal characters`,
-    );
-  }
-  return value;
-}
-
-export function computePhashHammingDistance(a: string, b: string): number {
-  const left = assertPhash(a, "left");
-  const right = assertPhash(b, "right");
-  let distance = 0;
-
-  for (let index = 0; index < 16; index += 1) {
-    const leftNibble = Number.parseInt(left.charAt(index), 16);
-    const rightNibble = Number.parseInt(right.charAt(index), 16);
-    distance += NIBBLE_POPCOUNT[leftNibble ^ rightNibble] ?? 0;
-  }
-
-  return distance;
-}
-
-export function isDuplicatePhash(
-  candidate: string,
-  existingPhashes: readonly string[],
-  maxDistance: number = verificationV2Config.phashDuplicateMaxDistance,
-): boolean {
-  return existingPhashes.some(
-    (existing) => computePhashHammingDistance(candidate, existing) <= maxDistance,
-  );
-}
-
-export function isDistinctFromPlanterPhashes(
-  verifierPhash: string,
-  planterPhashes: readonly string[],
-  minDistance: number = verificationV2Config.phashVerifierMinDistance,
-): boolean {
-  return planterPhashes.every(
-    (planterPhash) =>
-      computePhashHammingDistance(verifierPhash, planterPhash) > minDistance,
-  );
-}
-
-type ExifScope = Readonly<Record<string, unknown>>;
-
-function collectExifScopes(metadata: ExifScope): ExifScope[] {
-  const scopes: ExifScope[] = [];
-
-  const pushIfRecord = (value: unknown): void => {
-    if (isPlainRecord(value)) {
-      scopes.push(value);
-    }
-  };
-
-  for (const [key, value] of Object.entries(metadata)) {
-    const lower = key.toLowerCase();
-    if (lower === "exif" || lower === "image_metadata" || lower === "gps") {
-      pushIfRecord(value);
-    }
-  }
-
-  for (const scope of [...scopes]) {
-    for (const [key, value] of Object.entries(scope)) {
-      const lower = key.toLowerCase();
-      if (lower === "exif" || lower === "gps") {
-        pushIfRecord(value);
-      }
-    }
-  }
-
-  scopes.push(metadata);
-  return scopes;
-}
-
-function getField(scope: ExifScope, key: string): unknown {
-  const target = key.toLowerCase();
-  for (const [candidate, value] of Object.entries(scope)) {
-    if (candidate.toLowerCase() === target) {
-      return value;
-    }
-  }
-  return undefined;
-}
-
-function findField(
-  scopes: readonly ExifScope[],
-  keys: readonly string[],
-): unknown {
-  for (const key of keys) {
-    for (const scope of scopes) {
-      const value = getField(scope, key);
-      if (value !== undefined) {
-        return value;
-      }
-    }
-  }
-  return undefined;
-}
-
-function isPresent(value: unknown): boolean {
-  if (value === undefined || value === null) {
-    return false;
-  }
-  if (typeof value === "string") {
-    return value.trim().length > 0;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  return true;
-}
 
 function parseRationalToken(token: string): number | null {
   const trimmed = token.trim();
@@ -205,7 +71,10 @@ type CoordinateMagnitude = Readonly<{
   negative: boolean;
 }>;
 
-function parseDmsParts(parts: readonly number[], negative: boolean): CoordinateMagnitude | null {
+function parseDmsParts(
+  parts: readonly number[],
+  negative: boolean,
+): CoordinateMagnitude | null {
   if (parts.length === 0 || parts.length > 3) {
     return null;
   }
@@ -549,12 +418,14 @@ function validateGpsTimeParts(
 
 function parseGpsTimeValue(
   value: unknown,
-): Readonly<{
-  hour: number;
-  minute: number;
-  second: number;
-  millisecond: number;
-}> | null {
+):
+  | Readonly<{
+      hour: number;
+      minute: number;
+      second: number;
+      millisecond: number;
+    }>
+  | null {
   let rawTokens: readonly unknown[];
   if (Array.isArray(value)) {
     if (value.length !== 3) {
@@ -732,155 +603,4 @@ export function parseCloudinaryExifDate(
   metadata: Readonly<Record<string, unknown>>,
 ): Date | null {
   return parseCloudinaryExifTimestamp(metadata)?.date ?? null;
-}
-
-function parseCapturedAt(value: Date | string): Date | null {
-  if (value instanceof Date) {
-    return Number.isFinite(value.getTime()) ? new Date(value.getTime()) : null;
-  }
-  if (typeof value !== "string") {
-    return null;
-  }
-  const trimmed = value.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  const parsed = new Date(trimmed);
-  return Number.isFinite(parsed.getTime()) ? parsed : null;
-}
-
-export function validateCaptureIntegrity(
-  input: CaptureValidationInput,
-): CaptureValidationResult {
-  const now = input.now ?? new Date();
-
-  const capturedAt = parseCapturedAt(input.capturedAt);
-  const maxSkewMs = verificationV2Config.maxCaptureSkewMinutes * 60 * 1000;
-  if (
-    !capturedAt ||
-    Math.abs(now.getTime() - capturedAt.getTime()) > maxSkewMs
-  ) {
-    return {
-      ok: false,
-      failure: "capture_timestamp_invalid",
-      status: 400,
-      message: "Capture timestamp is outside the allowed window",
-    };
-  }
-
-  const scopes = collectExifScopes(input.imageMetadata);
-  const rawDate = findField(scopes, EXIF_DATE_KEYS);
-  const rawGpsDateTime = findField(scopes, ["GPSDateTime"]);
-  const rawGpsDate = findField(scopes, ["GPSDateStamp"]);
-  const rawGpsTime = findField(scopes, ["GPSTimeStamp"]);
-  const rawLat = findField(scopes, EXIF_LATITUDE_KEYS);
-  const rawLng = findField(scopes, EXIF_LONGITUDE_KEYS);
-  const hasDate =
-    isPresent(rawDate) ||
-    isPresent(rawGpsDateTime) ||
-    (isPresent(rawGpsDate) && isPresent(rawGpsTime));
-  const hasGps = isPresent(rawLat) || isPresent(rawLng);
-
-  const parsedTimestamp = parseCloudinaryExifTimestamp(input.imageMetadata);
-  const exifTakenAt = parsedTimestamp?.date ?? null;
-  const exifGps = parseCloudinaryExifGps(input.imageMetadata);
-
-  let exifStatus: ExifStatus;
-  if (!hasDate && !hasGps) {
-    exifStatus = "STRIPPED";
-  } else if ((hasDate && exifTakenAt === null) || (hasGps && exifGps === null)) {
-    exifStatus = "INVALID";
-  } else {
-    exifStatus = "VERIFIED";
-  }
-
-  if (parsedTimestamp) {
-    const isNaiveLocal = parsedTimestamp.precision === "naive_local";
-    const maxAgeMs = isNaiveLocal
-      ? (verificationV2Config.maxExifAgeHours + 12) * 3600 * 1000
-      : verificationV2Config.maxExifAgeHours * 3600 * 1000;
-    if (now.getTime() - parsedTimestamp.date.getTime() > maxAgeMs) {
-      return {
-        ok: false,
-        failure: "stale_photo",
-        status: 400,
-        message: "Photo EXIF timestamp is older than 24 hours",
-      };
-    }
-    const maxFutureMs = isNaiveLocal
-      ? (14 * 3600 + verificationV2Config.maxCaptureSkewMinutes * 60) * 1000
-      : verificationV2Config.maxCaptureSkewMinutes * 60 * 1000;
-    if (parsedTimestamp.date.getTime() - now.getTime() > maxFutureMs) {
-      return {
-        ok: false,
-        failure: "capture_timestamp_invalid",
-        status: 400,
-        message: "Photo EXIF timestamp is in the future",
-      };
-    }
-  }
-
-  if (exifGps) {
-    const distanceMeters =
-      calculateDistance(
-        input.treeLatitude,
-        input.treeLongitude,
-        exifGps.lat,
-        exifGps.lng,
-      ) * 1000;
-    if (distanceMeters > verificationV2Config.maxExifDistanceMeters) {
-      return {
-        ok: false,
-        failure: "exif_location_mismatch",
-        status: 400,
-        message: "Photo EXIF location does not match the tree location",
-      };
-    }
-  }
-
-  const phash = input.phash;
-  if (phash !== null) {
-    assertPhash(phash, "candidate");
-  }
-
-  if (
-    input.purpose === "verification" &&
-    phash !== null &&
-    input.planterPhashes &&
-    input.planterPhashes.length > 0
-  ) {
-    if (!isDistinctFromPlanterPhashes(phash, input.planterPhashes)) {
-      return {
-        ok: false,
-        failure: "verifier_photo_not_distinct",
-        status: 409,
-        message: "Verification photo must be distinct from planter evidence",
-      };
-    }
-  }
-
-  if (
-    phash !== null &&
-    input.existingPhashes &&
-    input.existingPhashes.length > 0
-  ) {
-    if (isDuplicatePhash(phash, input.existingPhashes)) {
-      return {
-        ok: false,
-        failure: "duplicate_evidence",
-        status: 409,
-        message: "Photo matches existing evidence",
-      };
-    }
-  }
-
-  return {
-    ok: true,
-    phash,
-    exifStatus,
-    exifTakenAt,
-    exifLat: exifGps?.lat ?? null,
-    exifLng: exifGps?.lng ?? null,
-    exifTimestampPrecision: parsedTimestamp?.precision ?? "none",
-  };
 }

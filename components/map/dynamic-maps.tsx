@@ -23,11 +23,3 @@ export const DynamicMapWithRadius = dynamic(
     loading: () => <MapSkeleton />,
   },
 );
-
-export const DynamicBaseMap = dynamic(
-  () => import("./base-map").then((mod) => mod.BaseMap),
-  {
-    ssr: false,
-    loading: () => <MapSkeleton />,
-  },
-);

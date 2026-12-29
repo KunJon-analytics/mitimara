@@ -354,7 +354,7 @@ describe("queryTrees", () => {
       gte: expect.any(Number),
       lte: expect.any(Number),
     });
-    expect(args.orderBy).toBeUndefined();
+    expect(args.orderBy).toEqual({ createdAt: "desc" });
     expect(result.map((tree) => tree.id)).toEqual(["near"]);
     expect(result[0].distance).toEqual(expect.any(Number));
   });

@@ -1,8 +1,9 @@
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-// PrismaClient is attached to the `global` object in development to prevent
-// exhausting your database connection limit.
+// PrismaClient is cached on the `global` object unconditionally across
+// environments so hot reloads and warm invocations reuse a single bounded
+// connection pool instead of exhausting the database connection limit.
 //
 // Learn more:
 // https://pris.ly/d/help/next-js-best-practices

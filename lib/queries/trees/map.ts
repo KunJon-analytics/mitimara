@@ -1,0 +1,259 @@
+import { treeLogicConfig } from "@/config/rules";
+import {
+  DEFAULT_TREES_RADIUS_KM,
+  buildGeoWhereFilter,
+  computeGeoBoundingBox,
+  filterAndSortTreesByDistance,
+  isValidCoordinate,
+  pickFirstTreeWithinDistance,
+} from "../rules";
+import type {
+  NearbyTree,
+  PublicTreeSitemapItem,
+  RecentVerifiedTree,
+  TreeMapItem,
+  TreeMapItemWithDistance,
+  TreeMapQueryParams,
+} from "../types";
+import {
+  BADGE_MILESTONE_STATUSES,
+  buildPublicListingOrFilter,
+  clampTreesLimit,
+  deriveTreeVerificationBadge,
+  type MilestoneBadgeInput,
+  type TreeQueryDb,
+} from "./shared";
+
+const TREE_MAP_SELECT = {
+  id: true,
+  latitude: true,
+  longitude: true,
+  status: true,
+  isAuthentic: true,
+  createdAt: true,
+  planter: { select: { username: true } },
+  milestones: {
+    where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
+    orderBy: { createdAt: "asc" },
+    select: { stage: true, status: true, legacyGrandfathered: true },
+  },
+} as const;
+
+export async function queryTrees(
+  db: TreeQueryDb,
+  params: TreeMapQueryParams = {},
+): Promise<TreeMapItemWithDistance[]> {
+  const {
+    latitude,
+    longitude,
+    status,
+    sortBy = "newest",
+    radius = DEFAULT_TREES_RADIUS_KM,
+    limit,
+  } = params;
+
+  const where: Record<string, unknown> = { archivedAt: null };
+
+  if (status) {
+    if (status === "VERIFYING") {
+      where.status = { in: ["LISTED", "VERIFYING"] };
+    } else if (status === "MATURED") {
+      where.status = { in: ["ESTABLISHED", "MATURED"] };
+      where.isAuthentic = true;
+    }
+  } else {
+    where.OR = buildPublicListingOrFilter();
+  }
+
+  if (isValidCoordinate(latitude, longitude)) {
+    if (!Number.isFinite(radius) || radius < 0) {
+      return [];
+    }
+
+    const box = computeGeoBoundingBox(
+      latitude as number,
+      longitude as number,
+      radius,
+    );
+    Object.assign(where, buildGeoWhereFilter(box));
+  }
+
+  const orderBy =
+    sortBy === "oldest" ? { createdAt: "asc" } : { createdAt: "desc" };
+
+  const trees = (await db.tree.findMany({
+    where,
+    select: TREE_MAP_SELECT,
+    orderBy,
+    take: clampTreesLimit(limit),
+  })) as (TreeMapItem & { milestones?: MilestoneBadgeInput[] })[];
+
+  const treesWithBadge = trees.map((tree) => ({
+    ...tree,
+    verificationBadge: deriveTreeVerificationBadge(
+      tree.status,
+      tree.milestones ?? [],
+      tree.isAuthentic,
+    ),
+  }));
+
+  return filterAndSortTreesByDistance(treesWithBadge, {
+    latitude,
+    longitude,
+    radius,
+    sortBy,
+  });
+}
+
+export async function queryNearbyTree(
+  db: TreeQueryDb,
+  userId: string,
+  latitude: number,
+  longitude: number,
+): Promise<NearbyTree | null> {
+  if (!isValidCoordinate(latitude, longitude)) {
+    return null;
+  }
+
+  try {
+    const maxDistanceKm = treeLogicConfig.maxVerifierDistance;
+    const box = computeGeoBoundingBox(latitude, longitude, maxDistanceKm);
+
+    const trees = (await db.tree.findMany({
+      where: {
+        archivedAt: null,
+        status: { not: "FLAGGED" },
+        planterId: { not: userId },
+        OR: [
+          { localBountyId: null },
+          { localBounty: { is: { creatorId: { not: userId } } } },
+        ],
+        verifications: { none: { verifierId: userId } },
+        milestones: {
+          some: {
+            status: "OPEN_LOCAL",
+            verifications: { none: { verifierId: userId } },
+          },
+        },
+        ...buildGeoWhereFilter(box),
+      },
+      select: {
+        localBounty: {
+          select: {
+            centerLatitude: true,
+            centerLongitude: true,
+            totalBounty: true,
+            radius: true,
+            title: true,
+            id: true,
+            startDate: true,
+            endDate: true,
+            description: true,
+            location: true,
+          },
+        },
+        latitude: true,
+        longitude: true,
+        additionalInfo: true,
+        id: true,
+        mediaEvidence: { select: { type: true, url: true, id: true } },
+        milestones: {
+          where: { status: "OPEN_LOCAL" },
+          select: { id: true, stage: true },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 250,
+    })) as NearbyTree[];
+
+    const sanitizedTrees = trees.map((tree) => {
+      const copy = { ...tree } as unknown as Record<string, unknown>;
+      delete copy.verifications;
+      return copy as unknown as NearbyTree;
+    });
+
+    return pickFirstTreeWithinDistance(
+      sanitizedTrees,
+      latitude,
+      longitude,
+      maxDistanceKm,
+    );
+  } catch (error) {
+    console.error("FIND_NEARBY_TREE", error);
+    return null;
+  }
+}
+
+export async function queryRecentVerifiedTrees(
+  db: TreeQueryDb,
+  limit = 4,
+): Promise<RecentVerifiedTree[]> {
+  try {
+    const trees = (await db.tree.findMany({
+      where: {
+        archivedAt: null,
+        status: { in: ["ESTABLISHED", "MATURED"] },
+        isAuthentic: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        status: true,
+        latitude: true,
+        longitude: true,
+        createdAt: true,
+        planter: { select: { username: true } },
+        _count: { select: { verifications: true } },
+        mediaEvidence: {
+          where: { type: "IMAGE" },
+          select: { url: true },
+          take: 1,
+        },
+        milestones: {
+          where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
+          orderBy: { createdAt: "asc" },
+          select: { stage: true, status: true, legacyGrandfathered: true },
+        },
+      },
+    })) as (RecentVerifiedTree & {
+      status?: string;
+      milestones?: MilestoneBadgeInput[];
+    })[];
+    return trees.map((tree) => ({
+      ...tree,
+      verificationBadge: deriveTreeVerificationBadge(
+        tree.status ?? "",
+        tree.milestones ?? [],
+        true,
+      ),
+    }));
+  } catch (error) {
+    console.error("QUERY_RECENT_VERIFIED_TREES", error);
+    return [];
+  }
+}
+
+export async function queryPublicTreeSitemapItems(
+  db: TreeQueryDb,
+  limit = 200,
+): Promise<PublicTreeSitemapItem[]> {
+  try {
+    return (await db.tree.findMany({
+      where: {
+        archivedAt: null,
+        OR: buildPublicListingOrFilter(),
+      },
+      orderBy: { updatedAt: "desc" },
+      take: limit,
+      select: {
+        id: true,
+        updatedAt: true,
+      },
+    })) as PublicTreeSitemapItem[];
+  } catch (error) {
+    console.error("QUERY_PUBLIC_TREE_SITEMAP_ITEMS", error);
+    return [];
+  }
+}
