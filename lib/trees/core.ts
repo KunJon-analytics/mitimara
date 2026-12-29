@@ -459,7 +459,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           ok: false,
           failure: "tree_not_editable",
           status: 409,
-          message: "Tree is not editable",
+          message: "This tree is flagged under dispute review",
         };
       }
       if (context.planterId !== caller.id) {
@@ -720,9 +720,9 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
       if (context.treeStatus === "FLAGGED") {
         return {
           ok: false,
-          failure: "tree_not_editable",
+          failure: "verification_closed",
           status: 409,
-          message: "Tree is not editable",
+          message: "This tree is flagged under dispute review",
         };
       }
       if (context.status !== "OPEN_LOCAL") {

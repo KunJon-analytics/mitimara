@@ -317,7 +317,11 @@ export function createMilestoneStore(
             return failure("not_found", 404, "Milestone not found");
           }
           if (milestone.tree.status === "FLAGGED") {
-            return failure("tree_not_editable", 409, "Tree is not editable");
+            return failure(
+              "tree_not_editable",
+              409,
+              "This tree is flagged under dispute review",
+            );
           }
           if (milestone.tree.planterId !== input.callerId) {
             return failure(
@@ -510,7 +514,11 @@ export function createMilestoneStore(
           return failure("not_found", 404, "Milestone not found");
         }
         if (milestone.tree.status === "FLAGGED") {
-          return failure("tree_not_editable", 409, "Tree is not editable");
+          return failure(
+            "tree_not_editable",
+            409,
+            "This tree is flagged under dispute review",
+          );
         }
         if (milestone.tree.planterId !== input.callerId) {
           return failure(
@@ -743,7 +751,11 @@ export function createMilestoneStore(
         }
         const tree = milestone.tree;
         if (tree.status === "FLAGGED") {
-          return failure("tree_not_editable", 409, "Tree is not editable");
+          return failure(
+            "verification_closed",
+            409,
+            "This tree is flagged under dispute review",
+          );
         }
         if (milestone.status !== "OPEN_LOCAL") {
           return failure(

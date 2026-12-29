@@ -157,6 +157,95 @@ describe("deriveTreeVerificationBadge", () => {
       ),
     ).toBe("Planted");
   });
+
+  it("uses stage precedence regardless of milestone array order", () => {
+    const planting = {
+      stage: "PLANTING",
+      status: "VERIFIED_AUTHENTIC",
+    };
+    const ninety = {
+      stage: "SURVIVAL_90D",
+      status: "VERIFIED_AUTHENTIC",
+    };
+    const yearFake = {
+      stage: "SURVIVAL_365D",
+      status: "VERIFIED_FAKE",
+    };
+    const yearProven = {
+      stage: "SURVIVAL_365D",
+      status: "VERIFIED_AUTHENTIC",
+    };
+    const ninetyFake = {
+      stage: "SURVIVAL_90D",
+      status: "VERIFIED_FAKE",
+    };
+
+    const stageOrders = [
+      [planting, ninety, yearFake],
+      [yearFake, ninety, planting],
+      [ninety, planting, yearFake],
+    ];
+    for (const milestones of stageOrders) {
+      expect(
+        deriveTreeVerificationBadge("ESTABLISHED", milestones, true),
+      ).toBe("1-Year Failed");
+    }
+
+    for (const milestones of [
+      [planting, ninety, yearProven],
+      [yearProven, ninety, planting],
+    ]) {
+      expect(
+        deriveTreeVerificationBadge("ESTABLISHED", milestones, true),
+      ).toBe("1-Year Proven");
+    }
+
+    for (const milestones of [
+      [planting, ninetyFake],
+      [ninetyFake, planting],
+    ]) {
+      expect(
+        deriveTreeVerificationBadge("ESTABLISHED", milestones, true),
+      ).toBe("90-Day Failed");
+    }
+
+    for (const milestones of [
+      [planting, ninety],
+      [ninety, planting],
+    ]) {
+      expect(
+        deriveTreeVerificationBadge("ESTABLISHED", milestones, true),
+      ).toBe("90-Day Proven");
+    }
+
+    const yearPending = {
+      stage: "SURVIVAL_365D",
+      status: "AWAITING_EVIDENCE",
+    };
+    for (const milestones of [
+      [planting, ninety, yearPending],
+      [yearPending, ninety, planting],
+    ]) {
+      expect(
+        deriveTreeVerificationBadge("ESTABLISHED", milestones, true),
+      ).toBe("90-Day Proven");
+    }
+
+    for (const milestones of [
+      [
+        { stage: "SURVIVAL_365D", status: "VERIFIED_FAKE" },
+        { stage: "SURVIVAL_365D", status: "VERIFIED_AUTHENTIC" },
+      ],
+      [
+        { stage: "SURVIVAL_365D", status: "VERIFIED_AUTHENTIC" },
+        { stage: "SURVIVAL_365D", status: "VERIFIED_FAKE" },
+      ],
+    ]) {
+      expect(
+        deriveTreeVerificationBadge("ESTABLISHED", milestones, true),
+      ).toBe("1-Year Proven");
+    }
+  });
 });
 
 describe("queryTrees", () => {
@@ -179,6 +268,11 @@ describe("queryTrees", () => {
       createdAt: true,
       planter: { select: { username: true } },
       milestones: {
+        where: {
+          status: {
+            in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE", "EXPIRED_DEAD"],
+          },
+        },
         select: {
           stage: true,
           status: true,
@@ -673,6 +767,15 @@ describe("tree single and list queries", () => {
         where: { type: "IMAGE" },
         select: { url: true },
         take: 1,
+      },
+      milestones: {
+        where: {
+          status: {
+            in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE", "EXPIRED_DEAD"],
+          },
+        },
+        orderBy: { createdAt: "asc" },
+        select: { stage: true, status: true, legacyGrandfathered: true },
       },
     });
 

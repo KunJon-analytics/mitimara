@@ -80,6 +80,12 @@ type TreeQueryDb = {
   };
 };
 
+const BADGE_MILESTONE_STATUSES = [
+  "VERIFIED_AUTHENTIC",
+  "VERIFIED_FAKE",
+  "EXPIRED_DEAD",
+] as const;
+
 const TREE_MAP_SELECT = {
   id: true,
   latitude: true,
@@ -89,6 +95,7 @@ const TREE_MAP_SELECT = {
   createdAt: true,
   planter: { select: { username: true } },
   milestones: {
+    where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
     orderBy: { createdAt: "asc" },
     select: { stage: true, status: true, legacyGrandfathered: true },
   },
@@ -115,24 +122,28 @@ function stageOutcome(status: string | undefined): StageOutcome {
   return null;
 }
 
-function latestStageMilestone(
-  milestones: readonly MilestoneBadgeInput[],
-  stage: string,
-): MilestoneBadgeInput | undefined {
-  for (let index = milestones.length - 1; index >= 0; index -= 1) {
-    if (milestones[index]?.stage === stage) {
-      return milestones[index];
-    }
-  }
-  return undefined;
-}
+const BADGE_STAGE_PRIORITY = [
+  { stage: "SURVIVAL_365D", prefix: "1-Year" },
+  { stage: "SURVIVAL_90D", prefix: "90-Day" },
+] as const;
 
 function stageOutcomeFor(
   milestones: readonly MilestoneBadgeInput[],
   stage: string,
 ): StageOutcome {
-  const milestone = latestStageMilestone(milestones, stage);
-  return milestone ? stageOutcome(milestone.status) : null;
+  const outcomes = milestones
+    .filter((milestone) => milestone.stage === stage)
+    .map((milestone) => stageOutcome(milestone.status));
+  if (outcomes.includes("verified")) {
+    return "verified";
+  }
+  if (outcomes.includes("failed")) {
+    return "failed";
+  }
+  if (outcomes.includes("missed")) {
+    return "missed";
+  }
+  return null;
 }
 
 export function deriveTreeVerificationBadge(
@@ -147,26 +158,17 @@ export function deriveTreeVerificationBadge(
     return "Legacy Verified";
   }
 
-  const yearOutcome = stageOutcomeFor(milestones, "SURVIVAL_365D");
-  if (yearOutcome === "verified") {
-    return "1-Year Proven";
-  }
-  if (yearOutcome === "failed") {
-    return "1-Year Failed";
-  }
-  if (yearOutcome === "missed") {
-    return "1-Year Missed";
-  }
-
-  const ninetyOutcome = stageOutcomeFor(milestones, "SURVIVAL_90D");
-  if (ninetyOutcome === "verified") {
-    return "90-Day Proven";
-  }
-  if (ninetyOutcome === "failed") {
-    return "90-Day Failed";
-  }
-  if (ninetyOutcome === "missed") {
-    return "90-Day Missed";
+  for (const { stage, prefix } of BADGE_STAGE_PRIORITY) {
+    const outcome = stageOutcomeFor(milestones, stage);
+    if (outcome === "verified") {
+      return `${prefix} Proven`;
+    }
+    if (outcome === "failed") {
+      return `${prefix} Failed`;
+    }
+    if (outcome === "missed") {
+      return `${prefix} Missed`;
+    }
   }
 
   if (stageOutcomeFor(milestones, "PLANTING") === "verified") {
@@ -613,6 +615,7 @@ export async function queryRecentVerifiedTrees(
           take: 1,
         },
         milestones: {
+          where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
           orderBy: { createdAt: "asc" },
           select: { stage: true, status: true, legacyGrandfathered: true },
         },

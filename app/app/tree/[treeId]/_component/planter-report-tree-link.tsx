@@ -6,6 +6,7 @@ import { FileText, Flag, ShieldAlert } from "lucide-react";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import type * as $Enums from "@/generated/prisma/enums";
+import { getPlanterReportLinkAction } from "@/lib/app/tree-detail-helpers";
 
 type Params = {
   treeId: string;
@@ -27,20 +28,19 @@ const PlanterReportTreeLink = ({
   milestones = [],
 }: Params) => {
   const { session } = useCurrentSession();
-  const hasFakeMilestone = milestones.some(
-    (milestone) => milestone.status === "VERIFIED_FAKE",
-  );
-  const hasContestableFake = !isAuthentic || hasFakeMilestone;
+  const action = getPlanterReportLinkAction({
+    treeStage,
+    report,
+    isAuthentic,
+    planterId,
+    milestones,
+    isLoggedIn: session.isLoggedIn,
+    userId: session.id,
+    username: session.username,
+    verifierUsernames,
+  });
 
-  if (
-    treeStage !== "MATURED" &&
-    treeStage !== "ESTABLISHED" &&
-    treeStage !== "FLAGGED"
-  ) {
-    return null;
-  }
-
-  if (report) {
+  if (action === "view_report" && report) {
     return (
       <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
         <Link href={`/app/reports/${report.id}`}>
@@ -51,12 +51,7 @@ const PlanterReportTreeLink = ({
     );
   }
 
-  if (
-    treeStage !== "FLAGGED" &&
-    hasContestableFake &&
-    session.isLoggedIn &&
-    session.id === planterId
-  ) {
+  if (action === "contest_verdict") {
     return (
       <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
         <Link href={`/app/tree/${treeId}/report`}>
@@ -67,13 +62,7 @@ const PlanterReportTreeLink = ({
     );
   }
 
-  if (
-    treeStage !== "FLAGGED" &&
-    isAuthentic &&
-    session.isLoggedIn &&
-    session.id !== planterId &&
-    !verifierUsernames.includes(session.username)
-  ) {
+  if (action === "report_tree") {
     return (
       <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
         <Link href={`/app/tree/${treeId}/report`}>

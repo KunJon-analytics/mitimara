@@ -6,6 +6,7 @@ import {
   Leaf,
   Target,
   User,
+  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -21,8 +22,8 @@ import type * as $Enums from "@/generated/prisma/enums";
 import {
   getTreeStageMeta,
   isActiveSupporter,
-  type StatusTone,
 } from "@/lib/app/status-mappers";
+import { resolveTreeInfoBadge } from "@/lib/app/tree-detail-helpers";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 import { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
 import { AdditionalInfo } from "./additional-info";
@@ -39,7 +40,6 @@ interface TreeInfoCardProps {
   localBounty: BountyHuntModalParam | null;
   verifierUsernames?: string[];
   verificationBadge?: string | null;
-  verificationBadgeTone?: StatusTone;
   milestones?: readonly {
     id: string;
     stage: string;
@@ -58,7 +58,6 @@ export default function TreeInfoCard({
   report,
   verifierUsernames,
   verificationBadge,
-  verificationBadgeTone = "success",
   milestones = [],
 }: TreeInfoCardProps) {
   const stageMeta = getTreeStageMeta(
@@ -68,9 +67,21 @@ export default function TreeInfoCard({
   const verificationStarted = !verificationNotStartedStatus.includes(
     treeStatus,
   );
-  const badgeIsNegative =
-    verificationBadgeTone === "destructive" ||
-    verificationBadgeTone === "warning";
+  const badge = resolveTreeInfoBadge({
+    treeStatus,
+    stageMeta,
+    verificationBadge,
+  });
+  const badgeIcon =
+    badge.icon === "alert" ? (
+      <AlertTriangle aria-hidden="true" />
+    ) : badge.icon === "x-circle" ? (
+      <XCircle aria-hidden="true" />
+    ) : badge.icon === "badge-check" ? (
+      <BadgeCheck aria-hidden="true" />
+    ) : (
+      <Leaf aria-hidden="true" />
+    );
 
   return (
     <Card className="flex h-full flex-col">
@@ -79,19 +90,8 @@ export default function TreeInfoCard({
           <CardTitle className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-card-foreground">
             Tree #{treeId.slice(-6)}
           </CardTitle>
-          <StatusBadge
-            tone={verificationBadge ? verificationBadgeTone : stageMeta.tone}
-            icon={
-              verificationBadge && badgeIsNegative ? (
-                <AlertTriangle aria-hidden="true" />
-              ) : verificationBadge ? (
-                <BadgeCheck aria-hidden="true" />
-              ) : (
-                <Leaf aria-hidden="true" />
-              )
-            }
-          >
-            {verificationBadge ?? stageMeta.label}
+          <StatusBadge tone={badge.tone} icon={badgeIcon}>
+            {badge.label}
           </StatusBadge>
         </div>
       </CardHeader>

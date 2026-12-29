@@ -536,7 +536,11 @@ export function createInMemoryJuryStore(
           return failure("not_found", 404, "Milestone not found");
         }
         if (tree.status === "FLAGGED") {
-          return failure("tree_not_editable", 409, "Tree is not editable");
+          return failure(
+            "verification_closed",
+            409,
+            "This tree is flagged under dispute review",
+          );
         }
         if (milestone.status !== "OPEN_JURY") {
           return failure(

@@ -18,10 +18,7 @@ import {
   treeLogicConfig,
   verificationV2Config,
 } from "@/config/rules";
-import {
-  getTreeStageMeta,
-  getVerificationBadgeTone,
-} from "@/lib/app/status-mappers";
+import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
 import {
   deriveTreeVerificationBadge,
@@ -61,7 +58,6 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
     milestones,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
-  const verificationBadgeTone = getVerificationBadgeTone(verificationBadge);
   const juryQuorum = getVerificationQuorum(
     verificationV2Config.juryQuorumMaxVerifications,
   );
@@ -98,7 +94,6 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
           localBounty={tree.localBounty}
           verifierUsernames={verifierUsernames}
           verificationBadge={verificationBadge}
-          verificationBadgeTone={verificationBadgeTone}
           milestones={milestones}
         />
 

@@ -145,7 +145,7 @@ describe("FLAGGED tree freeze — rules", () => {
       ok: false,
       failure: "tree_not_editable",
       status: 409,
-      message: "Tree is not editable",
+      message: "This tree is flagged under dispute review",
     });
   });
 
@@ -163,9 +163,9 @@ describe("FLAGGED tree freeze — rules", () => {
     expect(getTreeVerificationUploadAuthorization(snapshot, VERIFIER.id)).toEqual(
       {
         ok: false,
-        failure: "tree_not_editable",
+        failure: "verification_closed",
         status: 409,
-        message: "Tree is not editable",
+        message: "This tree is flagged under dispute review",
       },
     );
   });
@@ -195,6 +195,7 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
       ok: false,
       failure: "tree_not_editable",
       status: 409,
+      message: "This tree is flagged under dispute review",
     });
   });
 
@@ -225,8 +226,9 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
       await harness.lifecycle.authorizeVerificationUpload(VERIFIER, "tree-1"),
     ).toMatchObject({
       ok: false,
-      failure: "tree_not_editable",
+      failure: "verification_closed",
       status: 409,
+      message: "This tree is flagged under dispute review",
     });
   });
 
@@ -257,7 +259,7 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
       ok: false,
       failure: "tree_not_editable",
       status: 409,
-      message: "Tree is not editable",
+      message: "This tree is flagged under dispute review",
     });
     expect(harness.stores.media.size).toBe(0);
 
@@ -284,7 +286,7 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
       ok: false,
       failure: "tree_not_editable",
       status: 409,
-      message: "Tree is not editable",
+      message: "This tree is flagged under dispute review",
     });
     expect(harness.stores.media.size).toBe(0);
   });
@@ -320,7 +322,7 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
       ok: false,
       failure: "tree_not_editable",
       status: 409,
-      message: "Tree is not editable",
+      message: "This tree is flagged under dispute review",
     });
     expect(harness.stores.users.get(PLANTER.id)?.policingPoints).toBe(1);
     expect(harness.stores.milestones.get("milestone-1")?.status).toBe(
@@ -362,9 +364,9 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
     );
     expect(result).toEqual({
       ok: false,
-      failure: "tree_not_editable",
+      failure: "verification_closed",
       status: 409,
-      message: "Tree is not editable",
+      message: "This tree is flagged under dispute review",
     });
     expect(harness.stores.milestoneVerifications.size).toBe(0);
     expect(harness.stores.users.get(VERIFIER.id)?.points).toBe(20);
@@ -394,9 +396,9 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
       );
     expect(storeResult).toEqual({
       ok: false,
-      failure: "tree_not_editable",
+      failure: "verification_closed",
       status: 409,
-      message: "Tree is not editable",
+      message: "This tree is flagged under dispute review",
     });
     expect(harness.stores.users.get(VERIFIER.id)?.points).toBe(20);
   });
@@ -500,9 +502,9 @@ describe("FLAGGED tree freeze — stores and lifecycle", () => {
     );
     expect(vote).toEqual({
       ok: false,
-      failure: "tree_not_editable",
+      failure: "verification_closed",
       status: 409,
-      message: "Tree is not editable",
+      message: "This tree is flagged under dispute review",
     });
     expect(voteHarness.stores.juryAssignments.get("jury-1")?.status).toBe(
       "ASSIGNED",

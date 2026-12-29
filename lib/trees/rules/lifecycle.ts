@@ -118,8 +118,16 @@ export function getTreeEvidenceAuthorization(
     );
   }
 
-  if (snapshot.archivedAt !== null || snapshot.status === "FLAGGED") {
+  if (snapshot.archivedAt !== null) {
     return failure("tree_not_editable", 409, "Tree is not editable");
+  }
+
+  if (snapshot.status === "FLAGGED") {
+    return failure(
+      "tree_not_editable",
+      409,
+      "This tree is flagged under dispute review",
+    );
   }
 
   if (snapshot.hasUploadableMilestone === true) {
@@ -150,7 +158,11 @@ export function getTreeVerificationUploadAuthorization(
   }
 
   if (snapshot.treeStatus === "FLAGGED") {
-    return failure("tree_not_editable", 409, "Tree is not editable");
+    return failure(
+      "verification_closed",
+      409,
+      "This tree is flagged under dispute review",
+    );
   }
 
   if (snapshot.planterId === callerId) {
