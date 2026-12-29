@@ -108,6 +108,50 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
     });
   });
 
+  it("completeVerification on a SURVIVAL_ESCROW tree does not write legacy participant rewards", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({
+      id: "tree-1",
+      status: "VERIFIED",
+      isAuthentic: true,
+      planterId: "planter-1",
+      localBountyId: "bounty-1",
+      localBounty: { mode: "SURVIVAL_ESCROW" },
+      rewardClaimed: false,
+      mediaEvidence: [],
+      planter: { points: 0 },
+      verifications: [
+        {
+          id: "ver-1",
+          verifierId: "verifier-1",
+          treeIsAuthentic: true,
+          rewardClaimed: false,
+          verifier: { points: 0 },
+        },
+      ],
+    }));
+    mock.on("treeMilestone.count", () => 0);
+    mock.on("participantReward.findMany", () => []);
+    mock.on("tree.updateMany", () => ({ count: 1 }));
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("treeVerification.updateMany", () => ({ count: 1 }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.workers.completeVerification("tree-1", NOW);
+
+    expect(result).toMatchObject({
+      outcome: "matured",
+      treeId: "tree-1",
+      treeIsAuthentic: true,
+    });
+    const treeQuery = argsAt(mock, "tree.findUnique");
+    expect(treeQuery.select).toMatchObject({
+      localBounty: { select: { mode: true } },
+    });
+    expect(mock.callsFor("participantReward.create")).toHaveLength(0);
+    expect(mock.callsFor("participantReward.updateMany")).toHaveLength(0);
+  });
+
   it("loads and respects planter/verifier points for the 500 maturity soft cap", async () => {
     const mock = createPrismaMock();
     mock.on("tree.findUnique", () => ({

@@ -81,7 +81,12 @@ const DepositBountyModal = ({
 
   function depositBounty() {
     if (disabled) return;
-    if (endDate !== undefined && new Date(endDate).getTime() <= Date.now()) {
+    const endDateMs =
+      endDate !== undefined ? new Date(endDate).getTime() : null;
+    if (
+      endDateMs !== null &&
+      (!Number.isFinite(endDateMs) || endDateMs <= Date.now())
+    ) {
       toast.error(
         "This draft's end date has already passed. Update the start and end dates before depositing.",
       );

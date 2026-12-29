@@ -589,6 +589,325 @@ describe("createPrismaTreeStores — TreePolicing", () => {
     });
   });
 
+  it("resolveReport batches downstream tranche rewards and reverses unclaimed downstream rows", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.findUnique", () => ({
+      id: "report-1",
+      status: "PENDING",
+      reporterId: "reporter-1",
+      milestoneId: "milestone-planting",
+      reporter: { policingPoints: 1 },
+      panelVotes: [],
+      tree: {
+        id: "tree-1",
+        status: "MATURED",
+        isAuthentic: true,
+        archivedAt: null,
+        planterId: "planter-1",
+        localBountyId: "bounty-1",
+        localBounty: { mode: "SURVIVAL_ESCROW" },
+        rewardClaimed: true,
+        planter: { points: 100 },
+        milestones: [],
+        verifications: [],
+      },
+    }));
+    mock.on("participantReward.findMany", () => []);
+    mock.on("rewardEpoch.findFirst", () => null);
+    mock.on("treeMilestone.findFirst", () => ({
+      id: "milestone-planting",
+      status: "VERIFIED_AUTHENTIC",
+      stage: "PLANTING",
+    }));
+    mock.on("treeMilestone.findMany", () => [
+      {
+        id: "milestone-90",
+        stage: "SURVIVAL_90D",
+        verifications: [
+          { verifierId: "verifier-90", treeIsAuthentic: true },
+          { verifierId: "verifier-90-fake", treeIsAuthentic: false },
+        ],
+      },
+      {
+        id: "milestone-365",
+        stage: "SURVIVAL_365D",
+        verifications: [
+          { verifierId: "verifier-365", treeIsAuthentic: true },
+        ],
+      },
+    ]);
+    mock.on("bountyTrancheReward.findMany", (args) => {
+      const stage = (
+        args as { where: { stage?: unknown } }
+      ).where.stage;
+      if (stage === "PLANTING") {
+        return [
+          {
+            userId: "planter-1",
+            isClaimed: false,
+            treesPlanted: 1,
+            treesVerified: 0,
+          },
+          {
+            userId: "verifier-planting",
+            isClaimed: false,
+            treesPlanted: 0,
+            treesVerified: 1,
+          },
+        ];
+      }
+      return [
+        {
+          stage: "SURVIVAL_90D",
+          userId: "planter-1",
+          isClaimed: false,
+          treesPlanted: 1,
+          treesVerified: 0,
+        },
+        {
+          stage: "SURVIVAL_90D",
+          userId: "verifier-90",
+          isClaimed: false,
+          treesPlanted: 0,
+          treesVerified: 1,
+        },
+        {
+          stage: "SURVIVAL_90D",
+          userId: "verifier-90-fake",
+          isClaimed: false,
+          treesPlanted: 0,
+          treesVerified: 1,
+        },
+        {
+          stage: "SURVIVAL_365D",
+          userId: "planter-1",
+          isClaimed: true,
+          treesPlanted: 1,
+          treesVerified: 0,
+        },
+        {
+          stage: "SURVIVAL_365D",
+          userId: "verifier-365",
+          isClaimed: true,
+          treesPlanted: 0,
+          treesVerified: 1,
+        },
+      ];
+    });
+    mock.on("milestoneVerification.findMany", () => [
+      {
+        verifierId: "verifier-planting",
+        treeIsAuthentic: true,
+        channel: "LOCAL_PHYSICAL",
+      },
+    ]);
+    mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("tree.update", () => ({ id: "tree-1" }));
+    mock.on("tree.count", () => 0);
+    mock.on("user.findUnique", (args) => {
+      const id = (args as { where: { id: string } }).where.id;
+      if (id === "planter-1") {
+        return { points: 100, policingPoints: 0 };
+      }
+      if (id === "reporter-1" || id === "verifier-planting") {
+        return {
+          id,
+          trustScore: 40,
+          trustTier: "SEEDLING",
+          accurateVerifications: 0,
+          totalVerifications: 0,
+          stewardSuspendedUntil: null,
+          createdAt: NOW,
+        };
+      }
+      throw new Error(`unexpected user lookup: ${id}`);
+    });
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("bountyTrancheReward.findUnique", (args) => {
+      const key = (
+        args as {
+          where: {
+            localBountyId_userId_stage: {
+              userId: string;
+              stage: string;
+            };
+          };
+        }
+      ).where.localBountyId_userId_stage;
+      const rows: Record<
+        string,
+        {
+          id: string;
+          isClaimed: boolean;
+          treesPlanted: number;
+          treesVerified: number;
+        }
+      > = {
+        "planter-1:PLANTING": {
+          id: "tr-planter-planting",
+          isClaimed: false,
+          treesPlanted: 1,
+          treesVerified: 0,
+        },
+        "verifier-planting:PLANTING": {
+          id: "tr-verifier-planting",
+          isClaimed: false,
+          treesPlanted: 0,
+          treesVerified: 1,
+        },
+        "planter-1:SURVIVAL_90D": {
+          id: "tr-planter-90",
+          isClaimed: false,
+          treesPlanted: 1,
+          treesVerified: 0,
+        },
+        "verifier-90:SURVIVAL_90D": {
+          id: "tr-verifier-90",
+          isClaimed: false,
+          treesPlanted: 0,
+          treesVerified: 1,
+        },
+        "planter-1:SURVIVAL_365D": {
+          id: "tr-planter-365",
+          isClaimed: true,
+          treesPlanted: 1,
+          treesVerified: 0,
+        },
+        "verifier-365:SURVIVAL_365D": {
+          id: "tr-verifier-365",
+          isClaimed: true,
+          treesPlanted: 0,
+          treesVerified: 1,
+        },
+      };
+      return rows[`${key.userId}:${key.stage}`] ?? null;
+    });
+    mock.on("bountyTrancheReward.updateMany", () => ({ count: 1 }));
+    mock.on("adminLogAction.create", () => ({ id: "admin-log-1" }));
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("epochShare.updateMany", () => ({ count: 1 }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "AGREED",
+        notes: "Confirmed fake",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({ ok: true, reportId: "report-1" });
+
+    expect(argsAt(mock, "treeMilestone.findMany").where).toEqual({
+      treeId: "tree-1",
+      status: "VERIFIED_AUTHENTIC",
+      stage: { in: ["SURVIVAL_90D", "SURVIVAL_365D"] },
+    });
+
+    const trancheQueries = mock.callsFor("bountyTrancheReward.findMany");
+    expect(trancheQueries).toHaveLength(2);
+    expect(
+      (trancheQueries[0]!.args as { where: unknown }).where,
+    ).toEqual({
+      localBountyId: "bounty-1",
+      stage: "PLANTING",
+    });
+    expect(
+      (trancheQueries[1]!.args as { where: unknown }).where,
+    ).toEqual({
+      localBountyId: "bounty-1",
+      stage: { in: ["SURVIVAL_90D", "SURVIVAL_365D"] },
+    });
+
+    const trancheUpdates = new Map(
+      mock.callsFor("bountyTrancheReward.updateMany").map((call) => {
+        const args = call.args as {
+          where: { id: string; isClaimed: boolean };
+          data: Record<string, unknown>;
+        };
+        return [args.where.id, { where: args.where, data: args.data }];
+      }),
+    );
+    expect(trancheUpdates.size).toBe(4);
+    expect(trancheUpdates.get("tr-planter-planting")).toEqual({
+      where: { id: "tr-planter-planting", isClaimed: false },
+      data: { treesPlanted: 0, updatedAt: NOW },
+    });
+    expect(trancheUpdates.get("tr-verifier-planting")).toEqual({
+      where: { id: "tr-verifier-planting", isClaimed: false },
+      data: { treesVerified: 0, updatedAt: NOW },
+    });
+    expect(trancheUpdates.get("tr-planter-90")).toEqual({
+      where: { id: "tr-planter-90", isClaimed: false },
+      data: { treesPlanted: 0, updatedAt: NOW },
+    });
+    expect(trancheUpdates.get("tr-verifier-90")).toEqual({
+      where: { id: "tr-verifier-90", isClaimed: false },
+      data: { treesVerified: 0, updatedAt: NOW },
+    });
+    expect(trancheUpdates.has("tr-planter-365")).toBe(false);
+    expect(trancheUpdates.has("tr-verifier-365")).toBe(false);
+  });
+
+  it("resolveReport short-circuits downstream reversal lookup without treeMilestone.findMany", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeReport.findUnique", () => ({
+      id: "report-1",
+      status: "PENDING",
+      reporterId: "reporter-1",
+      milestoneId: "milestone-planting",
+      reporter: { policingPoints: 1 },
+      panelVotes: [],
+      tree: {
+        id: "tree-1",
+        status: "MATURED",
+        isAuthentic: true,
+        archivedAt: null,
+        planterId: "planter-1",
+        localBountyId: "bounty-1",
+        localBounty: { mode: "SURVIVAL_ESCROW" },
+        rewardClaimed: true,
+        planter: { points: 100 },
+        milestones: [],
+        verifications: [],
+      },
+    }));
+    mock.on("participantReward.findMany", () => []);
+    mock.on("rewardEpoch.findFirst", () => null);
+    mock.on("treeReport.updateMany", () => ({ count: 1 }));
+    mock.on("adminLogAction.create", () => ({ id: "admin-log-1" }));
+    mock.on("tree.count", () => 0);
+    mock.on("user.findUnique", () => ({
+      id: "reporter-1",
+      trustScore: 40,
+      trustTier: "SEEDLING",
+      accurateVerifications: 0,
+      totalVerifications: 0,
+      stewardSuspendedUntil: null,
+      createdAt: NOW,
+    }));
+    mock.on("user.updateMany", () => ({ count: 1 }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.policing.resolveReport(
+      {
+        reportId: "report-1",
+        resolution: "DECLINED",
+        notes: "Tree is real",
+        adminUsername: "admin",
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      reportId: "report-1",
+      resolution: "DECLINED",
+    });
+    expect(mock.callsFor("treeMilestone.findMany")).toHaveLength(0);
+    expect(mock.callsFor("bountyTrancheReward.findMany")).toHaveLength(0);
+  });
+
   it("blocks v2 milestone verifiers in createReport", async () => {
     const mock = createPrismaMock();
     mock.on("tree.findFirst", () => ({

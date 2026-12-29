@@ -13,6 +13,7 @@ import { isP2002Error } from "@/lib/shared/prisma-errors";
 import {
   evaluateDisputePanelVote,
   evaluateTreeReportEligibility,
+  getAdditionalReversalStages,
   planReportResolution,
   planReportResolutionTrust,
 } from "../rules";
@@ -41,6 +42,7 @@ import {
   getOpenEpochId,
   loadBountyRewards,
   loadBountyTrancheRewards,
+  type BountyTrancheRewardSnapshot,
   type SerializableRunner,
 } from "./shared";
 import { applyUserTrustUpdates } from "./milestone-settlement";
@@ -84,24 +86,6 @@ async function loadSettledTargetMilestone(
     status: target.status,
     stage: target.stage,
   };
-}
-
-function getAdditionalReversalStages(
-  reportMilestoneId: string | null,
-  targetStage: MilestoneStage,
-): MilestoneStage[] {
-  if (reportMilestoneId === null) {
-    return (["PLANTING", "SURVIVAL_90D", "SURVIVAL_365D"] as const).filter(
-      (stage) => stage !== targetStage,
-    );
-  }
-  if (targetStage === "PLANTING") {
-    return ["SURVIVAL_90D", "SURVIVAL_365D"];
-  }
-  if (targetStage === "SURVIVAL_90D") {
-    return ["SURVIVAL_365D"];
-  }
-  return [];
 }
 
 async function loadAdditionalTrancheReversals(
@@ -153,14 +137,41 @@ async function loadAdditionalTrancheReversals(
   if (milestones.length === 0) {
     return [];
   }
-  const localBountyId = input.localBountyId;
+  const matchedStages = [...new Set(milestones.map((m) => m.stage))];
+  const rewardRows = await tx.bountyTrancheReward.findMany({
+    where: {
+      localBountyId: input.localBountyId,
+      stage: { in: matchedStages },
+    },
+    select: {
+      stage: true,
+      userId: true,
+      isClaimed: true,
+      treesPlanted: true,
+      treesVerified: true,
+    },
+  });
+  const rewardsByStage = new Map<
+    MilestoneStage,
+    Map<string, BountyTrancheRewardSnapshot>
+  >();
+  for (const row of rewardRows) {
+    let stageMap = rewardsByStage.get(row.stage);
+    if (!stageMap) {
+      stageMap = new Map();
+      rewardsByStage.set(row.stage, stageMap);
+    }
+    stageMap.set(row.userId, {
+      isClaimed: row.isClaimed,
+      treesPlanted: row.treesPlanted,
+      treesVerified: row.treesVerified,
+    });
+  }
   const entries: AdditionalTrancheReversalSnapshot[] = [];
   for (const milestone of milestones) {
-    const tranches = await loadBountyTrancheRewards(
-      tx,
-      localBountyId,
-      milestone.stage,
-    );
+    const tranches =
+      rewardsByStage.get(milestone.stage) ??
+      new Map<string, BountyTrancheRewardSnapshot>();
     const planterTranche = tranches.get(input.planterId) ?? null;
     entries.push({
       stage: milestone.stage,

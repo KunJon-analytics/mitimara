@@ -7,6 +7,7 @@ import {
 import {
   evaluateDisputePanelVote,
   evaluateTreeReportEligibility,
+  getAdditionalReversalStages,
   planReportResolution,
   planReportResolutionTrust,
 } from "../rules";
@@ -164,24 +165,6 @@ function applyReportResolutionTrustMirror(
   if (trustUpdates.length > 0) {
     applyUserTrustUpdates(state, trustUpdates, undefined, now);
   }
-}
-
-function getAdditionalReversalStages(
-  reportMilestoneId: string | null,
-  targetStage: MilestoneStage,
-): MilestoneStage[] {
-  if (reportMilestoneId === null) {
-    return (["PLANTING", "SURVIVAL_90D", "SURVIVAL_365D"] as const).filter(
-      (stage) => stage !== targetStage,
-    );
-  }
-  if (targetStage === "PLANTING") {
-    return ["SURVIVAL_90D", "SURVIVAL_365D"];
-  }
-  if (targetStage === "SURVIVAL_90D") {
-    return ["SURVIVAL_365D"];
-  }
-  return [];
 }
 
 function loadAdditionalTrancheReversals(

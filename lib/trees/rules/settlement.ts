@@ -12,6 +12,7 @@ import type {
   BountyRewardAdjustment,
   BountyTrancheRewardAdjustment,
   EpochShareMint,
+  MilestoneStage,
   ReportResolutionPlan,
   ReportResolutionSnapshot,
   TreeStatus,
@@ -54,6 +55,24 @@ function resolveRestoredTreeStatus(
     return "MATURED";
   }
   return "ESTABLISHED";
+}
+
+export function getAdditionalReversalStages(
+  reportMilestoneId: string | null,
+  targetStage: MilestoneStage,
+): MilestoneStage[] {
+  if (reportMilestoneId === null) {
+    return (["PLANTING", "SURVIVAL_90D", "SURVIVAL_365D"] as const).filter(
+      (stage) => stage !== targetStage,
+    );
+  }
+  if (targetStage === "PLANTING") {
+    return ["SURVIVAL_90D", "SURVIVAL_365D"];
+  }
+  if (targetStage === "SURVIVAL_90D") {
+    return ["SURVIVAL_365D"];
+  }
+  return [];
 }
 
 function clampDecrement(currentPoints: number, magnitude: number): number {
@@ -488,7 +507,7 @@ export function planReportResolution(
         tree.planterTrancheReward !== null &&
         tree.planterTrancheReward !== undefined &&
         !tree.planterTrancheReward.isClaimed &&
-        tree.planterTrancheReward.treesPlanted !== 0
+        tree.planterTrancheReward.treesPlanted > 0
       ) {
         trancheRewards.push({
           userId: tree.planterId,
@@ -562,7 +581,7 @@ export function planReportResolution(
           verification.trancheReward !== null &&
           verification.trancheReward !== undefined &&
           !verification.trancheReward.isClaimed &&
-          verification.trancheReward.treesVerified !== 0
+          verification.trancheReward.treesVerified > 0
         ) {
           trancheRewards.push({
             userId: verification.verifierId,
