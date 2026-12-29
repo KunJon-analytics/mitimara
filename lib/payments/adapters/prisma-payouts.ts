@@ -3,6 +3,7 @@ import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 import {
   AMOUNT_TOLERANCE,
+  buildPendingBountyStageTreesWhere,
   clampBountyClaimedAfterReversal,
   withinStroopTolerance,
 } from "../rules";
@@ -59,6 +60,16 @@ export function createPrismaPayoutPorts(
               },
             });
 
+            const pendingStageTrees = reward
+              ? await tx.tree.count({
+                  where: buildPendingBountyStageTreesWhere(
+                    reward.localBounty.id,
+                    "PLANTING",
+                    now,
+                  ),
+                })
+              : 0;
+
             const snapshot: BountyClaimSnapshot = reward
               ? {
                   reward: {
@@ -77,6 +88,7 @@ export function createPrismaPayoutPorts(
                         ? { mode: reward.localBounty.mode }
                         : {}),
                       endDate: reward.localBounty.endDate,
+                      pendingStageTrees,
                       unclaimed: reward.localBounty.participantRewards.map(
                         (item) => ({
                           treesPlanted: item.treesPlanted,
@@ -170,6 +182,13 @@ export function createPrismaPayoutPorts(
                   claimedAmount: true,
                 },
               });
+              const pendingStageTrees = await tx.tree.count({
+                where: buildPendingBountyStageTreesWhere(
+                  reward.localBounty.id,
+                  reward.stage,
+                  now,
+                ),
+              });
               snapshot = {
                 reward: {
                   id: reward.id,
@@ -187,6 +206,7 @@ export function createPrismaPayoutPorts(
                     paymentId: reward.localBounty.paymentId,
                     mode: reward.localBounty.mode,
                     endDate: reward.localBounty.endDate,
+                    pendingStageTrees,
                     survival90SweptAt: reward.localBounty.survival90SweptAt,
                     survival365SweptAt: reward.localBounty.survival365SweptAt,
                     stageRewards,

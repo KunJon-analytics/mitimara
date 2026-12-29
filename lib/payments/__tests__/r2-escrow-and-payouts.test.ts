@@ -469,6 +469,8 @@ function createSweepPrisma(
       stage: "PLANTING" | "SURVIVAL_90D" | "SURVIVAL_365D";
       treesPlanted: number;
       treesVerified: number;
+      isClaimed?: boolean;
+      claimedAmount?: number | null;
     }[];
     pots: Record<string, number>;
   }>,
@@ -477,18 +479,22 @@ function createSweepPrisma(
     ...bounty,
     endDate: new Date(bounty.endDate.getTime()),
   }));
-  const tranches = [...(seed.tranches ?? [])];
+  const tranches = (seed.tranches ?? []).map((row) => ({
+    ...row,
+    isClaimed: row.isClaimed ?? false,
+    claimedAmount: row.claimedAmount ?? null,
+  }));
   const pots = new Map(Object.entries(seed.pots));
-  const stageHasActiveReward = (
-    localBountyId: string,
-    stage: string,
-  ): boolean =>
-    tranches.some(
-      (row) =>
-        row.localBountyId === localBountyId &&
-        row.stage === stage &&
-        (row.treesPlanted > 0 || row.treesVerified > 0),
-    );
+  const cloneBounty = (bounty: (typeof bounties)[number]) => ({
+    ...bounty,
+    endDate: new Date(bounty.endDate.getTime()),
+    survival90SweptAt: bounty.survival90SweptAt
+      ? new Date(bounty.survival90SweptAt.getTime())
+      : null,
+    survival365SweptAt: bounty.survival365SweptAt
+      ? new Date(bounty.survival365SweptAt.getTime())
+      : null,
+  });
 
   const matchesBountyWhere = (
     bounty: (typeof bounties)[number],
@@ -515,6 +521,9 @@ function createSweepPrisma(
         return false;
       }
     }
+    if (where.bountyClaimed !== undefined) {
+      if (bounty.bountyClaimed !== where.bountyClaimed) return false;
+    }
     if (where.survival90SweptAt === null && bounty.survival90SweptAt !== null) {
       return false;
     }
@@ -523,17 +532,6 @@ function createSweepPrisma(
       bounty.survival365SweptAt !== null
     ) {
       return false;
-    }
-    if (where.trancheRewards !== undefined) {
-      const trancheWhere = where.trancheRewards as {
-        none?: { stage: string };
-      };
-      if (
-        trancheWhere.none &&
-        stageHasActiveReward(bounty.id, trancheWhere.none.stage)
-      ) {
-        return false;
-      }
     }
     return true;
   };
@@ -549,13 +547,11 @@ function createSweepPrisma(
             .filter((bounty) => matchesBountyWhere(bounty, args.where))
             .sort((a, b) => a.id.localeCompare(b.id))
             .slice(0, args.take ?? bounties.length)
-            .map((bounty) => ({ id: bounty.id })),
+            .map(cloneBounty),
       ),
       findUnique: vi.fn(async (args: { where: { id: string } }) => {
         const bounty = bounties.find((item) => item.id === args.where.id);
-        return bounty
-          ? { ...bounty, endDate: new Date(bounty.endDate.getTime()) }
-          : null;
+        return bounty ? cloneBounty(bounty) : null;
       }),
       updateMany: vi.fn(
         async (args: {
@@ -566,17 +562,25 @@ function createSweepPrisma(
           for (const bounty of bounties) {
             if (!matchesBountyWhere(bounty, args.where)) continue;
             count += 1;
+            if (typeof args.data.bountyClaimed === "number") {
+              bounty.bountyClaimed = args.data.bountyClaimed;
+            } else {
+              const claimed = args.data.bountyClaimed as
+                | { increment?: number }
+                | undefined;
+              if (claimed?.increment) {
+                bounty.bountyClaimed += claimed.increment;
+              }
+            }
             if (args.data.survival90SweptAt instanceof Date) {
-              bounty.survival90SweptAt = args.data.survival90SweptAt;
+              bounty.survival90SweptAt = new Date(
+                args.data.survival90SweptAt.getTime(),
+              );
             }
             if (args.data.survival365SweptAt instanceof Date) {
-              bounty.survival365SweptAt = args.data.survival365SweptAt;
-            }
-            const claimed = args.data.bountyClaimed as
-              | { increment?: number }
-              | undefined;
-            if (claimed?.increment) {
-              bounty.bountyClaimed += claimed.increment;
+              bounty.survival365SweptAt = new Date(
+                args.data.survival365SweptAt.getTime(),
+              );
             }
           }
           return { count };
@@ -584,17 +588,33 @@ function createSweepPrisma(
       ),
     },
     bountyTrancheReward: {
+      findMany: vi.fn(
+        async (args: { where?: { localBountyId?: string; stage?: string } }) =>
+          tranches.filter(
+            (row) =>
+              (args.where?.localBountyId === undefined ||
+                row.localBountyId === args.where.localBountyId) &&
+              (args.where?.stage === undefined ||
+                row.stage === args.where.stage),
+          ),
+      ),
       count: vi.fn(
         async (args: {
           where: { localBountyId: string; stage: string };
         }) =>
-          stageHasActiveReward(
-            args.where.localBountyId,
-            args.where.stage,
-          )
-            ? 1
-            : 0,
+          tranches.filter(
+            (row) =>
+              row.localBountyId === args.where.localBountyId &&
+              row.stage === args.where.stage &&
+              (row.treesPlanted > 0 || row.treesVerified > 0),
+          ).length,
       ),
+    },
+    participantReward: {
+      count: vi.fn(async () => 0),
+    },
+    tree: {
+      count: vi.fn(async () => 0),
     },
     pot: {
       updateMany: vi.fn(
@@ -1007,12 +1027,23 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
         {
           id: "bounty-1",
           totalBounty: 100,
-          bountyClaimed: 10,
+          bountyClaimed: 37,
           paymentId: "pay-fund",
           mode: "SURVIVAL_ESCROW",
           endDate: new Date(NOW.getTime() - 121 * DAY_MS),
           survival90SweptAt: null,
           survival365SweptAt: null,
+        },
+      ],
+      tranches: [
+        {
+          id: "planting-claimed",
+          localBountyId: "bounty-1",
+          stage: "PLANTING",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 27,
         },
       ],
       pots: { [potName]: 5 },
@@ -1029,12 +1060,13 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
     );
 
     expect(first).toMatchObject({
+      sweptPlantingCount: 0,
       swept90Count: 1,
       swept365Count: 0,
       totalSweptPi: 31.5,
     });
     expect(fake.bounties[0]).toMatchObject({
-      bountyClaimed: 41.5,
+      bountyClaimed: 68.5,
       survival90SweptAt: NOW,
       survival365SweptAt: null,
     });
@@ -1045,11 +1077,12 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
       options,
     );
     expect(second).toMatchObject({
+      sweptPlantingCount: 0,
       swept90Count: 0,
       swept365Count: 0,
       totalSweptPi: 0,
     });
-    expect(fake.bounties[0]?.bountyClaimed).toBe(41.5);
+    expect(fake.bounties[0]?.bountyClaimed).toBe(68.5);
     expect(fake.pots.get(potName)).toBe(36.5);
     expect(fake.bounties[0]?.survival90SweptAt).toEqual(NOW);
   });
@@ -1064,7 +1097,7 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
         {
           id: "bounty-1",
           totalBounty: 100,
-          bountyClaimed: 10,
+          bountyClaimed: 37,
           paymentId: "pay-fund",
           mode: "SURVIVAL_ESCROW",
           endDate: new Date(NOW.getTime() - 121 * DAY_MS),
@@ -1073,6 +1106,15 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
         },
       ],
       tranches: [
+        {
+          id: "planting-claimed",
+          localBountyId: "bounty-1",
+          stage: "PLANTING",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 27,
+        },
         {
           id: "tranche-1",
           localBountyId: "bounty-1",
@@ -1091,11 +1133,12 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
     });
 
     expect(result).toMatchObject({
+      sweptPlantingCount: 0,
       swept90Count: 0,
       totalSweptPi: 0,
     });
     expect(fake.bounties[0]).toMatchObject({
-      bountyClaimed: 10,
+      bountyClaimed: 37,
       survival90SweptAt: null,
     });
     expect(fake.pots.get(potName)).toBe(5);
@@ -1127,11 +1170,16 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
       localBountyTax: localBountyLogicConfig.tax,
       now: () => NOW,
     });
-    // 90D tranche is past endDate + 120d and empty, but 365D is not due yet.
-    expect(before).toMatchObject({ swept90Count: 1, swept365Count: 0 });
+    // PLANTING and 90D are past unlock and empty, but 365D is not due yet.
+    expect(before).toMatchObject({
+      sweptPlantingCount: 1,
+      swept90Count: 1,
+      swept365Count: 0,
+      totalSweptPi: 58.5,
+    });
     expect(fake.bounties[0]?.survival90SweptAt).toEqual(NOW);
     expect(fake.bounties[0]?.survival365SweptAt).toBeNull();
-    expect(fake.pots.get(potName)).toBe(31.5);
+    expect(fake.pots.get(potName)).toBe(58.5);
 
     const later = new Date(NOW.getTime() + 11 * DAY_MS);
     const second = await sweepExpiredBountyTranches(fake.prisma as never, {
@@ -1140,13 +1188,14 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
       now: () => later,
     });
     expect(second).toMatchObject({
+      sweptPlantingCount: 0,
       swept90Count: 0,
       swept365Count: 1,
       totalSweptPi: 31.5,
     });
     expect(fake.bounties[0]?.survival365SweptAt).toEqual(later);
-    expect(fake.bounties[0]?.bountyClaimed).toBe(73);
-    expect(fake.pots.get(potName)).toBe(63);
+    expect(fake.bounties[0]?.bountyClaimed).toBe(100);
+    expect(fake.pots.get(potName)).toBe(90);
   });
 });
 

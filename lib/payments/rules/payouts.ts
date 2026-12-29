@@ -18,6 +18,7 @@ import type {
   SurvivalTrancheClaimDecision,
   SurvivalTrancheClaimSnapshot,
 } from "../types";
+import { PENDING_STAGE_TREES_MESSAGE } from "./bounty-finality";
 import { AMOUNT_TOLERANCE, floorToStroops, STROOP_SCALE } from "./u2a";
 
 function bountyClaimReject(
@@ -76,6 +77,14 @@ export function decideBountyClaim(
       "no_reward",
       409,
       "Local bounty has not been funded",
+    );
+  }
+
+  if ((reward.bounty.pendingStageTrees ?? 0) > 0) {
+    return bountyClaimReject(
+      "not_claimable",
+      409,
+      PENDING_STAGE_TREES_MESSAGE,
     );
   }
 
@@ -222,6 +231,14 @@ export function decideSurvivalTrancheClaim(
       "no_reward",
       409,
       "Local bounty has not been funded",
+    );
+  }
+
+  if ((bounty.pendingStageTrees ?? 0) > 0) {
+    return survivalTrancheReject(
+      "not_claimable",
+      409,
+      PENDING_STAGE_TREES_MESSAGE,
     );
   }
 

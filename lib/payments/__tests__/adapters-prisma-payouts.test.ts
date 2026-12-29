@@ -67,6 +67,7 @@ describe("createPrismaPaymentStores — claims", () => {
           bountyClaimed: 10,
           paymentId: "pay-1",
           endDate: NOW,
+          pendingStageTrees: 0,
           unclaimed: [
             { treesPlanted: 2, treesVerified: 1 },
             { treesPlanted: 1, treesVerified: 0 },
@@ -74,6 +75,14 @@ describe("createPrismaPaymentStores — claims", () => {
         },
       },
     });
+    expect(prisma.tree.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          localBountyId: "bounty-1",
+          archivedAt: null,
+        }),
+      }),
+    );
     expect(prisma.participantReward.updateMany).toHaveBeenCalledWith({
       where: { id: "reward-1", userId: "user-1", isClaimed: false },
       data: { isClaimed: true, claimedAmount: 7.5, updatedAt: NOW },
@@ -82,6 +91,46 @@ describe("createPrismaPaymentStores — claims", () => {
       where: { id: "bounty-1" },
       data: { bountyClaimed: { increment: 7.5 } },
     });
+  });
+
+  it("passes pendingStageTrees from the tree count into the claim snapshot", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.participantReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      userId: "user-1",
+      isClaimed: false,
+      treesPlanted: 1,
+      treesVerified: 0,
+      user: { uid: "uid-1" },
+      localBounty: {
+        id: "bounty-1",
+        totalBounty: 100,
+        bountyClaimed: 10,
+        paymentId: "pay-1",
+        mode: "QUICK_PLANTING",
+        endDate: NOW,
+        participantRewards: [
+          { treesPlanted: 1, treesVerified: 0 },
+        ],
+      },
+    });
+    prisma.tree.count.mockResolvedValueOnce(2);
+    const decide = vi.fn((): BountyClaimDecision => ({
+      action: "reject",
+      code: "not_claimable",
+      status: 409,
+      message: "pending",
+    }));
+
+    await stores.claims.claim("reward-1", "user-1", NOW, decide);
+
+    expect(decide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reward: expect.objectContaining({
+          bounty: expect.objectContaining({ pendingStageTrees: 2 }),
+        }),
+      }),
+    );
   });
 
   it("stamps updatedAt: now when claiming a survival tranche reward", async () => {
@@ -131,6 +180,70 @@ describe("createPrismaPaymentStores — claims", () => {
       where: { id: "tranche-1", userId: "user-1", isClaimed: false },
       data: { isClaimed: true, claimedAmount: 7.5, updatedAt: NOW },
     });
+  });
+
+  it("passes pendingStageTrees from the tree count into the tranche claim snapshot", async () => {
+    const { stores, prisma } = setupStores();
+    prisma.bountyTrancheReward.findUnique.mockResolvedValueOnce({
+      id: "tranche-1",
+      userId: "user-1",
+      stage: "SURVIVAL_90D",
+      isClaimed: false,
+      claimedAmount: null,
+      treesPlanted: 1,
+      treesVerified: 0,
+      user: { uid: "uid-1" },
+      localBounty: {
+        id: "bounty-1",
+        totalBounty: 100,
+        bountyClaimed: 10,
+        paymentId: "pay-1",
+        mode: "SURVIVAL_ESCROW",
+        endDate: NOW,
+        survival90SweptAt: null,
+        survival365SweptAt: null,
+      },
+    });
+    prisma.bountyTrancheReward.findMany.mockResolvedValueOnce([]);
+    prisma.tree.count.mockResolvedValueOnce(1);
+    const reject = {
+      action: "reject" as const,
+      code: "not_claimable" as const,
+      status: 409 as const,
+      message: "Payouts open once all trees in this stage finish verification",
+    };
+    const decide = vi.fn(() => reject);
+
+    await expect(
+      stores.claims.claimTranche("tranche-1", "user-1", NOW, decide),
+    ).resolves.toEqual(reject);
+
+    expect(decide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reward: expect.objectContaining({
+          stage: "SURVIVAL_90D",
+          bounty: expect.objectContaining({
+            pendingStageTrees: 1,
+          }),
+        }),
+      }),
+    );
+    expect(prisma.tree.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          localBountyId: "bounty-1",
+          archivedAt: null,
+          OR: expect.arrayContaining([
+            expect.objectContaining({
+              milestones: {
+                some: expect.objectContaining({ stage: "SURVIVAL_90D" }),
+              },
+            }),
+          ]),
+        }),
+      }),
+    );
+    expect(prisma.bountyTrancheReward.updateMany).not.toHaveBeenCalled();
   });
 
   it("returns reject decisions without writes and rolls back on claim conflicts", async () => {

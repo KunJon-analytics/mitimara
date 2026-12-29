@@ -510,7 +510,7 @@ export function createFakePrisma(): FakePrisma {
       create: mockAsync<unknown>({ id: "exchange-1" }),
       updateMany: mockAsync<{ count: number }>({ count: 1 }),
     },
-    tree: { count: mockAsync<number>(0) },
+    tree: { count: vi.fn(async () => 0) },
     treeVerification: { count: mockAsync<number>(0) },
     milestoneVerification: { count: mockAsync<number>(0) },
   };

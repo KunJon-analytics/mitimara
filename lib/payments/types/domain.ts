@@ -105,6 +105,7 @@ export type BountyClaimSnapshot = Readonly<{
       paymentId: string | null;
       mode?: LocalBountyMode;
       endDate: Date;
+      pendingStageTrees?: number;
       unclaimed: readonly Readonly<{
         treesPlanted: number;
         treesVerified: number;
@@ -143,6 +144,7 @@ export type SurvivalTrancheClaimSnapshot = Readonly<{
       paymentId: string | null;
       mode: LocalBountyMode;
       endDate: Date;
+      pendingStageTrees?: number;
       survival90SweptAt: Date | null;
       survival365SweptAt: Date | null;
       stageRewards: readonly Readonly<{

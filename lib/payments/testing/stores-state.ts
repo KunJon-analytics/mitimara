@@ -40,6 +40,7 @@ export type InMemoryBounty = {
   radius: number;
   location: string | null;
   mode?: LocalBountyMode;
+  pendingStageTrees?: Partial<Record<SurvivalTrancheStage, number>>;
   survival90SweptAt?: Date | null;
   survival365SweptAt?: Date | null;
 };
@@ -170,6 +171,9 @@ export function cloneUser(user: InMemoryUser): InMemoryUser {
 export function cloneBounty(bounty: InMemoryBounty): InMemoryBounty {
   return {
     ...bounty,
+    ...(bounty.pendingStageTrees
+      ? { pendingStageTrees: { ...bounty.pendingStageTrees } }
+      : {}),
     endDate: new Date(bounty.endDate.getTime()),
     survival90SweptAt: bounty.survival90SweptAt
       ? new Date(bounty.survival90SweptAt.getTime())

@@ -102,6 +102,7 @@ function buildClaimSnapshot(
         paymentId: bounty.paymentId,
         ...(bounty.mode ? { mode: bounty.mode } : {}),
         endDate: new Date(bounty.endDate.getTime()),
+        pendingStageTrees: bounty.pendingStageTrees?.PLANTING ?? 0,
         unclaimed,
       },
     },
@@ -153,6 +154,7 @@ function buildTrancheClaimSnapshot(
         paymentId: bounty.paymentId,
         mode: bounty.mode ?? "QUICK_PLANTING",
         endDate: new Date(bounty.endDate.getTime()),
+        pendingStageTrees: bounty.pendingStageTrees?.[reward.stage] ?? 0,
         survival90SweptAt: bounty.survival90SweptAt
           ? new Date(bounty.survival90SweptAt.getTime())
           : null,
