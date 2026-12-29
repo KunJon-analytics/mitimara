@@ -2,11 +2,10 @@
 
 import InsufficientPoints from "@/app/app/(geo-needed)/_components/insufficient-points";
 import LocationErrorCard from "@/app/app/(geo-needed)/_components/location-error-card";
-import { AuthGateCard } from "@/components/app/operate-primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import { localBountyLogicConfig } from "@/config/rules";
 
-type States = "loading" | "unauthenticated" | "location-error" | "lowpoints";
+type States = "loading" | "location-error" | "lowpoints";
 
 type FormStatesProp = {
   states: States;
@@ -38,17 +37,6 @@ function FormSkeleton() {
 const FormStates = ({ states, pointsBalance = 0 }: FormStatesProp) => {
   if (states === "loading") {
     return <FormSkeleton />;
-  }
-
-  if (states === "unauthenticated") {
-    return (
-      <AuthGateCard
-        title="Sign in to create a Local Bounty"
-        description="Sign in with Pi Browser to set a location, fund a Pi pool, and launch a Local Bounty."
-        redirect="/app/local-bounty/create"
-        className="w-full max-w-none"
-      />
-    );
   }
 
   if (states === "location-error") {

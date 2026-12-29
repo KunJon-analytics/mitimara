@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Coins, Percent } from "lucide-react";
 
+import { AuthGate } from "@/components/app/auth-gate";
 import {
   ErrorStateCard,
   PageHeader,
 } from "@/components/app/operate-primitives";
 import useCurrentLocation from "@/components/providers/location-provider";
-import useCurrentSession from "@/components/providers/session-provider";
 import { Card, CardContent } from "@/components/ui/card";
 import { localBountyLogicConfig } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
@@ -21,7 +21,6 @@ import FormStates from "./form-states";
 import { Stepper } from "./stepper";
 
 export function CreateBountyForm() {
-  const { session, isPending: isSessionPending } = useCurrentSession();
   const {
     data: profile,
     isLoading: isProfileLoading,
@@ -37,11 +36,7 @@ export function CreateBountyForm() {
 
   let content: ReactNode;
 
-  if (isSessionPending) {
-    content = <FormStates states="loading" />;
-  } else if (!session.isLoggedIn) {
-    content = <FormStates states="unauthenticated" />;
-  } else if (loading || isProfileLoading) {
+  if (loading || isProfileLoading) {
     content = <FormStates states="loading" />;
   } else if (!hasLocation || error) {
     content = <FormStates states="location-error" />;
@@ -122,7 +117,15 @@ export function CreateBountyForm() {
         </Link>
         .
       </p>
-      {content}
+      <AuthGate
+        title="Sign in to create a Local Bounty"
+        description="Sign in with Pi Browser to set a location, fund a Pi pool, and launch a Local Bounty."
+        redirect="/app/local-bounty/create"
+        className="w-full max-w-none"
+        loadingFallback={<FormStates states="loading" />}
+      >
+        {content}
+      </AuthGate>
     </div>
   );
 }

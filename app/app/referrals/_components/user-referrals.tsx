@@ -5,10 +5,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Copy, Share2 } from "lucide-react";
 
-import {
-  AuthGateCard,
-  ErrorStateCard,
-} from "@/components/app/operate-primitives";
+import { AuthGate } from "@/components/app/auth-gate";
+import { ErrorStateCard } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,7 +16,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import useCurrentSession from "@/components/providers/session-provider";
 import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
 import { env } from "@/env.mjs";
@@ -47,7 +44,6 @@ function UserReferralsSkeleton() {
 }
 
 export default function UserReferrals() {
-  const { session, isPending } = useCurrentSession();
   const { data, isLoading, error, refetch } = useProfile();
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -55,84 +51,78 @@ export default function UserReferrals() {
     () => false,
   );
 
-  const referralLink = session.isLoggedIn
-    ? `${env.NEXT_PUBLIC_PINET_URL}/app/invite?ref=${session.username}`
-    : undefined;
-
   const canShareViaPi =
     isHydrated &&
     typeof window !== "undefined" &&
     typeof window.Pi?.openShareDialog === "function";
 
-  if (isPending) {
-    return <UserReferralsSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to view your referrals"
-        description="Sign in with Pi Browser to get your invite link, track your referrals, and share MitiMara with friends."
-        redirect="/app/referrals"
-      />
-    );
-  }
-
-  if (isLoading) {
-    return <UserReferralsSkeleton />;
-  }
-
-  if (error || !data) {
-    return (
-      <ErrorStateCard
-        title="Unable to load your referrals"
-        description="We could not load your referral stats and invite link. Check your connection and try again."
-        onRetry={() => {
-          void refetch();
-        }}
-      />
-    );
-  }
-
-  const verifiedCount = data.verifiedReferrals ?? 0;
-  const invitedCount = data.noOfReferrals;
-  const referralCountLabel = `${verifiedCount} Verified ${
-    verifiedCount === 1 ? "Referral" : "Referrals"
-  }`;
-
-  const onCopy = async () => {
-    if (!referralLink) {
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(referralLink);
-      toast.success("Invite link copied");
-    } catch {
-      toast.error("Unable to copy the invite link. Copy it manually instead.");
-    }
-  };
-
-  const onShare = async () => {
-    if (
-      !referralLink ||
-      typeof window === "undefined" ||
-      !window.Pi?.openShareDialog
-    ) {
-      return;
-    }
-
-    try {
-      await window.Pi.openShareDialog(
-        "Your MitiMara invite link",
-        referralLink,
-      );
-    } catch {
-      toast.error("Unable to open Pi sharing. Copy the link instead.");
-    }
-  };
-
   return (
+    <AuthGate
+      title="Sign in to view your referrals"
+      description="Sign in with Pi Browser to get your invite link, track your referrals, and share MitiMara with friends."
+      redirect="/app/referrals"
+      loadingFallback={<UserReferralsSkeleton />}
+    >
+      {({ session }) => {
+        const referralLink = `${env.NEXT_PUBLIC_PINET_URL}/app/invite?ref=${session.username}`;
+
+        if (isLoading) {
+          return <UserReferralsSkeleton />;
+        }
+
+        if (error || !data) {
+          return (
+            <ErrorStateCard
+              title="Unable to load your referrals"
+              description="We could not load your referral stats and invite link. Check your connection and try again."
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          );
+        }
+
+        const verifiedCount = data.verifiedReferrals ?? 0;
+        const invitedCount = data.noOfReferrals;
+        const referralCountLabel = `${verifiedCount} Verified ${
+          verifiedCount === 1 ? "Referral" : "Referrals"
+        }`;
+
+        const onCopy = async () => {
+          if (!referralLink) {
+            return;
+          }
+
+          try {
+            await navigator.clipboard.writeText(referralLink);
+            toast.success("Invite link copied");
+          } catch {
+            toast.error(
+              "Unable to copy the invite link. Copy it manually instead.",
+            );
+          }
+        };
+
+        const onShare = async () => {
+          if (
+            !referralLink ||
+            typeof window === "undefined" ||
+            !window.Pi?.openShareDialog
+          ) {
+            return;
+          }
+
+          try {
+            await window.Pi.openShareDialog(
+              "Your MitiMara invite link",
+              referralLink,
+            );
+          } catch {
+            toast.error("Unable to open Pi sharing. Copy the link instead.");
+          }
+        };
+
+        return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <Card>
         <CardHeader className="space-y-1.5">
@@ -214,5 +204,8 @@ export default function UserReferrals() {
         </CardContent>
       </Card>
     </div>
+        );
+      }}
+    </AuthGate>
   );
 }

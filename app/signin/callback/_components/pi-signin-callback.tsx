@@ -21,6 +21,7 @@ import {
   parsePiSignInHash,
   sanitizePostLoginRedirect,
 } from "@/lib/auth/pi-sign-in";
+import { signInResponseSchema } from "@/lib/validations/session";
 import { cn } from "@/lib/utils";
 
 export function PiSignInCallback() {
@@ -90,7 +91,19 @@ export function PiSignInCallback() {
           return;
         }
 
-        completeExternalSignIn(parsed.accessToken);
+        const json: unknown = await response.json().catch(() => null);
+        const parsedResponse = signInResponseSchema.safeParse(json);
+        if (!parsedResponse.success) {
+          setErrorMessage(getPiSignInErrorMessage("server_error"));
+          return;
+        }
+
+        completeExternalSignIn(parsedResponse.data.sessionToken, {
+          id: parsedResponse.data.id,
+          username: parsedResponse.data.username,
+          isLoggedIn: parsedResponse.data.isLoggedIn,
+          isAdmin: parsedResponse.data.isAdmin,
+        });
         toast.success("Signed in with Pi");
         router.replace(redirectPath);
       } catch {

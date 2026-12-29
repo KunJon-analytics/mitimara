@@ -3,7 +3,7 @@
 import { MapPin, Scale, ShieldCheck } from "lucide-react";
 
 import useCurrentLocation from "@/components/providers/location-provider";
-import useCurrentSession from "@/components/providers/session-provider";
+import { AuthGate } from "@/components/app/auth-gate";
 import { ErrorStateCard } from "@/components/app/operate-primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { treeLogicConfig, trustTierConfig } from "@/config/rules";
@@ -34,7 +34,6 @@ function LocalVerificationTab({
     state: { latitude, longitude, error, loading },
   } = useCurrentLocation();
   const { data: nearbyTree, isLoading: isFetchingData } = useFindNearbyTree({
-    accessToken,
     latitude,
     longitude,
   });
@@ -115,98 +114,96 @@ function LocalVerificationTab({
 
 export default function VerifyTreeClient({ nowIso }: { nowIso: string }) {
   const {
-    accessToken,
-    session,
-    isPending: isSessionPending,
-  } = useCurrentSession();
-  const {
     data: profile,
     isLoading: isProfileLoading,
     error: profileError,
     refetch,
   } = useProfile();
 
-  if (isSessionPending) {
-    return <LoadingSkeleton loadingText="Checking your session..." />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <NoNearbyTree
-        title="Sign in to Check Trees"
-        description={`Sign in to find trees within ${treeLogicConfig.maxVerifierDistance} km, take a fresh photo on site, and record your check.`}
-        showAuth={true}
-      />
-    );
-  }
-
-  if (isProfileLoading) {
-    return <LoadingSkeleton loadingText="Checking your trust level..." />;
-  }
-
-  if (profileError || !profile) {
-    return (
-      <ErrorStateCard
-        title="Unable to load your trust level"
-        description="We could not load your Trust Score and trust level. Check your connection and try again."
-        retryLabel="Reload trust score"
-        onRetry={() => void refetch()}
-        className="mx-auto max-w-xl"
-      />
-    );
-  }
-
   return (
-    <Tabs defaultValue="local" className="mx-auto w-full max-w-3xl space-y-4">
-      <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-sm p-1">
-        <TabsTrigger
-          value="local"
-          className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
-        >
-          <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Nearby
-        </TabsTrigger>
-        <TabsTrigger
-          value="jury"
-          className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
-        >
-          <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Steward Jury
-        </TabsTrigger>
-        <TabsTrigger
-          value="dispute"
-          className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
-        >
-          <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Dispute Panel
-        </TabsTrigger>
-      </TabsList>
+    <AuthGate
+      title="Sign in to Check Trees"
+      description={`Sign in to find trees within ${treeLogicConfig.maxVerifierDistance} km, take a fresh photo on site, and record your check.`}
+      redirect="/app/verify-tree"
+      className="w-full max-w-md"
+      loadingFallback={
+        <LoadingSkeleton loadingText="Checking your session..." />
+      }
+    >
+      {({ session, accessToken }) => {
+        if (isProfileLoading) {
+          return <LoadingSkeleton loadingText="Checking your trust level..." />;
+        }
 
-      <TabsContent value="local" className="mt-0">
-        <LocalVerificationTab
-          accessToken={accessToken}
-          sessionId={session.id}
-          profile={profile}
-        />
-      </TabsContent>
+        if (profileError || !profile) {
+          return (
+            <ErrorStateCard
+              title="Unable to load your trust level"
+              description="We could not load your Trust Score and trust level. Check your connection and try again."
+              retryLabel="Reload trust score"
+              onRetry={() => void refetch()}
+              className="mx-auto max-w-xl"
+            />
+          );
+        }
 
-      <TabsContent value="jury" className="mt-0">
-        <JuryTab
-          accessToken={accessToken}
-          sessionId={session.id}
-          profile={profile}
-          nowIso={nowIso}
-        />
-      </TabsContent>
+        return (
+          <Tabs
+            defaultValue="local"
+            className="mx-auto w-full max-w-3xl space-y-4"
+          >
+            <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-sm p-1">
+              <TabsTrigger
+                value="local"
+                className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+              >
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Nearby
+              </TabsTrigger>
+              <TabsTrigger
+                value="jury"
+                className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Steward Jury
+              </TabsTrigger>
+              <TabsTrigger
+                value="dispute"
+                className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+              >
+                <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Dispute Panel
+              </TabsTrigger>
+            </TabsList>
 
-      <TabsContent value="dispute" className="mt-0">
-        <DisputePanelTab
-          accessToken={accessToken}
-          sessionId={session.id}
-          profile={profile}
-          nowIso={nowIso}
-        />
-      </TabsContent>
-    </Tabs>
+            <TabsContent value="local" className="mt-0">
+              <LocalVerificationTab
+                accessToken={accessToken}
+                sessionId={session.id}
+                profile={profile}
+              />
+            </TabsContent>
+
+            <TabsContent value="jury" className="mt-0">
+              <JuryTab
+                accessToken={accessToken}
+                sessionId={session.id}
+                profile={profile}
+                nowIso={nowIso}
+              />
+            </TabsContent>
+
+            <TabsContent value="dispute" className="mt-0">
+              <DisputePanelTab
+                accessToken={accessToken}
+                sessionId={session.id}
+                profile={profile}
+                nowIso={nowIso}
+              />
+            </TabsContent>
+          </Tabs>
+        );
+      }}
+    </AuthGate>
   );
 }

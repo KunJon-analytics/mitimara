@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { createTree } from "@/actions/tree/create-tree";
+import { AuthGate } from "@/components/app/auth-gate";
 import { ErrorStateCard } from "@/components/app/operate-primitives";
 import Subscribe from "@/components/payments/subscribe";
 import useCurrentLocation from "@/components/providers/location-provider";
@@ -82,11 +83,7 @@ const PlantTreeForm = ({
     RecommendedSite | undefined
   >(() => recommendedCoordinates);
 
-  const {
-    session,
-    isPending: isSessionPending,
-    accessToken,
-  } = useCurrentSession();
+  const { session, accessToken } = useCurrentSession();
   const {
     data: profile,
     isLoading: isProfileLoading,
@@ -173,39 +170,39 @@ const PlantTreeForm = ({
     });
   }
 
-  if (isSessionPending) {
-    return <FormSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return null;
-  }
-
-  if (isProfileLoading) {
-    return <FormSkeleton />;
-  }
-
-  if (profileError) {
-    return (
-      <ErrorStateCard
-        title="Unable to load your points"
-        description="We could not load your points balance. Try again before planting your tree."
-        onRetry={() => {
-          void refetchProfile();
-        }}
-      />
-    );
-  }
-
-  const points = profile?.points ?? 0;
-  const effectiveStake = computeEffectiveStake(
-    trustTierConfig.baseStakes.PLANTING,
-    profile?.trustTier ?? "SEEDLING",
-  );
-  const hasEnoughPoints = points >= effectiveStake;
-  const shortfall = Math.max(0, effectiveStake - points);
-
   return (
+    <AuthGate
+      title="Sign in to plant a tree"
+      description="Sign in with Pi Browser to pin your tree, add a photo and tree code, and earn points."
+      unauthenticatedFallback={null}
+      loadingFallback={<FormSkeleton />}
+    >
+      {() => {
+        if (isProfileLoading) {
+          return <FormSkeleton />;
+        }
+
+        if (profileError) {
+          return (
+            <ErrorStateCard
+              title="Unable to load your points"
+              description="We could not load your points balance. Try again before planting your tree."
+              onRetry={() => {
+                void refetchProfile();
+              }}
+            />
+          );
+        }
+
+        const points = profile?.points ?? 0;
+        const effectiveStake = computeEffectiveStake(
+          trustTierConfig.baseStakes.PLANTING,
+          profile?.trustTier ?? "SEEDLING",
+        );
+        const hasEnoughPoints = points >= effectiveStake;
+        const shortfall = Math.max(0, effectiveStake - points);
+
+        return (
     <section
       aria-labelledby="plant-tree-confirm-heading"
       className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5"
@@ -390,6 +387,9 @@ const PlantTreeForm = ({
         </>
       )}
     </section>
+        );
+      }}
+    </AuthGate>
   );
 };
 

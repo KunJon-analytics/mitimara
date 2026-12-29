@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   defaultSession,
+  isSessionToken,
   loginPayloadSchema,
   sessionSchema,
+  signInResponseSchema,
 } from "@/lib/validations/session";
 
 describe("session validation schemas", () => {
@@ -65,5 +67,48 @@ describe("session validation schemas", () => {
     expect(loginPayloadSchema.safeParse({ accessToken: "" }).success).toBe(
       false,
     );
+  });
+
+  it("parses a sign-in response with a required sessionToken and optional expiresAt", () => {
+    const base = {
+      id: "u1",
+      username: "alice",
+      isLoggedIn: true,
+      isAdmin: false,
+    };
+    expect(
+      signInResponseSchema.parse({
+        ...base,
+        sessionToken: "mm1.payload.signature",
+      }),
+    ).toEqual({
+      ...base,
+      sessionToken: "mm1.payload.signature",
+    });
+    expect(
+      signInResponseSchema.parse({
+        ...base,
+        sessionToken: "mm1.payload.signature",
+        expiresAt: 1_700_000_000_000,
+      }),
+    ).toEqual({
+      ...base,
+      sessionToken: "mm1.payload.signature",
+      expiresAt: 1_700_000_000_000,
+    });
+    expect(
+      signInResponseSchema.safeParse({ ...base, sessionToken: "" }).success,
+    ).toBe(false);
+    expect(signInResponseSchema.safeParse(base).success).toBe(false);
+  });
+
+  it("recognizes only mm1-prefixed session tokens", () => {
+    expect(isSessionToken("mm1.abc.def")).toBe(true);
+    expect(isSessionToken("mm1.")).toBe(true);
+    expect(isSessionToken("tok-1")).toBe(false);
+    expect(isSessionToken("mm2.abc.def")).toBe(false);
+    expect(isSessionToken("")).toBe(false);
+    expect(isSessionToken(null)).toBe(false);
+    expect(isSessionToken(undefined)).toBe(false);
   });
 });

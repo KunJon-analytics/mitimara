@@ -11,10 +11,8 @@ import {
 import { toast } from "sonner";
 
 import { claimOperationalRefill } from "@/actions/rewards/claim-operational-refill";
-import {
-  AuthGateCard,
-  ErrorStateCard,
-} from "@/components/app/operate-primitives";
+import { AuthGate } from "@/components/app/auth-gate";
+import { ErrorStateCard } from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -74,12 +72,7 @@ function extractAmount(
 }
 
 export default function RewardsDashboard() {
-  const {
-    accessToken,
-    session,
-    isPending: isSessionPending,
-    login,
-  } = useCurrentSession();
+  const { accessToken, session, login } = useCurrentSession();
   const { data, isLoading, error, refetch } = useEpochRewards();
   const queryClient = useQueryClient();
 
@@ -205,37 +198,31 @@ export default function RewardsDashboard() {
     }
   }
 
-  if (isSessionPending) {
-    return <RewardsDashboardSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to view your rewards"
-        description="Sign in with Pi Browser to see this 28-day payout cycle, claim Pi rewards and Local Bounty payouts, and check your trust level and points."
-        redirect="/app/rewards"
-      />
-    );
-  }
-
-  if (isLoading) {
-    return <RewardsDashboardSkeleton />;
-  }
-
-  if (error || !data) {
-    return (
-      <ErrorStateCard
-        title="Unable to load your rewards"
-        description="We could not load your payout cycle, claims, and trust status. Check your connection and try again."
-        onRetry={() => {
-          void refetch();
-        }}
-      />
-    );
-  }
-
   return (
+    <AuthGate
+      title="Sign in to view your rewards"
+      description="Sign in with Pi Browser to see this 28-day payout cycle, claim Pi rewards and Local Bounty payouts, and check your trust level and points."
+      redirect="/app/rewards"
+      loadingFallback={<RewardsDashboardSkeleton />}
+    >
+      {() => {
+        if (isLoading) {
+          return <RewardsDashboardSkeleton />;
+        }
+
+        if (error || !data) {
+          return (
+            <ErrorStateCard
+              title="Unable to load your rewards"
+              description="We could not load your payout cycle, claims, and trust status. Check your connection and try again."
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          );
+        }
+
+        return (
     <div className="space-y-5">
       {claimFeedback ? (
         <div
@@ -309,5 +296,8 @@ export default function RewardsDashboard() {
         }}
       />
     </div>
+        );
+      }}
+    </AuthGate>
   );
 }

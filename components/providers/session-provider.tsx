@@ -8,11 +8,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import useLocalStorage from "@/hooks/use-local-storage";
@@ -34,8 +35,8 @@ import { ensurePiSdkReady } from "@/lib/pi/sdk-store";
 import {
   AuthResultSchema,
   defaultSession,
+  isSessionToken,
   LoginParams,
-  sessionSchema,
   SessionData,
 } from "@/lib/validations/session";
 import useSession from "@/hooks/use-session";
@@ -45,6 +46,47 @@ const scopes: Scope[] = ["payments", "username", "wallet_address"];
 
 const PI_SIGN_IN_CLIENT_ID =
   process.env.NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID?.trim() || "";
+
+export const USER_SCOPED_QUERY_KEYS = [
+  ["session"],
+  ["profile"],
+  ["profile-rewards"],
+  ["my-trees"],
+  ["nearby-tree"],
+  ["tree-code"],
+  ["epoch-rewards"],
+  ["my-bounty-drafts"],
+  ["bounty-draft"],
+  ["bounty-reward-detail"],
+  ["recommended-tree-detail"],
+] as const;
+
+export function clearUserScopedQueries(
+  queryClient: QueryClient,
+  mode: "remove" | "invalidate",
+): void {
+  for (const queryKey of USER_SCOPED_QUERY_KEYS) {
+    if (mode === "remove") {
+      queryClient.removeQueries({ queryKey });
+    } else {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  }
+}
+
+function toSessionData(input: {
+  id: string;
+  username: string;
+  isLoggedIn: boolean;
+  isAdmin: boolean;
+}): SessionData {
+  return {
+    id: input.id,
+    username: input.username,
+    isLoggedIn: input.isLoggedIn,
+    isAdmin: input.isAdmin,
+  };
+}
 
 function detectPiBrowserNow(): boolean {
   if (typeof window === "undefined") return false;
@@ -121,7 +163,7 @@ type SessionContextType = {
   invalidateNativePaymentsAuth: () => void;
   reauthenticateForPayments: () => Promise<ReauthForPaymentsResult>;
   login: (params?: LoginParams) => Promise<void>;
-  completeExternalSignIn: (accessToken: string) => void;
+  completeExternalSignIn: (sessionToken: string, session?: SessionData) => void;
   logout: () => void;
   status: "error" | "success" | "pending";
 };
@@ -154,10 +196,44 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [data?.isLoggedIn, data?.id]);
 
+  useEffect(() => {
+    if (accessToken && !isSessionToken(accessToken)) {
+      setAccessToken("");
+    }
+  }, [accessToken, setAccessToken]);
+
+  useEffect(() => {
+    if (
+      isSessionToken(accessToken) &&
+      status === "success" &&
+      data &&
+      !data.isLoggedIn
+    ) {
+      setAccessToken("");
+      // Clear the native payments-auth flag alongside the expired token.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHasNativePaymentsAuth(false);
+    }
+  }, [accessToken, status, data, setAccessToken]);
+
   const completeExternalSignIn = useCallback(
-    (token: string) => {
-      setAccessToken(token);
-      queryClient.invalidateQueries({ queryKey: ["session"] });
+    (sessionToken: string, session?: SessionData) => {
+      const previousUserId = lastKnownUserIdRef.current;
+      const accountChanged = Boolean(
+        session && previousUserId && session.id !== previousUserId,
+      );
+      if (accountChanged) {
+        clearUserScopedQueries(queryClient, "remove");
+      }
+      if (session?.id) {
+        lastKnownUserIdRef.current = session.id;
+      }
+      setAccessToken(sessionToken);
+      if (session) {
+        queryClient.setQueryData(["session", sessionToken], session);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ["session"] });
+      }
     },
     [queryClient, setAccessToken],
   );
@@ -166,118 +242,122 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setHasNativePaymentsAuth(false);
   }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     setAccessToken("");
     setHasNativePaymentsAuth(false);
     lastKnownUserIdRef.current = null;
-    for (const queryKey of [
-      ["session"],
-      ["profile"],
-      ["profile-rewards"],
-      ["my-trees"],
-      ["nearby-tree"],
-      ["tree-code"],
-      ["epoch-rewards"],
-      ["my-bounty-drafts"],
-      ["bounty-draft"],
-    ]) {
-      queryClient.removeQueries({ queryKey });
-    }
-  };
+    clearUserScopedQueries(queryClient, "remove");
+  }, [queryClient, setAccessToken]);
 
-  const login = async (params?: LoginParams) => {
-    if (
-      detectPiBrowserNow() &&
-      typeof window.Pi?.authenticate !== "function"
-    ) {
-      await ensurePiSdkReady({
-        sandbox: process.env.NODE_ENV !== "production",
-      });
-    }
-    const canUseNativeBridge =
-      detectPiBrowserNow() && typeof window.Pi?.authenticate === "function";
+  const login = useCallback(
+    async (params?: LoginParams) => {
+      if (
+        detectPiBrowserNow() &&
+        typeof window.Pi?.authenticate !== "function"
+      ) {
+        await ensurePiSdkReady({
+          sandbox: process.env.NODE_ENV !== "production",
+        });
+      }
+      const canUseNativeBridge =
+        detectPiBrowserNow() && typeof window.Pi?.authenticate === "function";
 
-    if (!canUseNativeBridge) {
-      if (!PI_SIGN_IN_CLIENT_ID) {
-        toast.info("Open MitiMara inside Pi Browser to sign in with Pi.");
+      if (!canUseNativeBridge) {
+        if (!PI_SIGN_IN_CLIENT_ID) {
+          toast.info("Open MitiMara inside Pi Browser to sign in with Pi.");
+          return;
+        }
+
+        const state = createOAuthState();
+        const redirectUri = `${window.location.origin}/signin/callback`;
+        const targetRedirect = sanitizePostLoginRedirect(params?.redirect);
+
+        try {
+          sessionStorage.setItem(PI_OAUTH_STATE_KEY, state);
+          sessionStorage.setItem(PI_OAUTH_REDIRECT_KEY, targetRedirect);
+          if (params?.referral?.trim()) {
+            sessionStorage.setItem(PI_OAUTH_REFERRAL_KEY, params.referral.trim());
+          } else {
+            sessionStorage.removeItem(PI_OAUTH_REFERRAL_KEY);
+          }
+        } catch {
+          toast.error(
+            "Enable browser storage to complete Pi Sign-In, or open MitiMara in Pi Browser.",
+          );
+          return;
+        }
+
+        const authorizeUrl = buildPiSignInAuthorizeUrl({
+          clientId: PI_SIGN_IN_CLIENT_ID,
+          redirectUri,
+          scopes: [...PI_SIGN_IN_SCOPES],
+          state,
+        });
+
+        if (typeof window.Pi?.signIn === "function") {
+          try {
+            await window.Pi.signIn({
+              clientId: PI_SIGN_IN_CLIENT_ID,
+              redirectUri,
+              scopes: [...PI_SIGN_IN_SCOPES],
+              state,
+            });
+            return;
+          } catch {
+            // Fall back to direct OAuth redirect if SDK signIn helper fails.
+          }
+        }
+
+        window.location.assign(authorizeUrl);
         return;
       }
-
-      const state = createOAuthState();
-      const redirectUri = `${window.location.origin}/signin/callback`;
-      const targetRedirect = sanitizePostLoginRedirect(params?.redirect);
 
       try {
-        sessionStorage.setItem(PI_OAUTH_STATE_KEY, state);
-        sessionStorage.setItem(PI_OAUTH_REDIRECT_KEY, targetRedirect);
-        if (params?.referral?.trim()) {
-          sessionStorage.setItem(PI_OAUTH_REFERRAL_KEY, params.referral.trim());
-        } else {
-          sessionStorage.removeItem(PI_OAUTH_REFERRAL_KEY);
-        }
-      } catch {
-        toast.error(
-          "Enable browser storage to complete Pi Sign-In, or open MitiMara in Pi Browser.",
+        const authResult: AuthResultSchema = await window.Pi.authenticate(
+          scopes,
+          onIncompletePaymentFound,
         );
-        return;
+        mutate(
+          { accessToken: authResult.accessToken, referral: params?.referral },
+          {
+            onSuccess: (response) => {
+              const sessionData = toSessionData(response);
+              const previousUserId =
+                (data?.isLoggedIn && data.id) || lastKnownUserIdRef.current;
+              const accountChanged = Boolean(
+                previousUserId && previousUserId !== sessionData.id,
+              );
+              if (accountChanged) {
+                clearUserScopedQueries(queryClient, "remove");
+              }
+              lastKnownUserIdRef.current = sessionData.id;
+              setAccessToken(response.sessionToken);
+              setHasNativePaymentsAuth(true);
+              queryClient.setQueryData(
+                ["session", response.sessionToken],
+                sessionData,
+              );
+              toast.success("You are successfully logged in");
+            },
+            onError: (error) => {
+              setAccessToken("");
+              setHasNativePaymentsAuth(false);
+              toast.error(error.message);
+            },
+            onSettled: () => {
+              if (params?.redirect) {
+                router.push(sanitizePostLoginRedirect(params.redirect));
+              }
+            },
+          },
+        );
+      } catch (_e) {
+        toast.error("Network Error");
+        console.log("LOG_IN_ACTION", _e);
       }
-
-      const authorizeUrl = buildPiSignInAuthorizeUrl({
-        clientId: PI_SIGN_IN_CLIENT_ID,
-        redirectUri,
-        scopes: [...PI_SIGN_IN_SCOPES],
-        state,
-      });
-
-      if (typeof window.Pi?.signIn === "function") {
-        try {
-          await window.Pi.signIn({
-            clientId: PI_SIGN_IN_CLIENT_ID,
-            redirectUri,
-            scopes: [...PI_SIGN_IN_SCOPES],
-            state,
-          });
-          return;
-        } catch {
-          // Fall back to direct OAuth redirect if SDK signIn helper fails.
-        }
-      }
-
-      window.location.assign(authorizeUrl);
-      return;
-    }
-
-    try {
-      const authResult: AuthResultSchema = await window.Pi.authenticate(
-        scopes,
-        onIncompletePaymentFound,
-      );
-      mutate(
-        { accessToken: authResult.accessToken, referral: params?.referral },
-        {
-          onSuccess: (_data, variables) => {
-            setAccessToken(variables.accessToken);
-            setHasNativePaymentsAuth(true);
-            toast.success("You are successfully logged in");
-          },
-          onError: (error) => {
-            setAccessToken("");
-            setHasNativePaymentsAuth(false);
-            toast.error(error.message);
-          },
-          onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: ["session"] });
-            if (params?.redirect) {
-              router.push(sanitizePostLoginRedirect(params.redirect));
-            }
-          },
-        },
-      );
-    } catch (_e) {
-      toast.error("Network Error");
-      console.log("LOG_IN_ACTION", _e);
-    }
-  };
+    },
+    [data, mutate, queryClient, router, setAccessToken],
+  );
 
   const reauthenticateForPayments = useCallback(async (): Promise<ReauthForPaymentsResult> => {
     if (!detectPiBrowserNow()) {
@@ -342,8 +422,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       };
     }
 
-    const parsed = sessionSchema.safeParse(response.data);
-    if (!parsed.success || !parsed.data.isLoggedIn) {
+    if (!response.isLoggedIn) {
       return {
         ok: false,
         reason: "failed",
@@ -351,62 +430,66 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       };
     }
 
+    const sessionData = toSessionData(response);
     const currentSession = data || defaultSession;
     const previousUserId =
       (currentSession.isLoggedIn && currentSession.id) ||
       lastKnownUserIdRef.current;
     const accountChanged = Boolean(
-      previousUserId && parsed.data.id !== previousUserId,
+      previousUserId && sessionData.id !== previousUserId,
     );
-    lastKnownUserIdRef.current = parsed.data.id;
+    if (accountChanged) {
+      clearUserScopedQueries(queryClient, "remove");
+    }
+    lastKnownUserIdRef.current = sessionData.id;
 
-    setAccessToken(authResult.accessToken);
+    setAccessToken(response.sessionToken);
     setHasNativePaymentsAuth(true);
     queryClient.setQueryData(
-      ["session", authResult.accessToken],
-      parsed.data,
+      ["session", response.sessionToken],
+      sessionData,
     );
-    queryClient.invalidateQueries({ queryKey: ["session"] });
-
-    if (accountChanged) {
-      for (const queryKey of [
-        ["profile"],
-        ["profile-rewards"],
-        ["epoch-rewards"],
-        ["my-trees"],
-        ["nearby-tree"],
-        ["my-bounty-drafts"],
-        ["bounty-draft"],
-      ]) {
-        queryClient.invalidateQueries({ queryKey });
-      }
-    }
 
     return {
       ok: true,
-      accessToken: authResult.accessToken,
-      session: parsed.data,
+      accessToken: response.sessionToken,
+      session: sessionData,
       accountChanged,
     };
   }, [data, mutateAsync, queryClient, setAccessToken]);
 
+  const contextValue = useMemo(
+    () => ({
+      session: data || defaultSession,
+      isPending,
+      isPiBrowser,
+      canUsePiSignIn: Boolean(PI_SIGN_IN_CLIENT_ID),
+      hasNativePaymentsAuth,
+      invalidateNativePaymentsAuth,
+      reauthenticateForPayments,
+      login,
+      completeExternalSignIn,
+      logout,
+      status,
+      accessToken,
+    }),
+    [
+      accessToken,
+      completeExternalSignIn,
+      data,
+      hasNativePaymentsAuth,
+      invalidateNativePaymentsAuth,
+      isPending,
+      isPiBrowser,
+      login,
+      logout,
+      reauthenticateForPayments,
+      status,
+    ],
+  );
+
   return (
-    <SessionContext.Provider
-      value={{
-        session: data || defaultSession,
-        isPending,
-        isPiBrowser,
-        canUsePiSignIn: Boolean(PI_SIGN_IN_CLIENT_ID),
-        hasNativePaymentsAuth,
-        invalidateNativePaymentsAuth,
-        reauthenticateForPayments,
-        login,
-        completeExternalSignIn,
-        logout,
-        status,
-        accessToken,
-      }}
-    >
+    <SessionContext.Provider value={contextValue}>
       {children}
     </SessionContext.Provider>
   );

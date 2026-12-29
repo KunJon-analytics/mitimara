@@ -24,6 +24,19 @@ export const sessionSchema = z.object({
 
 export type SessionData = z.infer<typeof sessionSchema>;
 
+export const signInResponseSchema = sessionSchema.extend({
+  sessionToken: z.string().min(1),
+  expiresAt: z.number().optional(),
+});
+
+export type SignInResponse = z.infer<typeof signInResponseSchema>;
+
+export function isSessionToken(
+  token: string | null | undefined,
+): token is string {
+  return typeof token === "string" && token.startsWith("mm1.");
+}
+
 export const defaultSession: SessionData = {
   username: "",
   isLoggedIn: false,

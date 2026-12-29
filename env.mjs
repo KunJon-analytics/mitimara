@@ -18,6 +18,7 @@ export const env = createEnv({
 
     // AUTH
     ADMIN_USERNAMES: z.string().optional(),
+    AUTH_SESSION_SECRET: z.string().min(16).optional(),
 
     // TELEGRAM
     TELEGRAM_BOT_TOKEN: z.string().min(1),
@@ -95,6 +96,7 @@ export const env = createEnv({
 
     // AUTH
     ADMIN_USERNAMES: process.env.ADMIN_USERNAMES,
+    AUTH_SESSION_SECRET: process.env.AUTH_SESSION_SECRET,
 
     // UPLOADTHING
     UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,

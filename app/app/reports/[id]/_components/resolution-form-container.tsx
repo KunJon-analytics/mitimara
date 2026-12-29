@@ -1,11 +1,8 @@
 "use client";
 
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 
-import {
-  AuthGateCard,
-} from "@/components/app/operate-primitives";
-import useCurrentSession from "@/components/providers/session-provider";
+import { AuthGate } from "@/components/app/auth-gate";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -35,46 +32,16 @@ function ResolutionFormSkeleton() {
 }
 
 const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
-  const { session, isPending } = useCurrentSession();
-
-  if (isPending) {
-    return <ResolutionFormSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to resolve Tree Reports"
-        description="Sign in with an Admin Pi identity to review and resolve this Tree Report."
-        redirect={`/app/reports/${reportId}`}
-      />
-    );
-  }
-
-  if (!session.isAdmin) {
-    return (
-      <div
-        role="status"
-        className="flex items-start gap-3 rounded-sm border border-border bg-card p-4 text-sm"
-      >
-        <Info
-          className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <div className="min-w-0 space-y-1">
-          <p className="font-semibold text-foreground">
-            Admin review required
-          </p>
-          <p className="leading-relaxed text-muted-foreground">
-            Only an Admin can resolve Tree Reports. You can continue reading
-            the Tree Report details above.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
+    <AuthGate
+      title="Sign in to resolve Tree Reports"
+      description="Sign in with an Admin Pi identity to review and resolve this Tree Report."
+      redirect={`/app/reports/${reportId}`}
+      requireAdmin
+      adminTitle="Admin review required"
+      adminDescription="Only an Admin can resolve Tree Reports. You can continue reading the Tree Report details above."
+      loadingFallback={<ResolutionFormSkeleton />}
+    >
     <Card>
       <CardHeader className="space-y-1.5">
         <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
@@ -138,6 +105,7 @@ const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
         <ReportResolutionForm reportId={reportId} />
       </CardContent>
     </Card>
+    </AuthGate>
   );
 };
 

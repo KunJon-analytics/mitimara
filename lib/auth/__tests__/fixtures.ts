@@ -12,6 +12,7 @@ import {
   createFakePiIdentity,
   createInMemoryUserStore,
   createRecordingAuthEvents,
+  createTestSessionTokens,
 } from "@/lib/auth/testing";
 
 export const IDENTITY: PiIdentity = { uid: "pi-uid-1", username: "alice" };
@@ -69,6 +70,8 @@ export type SetupAuthOptions = {
   starterPoints?: number;
   failEventsWith?: Error;
   onEventError?: CallerAuthDeps["onEventError"];
+  now?: () => number;
+  ttlSeconds?: number;
 };
 
 export function setupAuth(options: SetupAuthOptions = {}) {
@@ -81,15 +84,36 @@ export function setupAuth(options: SetupAuthOptions = {}) {
     options.failEventsWith ? { failWith: options.failEventsWith } : undefined,
   );
   const onEventError = options.onEventError ?? vi.fn();
+  const sessionTokens = createTestSessionTokens({
+    ...(options.now ? { now: options.now } : {}),
+    ...(options.ttlSeconds !== undefined
+      ? { ttlSeconds: options.ttlSeconds }
+      : {}),
+  });
   const auth = createCallerAuth({
     piIdentity,
+    sessionTokens,
     userStore,
     events,
     adminUsernames: options.adminUsernames,
     starterPoints: options.starterPoints ?? 10,
     onEventError,
   });
-  return { auth, piIdentity, userStore, events, onEventError };
+  const issueSessionToken = (user: StoredUser) =>
+    sessionTokens.issue({
+      uid: user.uid,
+      userId: user.id,
+      username: user.username,
+    });
+  return {
+    auth,
+    piIdentity,
+    userStore,
+    events,
+    onEventError,
+    sessionTokens,
+    issueSessionToken,
+  };
 }
 
 export function setupInactiveAuth() {
@@ -116,10 +140,14 @@ export function setupAdminAuth() {
     uid: adminIdentity.uid,
     username: "gshawn",
   });
-  return setupAuth({
-    tokens: { "tok-admin": adminIdentity },
-    users: [adminUser],
-  });
+  return {
+    adminUser,
+    adminIdentity,
+    ...setupAuth({
+      tokens: { "tok-admin": adminIdentity },
+      users: [adminUser],
+    }),
+  };
 }
 
 export function assertActionFailure(

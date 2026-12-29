@@ -2,12 +2,12 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { skipToken, useQuery } from "@tanstack/react-query";
 import { Plus, Target } from "lucide-react";
 
 import { EmptyState } from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
+import useMyBountyDrafts from "@/hooks/queries/use-my-bounty-drafts";
 import { BountyHuntCard, type BountyHunt } from "./bounty-hunt-card";
 import { BountyHuntsSkeleton } from "./bounty-hunts-skeleton";
 
@@ -35,20 +35,8 @@ export function BountyHuntList({
       accessToken,
   );
 
-  const { data: draftBounties = [], isPending: isDraftsPending } = useQuery({
-    queryKey: ["my-bounty-drafts", session.id],
-    queryFn: isOwnerView
-      ? async () => {
-          const response = await fetch("/api/me/bounty-drafts", {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          });
-          if (!response.ok) {
-            throw new Error("Failed to load draft Local Bounties");
-          }
-          return (await response.json()) as BountyHunt[];
-        }
-      : skipToken,
-  });
+  const { data: draftBounties, isPending: isDraftsPending } =
+    useMyBountyDrafts({ enabled: isOwnerView });
 
   const fundedBounties = bountyHunts.filter((bounty) =>
     Boolean(bounty.paymentId),

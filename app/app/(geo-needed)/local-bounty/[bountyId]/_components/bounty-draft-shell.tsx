@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 
 import { PageHeader, StatusBadge } from "@/components/app/operate-primitives";
@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import useBountyDraft from "@/hooks/queries/use-bounty-draft";
 import {
   getLocalBountyCountdown,
   getLocalBountyStatusMeta,
@@ -158,29 +159,11 @@ export function BountyDraftShell({ bountyId }: BountyDraftShellProps) {
     useCurrentSession();
   const queryClient = useQueryClient();
 
-  const canLoadDraft = Boolean(
-    !isSessionPending && session.isLoggedIn && accessToken,
-  );
-
   const {
     data: draft,
     isPending: isDraftPending,
     isError: isDraftError,
-  } = useQuery({
-    queryKey: ["bounty-draft", bountyId, session.id],
-    retry: false,
-    queryFn: canLoadDraft
-      ? async () => {
-          const response = await fetch(`/api/local-bounty/${bountyId}/draft`, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-          });
-          if (!response.ok) {
-            throw new Error("Draft not available");
-          }
-          return (await response.json()) as BountyHuntDetail;
-        }
-      : skipToken,
-  });
+  } = useBountyDraft(bountyId);
 
   if (isSessionPending) {
     return <LoadingCard />;

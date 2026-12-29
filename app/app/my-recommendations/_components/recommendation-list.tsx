@@ -4,13 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, Coins, Leaf, MapPin, RefreshCw } from "lucide-react";
 
+import { AuthGate } from "@/components/app/auth-gate";
 import {
-  AuthGateCard,
   EmptyState,
   ErrorStateCard,
 } from "@/components/app/operate-primitives";
 import { SupporterBadge } from "@/components/app/supporter-badge";
-import useCurrentSession from "@/components/providers/session-provider";
 import { RequestTreeRecommendation } from "@/components/trees/request-tree-recommendation";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,7 +47,6 @@ function getRefundCopy(recommendation: {
 }
 
 function RecommendationsList() {
-  const { session, isPending: isSessionPending } = useCurrentSession();
   const {
     data,
     isLoading,
@@ -104,37 +102,31 @@ function RecommendationsList() {
     return () => window.clearInterval(interval);
   }, [hasPending, pendingSignature, pollingPaused, refetch]);
 
-  if (isSessionPending) {
-    return <RecommendationsListSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to view Tree Recommendations"
-        description="Sign in with Pi Browser to request and review location-based Tree Recommendations."
-        redirect="/app/my-recommendations"
-      />
-    );
-  }
-
-  if (isLoading) {
-    return <RecommendationsListSkeleton />;
-  }
-
-  if (error || !data) {
-    return (
-      <ErrorStateCard
-        title="Unable to load your Tree Recommendations"
-        description="We could not load your Tree Recommendations. Check your connection and try again."
-        onRetry={() => {
-          void refetch();
-        }}
-      />
-    );
-  }
-
   return (
+    <AuthGate
+      title="Sign in to view Tree Recommendations"
+      description="Sign in with Pi Browser to request and review location-based Tree Recommendations."
+      redirect="/app/my-recommendations"
+      loadingFallback={<RecommendationsListSkeleton />}
+    >
+      {() => {
+        if (isLoading) {
+          return <RecommendationsListSkeleton />;
+        }
+
+        if (error || !data) {
+          return (
+            <ErrorStateCard
+              title="Unable to load your Tree Recommendations"
+              description="We could not load your Tree Recommendations. Check your connection and try again."
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          );
+        }
+
+        return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 rounded-sm border border-border bg-card p-3 text-sm text-card-foreground sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -334,6 +326,9 @@ function RecommendationsList() {
         </div>
       )}
     </div>
+        );
+      }}
+    </AuthGate>
   );
 }
 

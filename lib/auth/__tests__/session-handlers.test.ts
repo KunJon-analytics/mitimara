@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  EMPTY_SESSION,
-  type PiIdentity,
-} from "@/lib/auth/core";
+import { EMPTY_SESSION, type PiIdentity } from "@/lib/auth/core";
 import { createHttpAuth } from "@/lib/auth/http";
 import {
   loggedConsoleText,
@@ -33,36 +30,44 @@ describe("createSessionHandlers GET", () => {
     expect(piIdentity.calls).toHaveLength(0);
   });
 
-  it("returns 200 EMPTY_SESSION for an invalid token", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+  it("returns 200 EMPTY_SESSION for an invalid or raw Pi token without calling Pi", async () => {
+    const { auth, piIdentity } = setupAuth({ users: [storedUser()] });
     const handlers = createHttpAuth(auth).createSessionHandlers();
 
-    const response = await handlers.GET(
-      makeRequest({ header: "Bearer tok-invalid" }),
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual(EMPTY_SESSION);
+    for (const token of ["tok-invalid", "tok-1"]) {
+      const response = await handlers.GET(
+        makeRequest({ header: `Bearer ${token}` }),
+      );
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual(EMPTY_SESSION);
+    }
+    expect(piIdentity.calls).toHaveLength(0);
   });
 
   it("returns 200 EMPTY_SESSION for an inactive User", async () => {
-    const { auth } = setupInactiveAuth();
+    const { auth, inactive, issueSessionToken } = setupInactiveAuth();
     const handlers = createHttpAuth(auth).createSessionHandlers();
 
     const response = await handlers.GET(
-      makeRequest({ header: "Bearer tok-inactive" }),
+      makeRequest({
+        header: `Bearer ${issueSessionToken(inactive).token}`,
+      }),
     );
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(EMPTY_SESSION);
   });
 
-  it("returns 200 Session with isAdmin for an active User", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+  it("returns 200 Session with isAdmin for an active User without calling Pi", async () => {
+    const user = storedUser();
+    const { auth, issueSessionToken, piIdentity } = setupAuth({
+      users: [user],
+      unavailableTokens: ["tok-1"],
+    });
     const handlers = createHttpAuth(auth).createSessionHandlers();
 
     const response = await handlers.GET(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({ header: `Bearer ${issueSessionToken(user).token}` }),
     );
 
     expect(response.status).toBe(200);
@@ -72,14 +77,17 @@ describe("createSessionHandlers GET", () => {
       isLoggedIn: true,
       isAdmin: false,
     });
+    expect(piIdentity.calls).toHaveLength(0);
   });
 
   it("returns 200 Session with isAdmin true for an admin User", async () => {
-    const { auth } = setupAdminAuth();
+    const { auth, adminUser, issueSessionToken } = setupAdminAuth();
     const handlers = createHttpAuth(auth).createSessionHandlers();
 
     const response = await handlers.GET(
-      makeRequest({ header: "Bearer tok-admin" }),
+      makeRequest({
+        header: `Bearer ${issueSessionToken(adminUser).token}`,
+      }),
     );
 
     expect(response.status).toBe(200);
@@ -91,31 +99,21 @@ describe("createSessionHandlers GET", () => {
     });
   });
 
-  it("returns 503 when Pi Platform is unavailable", async () => {
-    const { auth } = setupAuth({
-      users: [storedUser()],
-      unavailableTokens: ["tok-outage"],
-    });
-    const handlers = createHttpAuth(auth).createSessionHandlers();
-
-    const response = await handlers.GET(
-      makeRequest({ header: "Bearer tok-outage" }),
-    );
-
-    expect(response.status).toBe(503);
-  });
-
   it("returns 500 when the user store throws and logs the error without the token", async () => {
     const failure = new Error("store offline");
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    const { auth, userStore } = setupAuth({ users: [storedUser()] });
+    const user = storedUser();
+    const { auth, userStore, issueSessionToken } = setupAuth({
+      users: [user],
+    });
+    const token = issueSessionToken(user).token;
     vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(failure);
     const handlers = createHttpAuth(auth).createSessionHandlers();
 
     const response = await handlers.GET(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({ header: `Bearer ${token}` }),
     );
 
     expect(response.status).toBe(500);
@@ -128,7 +126,7 @@ describe("createSessionHandlers GET", () => {
     );
     const logged = loggedConsoleText(consoleError.mock.calls);
     expect(logged).toContain("store offline");
-    expect(logged).not.toContain("tok-1");
+    expect(logged).not.toContain(token);
   });
 });
 
@@ -216,10 +214,14 @@ describe("createSessionHandlers POST", () => {
       username: string;
       isLoggedIn: boolean;
       isAdmin: boolean;
+      sessionToken: string;
+      expiresAt: number;
     };
     expect(session.username).toBe("mallory");
     expect(session.isLoggedIn).toBe(true);
     expect(session.isAdmin).toBe(false);
+    expect(session.sessionToken).toMatch(/^mm1\./);
+    expect(typeof session.expiresAt).toBe("number");
     expect(piIdentity.calls).toEqual(["tok-attacker"]);
 
     const users = userStore.getAll();
@@ -288,8 +290,12 @@ describe("createSessionHandlers POST", () => {
     expect(afterLogin).not.toHaveBeenCalled();
   });
 
-  it("calls afterLogin on success and returns the 200 Session", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+  it("calls afterLogin on success and returns the 200 Session with a sessionToken", async () => {
+    const nowSec = 1_700_000_000;
+    const { auth } = setupAuth({
+      users: [storedUser()],
+      now: () => nowSec,
+    });
     const afterLogin = vi.fn();
     const handlers = createHttpAuth(auth).createSessionHandlers({
       afterLogin,
@@ -300,12 +306,16 @@ describe("createSessionHandlers POST", () => {
     );
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload).toMatchObject({
       id: "user-1",
       username: "alice",
       isLoggedIn: true,
       isAdmin: false,
+      expiresAt: (nowSec + 60 * 60 * 24 * 7) * 1000,
     });
+    expect(typeof payload.sessionToken).toBe("string");
+    expect(payload.sessionToken).toMatch(/^mm1\./);
     expect(afterLogin).toHaveBeenCalledTimes(1);
   });
 

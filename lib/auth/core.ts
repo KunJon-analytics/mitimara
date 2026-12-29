@@ -1,3 +1,5 @@
+import type { SessionTokenPort } from "./session-token";
+
 export type PiIdentity = Readonly<{ uid: string; username: string }>;
 
 export type PiIdentityResult =
@@ -108,10 +110,14 @@ export type AuthenticateSuccess<C extends Caller = Caller> = {
 
 export type SignInSuccess = AuthenticateSuccess<Caller> & {
   readonly created: boolean;
+  readonly sessionToken: string;
+  /** Epoch milliseconds (`exp * 1000`) matching the session token's `exp` claim. */
+  readonly expiresAt: number;
 };
 
 export type CallerAuthDeps = {
   readonly piIdentity: PiIdentityPort;
+  readonly sessionTokens: SessionTokenPort;
   readonly userStore: UserStorePort;
   readonly events: AuthEventPort;
   readonly adminUsernames?: readonly string[];
@@ -223,11 +229,10 @@ function sanitizeReferral(
 
 function buildCaller(
   user: StoredUser,
-  identity: PiIdentity,
   adminUsernames: readonly string[],
 ): Caller {
   const isAdmin = adminUsernames.includes(
-    identity.username.trim().toLowerCase(),
+    user.username.trim().toLowerCase(),
   );
   return {
     id: user.id,
@@ -238,6 +243,8 @@ function buildCaller(
     isAdmin,
   };
 }
+
+const REDACTED_PI_ACCESS_TOKEN = "redacted";
 
 export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
   const adminUsernames = normalizeAdminUsernames(deps.adminUsernames);
@@ -258,23 +265,21 @@ export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
       return unauthenticatedFailure();
     }
 
-    const identityResult = await deps.piIdentity.verify(accessToken);
-    if (!identityResult.ok) {
-      return identityResult.reason === "unavailable"
-        ? providerUnavailableFailure()
-        : unauthenticatedFailure();
+    const verified = deps.sessionTokens.verify(accessToken);
+    if (!verified.ok) {
+      return unauthenticatedFailure();
     }
 
-    const identity = identityResult.identity;
-    const user = await deps.userStore.findByUid(identity.uid);
-    if (!user) {
+    const claims = verified.claims;
+    const user = await deps.userStore.findByUid(claims.uid);
+    if (!user || user.id !== claims.sub) {
       return unauthenticatedFailure();
     }
     if (!user.isActive) {
       return inactiveFailure();
     }
 
-    const caller = buildCaller(user, identity, adminUsernames);
+    const caller = buildCaller(user, adminUsernames);
     if (options?.requireAdmin === true && !caller.isAdmin) {
       return forbiddenFailure();
     }
@@ -283,6 +288,21 @@ export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
       ok: true,
       caller,
       session: toSession(caller),
+    };
+  }
+
+  function issueSessionFor(user: StoredUser): {
+    readonly sessionToken: string;
+    readonly expiresAt: number;
+  } {
+    const issued = deps.sessionTokens.issue({
+      uid: user.uid,
+      userId: user.id,
+      username: user.username,
+    });
+    return {
+      sessionToken: issued.token,
+      expiresAt: issued.expiresAt,
     };
   }
 
@@ -311,14 +331,15 @@ export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
       }
       const updated = await deps.userStore.updateOnSignIn(identity.uid, {
         username: identity.username,
-        accessToken,
+        accessToken: REDACTED_PI_ACCESS_TOKEN,
       });
-      const caller = buildCaller(updated, identity, adminUsernames);
+      const caller = buildCaller(updated, adminUsernames);
       return {
         ok: true,
         created: false,
         caller,
         session: toSession(caller),
+        ...issueSessionFor(updated),
       };
     }
 
@@ -326,7 +347,7 @@ export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
     const createResult = await deps.userStore.create({
       uid: identity.uid,
       username: identity.username,
-      accessToken,
+      accessToken: REDACTED_PI_ACCESS_TOKEN,
       ...(referrer !== undefined ? { referrer } : {}),
       points: deps.starterPoints,
     });
@@ -341,14 +362,15 @@ export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
       }
       const updated = await deps.userStore.updateOnSignIn(identity.uid, {
         username: identity.username,
-        accessToken,
+        accessToken: REDACTED_PI_ACCESS_TOKEN,
       });
-      const caller = buildCaller(updated, identity, adminUsernames);
+      const caller = buildCaller(updated, adminUsernames);
       return {
         ok: true,
         created: false,
         caller,
         session: toSession(caller),
+        ...issueSessionFor(updated),
       };
     }
 
@@ -357,7 +379,7 @@ export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
       return inactiveFailure();
     }
 
-    const caller = buildCaller(createdUser, identity, adminUsernames);
+    const caller = buildCaller(createdUser, adminUsernames);
     try {
       await deps.events.userCreated({ userId: createdUser.id });
     } catch (error) {
@@ -372,6 +394,7 @@ export function createCallerAuth(deps: CallerAuthDeps): CallerAuth {
       created: true,
       caller,
       session: toSession(caller),
+      ...issueSessionFor(createdUser),
     };
   }
 

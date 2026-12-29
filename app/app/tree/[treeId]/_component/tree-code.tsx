@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 
-import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import useTreeCode from "@/hooks/queries/use-tree-code";
@@ -12,8 +11,7 @@ import useTreeCode from "@/hooks/queries/use-tree-code";
 type TreeCodeProps = { treeId: string };
 
 const TreeCode = ({ treeId }: TreeCodeProps) => {
-  const { accessToken } = useCurrentSession();
-  const { data, isLoading } = useTreeCode({ treeId, accessToken });
+  const { data, isLoading } = useTreeCode({ treeId });
   const [copied, setCopied] = useState(false);
 
   const code = data?.code ? data.code.slice(-6).toUpperCase() : "";

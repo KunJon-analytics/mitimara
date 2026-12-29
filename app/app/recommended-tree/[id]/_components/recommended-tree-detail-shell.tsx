@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
@@ -15,14 +14,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { AuthGate } from "@/components/app/auth-gate";
 import {
-  AuthGateCard,
   EmptyState,
   ErrorStateCard,
   PageHeader,
   StatusBadge,
 } from "@/components/app/operate-primitives";
-import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -31,12 +29,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import useRecommendedTreeDetail, {
+  type RecommendationLoadError,
+} from "@/hooks/queries/use-recommended-tree-detail";
 import { buildPlantTreeRecommendationHref } from "@/lib/app/recommendation-handoff";
-import type { CompletedTreeRecommendation } from "@/lib/queries/types";
-
-type RecommendedTreeDetail = Omit<CompletedTreeRecommendation, "userId">;
-
-type RecommendationLoadError = Error & { status?: number };
 
 function RecommendationDetailSkeleton() {
   return (
@@ -101,105 +97,72 @@ function DetailRow({
 }
 
 export function RecommendedTreeDetailShell({ id }: { id: string }) {
-  const { session, accessToken, isPending: isSessionPending } =
-    useCurrentSession();
-
-  const queryKey = ["recommended-tree-detail", id, session.id] as const;
-
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey,
-    enabled: Boolean(accessToken && session.isLoggedIn),
-    retry: false,
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/recommended-tree/${encodeURIComponent(id)}`,
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
-      );
-      if (!response.ok) {
-        const loadError = new Error(
-          response.status === 404
-            ? "Recommendation not found"
-            : "Unable to load recommendation",
-        ) as RecommendationLoadError;
-        loadError.status = response.status;
-        throw loadError;
-      }
-      return (await response.json()) as RecommendedTreeDetail;
-    },
-  });
-
-  if (isSessionPending) {
-    return <RecommendationDetailSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to view this Tree Recommendation"
-        description="Sign in with Pi Browser to see the planting guide for this Tree Recommendation."
-        redirect={`/app/recommended-tree/${encodeURIComponent(id)}`}
-      />
-    );
-  }
-
-  if (isLoading) {
-    return <RecommendationDetailSkeleton />;
-  }
-
-  if (error) {
-    const status = (error as RecommendationLoadError).status;
-    if (status === 404) {
-      return (
-        <EmptyState
-          icon={<AlertCircle />}
-          title="Recommendation not found"
-          description="This Tree Recommendation was not found, is still generating, or is not available to your account."
-          action={
-            <Button asChild variant="outline" className="min-h-11">
-              <Link href="/app/my-recommendations">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to Tree Recommendations
-              </Link>
-            </Button>
-          }
-        />
-      );
-    }
-
-    return (
-      <ErrorStateCard
-        title="Unable to load your Tree Recommendation"
-        description="We could not load this Tree Recommendation. Check your connection and try again."
-        onRetry={() => {
-          void refetch();
-        }}
-      />
-    );
-  }
-
-  if (!data) {
-    return (
-      <EmptyState
-        icon={<AlertCircle />}
-        title="Recommendation not found"
-        description="This Tree Recommendation was not found or is not available to your account."
-        action={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link href="/app/my-recommendations">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Tree Recommendations
-            </Link>
-          </Button>
-        }
-      />
-    );
-  }
-
-  const tree = data;
+  const { data, isLoading, error, refetch } = useRecommendedTreeDetail(id);
 
   return (
+    <AuthGate
+      title="Sign in to view this Tree Recommendation"
+      description="Sign in with Pi Browser to see the planting guide for this Tree Recommendation."
+      redirect={`/app/recommended-tree/${encodeURIComponent(id)}`}
+      loadingFallback={<RecommendationDetailSkeleton />}
+    >
+      {() => {
+        if (isLoading) {
+          return <RecommendationDetailSkeleton />;
+        }
+
+        if (error) {
+          const status = (error as RecommendationLoadError).status;
+          if (status === 404) {
+            return (
+              <EmptyState
+                icon={<AlertCircle />}
+                title="Recommendation not found"
+                description="This Tree Recommendation was not found, is still generating, or is not available to your account."
+                action={
+                  <Button asChild variant="outline" className="min-h-11">
+                    <Link href="/app/my-recommendations">
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      Back to Tree Recommendations
+                    </Link>
+                  </Button>
+                }
+              />
+            );
+          }
+
+          return (
+            <ErrorStateCard
+              title="Unable to load your Tree Recommendation"
+              description="We could not load this Tree Recommendation. Check your connection and try again."
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          );
+        }
+
+        if (!data) {
+          return (
+            <EmptyState
+              icon={<AlertCircle />}
+              title="Recommendation not found"
+              description="This Tree Recommendation was not found or is not available to your account."
+              action={
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link href="/app/my-recommendations">
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Back to Tree Recommendations
+                  </Link>
+                </Button>
+              }
+            />
+          );
+        }
+
+        const tree = data;
+
+        return (
     <div className="space-y-6">
       <PageHeader
         title={tree.commonName ?? "Tree Recommendation"}
@@ -404,5 +367,8 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
         </div>
       </div>
     </div>
+        );
+      }}
+    </AuthGate>
   );
 }

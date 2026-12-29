@@ -4,11 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { ShieldAlert } from "lucide-react";
 
-import {
-  AuthGateCard,
-} from "@/components/app/operate-primitives";
+import { AuthGate } from "@/components/app/auth-gate";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
@@ -75,11 +72,7 @@ export function RewardUserForm({
   const [pendingPenalize, setPendingPenalize] =
     useState<RewardUserValues | null>(null);
   const router = useRouter();
-  const {
-    accessToken,
-    session,
-    isPending: isSessionPending,
-  } = useCurrentSession();
+  const { accessToken, session } = useCurrentSession();
   const isAdminUser = session.isAdmin;
 
   const form = useForm<RewardUserValues>({
@@ -171,43 +164,17 @@ export function RewardUserForm({
     applyAdjustment(values);
   }
 
-  if (isSessionPending) {
-    return <RewardUserFormSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to adjust User points"
-        description="Sign in with an Admin Pi identity to adjust a User's Ecosystem Points or Policing Points."
-        redirect={`/app/admin/users/${userId}/reward`}
-      />
-    );
-  }
-
-  if (!isAdminUser) {
-    return (
-      <div
-        role="status"
-        className="flex items-start gap-3 rounded-sm border border-border bg-card p-4 text-sm"
-      >
-        <ShieldAlert
-          className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <div className="min-w-0 space-y-1">
-          <p className="font-semibold text-foreground">Admin access required</p>
-          <p className="leading-relaxed text-muted-foreground">
-            You are not authorized to adjust User points. Only an Admin can
-            change Ecosystem Points or Policing Points balances.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <>
+    <AuthGate
+      title="Sign in to adjust User points"
+      description="Sign in with an Admin Pi identity to adjust a User's Ecosystem Points or Policing Points."
+      redirect={`/app/admin/users/${userId}/reward`}
+      requireAdmin
+      adminTitle="Admin access required"
+      adminDescription="You are not authorized to adjust User points. Only an Admin can change Ecosystem Points or Policing Points balances."
+      loadingFallback={<RewardUserFormSkeleton />}
+    >
+      <>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField
@@ -432,6 +399,7 @@ export function RewardUserForm({
           </CredenzaFooter>
         </CredenzaContent>
       </Credenza>
-    </>
+      </>
+    </AuthGate>
   );
 }

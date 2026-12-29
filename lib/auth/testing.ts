@@ -6,6 +6,24 @@ import type {
   StoredUser,
   UserStorePort,
 } from "./core";
+import {
+  createHmacSessionTokenCodec,
+  type SessionTokenPort,
+} from "./session-token";
+
+const TEST_SESSION_SECRET = "test-session-secret-0123456789";
+
+export function createTestSessionTokens(opts?: {
+  secret?: string;
+  ttlSeconds?: number;
+  now?: () => number;
+}): SessionTokenPort {
+  return createHmacSessionTokenCodec({
+    secret: opts?.secret ?? TEST_SESSION_SECRET,
+    ...(opts?.ttlSeconds !== undefined ? { ttlSeconds: opts.ttlSeconds } : {}),
+    ...(opts?.now !== undefined ? { now: opts.now } : {}),
+  });
+}
 
 export function createFakePiIdentity(
   tokens: Record<string, PiIdentity>,

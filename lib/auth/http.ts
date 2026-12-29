@@ -115,9 +115,6 @@ export function createHttpAuth(auth: CallerAuth): HttpAuth {
       try {
         const result = await auth.authenticate(accessToken);
         if (!result.ok) {
-          if (result.failure === "provider_unavailable") {
-            return failureResponse(result);
-          }
           return Response.json(EMPTY_SESSION);
         }
         return Response.json(result.session);
@@ -173,7 +170,11 @@ export function createHttpAuth(auth: CallerAuth): HttpAuth {
           }
         }
 
-        return Response.json(result.session);
+        return Response.json({
+          ...result.session,
+          sessionToken: result.sessionToken,
+          expiresAt: result.expiresAt,
+        });
       } catch (error) {
         console.error("[auth/http] Unexpected error while signing in", error);
         return internalErrorResponse();

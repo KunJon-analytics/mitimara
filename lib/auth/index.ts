@@ -4,6 +4,10 @@ import { STARTER_POINTS } from "@/config/rules";
 import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
 import { prisma } from "@/lib/prisma";
+import {
+  createHmacSessionTokenCodec,
+  deriveSessionSigningSecret,
+} from "./session-token";
 
 import {
   createActionAuth,
@@ -43,6 +47,12 @@ function getAuth(): CallerAuth {
     cachedAuth = createCallerAuth({
       piIdentity: createPiPlatformIdentity({
         baseUrl: env.PI_PLATFORM_API_URL,
+      }),
+      sessionTokens: createHmacSessionTokenCodec({
+        secret: deriveSessionSigningSecret(env.AUTH_SESSION_SECRET, [
+          env.PI_API_KEY,
+          env.PI_VALIDATION_KEY,
+        ]),
       }),
       userStore: createPrismaUserStore(prisma.user),
       events: createInngestAuthEvents(inngest),

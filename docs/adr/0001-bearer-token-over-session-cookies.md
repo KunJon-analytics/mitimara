@@ -11,4 +11,4 @@ MitiMara authenticates client-to-server requests using the Pi Platform `accessTo
 
 - Client code keeps the Pi `accessToken` in browser storage and attaches it explicitly (`Authorization: Bearer` header for HTTP routes, including Cloudinary upload signing via `CldUploadWidget`'s `options.uploadSignature`, and an explicit field for Server Actions).
 - Server Components cannot read caller identity via `cookies()`; authenticated reads stay behind authenticated HTTP routes or Server Actions.
-- Every server entry point verifies the bearer token against Pi Platform `/me` and resolves the local **User** strictly by verified `uid`.
+- Every server entry point verifies the bearer token against Pi Platform `/me` and resolves the local **User** strictly by verified `uid`. See [ADR-0002](./0002-signed-session-bearer-tokens.md) for locally verified `mm1.*` session bearer token verification.

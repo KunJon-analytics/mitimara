@@ -5,13 +5,12 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { ArrowRight, MapPin, ShieldAlert, TreePine } from "lucide-react";
 
+import { AuthGate } from "@/components/app/auth-gate";
 import {
-  AuthGateCard,
   EmptyState,
   ErrorStateCard,
   StatusBadge,
 } from "@/components/app/operate-primitives";
-import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -128,100 +127,96 @@ function TreeGrid({
 }
 
 const MyTrees = () => {
-  const { session, isPending: isSessionPending } = useCurrentSession();
   const { data: trees, isLoading, error, refetch } = useMyTrees();
 
-  if (isSessionPending) {
-    return <MyTreesSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to view My Trees"
-        description="Sign in with Pi Browser to track the Trees you planted, add Tree Evidence, and contest verdicts."
-        redirect="/app/my-trees"
-      />
-    );
-  }
-
-  if (isLoading) {
-    return <MyTreesSkeleton />;
-  }
-
-  if (error) {
-    return (
-      <ErrorStateCard
-        title="Unable to load your Trees"
-        description="We could not load the Trees you planted. Check your connection and try again."
-        onRetry={() => {
-          void refetch();
-        }}
-      />
-    );
-  }
-
-  const allTrees = trees ?? [];
-  const { needsActionTrees, markedFakeTrees } = bucketMyTrees(allTrees);
-
   return (
-    <Tabs defaultValue="needs-action" className="space-y-4">
-      <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm border border-border bg-card p-1 sm:inline-grid sm:w-auto">
-        <TabsTrigger
-          value="needs-action"
-          className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
-        >
-          <span className="tabular-nums">
-            Needs Action ({needsActionTrees.length})
-          </span>
-        </TabsTrigger>
-        <TabsTrigger
-          value="marked-fake"
-          className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
-        >
-          <span className="tabular-nums">
-            Marked Fake ({markedFakeTrees.length})
-          </span>
-        </TabsTrigger>
-      </TabsList>
+    <AuthGate
+      title="Sign in to view My Trees"
+      description="Sign in with Pi Browser to track the Trees you planted, add Tree Evidence, and contest verdicts."
+      redirect="/app/my-trees"
+      loadingFallback={<MyTreesSkeleton />}
+    >
+      {() => {
+        if (isLoading) {
+          return <MyTreesSkeleton />;
+        }
 
-      <TabsContent value="needs-action" className="mt-0 space-y-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Add Tree Evidence to list a Tree for Tree Verification, then wait for
-          nearby Users to submit Tree Verification toward the Verification
-          Quorum.
-        </p>
-        <TreeGrid
-          trees={needsActionTrees}
-          empty={
-            <EmptyState
-              icon={<TreePine />}
-              title="No Trees Need Action"
-              description="There are no Trees waiting for Tree Evidence or Tree Verification right now. Plant another Tree to grow your grove."
-              action={<PlantTreeCta />}
+        if (error) {
+          return (
+            <ErrorStateCard
+              title="Unable to load your Trees"
+              description="We could not load the Trees you planted. Check your connection and try again."
+              onRetry={() => {
+                void refetch();
+              }}
             />
-          }
-        />
-      </TabsContent>
+          );
+        }
 
-      <TabsContent value="marked-fake" className="mt-0 space-y-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Trees marked fake after maturing appear here so you can file a Tree
-          Report to contest the verdict.
-        </p>
-        <TreeGrid
-          trees={markedFakeTrees}
-          empty={
-            <EmptyState
-              icon={<ShieldAlert />}
-              title="No Trees Marked Fake"
-              description="None of your matured Trees were marked fake. Plant another Tree to keep growing your grove."
-              action={<PlantTreeCta />}
-            />
-          }
-        />
-      </TabsContent>
-    </Tabs>
+        const allTrees = trees ?? [];
+        const { needsActionTrees, markedFakeTrees } = bucketMyTrees(allTrees);
+
+        return (
+          <Tabs defaultValue="needs-action" className="space-y-4">
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm border border-border bg-card p-1 sm:inline-grid sm:w-auto">
+              <TabsTrigger
+                value="needs-action"
+                className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+              >
+                <span className="tabular-nums">
+                  Needs Action ({needsActionTrees.length})
+                </span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="marked-fake"
+                className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+              >
+                <span className="tabular-nums">
+                  Marked Fake ({markedFakeTrees.length})
+                </span>
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="needs-action" className="mt-0 space-y-4">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Add Tree Evidence to list a Tree for Tree Verification, then wait
+                for nearby Users to submit Tree Verification toward the
+                Verification Quorum.
+              </p>
+              <TreeGrid
+                trees={needsActionTrees}
+                empty={
+                  <EmptyState
+                    icon={<TreePine />}
+                    title="No Trees Need Action"
+                    description="There are no Trees waiting for Tree Evidence or Tree Verification right now. Plant another Tree to grow your grove."
+                    action={<PlantTreeCta />}
+                  />
+                }
+              />
+            </TabsContent>
+
+            <TabsContent value="marked-fake" className="mt-0 space-y-4">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Trees marked fake after maturing appear here so you can file a
+                Tree Report to contest the verdict.
+              </p>
+              <TreeGrid
+                trees={markedFakeTrees}
+                empty={
+                  <EmptyState
+                    icon={<ShieldAlert />}
+                    title="No Trees Marked Fake"
+                    description="None of your matured Trees were marked fake. Plant another Tree to keep growing your grove."
+                    action={<PlantTreeCta />}
+                  />
+                }
+              />
+            </TabsContent>
+          </Tabs>
+        );
+      }}
+    </AuthGate>
   );
 };
 

@@ -5,11 +5,12 @@ import { IDENTITY, setupAuth, storedUser } from "./fixtures";
 
 describe("signIn multi-device behavior", () => {
   it("rotates stored token without duplicating the User or re-emitting auth/user.created", async () => {
-    const { auth, userStore, events } = setupAuth({
+    const { auth, userStore, events, piIdentity } = setupAuth({
       tokens: { "tok-1": IDENTITY, "tok-2": IDENTITY },
       users: [],
       starterPoints: 10,
     });
+    const createSpy = vi.spyOn(userStore, "create");
     const updateSpy = vi.spyOn(userStore, "updateOnSignIn");
 
     const first = await auth.signIn({ accessToken: "tok-1" });
@@ -19,8 +20,18 @@ describe("signIn multi-device behavior", () => {
       created: true,
       caller: { uid: IDENTITY.uid, points: 10 },
     });
+    expect(first.sessionToken).toMatch(/^mm1\./);
+    expect(typeof first.expiresAt).toBe("number");
+    expect(first.expiresAt).toBeGreaterThan(Date.now());
     expect(events.createdUserIds).toEqual([first.caller.id]);
     expect(userStore.getAll()).toHaveLength(1);
+    expect(createSpy).toHaveBeenCalledWith({
+      uid: IDENTITY.uid,
+      username: IDENTITY.username,
+      accessToken: "redacted",
+      points: 10,
+    });
+    expect(piIdentity.calls).toEqual(["tok-1"]);
 
     const second = await auth.signIn({ accessToken: "tok-2" });
     if (!second.ok) throw new Error(`expected success, got ${second.failure}`);
@@ -30,16 +41,26 @@ describe("signIn multi-device behavior", () => {
       caller: { uid: IDENTITY.uid, points: 10 },
       session: { isLoggedIn: true },
     });
+    expect(second.sessionToken).toMatch(/^mm1\./);
     expect(second.caller.id).toBe(first.caller.id);
     expect(userStore.getAll()).toHaveLength(1);
     expect(events.createdUserIds).toHaveLength(1);
     expect(updateSpy).toHaveBeenCalledTimes(1);
     expect(updateSpy).toHaveBeenCalledWith(IDENTITY.uid, {
       username: IDENTITY.username,
-      accessToken: "tok-2",
+      accessToken: "redacted",
+    });
+    expect(piIdentity.calls).toEqual(["tok-1", "tok-2"]);
+
+    const rawTokenAuth = await auth.authenticate("tok-1");
+    if (rawTokenAuth.ok) throw new Error("expected raw Pi token to fail");
+    expect(rawTokenAuth).toMatchObject({
+      ok: false,
+      failure: "unauthenticated",
+      status: 401,
     });
 
-    const authFirst = await auth.authenticate("tok-1");
+    const authFirst = await auth.authenticate(second.sessionToken);
     if (!authFirst.ok)
       throw new Error(`expected success, got ${authFirst.failure}`);
     expect(authFirst).toMatchObject({
@@ -47,6 +68,26 @@ describe("signIn multi-device behavior", () => {
       caller: { uid: IDENTITY.uid, points: 10 },
       session: { isLoggedIn: true },
     });
+    expect(piIdentity.calls).toEqual(["tok-1", "tok-2"]);
+  });
+
+  it("calls Pi identity once at signIn and verifies the issued token locally with zero Pi calls", async () => {
+    const { auth, piIdentity } = setupAuth({ users: [] });
+
+    const signedIn = await auth.signIn({ accessToken: "tok-1" });
+    if (!signedIn.ok)
+      throw new Error(`expected success, got ${signedIn.failure}`);
+    expect(piIdentity.calls).toEqual(["tok-1"]);
+
+    const authenticated = await auth.authenticate(signedIn.sessionToken);
+    if (!authenticated.ok)
+      throw new Error(`expected success, got ${authenticated.failure}`);
+    expect(authenticated.session).toMatchObject({
+      id: signedIn.caller.id,
+      username: IDENTITY.username,
+      isLoggedIn: true,
+    });
+    expect(piIdentity.calls).toEqual(["tok-1"]);
   });
 });
 
@@ -57,21 +98,25 @@ describe("inactive User handling", () => {
       username: "old-name",
       isActive: false,
     });
-    const { auth, userStore, events } = setupAuth({
-      tokens: {
-        "tok-inactive": { uid: inactive.uid, username: "new-name" },
-      },
-      users: [inactive],
-    });
+    const { auth, userStore, events, issueSessionToken, piIdentity } =
+      setupAuth({
+        tokens: {
+          "tok-inactive": { uid: inactive.uid, username: "new-name" },
+        },
+        users: [inactive],
+      });
     const updateSpy = vi.spyOn(userStore, "updateOnSignIn");
 
-    const authenticateResult = await auth.authenticate("tok-inactive");
+    const authenticateResult = await auth.authenticate(
+      issueSessionToken(inactive).token,
+    );
     if (authenticateResult.ok) throw new Error("expected failure");
     expect(authenticateResult).toMatchObject({
       ok: false,
       failure: "inactive",
       status: 403,
     });
+    expect(piIdentity.calls).toHaveLength(0);
 
     const signInResult = await auth.signIn({ accessToken: "tok-inactive" });
     if (signInResult.ok) throw new Error("expected failure");
@@ -80,6 +125,7 @@ describe("inactive User handling", () => {
       failure: "inactive",
       status: 403,
     });
+    expect(piIdentity.calls).toEqual(["tok-inactive"]);
 
     expect(updateSpy).not.toHaveBeenCalled();
     expect(events.createdUserIds).toHaveLength(0);
@@ -102,11 +148,12 @@ describe("signIn referral sanitization and creation", () => {
     if (!result.ok) throw new Error(`expected success, got ${result.failure}`);
 
     expect(result).toMatchObject({ ok: true, created: true });
+    expect(result.sessionToken).toMatch(/^mm1\./);
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(createSpy).toHaveBeenCalledWith({
       uid: IDENTITY.uid,
       username: IDENTITY.username,
-      accessToken: "tok-1",
+      accessToken: "redacted",
       referrer: "bob",
       points: 10,
     });
@@ -126,6 +173,7 @@ describe("signIn referral sanitization and creation", () => {
 
       expect(createSpy).toHaveBeenCalledTimes(1);
       expect(createSpy.mock.calls[0][0].referrer).toBeUndefined();
+      expect(createSpy.mock.calls[0][0].accessToken).toBe("redacted");
     },
   );
 
@@ -147,6 +195,7 @@ describe("signIn referral sanitization and creation", () => {
     expect(createSpy.mock.calls[0][0]).toMatchObject({
       uid: identity.uid,
       username: identity.username,
+      accessToken: "redacted",
     });
     expect(createSpy.mock.calls[0][0].referrer).toBeUndefined();
   });
@@ -168,10 +217,14 @@ describe("signIn concurrent first-login race", () => {
       created: false,
       caller: { id: existing.id, uid: IDENTITY.uid, points: existing.points },
     });
+    expect(result.sessionToken).toMatch(/^mm1\./);
     expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: "redacted" }),
+    );
     expect(updateSpy).toHaveBeenCalledWith(IDENTITY.uid, {
       username: IDENTITY.username,
-      accessToken: "tok-1",
+      accessToken: "redacted",
     });
     expect(events.createdUserIds).toHaveLength(0);
     expect(userStore.getAll()).toHaveLength(1);
@@ -205,7 +258,12 @@ describe("signIn concurrent first-login race", () => {
     if (!result.ok) throw new Error(`expected success, got ${result.failure}`);
 
     expect(result).toMatchObject({ ok: true, created: false });
+    expect(result.sessionToken).toMatch(/^mm1\./);
     expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(updateSpy).toHaveBeenCalledWith(IDENTITY.uid, {
+      username: IDENTITY.username,
+      accessToken: "redacted",
+    });
     expect(events.createdUserIds).toHaveLength(0);
   });
 });
@@ -224,6 +282,7 @@ describe("signIn event error handling", () => {
     if (!result.ok) throw new Error(`expected success, got ${result.failure}`);
 
     expect(result).toMatchObject({ ok: true, created: true });
+    expect(result.sessionToken).toMatch(/^mm1\./);
     expect(onEventError).toHaveBeenCalledTimes(1);
     expect(onEventError).toHaveBeenCalledWith(eventError, {
       event: "auth/user.created",

@@ -1,10 +1,7 @@
 import type { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  type AdminCaller,
-  type Caller,
-} from "@/lib/auth/core";
+import { type AdminCaller, type Caller } from "@/lib/auth/core";
 import { createHttpAuth, extractBearerToken } from "@/lib/auth/http";
 import {
   IDENTITY,
@@ -87,14 +84,32 @@ describe("withCaller", () => {
     expect(piIdentity.calls).toHaveLength(0);
   });
 
-  it("returns 403 for an inactive User", async () => {
-    const { auth } = setupInactiveAuth();
+  it("returns 401 for a raw Pi access token without calling Pi", async () => {
+    const { auth, piIdentity } = setupAuth({ users: [storedUser()] });
     const { withCaller } = createHttpAuth(auth);
     const handler = vi.fn(async () => Response.json({ ok: true }));
     const wrapped = withCaller(handler);
 
     const response = await wrapped(
-      makeRequest({ header: "Bearer tok-inactive" }),
+      makeRequest({ header: "Bearer tok-1" }),
+      undefined,
+    );
+
+    expect(response.status).toBe(401);
+    expect(handler).not.toHaveBeenCalled();
+    expect(piIdentity.calls).toHaveLength(0);
+  });
+
+  it("returns 403 for an inactive User", async () => {
+    const { auth, inactive, issueSessionToken } = setupInactiveAuth();
+    const { withCaller } = createHttpAuth(auth);
+    const handler = vi.fn(async () => Response.json({ ok: true }));
+    const wrapped = withCaller(handler);
+
+    const response = await wrapped(
+      makeRequest({
+        header: `Bearer ${issueSessionToken(inactive).token}`,
+      }),
       undefined,
     );
 
@@ -103,7 +118,8 @@ describe("withCaller", () => {
   });
 
   it("returns 403 for a non-admin when requireAdmin is true", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+    const user = storedUser();
+    const { auth, issueSessionToken } = setupAuth({ users: [user] });
     const { withCaller } = createHttpAuth(auth);
     const adminHandler = vi.fn(
       async (_request: NextRequest, caller: AdminCaller) =>
@@ -112,7 +128,9 @@ describe("withCaller", () => {
     const wrapped = withCaller(adminHandler, { requireAdmin: true });
 
     const response = await wrapped(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({
+        header: `Bearer ${issueSessionToken(user).token}`,
+      }),
       undefined,
     );
 
@@ -121,7 +139,7 @@ describe("withCaller", () => {
   });
 
   it("passes an AdminCaller to the handler when requireAdmin is true", async () => {
-    const { auth } = setupAdminAuth();
+    const { auth, adminUser, issueSessionToken } = setupAdminAuth();
     const { withCaller } = createHttpAuth(auth);
     let seenCaller: AdminCaller | undefined;
     const wrapped = withCaller(
@@ -133,7 +151,9 @@ describe("withCaller", () => {
     );
 
     const response = await wrapped(
-      makeRequest({ header: "Bearer tok-admin" }),
+      makeRequest({
+        header: `Bearer ${issueSessionToken(adminUser).token}`,
+      }),
       undefined,
     );
 
@@ -141,37 +161,21 @@ describe("withCaller", () => {
     expect(seenCaller).toMatchObject({ id: "admin-1", isAdmin: true });
   });
 
-  it("returns 503 when Pi Platform is unavailable", async () => {
-    const { auth } = setupAuth({
-      users: [storedUser()],
-      unavailableTokens: ["tok-outage"],
-    });
-    const { withCaller } = createHttpAuth(auth);
-    const handler = vi.fn(async () => Response.json({ ok: true }));
-    const wrapped = withCaller(handler);
-
-    const response = await wrapped(
-      makeRequest({ header: "Bearer tok-outage" }),
-      undefined,
-    );
-
-    expect(response.status).toBe(503);
-    expect(handler).not.toHaveBeenCalled();
-  });
-
   it("returns 500 when the handler throws and logs the error without the token", async () => {
     const failure = new Error("handler exploded");
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    const { auth } = setupAuth({ users: [storedUser()] });
+    const user = storedUser();
+    const { auth, issueSessionToken } = setupAuth({ users: [user] });
+    const token = issueSessionToken(user).token;
     const { withCaller } = createHttpAuth(auth);
     const wrapped = withCaller(async () => {
       throw failure;
     });
 
     const response = await wrapped(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({ header: `Bearer ${token}` }),
       undefined,
     );
 
@@ -185,7 +189,7 @@ describe("withCaller", () => {
     );
     const logged = loggedConsoleText(consoleError.mock.calls);
     expect(logged).toContain("handler exploded");
-    expect(logged).not.toContain("tok-1");
+    expect(logged).not.toContain(token);
   });
 
   it("returns 500 when the user store throws and logs the error without the token", async () => {
@@ -193,14 +197,18 @@ describe("withCaller", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    const { auth, userStore } = setupAuth({ users: [storedUser()] });
+    const user = storedUser();
+    const { auth, userStore, issueSessionToken } = setupAuth({
+      users: [user],
+    });
+    const token = issueSessionToken(user).token;
     vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(failure);
     const { withCaller } = createHttpAuth(auth);
     const handler = vi.fn(async () => Response.json({ ok: true }));
     const wrapped = withCaller(handler);
 
     const response = await wrapped(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({ header: `Bearer ${token}` }),
       undefined,
     );
 
@@ -212,11 +220,12 @@ describe("withCaller", () => {
     );
     const logged = loggedConsoleText(consoleError.mock.calls);
     expect(logged).toContain("store offline");
-    expect(logged).not.toContain("tok-1");
+    expect(logged).not.toContain(token);
   });
 
   it("forwards route context params to the handler", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+    const user = storedUser();
+    const { auth, issueSessionToken } = setupAuth({ users: [user] });
     const { withCaller } = createHttpAuth(auth);
     const wrapped = withCaller<{ params: Promise<{ treeId: string }> }>(
       async (_request, caller, context) => {
@@ -227,7 +236,9 @@ describe("withCaller", () => {
     const context = { params: Promise.resolve({ treeId: "t1" }) };
 
     const response = await wrapped(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({
+        header: `Bearer ${issueSessionToken(user).token}`,
+      }),
       context,
     );
 
@@ -239,7 +250,9 @@ describe("withCaller", () => {
   });
 
   it("produces static and dynamic handlers assignable to Next route configs", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+    const user = storedUser();
+    const { auth, issueSessionToken } = setupAuth({ users: [user] });
+    const token = issueSessionToken(user).token;
     const { withCaller } = createHttpAuth(auth);
 
     const staticHandler = withCaller(async (_request, caller) =>
@@ -260,7 +273,7 @@ describe("withCaller", () => {
     }> = { GET: dynamicHandler };
 
     const staticResponse = await staticConfig.GET!(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({ header: `Bearer ${token}` }),
       { params: Promise.resolve({}) },
     );
     if (!(staticResponse instanceof Response)) {
@@ -269,7 +282,7 @@ describe("withCaller", () => {
     expect(staticResponse.status).toBe(200);
 
     const dynamicResponse = await dynamicConfig.GET!(
-      makeRequest({ header: "Bearer tok-1" }),
+      makeRequest({ header: `Bearer ${token}` }),
       { params: Promise.resolve({ treeId: "t1" }) },
     );
     if (!(dynamicResponse instanceof Response)) {

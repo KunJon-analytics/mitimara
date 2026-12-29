@@ -3,15 +3,19 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { postJson } from "@/lib/http/post-json";
 import {
   defaultSession,
-  LoginPayload,
+  isSessionToken,
+  type LoginPayload,
+  type SignInResponse,
   sessionSchema,
+  signInResponseSchema,
 } from "@/lib/validations/session";
 
 function useSession(token: string) {
   const { status, data, isLoading } = useQuery({
     queryKey: ["session", token],
-    refetchInterval: 1000 * 60 * 10,
-    queryFn: token
+    staleTime: 1000 * 60 * 15,
+    retry: false,
+    queryFn: isSessionToken(token)
       ? async () => {
           const response = await fetch("/api/session", {
             headers: { Authorization: `Bearer ${token}` },
@@ -20,9 +24,9 @@ function useSession(token: string) {
             throw new Error("Network response was not ok");
           }
           const json = await response.json();
-          const data = sessionSchema.safeParse(json);
-          if (!data.success) return defaultSession;
-          return data.data;
+          const parsed = sessionSchema.safeParse(json);
+          if (!parsed.success) return defaultSession;
+          return parsed.data;
         }
       : skipToken,
   });
@@ -32,8 +36,9 @@ function useSession(token: string) {
     mutateAsync,
     status: mutateStatus,
   } = useMutation({
-    mutationFn: (payload: LoginPayload) => {
-      return postJson("/api/session", payload);
+    mutationFn: async (payload: LoginPayload): Promise<SignInResponse> => {
+      const result = await postJson<unknown>("/api/session", payload);
+      return signInResponseSchema.parse(result.data);
     },
   });
 

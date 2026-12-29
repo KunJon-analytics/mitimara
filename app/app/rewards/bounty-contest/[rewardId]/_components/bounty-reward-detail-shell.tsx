@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
   AlertCircle,
@@ -17,14 +17,13 @@ import {
 } from "lucide-react";
 
 import { formatPiAmount } from "@/app/app/rewards/_components/rewards-format";
+import { AuthGate } from "@/components/app/auth-gate";
 import {
-  AuthGateCard,
   EmptyState,
   MetricTile,
   PageHeader,
   StatusBadge,
 } from "@/components/app/operate-primitives";
-import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,26 +32,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import useBountyRewardDetail from "@/hooks/queries/use-bounty-reward-detail";
 import RewardFooter from "./reward-footer";
-
-type BountyRewardDetail = {
-  id: string;
-  userId: string;
-  treesPlanted: number;
-  treesVerified: number;
-  isClaimed: boolean;
-  claimedAmount: number | null;
-  estimatedAmountPi: number;
-  pendingStageTrees: number;
-  bounty: {
-    id: string;
-    title: string;
-    startDate: string;
-    endDate: string;
-    mode: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
-    funded: boolean;
-  };
-};
 
 function RewardDetailSkeleton() {
   return (
@@ -76,35 +57,10 @@ function RewardDetailSkeleton() {
 }
 
 export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
-  const { session, accessToken, isPending: isSessionPending } =
-    useCurrentSession();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [nowMs] = useState(() => Date.now());
-
-  const queryKey = ["bounty-reward-detail", rewardId, session.id] as const;
-
-  const { data, isLoading, error } = useQuery({
-    queryKey,
-    enabled: Boolean(accessToken && session.isLoggedIn),
-    retry: false,
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/rewards/bounty-contest/${encodeURIComponent(rewardId)}`,
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
-      );
-      if (!response.ok) {
-        throw new Error(
-          response.status === 404
-            ? "Reward not found"
-            : "Unable to load reward",
-        );
-      }
-      return (await response.json()) as BountyRewardDetail;
-    },
-  });
+  const { data, isLoading, error } = useBountyRewardDetail(rewardId);
 
   useEffect(() => {
     if (data?.bounty.mode === "SURVIVAL_ESCROW") {
@@ -112,58 +68,54 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
     }
   }, [data, router]);
 
-  if (isSessionPending) {
-    return <RewardDetailSkeleton />;
-  }
-
-  if (!session.isLoggedIn) {
-    return (
-      <AuthGateCard
-        title="Sign in to view this Local Bounty payout"
-        description="Sign in with Pi Browser to see your reward details and claim your share."
-        redirect={`/app/rewards/bounty-contest/${encodeURIComponent(rewardId)}`}
-      />
-    );
-  }
-
-  if (isLoading) {
-    return <RewardDetailSkeleton />;
-  }
-
-  if (data?.bounty.mode === "SURVIVAL_ESCROW") {
-    return <RewardDetailSkeleton />;
-  }
-
-  if (error || !data) {
-    return (
-      <EmptyState
-        icon={<AlertCircle />}
-        title="Reward not found"
-        description="This Local Bounty payout was not found or is not available to your account."
-        action={
-          <Button asChild variant="outline" className="min-h-11">
-            <Link href="/app/rewards/bounty-contest">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Local Bounty Payouts
-            </Link>
-          </Button>
-        }
-      />
-    );
-  }
-
-  const endDate = new Date(data.bounty.endDate);
-  const startDate = new Date(data.bounty.startDate);
-  const bountyEnded = endDate.getTime() <= nowMs;
-
-  const handleClaimed = () => {
-    void queryClient.invalidateQueries({ queryKey });
-    void queryClient.invalidateQueries({
-      queryKey: ["profile", session.id],
-    });
-  };
-
   return (
+    <AuthGate
+      title="Sign in to view this Local Bounty payout"
+      description="Sign in with Pi Browser to see your reward details and claim your share."
+      redirect={`/app/rewards/bounty-contest/${encodeURIComponent(rewardId)}`}
+      loadingFallback={<RewardDetailSkeleton />}
+    >
+      {({ session }) => {
+        if (isLoading) {
+          return <RewardDetailSkeleton />;
+        }
+
+        if (data?.bounty.mode === "SURVIVAL_ESCROW") {
+          return <RewardDetailSkeleton />;
+        }
+
+        if (error || !data) {
+          return (
+            <EmptyState
+              icon={<AlertCircle />}
+              title="Reward not found"
+              description="This Local Bounty payout was not found or is not available to your account."
+              action={
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link href="/app/rewards/bounty-contest">
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Back to Local Bounty Payouts
+                  </Link>
+                </Button>
+              }
+            />
+          );
+        }
+
+        const endDate = new Date(data.bounty.endDate);
+        const startDate = new Date(data.bounty.startDate);
+        const bountyEnded = endDate.getTime() <= nowMs;
+
+        const handleClaimed = () => {
+          void queryClient.invalidateQueries({
+            queryKey: ["bounty-reward-detail", rewardId, session.id],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["profile", session.id],
+          });
+        };
+
+        return (
     <div className="space-y-6">
       <PageHeader
         title={data.bounty.title}
@@ -271,5 +223,8 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
         />
       </Card>
     </div>
+        );
+      }}
+    </AuthGate>
   );
 }

@@ -22,11 +22,16 @@ afterEach(() => {
 });
 
 describe("requireCaller", () => {
-  it("returns ok with the caller for a valid token", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+  it("returns ok with the caller for a valid session token without calling Pi", async () => {
+    const user = storedUser();
+    const { auth, issueSessionToken, piIdentity } = setupAuth({
+      users: [user],
+    });
     const { requireCaller } = createActionAuth(auth);
 
-    await expect(requireCaller("tok-1")).resolves.toEqual({
+    await expect(
+      requireCaller(issueSessionToken(user).token),
+    ).resolves.toEqual({
       ok: true,
       caller: {
         id: "user-1",
@@ -37,14 +42,17 @@ describe("requireCaller", () => {
         isAdmin: false,
       },
     });
+    expect(piIdentity.calls).toHaveLength(0);
   });
 
   it("returns an AdminCaller when requireAdmin is true for an admin", async () => {
-    const { auth } = setupAdminAuth();
+    const { auth, adminUser, issueSessionToken } = setupAdminAuth();
     const { requireCaller } = createActionAuth(auth);
 
     await expect(
-      requireCaller("tok-admin", { requireAdmin: true }),
+      requireCaller(issueSessionToken(adminUser).token, {
+        requireAdmin: true,
+      }),
     ).resolves.toEqual({
       ok: true,
       caller: {
@@ -64,33 +72,46 @@ describe("requireCaller", () => {
 
     assertActionFailure(await requireCaller(null));
     assertActionFailure(await requireCaller("tok-unknown"));
-    expect(piIdentity.calls).toEqual(["tok-unknown"]);
+    assertActionFailure(await requireCaller("tok-1"));
+    expect(piIdentity.calls).toHaveLength(0);
   });
 
   it("returns a failure result for an inactive User", async () => {
-    const { auth } = setupInactiveAuth();
-    const { requireCaller } = createActionAuth(auth);
-
-    assertActionFailure(await requireCaller("tok-inactive"));
-  });
-
-  it("returns a failure result for forbidden admin access", async () => {
-    const { auth } = setupAuth({ users: [storedUser()] });
+    const { auth, inactive, issueSessionToken } = setupInactiveAuth();
     const { requireCaller } = createActionAuth(auth);
 
     assertActionFailure(
-      await requireCaller("tok-1", { requireAdmin: true }),
+      await requireCaller(issueSessionToken(inactive).token),
     );
   });
 
-  it("returns a failure result when Pi Platform is unavailable", async () => {
-    const { auth } = setupAuth({
-      users: [storedUser()],
+  it("returns a failure result for forbidden admin access", async () => {
+    const user = storedUser();
+    const { auth, issueSessionToken } = setupAuth({ users: [user] });
+    const { requireCaller } = createActionAuth(auth);
+
+    assertActionFailure(
+      await requireCaller(issueSessionToken(user).token, {
+        requireAdmin: true,
+      }),
+    );
+  });
+
+  it("returns a failure result for raw Pi tokens even when Pi Platform would be unavailable", async () => {
+    const user = storedUser();
+    const { auth, issueSessionToken, piIdentity } = setupAuth({
+      users: [user],
       unavailableTokens: ["tok-outage"],
     });
     const { requireCaller } = createActionAuth(auth);
 
     assertActionFailure(await requireCaller("tok-outage"));
+    expect(piIdentity.calls).toHaveLength(0);
+
+    await expect(
+      requireCaller(issueSessionToken(user).token),
+    ).resolves.toMatchObject({ ok: true });
+    expect(piIdentity.calls).toHaveLength(0);
   });
 
   it("returns a failure result instead of throwing when the user store throws and logs the error without the token", async () => {
@@ -98,11 +119,15 @@ describe("requireCaller", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
-    const { auth, userStore } = setupAuth({ users: [storedUser()] });
+    const user = storedUser();
+    const { auth, userStore, issueSessionToken } = setupAuth({
+      users: [user],
+    });
+    const token = issueSessionToken(user).token;
     vi.spyOn(userStore, "findByUid").mockRejectedValueOnce(failure);
     const { requireCaller } = createActionAuth(auth);
 
-    const result = await requireCaller("tok-1");
+    const result = await requireCaller(token);
 
     assertActionFailure(result);
     if (result.ok) throw new Error("expected failure");
@@ -116,7 +141,7 @@ describe("requireCaller", () => {
     );
     const logged = loggedConsoleText(consoleError.mock.calls);
     expect(logged).toContain("store offline");
-    expect(logged).not.toContain("tok-1");
+    expect(logged).not.toContain(token);
   });
 });
 
