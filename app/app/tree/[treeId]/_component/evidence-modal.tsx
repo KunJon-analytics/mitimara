@@ -9,6 +9,7 @@ import VideoPlayer from "@/components/common/video-player";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import {
   Credenza,
+  CredenzaBody,
   CredenzaContent,
   CredenzaDescription,
   CredenzaHeader,
@@ -379,7 +380,7 @@ export function EvidenceModal({
               : null}
           </CredenzaDescription>
         </CredenzaHeader>
-        <div className="grid min-w-0 gap-4 py-4">
+        <CredenzaBody className="grid min-w-0 gap-4 py-2">
           {evidences.map((evidence) => (
             <div key={evidence.id} className="min-w-0 space-y-3">
               <EvidencePreview treeId={treeId} evidence={evidence} />
@@ -409,7 +410,7 @@ export function EvidenceModal({
               ) : null}
             </>
           ) : null}
-        </div>
+        </CredenzaBody>
       </CredenzaContent>
     </Credenza>
   );

@@ -1,11 +1,14 @@
 import { CircleHelp } from "lucide-react";
 
-import ContentContainer from "@/components/content/content-container";
+import GuideProse from "@/components/app/guide-prose";
 import { Button } from "@/components/ui/button";
 import {
   Credenza,
   CredenzaBody,
+  CredenzaClose,
   CredenzaContent,
+  CredenzaDescription,
+  CredenzaFooter,
   CredenzaHeader,
   CredenzaTitle,
   CredenzaTrigger,
@@ -22,15 +25,29 @@ const PlantTreeInfo = () => {
           Planting Guide
         </Button>
       </CredenzaTrigger>
-      <CredenzaContent>
+      <CredenzaContent className="sm:max-w-2xl">
         <CredenzaHeader>
           <CredenzaTitle>{siteConfig.name} Tree Planting Guide</CredenzaTitle>
+          <CredenzaDescription>
+            Step-by-step planting steps, photo rules, and rewards.
+          </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
-          <ContentContainer>
+          <GuideProse>
             <Summary />
-          </ContentContainer>
+          </GuideProse>
         </CredenzaBody>
+        <CredenzaFooter>
+          <CredenzaClose asChild>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full sm:w-auto"
+            >
+              Close
+            </Button>
+          </CredenzaClose>
+        </CredenzaFooter>
       </CredenzaContent>
     </Credenza>
   );

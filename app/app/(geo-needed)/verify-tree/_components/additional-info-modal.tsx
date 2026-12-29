@@ -5,8 +5,11 @@ import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Credenza,
+  CredenzaBody,
+  CredenzaClose,
   CredenzaContent,
   CredenzaDescription,
+  CredenzaFooter,
   CredenzaHeader,
   CredenzaTitle,
   CredenzaTrigger,
@@ -30,15 +33,27 @@ export function AdditionalInfoModal({ nearbyTree }: AdditionalInfoModalProps) {
           Additional Notes
         </Button>
       </CredenzaTrigger>
-      <CredenzaContent className="p-4">
+      <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle>Additional Notes</CredenzaTitle>
           <CredenzaDescription>
+            Notes shared by the planter for this tree.
+          </CredenzaDescription>
+        </CredenzaHeader>
+        <CredenzaBody>
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
             {nearbyTree.additionalInfo?.trim()
               ? nearbyTree.additionalInfo
               : "No additional notes provided by the planter."}
-          </CredenzaDescription>
-        </CredenzaHeader>
+          </p>
+        </CredenzaBody>
+        <CredenzaFooter>
+          <CredenzaClose asChild>
+            <Button type="button" variant="outline">
+              Close
+            </Button>
+          </CredenzaClose>
+        </CredenzaFooter>
       </CredenzaContent>
     </Credenza>
   );

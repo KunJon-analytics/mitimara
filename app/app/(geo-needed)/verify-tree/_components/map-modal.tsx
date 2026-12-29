@@ -6,8 +6,11 @@ import TreeMap from "@/components/map/tree-map";
 import { Button } from "@/components/ui/button";
 import {
   Credenza,
+  CredenzaBody,
+  CredenzaClose,
   CredenzaContent,
   CredenzaDescription,
+  CredenzaFooter,
   CredenzaHeader,
   CredenzaTitle,
   CredenzaTrigger,
@@ -43,37 +46,46 @@ export function MapModal({ nearbyTree, userLocation }: MapModalProps) {
           View on Map
         </Button>
       </CredenzaTrigger>
-      <CredenzaContent className="p-4">
+      <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle>Tree Location</CredenzaTitle>
           <CredenzaDescription>
             This is the GPS location where the Tree was planted.
           </CredenzaDescription>
         </CredenzaHeader>
-        <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
-          <TreeMap
-            latitude={latitude}
-            longitude={longitude}
-            userLocation={userLocation}
-          />
-        </div>
-        <div className="space-y-1 text-center text-sm text-muted-foreground">
-          <p>
-            Your location is in{" "}
-            <span className="font-medium text-pi">pink</span> and the Tree
-            location is in{" "}
-            <span className="font-medium text-success">green</span>.
-          </p>
-          {distanceLabel ? (
+        <CredenzaBody className="space-y-3">
+          <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
+            <TreeMap
+              latitude={latitude}
+              longitude={longitude}
+              userLocation={userLocation}
+            />
+          </div>
+          <div className="space-y-1 text-center text-sm text-muted-foreground">
             <p>
-              You are{" "}
-              <span className="font-medium tabular-nums text-foreground">
-                {distanceLabel}
-              </span>{" "}
-              away from this Tree.
+              Your location is in{" "}
+              <span className="font-medium text-pi">pink</span> and the Tree
+              location is in{" "}
+              <span className="font-medium text-success">green</span>.
             </p>
-          ) : null}
-        </div>
+            {distanceLabel ? (
+              <p>
+                You are{" "}
+                <span className="font-medium tabular-nums text-foreground">
+                  {distanceLabel}
+                </span>{" "}
+                away from this Tree.
+              </p>
+            ) : null}
+          </div>
+        </CredenzaBody>
+        <CredenzaFooter>
+          <CredenzaClose asChild>
+            <Button type="button" variant="outline">
+              Close
+            </Button>
+          </CredenzaClose>
+        </CredenzaFooter>
       </CredenzaContent>
     </Credenza>
   );

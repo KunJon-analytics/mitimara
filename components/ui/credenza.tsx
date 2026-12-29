@@ -133,7 +133,7 @@ const CredenzaTitle = ({ className, children, ...props }: CredenzaProps) => {
 
 const CredenzaBody = ({ className, children, ...props }: CredenzaProps) => {
   return (
-    <div className={cn("px-4 md:px-0", className)} {...props}>
+    <div className={cn("min-w-0 break-words px-4 md:px-0", className)} {...props}>
       {children}
     </div>
   );

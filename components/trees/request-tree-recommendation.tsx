@@ -14,6 +14,7 @@ import useCurrentSession from "@/components/providers/session-provider";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import {
   Credenza,
+  CredenzaBody,
   CredenzaClose,
   CredenzaContent,
   CredenzaDescription,
@@ -306,7 +307,7 @@ export function RequestTreeRecommendation({
           {buttonLabel}
         </Button>
       </CredenzaTrigger>
-      <CredenzaContent className="p-4">
+      <CredenzaContent>
         <CredenzaHeader>
           <CredenzaTitle>Request a Tree Recommendation</CredenzaTitle>
           <CredenzaDescription>
@@ -315,7 +316,7 @@ export function RequestTreeRecommendation({
           </CredenzaDescription>
         </CredenzaHeader>
 
-        <div className="space-y-4">
+        <CredenzaBody className="space-y-4">
           <div
             role="group"
             aria-label="Location source"
@@ -479,7 +480,7 @@ export function RequestTreeRecommendation({
               Recommendation.
             </p>
           ) : null}
-        </div>
+        </CredenzaBody>
 
         <CredenzaFooter>
           {isProfileLoading ? (
