@@ -350,7 +350,7 @@ describe("createTreeRecommender", () => {
     expect(events.events).toHaveLength(0);
   });
 
-  it("logs dispatch and compensation failures with only the persisted request id", async () => {
+  it("logs dispatch and compensation failures with the persisted request id and error summary but no user id", async () => {
     const harness = createTestAiHarness({
       cost: 2,
       newRequestId: () => "req-comp-fail",
@@ -373,8 +373,19 @@ describe("createTreeRecommender", () => {
       });
       expect(harness.store.rows.get("req-comp-fail")?.status).toBe("PENDING");
       expect(errorSpy).toHaveBeenCalledTimes(2);
+      expect(errorSpy).toHaveBeenNthCalledWith(
+        1,
+        "Failed to dispatch tree recommendation event",
+        "req-comp-fail",
+        "Error: inngest unavailable",
+      );
+      expect(errorSpy).toHaveBeenNthCalledWith(
+        2,
+        "Failed to compensate tree recommendation request",
+        "req-comp-fail",
+        "Error: db refund failed",
+      );
       const logged = JSON.stringify(errorSpy.mock.calls);
-      expect(logged).toContain("req-comp-fail");
       expect(logged).not.toContain("user-1");
     } finally {
       errorSpy.mockRestore();

@@ -10,6 +10,10 @@ import type {
   TreeRecommenderDeps,
 } from "./types";
 
+function summarizeError(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
 export function createTreeRecommender(
   deps: TreeRecommenderDeps,
 ): TreeRecommender {
@@ -84,10 +88,11 @@ export function createTreeRecommender(
             debitKind: created.debitKind,
           },
         });
-      } catch {
+      } catch (dispatchError) {
         console.error(
           "Failed to dispatch tree recommendation event",
           persistedRequestId,
+          summarizeError(dispatchError),
         );
         try {
           await deps.store.failAndRefund({
@@ -96,10 +101,11 @@ export function createTreeRecommender(
             refund: deps.cost,
             refundKind: created.debitKind,
           });
-        } catch {
+        } catch (refundError) {
           console.error(
             "Failed to compensate tree recommendation request",
             persistedRequestId,
+            summarizeError(refundError),
           );
         }
         return {

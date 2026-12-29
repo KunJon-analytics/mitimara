@@ -203,7 +203,7 @@ function RecommendationsList() {
       <p className="text-sm text-muted-foreground">
         {hasPending
           ? pollingPaused
-            ? "Auto-refresh paused after 10 minutes. Use Refresh Status to check again — any stuck request is automatically refunded after 15 minutes."
+            ? "Auto-refresh paused after 10 minutes. Use Refresh Status to check again — any stuck request is automatically refunded within about 30 minutes."
             : "A Tree Recommendation is generating. This page checks for updates every 15 seconds."
           : "Location-based species recommendations and planting guides tailored to each request."}
       </p>
