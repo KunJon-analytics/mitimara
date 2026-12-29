@@ -1,4 +1,6 @@
+import { siteConfig } from "@/config/site";
 import { inngest } from "@/inngest/client";
+import { formatTestRewardPayoutMemo } from "@/lib/payments/rules/memos";
 import prisma from "@/lib/prisma";
 
 export const testnetReward = inngest.createFunction(
@@ -21,7 +23,7 @@ export const testnetReward = inngest.createFunction(
       name: "payments/app-to-user",
       data: {
         amount: decrement,
-        memo: "Test reward payment on Mitimara",
+        memo: formatTestRewardPayoutMemo({ siteName: siteConfig.name }),
         purpose,
         type: "CLAIM_REWARD",
         uid,

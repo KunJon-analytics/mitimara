@@ -87,7 +87,7 @@ describe("PaymentWorkers.afterCompletion", () => {
       {
         id: buildEventId.tgPaymentCompleted("pay-1"),
         name: "notifications/telegram.post",
-        data: { message: expect.stringContaining("Local Bounty Hunt Deposit"), type: "BROADCAST" },
+        data: { message: expect.stringContaining("Local Bounty Deposit"), type: "BROADCAST" },
       },
     ]);
   });

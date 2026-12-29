@@ -34,11 +34,11 @@ export function getPaymentDisplayLabel(type: string): string {
     case "DONATE":
       return "Donation";
     case "SUBSCRIBE":
-      return "Subscription";
+      return "Supporter Subscription";
     case "LOCAL_BOUNTY":
-      return "Local Bounty Hunt Deposit";
+      return "Local Bounty Deposit";
     case "CLAIM_REWARD":
-      return "Reward Claim";
+      return "Local Bounty Payout";
     case "POINTS_EXCHANGE":
       return "Points Exchange";
     case "EPOCH_PAYOUT":
@@ -74,15 +74,15 @@ export function formatBountyDepositNotice(
   const bountyLink = `${trimTrailingSlashes(config.appUrl)}/app/local-bounty/${bounty.id}`;
   const displayLocation = location ?? bounty.location ?? "Unknown";
 
-  return `<b>New Local Bounty Hunt Contest! 🌳</b>
+  return `<b>New Local Bounty! 🌳</b>
 
 <b>Title:</b> ${bounty.title}
-<b>Total Bounty:</b> ${bounty.totalBounty.toFixed(2)} Pi tokens
+<b>Total Pool:</b> ${bounty.totalBounty.toFixed(2)} Pi
 <b>Location:</b> Latitude: ${bounty.centerLatitude}, Longitude: ${bounty.centerLongitude}
 <b>Radius:</b> ${bounty.radius} km
 <b>Location Display:</b> ${displayLocation}
 
-<a href="${bountyLink}">Join now</a> and plant or verify trees within the specified radius to earn your share of the bounty! 🌱🌍
+<a href="${bountyLink}">Join now</a> and plant or verify trees within the specified radius to earn your share of the Local Bounty! 🌱🌍
 `;
 }
 
@@ -99,7 +99,7 @@ export function formatExchangeCreatedNotice(
 
   return `<b>💸 Exchange Notification 💸</b>
 
-A user has just initiated a point exchange for Pi tokens.
+A user has just initiated a point exchange for Pi.
 
 <b>Username:</b> ${exchange.username} <b>Points Traded:</b> ${exchange.pointsTraded} <b>Pi Amount:</b> ${exchange.amount.toFixed(2)} Pi
 

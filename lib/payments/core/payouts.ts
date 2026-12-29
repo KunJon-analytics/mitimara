@@ -3,6 +3,8 @@ import {
   decideBountyClaim,
   decideExchangeReserve,
   decideSurvivalTrancheClaim,
+  formatBountyRewardPayoutMemo,
+  formatBountyTranchePayoutMemo,
   LEGACY_EXCHANGE_SUNSET_MESSAGE,
 } from "../rules";
 import type {
@@ -60,7 +62,7 @@ export function createPayoutSettlementMethods(
         name: "payments/app-to-user",
         data: {
           amount: decision.amount,
-          memo: `Reward Payment for ${config.siteName} Bounty Hunt Contest`,
+          memo: formatBountyRewardPayoutMemo({ siteName: config.siteName }),
           purpose: rewardId,
           type: "CLAIM_REWARD",
           uid: decision.uid,
@@ -130,7 +132,7 @@ export function createPayoutSettlementMethods(
         name: "payments/app-to-user",
         data: {
           amount: decision.amount,
-          memo: `Reward Payment for ${config.siteName} Bounty Hunt Contest`,
+          memo: formatBountyTranchePayoutMemo({ siteName: config.siteName }),
           purpose: trancheRewardId,
           type: "CLAIM_REWARD",
           uid: decision.uid,

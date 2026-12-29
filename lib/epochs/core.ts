@@ -2,6 +2,7 @@ import { addDays } from "date-fns";
 
 import { epochEconomyConfig } from "@/config/rules";
 import { floorToStroops, STROOP_SCALE } from "@/lib/payments/rules";
+import { formatEpochPayoutMemo } from "@/lib/payments/rules/memos";
 import type { PaymentCaller, Settled } from "@/lib/payments/types";
 import {
   policingRewardPot,
@@ -407,7 +408,7 @@ export function createEpochService(deps: EpochServiceDeps): EpochService {
           purpose: claimId,
           amount: decision.amountPi,
           uid: caller.uid,
-          memo: "MitiMara Reward Epoch Payout",
+          memo: formatEpochPayoutMemo(),
         },
       };
 

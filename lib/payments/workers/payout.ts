@@ -5,6 +5,7 @@ import {
   decideExchangeSettle,
   floorToStroops,
   formatExchangeCreatedNotice,
+  formatLegacyExchangePayoutMemo,
   formatPayoutSentNotice,
   isA2UPaymentType,
 } from "../rules";
@@ -61,7 +62,7 @@ export function createPayoutWorkers(
       name: "payments/app-to-user",
       data: {
         amount: decision.amount,
-        memo: "Mitimara points exchange for Pi",
+        memo: formatLegacyExchangePayoutMemo({ siteName: config.siteName }),
         purpose: exchangeId,
         type: "POINTS_EXCHANGE",
         uid: decision.uid,

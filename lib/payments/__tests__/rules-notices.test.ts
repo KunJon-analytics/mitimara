@@ -49,11 +49,11 @@ describe("buildEventId", () => {
 describe("payment display labels and notices", () => {
   it("maps every payment type label with a Payment fallback", () => {
     expect(getPaymentDisplayLabel("DONATE")).toBe("Donation");
-    expect(getPaymentDisplayLabel("SUBSCRIBE")).toBe("Subscription");
+    expect(getPaymentDisplayLabel("SUBSCRIBE")).toBe("Supporter Subscription");
     expect(getPaymentDisplayLabel("LOCAL_BOUNTY")).toBe(
-      "Local Bounty Hunt Deposit",
+      "Local Bounty Deposit",
     );
-    expect(getPaymentDisplayLabel("CLAIM_REWARD")).toBe("Reward Claim");
+    expect(getPaymentDisplayLabel("CLAIM_REWARD")).toBe("Local Bounty Payout");
     expect(getPaymentDisplayLabel("POINTS_EXCHANGE")).toBe("Points Exchange");
     expect(getPaymentDisplayLabel("EPOCH_PAYOUT")).toBe("Epoch Payout");
     expect(getPaymentDisplayLabel("UNKNOWN")).toBe("Payment");
@@ -84,10 +84,13 @@ describe("payment display labels and notices", () => {
       "Lagos, Nigeria",
       { appUrl: "https://app.test" },
     );
+    expect(message).toContain("<b>New Local Bounty! 🌳</b>");
     expect(message).toContain("Park cleanup");
-    expect(message).toContain("10.00");
+    expect(message).toContain("<b>Total Pool:</b> 10.00 Pi");
     expect(message).toContain("Lagos, Nigeria");
     expect(message).toContain("https://app.test/app/local-bounty/bounty-1");
+    expect(message).toContain("share of the Local Bounty!");
+    expect(message).not.toMatch(/bounty hunt|contest|Pi tokens/i);
   });
 
   it("formats the exchange created notice with exchange links and amounts", () => {
@@ -103,6 +106,8 @@ describe("payment display labels and notices", () => {
     expect(message).toContain("alice");
     expect(message).toContain("100");
     expect(message).toContain("2.50");
+    expect(message).toContain("point exchange for Pi.");
+    expect(message).not.toContain("Pi tokens");
     expect(message).toContain(
       "https://app.test/app/exchange/ecosystem/exchange-1",
     );

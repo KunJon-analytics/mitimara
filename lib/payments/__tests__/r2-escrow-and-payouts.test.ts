@@ -733,7 +733,7 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
         name: "payments/app-to-user",
         data: {
           amount: 21,
-          memo: `Reward Payment for ${harness.config.siteName} Bounty Hunt Contest`,
+          memo: `${harness.config.siteName} Local Bounty Survival Escrow Payout`,
           purpose: "tranche-u1",
           type: "CLAIM_REWARD",
           uid: CALLER.uid,

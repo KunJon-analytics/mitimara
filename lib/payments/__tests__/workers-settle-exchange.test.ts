@@ -63,7 +63,7 @@ describe("PaymentWorkers.settleExchange", () => {
         name: "payments/app-to-user",
         data: {
           amount: 5,
-          memo: "Mitimara points exchange for Pi",
+          memo: "MitiMara Legacy Points Exchange Payout",
           purpose: "ex-1",
           type: "POINTS_EXCHANGE",
           uid: "uid-1",

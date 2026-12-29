@@ -100,7 +100,7 @@ describe("PaymentSettlement.claimReward emit failure rollback", () => {
         name: "payments/app-to-user",
         data: {
           amount: 45,
-          memo: `Reward Payment for ${harness.config.siteName} Bounty Hunt Contest`,
+          memo: `${harness.config.siteName} Local Bounty Payout`,
           purpose: "reward-1",
           type: "CLAIM_REWARD",
           uid: CALLER.uid,
