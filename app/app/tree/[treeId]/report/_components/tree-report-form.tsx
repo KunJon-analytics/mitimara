@@ -20,17 +20,40 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type {
+  MilestoneStage,
+  MilestoneStatus,
+} from "@/generated/prisma/enums";
+import {
+  getMilestoneStatusMeta,
+  MILESTONE_STAGE_LABELS,
+} from "@/lib/app/status-mappers";
 import {
   treeReportFormSchema,
   TreeReportFormSchema,
 } from "@/lib/validations/tree";
+
+type MilestoneOption = {
+  id: string;
+  stage: MilestoneStage;
+  status: MilestoneStatus;
+};
 
 interface TreeReportFormProps {
   treeId: string;
   accessToken: string;
   isAuthentic: boolean;
   userPolicingPoints: number;
+  targetMilestoneId?: string | null;
+  milestoneOptions?: readonly MilestoneOption[];
 }
 
 const MIN_REPORT_LENGTH = 20;
@@ -41,6 +64,8 @@ export function TreeReportForm({
   isAuthentic,
   accessToken,
   userPolicingPoints,
+  targetMilestoneId = null,
+  milestoneOptions = [],
 }: TreeReportFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -51,6 +76,7 @@ export function TreeReportForm({
       report: "",
       accessToken,
       treeId,
+      ...(targetMilestoneId ? { milestoneId: targetMilestoneId } : {}),
     },
   });
 
@@ -67,10 +93,12 @@ export function TreeReportForm({
   function onSubmit(values: TreeReportFormSchema) {
     startTransition(async () => {
       try {
+        const milestoneId = values.milestoneId || targetMilestoneId || undefined;
         const result = await createTreeReport({
           treeId,
           report: values.report,
           accessToken,
+          ...(milestoneId ? { milestoneId } : {}),
         });
 
         if (result.success) {
@@ -134,6 +162,45 @@ export function TreeReportForm({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          {milestoneOptions.length > 1 ? (
+            <FormField
+              control={form.control}
+              name="milestoneId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Which Tree Check are you reporting?</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value ?? targetMilestoneId ?? ""}
+                  >
+                    <FormControl>
+                      <SelectTrigger className="min-h-11 w-full">
+                        <SelectValue placeholder="Select a Tree Check" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {milestoneOptions.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {MILESTONE_STAGE_LABELS[option.stage]} ·{" "}
+                          {getMilestoneStatusMeta(option.status).label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : milestoneOptions.length === 1 ? (
+            <p className="rounded-sm border border-border bg-background px-3 py-2.5 text-sm text-muted-foreground">
+              Reporting the{" "}
+              <span className="font-medium text-foreground">
+                {MILESTONE_STAGE_LABELS[milestoneOptions[0].stage]}
+              </span>{" "}
+              Tree Check.
+            </p>
+          ) : null}
+
           <FormField
             control={form.control}
             name="report"

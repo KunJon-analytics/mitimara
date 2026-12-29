@@ -18,7 +18,10 @@ import {
   treeLogicConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { getTreeStageMeta } from "@/lib/app/status-mappers";
+import {
+  getTreeStageMeta,
+  getVerificationBadgeTone,
+} from "@/lib/app/status-mappers";
 import { getTree } from "@/lib/queries";
 import {
   deriveTreeVerificationBadge,
@@ -53,14 +56,12 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
     (verification) => verification.verifier.username,
   );
   const milestones = tree.milestones ?? [];
-  const verifiedMilestones = milestones.filter(
-    (milestone) => milestone.status === "VERIFIED_AUTHENTIC",
-  );
   const verificationBadge = deriveTreeVerificationBadge(
     tree.status,
-    verifiedMilestones,
+    milestones,
     tree.status === "MATURED" ? tree.isAuthentic : undefined,
   );
+  const verificationBadgeTone = getVerificationBadgeTone(verificationBadge);
   const juryQuorum = getVerificationQuorum(
     verificationV2Config.juryQuorumMaxVerifications,
   );
@@ -97,6 +98,8 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
           localBounty={tree.localBounty}
           verifierUsernames={verifierUsernames}
           verificationBadge={verificationBadge}
+          verificationBadgeTone={verificationBadgeTone}
+          milestones={milestones}
         />
 
         <Card className="flex h-full flex-col">
@@ -128,6 +131,7 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
       <MilestoneTimeline
         treeId={tree.id}
         planterId={tree.planter.id}
+        treeStatus={tree.status}
         milestones={milestones}
         nowIso={new Date().toISOString()}
       />

@@ -76,7 +76,56 @@ const ReportFormContainer = ({ tree }: Props) => {
   }
 
   const user = { id: session.id, policingPoints: profile.policingPoints };
-  const { canReport, reason } = getTreeReportAuthorization(tree, user);
+  const settledMilestones = (tree.milestones ?? [])
+    .filter(
+      (milestone) =>
+        milestone.status === "VERIFIED_AUTHENTIC" ||
+        milestone.status === "VERIFIED_FAKE",
+    )
+    .sort((left, right) => {
+      const leftTime = left.verifiedAt
+        ? new Date(left.verifiedAt).getTime()
+        : 0;
+      const rightTime = right.verifiedAt
+        ? new Date(right.verifiedAt).getTime()
+        : 0;
+      if (leftTime !== rightTime) {
+        return rightTime - leftTime;
+      }
+      return right.id.localeCompare(left.id);
+    });
+  const candidates = settledMilestones
+    .map((milestone) => ({
+      ...milestone,
+      targetMilestone: {
+        id: milestone.id,
+        stage: milestone.stage,
+        status: milestone.status,
+        verifications: milestone.verifications,
+      },
+    }))
+    .filter((milestone) =>
+      getTreeReportAuthorization(
+        { ...tree, targetMilestone: milestone.targetMilestone },
+        user,
+      ).canReport,
+    );
+  const selectedMilestone = candidates[0] ?? null;
+  const fallbackTarget = settledMilestones[0]
+    ? {
+        id: settledMilestones[0].id,
+        stage: settledMilestones[0].stage,
+        status: settledMilestones[0].status,
+        verifications: settledMilestones[0].verifications,
+      }
+    : null;
+  const { canReport, reason } = getTreeReportAuthorization(
+    {
+      ...tree,
+      targetMilestone: selectedMilestone?.targetMilestone ?? fallbackTarget,
+    },
+    user,
+  );
 
   if (!canReport) {
     return (
@@ -94,6 +143,12 @@ const ReportFormContainer = ({ tree }: Props) => {
       isAuthentic={tree.isAuthentic}
       userPolicingPoints={profile.policingPoints}
       accessToken={accessToken}
+      targetMilestoneId={selectedMilestone?.id ?? fallbackTarget?.id ?? null}
+      milestoneOptions={candidates.map((milestone) => ({
+        id: milestone.id,
+        stage: milestone.stage,
+        status: milestone.status,
+      }))}
     />
   );
 };

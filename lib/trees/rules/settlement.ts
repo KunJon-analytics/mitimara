@@ -26,30 +26,31 @@ import { computeSoftCappedRefill } from "./milestones";
 function resolveRestoredTreeStatus(
   snapshot: ReportResolutionSnapshot,
   resolution: "AGREED" | "DECLINED",
-  nextIsAuthentic: boolean,
+  nextTreeIsAuthentic: boolean,
+  targetWasAuthentic: boolean,
+  isSurvivalMilestone: boolean,
 ): TreeStatus | undefined {
-  if (snapshot.tree.status !== "FLAGGED") {
+  if (snapshot.tree.status !== "FLAGGED" && !isSurvivalMilestone) {
     return undefined;
   }
   const milestones = snapshot.tree.milestones ?? [];
   const hasLegacyGrandfathered = milestones.some(
     (milestone) => milestone.legacyGrandfathered,
   );
-  const flipsSurvival365ToAuthentic =
-    resolution === "AGREED" &&
-    nextIsAuthentic &&
-    snapshot.report.milestoneStage === "SURVIVAL_365D";
+  const nextTargetIsAuthentic =
+    resolution === "AGREED" ? !targetWasAuthentic : targetWasAuthentic;
   const hasSurvival365Authentic =
-    flipsSurvival365ToAuthentic ||
-    milestones.some(
-      (milestone) =>
-        milestone.stage === "SURVIVAL_365D" &&
-        milestone.status === "VERIFIED_AUTHENTIC",
-    );
+    snapshot.report.milestoneStage === "SURVIVAL_365D"
+      ? nextTargetIsAuthentic
+      : milestones.some(
+          (milestone) =>
+            milestone.stage === "SURVIVAL_365D" &&
+            milestone.status === "VERIFIED_AUTHENTIC",
+        );
   if (
-    !nextIsAuthentic ||
+    !nextTreeIsAuthentic ||
     hasLegacyGrandfathered ||
-    milestones.length === 0 ||
+    (!isSurvivalMilestone && milestones.length === 0) ||
     hasSurvival365Authentic
   ) {
     return "MATURED";
@@ -252,35 +253,51 @@ export function planReportResolution(
   const epochShares: EpochShareMint[] = [];
   const openEpochId = snapshot.openEpochId ?? null;
   const milestoneStage = snapshot.report.milestoneStage ?? null;
+  const isSurvivalMilestone =
+    milestoneStage === "SURVIVAL_90D" ||
+    milestoneStage === "SURVIVAL_365D";
+  const targetWasAuthentic =
+    snapshot.report.milestoneStatus != null
+      ? snapshot.report.milestoneStatus === "VERIFIED_AUTHENTIC"
+      : treeWasAuthentic;
   const bountyMode = tree.bountyMode ?? "QUICK_PLANTING";
   const isQuickPlanting = bountyMode === "QUICK_PLANTING";
   const isSurvivalEscrow = bountyMode === "SURVIVAL_ESCROW";
   const trancheVerifications =
     snapshot.milestoneVerifications ?? snapshot.verifications;
-  const nextIsAuthentic =
-    resolution === "AGREED" ? !treeWasAuthentic : treeWasAuthentic;
+  const nextTreeIsAuthentic = isSurvivalMilestone
+    ? treeWasAuthentic
+    : resolution === "AGREED"
+      ? !treeWasAuthentic
+      : treeWasAuthentic;
   const restoredStatus = resolveRestoredTreeStatus(
     snapshot,
     resolution,
-    nextIsAuthentic,
+    nextTreeIsAuthentic,
+    targetWasAuthentic,
+    isSurvivalMilestone,
   );
   let treePatch: ReportResolutionPlan["treePatch"] = {};
 
   if (resolution === "DECLINED") {
-    if (!treeWasAuthentic) {
+    if (!isSurvivalMilestone && !targetWasAuthentic) {
       treePatch = { archivedAt: now };
     }
     if (restoredStatus !== undefined) {
       treePatch = { ...treePatch, status: restoredStatus };
     }
-  } else if (!treeWasAuthentic) {
-    // AGREED + FAKE: restore the contested tree as REAL.
-    treePatch = {
-      isAuthentic: true,
-      archivedAt: null,
-      rewardClaimed: true,
-      ...(restoredStatus !== undefined ? { status: restoredStatus } : {}),
-    };
+  } else if (!targetWasAuthentic) {
+    // AGREED + FAKE: restore the contested target as REAL.
+    treePatch = isSurvivalMilestone
+      ? restoredStatus !== undefined
+        ? { status: restoredStatus }
+        : {}
+      : {
+          isAuthentic: true,
+          archivedAt: null,
+          rewardClaimed: true,
+          ...(restoredStatus !== undefined ? { status: restoredStatus } : {}),
+        };
 
     const planterReward = computeSoftCappedRefill({
       postDebitPoints: tree.planterPoints,
@@ -341,6 +358,7 @@ export function planReportResolution(
     if (tree.localBountyId !== null) {
       if (
         isQuickPlanting &&
+        !isSurvivalMilestone &&
         tree.planterBountyReward?.isClaimed !== true
       ) {
         bountyRewards.push({
@@ -387,6 +405,7 @@ export function planReportResolution(
 
         if (
           isQuickPlanting &&
+          !isSurvivalMilestone &&
           tree.localBountyId !== null &&
           verification.bountyReward?.isClaimed !== true
         ) {
@@ -415,6 +434,7 @@ export function planReportResolution(
 
         if (
           isQuickPlanting &&
+          !isSurvivalMilestone &&
           tree.localBountyId !== null &&
           verification.bountyReward !== null &&
           !verification.bountyReward.isClaimed &&
@@ -453,13 +473,19 @@ export function planReportResolution(
       }
     }
   } else {
-    // AGREED + REAL: mark the tree FAKE, archive it, and reward the reporter.
-    treePatch = {
-      isAuthentic: false,
-      archivedAt: now,
-      rewardClaimed: false,
-      ...(restoredStatus !== undefined ? { status: restoredStatus } : {}),
-    };
+    // AGREED + REAL: mark the target FAKE, archive the tree for PLANTING
+    // reports, and reward the reporter. Survival failures preserve planting
+    // authenticity and only restore the tree status.
+    treePatch = isSurvivalMilestone
+      ? restoredStatus !== undefined
+        ? { status: restoredStatus }
+        : {}
+      : {
+          isAuthentic: false,
+          archivedAt: now,
+          rewardClaimed: false,
+          ...(restoredStatus !== undefined ? { status: restoredStatus } : {}),
+        };
 
     userPoints.push({
       userId: tree.planterId,
@@ -489,6 +515,7 @@ export function planReportResolution(
     if (tree.localBountyId !== null) {
       if (
         isQuickPlanting &&
+        !isSurvivalMilestone &&
         tree.planterBountyReward !== null &&
         !tree.planterBountyReward.isClaimed &&
         tree.planterBountyReward.treesPlanted !== 0
@@ -554,6 +581,7 @@ export function planReportResolution(
 
         if (
           isQuickPlanting &&
+          !isSurvivalMilestone &&
           tree.localBountyId !== null &&
           verification.bountyReward !== null &&
           !verification.bountyReward.isClaimed &&

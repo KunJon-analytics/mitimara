@@ -182,7 +182,8 @@ export function createInMemoryWorkersV2Store(
         if (
           milestone.status === "OPEN_LOCAL" &&
           milestone.openedLocalAt !== null &&
-          milestone.openedLocalAt.getTime() <= cutoff
+          milestone.openedLocalAt.getTime() <= cutoff &&
+          state.trees.get(milestone.treeId)?.status !== "FLAGGED"
         ) {
           state.milestones.set(milestone.id, {
             ...milestone,

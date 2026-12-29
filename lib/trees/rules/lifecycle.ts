@@ -118,7 +118,7 @@ export function getTreeEvidenceAuthorization(
     );
   }
 
-  if (snapshot.archivedAt !== null) {
+  if (snapshot.archivedAt !== null || snapshot.status === "FLAGGED") {
     return failure("tree_not_editable", 409, "Tree is not editable");
   }
 
@@ -147,6 +147,10 @@ export function getTreeVerificationUploadAuthorization(
 ): TreeResult<{ treeId: string }> {
   if (!snapshot || snapshot.archivedAt !== null) {
     return failure("not_found", 404, "Tree not found");
+  }
+
+  if (snapshot.treeStatus === "FLAGGED") {
+    return failure("tree_not_editable", 409, "Tree is not editable");
   }
 
   if (snapshot.planterId === callerId) {
@@ -221,9 +225,28 @@ export function getTreeReportAuthorization(
     };
   }
 
-  if (tree.isAuthentic) {
+  const target = tree.targetMilestone ?? null;
+  if (
+    target &&
+    target.status !== "VERIFIED_AUTHENTIC" &&
+    target.status !== "VERIFIED_FAKE"
+  ) {
+    return {
+      canReport: false,
+      reason: "Only settled milestones can be reported",
+    };
+  }
+
+  const isTargetAuthentic = target
+    ? target.status === "VERIFIED_AUTHENTIC"
+    : tree.isAuthentic;
+
+  if (isTargetAuthentic) {
     const isPlanter = tree.planter.id === user.id;
-    const isVerifier = tree.verifications.some(
+    const verifications = target
+      ? (target.verifications ?? tree.verifications)
+      : tree.verifications;
+    const isVerifier = verifications.some(
       (verification) => verification.verifierId === user.id,
     );
 
@@ -258,6 +281,9 @@ function reportDenialFailure(reason: string): TreeFailure {
   }
   if (reason.startsWith("You don't have enough policing points")) {
     return failure("insufficient_policing_points", 400, reason);
+  }
+  if (reason === "Only settled milestones can be reported") {
+    return failure("invalid_milestone", 400, reason);
   }
   return failure("forbidden", 403, reason);
 }
@@ -315,8 +341,13 @@ export function evaluateTreeReportEligibility(
     return reportDenialFailure(authorization.reason);
   }
 
+  const target = tree.targetMilestone ?? null;
+  const isTargetAuthentic = target
+    ? target.status === "VERIFIED_AUTHENTIC"
+    : tree.isAuthentic;
+
   return {
     ok: true,
-    kind: tree.isAuthentic ? "outsider_report" : "planter_contest",
+    kind: isTargetAuthentic ? "outsider_report" : "planter_contest",
   };
 }

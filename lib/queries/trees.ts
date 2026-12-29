@@ -89,9 +89,8 @@ const TREE_MAP_SELECT = {
   createdAt: true,
   planter: { select: { username: true } },
   milestones: {
-    where: { status: "VERIFIED_AUTHENTIC" },
     orderBy: { createdAt: "asc" },
-    select: { stage: true, legacyGrandfathered: true },
+    select: { stage: true, status: true, legacyGrandfathered: true },
   },
 } as const;
 
@@ -101,29 +100,76 @@ type MilestoneBadgeInput = Readonly<{
   legacyGrandfathered?: boolean;
 }>;
 
+type StageOutcome = "verified" | "failed" | "missed" | null;
+
+function stageOutcome(status: string | undefined): StageOutcome {
+  if (status === undefined || status === "VERIFIED_AUTHENTIC") {
+    return "verified";
+  }
+  if (status === "VERIFIED_FAKE") {
+    return "failed";
+  }
+  if (status === "EXPIRED_DEAD") {
+    return "missed";
+  }
+  return null;
+}
+
+function latestStageMilestone(
+  milestones: readonly MilestoneBadgeInput[],
+  stage: string,
+): MilestoneBadgeInput | undefined {
+  for (let index = milestones.length - 1; index >= 0; index -= 1) {
+    if (milestones[index]?.stage === stage) {
+      return milestones[index];
+    }
+  }
+  return undefined;
+}
+
+function stageOutcomeFor(
+  milestones: readonly MilestoneBadgeInput[],
+  stage: string,
+): StageOutcome {
+  const milestone = latestStageMilestone(milestones, stage);
+  return milestone ? stageOutcome(milestone.status) : null;
+}
+
 export function deriveTreeVerificationBadge(
   status: string,
   milestones: readonly MilestoneBadgeInput[] = [],
   isAuthentic = true,
 ): string | null {
   const verifiedMilestones = milestones.filter(
-    (milestone) =>
-      milestone.status === undefined ||
-      milestone.status === "VERIFIED_AUTHENTIC",
+    (milestone) => stageOutcome(milestone.status) === "verified",
   );
   if (verifiedMilestones.some((milestone) => milestone.legacyGrandfathered)) {
     return "Legacy Verified";
   }
-  const stages = new Set(
-    verifiedMilestones.map((milestone) => milestone.stage),
-  );
-  if (stages.has("SURVIVAL_365D")) {
+
+  const yearOutcome = stageOutcomeFor(milestones, "SURVIVAL_365D");
+  if (yearOutcome === "verified") {
     return "1-Year Proven";
   }
-  if (stages.has("SURVIVAL_90D")) {
+  if (yearOutcome === "failed") {
+    return "1-Year Failed";
+  }
+  if (yearOutcome === "missed") {
+    return "1-Year Missed";
+  }
+
+  const ninetyOutcome = stageOutcomeFor(milestones, "SURVIVAL_90D");
+  if (ninetyOutcome === "verified") {
     return "90-Day Proven";
   }
-  if (stages.has("PLANTING")) {
+  if (ninetyOutcome === "failed") {
+    return "90-Day Failed";
+  }
+  if (ninetyOutcome === "missed") {
+    return "90-Day Missed";
+  }
+
+  if (stageOutcomeFor(milestones, "PLANTING") === "verified") {
     return "Planted";
   }
   if (status === "MATURED" && isAuthentic) {
@@ -469,6 +515,10 @@ export async function queryTreeForReport(
         },
         milestones: {
           select: {
+            id: true,
+            stage: true,
+            status: true,
+            verifiedAt: true,
             verifications: {
               select: { verifierId: true },
             },
@@ -483,7 +533,7 @@ export async function queryTreeForReport(
     })) as
       | (Omit<TreeForReportRecord, "report"> & {
           reports: { id: string }[];
-          milestones?: { verifications: { verifierId: string }[] }[];
+          milestones?: TreeForReportRecord["milestones"];
         })
       | null;
 
@@ -500,6 +550,7 @@ export async function queryTreeForReport(
       : rest.verifications;
     return {
       ...rest,
+      ...(milestones !== undefined ? { milestones } : {}),
       ...(mergedVerifications !== undefined
         ? { verifications: mergedVerifications }
         : {}),
@@ -562,8 +613,8 @@ export async function queryRecentVerifiedTrees(
           take: 1,
         },
         milestones: {
-          where: { status: "VERIFIED_AUTHENTIC" },
-          select: { stage: true, legacyGrandfathered: true },
+          orderBy: { createdAt: "asc" },
+          select: { stage: true, status: true, legacyGrandfathered: true },
         },
       },
     })) as (RecentVerifiedTree & {

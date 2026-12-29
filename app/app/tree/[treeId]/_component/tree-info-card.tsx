@@ -1,5 +1,12 @@
 import { formatDistanceToNow } from "date-fns";
-import { BadgeCheck, Calendar, Leaf, Target, User } from "lucide-react";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Calendar,
+  Leaf,
+  Target,
+  User,
+} from "lucide-react";
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
@@ -14,6 +21,7 @@ import type * as $Enums from "@/generated/prisma/enums";
 import {
   getTreeStageMeta,
   isActiveSupporter,
+  type StatusTone,
 } from "@/lib/app/status-mappers";
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 import { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
@@ -31,6 +39,12 @@ interface TreeInfoCardProps {
   localBounty: BountyHuntModalParam | null;
   verifierUsernames?: string[];
   verificationBadge?: string | null;
+  verificationBadgeTone?: StatusTone;
+  milestones?: readonly {
+    id: string;
+    stage: string;
+    status: string;
+  }[];
 }
 
 export default function TreeInfoCard({
@@ -44,6 +58,8 @@ export default function TreeInfoCard({
   report,
   verifierUsernames,
   verificationBadge,
+  verificationBadgeTone = "success",
+  milestones = [],
 }: TreeInfoCardProps) {
   const stageMeta = getTreeStageMeta(
     treeStatus,
@@ -52,6 +68,9 @@ export default function TreeInfoCard({
   const verificationStarted = !verificationNotStartedStatus.includes(
     treeStatus,
   );
+  const badgeIsNegative =
+    verificationBadgeTone === "destructive" ||
+    verificationBadgeTone === "warning";
 
   return (
     <Card className="flex h-full flex-col">
@@ -61,9 +80,11 @@ export default function TreeInfoCard({
             Tree #{treeId.slice(-6)}
           </CardTitle>
           <StatusBadge
-            tone={verificationBadge ? "success" : stageMeta.tone}
+            tone={verificationBadge ? verificationBadgeTone : stageMeta.tone}
             icon={
-              verificationBadge ? (
+              verificationBadge && badgeIsNegative ? (
+                <AlertTriangle aria-hidden="true" />
+              ) : verificationBadge ? (
                 <BadgeCheck aria-hidden="true" />
               ) : (
                 <Leaf aria-hidden="true" />
@@ -135,6 +156,7 @@ export default function TreeInfoCard({
           treeStage={treeStatus}
           report={report}
           verifierUsernames={verifierUsernames}
+          milestones={milestones}
         />
 
         <AdditionalInfo

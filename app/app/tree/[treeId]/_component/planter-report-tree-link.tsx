@@ -14,6 +14,7 @@ type Params = {
   isAuthentic: boolean;
   report: { id: string } | null;
   verifierUsernames?: string[];
+  milestones?: readonly { id: string; stage: string; status: string }[];
 };
 
 const PlanterReportTreeLink = ({
@@ -23,8 +24,13 @@ const PlanterReportTreeLink = ({
   planterId,
   isAuthentic,
   verifierUsernames = [],
+  milestones = [],
 }: Params) => {
   const { session } = useCurrentSession();
+  const hasFakeMilestone = milestones.some(
+    (milestone) => milestone.status === "VERIFIED_FAKE",
+  );
+  const hasContestableFake = !isAuthentic || hasFakeMilestone;
 
   if (
     treeStage !== "MATURED" &&
@@ -47,7 +53,7 @@ const PlanterReportTreeLink = ({
 
   if (
     treeStage !== "FLAGGED" &&
-    !isAuthentic &&
+    hasContestableFake &&
     session.isLoggedIn &&
     session.id === planterId
   ) {

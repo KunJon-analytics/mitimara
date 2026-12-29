@@ -131,6 +131,7 @@ export function createInMemoryMilestoneStore(
       hasOpenLocalMilestone: openMilestones.length > 0,
       alreadyVerifiedByCaller,
       bountyCreatorId: bounty?.creatorId ?? null,
+      treeStatus: tree.status,
     };
   }
 
@@ -154,6 +155,7 @@ export function createInMemoryMilestoneStore(
       treeLatitude: tree.latitude,
       treeLongitude: tree.longitude,
       treeArchivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
+      treeStatus: tree.status,
       aiReuploadUsed: milestone.aiReuploadUsed,
       rejectedAt:
         milestone.status === "AI_REJECTED"
@@ -232,6 +234,9 @@ export function createInMemoryMilestoneStore(
         const tree = state.trees.get(milestone.treeId);
         if (!tree || tree.archivedAt !== null) {
           return failure("not_found", 404, "Milestone not found");
+        }
+        if (tree.status === "FLAGGED") {
+          return failure("tree_not_editable", 409, "Tree is not editable");
         }
         if (tree.planterId !== input.callerId) {
           return failure(
@@ -410,6 +415,9 @@ export function createInMemoryMilestoneStore(
         if (!tree || tree.archivedAt !== null) {
           return failure("not_found", 404, "Milestone not found");
         }
+        if (tree.status === "FLAGGED") {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
         if (tree.planterId !== input.callerId) {
           return failure(
             "forbidden",
@@ -584,6 +592,9 @@ export function createInMemoryMilestoneStore(
         const tree = state.trees.get(milestone.treeId);
         if (!tree || tree.archivedAt !== null) {
           return failure("not_found", 404, "Milestone not found");
+        }
+        if (tree.status === "FLAGGED") {
+          return failure("tree_not_editable", 409, "Tree is not editable");
         }
         if (milestone.status !== "OPEN_LOCAL") {
           return failure(

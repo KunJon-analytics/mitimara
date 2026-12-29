@@ -203,11 +203,19 @@ export type TreeEvent =
       data: TreeTelegramEventData;
     }>;
 
+export type ReportableTargetMilestone = Readonly<{
+  id: string;
+  stage: MilestoneStage;
+  status: MilestoneStatus;
+  verifications?: readonly Readonly<{ verifierId: string }>[];
+}>;
+
 export type ReportableTree = Readonly<{
   isAuthentic: boolean;
   planter: Readonly<{ id: string }>;
   verifications: readonly Readonly<{ verifierId: string }>[];
   report: Readonly<{ id: string }> | null;
+  targetMilestone?: ReportableTargetMilestone | null;
 }>;
 
 export type Reporter = Readonly<{
@@ -228,6 +236,7 @@ export type VerificationUploadAuthSnapshot = Readonly<{
   hasOpenLocalMilestone: boolean;
   alreadyVerifiedByCaller: boolean;
   bountyCreatorId?: string | null;
+  treeStatus?: TreeStatus;
 }>;
 
 export type MilestoneEvidenceContext = Readonly<{
@@ -239,6 +248,7 @@ export type MilestoneEvidenceContext = Readonly<{
   treeLatitude: number;
   treeLongitude: number;
   treeArchivedAt: Date | null;
+  treeStatus?: TreeStatus;
   aiReuploadUsed: boolean;
   rejectedAt: Date | null;
   windowOpensAt?: Date | null;
@@ -495,6 +505,7 @@ export type ReportResolutionSnapshot = Readonly<{
     reporterPolicingPoints: number;
     milestoneId?: string | null;
     milestoneStage?: MilestoneStage | null;
+    milestoneStatus?: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE" | null;
   }>;
   tree: Readonly<{
     id: string;

@@ -14,7 +14,7 @@ export async function createTreeReport(params: TreeReportFormSchema) {
     return { error: "Invalid params!", success: false };
   }
 
-  const { accessToken, treeId, report } = validatedFields.data;
+  const { accessToken, treeId, report, milestoneId } = validatedFields.data;
 
   const auth = await requireCaller(accessToken);
   if (!auth.ok) {
@@ -24,6 +24,7 @@ export async function createTreeReport(params: TreeReportFormSchema) {
   const result = await treePolicing.createTreeReport(auth.caller, {
     treeId,
     report,
+    milestoneId,
   });
 
   if (!result.ok) {

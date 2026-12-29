@@ -227,6 +227,7 @@ export function createWorkersV2Store(
         where: {
           status: "OPEN_LOCAL",
           openedLocalAt: { lte: cutoff },
+          tree: { status: { not: "FLAGGED" } },
         },
         data: {
           status: "OPEN_JURY",

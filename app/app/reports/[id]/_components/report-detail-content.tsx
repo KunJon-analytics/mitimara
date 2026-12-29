@@ -20,6 +20,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  getMilestoneStatusMeta,
+  MILESTONE_STAGE_LABELS,
+} from "@/lib/app/status-mappers";
 import { getReportDetails } from "@/lib/queries";
 import ResolutionFormContainer from "./resolution-form-container";
 
@@ -151,6 +155,24 @@ export async function ReportDetailContent({ params }: { params: Params }) {
                 </p>
               </div>
             </div>
+
+            {report.milestone ? (
+              <div className="flex items-start gap-2">
+                <ShieldCheck
+                  className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-foreground">
+                    Reported Tree Check
+                  </p>
+                  <p className="text-muted-foreground">
+                    {MILESTONE_STAGE_LABELS[report.milestone.stage]} ·{" "}
+                    {getMilestoneStatusMeta(report.milestone.status).label}
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
             <Button
               asChild

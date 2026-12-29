@@ -242,6 +242,7 @@ export const treeReportFormSchema = z.object({
   treeId: z.string().min(1, {
     message: "User is not authenticated",
   }),
+  milestoneId: z.string().min(1).optional(),
 });
 
 export type TreeReportFormSchema = z.infer<typeof treeReportFormSchema>;

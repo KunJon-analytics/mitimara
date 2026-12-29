@@ -51,8 +51,9 @@ export function buildEvidenceSnapshot(
   tree: InMemoryTree,
   now: Date = new Date(),
 ): EvidenceAuthSnapshot {
-  const hasUploadableMilestone = treeMilestones(state, tree.id).some(
-    (milestone) => {
+  const hasUploadableMilestone =
+    tree.status !== "FLAGGED" &&
+    treeMilestones(state, tree.id).some((milestone) => {
       if (
         milestone.status !== "AWAITING_EVIDENCE" &&
         milestone.status !== "AI_REJECTED"
@@ -76,8 +77,7 @@ export function buildEvidenceSnapshot(
           item.milestoneId === milestone.id && item.type === "IMAGE",
       ).length;
       return imageCount < treeLogicConfig.maxNoOfTreeEvidences;
-    },
-  );
+    });
   return {
     treeId: tree.id,
     planterId: tree.planterId,

@@ -23,6 +23,13 @@ export async function queryReportDetails(
         id: true,
         createdAt: true,
         updatedAt: true,
+        milestone: {
+          select: {
+            id: true,
+            stage: true,
+            status: true,
+          },
+        },
         tree: {
           select: {
             isAuthentic: true,

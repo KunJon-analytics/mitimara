@@ -28,7 +28,7 @@ import { createFakeDb, lastArgs } from "./fixtures";
 
 describe("deriveTreeVerificationBadge", () => {
   it("ignores unverified milestone statuses when deriving proof tiers", () => {
-    for (const status of ["AWAITING_EVIDENCE", "OPEN_LOCAL", "EXPIRED_DEAD"]) {
+    for (const status of ["AWAITING_EVIDENCE", "OPEN_LOCAL"]) {
       expect(
         deriveTreeVerificationBadge(
           "ESTABLISHED",
@@ -78,6 +78,85 @@ describe("deriveTreeVerificationBadge", () => {
       ),
     ).toBeNull();
   });
+
+  it("exposes failed and missed survival badges and falls through unsettled stages", () => {
+    const planted = {
+      stage: "PLANTING",
+      status: "VERIFIED_AUTHENTIC",
+    };
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [planted, { stage: "SURVIVAL_90D", status: "VERIFIED_FAKE" }],
+        true,
+      ),
+    ).toBe("90-Day Failed");
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [planted, { stage: "SURVIVAL_90D", status: "EXPIRED_DEAD" }],
+        true,
+      ),
+    ).toBe("90-Day Missed");
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [
+          planted,
+          { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" },
+          { stage: "SURVIVAL_365D", status: "VERIFIED_FAKE" },
+        ],
+        true,
+      ),
+    ).toBe("1-Year Failed");
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [
+          planted,
+          { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" },
+          { stage: "SURVIVAL_365D", status: "EXPIRED_DEAD" },
+        ],
+        true,
+      ),
+    ).toBe("1-Year Missed");
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [planted, { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" }],
+        true,
+      ),
+    ).toBe("90-Day Proven");
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [
+          planted,
+          { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" },
+          { stage: "SURVIVAL_365D", status: "VERIFIED_AUTHENTIC" },
+        ],
+        true,
+      ),
+    ).toBe("1-Year Proven");
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [
+          planted,
+          { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" },
+          { stage: "SURVIVAL_365D", status: "OPEN_JURY" },
+        ],
+        true,
+      ),
+    ).toBe("90-Day Proven");
+    expect(
+      deriveTreeVerificationBadge(
+        "ESTABLISHED",
+        [planted, { stage: "SURVIVAL_90D", status: "ERROR_STATUS" }],
+        true,
+      ),
+    ).toBe("Planted");
+  });
 });
 
 describe("queryTrees", () => {
@@ -99,6 +178,13 @@ describe("queryTrees", () => {
       isAuthentic: true,
       createdAt: true,
       planter: { select: { username: true } },
+      milestones: {
+        select: {
+          stage: true,
+          status: true,
+          legacyGrandfathered: true,
+        },
+      },
     });
     expect(args.select).not.toHaveProperty("verifications");
     expect(args.orderBy).toEqual({ createdAt: "desc" });
@@ -432,13 +518,20 @@ describe("tree single and list queries", () => {
     ]);
   });
 
-  it("queryTreeForReport includes milestone verification verifier ids", async () => {
+  it("queryTreeForReport includes milestone targets and verification verifier ids", async () => {
     const db = createFakeDb();
+    const verifiedAt = new Date("2026-12-20T00:00:00.000Z");
     db.tree.findUnique.mockResolvedValue({
       id: "t1",
       verifications: [{ verifierId: "legacy-verifier" }],
       milestones: [
-        { verifications: [{ verifierId: "v2-verifier" }] },
+        {
+          id: "milestone-90",
+          stage: "SURVIVAL_90D",
+          status: "VERIFIED_FAKE",
+          verifiedAt,
+          verifications: [{ verifierId: "v2-verifier" }],
+        },
       ],
       reports: [],
     });
@@ -447,8 +540,21 @@ describe("tree single and list queries", () => {
       { verifierId: "legacy-verifier" },
       { verifierId: "v2-verifier" },
     ]);
+    expect(result?.milestones).toEqual([
+      {
+        id: "milestone-90",
+        stage: "SURVIVAL_90D",
+        status: "VERIFIED_FAKE",
+        verifiedAt,
+        verifications: [{ verifierId: "v2-verifier" }],
+      },
+    ]);
     expect(lastArgs(db.tree.findUnique).select.milestones).toEqual({
       select: {
+        id: true,
+        stage: true,
+        status: true,
+        verifiedAt: true,
         verifications: { select: { verifierId: true } },
       },
     });

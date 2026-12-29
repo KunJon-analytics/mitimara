@@ -187,6 +187,13 @@ export type TreeForReportRecord = {
   planter: { id: string; username: string };
   verifications: { verifierId: string }[];
   report: { id: string } | null;
+  milestones?: {
+    id: string;
+    stage: $Enums.MilestoneStage;
+    status: $Enums.MilestoneStatus;
+    verifiedAt: Date | null;
+    verifications: { verifierId: string }[];
+  }[];
 };
 
 export type TreeForReport = TreeForReportRecord | null;
@@ -408,6 +415,11 @@ export type ReportDetails = {
   report: string;
   createdAt: Date;
   updatedAt: Date;
+  milestone?: {
+    id: string;
+    stage: $Enums.MilestoneStage;
+    status: $Enums.MilestoneStatus;
+  } | null;
   tree: {
     id: string;
     isAuthentic: boolean;

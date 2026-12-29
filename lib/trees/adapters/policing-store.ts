@@ -95,7 +95,7 @@ async function loadAdditionalTrancheReversals(
     planterId: string;
     localBountyId: string | null;
     bountyMode: LocalBountyMode | null;
-    treeIsAuthentic: boolean;
+    targetWasAuthentic: boolean;
     resolution: "AGREED" | "DECLINED";
     reportMilestoneId: string | null;
     targetStage: MilestoneStage | null;
@@ -103,7 +103,7 @@ async function loadAdditionalTrancheReversals(
 ): Promise<AdditionalTrancheReversalSnapshot[]> {
   if (
     input.resolution !== "AGREED" ||
-    !input.treeIsAuthentic ||
+    !input.targetWasAuthentic ||
     input.localBountyId === null ||
     input.bountyMode !== "SURVIVAL_ESCROW" ||
     input.targetStage === null
@@ -246,6 +246,19 @@ async function applyReportResolutionTrustAdjustments(
         stage: settledTarget.stage,
         treeLocalBountyId: input.treeLocalBountyId,
       });
+      if (settledTarget.stage === "PLANTING") {
+        const downstreamMilestones = await tx.treeMilestone.findMany({
+          where: {
+            treeId: input.treeId,
+            status: "VERIFIED_AUTHENTIC",
+            stage: { in: ["SURVIVAL_90D", "SURVIVAL_365D"] },
+          },
+          select: { id: true },
+        });
+        for (const milestone of downstreamMilestones) {
+          await applyEpochShareRevocations(tx, milestone.id, now);
+        }
+      }
     }
   }
 
@@ -354,6 +367,14 @@ export function createPolicingStore(
           select: { id: true, username: true, policingPoints: true },
         });
 
+        let targetMilestone:
+          | Readonly<{
+              id: string;
+              stage: MilestoneStage;
+              status: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+              verifications: readonly Readonly<{ verifierId: string }>[];
+            }>
+          | null = null;
         if (
           tree &&
           input.milestoneId !== undefined &&
@@ -361,11 +382,32 @@ export function createPolicingStore(
         ) {
           const milestone = await tx.treeMilestone.findFirst({
             where: { id: input.milestoneId, treeId: tree.id },
-            select: { id: true },
+            select: {
+              id: true,
+              stage: true,
+              status: true,
+              verifications: { select: { verifierId: true } },
+            },
           });
           if (!milestone) {
             return failure("invalid_milestone", 400, "Invalid milestone");
           }
+          if (
+            milestone.status !== "VERIFIED_AUTHENTIC" &&
+            milestone.status !== "VERIFIED_FAKE"
+          ) {
+            return failure(
+              "invalid_milestone",
+              400,
+              "Only settled milestones can be reported",
+            );
+          }
+          targetMilestone = {
+            id: milestone.id,
+            stage: milestone.stage,
+            status: milestone.status,
+            verifications: milestone.verifications ?? [],
+          };
         }
 
         const verifiedMilestones = tree
@@ -405,6 +447,7 @@ export function createPolicingStore(
               status: tree.status,
               archivedAt: tree.archivedAt,
               verifiedMilestoneCount,
+              targetMilestone,
             }
           : null;
         const reporter: Reporter = user
@@ -581,14 +624,15 @@ export function createPolicingStore(
       const treeWasAuthentic = tree.isAuthentic;
       const rewards = await loadBountyRewards(tx, tree.localBountyId);
       const openEpochId = await getOpenEpochId(tx);
-      const targetMilestone =
-        input.resolution === "AGREED"
-          ? await loadSettledTargetMilestone(
-              tx,
-              tree.id,
-              report.milestoneId ?? null,
-            )
-          : null;
+      const targetMilestone = await loadSettledTargetMilestone(
+        tx,
+        tree.id,
+        report.milestoneId ?? null,
+      );
+      const targetWasAuthentic =
+        targetMilestone !== null
+          ? targetMilestone.status === "VERIFIED_AUTHENTIC"
+          : tree.isAuthentic;
       const trancheRewards = await loadBountyTrancheRewards(
         tx,
         tree.localBountyId,
@@ -601,7 +645,7 @@ export function createPolicingStore(
           planterId: tree.planterId,
           localBountyId: tree.localBountyId,
           bountyMode: tree.localBounty?.mode ?? null,
-          treeIsAuthentic: tree.isAuthentic,
+          targetWasAuthentic,
           resolution: input.resolution,
           reportMilestoneId: report.milestoneId ?? null,
           targetStage: targetMilestone?.stage ?? null,
@@ -627,6 +671,7 @@ export function createPolicingStore(
           reporterPolicingPoints: report.reporter.policingPoints,
           milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
           milestoneStage: targetMilestone?.stage ?? null,
+          milestoneStatus: targetMilestone?.status ?? null,
         },
         tree: {
           id: tree.id,
@@ -1096,6 +1141,10 @@ export function createPolicingStore(
         tree.id,
         report.milestoneId ?? null,
       );
+      const targetWasAuthentic =
+        targetMilestone !== null
+          ? targetMilestone.status === "VERIFIED_AUTHENTIC"
+          : tree.isAuthentic;
       const trancheRewards = await loadBountyTrancheRewards(
         tx,
         tree.localBountyId,
@@ -1108,7 +1157,7 @@ export function createPolicingStore(
           planterId: tree.planterId,
           localBountyId: tree.localBountyId,
           bountyMode: tree.localBounty?.mode ?? null,
-          treeIsAuthentic: tree.isAuthentic,
+          targetWasAuthentic,
           resolution: verdict.resolution,
           reportMilestoneId: report.milestoneId ?? null,
           targetStage: targetMilestone?.stage ?? null,
@@ -1134,6 +1183,7 @@ export function createPolicingStore(
           reporterPolicingPoints: report.reporter.policingPoints,
           milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
           milestoneStage: targetMilestone?.stage ?? null,
+          milestoneStatus: targetMilestone?.status ?? null,
         },
         tree: {
           id: tree.id,

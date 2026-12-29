@@ -454,6 +454,14 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           message: "Milestone not found",
         };
       }
+      if (context.treeStatus === "FLAGGED") {
+        return {
+          ok: false,
+          failure: "tree_not_editable",
+          status: 409,
+          message: "Tree is not editable",
+        };
+      }
       if (context.planterId !== caller.id) {
         return {
           ok: false,
@@ -707,6 +715,14 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           failure: "not_found",
           status: 404,
           message: "Milestone not found",
+        };
+      }
+      if (context.treeStatus === "FLAGGED") {
+        return {
+          ok: false,
+          failure: "tree_not_editable",
+          status: 409,
+          message: "Tree is not editable",
         };
       }
       if (context.status !== "OPEN_LOCAL") {

@@ -197,6 +197,7 @@ export function createJuryStore(
             media: { some: { type: "IMAGE" } },
             tree: {
               archivedAt: null,
+              status: { not: "FLAGGED" },
               planterId: { not: user.id },
               OR: [
                 { localBountyId: null },
@@ -260,6 +261,7 @@ export function createJuryStore(
             status: "OPEN_JURY",
             tree: {
               archivedAt: null,
+              status: { not: "FLAGGED" },
               planterId: { not: user.id },
               OR: [
                 { localBountyId: null },
@@ -648,6 +650,9 @@ export function createJuryStore(
             return failure("not_found", 404, "Milestone not found");
           }
           const tree = milestone.tree;
+          if (tree.status === "FLAGGED") {
+            return failure("tree_not_editable", 409, "Tree is not editable");
+          }
           if (milestone.status !== "OPEN_JURY") {
             return failure(
               "verification_closed",

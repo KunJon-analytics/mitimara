@@ -8,6 +8,7 @@ import {
   getLocalBountyStatusMeta,
   getRecommendationStatusMeta,
   getTreeStageMeta,
+  getVerificationBadgeTone,
   isActiveSupporter,
 } from "@/lib/app/status-mappers";
 
@@ -51,6 +52,20 @@ describe("getTreeStageMeta", () => {
   it("describes MATURED authentic and fake outcomes distinctly", () => {
     expect(getTreeStageMeta("MATURED", true).description).toMatch(/authentic/i);
     expect(getTreeStageMeta("MATURED", false).description).toMatch(/fake/i);
+  });
+});
+
+describe("getVerificationBadgeTone", () => {
+  it("maps proof badges to success and failed/missed survival badges to destructive/warning", () => {
+    expect(getVerificationBadgeTone(null)).toBe("neutral");
+    expect(getVerificationBadgeTone("Planted")).toBe("success");
+    expect(getVerificationBadgeTone("90-Day Proven")).toBe("success");
+    expect(getVerificationBadgeTone("1-Year Proven")).toBe("success");
+    expect(getVerificationBadgeTone("Legacy Verified")).toBe("success");
+    expect(getVerificationBadgeTone("90-Day Failed")).toBe("destructive");
+    expect(getVerificationBadgeTone("1-Year Failed")).toBe("destructive");
+    expect(getVerificationBadgeTone("90-Day Missed")).toBe("warning");
+    expect(getVerificationBadgeTone("1-Year Missed")).toBe("warning");
   });
 });
 

@@ -96,6 +96,7 @@ export function createMilestoneStore(
         id: true,
         planterId: true,
         archivedAt: true,
+        status: true,
         localBounty: { select: { creatorId: true } },
         milestones: {
           where: { status: "OPEN_LOCAL" },
@@ -131,6 +132,7 @@ export function createMilestoneStore(
       hasOpenLocalMilestone: openIds.length > 0,
       alreadyVerifiedByCaller: alreadyVerified,
       bountyCreatorId: tree.localBounty?.creatorId ?? null,
+      treeStatus: tree.status,
     };
   }
 
@@ -155,6 +157,7 @@ export function createMilestoneStore(
             latitude: true,
             longitude: true,
             archivedAt: true,
+            status: true,
           },
         },
       },
@@ -171,6 +174,7 @@ export function createMilestoneStore(
       treeLatitude: milestone.tree.latitude,
       treeLongitude: milestone.tree.longitude,
       treeArchivedAt: milestone.tree.archivedAt,
+      treeStatus: milestone.tree.status,
       aiReuploadUsed: milestone.aiReuploadUsed,
       rejectedAt:
         milestone.status === "AI_REJECTED" ? milestone.updatedAt : null,
@@ -311,6 +315,9 @@ export function createMilestoneStore(
           }
           if (milestone.tree.archivedAt !== null) {
             return failure("not_found", 404, "Milestone not found");
+          }
+          if (milestone.tree.status === "FLAGGED") {
+            return failure("tree_not_editable", 409, "Tree is not editable");
           }
           if (milestone.tree.planterId !== input.callerId) {
             return failure(
@@ -501,6 +508,9 @@ export function createMilestoneStore(
         }
         if (milestone.tree.archivedAt !== null) {
           return failure("not_found", 404, "Milestone not found");
+        }
+        if (milestone.tree.status === "FLAGGED") {
+          return failure("tree_not_editable", 409, "Tree is not editable");
         }
         if (milestone.tree.planterId !== input.callerId) {
           return failure(
@@ -732,6 +742,9 @@ export function createMilestoneStore(
           return failure("not_found", 404, "Milestone not found");
         }
         const tree = milestone.tree;
+        if (tree.status === "FLAGGED") {
+          return failure("tree_not_editable", 409, "Tree is not editable");
+        }
         if (milestone.status !== "OPEN_LOCAL") {
           return failure(
             "verification_closed",

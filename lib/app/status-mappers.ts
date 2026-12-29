@@ -124,6 +124,26 @@ export function getTreeStageMeta(
   }
 }
 
+export function getVerificationBadgeTone(badge: string | null): StatusTone {
+  if (!badge) {
+    return "neutral";
+  }
+  if (badge.endsWith("Failed")) {
+    return "destructive";
+  }
+  if (badge.endsWith("Missed")) {
+    return "warning";
+  }
+  if (
+    badge === "Planted" ||
+    badge === "Legacy Verified" ||
+    badge.endsWith("Proven")
+  ) {
+    return "success";
+  }
+  return "neutral";
+}
+
 export const MILESTONE_STAGE_LABELS: Readonly<
   Record<MilestoneStage, string>
 > = Object.freeze({

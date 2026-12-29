@@ -208,6 +208,7 @@ export function createInMemoryJuryStore(
             if (
               !tree ||
               tree.archivedAt !== null ||
+              tree.status === "FLAGGED" ||
               tree.planterId === input.stewardId
             ) {
               return false;
@@ -260,7 +261,11 @@ export function createInMemoryJuryStore(
                 return false;
               }
               const tree = state.trees.get(milestone.treeId);
-              if (!tree || tree.archivedAt !== null) {
+              if (
+                !tree ||
+                tree.archivedAt !== null ||
+                tree.status === "FLAGGED"
+              ) {
                 return false;
               }
               if (tree.planterId === input.stewardId) {
@@ -529,6 +534,9 @@ export function createInMemoryJuryStore(
         const tree = state.trees.get(milestone.treeId);
         if (!tree || tree.archivedAt !== null) {
           return failure("not_found", 404, "Milestone not found");
+        }
+        if (tree.status === "FLAGGED") {
+          return failure("tree_not_editable", 409, "Tree is not editable");
         }
         if (milestone.status !== "OPEN_JURY") {
           return failure(

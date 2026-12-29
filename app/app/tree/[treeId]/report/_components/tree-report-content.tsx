@@ -22,6 +22,11 @@ export async function TreeReportContent({ treeId }: { treeId: string }) {
   }
 
   const stageMeta = getTreeStageMeta("MATURED", tree.isAuthentic);
+  const settledMilestoneCount = (tree.milestones ?? []).filter(
+    (milestone) =>
+      milestone.status === "VERIFIED_AUTHENTIC" ||
+      milestone.status === "VERIFIED_FAKE",
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -88,6 +93,13 @@ export async function TreeReportContent({ treeId }: { treeId: string }) {
               View Tree Details
             </Link>
           </p>
+
+          {settledMilestoneCount > 0 ? (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Tree Reports target a specific Tree Check. The form below shows
+              the exact check your report will resolve.
+            </p>
+          ) : null}
 
           <div className="border-t border-border pt-5">
             <ReportFormContainer tree={tree} />

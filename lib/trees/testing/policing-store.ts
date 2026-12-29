@@ -148,6 +148,17 @@ function applyReportResolutionTrustMirror(
       } else {
         applyEpochShareRevocations(state, target.id, now);
       }
+      if (target.stage === "PLANTING") {
+        for (const downstream of treeMilestones(state, input.treeId)) {
+          if (
+            (downstream.stage === "SURVIVAL_90D" ||
+              downstream.stage === "SURVIVAL_365D") &&
+            downstream.status === "VERIFIED_AUTHENTIC"
+          ) {
+            applyEpochShareRevocations(state, downstream.id, now);
+          }
+        }
+      }
     }
   }
 
@@ -174,7 +185,7 @@ function loadAdditionalTrancheReversals(
     planterId: string;
     localBountyId: string | null;
     bountyMode: LocalBountyMode | null;
-    treeIsAuthentic: boolean;
+    targetWasAuthentic: boolean;
     resolution: "AGREED" | "DECLINED";
     reportMilestoneId: string | null;
     targetStage: MilestoneStage | null;
@@ -182,7 +193,7 @@ function loadAdditionalTrancheReversals(
 ): AdditionalTrancheReversalSnapshot[] {
   if (
     input.resolution !== "AGREED" ||
-    !input.treeIsAuthentic ||
+    !input.targetWasAuthentic ||
     input.localBountyId === null ||
     input.bountyMode !== "SURVIVAL_ESCROW" ||
     input.targetStage === null
@@ -326,6 +337,12 @@ export function createInMemoryPolicingStore(
     >(
       () => {
         const tree = state.trees.get(input.treeId);
+        let targetMilestone: Readonly<{
+          id: string;
+          stage: MilestoneStage;
+          status: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+          verifications: readonly Readonly<{ verifierId: string }>[];
+        }> | null = null;
         if (
           tree &&
           input.milestoneId !== undefined &&
@@ -335,6 +352,27 @@ export function createInMemoryPolicingStore(
           if (!milestone || milestone.treeId !== tree.id) {
             return failure("invalid_milestone", 400, "Invalid milestone");
           }
+          if (
+            milestone.status !== "VERIFIED_AUTHENTIC" &&
+            milestone.status !== "VERIFIED_FAKE"
+          ) {
+            return failure(
+              "invalid_milestone",
+              400,
+              "Only settled milestones can be reported",
+            );
+          }
+          targetMilestone = {
+            id: milestone.id,
+            stage: milestone.stage,
+            status: milestone.status,
+            verifications: milestoneVerificationsFor(
+              state,
+              milestone.id,
+            ).map((verification) => ({
+              verifierId: verification.verifierId,
+            })),
+          };
         }
         const reportRow = tree
           ? findPendingReportByTreeId(state, tree.id)
@@ -393,6 +431,7 @@ export function createInMemoryPolicingStore(
               status: tree.status,
               archivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
               verifiedMilestoneCount,
+              targetMilestone,
             }
           : null;
         const reporter: Reporter = user
@@ -521,14 +560,15 @@ export function createInMemoryPolicingStore(
         const reporterUser = state.users.get(report.reporterId);
         const planterUser = state.users.get(tree.planterId);
         const openEpoch = findOpenEpoch(state);
-        const targetMilestone =
-          input.resolution === "AGREED"
-            ? findSettledTarget(
-                state,
-                tree.id,
-                report.milestoneId ?? null,
-              )
-            : null;
+        const targetMilestone = findSettledTarget(
+          state,
+          tree.id,
+          report.milestoneId ?? null,
+        );
+        const targetWasAuthentic =
+          targetMilestone !== null
+            ? targetMilestone.status === "VERIFIED_AUTHENTIC"
+            : tree.isAuthentic;
         const targetStage = targetMilestone
           ? (targetMilestone.stage as
               | "PLANTING"
@@ -561,6 +601,7 @@ export function createInMemoryPolicingStore(
             reporterPolicingPoints: reporterUser?.policingPoints ?? 0,
             milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
             milestoneStage: targetStage,
+            milestoneStatus: targetMilestone?.status ?? null,
           },
           tree: {
             id: tree.id,
@@ -636,7 +677,7 @@ export function createInMemoryPolicingStore(
             planterId: tree.planterId,
             localBountyId: tree.localBountyId,
             bountyMode: bounty?.mode ?? null,
-            treeIsAuthentic: tree.isAuthentic,
+            targetWasAuthentic,
             resolution: input.resolution,
             reportMilestoneId: report.milestoneId ?? null,
             targetStage,
@@ -937,6 +978,10 @@ export function createInMemoryPolicingStore(
           tree.id,
           report.milestoneId ?? null,
         );
+        const targetWasAuthentic =
+          targetMilestone !== null
+            ? targetMilestone.status === "VERIFIED_AUTHENTIC"
+            : tree.isAuthentic;
         const targetStage = targetMilestone
           ? (targetMilestone.stage as
               | "PLANTING"
@@ -969,6 +1014,7 @@ export function createInMemoryPolicingStore(
             reporterPolicingPoints: reporterUser?.policingPoints ?? 0,
             milestoneId: report.milestoneId ?? targetMilestone?.id ?? null,
             milestoneStage: targetStage,
+            milestoneStatus: targetMilestone?.status ?? null,
           },
           tree: {
             id: tree.id,
@@ -1050,7 +1096,7 @@ export function createInMemoryPolicingStore(
             planterId: tree.planterId,
             localBountyId: tree.localBountyId,
             bountyMode: localBountyRecord?.mode ?? null,
-            treeIsAuthentic: tree.isAuthentic,
+            targetWasAuthentic,
             resolution: verdict.resolution,
             reportMilestoneId: report.milestoneId ?? null,
             targetStage,

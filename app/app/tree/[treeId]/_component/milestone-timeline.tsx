@@ -23,7 +23,7 @@ import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
-import type { MilestoneStage } from "@/generated/prisma/enums";
+import type { MilestoneStage, TreeStatus } from "@/generated/prisma/enums";
 import { getMilestoneStatusMeta } from "@/lib/app/status-mappers";
 import { formatCaptureServerError } from "@/lib/media/upload-errors";
 import type { TreeMilestoneSummary } from "@/lib/queries/types";
@@ -46,6 +46,7 @@ const HOUR_MS = 60 * 60 * 1000;
 type MilestoneTimelineProps = {
   treeId: string;
   planterId: string;
+  treeStatus: TreeStatus;
   milestones: TreeMilestoneSummary[];
   nowIso: string;
 };
@@ -96,6 +97,7 @@ type MilestoneCardProps = {
   stage: MilestoneStage;
   milestone: TreeMilestoneSummary | null;
   treeId: string;
+  treeStatus: TreeStatus;
   isPlanter: boolean;
   accessToken: string;
   sessionId: string;
@@ -107,6 +109,7 @@ function MilestoneCard({
   stage,
   milestone,
   treeId,
+  treeStatus,
   isPlanter,
   accessToken,
   sessionId,
@@ -119,6 +122,7 @@ function MilestoneCard({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isContesting, startContest] = useTransition();
   const stageLabel = STAGE_LABELS[stage];
+  const isFlagged = treeStatus === "FLAGGED";
 
   if (!milestone) {
     return (
@@ -172,6 +176,7 @@ function MilestoneCard({
   const graceEndLabel = formatDateTime(graceEndsAt);
   const canFreeReupload =
     isPlanter &&
+    !isFlagged &&
     milestone.status === "AI_REJECTED" &&
     !milestone.aiReuploadUsed &&
     graceEndsAt !== null &&
@@ -180,6 +185,7 @@ function MilestoneCard({
 
   const canUploadAwaiting =
     isPlanter &&
+    !isFlagged &&
     milestone.status === "AWAITING_EVIDENCE" &&
     (stage === "PLANTING" || windowOpen);
 
@@ -289,6 +295,13 @@ function MilestoneCard({
         </p>
       ) : null}
 
+      {isFlagged && isPlanter ? (
+        <p className="break-words rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive">
+          This tree is flagged. Uploads, free re-uploads, and AI rejection
+          contests are paused while the Tree Report is under review.
+        </p>
+      ) : null}
+
       {uploadError ? (
         <div
           role="alert"
@@ -322,7 +335,7 @@ function MilestoneCard({
         </div>
       ) : null}
 
-      {isPlanter && milestone.status === "AI_REJECTED" ? (
+      {isPlanter && milestone.status === "AI_REJECTED" && !isFlagged ? (
         <div className="space-y-4 border-t border-border pt-3">
           <div className="space-y-2">
             <p className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
@@ -419,6 +432,7 @@ function MilestoneCard({
 export default function MilestoneTimeline({
   treeId,
   planterId,
+  treeStatus,
   milestones,
   nowIso,
 }: MilestoneTimelineProps) {
@@ -481,6 +495,7 @@ export default function MilestoneTimeline({
               stage={stage}
               milestone={byStage.get(stage) ?? null}
               treeId={treeId}
+              treeStatus={treeStatus}
               isPlanter={isPlanter}
               accessToken={accessToken}
               sessionId={session.id}

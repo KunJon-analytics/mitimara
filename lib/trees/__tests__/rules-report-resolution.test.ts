@@ -686,4 +686,307 @@ describe("planReportResolution", () => {
       policingDelta: 0,
     });
   });
+
+  it("branches on targetWasAuthentic instead of global tree authenticity", () => {
+    const base = makeSnapshot({ isAuthentic: true }, []);
+    const plan = planReportResolution(
+      {
+        ...base,
+        report: {
+          ...base.report,
+          milestoneId: "milestone-1",
+          milestoneStage: "PLANTING",
+          milestoneStatus: "VERIFIED_FAKE",
+        },
+      },
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    expect(plan.treePatch).toEqual({
+      isAuthentic: true,
+      archivedAt: null,
+      rewardClaimed: true,
+    });
+  });
+
+  it.each(["SURVIVAL_90D", "SURVIVAL_365D"] as const)(
+    "preserves PLANTING authenticity and skips QUICK_PLANTING bounty rewards on AGREED + %s authentic->fake",
+    (stage) => {
+      const base = makeSnapshot(
+        {
+          isAuthentic: true,
+          status: "FLAGGED",
+          rewardClaimed: true,
+          planterPoints: 10,
+          localBountyId: "bounty-1",
+          bountyMode: "QUICK_PLANTING",
+          planterBountyReward: { isClaimed: false, treesPlanted: 2 },
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "VERIFIED_AUTHENTIC",
+              legacyGrandfathered: false,
+            },
+            {
+              stage: "SURVIVAL_90D",
+              status: "VERIFIED_AUTHENTIC",
+              legacyGrandfathered: false,
+            },
+            ...(stage === "SURVIVAL_365D"
+              ? [
+                  {
+                    stage: "SURVIVAL_365D" as const,
+                    status: "VERIFIED_AUTHENTIC" as const,
+                    legacyGrandfathered: false,
+                  },
+                ]
+              : []),
+          ],
+        },
+        [
+          {
+            id: "verification-true",
+            verifierId: "verifier-true",
+            treeIsAuthentic: true,
+            rewardClaimed: true,
+            verifierPoints: 10,
+            bountyReward: { isClaimed: false, treesVerified: 1 },
+          },
+        ],
+      );
+      const plan = planReportResolution(
+        {
+          ...base,
+          openEpochId: "epoch-1",
+          report: {
+            ...base.report,
+            milestoneId: "milestone-survival",
+            milestoneStage: stage,
+            milestoneStatus: "VERIFIED_AUTHENTIC",
+          },
+        },
+        "AGREED",
+        "admin-1",
+        NOTES,
+        NOW,
+      );
+
+      expect(plan.treePatch).toEqual({ status: "ESTABLISHED" });
+      expect(plan.treePatch).not.toHaveProperty("isAuthentic");
+      expect(plan.treePatch).not.toHaveProperty("archivedAt");
+      expect(plan.treePatch).not.toHaveProperty("rewardClaimed");
+      expect(plan.bountyRewards).toEqual([]);
+      expect(
+        plan.epochShares.some(
+          (share) =>
+            share.sourceType === "POLICING_REPORT" &&
+            share.userId === "reporter-1",
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it("matures to MATURED and skips QUICK_PLANTING rewards when SURVIVAL_365D flips fake->authentic", () => {
+    const base = makeSnapshot(
+      {
+        isAuthentic: true,
+        status: "FLAGGED",
+        rewardClaimed: true,
+        localBountyId: null,
+        planterBountyReward: null,
+        milestones: [
+          {
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+          {
+            stage: "SURVIVAL_90D",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+          {
+            stage: "SURVIVAL_365D",
+            status: "VERIFIED_FAKE",
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+      [],
+    );
+    const plan = planReportResolution(
+      {
+        ...base,
+        openEpochId: "epoch-1",
+        report: {
+          ...base.report,
+          reporterId: "planter-1",
+          milestoneId: "milestone-365",
+          milestoneStage: "SURVIVAL_365D",
+          milestoneStatus: "VERIFIED_FAKE",
+        },
+      },
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+
+    expect(plan.treePatch).toEqual({ status: "MATURED" });
+    expect(plan.treePatch).not.toHaveProperty("isAuthentic");
+    expect(plan.treePatch).not.toHaveProperty("archivedAt");
+    expect(plan.treePatch).not.toHaveProperty("rewardClaimed");
+    expect(plan.bountyRewards).toEqual([]);
+    expect(
+      plan.epochShares.some(
+        (share) =>
+          share.sourceType === "MILESTONE_365D" &&
+          share.sourceId === "milestone-365",
+      ),
+    ).toBe(true);
+  });
+
+  it("skips QUICK_PLANTING bounty rewards when a fake survival milestone flips authentic", () => {
+    const base = makeSnapshot(
+      {
+        isAuthentic: true,
+        status: "FLAGGED",
+        rewardClaimed: true,
+        localBountyId: "bounty-1",
+        bountyMode: "QUICK_PLANTING",
+        planterBountyReward: { isClaimed: false, treesPlanted: 2 },
+        milestones: [
+          {
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+          {
+            stage: "SURVIVAL_90D",
+            status: "VERIFIED_FAKE",
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+      [],
+    );
+    const plan = planReportResolution(
+      {
+        ...base,
+        report: {
+          ...base.report,
+          reporterId: "planter-1",
+          milestoneId: "milestone-90",
+          milestoneStage: "SURVIVAL_90D",
+          milestoneStatus: "VERIFIED_FAKE",
+        },
+      },
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    expect(plan.treePatch).toEqual({ status: "ESTABLISHED" });
+    expect(plan.bountyRewards).toEqual([]);
+  });
+
+  it.each(["SURVIVAL_90D", "SURVIVAL_365D"] as const)(
+    "preserves PLANTING authenticity on DECLINED + %s VERIFIED_FAKE",
+    (stage) => {
+      const base = makeSnapshot(
+        {
+          isAuthentic: true,
+          status: "FLAGGED",
+          rewardClaimed: true,
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "VERIFIED_AUTHENTIC",
+              legacyGrandfathered: false,
+            },
+            {
+              stage: "SURVIVAL_90D",
+              status: stage === "SURVIVAL_90D" ? "VERIFIED_FAKE" : "VERIFIED_AUTHENTIC",
+              legacyGrandfathered: false,
+            },
+            {
+              stage: "SURVIVAL_365D",
+              status:
+                stage === "SURVIVAL_365D" ? "VERIFIED_FAKE" : "AWAITING_EVIDENCE",
+              legacyGrandfathered: false,
+            },
+          ],
+        },
+        [],
+      );
+      const plan = planReportResolution(
+        {
+          ...base,
+          report: {
+            ...base.report,
+            reporterId: "planter-1",
+            milestoneId: "milestone-survival",
+            milestoneStage: stage,
+            milestoneStatus: "VERIFIED_FAKE",
+          },
+        },
+        "DECLINED",
+        "admin-1",
+        NOTES,
+        NOW,
+      );
+
+      expect(plan.treePatch).toEqual({ status: "ESTABLISHED" });
+      expect(plan.treePatch).not.toHaveProperty("isAuthentic");
+      expect(plan.treePatch).not.toHaveProperty("archivedAt");
+      expect(plan.treePatch).not.toHaveProperty("rewardClaimed");
+      expect(plan.bountyRewards).toEqual([]);
+    },
+  );
+
+  it("reverts FLAGGED to ESTABLISHED when SURVIVAL_365D flips authentic->fake", () => {
+    const base = makeSnapshot(
+      {
+        isAuthentic: true,
+        status: "FLAGGED",
+        rewardClaimed: true,
+        milestones: [
+          {
+            stage: "PLANTING",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+          {
+            stage: "SURVIVAL_90D",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+          {
+            stage: "SURVIVAL_365D",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+      [],
+    );
+    const plan = planReportResolution(
+      {
+        ...base,
+        report: {
+          ...base.report,
+          milestoneId: "milestone-365",
+          milestoneStage: "SURVIVAL_365D",
+          milestoneStatus: "VERIFIED_AUTHENTIC",
+        },
+      },
+      "AGREED",
+      "admin-1",
+      NOTES,
+      NOW,
+    );
+    expect(plan.treePatch).toEqual({ status: "ESTABLISHED" });
+  });
 });

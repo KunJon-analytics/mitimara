@@ -282,22 +282,24 @@ export function createLifecycleStore(
       return null;
     }
 
-    const hasUploadableMilestone = tree.milestones.some((milestone) => {
-      if (milestone.status === "AI_REJECTED") {
-        return !milestone.aiReuploadUsed;
-      }
-      const opensOk =
-        milestone.windowOpensAt === null ||
-        milestone.windowOpensAt.getTime() <= now.getTime();
-      const closesOk =
-        milestone.windowClosesAt === null ||
-        milestone.windowClosesAt.getTime() >= now.getTime();
-      return (
-        opensOk &&
-        closesOk &&
-        milestone.media.length < treeLogicConfig.maxNoOfTreeEvidences
-      );
-    });
+    const hasUploadableMilestone =
+      tree.status !== "FLAGGED" &&
+      tree.milestones.some((milestone) => {
+        if (milestone.status === "AI_REJECTED") {
+          return !milestone.aiReuploadUsed;
+        }
+        const opensOk =
+          milestone.windowOpensAt === null ||
+          milestone.windowOpensAt.getTime() <= now.getTime();
+        const closesOk =
+          milestone.windowClosesAt === null ||
+          milestone.windowClosesAt.getTime() >= now.getTime();
+        return (
+          opensOk &&
+          closesOk &&
+          milestone.media.length < treeLogicConfig.maxNoOfTreeEvidences
+        );
+      });
 
     return {
       treeId: tree.id,
