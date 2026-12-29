@@ -26,6 +26,15 @@ export const createTreeSchema = z.object({
 
 export type CreateTreeSchema = z.infer<typeof createTreeSchema>;
 
+export const recommendTreeSchema = z.object({
+  accessToken: z.string().min(1),
+  latitude: z.number().finite().min(-90).max(90),
+  longitude: z.number().finite().min(-180).max(180),
+  requestId: z.string().uuid().optional(),
+});
+
+export type RecommendTreeSchema = z.infer<typeof recommendTreeSchema>;
+
 export const getTreeCodeSchema = z.object({
   accessToken: z.string().min(1),
   treeId: z.string().min(1),

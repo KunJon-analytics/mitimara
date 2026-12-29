@@ -781,6 +781,9 @@ async function runRecommenderTask(
     async failAndRefund() {
       return { outcome: "not_pending" };
     },
+    async listStalePendingRequestIds() {
+      return [];
+    },
   };
 
   const workers = createTreeRecommendationWorkers({

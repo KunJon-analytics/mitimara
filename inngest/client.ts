@@ -1,5 +1,6 @@
 import { Inngest } from "inngest";
 
+import type { TreeRecommendationDebitKind } from "@/lib/ai/types";
 import type { MediaDeleteEventData } from "@/lib/media/types";
 import type { TelegramEventType } from "@/lib/notifications/telegram";
 import { siteConfig } from "@/config/site";
@@ -116,6 +117,7 @@ type TreeRecommendationRequested = {
     latitude: number;
     longitude: number;
     requestId: string;
+    debitKind?: TreeRecommendationDebitKind;
   };
 };
 

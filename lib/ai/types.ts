@@ -187,6 +187,7 @@ export type TreeRecommendationRequestInput = Readonly<{
   userId: string;
   latitude: number;
   longitude: number;
+  requestId?: string;
 }>;
 
 export type TreeRecommendationRequestResult =
@@ -216,7 +217,16 @@ export type TreeRecommendationCreateResult =
       requestId: string;
       debitKind: TreeRecommendationDebitKind;
     }>
-  | Readonly<{ outcome: "insufficient_points" }>;
+  | Readonly<{ outcome: "insufficient_points" }>
+  | Readonly<{
+      outcome: "existing";
+      requestId: string;
+      status: "PENDING" | "COMPLETED";
+      debitKind: TreeRecommendationDebitKind | null;
+    }>
+  | Readonly<{ outcome: "existing_failed"; requestId: string }>
+  | Readonly<{ outcome: "conflict" }>
+  | Readonly<{ outcome: "too_many_pending" }>;
 
 export type TreeRecommendationStore = Readonly<{
   getByRequestId(requestId: string): Promise<TreeRecommendationRow | null>;
@@ -227,6 +237,7 @@ export type TreeRecommendationStore = Readonly<{
       latitude: number;
       longitude: number;
       cost: number;
+      maxPending?: number;
     }>,
   ): Promise<TreeRecommendationCreateResult>;
   complete(
@@ -244,6 +255,10 @@ export type TreeRecommendationStore = Readonly<{
       refundKind?: TreeRecommendationDebitKind;
     }>,
   ): Promise<TreeRecommendationFailResult>;
+  listStalePendingRequestIds(
+    olderThan: Date,
+    limit?: number,
+  ): Promise<readonly string[]>;
 }>;
 
 export type TreeRecommendationEvent = Readonly<{
@@ -284,6 +299,7 @@ export type TreeRecommenderDeps = Readonly<{
   events: TreeRecommendationEvents;
   cost: number;
   newRequestId?: () => string;
+  maxPending?: number;
 }>;
 
 export type TreeRecommendationProcessResult =

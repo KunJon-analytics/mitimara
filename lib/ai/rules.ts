@@ -25,6 +25,11 @@ export const DEFAULT_PINECONE_NAMESPACE = "mitimura-testnet";
 export const DEFAULT_AI_PROVIDER: AiProviderId = "openrouter";
 export const DEFAULT_NANOGPT_BASE_URL = "https://api.nano-gpt.com/api/v1";
 export const CLOUDINARY_VISION_TRANSFORM = "c_limit,w_1024,h_1024,q_auto:good";
+export const MAX_PENDING_TREE_RECOMMENDATIONS = 3;
+export const STALE_TREE_RECOMMENDATION_MINUTES = 15;
+export const RECOMMENDATION_GENERATION_TIMEOUT_MS = 35_000;
+export const RECOMMENDATION_MAX_OUTPUT_TOKENS = 2_000;
+export const RECOMMENDATION_MAX_RETRIES = 0;
 
 export const AI_PROVIDER_DEFAULT_MODELS: Readonly<
   Record<AiProviderId, Readonly<Record<AiTaskRole, string>>>

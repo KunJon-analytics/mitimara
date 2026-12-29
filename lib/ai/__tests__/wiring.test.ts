@@ -146,13 +146,13 @@ describe("public Mara, BotID, and repo knowledge wiring", () => {
 describe("tree recommendation action wiring", () => {
   const actionPath = "actions/tree/recommend-tree.ts";
 
-  it("validates params with createTreeSchema, calls requireCaller, and delegates to treeRecommender.request", () => {
+  it("validates params with recommendTreeSchema, calls requireCaller, and delegates to treeRecommender.request", () => {
     const source = readSource(actionPath);
 
     expect(source).toMatch(
-      /import\s*\{[^}]*\bcreateTreeSchema\b[^}]*\}\s*from\s*["']@\/lib\/validations\/tree["']/,
+      /import\s*\{[^}]*\brecommendTreeSchema\b[^}]*\}\s*from\s*["']@\/lib\/validations\/tree["']/,
     );
-    expect(source).toMatch(/createTreeSchema\.safeParse\s*\(\s*params\s*\)/);
+    expect(source).toMatch(/recommendTreeSchema\.safeParse\s*\(\s*params\s*\)/);
     expect(source).toMatch(/requireCaller\s*\(\s*accessToken\s*\)/);
     expect(source).toMatch(/treeRecommender\.request\s*\(\s*\{/);
     expect(source).toMatch(

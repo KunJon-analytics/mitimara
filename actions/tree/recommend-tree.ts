@@ -4,16 +4,20 @@ import { revalidatePath } from "next/cache";
 
 import { treeRecommender } from "@/lib/ai";
 import { requireCaller } from "@/lib/auth";
-import { createTreeSchema, CreateTreeSchema } from "@/lib/validations/tree";
+import {
+  recommendTreeSchema,
+  type RecommendTreeSchema,
+} from "@/lib/validations/tree";
 
-export async function recommendTree(params: CreateTreeSchema) {
-  const validatedFields = createTreeSchema.safeParse(params);
+export async function recommendTree(params: RecommendTreeSchema) {
+  const validatedFields = recommendTreeSchema.safeParse(params);
 
   if (!validatedFields.success) {
     return { error: "Invalid params!", success: false };
   }
 
-  const { accessToken, latitude, longitude } = validatedFields.data;
+  const { accessToken, latitude, longitude, requestId } =
+    validatedFields.data;
 
   const auth = await requireCaller(accessToken);
   if (!auth.ok) {
@@ -28,6 +32,7 @@ export async function recommendTree(params: CreateTreeSchema) {
       userId: caller.id,
       latitude,
       longitude,
+      ...(requestId ? { requestId } : {}),
     });
 
     if (result.success === true) {

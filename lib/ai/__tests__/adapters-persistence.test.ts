@@ -16,6 +16,14 @@ function prismaNotFoundError(): Error & { code: string } {
   return Object.assign(new Error("Record not found"), { code: "P2025" });
 }
 
+function prismaUniqueError(): Error & { code: string } {
+  return Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+}
+
+function prismaWriteConflictError(): Error & { code: string } {
+  return Object.assign(new Error("Write conflict"), { code: "P2034" });
+}
+
 type TreeStorePrisma = Parameters<
   typeof createPrismaTreeRecommendationStore
 >[0];
@@ -30,6 +38,7 @@ function createTx(
     create?: TreeStoreTx["treeRecommendation"]["create"];
     updateMany?: TreeStoreTx["treeRecommendation"]["updateMany"];
     findUnique?: TreeStoreTx["treeRecommendation"]["findUnique"];
+    count?: TreeStoreTx["treeRecommendation"]["count"];
   }> = {},
 ): TreeStoreTx {
   return {
@@ -42,6 +51,7 @@ function createTx(
       create: overrides.create ?? vi.fn(async () => ({ id: "row-1" })),
       updateMany: overrides.updateMany ?? vi.fn(async () => ({ count: 0 })),
       findUnique: overrides.findUnique ?? vi.fn(async () => null),
+      count: overrides.count ?? vi.fn(async () => 0),
     },
   };
 }
@@ -49,18 +59,21 @@ function createTx(
 function createStorePrisma(
   tx: TreeStoreTx,
   findUnique?: TreeStorePrisma["treeRecommendation"]["findUnique"],
+  findMany?: TreeStorePrisma["treeRecommendation"]["findMany"],
 ) {
   const transactionCalls = vi.fn();
   async function transaction<T>(
     fn: (client: TreeStoreTx) => Promise<T>,
+    options?: { isolationLevel?: "Serializable" },
   ): Promise<T> {
-    transactionCalls();
+    transactionCalls(options);
     return fn(tx);
   }
   const prisma: TreeStorePrisma = {
     $transaction: transaction,
     treeRecommendation: {
       findUnique: findUnique ?? vi.fn(async () => null),
+      findMany: findMany ?? vi.fn(async () => []),
     },
   };
   return { prisma, $transaction: transactionCalls };
@@ -89,6 +102,7 @@ describe("createPrismaTreeRecommendationStore", () => {
       debitKind: "points",
     });
     expect($transaction).toHaveBeenCalledTimes(1);
+    expect($transaction).toHaveBeenCalledWith({ isolationLevel: "Serializable" });
     expect(update).toHaveBeenCalledWith({
       where: { id: "user-1", points: { gte: 2 } },
       data: { points: { decrement: 2 } },
@@ -100,6 +114,8 @@ describe("createPrismaTreeRecommendationStore", () => {
         status: "PENDING",
         latitude: 6.5,
         longitude: 3.4,
+        debitKind: "POINTS",
+        pointsDebited: 2,
       },
     });
     expect(update.mock.invocationCallOrder[0]).toBeLessThan(
@@ -253,13 +269,14 @@ describe("createPrismaTreeRecommendationStore", () => {
 
     expect(result).toEqual({ outcome: "failed", refunded: 2 });
     expect($transaction).toHaveBeenCalledTimes(1);
+    expect($transaction).toHaveBeenCalledWith({ isolationLevel: "Serializable" });
     expect(updateMany).toHaveBeenCalledWith({
       where: { requestId: "req-1", status: "PENDING" },
       data: { status: "FAILED", error: "safe message" },
     });
     expect(findUnique).toHaveBeenCalledWith({
       where: { requestId: "req-1" },
-      select: { userId: true },
+      select: { userId: true, debitKind: true, pointsDebited: true },
     });
     expect(userUpdate).toHaveBeenCalledWith({
       where: { id: "user-1" },
@@ -288,6 +305,440 @@ describe("createPrismaTreeRecommendationStore", () => {
     expect(result).toEqual({ outcome: "not_pending" });
     expect(findUnique).not.toHaveBeenCalled();
     expect(userUpdate).not.toHaveBeenCalled();
+  });
+
+  it("persists FREE_CREDIT and zero pointsDebited for an active supporter free rec", async () => {
+    const now = new Date("2026-12-21T12:00:00.000Z");
+    const userUpdateMany = vi.fn(async () => ({ count: 1 }));
+    const update = vi.fn(async () => ({ id: "user-1" }));
+    const create = vi.fn(async () => ({ id: "row-1" }));
+    const tx = createTx({ userUpdateMany, update, create });
+    const { prisma, $transaction } = createStorePrisma(tx);
+    const store = createPrismaTreeRecommendationStore(prisma, {
+      now: () => now,
+    });
+
+    const result = await store.createPendingWithDebit({
+      userId: "user-1",
+      requestId: "req-free",
+      latitude: 1.5,
+      longitude: 2.5,
+      cost: 2,
+    });
+
+    expect(result).toEqual({
+      outcome: "created",
+      requestId: "req-free",
+      debitKind: "free_rec",
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        userId: "user-1",
+        requestId: "req-free",
+        status: "PENDING",
+        latitude: 1.5,
+        longitude: 2.5,
+        debitKind: "FREE_CREDIT",
+        pointsDebited: 0,
+      },
+    });
+    expect($transaction).toHaveBeenCalledWith({
+      isolationLevel: "Serializable",
+    });
+  });
+
+  it("retries P2034 via withSerializableRetry and uses Serializable isolation", async () => {
+    const tx = createTx();
+    let attempts = 0;
+    const transaction = vi.fn(
+      async <T>(
+        fn: (client: TreeStoreTx) => Promise<T>,
+      ): Promise<T> => {
+        attempts += 1;
+        if (attempts === 1) throw prismaWriteConflictError();
+        return fn(tx);
+      },
+    );
+    const prisma = {
+      $transaction: transaction,
+      treeRecommendation: {
+        findUnique: vi.fn(async () => null),
+        findMany: vi.fn(async () => []),
+      },
+    } as unknown as TreeStorePrisma;
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.createPendingWithDebit({
+      userId: "user-1",
+      requestId: "req-retry",
+      latitude: 0,
+      longitude: 0,
+      cost: 2,
+    });
+
+    expect(result).toEqual({
+      outcome: "created",
+      requestId: "req-retry",
+      debitKind: "points",
+    });
+    expect(attempts).toBe(2);
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: "Serializable",
+    });
+  });
+
+  it.each([
+    [
+      "owned PENDING",
+      { requestId: "req-1", userId: "user-1", status: "PENDING", debitKind: "FREE_CREDIT" },
+      { outcome: "existing", requestId: "req-1", status: "PENDING", debitKind: "free_rec" },
+    ],
+    [
+      "owned COMPLETED",
+      { requestId: "req-1", userId: "user-1", status: "COMPLETED", debitKind: "POINTS" },
+      { outcome: "existing", requestId: "req-1", status: "COMPLETED", debitKind: "points" },
+    ],
+    [
+      "owned COMPLETED with legacy null debitKind",
+      { requestId: "req-1", userId: "user-1", status: "COMPLETED", debitKind: null },
+      { outcome: "existing", requestId: "req-1", status: "COMPLETED", debitKind: null },
+    ],
+    [
+      "owned FAILED",
+      { requestId: "req-1", userId: "user-1", status: "FAILED", debitKind: "POINTS" },
+      { outcome: "existing_failed", requestId: "req-1" },
+    ],
+    [
+      "foreign owner",
+      { requestId: "req-1", userId: "user-2", status: "PENDING", debitKind: "POINTS" },
+      { outcome: "conflict" },
+    ],
+  ])(
+    "classifies an existing %s request without debiting or creating",
+    async (_label, existing, expected) => {
+      const findUnique = vi.fn(async () => existing);
+      const tx = createTx({ findUnique });
+      const { prisma } = createStorePrisma(tx);
+
+      const store = createPrismaTreeRecommendationStore(prisma);
+      const result = await store.createPendingWithDebit({
+        userId: "user-1",
+        requestId: "req-1",
+        latitude: 1.5,
+        longitude: 2.5,
+        cost: 2,
+      });
+
+      expect(result).toEqual(expected);
+      expect(findUnique).toHaveBeenCalledWith({
+        where: { requestId: "req-1" },
+        select: {
+          requestId: true,
+          userId: true,
+          status: true,
+          debitKind: true,
+        },
+      });
+      expect(tx.treeRecommendation.count).not.toHaveBeenCalled();
+      expect(tx.user.updateMany).not.toHaveBeenCalled();
+      expect(tx.user.update).not.toHaveBeenCalled();
+      expect(tx.treeRecommendation.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects with too_many_pending at the default cap of 3 before debiting or creating", async () => {
+    const count = vi.fn(async () => 3);
+    const tx = createTx({ count });
+    const { prisma } = createStorePrisma(tx);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.createPendingWithDebit({
+      userId: "user-1",
+      requestId: "req-1",
+      latitude: 1.5,
+      longitude: 2.5,
+      cost: 2,
+    });
+
+    expect(result).toEqual({ outcome: "too_many_pending" });
+    expect(count).toHaveBeenCalledWith({
+      where: { userId: "user-1", status: "PENDING" },
+    });
+    expect(tx.user.updateMany).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(tx.treeRecommendation.create).not.toHaveBeenCalled();
+  });
+
+  it("honors a per-call maxPending override", async () => {
+    const count = vi.fn(async () => 1);
+    const tx = createTx({ count });
+    const { prisma } = createStorePrisma(tx);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.createPendingWithDebit({
+      userId: "user-1",
+      requestId: "req-1",
+      latitude: 1.5,
+      longitude: 2.5,
+      cost: 2,
+      maxPending: 1,
+    });
+
+    expect(result).toEqual({ outcome: "too_many_pending" });
+    expect(count).toHaveBeenCalledWith({
+      where: { userId: "user-1", status: "PENDING" },
+    });
+  });
+
+  it("handles a P2002 race by re-reading and classifying the existing row", async () => {
+    const create = vi.fn(async () => {
+      throw prismaUniqueError();
+    });
+    const tx = createTx({ create });
+    const rootFindUnique = vi.fn(async () => ({
+      requestId: "req-1",
+      userId: "user-1",
+      status: "COMPLETED",
+      debitKind: "POINTS",
+    }));
+    const { prisma } = createStorePrisma(tx, rootFindUnique);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.createPendingWithDebit({
+      userId: "user-1",
+      requestId: "req-1",
+      latitude: 1.5,
+      longitude: 2.5,
+      cost: 2,
+    });
+
+    expect(result).toEqual({
+      outcome: "existing",
+      requestId: "req-1",
+      status: "COMPLETED",
+      debitKind: "points",
+    });
+    expect(rootFindUnique).toHaveBeenCalledWith({
+      where: { requestId: "req-1" },
+      select: {
+        requestId: true,
+        userId: true,
+        status: true,
+        debitKind: true,
+      },
+    });
+  });
+
+  it("classifies a P2002 race as conflict when the winning row belongs to another user", async () => {
+    const create = vi.fn(async () => {
+      throw prismaUniqueError();
+    });
+    const tx = createTx({ create });
+    const rootFindUnique = vi.fn(async () => ({
+      requestId: "req-1",
+      userId: "user-2",
+      status: "PENDING",
+      debitKind: "POINTS",
+    }));
+    const { prisma } = createStorePrisma(tx, rootFindUnique);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    await expect(
+      store.createPendingWithDebit({
+        userId: "user-1",
+        requestId: "req-1",
+        latitude: 1.5,
+        longitude: 2.5,
+        cost: 2,
+      }),
+    ).resolves.toEqual({ outcome: "conflict" });
+  });
+
+  it("classifies a P2002 race as existing_failed when the winning row already failed", async () => {
+    const create = vi.fn(async () => {
+      throw prismaUniqueError();
+    });
+    const tx = createTx({ create });
+    const rootFindUnique = vi.fn(async () => ({
+      requestId: "req-1",
+      userId: "user-1",
+      status: "FAILED",
+      debitKind: "POINTS",
+    }));
+    const { prisma } = createStorePrisma(tx, rootFindUnique);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    await expect(
+      store.createPendingWithDebit({
+        userId: "user-1",
+        requestId: "req-1",
+        latitude: 1.5,
+        longitude: 2.5,
+        cost: 2,
+      }),
+    ).resolves.toEqual({ outcome: "existing_failed", requestId: "req-1" });
+  });
+
+  it("rethrows the original P2002 error when the re-read finds no usable row", async () => {
+    const create = vi.fn(async () => {
+      throw prismaUniqueError();
+    });
+    const tx = createTx({ create });
+    const rootFindUnique = vi.fn(async () => null);
+    const { prisma } = createStorePrisma(tx, rootFindUnique);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    await expect(
+      store.createPendingWithDebit({
+        userId: "user-1",
+        requestId: "req-1",
+        latitude: 1.5,
+        longitude: 2.5,
+        cost: 2,
+      }),
+    ).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("refunds points persisted on the row even when refundKind says free_rec", async () => {
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const findUnique = vi.fn(async () => ({
+      userId: "user-1",
+      debitKind: "POINTS",
+      pointsDebited: 2,
+    }));
+    const userUpdate = vi.fn(async () => ({ id: "user-1" }));
+    const tx = createTx({ updateMany, findUnique, update: userUpdate });
+    const { prisma } = createStorePrisma(tx);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.failAndRefund({
+      requestId: "req-1",
+      error: "safe message",
+      refund: 99,
+      refundKind: "free_rec",
+    });
+
+    expect(result).toEqual({ outcome: "failed", refunded: 2 });
+    expect(userUpdate).toHaveBeenCalledTimes(1);
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { points: { increment: 2 } },
+    });
+  });
+
+  it("refunds a free credit persisted on the row even when refundKind says points", async () => {
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const findUnique = vi.fn(async () => ({
+      userId: "user-1",
+      debitKind: "FREE_CREDIT",
+      pointsDebited: 0,
+    }));
+    const userUpdate = vi.fn(async () => ({ id: "user-1" }));
+    const tx = createTx({ updateMany, findUnique, update: userUpdate });
+    const { prisma } = createStorePrisma(tx);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.failAndRefund({
+      requestId: "req-1",
+      error: "safe message",
+      refund: 2,
+      refundKind: "points",
+    });
+
+    expect(result).toEqual({ outcome: "failed", refunded: 0 });
+    expect(userUpdate).toHaveBeenCalledTimes(1);
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { freeAiRecsRemaining: { increment: 1 } },
+    });
+  });
+
+  it("refunds zero points without updating the user when persisted pointsDebited is zero", async () => {
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const findUnique = vi.fn(async () => ({
+      userId: "user-1",
+      debitKind: "POINTS",
+      pointsDebited: 0,
+    }));
+    const userUpdate = vi.fn(async () => ({ id: "user-1" }));
+    const tx = createTx({ updateMany, findUnique, update: userUpdate });
+    const { prisma } = createStorePrisma(tx);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.failAndRefund({
+      requestId: "req-1",
+      error: "safe message",
+      refund: 2,
+      refundKind: "points",
+    });
+
+    expect(result).toEqual({ outcome: "failed", refunded: 0 });
+    expect(userUpdate).not.toHaveBeenCalled();
+  });
+
+  it("falls back to input refundKind and refund for legacy rows with null debit fields", async () => {
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const findUnique = vi.fn(async () => ({
+      userId: "user-1",
+      debitKind: null,
+      pointsDebited: null,
+    }));
+    const userUpdate = vi.fn(async () => ({ id: "user-1" }));
+    const tx = createTx({ updateMany, findUnique, update: userUpdate });
+    const { prisma } = createStorePrisma(tx);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const result = await store.failAndRefund({
+      requestId: "req-1",
+      error: "safe message",
+      refund: 2,
+      refundKind: "free_rec",
+    });
+
+    expect(result).toEqual({ outcome: "failed", refunded: 0 });
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { freeAiRecsRemaining: { increment: 1 } },
+    });
+  });
+
+  it("lists stale PENDING request ids using the ascending recommendedAt query", async () => {
+    const olderThan = new Date("2026-12-29T00:00:00.000Z");
+    const findMany = vi.fn(async () => [
+      { requestId: "req-oldest" },
+      { requestId: "req-older" },
+      { requestId: "   " },
+      { requestId: 42 },
+    ]);
+    const { prisma } = createStorePrisma(createTx(), undefined, findMany);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    const ids = await store.listStalePendingRequestIds(olderThan, 2);
+
+    expect(ids).toEqual(["req-oldest", "req-older"]);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { status: "PENDING", recommendedAt: { lt: olderThan } },
+      orderBy: { recommendedAt: "asc" },
+      take: 2,
+      select: { requestId: true },
+    });
+  });
+
+  it("defaults listStalePendingRequestIds limit to 50", async () => {
+    const olderThan = new Date("2026-12-29T00:00:00.000Z");
+    const findMany = vi.fn(async () => []);
+    const { prisma } = createStorePrisma(createTx(), undefined, findMany);
+    const store = createPrismaTreeRecommendationStore(prisma);
+
+    await store.listStalePendingRequestIds(olderThan);
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: { status: "PENDING", recommendedAt: { lt: olderThan } },
+      orderBy: { recommendedAt: "asc" },
+      take: 50,
+      select: { requestId: true },
+    });
   });
 
   const invalidRequestIds: ReadonlyArray<readonly [string, string | undefined]> =

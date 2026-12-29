@@ -1,7 +1,9 @@
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
+import { MAX_PENDING_TREE_RECOMMENDATIONS } from "../rules";
 import type {
+  TreeRecommendationDebitKind,
   TreeRecommendationFields,
   TreeRecommendationRow,
   TreeRecommendationStatus,
@@ -113,13 +115,17 @@ export type InMemoryTreeRecommendationRow = {
   error: string | null;
   fields: TreeRecommendationFields | null;
   imageUrl: string | null;
+  debitKind: TreeRecommendationDebitKind | null;
+  pointsDebited: number | null;
+  recommendedAt: Date;
 };
 
 export type InMemoryTreeStoreMethod =
   | "getByRequestId"
   | "createPendingWithDebit"
   | "complete"
-  | "failAndRefund";
+  | "failAndRefund"
+  | "listStalePendingRequestIds";
 
 type FailNextFn = {
   (method: InMemoryTreeStoreMethod, error?: unknown): void;
@@ -155,6 +161,9 @@ export type InMemoryTreeRecommendationStore = TreeRecommendationStore & {
       id?: string;
       fields?: TreeRecommendationFields | null;
       imageUrl?: string | null;
+      debitKind?: TreeRecommendationDebitKind | null;
+      pointsDebited?: number | null;
+      recommendedAt?: Date;
     }>,
   ): InMemoryTreeRecommendationRow;
   seedPending(
@@ -163,6 +172,9 @@ export type InMemoryTreeRecommendationStore = TreeRecommendationStore & {
       userId: string;
       latitude: number;
       longitude: number;
+      debitKind?: TreeRecommendationDebitKind | null;
+      pointsDebited?: number | null;
+      recommendedAt?: Date;
     }>,
   ): InMemoryTreeRecommendationRow;
 };
@@ -172,6 +184,7 @@ const TREE_STORE_METHODS = new Set<string>([
   "createPendingWithDebit",
   "complete",
   "failAndRefund",
+  "listStalePendingRequestIds",
 ]);
 
 function isTreeStoreMethod(value: unknown): value is InMemoryTreeStoreMethod {
@@ -267,6 +280,9 @@ export function createInMemoryTreeRecommendationStore(
         error: input.error ?? null,
         fields: input.fields ?? null,
         imageUrl: input.imageUrl ?? null,
+        debitKind: input.debitKind ?? null,
+        pointsDebited: input.pointsDebited ?? null,
+        recommendedAt: input.recommendedAt ?? clock(),
       };
       rows.set(input.requestId, row);
       return row;
@@ -278,6 +294,9 @@ export function createInMemoryTreeRecommendationStore(
         status: "PENDING",
         latitude: input.latitude,
         longitude: input.longitude,
+        debitKind: input.debitKind,
+        pointsDebited: input.pointsDebited,
+        recommendedAt: input.recommendedAt,
       });
     },
     async getByRequestId(requestId) {
@@ -297,6 +316,35 @@ export function createInMemoryTreeRecommendationStore(
     async createPendingWithDebit(input) {
       timeline?.push("store:createPendingWithDebit");
       maybeThrow("createPendingWithDebit");
+
+      const existing = rows.get(input.requestId);
+      if (existing) {
+        if (existing.userId !== input.userId) {
+          return { outcome: "conflict" };
+        }
+        if (existing.status === "FAILED") {
+          return { outcome: "existing_failed", requestId: input.requestId };
+        }
+        return {
+          outcome: "existing",
+          requestId: input.requestId,
+          status: existing.status,
+          debitKind: existing.debitKind,
+        };
+      }
+
+      const maxPending =
+        input.maxPending ?? MAX_PENDING_TREE_RECOMMENDATIONS;
+      let pendingCount = 0;
+      for (const row of rows.values()) {
+        if (row.userId === input.userId && row.status === "PENDING") {
+          pendingCount += 1;
+        }
+      }
+      if (pendingCount >= maxPending) {
+        return { outcome: "too_many_pending" };
+      }
+
       const now = clock();
       const until = supporterUntil.get(input.userId) ?? null;
       const freeRemaining = freeRecBalances.get(input.userId) ?? 0;
@@ -328,6 +376,9 @@ export function createInMemoryTreeRecommendationStore(
         error: null,
         fields: null,
         imageUrl: null,
+        debitKind,
+        pointsDebited: debitKind === "free_rec" ? 0 : input.cost,
+        recommendedAt: now,
       });
       return { outcome: "created", requestId: input.requestId, debitKind };
     },
@@ -353,8 +404,9 @@ export function createInMemoryTreeRecommendationStore(
       }
       row.status = "FAILED";
       row.error = input.error;
-      const refundKind = input.refundKind ?? "points";
-      if (refundKind === "free_rec") {
+      const persistedKind = row.debitKind;
+      const effectiveKind = persistedKind ?? input.refundKind ?? "points";
+      if (effectiveKind === "free_rec") {
         freeRecBalances.set(
           row.userId,
           (freeRecBalances.get(row.userId) ?? 0) + 1,
@@ -363,10 +415,38 @@ export function createInMemoryTreeRecommendationStore(
         store.freeRefundCount += 1;
         return { outcome: "failed", refunded: 0 };
       }
-      balances.set(row.userId, (balances.get(row.userId) ?? 0) + input.refund);
+      const refundAmount =
+        typeof row.pointsDebited === "number" &&
+        Number.isFinite(row.pointsDebited) &&
+        row.pointsDebited >= 0
+          ? row.pointsDebited
+          : input.refund;
+      if (refundAmount > 0) {
+        balances.set(
+          row.userId,
+          (balances.get(row.userId) ?? 0) + refundAmount,
+        );
+      }
       store.failRefundCount += 1;
-      store.refundedTotal += input.refund;
-      return { outcome: "failed", refunded: input.refund };
+      store.refundedTotal += refundAmount;
+      return { outcome: "failed", refunded: refundAmount };
+    },
+    async listStalePendingRequestIds(olderThan, limit = 50) {
+      timeline?.push("store:listStalePendingRequestIds");
+      maybeThrow("listStalePendingRequestIds");
+      const cutoff = olderThan.getTime();
+      const staleRows = [...rows.values()]
+        .filter(
+          (row) =>
+            row.status === "PENDING" &&
+            row.recommendedAt.getTime() < cutoff &&
+            row.requestId.trim().length > 0,
+        )
+        .sort(
+          (a, b) => a.recommendedAt.getTime() - b.recommendedAt.getTime(),
+        )
+        .slice(0, Math.max(0, limit));
+      return staleRows.map((row) => row.requestId);
     },
   };
 

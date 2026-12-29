@@ -20,6 +20,7 @@ type Tx = {
     create: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
     findUnique: ReturnType<typeof vi.fn>;
+    count: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -30,6 +31,7 @@ function createFakeStorePrisma(tx: Tx) {
     ),
     treeRecommendation: {
       findUnique: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
     },
   };
   return prisma as never;
@@ -42,6 +44,7 @@ function createFakeTx(
     create?: ReturnType<typeof vi.fn>;
     txUpdateMany?: ReturnType<typeof vi.fn>;
     txFindUnique?: ReturnType<typeof vi.fn>;
+    count?: ReturnType<typeof vi.fn>;
   }> = {},
 ): Tx {
   return {
@@ -54,6 +57,7 @@ function createFakeTx(
       create: overrides.create ?? vi.fn(async () => ({ id: "row-1" })),
       updateMany: overrides.txUpdateMany ?? vi.fn(async () => ({ count: 0 })),
       findUnique: overrides.txFindUnique ?? vi.fn(async () => null),
+      count: overrides.count ?? vi.fn(async () => 0),
     },
   };
 }
@@ -98,6 +102,8 @@ describe("supporter free AI recommendations — Prisma persistence adapter", () 
         status: "PENDING",
         latitude: 1.5,
         longitude: 2.5,
+        debitKind: "FREE_CREDIT",
+        pointsDebited: 0,
       },
     });
   });
@@ -130,6 +136,17 @@ describe("supporter free AI recommendations — Prisma persistence adapter", () 
       data: { points: { decrement: 2 } },
     });
     expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        userId: "user-1",
+        requestId: "req-paid",
+        status: "PENDING",
+        latitude: 1.5,
+        longitude: 2.5,
+        debitKind: "POINTS",
+        pointsDebited: 2,
+      },
+    });
   });
 
   it("returns insufficient_points when both free recs and points are unavailable", async () => {
@@ -208,6 +225,72 @@ describe("supporter free AI recommendations — Prisma persistence adapter", () 
     expect(userUpdate).toHaveBeenCalledWith({
       where: { id: "user-1" },
       data: { points: { increment: 2 } },
+    });
+  });
+
+  it("uses persisted POINTS and pointsDebited over a mismatched refundKind free_rec", async () => {
+    const txUpdateMany = vi.fn(async () => ({ count: 1 }));
+    const txFindUnique = vi.fn(async () => ({
+      userId: "user-1",
+      debitKind: "POINTS",
+      pointsDebited: 2,
+    }));
+    const userUpdate = vi.fn(async () => ({ id: "user-1" }));
+    const tx = createFakeTx({
+      txUpdateMany,
+      txFindUnique,
+      update: userUpdate,
+    });
+    const store = createPrismaTreeRecommendationStore(
+      createFakeStorePrisma(tx),
+      { now: () => NOW },
+    );
+
+    const result = await store.failAndRefund({
+      requestId: "req-1",
+      error: "safe message",
+      refund: 99,
+      refundKind: "free_rec",
+    });
+
+    expect(result).toEqual({ outcome: "failed", refunded: 2 });
+    expect(userUpdate).toHaveBeenCalledTimes(1);
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { points: { increment: 2 } },
+    });
+  });
+
+  it("uses persisted FREE_CREDIT over a mismatched refundKind points", async () => {
+    const txUpdateMany = vi.fn(async () => ({ count: 1 }));
+    const txFindUnique = vi.fn(async () => ({
+      userId: "user-1",
+      debitKind: "FREE_CREDIT",
+      pointsDebited: 0,
+    }));
+    const userUpdate = vi.fn(async () => ({ id: "user-1" }));
+    const tx = createFakeTx({
+      txUpdateMany,
+      txFindUnique,
+      update: userUpdate,
+    });
+    const store = createPrismaTreeRecommendationStore(
+      createFakeStorePrisma(tx),
+      { now: () => NOW },
+    );
+
+    const result = await store.failAndRefund({
+      requestId: "req-1",
+      error: "safe message",
+      refund: 2,
+      refundKind: "points",
+    });
+
+    expect(result).toEqual({ outcome: "failed", refunded: 0 });
+    expect(userUpdate).toHaveBeenCalledTimes(1);
+    expect(userUpdate).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { freeAiRecsRemaining: { increment: 1 } },
     });
   });
 

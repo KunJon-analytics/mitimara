@@ -209,6 +209,57 @@ describe("atomic point debits and P2025 handling", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/app");
   });
 
+  it("recommendTree forwards a valid optional requestId to the recommender", async () => {
+    const requestId = "11111111-1111-4111-8111-111111111111";
+    mocks.treeRequest.mockResolvedValueOnce({
+      success: true,
+      message: "Your tree recommendation is being processed",
+      requestId,
+    });
+
+    const result = await recommendTree({ ...TREE_PARAMS, requestId });
+
+    expect(mocks.treeRequest).toHaveBeenCalledWith({
+      ...EXPECTED_TREE_REQUEST,
+      requestId,
+    });
+    expect(result).toEqual({
+      success: true,
+      message: "Your tree recommendation is being processed",
+      requestId,
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app");
+  });
+
+  it("recommendTree rejects an invalid requestId UUID before auth or debiting", async () => {
+    const result = await recommendTree({
+      ...TREE_PARAMS,
+      requestId: "not-a-uuid",
+    });
+
+    expect(result).toEqual({ error: "Invalid params!", success: false });
+    expect(mocks.requireCaller).not.toHaveBeenCalled();
+    expect(mocks.treeRequest).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["NaN latitude", { ...TREE_PARAMS, latitude: Number.NaN }],
+    ["Infinity latitude", { ...TREE_PARAMS, latitude: Number.POSITIVE_INFINITY }],
+    ["NaN longitude", { ...TREE_PARAMS, longitude: Number.NaN }],
+    ["-Infinity longitude", { ...TREE_PARAMS, longitude: Number.NEGATIVE_INFINITY }],
+  ])(
+    "recommendTree rejects non-finite coordinates (%s) before auth or debiting",
+    async (_label, params) => {
+      const result = await recommendTree(params);
+
+      expect(result).toEqual({ error: "Invalid params!", success: false });
+      expect(mocks.requireCaller).not.toHaveBeenCalled();
+      expect(mocks.treeRequest).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
   it("recommendTree logs unexpected recommender throws and returns a generic error without revalidating", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
