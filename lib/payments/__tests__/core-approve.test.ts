@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { subscriptionConfig } from "@/config/rules";
 import { createTestPaymentHarness } from "@/lib/payments/testing";
@@ -389,6 +389,104 @@ describe("PaymentSettlement.approveU2A", () => {
       failure: "provider_unavailable",
       status: 503,
       retryable: true,
+    });
+  });
+
+  it.each([
+    [
+      "active_payment_exists",
+      409,
+      "payment_conflict",
+      "Another deposit payment is already in progress for this local bounty",
+    ],
+    ["bounty_not_found", 404, "not_found", "Local bounty not found"],
+    [
+      "bounty_forbidden",
+      403,
+      "forbidden",
+      "Only the local bounty creator can fund this bounty",
+    ],
+    [
+      "bounty_already_deposited",
+      409,
+      "bounty_already_deposited",
+      "Local bounty already has a deposit",
+    ],
+    [
+      "bounty_amount_mismatch",
+      400,
+      "amount_mismatch",
+      "Payment amount does not match the local bounty total",
+    ],
+    [
+      "bounty_expired",
+      409,
+      "payment_conflict",
+      "Local bounty end date has already passed. Update the bounty dates before depositing.",
+    ],
+    [
+      "conflict",
+      409,
+      "payment_conflict",
+      "Payment conflicts with an existing payment",
+    ],
+  ] as const)(
+    "maps reserveU2A result %s to %i %s",
+    async (reserveResult, status, failure, message) => {
+      const harness = createTestPaymentHarness({
+        seed: { bounties: [makeBounty()] },
+      });
+      harness.piPlatform.setPayment(
+        makePiPayment({
+          paymentId: "pay-bounty",
+          type: "LOCAL_BOUNTY",
+          amount: 10,
+          purposeId: "bounty-1",
+        }),
+      );
+      vi.spyOn(harness.stores.ports.payments, "reserveU2A").mockResolvedValue(
+        reserveResult,
+      );
+
+      const result = await harness.settlement.approveU2A(CALLER, "pay-bounty");
+
+      expect(result).toEqual({ ok: false, failure, status, message });
+      expect(
+        harness.piPlatform.calls.filter((call) => call.method === "approve"),
+      ).toHaveLength(0);
+    },
+  );
+
+  it("passes callerId and the captured now to reserveU2A", async () => {
+    const harness = createTestPaymentHarness({
+      seed: { bounties: [makeBounty()] },
+    });
+    harness.piPlatform.setPayment(
+      makePiPayment({
+        paymentId: "pay-bounty",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      }),
+    );
+    const reserveSpy = vi
+      .spyOn(harness.stores.ports.payments, "reserveU2A")
+      .mockResolvedValue("reserved");
+
+    const result = await harness.settlement.approveU2A(CALLER, "pay-bounty");
+
+    expect(result).toEqual({
+      ok: true,
+      paymentId: "pay-bounty",
+      alreadyApproved: false,
+    });
+    expect(reserveSpy).toHaveBeenCalledWith({
+      paymentId: "pay-bounty",
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+      callerId: CALLER.id,
+      now: harness.now(),
     });
   });
 });

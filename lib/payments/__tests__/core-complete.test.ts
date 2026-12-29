@@ -4,6 +4,7 @@ import { subscriptionConfig } from "@/config/rules";
 import { buildEventId, floorToStroops } from "@/lib/payments/rules";
 import {
   CALLER,
+  NOW,
   completionHarness,
   makeBounty,
   makePiPayment,
@@ -396,4 +397,159 @@ describe("PaymentSettlement.completeU2A and recoverIncomplete", () => {
     expect(harness.revalidatedCount).toBe(1);
   });
 
+  it("rejects completing a LOCAL_BOUNTY deposit after endDate without DB mutation or Pi /complete", async () => {
+    const { harness } = completionHarness({
+      payment: {
+        paymentId: "pay-1",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      },
+      seed: {
+        users: [makeUser({ points: 10 })],
+        bounties: [
+          makeBounty({
+            totalBounty: 10,
+            creatorId: CALLER.id,
+            endDate: new Date(NOW.getTime()),
+          }),
+        ],
+      },
+    });
+    const before = harness.stores.snapshot();
+
+    const result = await harness.settlement.completeU2A(CALLER, {
+      paymentId: "pay-1",
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "payment_conflict",
+      status: 409,
+      message:
+        "Local bounty end date has already passed. Update the bounty dates before depositing.",
+    });
+    expect(harness.stores.snapshot()).toEqual(before);
+    expect(harness.events.sent).toHaveLength(0);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "complete"),
+    ).toHaveLength(0);
+  });
+
+  it("rejects completing a LOCAL_BOUNTY deposit when totalBounty changed before completion", async () => {
+    const { harness } = completionHarness({
+      payment: {
+        paymentId: "pay-1",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      },
+      seed: {
+        users: [makeUser({ points: 10 })],
+        bounties: [
+          makeBounty({
+            totalBounty: 12,
+            creatorId: CALLER.id,
+          }),
+        ],
+      },
+    });
+    const before = harness.stores.snapshot();
+
+    const result = await harness.settlement.completeU2A(CALLER, {
+      paymentId: "pay-1",
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "amount_mismatch",
+      status: 400,
+      message: "Payment amount does not match the local bounty total",
+    });
+    expect(harness.stores.snapshot()).toEqual(before);
+    expect(harness.events.sent).toHaveLength(0);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "complete"),
+    ).toHaveLength(0);
+  });
+
+  it("rejects recoverIncomplete for a LOCAL_BOUNTY deposit with an expired endDate", async () => {
+    const { harness } = completionHarness({
+      payment: {
+        paymentId: "pay-1",
+        type: "LOCAL_BOUNTY",
+        amount: 10,
+        purposeId: "bounty-1",
+      },
+      seed: {
+        users: [makeUser({ points: 10 })],
+        bounties: [
+          makeBounty({
+            totalBounty: 10,
+            creatorId: CALLER.id,
+            endDate: new Date(NOW.getTime() - 1_000),
+          }),
+        ],
+      },
+    });
+    const before = harness.stores.snapshot();
+
+    const result = await harness.settlement.recoverIncomplete("pay-1");
+
+    expect(result).toMatchObject({
+      ok: false,
+      failure: "payment_conflict",
+      status: 409,
+    });
+    expect(harness.stores.snapshot()).toEqual(before);
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "complete"),
+    ).toHaveLength(0);
+  });
+
+  it.each([
+    {
+      label: "expired end date",
+      bounty: { endDate: new Date(NOW.getTime()) },
+    },
+    {
+      label: "changed totalBounty",
+      bounty: { totalBounty: 12 },
+    },
+  ])(
+    "in-memory completeU2A rejects LOCAL_BOUNTY invariants before mutating the payment: $label",
+    async ({ bounty }) => {
+      const { harness } = completionHarness({
+        payment: {
+          paymentId: "pay-1",
+          type: "LOCAL_BOUNTY",
+          amount: 10,
+          purposeId: "bounty-1",
+        },
+        seed: {
+          users: [makeUser({ points: 10 })],
+          bounties: [
+            makeBounty({
+              totalBounty: 10,
+              creatorId: CALLER.id,
+              ...bounty,
+            }),
+          ],
+        },
+      });
+      const before = harness.stores.snapshot();
+
+      await expect(
+        harness.stores.ports.payments.completeU2A({
+          paymentId: "pay-1",
+          txid: "tx-1",
+        }),
+      ).rejects.toMatchObject({
+        name: "PaymentPortError",
+        port: "store",
+        reason: "conflict",
+      });
+      expect(harness.stores.snapshot()).toEqual(before);
+    },
+  );
 });

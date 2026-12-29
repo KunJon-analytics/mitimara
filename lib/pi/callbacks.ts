@@ -19,8 +19,36 @@ export const onIncompletePaymentFound: OnIncompletePaymentFound = async (
 export type PiPaymentCallbackHooks = Readonly<{
   onCompleted?: () => void;
   onCancelled?: () => void;
+  onApprovalError?: (error: unknown) => void;
   successMessage?: string;
 }>;
+
+type CallbackErrorResponse = {
+  response?: {
+    data?: {
+      error?: unknown;
+      message?: unknown;
+    };
+  };
+};
+
+export function extractCallbackErrorMessage(
+  error: unknown,
+  fallback: string
+): string {
+  const data = (error as CallbackErrorResponse | null | undefined)?.response
+    ?.data;
+  if (typeof data?.error === "string" && data.error.trim().length > 0) {
+    return data.error.trim();
+  }
+  if (typeof data?.message === "string" && data.message.trim().length > 0) {
+    return data.message.trim();
+  }
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message.trim();
+  }
+  return fallback;
+}
 
 export function createPiPaymentCallbacks(
   accessToken: string,
@@ -43,8 +71,14 @@ export function createPiPaymentCallbacks(
     } catch (error) {
       console.error("onReadyForServerApproval", error);
       toast.error(
-        error instanceof Error ? error.message : "Failed to approve payment"
+        extractCallbackErrorMessage(error, "Failed to approve payment")
       );
+      try {
+        hooks?.onApprovalError?.(error);
+      } catch (hookError) {
+        console.error("onApprovalError hook failed", hookError);
+      }
+      throw error;
     }
   };
 
@@ -67,7 +101,7 @@ export function createPiPaymentCallbacks(
     } catch (error) {
       console.error("onReadyForServerCompletion", error);
       toast.error(
-        error instanceof Error ? error.message : "Failed to complete payment"
+        extractCallbackErrorMessage(error, "Failed to complete payment")
       );
     }
   };

@@ -73,8 +73,11 @@ export type UserDTO = {
 };
 
 export type PiCallbacks<T> = {
-  onReadyForServerApproval: (paymentId: string) => void;
-  onReadyForServerCompletion: (paymentId: string, txid: string) => void;
+  onReadyForServerApproval: (paymentId: string) => Promise<void> | void;
+  onReadyForServerCompletion: (
+    paymentId: string,
+    txid: string
+  ) => Promise<void> | void;
   onCancel: (paymentId: string) => Promise<unknown>;
   onError: (error: Error, payment?: PaymentDTO<T>) => void;
 };

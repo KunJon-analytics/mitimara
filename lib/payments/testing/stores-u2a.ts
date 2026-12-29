@@ -1,6 +1,6 @@
 import { operationalPointsConfig } from "@/config/rules";
 
-import { floorToStroops } from "../rules";
+import { floorToStroops, withinStroopTolerance } from "../rules";
 import {
   PaymentPortError,
   type DepositBountyRecord,
@@ -97,9 +97,52 @@ export function createInMemoryU2APorts(
           existing.status === "INITIALIZED" &&
           existing.type === input.type &&
           existing.purposeId === input.purposeId &&
-          Math.abs(existing.amount - input.amount) <= amountTolerance;
+          withinStroopTolerance(
+            existing.amount,
+            input.amount,
+            amountTolerance,
+          );
         return matches ? "already_reserved" : "conflict";
       }
+
+      if (input.type === "LOCAL_BOUNTY") {
+        const bounty = bounties.get(input.purposeId);
+        if (!bounty) {
+          return "bounty_not_found";
+        }
+        if (
+          input.callerId !== undefined &&
+          bounty.creatorId !== input.callerId
+        ) {
+          return "bounty_forbidden";
+        }
+        if (bounty.paymentId !== null) {
+          return "bounty_already_deposited";
+        }
+        if (
+          !withinStroopTolerance(
+            input.amount,
+            bounty.totalBounty,
+            amountTolerance,
+          )
+        ) {
+          return "bounty_amount_mismatch";
+        }
+        if (bounty.endDate.getTime() <= (input.now ?? clock()).getTime()) {
+          return "bounty_expired";
+        }
+        const activePayment = [...payments.values()].find(
+          (payment) =>
+            payment.type === "LOCAL_BOUNTY" &&
+            payment.purposeId === input.purposeId &&
+            payment.status !== "CANCELLED" &&
+            payment.paymentId !== input.paymentId,
+        );
+        if (activePayment) {
+          return "active_payment_exists";
+        }
+      }
+
       payments.set(input.paymentId, {
         paymentId: input.paymentId,
         amount: input.amount,
@@ -126,6 +169,52 @@ export function createInMemoryU2APorts(
       if (payment.status === "CANCELLED") {
         return { transitioned: false, status: "CANCELLED" };
       }
+
+      if (payment.type === "LOCAL_BOUNTY") {
+        const bounty = bounties.get(payment.purposeId);
+        if (!bounty) {
+          throw new PaymentPortError(
+            "store",
+            "conflict",
+            "Local bounty not found",
+          );
+        }
+        if (bounty.paymentId !== null) {
+          throw new PaymentPortError(
+            "store",
+            "conflict",
+            "Local bounty already has a deposit",
+          );
+        }
+        if (
+          !withinStroopTolerance(
+            payment.amount,
+            bounty.totalBounty,
+            amountTolerance,
+          )
+        ) {
+          throw new PaymentPortError(
+            "store",
+            "conflict",
+            "Payment amount does not match the local bounty total",
+          );
+        }
+        if (bounty.endDate.getTime() <= clock().getTime()) {
+          throw new PaymentPortError(
+            "store",
+            "conflict",
+            "Local bounty end date has already passed. Update the bounty dates before depositing.",
+          );
+        }
+        if (!users.has(bounty.creatorId)) {
+          throw new PaymentPortError(
+            "store",
+            "conflict",
+            "Local bounty creator not found",
+          );
+        }
+      }
+
       const completed: StoredPayment = {
         ...payment,
         status: "COMPLETED",

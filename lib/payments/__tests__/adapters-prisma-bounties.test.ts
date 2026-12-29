@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { setupStores } from "./fixtures";
+import { NOW, setupStores } from "./fixtures";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe("createPrismaPaymentStores — bounties", () => {
   it("reads deposit state, reads matching deposit record, and sets location", async () => {
@@ -77,7 +79,7 @@ describe("createPrismaPaymentStores — bounties", () => {
   });
 
   it("refunds the exact minCreatorPoints creator stake on LOCAL_BOUNTY completion", async () => {
-    const { stores, prisma } = setupStores();
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
       type: "LOCAL_BOUNTY",
@@ -87,6 +89,8 @@ describe("createPrismaPaymentStores — bounties", () => {
     prisma.localBounty.findUnique.mockResolvedValueOnce({
       totalBounty: 10,
       creatorId: "creator-1",
+      paymentId: null,
+      endDate: new Date(NOW.getTime() + DAY_MS),
     });
     prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
 
@@ -99,5 +103,31 @@ describe("createPrismaPaymentStores — bounties", () => {
       where: { id: "creator-1" },
       data: { points: { increment: 5 } },
     });
+  });
+
+  it("rejects completion when the bounty endDate has passed before booking tax or stake", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 10,
+      creatorId: "creator-1",
+      paymentId: null,
+      endDate: NOW,
+    });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+    });
+    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
   });
 });

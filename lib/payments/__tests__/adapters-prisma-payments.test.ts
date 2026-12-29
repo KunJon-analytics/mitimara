@@ -110,6 +110,229 @@ describe("createPrismaPaymentStores — payments", () => {
     );
   });
 
+  it("reserves LOCAL_BOUNTY payments inside a Serializable transaction after verifying bounty invariants", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      creatorId: "user-1",
+      paymentId: null,
+      totalBounty: 10,
+      endDate: new Date(NOW.getTime() + DAY_MS),
+    });
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+    prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-bounty" });
+
+    const result = await stores.payments.reserveU2A({
+      paymentId: "pay-bounty",
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+      callerId: "user-1",
+      now: NOW,
+    });
+
+    expect(result).toBe("reserved");
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.transactionCalls[0]).toEqual({
+      isolationLevel: "Serializable",
+    });
+    expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      select: {
+        creatorId: true,
+        paymentId: true,
+        totalBounty: true,
+        endDate: true,
+      },
+    });
+    expect(prisma.payment.findFirst).toHaveBeenCalledWith({
+      where: {
+        type: "LOCAL_BOUNTY",
+        purposeId: "bounty-1",
+        status: { not: "CANCELLED" },
+        paymentId: { not: "pay-bounty" },
+      },
+      select: { paymentId: true },
+    });
+    expect(prisma.payment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          paymentId: "pay-bounty",
+          amount: 10,
+          type: "LOCAL_BOUNTY",
+          purposeId: "bounty-1",
+          status: "INITIALIZED",
+        },
+      }),
+    );
+  });
+
+  it.each([
+    {
+      label: "missing bounty",
+      bounty: null,
+      expected: "bounty_not_found",
+    },
+    {
+      label: "wrong creator",
+      bounty: {
+        creatorId: "other-user",
+        paymentId: null,
+        totalBounty: 10,
+        endDate: new Date(NOW.getTime() + DAY_MS),
+      },
+      expected: "bounty_forbidden",
+    },
+    {
+      label: "already deposited bounty",
+      bounty: {
+        creatorId: "user-1",
+        paymentId: "pay-other",
+        totalBounty: 10,
+        endDate: new Date(NOW.getTime() + DAY_MS),
+      },
+      expected: "bounty_already_deposited",
+    },
+    {
+      label: "mismatched totalBounty",
+      bounty: {
+        creatorId: "user-1",
+        paymentId: null,
+        totalBounty: 11,
+        endDate: new Date(NOW.getTime() + DAY_MS),
+      },
+      expected: "bounty_amount_mismatch",
+    },
+    {
+      label: "expired endDate",
+      bounty: {
+        creatorId: "user-1",
+        paymentId: null,
+        totalBounty: 10,
+        endDate: NOW,
+      },
+      expected: "bounty_expired",
+    },
+  ])(
+    "classifies LOCAL_BOUNTY reservation invariant: $label -> $expected",
+    async ({ bounty, expected }) => {
+      const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+      prisma.payment.findUnique.mockResolvedValueOnce(null);
+      prisma.localBounty.findUnique.mockResolvedValueOnce(bounty);
+
+      const result = await stores.payments.reserveU2A({
+        paymentId: "pay-bounty",
+        type: "LOCAL_BOUNTY",
+        purposeId: "bounty-1",
+        amount: 10,
+        callerId: "user-1",
+        now: NOW,
+      });
+
+      expect(result).toBe(expected);
+      expect(prisma.payment.findFirst).not.toHaveBeenCalled();
+      expect(prisma.payment.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns active_payment_exists when another non-cancelled LOCAL_BOUNTY payment targets the bounty", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      creatorId: "user-1",
+      paymentId: null,
+      totalBounty: 10,
+      endDate: new Date(NOW.getTime() + DAY_MS),
+    });
+    prisma.payment.findFirst.mockResolvedValueOnce({ paymentId: "pay-other" });
+
+    const result = await stores.payments.reserveU2A({
+      paymentId: "pay-bounty",
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+      callerId: "user-1",
+      now: NOW,
+    });
+
+    expect(result).toBe("active_payment_exists");
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("retries reserveU2A LOCAL_BOUNTY reservations on P2034 serialization conflicts", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.$transaction
+      .mockRejectedValueOnce(p2034Error())
+      .mockImplementationOnce(
+        async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+      );
+    prisma.payment.findUnique.mockResolvedValueOnce(null);
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      creatorId: "user-1",
+      paymentId: null,
+      totalBounty: 10,
+      endDate: new Date(NOW.getTime() + DAY_MS),
+    });
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+    prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-bounty" });
+
+    const result = await stores.payments.reserveU2A({
+      paymentId: "pay-bounty",
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+      callerId: "user-1",
+      now: NOW,
+    });
+
+    expect(result).toBe("reserved");
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(prisma.$transaction).toHaveBeenNthCalledWith(
+      1,
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+    expect(prisma.$transaction).toHaveBeenNthCalledWith(
+      2,
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+  });
+
+  it("classifies a P2002 race during LOCAL_BOUNTY reservation by re-reading the payment", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        paymentId: "pay-bounty",
+        amount: 10,
+        type: "LOCAL_BOUNTY",
+        purposeId: "bounty-1",
+        status: "INITIALIZED",
+        txId: null,
+        isRefunded: false,
+      });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      creatorId: "user-1",
+      paymentId: null,
+      totalBounty: 10,
+      endDate: new Date(NOW.getTime() + DAY_MS),
+    });
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+    prisma.payment.create.mockRejectedValueOnce({ code: "P2002" });
+
+    const result = await stores.payments.reserveU2A({
+      paymentId: "pay-bounty",
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+      callerId: "user-1",
+      now: NOW,
+    });
+
+    expect(result).toBe("already_reserved");
+  });
+
   it("completes SUBSCRIBE payments in one interactive transaction", async () => {
     const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
@@ -239,7 +462,7 @@ describe("createPrismaPaymentStores — payments", () => {
   });
 
   it("completes LOCAL_BOUNTY payments and books the floored tax + exact creator stake refund", async () => {
-    const { stores, prisma } = setupStores();
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
       type: "LOCAL_BOUNTY",
@@ -249,6 +472,8 @@ describe("createPrismaPaymentStores — payments", () => {
     prisma.localBounty.findUnique.mockResolvedValueOnce({
       totalBounty: 29.99,
       creatorId: "creator-1",
+      paymentId: null,
+      endDate: new Date(NOW.getTime() + DAY_MS),
     });
     prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
 
@@ -262,6 +487,15 @@ describe("createPrismaPaymentStores — payments", () => {
       type: "LOCAL_BOUNTY",
       purposeId: "bounty-1",
       amount: 29.99,
+    });
+    expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
+      where: { id: "bounty-1" },
+      select: {
+        totalBounty: true,
+        creatorId: true,
+        endDate: true,
+        paymentId: true,
+      },
     });
     expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
       where: { id: "bounty-1", paymentId: null },
@@ -315,7 +549,7 @@ describe("createPrismaPaymentStores — payments", () => {
   });
 
   it("rolls back when a LOCAL_BOUNTY creator row is missing", async () => {
-    const { stores, prisma } = setupStores();
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
       type: "LOCAL_BOUNTY",
@@ -325,6 +559,8 @@ describe("createPrismaPaymentStores — payments", () => {
     prisma.localBounty.findUnique.mockResolvedValueOnce({
       totalBounty: 10,
       creatorId: "missing-creator",
+      paymentId: null,
+      endDate: new Date(NOW.getTime() + DAY_MS),
     });
     prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
@@ -347,7 +583,7 @@ describe("createPrismaPaymentStores — payments", () => {
   });
 
   it("rolls back when the bounty was already deposited", async () => {
-    const { stores, prisma } = setupStores();
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
     prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
     prisma.payment.findUnique.mockResolvedValueOnce({
       type: "LOCAL_BOUNTY",
@@ -357,6 +593,8 @@ describe("createPrismaPaymentStores — payments", () => {
     prisma.localBounty.findUnique.mockResolvedValueOnce({
       totalBounty: 10,
       creatorId: "creator-1",
+      paymentId: null,
+      endDate: new Date(NOW.getTime() + DAY_MS),
     });
     prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 0 });
 
@@ -367,6 +605,88 @@ describe("createPrismaPaymentStores — payments", () => {
       port: "store",
       reason: "conflict",
     });
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects LOCAL_BOUNTY completion when endDate has passed and rolls back the transaction", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 10,
+      creatorId: "creator-1",
+      paymentId: null,
+      endDate: NOW,
+    });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+      message:
+        "Local bounty end date has already passed. Update the bounty dates before depositing.",
+    });
+    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects LOCAL_BOUNTY completion when totalBounty changed and rolls back the transaction", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 12,
+      creatorId: "creator-1",
+      paymentId: null,
+      endDate: new Date(NOW.getTime() + DAY_MS),
+    });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+      message: "Payment amount does not match the local bounty total",
+    });
+    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects LOCAL_BOUNTY completion when the bounty already has a paymentId", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "LOCAL_BOUNTY",
+      purposeId: "bounty-1",
+      amount: 10,
+    });
+    prisma.localBounty.findUnique.mockResolvedValueOnce({
+      totalBounty: 10,
+      creatorId: "creator-1",
+      paymentId: "pay-other",
+      endDate: new Date(NOW.getTime() + DAY_MS),
+    });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-1", txid: "tx-1" }),
+    ).rejects.toMatchObject({
+      name: "PaymentPortError",
+      port: "store",
+      reason: "conflict",
+      message: "Local bounty already has a deposit",
+    });
+    expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
   });
 

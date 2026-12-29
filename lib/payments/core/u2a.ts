@@ -36,6 +36,7 @@ export function createU2APaymentMethods(
     paymentId: string,
   ): Promise<Settled<{ paymentId: string; alreadyApproved: boolean }>> {
     try {
+      const currentNow = (deps.now ?? (() => new Date()))();
       const piPayment = await piPlatform.getPayment(paymentId);
       const bounty =
         piPayment.type === "LOCAL_BOUNTY"
@@ -46,24 +47,10 @@ export function createU2APaymentMethods(
         piPayment,
         caller,
         bounty,
-        now: (deps.now ?? (() => new Date()))(),
+        now: currentNow,
       });
       if (!approval.ok) {
         return approval;
-      }
-
-      if (approval.type === "LOCAL_BOUNTY") {
-        const activeForBounty = await stores.payments.findActiveByPurpose(
-          "LOCAL_BOUNTY",
-          approval.purposeId,
-        );
-        if (activeForBounty && activeForBounty.paymentId !== paymentId) {
-          return paymentFailure(
-            "payment_conflict",
-            409,
-            "Another deposit payment is already in progress for this local bounty",
-          );
-        }
       }
 
       if (piPayment.status.cancelled || piPayment.status.userCancelled) {
@@ -125,18 +112,53 @@ export function createU2APaymentMethods(
         type: approval.type,
         purposeId: approval.purposeId,
         amount: approval.amount,
+        callerId: caller.id,
+        now: currentNow,
       });
 
-      if (reserveResult === "conflict") {
-        return paymentFailure(
-          "payment_conflict",
-          409,
-          "Payment conflicts with an existing payment",
-        );
-      }
-
-      if (reserveResult === "already_reserved") {
-        return approveOnPiIfNeeded();
+      switch (reserveResult) {
+        case "reserved":
+          break;
+        case "already_reserved":
+          return approveOnPiIfNeeded();
+        case "conflict":
+          return paymentFailure(
+            "payment_conflict",
+            409,
+            "Payment conflicts with an existing payment",
+          );
+        case "active_payment_exists":
+          return paymentFailure(
+            "payment_conflict",
+            409,
+            "Another deposit payment is already in progress for this local bounty",
+          );
+        case "bounty_not_found":
+          return paymentFailure("not_found", 404, "Local bounty not found");
+        case "bounty_forbidden":
+          return paymentFailure(
+            "forbidden",
+            403,
+            "Only the local bounty creator can fund this bounty",
+          );
+        case "bounty_already_deposited":
+          return paymentFailure(
+            "bounty_already_deposited",
+            409,
+            "Local bounty already has a deposit",
+          );
+        case "bounty_amount_mismatch":
+          return paymentFailure(
+            "amount_mismatch",
+            400,
+            "Payment amount does not match the local bounty total",
+          );
+        case "bounty_expired":
+          return paymentFailure(
+            "payment_conflict",
+            409,
+            "Local bounty end date has already passed. Update the bounty dates before depositing.",
+          );
       }
 
       if (!piPayment.status.developerApproved) {
@@ -270,6 +292,47 @@ export function createU2APaymentMethods(
       }
 
       const txid = verification.txid;
+
+      if (dbPayment.type === "LOCAL_BOUNTY") {
+        const bounty = await stores.bounties.getDepositState(
+          dbPayment.purposeId,
+        );
+        if (!bounty) {
+          return paymentFailure("not_found", 404, "Local bounty not found");
+        }
+        if (bounty.paymentId !== null && bounty.paymentId !== paymentId) {
+          return paymentFailure(
+            "bounty_already_deposited",
+            409,
+            "Local bounty already has a deposit",
+          );
+        }
+        if (
+          !withinStroopTolerance(
+            dbPayment.amount,
+            bounty.totalBounty,
+            config.amountTolerance,
+          )
+        ) {
+          return paymentFailure(
+            "amount_mismatch",
+            400,
+            "Payment amount does not match the local bounty total",
+          );
+        }
+        const currentNow = (deps.now ?? (() => new Date()))();
+        if (
+          bounty.endDate &&
+          bounty.endDate.getTime() <= currentNow.getTime()
+        ) {
+          return paymentFailure(
+            "payment_conflict",
+            409,
+            "Local bounty end date has already passed. Update the bounty dates before depositing.",
+          );
+        }
+      }
+
       const completion = await stores.payments.completeU2A({
         paymentId,
         txid,

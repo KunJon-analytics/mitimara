@@ -123,6 +123,16 @@ const DepositBountyModal = ({
           createPiPaymentCallbacks(accessToken, {
             onCompleted,
             onCancelled: () => setOpen(false),
+            onApprovalError: () => {
+              setOpen(false);
+              queryClient.invalidateQueries({
+                queryKey: ["bounty-draft", bountyId, session.id],
+              });
+              queryClient.invalidateQueries({
+                queryKey: ["my-bounty-drafts", session.id],
+              });
+              router.refresh();
+            },
             successMessage:
               "Local Bounty deposit confirmed. Your Local Bounty is activating.",
           }),

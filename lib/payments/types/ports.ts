@@ -118,7 +118,20 @@ export type ReserveU2AInput = Readonly<{
   type: U2APaymentType;
   purposeId: string;
   amount: number;
+  callerId?: string;
+  now?: Date;
 }>;
+
+export type ReserveU2AResult =
+  | "reserved"
+  | "already_reserved"
+  | "conflict"
+  | "active_payment_exists"
+  | "bounty_not_found"
+  | "bounty_forbidden"
+  | "bounty_already_deposited"
+  | "bounty_amount_mismatch"
+  | "bounty_expired";
 
 export type CompleteU2AInput = Readonly<{
   paymentId: string;
@@ -147,9 +160,7 @@ export type PiPaymentStorePort = {
     type: string,
     purposeId: string,
   ): Promise<StoredPayment | null>;
-  reserveU2A(
-    input: ReserveU2AInput,
-  ): Promise<"reserved" | "already_reserved" | "conflict">;
+  reserveU2A(input: ReserveU2AInput): Promise<ReserveU2AResult>;
   completeU2A(input: CompleteU2AInput): Promise<CompleteU2AResult>;
   cancelU2A(
     paymentId: string,

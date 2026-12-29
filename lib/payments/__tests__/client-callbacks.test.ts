@@ -138,16 +138,136 @@ describe("Pi client payment callbacks", () => {
     expect(mocks.toastError).toHaveBeenCalledTimes(1);
   });
 
-  it("does not emit an unhandled rejection when /payments/approve rejects", async () => {
+  it("rethrows /payments/approve rejection, toasts its message, and invokes onApprovalError", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const callbacks = await loadCallbacks();
-    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
-    mocks.post.mockRejectedValueOnce(new Error("approve failed"));
+    const onApprovalError = vi.fn();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err", {
+      onApprovalError,
+    });
+    const error = new Error("approve failed");
+    mocks.post.mockRejectedValueOnce(error);
 
     await expect(
       piCallbacks.onReadyForServerApproval("pay-4")
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow("approve failed");
 
     expect(mocks.toastError).toHaveBeenCalledTimes(1);
+    expect(mocks.toastError).toHaveBeenCalledWith("approve failed");
+    expect(onApprovalError).toHaveBeenCalledTimes(1);
+    expect(onApprovalError).toHaveBeenCalledWith(error);
+    expect(errorSpy).toHaveBeenCalledWith("onReadyForServerApproval", error);
+    errorSpy.mockRestore();
+  });
+
+  it("prefers response.data.error and response.data.message when approval fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
+
+    const errorResponse = {
+      response: {
+        data: {
+          error:
+            "Local bounty end date has already passed. Update the bounty dates before depositing.",
+          message: "fallback message",
+        },
+      },
+    };
+    mocks.post.mockRejectedValueOnce(errorResponse);
+
+    await expect(
+      piCallbacks.onReadyForServerApproval("pay-response-error"),
+    ).rejects.toBe(errorResponse);
+    expect(mocks.toastError).toHaveBeenLastCalledWith(
+      "Local bounty end date has already passed. Update the bounty dates before depositing.",
+    );
+
+    const messageResponse = {
+      response: {
+        data: { message: "Payment already approved on another device" },
+      },
+    };
+    mocks.post.mockRejectedValueOnce(messageResponse);
+
+    await expect(
+      piCallbacks.onReadyForServerApproval("pay-response-message"),
+    ).rejects.toBe(messageResponse);
+    expect(mocks.toastError).toHaveBeenLastCalledWith(
+      "Payment already approved on another device",
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("isolates onApprovalError hook errors while still rethrowing the approval error", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const onApprovalError = vi.fn(() => {
+      throw new Error("UI callback failed");
+    });
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err", {
+      onApprovalError,
+    });
+    const error = {
+      response: { data: { error: "Local bounty already has a deposit" } },
+    };
+    mocks.post.mockRejectedValueOnce(error);
+
+    await expect(
+      piCallbacks.onReadyForServerApproval("pay-hook-fail"),
+    ).rejects.toBe(error);
+
+    expect(onApprovalError).toHaveBeenCalledWith(error);
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      "Local bounty already has a deposit",
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      "onApprovalError hook failed",
+      expect.any(Error),
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("extracts response.data.error and message when completion fails while resolving undefined", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
+
+    mocks.post.mockRejectedValueOnce({
+      response: { data: { error: "Completion rejected by server" } },
+    });
+    await expect(
+      piCallbacks.onReadyForServerCompletion("pay-c-error", "tx-c-error"),
+    ).resolves.toBeUndefined();
+    expect(mocks.toastError).toHaveBeenLastCalledWith(
+      "Completion rejected by server",
+    );
+
+    mocks.post.mockRejectedValueOnce({
+      response: { data: { message: "Completion message fallback" } },
+    });
+    await expect(
+      piCallbacks.onReadyForServerCompletion("pay-c-message", "tx-c-message"),
+    ).resolves.toBeUndefined();
+    expect(mocks.toastError).toHaveBeenLastCalledWith(
+      "Completion message fallback",
+    );
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("falls back to the generic approval message for blank errors", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const callbacks = await loadCallbacks();
+    const piCallbacks = callbacks.createPiPaymentCallbacks("token-err");
+    mocks.post.mockRejectedValueOnce(new Error("   "));
+
+    await expect(
+      piCallbacks.onReadyForServerApproval("pay-blank"),
+    ).rejects.toThrow();
+
+    expect(mocks.toastError).toHaveBeenCalledWith("Failed to approve payment");
+    errorSpy.mockRestore();
   });
 
   it("cancels with Bearer header, toasts cancellation, and returns the promise", async () => {

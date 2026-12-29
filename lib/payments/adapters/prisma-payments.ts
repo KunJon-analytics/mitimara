@@ -19,6 +19,7 @@ import {
   type LocalBountyStorePort,
   type PaymentStores,
   type PiPaymentStorePort,
+  type ReserveU2AResult,
   type StoredPayment,
 } from "../types";
 
@@ -103,9 +104,7 @@ export function createPrismaPaymentPorts(
       return match ? toStoredPayment(match) : null;
     },
 
-    async reserveU2A(input): Promise<
-      "reserved" | "already_reserved" | "conflict"
-    > {
+    async reserveU2A(input): Promise<ReserveU2AResult> {
       const classify = (existing: PaymentRow): "already_reserved" | "conflict" => {
         if (
           existing.status === "INITIALIZED" &&
@@ -122,26 +121,119 @@ export function createPrismaPaymentPorts(
         return "conflict";
       };
 
-      const existing = await prisma.payment.findUnique({
-        where: { paymentId: input.paymentId },
-        select: PAYMENT_SELECT,
-      });
-      if (existing) {
-        return classify(existing);
+      if (input.type !== "LOCAL_BOUNTY") {
+        const existing = await prisma.payment.findUnique({
+          where: { paymentId: input.paymentId },
+          select: PAYMENT_SELECT,
+        });
+        if (existing) {
+          return classify(existing);
+        }
+
+        try {
+          await prisma.payment.create({
+            data: {
+              paymentId: input.paymentId,
+              amount: input.amount,
+              type: input.type as PiTransactionType,
+              purposeId: input.purposeId,
+              status: "INITIALIZED",
+            },
+            select: { paymentId: true },
+          });
+          return "reserved";
+        } catch (error) {
+          if (isP2002Error(error)) {
+            const raced = await prisma.payment.findUnique({
+              where: { paymentId: input.paymentId },
+              select: PAYMENT_SELECT,
+            });
+            return raced ? classify(raced) : "conflict";
+          }
+          throw error;
+        }
       }
 
       try {
-        await prisma.payment.create({
-          data: {
-            paymentId: input.paymentId,
-            amount: input.amount,
-            type: input.type as PiTransactionType,
-            purposeId: input.purposeId,
-            status: "INITIALIZED",
-          },
-          select: { paymentId: true },
-        });
-        return "reserved";
+        return await withSerializableRetry(() =>
+          prisma.$transaction(
+            async (tx): Promise<ReserveU2AResult> => {
+              const existing = await tx.payment.findUnique({
+                where: { paymentId: input.paymentId },
+                select: PAYMENT_SELECT,
+              });
+              if (existing) {
+                return classify(existing);
+              }
+
+              const bounty = await tx.localBounty.findUnique({
+                where: { id: input.purposeId },
+                select: {
+                  creatorId: true,
+                  paymentId: true,
+                  totalBounty: true,
+                  endDate: true,
+                },
+              });
+              if (!bounty) {
+                return "bounty_not_found";
+              }
+
+              if (
+                input.callerId !== undefined &&
+                bounty.creatorId !== input.callerId
+              ) {
+                return "bounty_forbidden";
+              }
+
+              if (bounty.paymentId !== null) {
+                return "bounty_already_deposited";
+              }
+
+              if (
+                !withinStroopTolerance(
+                  input.amount,
+                  bounty.totalBounty,
+                  AMOUNT_TOLERANCE,
+                )
+              ) {
+                return "bounty_amount_mismatch";
+              }
+
+              if (
+                bounty.endDate.getTime() <= (input.now ?? clock()).getTime()
+              ) {
+                return "bounty_expired";
+              }
+
+              const activePayment = await tx.payment.findFirst({
+                where: {
+                  type: "LOCAL_BOUNTY",
+                  purposeId: input.purposeId,
+                  status: { not: "CANCELLED" },
+                  paymentId: { not: input.paymentId },
+                },
+                select: { paymentId: true },
+              });
+              if (activePayment) {
+                return "active_payment_exists";
+              }
+
+              await tx.payment.create({
+                data: {
+                  paymentId: input.paymentId,
+                  amount: input.amount,
+                  type: input.type as PiTransactionType,
+                  purposeId: input.purposeId,
+                  status: "INITIALIZED",
+                },
+                select: { paymentId: true },
+              });
+              return "reserved";
+            },
+            { isolationLevel: "Serializable" },
+          ),
+        );
       } catch (error) {
         if (isP2002Error(error)) {
           const raced = await prisma.payment.findUnique({
@@ -246,13 +338,51 @@ export function createPrismaPaymentPorts(
             } else if (payment.type === "LOCAL_BOUNTY") {
               const bounty = await tx.localBounty.findUnique({
                 where: { id: payment.purposeId },
-                select: { totalBounty: true, creatorId: true },
+                select: {
+                  totalBounty: true,
+                  creatorId: true,
+                  endDate: true,
+                  paymentId: true,
+                },
               });
               if (!bounty) {
                 throw new PaymentPortError(
                   "store",
                   "conflict",
                   "Local bounty not found",
+                );
+              }
+
+              if (bounty.paymentId !== null) {
+                throw new PaymentPortError(
+                  "store",
+                  "conflict",
+                  "Local bounty already has a deposit",
+                );
+              }
+
+              if (
+                !withinStroopTolerance(
+                  payment.amount,
+                  bounty.totalBounty,
+                  AMOUNT_TOLERANCE,
+                )
+              ) {
+                throw new PaymentPortError(
+                  "store",
+                  "conflict",
+                  "Payment amount does not match the local bounty total",
+                );
+              }
+
+              if (
+                bounty.endDate instanceof Date &&
+                bounty.endDate.getTime() <= clock().getTime()
+              ) {
+                throw new PaymentPortError(
+                  "store",
+                  "conflict",
+                  "Local bounty end date has already passed. Update the bounty dates before depositing.",
                 );
               }
 
