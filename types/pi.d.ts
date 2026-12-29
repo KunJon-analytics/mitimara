@@ -110,5 +110,3 @@ declare global {
     Pi: PiSDK;
   }
 }
-
-export type LocalNursery = { address: string; name: string; distance: string };

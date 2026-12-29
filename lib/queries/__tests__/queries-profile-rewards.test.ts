@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  MAX_PROFILE_TREE_RECOMMENDATIONS,
   queryReferralLeaderboard,
   queryReferrer,
   queryUserProfile,
@@ -81,6 +82,7 @@ describe("profile queries", () => {
     const result = await queryUserProfile(db, "u1");
     const args = lastArgs(db.user.findUnique);
 
+    expect(MAX_PROFILE_TREE_RECOMMENDATIONS).toBe(50);
     expect(args.select).toMatchObject({
       supporterUntil: true,
       freeAiRecsRemaining: true,
@@ -92,7 +94,12 @@ describe("profile queries", () => {
         },
       },
       treeRecommendations: {
-        select: { recommendedAt: true },
+        select: {
+          recommendedAt: true,
+          debitKind: true,
+          pointsDebited: true,
+        },
+        take: 50,
       },
     });
     expect(result?.supporterUntil).toBe(supporterUntil);
@@ -308,24 +315,34 @@ describe("rewards queries", () => {
     expect(result?.piTransactionLink).toBe("https://explorer.example/tx/tx-1");
   });
 
-  it("queryCompletedTreeRecommendation uses 22 explicit fields and requires COMPLETED", async () => {
+  it("queryCompletedTreeRecommendation uses 25 explicit fields and requires COMPLETED", async () => {
     const db = createFakeDb();
     db.treeRecommendation.findUnique.mockResolvedValue({
       id: "r1",
       status: "COMPLETED",
-      localNurseries: [],
+      userId: "u1",
+      recommendedClimate: "Tropical",
+      latitude: -1.2921,
+      longitude: 36.8219,
     });
 
     const result = await queryCompletedTreeRecommendation(db, "r1");
     const args = lastArgs(db.treeRecommendation.findUnique);
 
     expect(result?.id).toBe("r1");
-    expect(Object.keys(args.select)).toHaveLength(22);
-    expect(args.select).not.toHaveProperty("userId");
+    expect(Object.keys(args.select)).toHaveLength(25);
+    expect(args.select).toMatchObject({
+      userId: true,
+      recommendedClimate: true,
+      latitude: true,
+      longitude: true,
+    });
+    expect(args.select).not.toHaveProperty("localNurseries");
+    expect(args.select).not.toHaveProperty("plantingTutorialUrl");
     expect(args.select).not.toHaveProperty("error");
     expect(args.select).not.toHaveProperty("requestId");
-    expect(args.select).not.toHaveProperty("latitude");
-    expect(args.select).not.toHaveProperty("longitude");
+    expect(args.select).not.toHaveProperty("debitKind");
+    expect(args.select).not.toHaveProperty("pointsDebited");
 
     db.treeRecommendation.findUnique.mockResolvedValue({
       id: "r2",

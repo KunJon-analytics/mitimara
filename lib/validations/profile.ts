@@ -41,6 +41,8 @@ export const profileSchema = z
         longitude: z.number().min(-180).max(180),
         status: z.nativeEnum($Enums.TreeRecommendationStatus),
         recommendedAt: z.coerce.date().optional(),
+        debitKind: z.nativeEnum($Enums.RecommendationDebitKind).nullable().optional(),
+        pointsDebited: z.number().nullable().optional(),
       })
       .array(),
   })

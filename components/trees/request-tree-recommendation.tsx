@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Crosshair, Leaf, MapPin, Sparkles } from "lucide-react";
@@ -45,6 +45,35 @@ type RequestTreeRecommendationProps = {
   initialCoordinates?: Coordinates | null;
   redirectToRecommendations?: boolean;
 };
+
+export function createClientRequestId(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.getRandomValues === "function"
+  ) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const random = (Math.random() * 16) | 0;
+    const value = char === "x" ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
 
 function parseStrictNumber(raw: string): number {
   const trimmed = raw.trim();
@@ -98,10 +127,12 @@ export function RequestTreeRecommendation({
     initialCoordinates ? String(initialCoordinates.longitude) : "",
   );
   const [isPending, startTransition] = useTransition();
+  const requestIdRef = useRef<string | null>(null);
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
     if (nextOpen) {
+      requestIdRef.current = createClientRequestId();
       if (initialCoordinates) {
         setMode("coordinates");
         setManualLatitude(String(initialCoordinates.latitude));
@@ -145,6 +176,17 @@ export function RequestTreeRecommendation({
       : manualCoordinatesValid
         ? { latitude: parsedLatitude, longitude: parsedLongitude }
         : null;
+
+  const selectedCoordinatesKey = selectedCoordinates
+    ? `${selectedCoordinates.latitude},${selectedCoordinates.longitude}`
+    : null;
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    requestIdRef.current = createClientRequestId();
+  }, [open, mode, selectedCoordinatesKey]);
 
   function requestGpsLocation() {
     if (
@@ -198,6 +240,8 @@ export function RequestTreeRecommendation({
     }
 
     const target = selectedCoordinates;
+    const requestId =
+      requestIdRef.current ?? (requestIdRef.current = createClientRequestId());
 
     startTransition(async () => {
       try {
@@ -205,12 +249,18 @@ export function RequestTreeRecommendation({
           latitude: target.latitude,
           longitude: target.longitude,
           accessToken,
+          requestId,
         });
+
+        // Rotate only after a definitive server response. A thrown network
+        // timeout keeps the same key so a manual retry cannot double-charge.
+        requestIdRef.current = createClientRequestId();
 
         if (response.success) {
           toast.success("Tree Recommendation requested", {
-            description:
-              "We'll notify you when your Tree Recommendation is ready.",
+            description: redirectToRecommendations
+              ? "Generating your guide now. Watch the Tree Recommendations page for updates."
+              : "Generating your guide now. This page checks for updates automatically.",
           });
           queryClient.invalidateQueries({
             queryKey: ["profile", session.id],
@@ -261,7 +311,7 @@ export function RequestTreeRecommendation({
           <CredenzaTitle>Request a Tree Recommendation</CredenzaTitle>
           <CredenzaDescription>
             Get a Tree species recommendation for a planting site based on
-            climate, soil conditions, and local ecosystem.
+            your planting coordinates and regional climate.
           </CredenzaDescription>
         </CredenzaHeader>
 

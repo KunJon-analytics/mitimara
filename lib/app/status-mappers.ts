@@ -398,6 +398,57 @@ export function getExchangeStatusMeta(
   }
 }
 
+const SAFE_RECOMMENDATION_FAILURE_TEXT =
+  "We couldn't generate a tree recommendation right now. Please try again later.";
+const RECOMMENDATION_ERROR_MAX_LENGTH = 200;
+const RECOMMENDATION_ERROR_UNSAFE_PATTERNS: readonly RegExp[] = [
+  /[\r\n]/,
+  /https?:\/\//i,
+  /[{}]/,
+  /\bat\s+\S+/,
+  /\b(?:Error|TypeError|ReferenceError|SyntaxError|Prisma\w*)\s*:/i,
+  /\bPrisma\b/i,
+  /\bP20\d{2}\b/,
+  /\bstatus\s*code\b/i,
+  /\b(?:401|403|429|500|502|503|504)\b/,
+  /\b(?:ECONN\w*|ETIMEDOUT|ENOTFOUND)\b/i,
+  /\b(?:api[_ -]?key|token|bearer|openrouter|nanogpt|unsplash|inngest)\b/i,
+];
+
+/**
+ * Guards legacy/free-form Tree Recommendation error strings before rendering:
+ * returns a short plain-language message, or null when the string is generic,
+ * blank, or could leak stack, database, provider, or HTTP internals.
+ */
+export function sanitizeRecommendationErrorDisplay(
+  raw: string | null | undefined,
+): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+
+  if (trimmed === SAFE_RECOMMENDATION_FAILURE_TEXT) {
+    return null;
+  }
+
+  if (trimmed.length > RECOMMENDATION_ERROR_MAX_LENGTH) {
+    return null;
+  }
+
+  if (
+    RECOMMENDATION_ERROR_UNSAFE_PATTERNS.some((pattern) => pattern.test(trimmed))
+  ) {
+    return null;
+  }
+
+  return trimmed;
+}
+
 export function getRecommendationStatusMeta(
   status: TreeRecommendationStatus,
 ): StatusMeta {

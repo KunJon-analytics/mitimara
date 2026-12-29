@@ -238,6 +238,8 @@ export type UserProfile = {
     longitude: number;
     status: $Enums.TreeRecommendationStatus;
     recommendedAt?: Date;
+    debitKind?: $Enums.RecommendationDebitKind | null;
+    pointsDebited?: number | null;
   }[];
 };
 
@@ -390,6 +392,7 @@ export type ParticipantRewardDetail = {
 
 export type CompletedTreeRecommendation = {
   id: string;
+  userId: string;
   status: $Enums.TreeRecommendationStatus;
   commonName: string | null;
   scientificName: string | null;
@@ -404,13 +407,15 @@ export type CompletedTreeRecommendation = {
   growthRate: string | null;
   matureHeight: string | null;
   matureWidth: string | null;
+  recommendedClimate: string | null;
   nativeToRegion: boolean;
   indigenousUses: string | null;
   carbonSequestration: string | null;
   wildlifeValue: string | null;
   otherBenefits: string | null;
-  localNurseries: unknown;
   recommendationReason: string | null;
+  latitude: number;
+  longitude: number;
 };
 
 export type ReportDetails = {

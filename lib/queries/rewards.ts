@@ -33,6 +33,7 @@ type PaymentRecord = { txId: string | null } | null;
 
 export const COMPLETED_TREE_RECOMMENDATION_SELECT = {
   id: true,
+  userId: true,
   status: true,
   commonName: true,
   scientificName: true,
@@ -47,13 +48,15 @@ export const COMPLETED_TREE_RECOMMENDATION_SELECT = {
   growthRate: true,
   matureHeight: true,
   matureWidth: true,
+  recommendedClimate: true,
   nativeToRegion: true,
   indigenousUses: true,
   carbonSequestration: true,
   wildlifeValue: true,
   otherBenefits: true,
-  localNurseries: true,
   recommendationReason: true,
+  latitude: true,
+  longitude: true,
 } as const;
 
 export async function queryExchangeDetails(

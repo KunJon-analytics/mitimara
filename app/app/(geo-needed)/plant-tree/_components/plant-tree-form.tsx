@@ -21,6 +21,7 @@ import {
   trustTierConfig,
 } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
+import { evaluateRecommendedSiteMismatch } from "@/lib/app/recommendation-handoff";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import { computeEffectiveStake } from "@/lib/trees/rules/trust";
 import ConfirmTreeModal from "./confirm-tree-modal";
@@ -33,9 +34,15 @@ type LocalHunt = {
   creatorId?: string;
 };
 
+type RecommendedSite = {
+  latitude: number;
+  longitude: number;
+};
+
 type PlantTreeFormProps = {
   localhunt?: LocalHunt;
   initialSpecies?: string;
+  recommendedCoordinates?: RecommendedSite;
 };
 
 function FormSkeleton() {
@@ -57,7 +64,11 @@ function FormSkeleton() {
   );
 }
 
-const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
+const PlantTreeForm = ({
+  localhunt,
+  initialSpecies,
+  recommendedCoordinates,
+}: PlantTreeFormProps) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isSubmitting, startTransition] = useTransition();
@@ -67,6 +78,9 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
     const trimmed = initialSpecies?.trim();
     return trimmed ? trimmed.slice(0, 120) : undefined;
   });
+  const [recommendedSite, setRecommendedSite] = useState<
+    RecommendedSite | undefined
+  >(() => recommendedCoordinates);
 
   const {
     session,
@@ -100,6 +114,16 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
         })
       : null;
   const canPlantTreeForBounty = !localhunt || Boolean(withinBounty?.withinEvent);
+  const siteMismatch =
+    recommendedSite && latitude !== null && longitude !== null
+      ? {
+          ...evaluateRecommendedSiteMismatch({
+            recommended: recommendedSite,
+            current: { latitude, longitude },
+          }),
+          recommended: recommendedSite,
+        }
+      : null;
 
   async function handleConfirm() {
     if (isCreator) {
@@ -195,7 +219,10 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
             </span>
             <button
               type="button"
-              onClick={() => setRecommendedSpecies(undefined)}
+              onClick={() => {
+                setRecommendedSpecies(undefined);
+                setRecommendedSite(undefined);
+              }}
               aria-label={`Dismiss recommended species ${recommendedSpecies}`}
               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -230,6 +257,33 @@ const PlantTreeForm = ({ localhunt, initialSpecies }: PlantTreeFormProps) => {
           earns staged Pi payouts instead.
         </p>
       </div>
+
+      {siteMismatch?.isMismatch ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="font-medium leading-snug text-foreground tabular-nums">
+              Your live location is {siteMismatch.distanceKm.toFixed(1)} km
+              from the recommended planting site.
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Recommended site:{" "}
+              <span className="font-mono tabular-nums text-foreground">
+                {siteMismatch.recommended.latitude.toFixed(4)},{" "}
+                {siteMismatch.recommended.longitude.toFixed(4)}
+              </span>
+              . You can still record a tree here if this is the exact spot you
+              mean to plant.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {isCreator ? (
         <div

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, Coins, Leaf, MapPin, RefreshCw } from "lucide-react";
 
@@ -23,12 +23,29 @@ import {
 } from "@/components/ui/card";
 import { TREE_RECOMMENDATION_COST } from "@/config/rules";
 import useProfile from "@/hooks/queries/use-profile";
-import { isActiveSupporter } from "@/lib/app/status-mappers";
+import { buildPlantTreeRecommendationHref } from "@/lib/app/recommendation-handoff";
+import {
+  isActiveSupporter,
+  sanitizeRecommendationErrorDisplay,
+} from "@/lib/app/status-mappers";
 import RecommendationsListSkeleton from "./recommendation-list-skeleton";
 import RecommendationStatusBadge from "./recommendation-status-badge";
 
 const POLL_INTERVAL_MS = 15_000;
 const MAX_POLL_ATTEMPTS = 40;
+
+function getRefundCopy(recommendation: {
+  debitKind?: "FREE_CREDIT" | "POINTS" | null;
+  pointsDebited?: number | null;
+}): string {
+  if (recommendation.debitKind === "FREE_CREDIT") {
+    return "Your free Supporter AI credit was refunded automatically. Retry This Location starts a new request.";
+  }
+  if (recommendation.debitKind === "POINTS") {
+    return `Your ${recommendation.pointsDebited ?? TREE_RECOMMENDATION_COST} Ecosystem Points were refunded automatically. Retry This Location starts a new request.`;
+  }
+  return "Your Ecosystem Points or free Supporter AI credit was refunded automatically. Retry This Location starts a new request.";
+}
 
 function RecommendationsList() {
   const { session, isPending: isSessionPending } = useCurrentSession();
@@ -40,24 +57,44 @@ function RecommendationsList() {
     refetch,
   } = useProfile();
   const pollAttemptsRef = useRef(0);
+  const lastPendingSignatureRef = useRef("");
+  const [pausedSignature, setPausedSignature] = useState<string | null>(null);
 
   const recommendations = data?.treeRecommendations ?? [];
-  const hasPending = recommendations.some(
-    (recommendation) => recommendation.status === "PENDING",
-  );
+  const pendingSignature = recommendations
+    .filter((recommendation) => recommendation.status === "PENDING")
+    .map((recommendation) => recommendation.id)
+    .sort()
+    .join(",");
+  const hasPending = pendingSignature.length > 0;
+  const pollingPaused = hasPending && pausedSignature === pendingSignature;
   const supporterActive = isActiveSupporter(data?.supporterUntil);
   const freeRecs = supporterActive ? (data?.freeAiRecsRemaining ?? 0) : 0;
+  const bankedFreeRecs = !supporterActive
+    ? (data?.freeAiRecsRemaining ?? 0)
+    : 0;
   const points = data?.points ?? 0;
 
   useEffect(() => {
     if (!hasPending) {
       pollAttemptsRef.current = 0;
+      lastPendingSignatureRef.current = "";
+      return;
+    }
+
+    if (lastPendingSignatureRef.current !== pendingSignature) {
+      lastPendingSignatureRef.current = pendingSignature;
+      pollAttemptsRef.current = 0;
+    }
+
+    if (pollingPaused) {
       return;
     }
 
     const interval = window.setInterval(() => {
       if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) {
         window.clearInterval(interval);
+        setPausedSignature(pendingSignature);
         return;
       }
       pollAttemptsRef.current += 1;
@@ -65,7 +102,7 @@ function RecommendationsList() {
     }, POLL_INTERVAL_MS);
 
     return () => window.clearInterval(interval);
-  }, [hasPending, refetch]);
+  }, [hasPending, pendingSignature, pollingPaused, refetch]);
 
   if (isSessionPending) {
     return <RecommendationsListSkeleton />;
@@ -129,6 +166,12 @@ function RecommendationsList() {
               <span className="tabular-nums text-muted-foreground">
                 {points} pts · {TREE_RECOMMENDATION_COST} pts per recommendation
               </span>
+              {bankedFreeRecs > 0 ? (
+                <span className="tabular-nums text-muted-foreground">
+                  · {bankedFreeRecs} banked free AI rec
+                  {bankedFreeRecs === 1 ? "" : "s"} (renew Supporter to use)
+                </span>
+              ) : null}
               <Link
                 href="/app/rewards"
                 className="text-xs font-medium text-foreground underline underline-offset-4 hover:text-primary"
@@ -143,6 +186,8 @@ function RecommendationsList() {
           variant="outline"
           className="min-h-11 shrink-0"
           onClick={() => {
+            pollAttemptsRef.current = 0;
+            setPausedSignature(null);
             void refetch();
           }}
           disabled={isFetching}
@@ -157,7 +202,9 @@ function RecommendationsList() {
 
       <p className="text-sm text-muted-foreground">
         {hasPending
-          ? "A Tree Recommendation is generating. This page checks for updates every 15 seconds."
+          ? pollingPaused
+            ? "Auto-refresh paused after 10 minutes. Use Refresh Status to check again — any stuck request is automatically refunded after 15 minutes."
+            : "A Tree Recommendation is generating. This page checks for updates every 15 seconds."
           : "Location-based species recommendations and planting guides tailored to each request."}
       </p>
 
@@ -172,112 +219,118 @@ function RecommendationsList() {
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {recommendations.map((recommendation) => (
-            <Card key={recommendation.id} className="flex h-full flex-col">
-              <CardHeader className="space-y-2">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
-                    {recommendation.commonName || "Tree Recommendation"}
-                  </CardTitle>
-                  <RecommendationStatusBadge
-                    status={recommendation.status}
-                  />
-                </div>
-                <CardDescription>
-                  {recommendation.scientificName ? (
-                    <em>{recommendation.scientificName}</em>
-                  ) : recommendation.status === "PENDING" ? (
-                    "Our AI is analyzing your location data..."
-                  ) : (
-                    "No scientific name recorded."
-                  )}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex-1 space-y-3">
-                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="font-mono text-xs tabular-nums">
-                    {recommendation.latitude.toFixed(4)},{" "}
-                    {recommendation.longitude.toFixed(4)}
-                  </span>
-                </p>
+          {recommendations.map((recommendation) => {
+            const safeError = sanitizeRecommendationErrorDisplay(
+              recommendation.error,
+            );
+            const refundCopy = getRefundCopy(recommendation);
 
-                {recommendation.status === "PENDING" && (
-                  <div className="rounded-sm border border-border bg-muted p-3 text-sm text-muted-foreground">
-                    <p>
-                      Your Tree Recommendation is being generated. This
-                      typically takes 1–2 minutes.
-                    </p>
+            return (
+              <Card key={recommendation.id} className="flex h-full flex-col">
+                <CardHeader className="space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                      {recommendation.commonName || "Tree Recommendation"}
+                    </CardTitle>
+                    <RecommendationStatusBadge
+                      status={recommendation.status}
+                    />
                   </div>
-                )}
+                  <CardDescription>
+                    {recommendation.scientificName ? (
+                      <em>{recommendation.scientificName}</em>
+                    ) : recommendation.status === "PENDING" ? (
+                      "Our AI is analyzing your location data..."
+                    ) : (
+                      "No scientific name recorded."
+                    )}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 space-y-3">
+                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-xs tabular-nums">
+                      {recommendation.latitude.toFixed(4)},{" "}
+                      {recommendation.longitude.toFixed(4)}
+                    </span>
+                  </p>
 
-                {recommendation.status === "COMPLETED" &&
-                  recommendation.description && (
-                    <p className="line-clamp-3 text-sm leading-relaxed text-foreground">
-                      {recommendation.description}
-                    </p>
-                  )}
-
-                {recommendation.status === "FAILED" && (
-                  <div className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
-                    <p>
-                      This Tree Recommendation could not be generated. Request
-                      a new one when you are ready.
-                    </p>
-                    {recommendation.error ? (
-                      <p className="mt-1 font-medium">
-                        Details: {recommendation.error}
+                  {recommendation.status === "PENDING" && (
+                    <div className="rounded-sm border border-border bg-muted p-3 text-sm text-muted-foreground">
+                      <p>
+                        Your Tree Recommendation is being generated. This
+                        typically takes 1–2 minutes.
                       </p>
-                    ) : null}
-                  </div>
-                )}
-              </CardContent>
-              <CardFooter className="mt-auto pt-4">
-                {recommendation.status === "COMPLETED" && (
-                  <div className="flex w-full flex-col gap-2 sm:flex-row">
-                    <Button asChild className="min-h-11 flex-1">
-                      <Link href={`/app/recommended-tree/${recommendation.id}`}>
-                        <Leaf className="h-4 w-4" aria-hidden="true" />
-                        View Full Recommendation
-                      </Link>
-                    </Button>
-                    {recommendation.commonName?.trim() ? (
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="min-h-11 sm:shrink-0"
-                      >
-                        <Link
-                          href={`/app/plant-tree?species=${encodeURIComponent(recommendation.commonName.trim())}`}
-                        >
-                          Plant
+                    </div>
+                  )}
+
+                  {recommendation.status === "COMPLETED" &&
+                    recommendation.description && (
+                      <p className="line-clamp-3 text-sm leading-relaxed text-foreground">
+                        {recommendation.description}
+                      </p>
+                    )}
+
+                  {recommendation.status === "FAILED" && (
+                    <div className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
+                      <p className="tabular-nums">{refundCopy}</p>
+                      {safeError ? (
+                        <p className="mt-1 font-medium">Details: {safeError}</p>
+                      ) : null}
+                    </div>
+                  )}
+                </CardContent>
+                <CardFooter className="mt-auto pt-4">
+                  {recommendation.status === "COMPLETED" && (
+                    <div className="flex w-full flex-col gap-2 sm:flex-row">
+                      <Button asChild className="min-h-11 flex-1">
+                        <Link href={`/app/recommended-tree/${recommendation.id}`}>
+                          <Leaf className="h-4 w-4" aria-hidden="true" />
+                          View Full Recommendation
                         </Link>
                       </Button>
-                    ) : null}
-                  </div>
-                )}
+                      {recommendation.commonName?.trim() ? (
+                        <Button
+                          asChild
+                          variant="outline"
+                          className="min-h-11 sm:shrink-0"
+                        >
+                          <Link
+                            href={buildPlantTreeRecommendationHref({
+                              species: recommendation.commonName,
+                              latitude: recommendation.latitude,
+                              longitude: recommendation.longitude,
+                            })}
+                          >
+                            Plant
+                          </Link>
+                        </Button>
+                      ) : null}
+                    </div>
+                  )}
 
-                {recommendation.status === "PENDING" && (
-                  <Button disabled className="min-h-11 w-full">
-                    <Clock className="h-4 w-4" aria-hidden="true" />
-                    Generating...
-                  </Button>
-                )}
+                  {recommendation.status === "PENDING" && (
+                    <Button disabled className="min-h-11 w-full">
+                      <Clock className="h-4 w-4" aria-hidden="true" />
+                      Generating...
+                    </Button>
+                  )}
 
-                {recommendation.status === "FAILED" && (
-                  <RequestTreeRecommendation
-                    buttonLabel="Retry This Location"
-                    buttonVariant="outline"
-                    initialCoordinates={{
-                      latitude: recommendation.latitude,
-                      longitude: recommendation.longitude,
-                    }}
-                    className="min-h-11 w-full"
-                  />
-                )}
-              </CardFooter>
-            </Card>
-          ))}
+                  {recommendation.status === "FAILED" && (
+                    <RequestTreeRecommendation
+                      buttonLabel="Retry This Location"
+                      buttonVariant="outline"
+                      initialCoordinates={{
+                        latitude: recommendation.latitude,
+                        longitude: recommendation.longitude,
+                      }}
+                      className="min-h-11 w-full"
+                    />
+                  )}
+                </CardFooter>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

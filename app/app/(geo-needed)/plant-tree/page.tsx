@@ -3,6 +3,7 @@ import { CheckCircle2, Image as ImageIcon, MapPin } from "lucide-react";
 
 import { PageHeader } from "@/components/app/operate-primitives";
 import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
+import { parsePlantTreeRecommendationParams } from "@/lib/app/recommendation-handoff";
 import PlantTreeForm from "./_components/plant-tree-form";
 import PlantTreeInfo from "./_components/plant-tree-info";
 import TreeLocationContainer from "./_components/tree-location-container";
@@ -19,14 +20,17 @@ const PLANTING_STEPS = [
 ] as const;
 
 type PlantTreePageProps = {
-  searchParams: Promise<{ species?: string | string[] }>;
+  searchParams: Promise<{
+    species?: string | string[];
+    lat?: string | string[];
+    lng?: string | string[];
+  }>;
 };
 
 export default async function PlantTree({ searchParams }: PlantTreePageProps) {
   const resolvedSearchParams = await searchParams;
-  const rawSpecies = resolvedSearchParams.species;
-  const speciesValue = Array.isArray(rawSpecies) ? rawSpecies[0] : rawSpecies;
-  const initialSpecies = speciesValue?.trim().slice(0, 120) || undefined;
+  const { initialSpecies, recommendedCoordinates } =
+    parsePlantTreeRecommendationParams(resolvedSearchParams);
 
   return (
     <div className="space-y-6">
@@ -82,7 +86,10 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
 
       <div className="space-y-4">
         <TreeLocationContainer />
-        <PlantTreeForm initialSpecies={initialSpecies} />
+        <PlantTreeForm
+          initialSpecies={initialSpecies}
+          recommendedCoordinates={recommendedCoordinates}
+        />
       </div>
     </div>
   );

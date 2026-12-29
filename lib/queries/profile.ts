@@ -30,6 +30,8 @@ type RewardsUserRecord = {
   pointsExchanges: UserExchangeHistoryItem[];
 };
 
+export const MAX_PROFILE_TREE_RECOMMENDATIONS = 50;
+
 type ProfileUserRecord = UserProfile & { username?: string | null };
 
 type ReferralGroupRow = {
@@ -76,8 +78,11 @@ export async function queryUserProfile(
           longitude: true,
           description: true,
           error: true,
+          debitKind: true,
+          pointsDebited: true,
         },
         orderBy: { updatedAt: "desc" },
+        take: MAX_PROFILE_TREE_RECOMMENDATIONS,
       },
     } satisfies Prisma.UserSelect,
   })) as ProfileUserRecord | null;
