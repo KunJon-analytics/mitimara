@@ -16,6 +16,17 @@ describe("overlay overflow safeguards", () => {
     expect(classes).toContain("overflow-y-auto");
     expect(classes).toContain("overscroll-contain");
 
+    const closeIndex = source.indexOf("<DialogPrimitive.Close");
+    expect(closeIndex).toBeGreaterThan(-1);
+    const closeWrapperStart = source.lastIndexOf("<div", closeIndex);
+    expect(closeWrapperStart).toBeGreaterThan(-1);
+    const closeWrapper = source.slice(closeWrapperStart, closeIndex);
+    expect(closeWrapper).toContain("sticky");
+    expect(closeWrapper).toContain("top-0");
+
+    const childrenIndex = source.indexOf("{children}");
+    expect(childrenIndex).toBeGreaterThan(closeIndex);
+
     const headerMatch = source.match(
       /const DialogHeader =[\s\S]*?DialogHeader\.displayName/,
     );

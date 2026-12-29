@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import useCurrentSession from "@/components/providers/session-provider";
+import axiosClient from "@/lib/axios-client";
 import { createPiPaymentCallbacks } from "@/lib/pi/callbacks";
 import {
   classifyPaymentStartError,
@@ -64,6 +65,7 @@ export function usePiPayment(options?: {
   const callbackSettledRef = useRef(false);
   const attemptIdRef = useRef(0);
   const lastAttemptRef = useRef<PaymentAttempt | null>(null);
+  const lastPaymentIdRef = useRef<string | null>(null);
 
   const isBusy =
     flowState.phase === "reauthenticating" ||
@@ -180,7 +182,8 @@ export function usePiPayment(options?: {
           paymentData,
           createPiPaymentCallbacks(activeToken, {
             successMessage: callbacks?.successMessage,
-            onApprovalStarted: () => {
+            onApprovalStarted: (paymentId) => {
+              lastPaymentIdRef.current = paymentId;
               setCurrentFlowState({
                 phase: "approving",
                 message: "Approving payment with MitiMara...",
@@ -200,6 +203,7 @@ export function usePiPayment(options?: {
             },
             onCompleted: () => {
               if (isCurrentAttempt()) {
+                lastPaymentIdRef.current = null;
                 callbackSettledRef.current = true;
                 setFlowState({
                   phase: "succeeded",
@@ -212,6 +216,7 @@ export function usePiPayment(options?: {
             },
             onCancelled: () => {
               if (isCurrentAttempt()) {
+                lastPaymentIdRef.current = null;
                 callbackSettledRef.current = true;
                 setFlowState({
                   phase: "cancelled",
@@ -307,6 +312,7 @@ export function usePiPayment(options?: {
       attemptIdRef.current += 1;
       const attemptId = attemptIdRef.current;
       lastAttemptRef.current = { buildPayment, callbacks };
+      lastPaymentIdRef.current = null;
       callbackSettledRef.current = false;
       try {
         await performPayment(buildPayment, callbacks, attemptId);
@@ -365,11 +371,16 @@ export function usePiPayment(options?: {
       }
 
       const attempt = lastAttemptRef.current;
+      attemptIdRef.current += 1;
+      const attemptId = attemptIdRef.current;
       setFlowState({
         phase: "reauthenticating",
         message: "Restoring your Pi session...",
       });
       const auth = await reauthenticateForPayments();
+      if (attemptId !== attemptIdRef.current) {
+        return;
+      }
       if (!auth.ok) {
         if (auth.reason === "no_pi_sdk") {
           setFlowState({ phase: "no_pi_sdk", message: auth.message });
@@ -396,13 +407,39 @@ export function usePiPayment(options?: {
         );
         return;
       }
+      if (lastPaymentIdRef.current) {
+        const priorPaymentId = lastPaymentIdRef.current;
+        lastPaymentIdRef.current = null;
+        let res: { data?: unknown } | undefined;
+        try {
+          res = await axiosClient.post("/payments/incomplete", {
+            paymentId: priorPaymentId,
+          });
+        } catch (error) {
+          console.error("Failed to reconcile incomplete payment", error);
+        }
+        if (attemptId !== attemptIdRef.current) {
+          return;
+        }
+        const outcome = (res?.data as { outcome?: string } | undefined)
+          ?.outcome;
+        if (outcome === "completed" || outcome === "already_completed") {
+          const message =
+            "Your previous payment was already completed — no second payment was started.";
+          setFlowState({ phase: "restored", message });
+          toast.success(message);
+          attempt?.callbacks?.onSessionRestored?.();
+          return;
+        }
+      }
+      if (attemptId !== attemptIdRef.current) {
+        return;
+      }
       if (!attempt) {
         setFlowState({ phase: "idle" });
         return;
       }
       callbackSettledRef.current = false;
-      attemptIdRef.current += 1;
-      const attemptId = attemptIdRef.current;
       await performPayment(attempt.buildPayment, attempt.callbacks, attemptId, {
         accessToken: auth.accessToken,
         sessionId: auth.session.id,
@@ -443,6 +480,7 @@ export function usePiPayment(options?: {
 
   const reset = useCallback(() => {
     attemptIdRef.current += 1;
+    lastPaymentIdRef.current = null;
     callbackSettledRef.current = false;
     setFlowState({ phase: "idle" });
   }, []);

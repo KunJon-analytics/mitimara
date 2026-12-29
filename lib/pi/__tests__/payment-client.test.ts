@@ -276,6 +276,45 @@ describe("Pi SDK store", () => {
     expect(getPiSdkStatus()).toBe("ready");
   });
 
+  it("deduplicates concurrent retryLoadPiSdk script injections", async () => {
+    type FakeScript = {
+      src?: string;
+      async?: boolean;
+      onload?: (() => void) | null;
+      onerror?: (() => void) | null;
+      setAttribute: ReturnType<typeof vi.fn>;
+      parentNode?: unknown;
+    };
+    const windowObject: { Pi?: unknown } = {};
+    const appendedScripts: FakeScript[] = [];
+    const head = {
+      appendChild: vi.fn((node: FakeScript) => {
+        node.parentNode = { removeChild: vi.fn() };
+        appendedScripts.push(node);
+        return node;
+      }),
+      removeChild: vi.fn((node: FakeScript) => node),
+    };
+    const createElement = vi.fn(() => {
+      const script: FakeScript = { setAttribute: vi.fn() };
+      return script;
+    });
+    vi.stubGlobal("window", windowObject);
+    vi.stubGlobal("document", { createElement, head });
+
+    const first = retryLoadPiSdk(false, 1000);
+    const second = retryLoadPiSdk(false, 1000);
+
+    expect(createElement).toHaveBeenCalledTimes(1);
+    expect(appendedScripts).toHaveLength(1);
+
+    windowObject.Pi = makePi();
+    appendedScripts[0].onload?.();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    expect(createElement).toHaveBeenCalledTimes(1);
+  });
+
   it("returns false when polling times out", async () => {
     vi.stubGlobal("window", {});
 

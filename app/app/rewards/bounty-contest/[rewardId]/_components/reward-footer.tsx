@@ -194,7 +194,12 @@ const RewardFooter = ({
                   type="button"
                   className="min-h-10 sm:min-h-11"
                   onClick={() => {
-                    void login();
+                    void (async () => {
+                      await login({
+                        redirect: `/app/rewards/bounty-contest/${rewardId}`,
+                      });
+                      router.refresh();
+                    })();
                   }}
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />

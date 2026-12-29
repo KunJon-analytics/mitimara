@@ -181,7 +181,14 @@ export default function RewardsDashboard() {
   }
 
   async function handleClaimRefill() {
-    if (!accessToken || claimingRefill) return;
+    if (!accessToken) {
+      const message =
+        "Your session expired. Sign in with Pi to claim your top-up.";
+      toast.error(message);
+      setClaimFeedback({ tone: "error", message, needsAuth: true });
+      return;
+    }
+    if (claimingRefill) return;
     setClaimingRefill(true);
     try {
       const result = await claimOperationalRefill(accessToken);

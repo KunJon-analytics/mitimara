@@ -7,6 +7,8 @@ import {
   startTransition,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -144,6 +146,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const { data, status, mutate, mutateAsync, mutateStatus, isLoading } =
     useSession(accessToken);
   const isPending = isLoading || mutateStatus === "pending";
+  const lastKnownUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (data?.isLoggedIn && data.id) {
+      lastKnownUserIdRef.current = data.id;
+    }
+  }, [data?.isLoggedIn, data?.id]);
 
   const completeExternalSignIn = useCallback(
     (token: string) => {
@@ -160,6 +169,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     setAccessToken("");
     setHasNativePaymentsAuth(false);
+    lastKnownUserIdRef.current = null;
     for (const queryKey of [
       ["session"],
       ["profile"],
@@ -342,11 +352,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
 
     const currentSession = data || defaultSession;
+    const previousUserId =
+      (currentSession.isLoggedIn && currentSession.id) ||
+      lastKnownUserIdRef.current;
     const accountChanged = Boolean(
-      currentSession.isLoggedIn &&
-        currentSession.id &&
-        parsed.data.id !== currentSession.id,
+      previousUserId && parsed.data.id !== previousUserId,
     );
+    lastKnownUserIdRef.current = parsed.data.id;
 
     setAccessToken(authResult.accessToken);
     setHasNativePaymentsAuth(true);

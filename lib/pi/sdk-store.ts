@@ -3,6 +3,7 @@ export type PiSdkStatus = "loading" | "ready" | "unavailable";
 let status: PiSdkStatus = "loading";
 let initialized = false;
 let initFailed = false;
+let inFlightRetry: Promise<boolean> | null = null;
 const listeners = new Set<() => void>();
 
 function setStatus(next: PiSdkStatus): void {
@@ -138,6 +139,10 @@ export async function retryLoadPiSdk(
     return false;
   }
 
+  if (inFlightRetry) {
+    return inFlightRetry;
+  }
+
   if (typeof window.Pi === "object" && window.Pi !== null) {
     if (initFailed) {
       initialized = false;
@@ -153,7 +158,7 @@ export async function retryLoadPiSdk(
 
   setStatus("loading");
 
-  return new Promise<boolean>((resolve) => {
+  inFlightRetry = new Promise<boolean>((resolve) => {
     const script = document.createElement("script");
     script.src = "https://sdk.minepi.com/pi-sdk.js";
     script.async = true;
@@ -167,6 +172,7 @@ export async function retryLoadPiSdk(
         return;
       }
       settled = true;
+      inFlightRetry = null;
       if (timer !== null) {
         clearTimeout(timer);
       }
@@ -197,11 +203,13 @@ export async function retryLoadPiSdk(
 
     document.head.appendChild(script);
   });
+  return inFlightRetry;
 }
 
 export function resetPiSdkStoreForTests(): void {
   status = "loading";
   initialized = false;
   initFailed = false;
+  inFlightRetry = null;
   listeners.clear();
 }

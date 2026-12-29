@@ -41,11 +41,6 @@ type DepositBountyProps = ButtonProps & {
   endDate?: Date | string;
 };
 
-function formatPi(value: number): string {
-  if (!Number.isFinite(value)) return "0";
-  return String(Math.round(value * 1e7) / 1e7);
-}
-
 const DepositBountyModal = ({
   className,
   bountyId,
@@ -166,14 +161,14 @@ const DepositBountyModal = ({
           disabled={disabled || isSessionPending}
         >
           <Pi className="h-4 w-4" aria-hidden="true" />
-          Deposit π{formatPi(amount)} to Activate
+          Deposit π{formatPiForMemo(amount)} to Activate
         </Button>
       </CredenzaTrigger>
       <CredenzaContent noInteractOutside={payment.isSettling}>
         <CredenzaHeader>
           <CredenzaTitle>Activate Local Bounty</CredenzaTitle>
           <CredenzaDescription>
-            Deposit π{formatPi(amount)} to make{" "}
+            Deposit π{formatPiForMemo(amount)} to make{" "}
             <span className="font-semibold text-foreground">
               {bountyTitle}
             </span>{" "}
@@ -196,7 +191,7 @@ const DepositBountyModal = ({
                 Pi Pool
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
-                π {formatPi(amount)}
+                π {formatPiForMemo(amount)}
               </dd>
             </div>
             <div className="rounded-sm border border-border bg-muted/40 p-3">
@@ -204,7 +199,7 @@ const DepositBountyModal = ({
                 {feePercent}% Service Fee
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
-                π {formatPi(tax)}
+                π {formatPiForMemo(tax)}
               </dd>
             </div>
             <div className="rounded-sm border border-border bg-muted/40 p-3">
@@ -212,7 +207,7 @@ const DepositBountyModal = ({
                 Pi for Rewards
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
-                π {formatPi(netEscrow)}
+                π {formatPiForMemo(netEscrow)}
               </dd>
             </div>
           </dl>
@@ -291,7 +286,7 @@ const DepositBountyModal = ({
                   {payment.isBusy ? (
                     <LoadingAnimation />
                   ) : (
-                    `Deposit π${formatPi(amount)}`
+                    `Deposit π${formatPiForMemo(amount)}`
                   )}
                 </Button>
               </>
