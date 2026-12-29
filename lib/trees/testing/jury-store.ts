@@ -416,6 +416,17 @@ export function createInMemoryJuryStore(
               "Honeypot milestone is no longer available",
             );
           }
+          const tree = state.trees.get(target.treeId);
+          const bounty = tree?.localBountyId
+            ? state.localBounties.get(tree.localBountyId)
+            : undefined;
+          if (bounty?.creatorId === input.stewardId) {
+            return failure(
+              "forbidden",
+              403,
+              "Local bounty creators cannot verify trees in their own bounty",
+            );
+          }
           const expected = target.status === "VERIFIED_AUTHENTIC";
           const passed = input.isAuthentic === expected;
           const thirtyDaysAgo = now.getTime() - 30 * DAY_MS;

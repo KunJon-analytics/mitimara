@@ -468,7 +468,15 @@ export function createJuryStore(
             const target = assignment.honeypotMilestoneId
               ? await tx.treeMilestone.findUnique({
                   where: { id: assignment.honeypotMilestoneId },
-                  select: { id: true, status: true },
+                  select: {
+                    id: true,
+                    status: true,
+                    tree: {
+                      select: {
+                        localBounty: { select: { creatorId: true } },
+                      },
+                    },
+                  },
                 })
               : null;
             if (
@@ -480,6 +488,13 @@ export function createJuryStore(
                 "assignment_not_active",
                 409,
                 "Honeypot milestone is no longer available",
+              );
+            }
+            if (target.tree?.localBounty?.creatorId === input.stewardId) {
+              return failure(
+                "forbidden",
+                403,
+                "Local bounty creators cannot verify trees in their own bounty",
               );
             }
             const expected = target.status === "VERIFIED_AUTHENTIC";

@@ -365,6 +365,83 @@ describe("local bounty creator self-dealing ban — in-memory harness", () => {
     expect(harness.stores.users.get(CREATOR_ID)?.points).toBe(20);
     expect(harness.stores.snapshot().milestoneVerifications).toHaveLength(0);
   });
+
+  it("submitJuryVote rejects a bounty creator on a pre-existing honeypot assignment without debiting, updating trust, or awarding HONEYPOT_PASS shares", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ id: "planter-1", username: "planter", points: 10 }),
+          makeStewardUser(),
+        ],
+        localBounties: [
+          makeBounty({ id: "bounty-1", creatorId: CREATOR_ID }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            planterId: "planter-1",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            localBountyId: "bounty-1",
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-honeypot",
+            treeId: "tree-1",
+            status: "VERIFIED_AUTHENTIC",
+            verifiedAt: daysFromNow(-1),
+          }),
+        ],
+        media: [makeImageMedia("media-honeypot", "milestone-honeypot")],
+        juryAssignments: [
+          makeJuryAssignment({
+            id: "jury-1",
+            stewardId: CREATOR_ID,
+            milestoneId: null,
+            honeypotMilestoneId: "milestone-honeypot",
+            isHoneypot: true,
+          }),
+        ],
+        rewardEpochs: [
+          {
+            id: "epoch-1",
+            epochNumber: 1,
+            status: "OPEN",
+            startsAt: daysFromNow(-1),
+            endsAt: daysFromNow(27),
+            workBudgetPi: 100,
+            policingBudgetPi: 10,
+            referralBudgetPi: 10,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+      },
+    });
+
+    const result = await harness.lifecycle.submitJuryVote(CREATOR, {
+      assignmentId: "jury-1",
+      isAuthentic: true,
+    });
+
+    expect(result).toEqual(VERIFICATION_ERROR);
+    const user = harness.stores.users.get(CREATOR_ID);
+    expect(user?.points).toBe(20);
+    expect(user?.trustScore).toBe(95);
+    expect(user?.stewardSuspendedUntil ?? null).toBeNull();
+    const snapshot = harness.stores.snapshot();
+    expect(snapshot.juryAssignments).toMatchObject([
+      { id: "jury-1", status: "ASSIGNED", passedHoneypot: null },
+    ]);
+    expect(snapshot.milestoneVerifications).toHaveLength(0);
+    expect(
+      snapshot.epochShares.filter(
+        (share) => share.sourceType === "HONEYPOT_PASS",
+      ),
+    ).toHaveLength(0);
+  });
 });
 
 describe("local bounty creator self-dealing ban — Prisma adapters", () => {
@@ -732,6 +809,60 @@ describe("local bounty creator self-dealing ban — Prisma adapters", () => {
       },
     });
     expect(mock.callsFor("user.updateMany")).toHaveLength(0);
+    expect(mock.callsFor("milestoneVerification.create")).toHaveLength(0);
+  });
+
+  it("submitJuryVote selects honeypot tree.bounty.creatorId and rejects the creator before scoring or awarding shares", async () => {
+    const mock = createPrismaMock();
+    mock.on("juryAssignment.findUnique", () => ({
+      id: "jury-1",
+      stewardId: CREATOR_ID,
+      milestoneId: null,
+      honeypotMilestoneId: "milestone-honeypot",
+      isHoneypot: true,
+      status: "ASSIGNED",
+      expiresAt: daysFromNow(1),
+    }));
+    mock.on("user.findUnique", () => ({
+      id: CREATOR_ID,
+      points: 20,
+      trustScore: 95,
+      trustTier: "STEWARD",
+      accurateVerifications: 10,
+      totalVerifications: 10,
+      createdAt: daysFromNow(-60),
+      stewardSuspendedUntil: null,
+    }));
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-honeypot",
+      status: "VERIFIED_AUTHENTIC",
+      tree: {
+        localBounty: { creatorId: CREATOR_ID },
+      },
+    }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.lifecycle.submitJuryVote(
+      {
+        stewardId: CREATOR_ID,
+        assignmentId: "jury-1",
+        isAuthentic: true,
+      },
+      NOW,
+    );
+
+    expect(result).toEqual(VERIFICATION_ERROR);
+    expect(argsAt(mock, "treeMilestone.findUnique").select).toMatchObject({
+      tree: {
+        select: {
+          localBounty: { select: { creatorId: true } },
+        },
+      },
+    });
+    expect(mock.callsFor("juryAssignment.count")).toHaveLength(0);
+    expect(mock.callsFor("user.updateMany")).toHaveLength(0);
+    expect(mock.callsFor("juryAssignment.updateMany")).toHaveLength(0);
+    expect(mock.callsFor("epochShare.createMany")).toHaveLength(0);
     expect(mock.callsFor("milestoneVerification.create")).toHaveLength(0);
   });
 });
