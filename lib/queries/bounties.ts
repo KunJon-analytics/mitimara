@@ -1,4 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
+import {
+  getTrancheUnlockDate,
+  type SurvivalTrancheStage,
+} from "@/lib/local-bounty/utils";
+import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules/bounty-finality";
 import type {
   BountyCardItem,
   BountyHuntDetail,
@@ -27,6 +32,9 @@ type BountyQueryDb = {
   };
   payment?: {
     findFirst(args: unknown): Promise<unknown>;
+  };
+  tree?: {
+    count(args: unknown): Promise<number>;
   };
 };
 
@@ -58,9 +66,16 @@ export const LOCAL_BOUNTY_SUMMARY_SELECT = {
   mode: true,
 } as const satisfies Prisma.LocalBountySelect;
 
+const TRANCHE_STAGES: readonly SurvivalTrancheStage[] = [
+  "PLANTING",
+  "SURVIVAL_90D",
+  "SURVIVAL_365D",
+];
+
 export async function queryBountyHuntById(
   db: BountyQueryDb,
   id: string,
+  now: Date = new Date(),
 ): Promise<BountyHuntDetail | null> {
   const row = (await db.localBounty.findUnique({
     where: { id },
@@ -138,8 +153,46 @@ export async function queryBountyHuntById(
   delete sanitized.participantRewards;
   delete sanitized.trancheRewards;
 
+  let pendingStageTrees:
+    | Partial<Record<SurvivalTrancheStage, number>>
+    | undefined;
+  if (
+    row.paymentId != null &&
+    row.mode === "SURVIVAL_ESCROW" &&
+    row.endDate != null &&
+    db.tree?.count
+  ) {
+    const endDate = new Date(row.endDate);
+    if (Number.isFinite(endDate.getTime())) {
+      const unlockedStages = TRANCHE_STAGES.filter((stage) => {
+        if (stage === "SURVIVAL_90D" && row.survival90SweptAt != null) {
+          return false;
+        }
+        if (stage === "SURVIVAL_365D" && row.survival365SweptAt != null) {
+          return false;
+        }
+        return now.getTime() >= getTrancheUnlockDate(endDate, stage).getTime();
+      });
+      const entries = await Promise.all(
+        unlockedStages.map(
+          async (stage) =>
+            [
+              stage,
+              await db.tree!.count({
+                where: buildPendingBountyStageTreesWhere(id, stage, now),
+              }),
+            ] as const,
+        ),
+      );
+      pendingStageTrees = Object.fromEntries(entries) as Partial<
+        Record<SurvivalTrancheStage, number>
+      >;
+    }
+  }
+
   return {
     ...sanitized,
+    ...(pendingStageTrees ? { pendingStageTrees } : {}),
     hasPendingDeposit: Boolean(pendingDeposit),
     participantCount,
     trancheRewards: rawTrancheRewards.map((reward) => ({

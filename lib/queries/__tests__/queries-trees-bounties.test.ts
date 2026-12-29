@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules/bounty-finality";
 import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 import {
   BOUNTY_CARD_SELECT,
@@ -817,6 +818,177 @@ describe("bounty queries", () => {
     expect(result).not.toHaveProperty("participantRewards");
     expect(result?.trancheRewards).toEqual([]);
     expect(result?.participantCount).toBe(1);
+  });
+
+  it("queryBountyHuntById computes pendingStageTrees for unlocked, unswept SURVIVAL_ESCROW stages", async () => {
+    const db = createFakeDb();
+    const endDate = new Date("2026-01-01T00:00:00.000Z");
+    const now = new Date("2026-06-01T00:00:00.000Z");
+    db.localBounty.findUnique.mockResolvedValue({
+      id: "b1",
+      paymentId: "pay-1",
+      mode: "SURVIVAL_ESCROW",
+      endDate,
+      survival90SweptAt: null,
+      survival365SweptAt: null,
+      participantRewards: [],
+      trancheRewards: [],
+      _count: { participantRewards: 0 },
+    });
+    db.tree.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+
+    const result = await queryBountyHuntById(db, "b1", now);
+
+    expect(result?.pendingStageTrees).toEqual({
+      PLANTING: 3,
+      SURVIVAL_90D: 1,
+    });
+    expect(db.tree.count).toHaveBeenCalledTimes(2);
+    expect(db.tree.count).toHaveBeenNthCalledWith(1, {
+      where: buildPendingBountyStageTreesWhere("b1", "PLANTING", now),
+    });
+    expect(db.tree.count).toHaveBeenNthCalledWith(2, {
+      where: buildPendingBountyStageTreesWhere("b1", "SURVIVAL_90D", now),
+    });
+  });
+
+  it("queryBountyHuntById skips locked and swept SURVIVAL_ESCROW stages", async () => {
+    const db = createFakeDb();
+    const endDate = new Date("2026-01-01T00:00:00.000Z");
+    const now = new Date("2028-06-01T00:00:00.000Z");
+    db.tree.count.mockResolvedValue(2);
+
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      id: "b1",
+      paymentId: "pay-1",
+      mode: "SURVIVAL_ESCROW",
+      endDate,
+      survival90SweptAt: new Date("2026-05-02T00:00:00.000Z"),
+      survival365SweptAt: null,
+      participantRewards: [],
+      trancheRewards: [],
+      _count: { participantRewards: 0 },
+    });
+    const swept90 = await queryBountyHuntById(db, "b1", now);
+    expect(swept90?.pendingStageTrees).toEqual({
+      PLANTING: 2,
+      SURVIVAL_365D: 2,
+    });
+    expect(db.tree.count).toHaveBeenCalledTimes(2);
+    expect(db.tree.count).toHaveBeenNthCalledWith(1, {
+      where: buildPendingBountyStageTreesWhere("b1", "PLANTING", now),
+    });
+    expect(db.tree.count).toHaveBeenNthCalledWith(2, {
+      where: buildPendingBountyStageTreesWhere("b1", "SURVIVAL_365D", now),
+    });
+
+    db.tree.count.mockClear();
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      id: "b1",
+      paymentId: "pay-1",
+      mode: "SURVIVAL_ESCROW",
+      endDate,
+      survival90SweptAt: null,
+      survival365SweptAt: new Date("2027-02-16T00:00:00.000Z"),
+      participantRewards: [],
+      trancheRewards: [],
+      _count: { participantRewards: 0 },
+    });
+    const swept365 = await queryBountyHuntById(db, "b1", now);
+    expect(swept365?.pendingStageTrees).toEqual({
+      PLANTING: 2,
+      SURVIVAL_90D: 2,
+    });
+    expect(db.tree.count).toHaveBeenCalledTimes(2);
+    expect(db.tree.count).toHaveBeenNthCalledWith(1, {
+      where: buildPendingBountyStageTreesWhere("b1", "PLANTING", now),
+    });
+    expect(db.tree.count).toHaveBeenNthCalledWith(2, {
+      where: buildPendingBountyStageTreesWhere("b1", "SURVIVAL_90D", now),
+    });
+  });
+
+  it("queryBountyHuntById skips pendingStageTrees for drafts, QUICK_PLANTING, and partial rows", async () => {
+    const db = createFakeDb();
+    const endDate = new Date("2026-01-01T00:00:00.000Z");
+    const now = new Date("2026-06-01T00:00:00.000Z");
+    const baseRow = {
+      id: "b1",
+      participantRewards: [],
+      trancheRewards: [],
+      _count: { participantRewards: 0 },
+    };
+
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      ...baseRow,
+      paymentId: null,
+      mode: "SURVIVAL_ESCROW",
+      endDate,
+    });
+    const draft = await queryBountyHuntById(db, "b1", now);
+    expect(draft).not.toHaveProperty("pendingStageTrees");
+
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      ...baseRow,
+      paymentId: "pay-1",
+      mode: "QUICK_PLANTING",
+      endDate,
+    });
+    const quick = await queryBountyHuntById(db, "b1", now);
+    expect(quick).not.toHaveProperty("pendingStageTrees");
+
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      ...baseRow,
+      paymentId: "pay-1",
+      mode: "SURVIVAL_ESCROW",
+    });
+    const missingEndDate = await queryBountyHuntById(db, "b1", now);
+    expect(missingEndDate).not.toHaveProperty("pendingStageTrees");
+
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      ...baseRow,
+      mode: "SURVIVAL_ESCROW",
+      endDate,
+    });
+    const missingPaymentId = await queryBountyHuntById(db, "b1", now);
+    expect(missingPaymentId).not.toHaveProperty("pendingStageTrees");
+
+    db.localBounty.findUnique.mockResolvedValueOnce({
+      ...baseRow,
+      paymentId: "pay-1",
+      mode: "SURVIVAL_ESCROW",
+      endDate: "not-a-date",
+    });
+    const invalidEndDate = await queryBountyHuntById(db, "b1", now);
+    expect(invalidEndDate).not.toHaveProperty("pendingStageTrees");
+
+    expect(db.tree.count).not.toHaveBeenCalled();
+  });
+
+  it("queryBountyHuntById omits pendingStageTrees when the db lacks tree.count", async () => {
+    const db = createFakeDb();
+    const dbWithoutTree = {
+      localBounty: db.localBounty,
+      payment: db.payment,
+    };
+    dbWithoutTree.localBounty.findUnique.mockResolvedValue({
+      id: "b1",
+      paymentId: "pay-1",
+      mode: "SURVIVAL_ESCROW",
+      endDate: new Date("2026-01-01T00:00:00.000Z"),
+      participantRewards: [],
+      trancheRewards: [],
+      _count: { participantRewards: 0 },
+    });
+    dbWithoutTree.payment.findFirst.mockResolvedValue(null);
+
+    const result = await queryBountyHuntById(
+      dbWithoutTree,
+      "b1",
+      new Date("2026-06-01T00:00:00.000Z"),
+    );
+
+    expect(result).not.toHaveProperty("pendingStageTrees");
   });
 
   it("BOUNTY_CARD_SELECT includes paymentId and mode", () => {

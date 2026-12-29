@@ -181,6 +181,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                       bountyId={bountyHunt.id}
                       bountyTitle={bountyHunt.title}
                       mode={mode}
+                      endDate={bountyHunt.endDate}
                       disabled={hasPendingDeposit || isExpiredDraft}
                     />
                     {!isEditing ? (

@@ -104,6 +104,7 @@ export type BountyHuntDetail = LocalBountySummary & {
   survival90SweptAt?: Date | null;
   survival365SweptAt?: Date | null;
   trancheRewards?: BountyHuntTrancheReward[];
+  pendingStageTrees?: Partial<Record<$Enums.MilestoneStage, number>>;
   hasPendingDeposit?: boolean;
   participantCount?: number;
 };

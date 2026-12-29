@@ -33,6 +33,7 @@ type DepositBountyProps = ButtonProps & {
   bountyId: string;
   bountyTitle: string;
   mode?: LocalBountyMode;
+  endDate?: Date | string;
 };
 
 function formatPi(value: number): string {
@@ -46,6 +47,7 @@ const DepositBountyModal = ({
   amount,
   bountyTitle,
   mode = "QUICK_PLANTING",
+  endDate,
   disabled,
   ...props
 }: DepositBountyProps) => {
@@ -79,6 +81,20 @@ const DepositBountyModal = ({
 
   function depositBounty() {
     if (disabled) return;
+    if (endDate !== undefined && new Date(endDate).getTime() <= Date.now()) {
+      toast.error(
+        "This draft's end date has already passed. Update the start and end dates before depositing.",
+      );
+      setOpen(false);
+      queryClient.invalidateQueries({
+        queryKey: ["bounty-draft", bountyId, session.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["my-bounty-drafts", session.id],
+      });
+      router.refresh();
+      return;
+    }
     if (!isPiBrowser) {
       toast.info("Open MitiMara in Pi Browser to complete Pi payments.");
       return;

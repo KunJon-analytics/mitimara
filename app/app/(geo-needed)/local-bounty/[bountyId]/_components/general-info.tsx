@@ -14,6 +14,7 @@ import {
   localBountyLogicConfig,
   survivalEscrowConfig,
 } from "@/config/rules";
+import { getBountyTrancheDisplayStatus } from "@/lib/local-bounty/tranche-status";
 import {
   getTrancheBudgetPi,
   getTrancheUnlockDate,
@@ -48,30 +49,6 @@ function getModeLabel(mode: string | undefined): string {
   return mode === "SURVIVAL_ESCROW"
     ? "Staged survival payouts"
     : "Quick payout";
-}
-
-function getTrancheState(
-  localHunt: NonNullable<GetBountyHuntDetail>,
-  stage: SurvivalTrancheStage,
-  now: Date,
-): { label: string; tone: "neutral" | "warning" | "success" } {
-  if (!localHunt.paymentId) {
-    return { label: "Draft", tone: "neutral" };
-  }
-  const sweptAt =
-    stage === "SURVIVAL_90D"
-      ? localHunt.survival90SweptAt
-      : stage === "SURVIVAL_365D"
-        ? localHunt.survival365SweptAt
-        : null;
-  if (sweptAt) {
-    return { label: "Back to rewards pool", tone: "neutral" };
-  }
-  const unlockDate = getTrancheUnlockDate(new Date(localHunt.endDate), stage);
-  if (now.getTime() >= unlockDate.getTime()) {
-    return { label: "Open", tone: "success" };
-  }
-  return { label: "Not open yet", tone: "warning" };
 }
 
 export function GeneralInfo({ localHunt }: GeneralInfoProps) {
@@ -209,9 +186,10 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
               Payout Schedule
             </h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Each stage opens from the day the drive ends. If a survival stage
-              has no trees, that Pi goes back to the Planter / Verifier Rewards
-              pool. Read the{" "}
+              Each stage opens from the day the drive ends. If a planting or
+              survival stage has no eligible trees, its unused Pi goes back to
+              the Planter / Verifier Rewards pool once verification finalizes.
+              Read the{" "}
               <Link
                 href="/docs/local-bounties-and-escrow"
                 className="font-medium text-foreground underline underline-offset-2"
@@ -230,7 +208,19 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
                 new Date(localHunt.endDate),
                 stage,
               );
-              const state = getTrancheState(localHunt, stage, now);
+              const state = getBountyTrancheDisplayStatus({
+                paymentId: localHunt.paymentId,
+                stage,
+                endDate: localHunt.endDate,
+                totalBounty,
+                taxRate,
+                bountyClaimed: localHunt.bountyClaimed,
+                survival90SweptAt: localHunt.survival90SweptAt,
+                survival365SweptAt: localHunt.survival365SweptAt,
+                trancheRewards: localHunt.trancheRewards,
+                pendingStageTrees: localHunt.pendingStageTrees,
+                now,
+              });
               return (
                 <li
                   key={stage}

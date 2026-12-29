@@ -9,7 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { localBountyLogicConfig } from "@/config/rules";
+import { localBountyLogicConfig, survivalEscrowConfig } from "@/config/rules";
+import { getBountyTrancheDisplayStatus } from "@/lib/local-bounty/tranche-status";
 import {
   getTrancheBudgetPi,
   getTrancheUnlockDate,
@@ -26,9 +27,18 @@ const TRANCHE_STAGES: ReadonlyArray<{
   stage: SurvivalTrancheStage;
   label: string;
 }> = [
-  { stage: "PLANTING", label: "Planting 30%" },
-  { stage: "SURVIVAL_90D", label: "90-Day Survival 35%" },
-  { stage: "SURVIVAL_365D", label: "1-Year Survival 35%" },
+  {
+    stage: "PLANTING",
+    label: `Planting ${Math.round(survivalEscrowConfig.trancheFractions.PLANTING * 100)}%`,
+  },
+  {
+    stage: "SURVIVAL_90D",
+    label: `90-Day Survival ${Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100)}%`,
+  },
+  {
+    stage: "SURVIVAL_365D",
+    label: `1-Year Survival ${Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}%`,
+  },
 ];
 
 function formatDate(value: Date | string): string {
@@ -40,34 +50,6 @@ function formatDate(value: Date | string): string {
 function formatPi(value: number): string {
   if (!Number.isFinite(value)) return "0";
   return String(Math.round(value * 1e7) / 1e7);
-}
-
-function getTrancheStatusLabel(
-  localHunt: NonNullable<GetBountyHuntDetail>,
-  stage: SurvivalTrancheStage,
-  unlockDate: Date,
-  rewards: NonNullable<NonNullable<GetBountyHuntDetail>["trancheRewards"]>,
-  now: Date,
-): { label: string; tone: "neutral" | "warning" | "success" } {
-  if (!localHunt.paymentId) {
-    return { label: "Draft", tone: "neutral" };
-  }
-  const sweptAt =
-    stage === "SURVIVAL_90D"
-      ? localHunt.survival90SweptAt
-      : stage === "SURVIVAL_365D"
-        ? localHunt.survival365SweptAt
-        : null;
-  if (sweptAt) {
-    return { label: "Back to rewards pool", tone: "neutral" };
-  }
-  if (now.getTime() < unlockDate.getTime()) {
-    return { label: "Not open yet", tone: "warning" };
-  }
-  if (rewards.length > 0 && rewards.every((reward) => reward.isClaimed)) {
-    return { label: "Claimed", tone: "success" };
-  }
-  return { label: "Open", tone: "success" };
 }
 
 export function StatsTab({ bountyHunt }: StatsTabProps) {
@@ -175,13 +157,19 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
                 const stageSummary = `${confirmedTrees} confirmed tree${
                   confirmedTrees === 1 ? "" : "s"
                 } · ${verifierChecks} check${verifierChecks === 1 ? "" : "s"}`;
-                const status = getTrancheStatusLabel(
-                  bountyHunt,
+                const status = getBountyTrancheDisplayStatus({
+                  paymentId: bountyHunt.paymentId,
                   stage,
-                  unlockDate,
-                  rewards,
+                  endDate: bountyHunt.endDate,
+                  totalBounty,
+                  taxRate,
+                  bountyClaimed: bountyHunt.bountyClaimed,
+                  survival90SweptAt: bountyHunt.survival90SweptAt,
+                  survival365SweptAt: bountyHunt.survival365SweptAt,
+                  trancheRewards: bountyHunt.trancheRewards,
+                  pendingStageTrees: bountyHunt.pendingStageTrees,
                   now,
-                );
+                });
                 return (
                   <li
                     key={stage}
