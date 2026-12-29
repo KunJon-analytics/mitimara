@@ -81,8 +81,27 @@ export const notBeforeTodayRefinement = (value: Date) =>
  * (UTC+1..+14) and negative (UTC-1..-12) offsets without day drift.
  */
 export function toUtcNoonCalendarDate(value: Date): Date {
+  if (Number.isNaN(value.getTime())) return value;
   return new Date(
     Date.UTC(value.getFullYear(), value.getMonth(), value.getDate(), 12, 0, 0),
+  );
+}
+
+/**
+ * Hydrates a stored UTC timestamp (YYYY-MM-DDT00:00:00.000Z or T23:59:59.999Z)
+ * into a local calendar Date for the same UTC day so DatePicker displays and
+ * round-trips the exact stored calendar day without ±1 day drift in non-UTC
+ * browsers.
+ */
+export function fromUtcCalendarDate(value: Date | string): Date {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return date;
+  }
+  return new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
   );
 }
 

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/card";
 import { env } from "@/env.mjs";
 import { getLocalBountyStatus } from "@/lib/app/status-mappers";
+import { fromUtcCalendarDate } from "@/lib/validations/local-bounty/create";
 import { GetBountyHuntDetail } from "@/lib/validations/local-bounty/service";
 import DeleteBountyModal from "./delete-bounty-modal";
 import DepositBountyModal from "./deposit-bounty-modal";
@@ -279,8 +280,8 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                 title: bountyHunt.title,
                 description: bountyHunt.description ?? undefined,
                 totalBounty: bountyHunt.totalBounty,
-                startDate: new Date(bountyHunt.startDate),
-                endDate: new Date(bountyHunt.endDate),
+                startDate: fromUtcCalendarDate(bountyHunt.startDate),
+                endDate: fromUtcCalendarDate(bountyHunt.endDate),
                 mode,
               }}
               onCancel={() => setIsEditing(false)}

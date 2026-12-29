@@ -26,6 +26,7 @@ import {
   createBountySchema,
   formASchema,
   formBSchema,
+  fromUtcCalendarDate,
   getCreateDefaultValues,
   toUtcNoonCalendarDate,
 } from "@/lib/validations/local-bounty/create";
@@ -595,6 +596,67 @@ describe("local bounty validation hardening", () => {
         "Radius must be at most 1000 km.",
       );
     }
+  });
+
+  it("round-trips stored UTC calendar day timestamps without ±1 day drift", () => {
+    const storedInputs: Array<Date | string> = [
+      new Date("2026-12-30T00:00:00.000Z"),
+      "2026-12-30T00:00:00.000Z",
+      new Date("2026-12-30T23:59:59.999Z"),
+      "2026-12-30T23:59:59.999Z",
+    ];
+
+    for (const input of storedInputs) {
+      const roundTripped = toUtcNoonCalendarDate(fromUtcCalendarDate(input));
+      expect(roundTripped.toISOString()).toBe("2026-12-30T12:00:00.000Z");
+    }
+  });
+
+  it("hydrates an untouched today-UTC draft after 12:00Z without rejecting it as past", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-29T18:00:00.000Z"));
+      for (const stored of [
+        "2026-12-29T00:00:00.000Z",
+        "2026-12-29T23:59:59.999Z",
+      ]) {
+        const normalized = toUtcNoonCalendarDate(fromUtcCalendarDate(stored));
+        expect(normalized.toISOString()).toBe("2026-12-29T12:00:00.000Z");
+
+        const result = updateBountySchema.safeParse({
+          accessToken: "tok-1",
+          id: "bounty-1",
+          title: "Park cleanup",
+          description: "Plant trees together",
+          totalBounty: 5,
+          startDate: normalized,
+          endDate: normalized,
+        });
+        expect(result.success).toBe(true);
+        if (result.success) {
+          expect(result.data.startDate.toISOString()).toBe(
+            "2026-12-29T12:00:00.000Z",
+          );
+          expect(result.data.endDate.toISOString()).toBe(
+            "2026-12-29T12:00:00.000Z",
+          );
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("returns invalid dates without throwing for invalid date inputs", () => {
+    const invalid = new Date("not-a-date");
+
+    const fromInvalidDate = fromUtcCalendarDate(invalid);
+    expect(Number.isNaN(fromInvalidDate.getTime())).toBe(true);
+    const fromInvalidString = fromUtcCalendarDate("not-a-date");
+    expect(Number.isNaN(fromInvalidString.getTime())).toBe(true);
+
+    const toInvalidDate = toUtcNoonCalendarDate(new Date(Number.NaN));
+    expect(Number.isNaN(toInvalidDate.getTime())).toBe(true);
   });
 
   it("getCreateDefaultValues returns fresh date objects each call", () => {
