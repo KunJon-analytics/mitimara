@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 import {
   BOUNTY_CARD_SELECT,
+  LOCAL_BOUNTY_SUMMARY_SELECT,
   queryActiveBountyContests,
   queryActiveContest,
   queryBountiesByCreator,
@@ -205,6 +206,10 @@ describe("queryNearbyTree", () => {
       verifications: { none: { verifierId: "u1" } },
       milestones: { some: { status: "OPEN_LOCAL" } },
     });
+    expect(args.where.OR).toEqual([
+      { localBountyId: null },
+      { localBounty: { is: { creatorId: { not: "u1" } } } },
+    ]);
     expect(args.where.status).toBeUndefined();
     expect(args.select).not.toHaveProperty("verifications");
     expect(args.select).toMatchObject({
@@ -218,6 +223,19 @@ describe("queryNearbyTree", () => {
       lte: expect.any(Number),
     });
     expect(args.orderBy).toEqual({ createdAt: "asc" });
+  });
+
+  it("excludes trees that belong to a bounty created by the caller", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([]);
+
+    await queryNearbyTree(db, "creator-1", 0, 0);
+
+    const args = lastArgs(db.tree.findMany);
+    expect(args.where.OR).toEqual([
+      { localBountyId: null },
+      { localBounty: { is: { creatorId: { not: "creator-1" } } } },
+    ]);
   });
 
   it("catches rejected queries and returns null", async () => {
@@ -731,6 +749,12 @@ describe("bounty queries", () => {
     expect(BOUNTY_CARD_SELECT).toMatchObject({
       paymentId: true,
       mode: true,
+    });
+  });
+
+  it("LOCAL_BOUNTY_SUMMARY_SELECT includes creatorId", () => {
+    expect(LOCAL_BOUNTY_SUMMARY_SELECT).toMatchObject({
+      creatorId: true,
     });
   });
 });

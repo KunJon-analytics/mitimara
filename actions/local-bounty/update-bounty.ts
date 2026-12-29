@@ -17,13 +17,10 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
 
   if (!validatedFields.success) {
     const firstIssue = validatedFields.error.issues[0];
-    const message =
-      firstIssue?.path[0] === "mode" &&
-      typeof firstIssue.message === "string" &&
-      firstIssue.message.length > 0
-        ? firstIssue.message
-        : "Invalid params!";
-    return { error: message, success: false };
+    return {
+      error: firstIssue?.message || "Invalid params!",
+      success: false,
+    };
   }
 
   const { id, accessToken, mode: requestedMode, ...data } =

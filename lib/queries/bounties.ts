@@ -29,7 +29,8 @@ export const BOUNTY_CARD_SELECT = {
   mode: true,
 } as const satisfies Prisma.LocalBountySelect;
 
-const LOCAL_BOUNTY_SUMMARY_SELECT = {
+export const LOCAL_BOUNTY_SUMMARY_SELECT = {
+  creatorId: true,
   centerLatitude: true,
   centerLongitude: true,
   totalBounty: true,

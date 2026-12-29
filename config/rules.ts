@@ -35,6 +35,8 @@ export const localBountyLogicConfig: Readonly<LocalBountyLogicConfig> =
     tax: 10 / 100,
   });
 
+export const MAX_LOCAL_BOUNTY_PI = 100_000;
+
 export const STARTER_POINTS = 10;
 
 export const MONTHS_BEFORE_TREES_ARCHIVE = 3;

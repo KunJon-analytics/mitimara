@@ -157,6 +157,17 @@ export function getTreeVerificationUploadAuthorization(
     );
   }
 
+  if (
+    snapshot.bountyCreatorId &&
+    snapshot.bountyCreatorId === callerId
+  ) {
+    return failure(
+      "forbidden",
+      403,
+      "Local bounty creators cannot verify trees in their own bounty",
+    );
+  }
+
   if (snapshot.callerTrustTier === "RESTRICTED") {
     return failure(
       "forbidden",

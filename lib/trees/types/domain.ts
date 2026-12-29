@@ -227,6 +227,7 @@ export type VerificationUploadAuthSnapshot = Readonly<{
   callerTrustTier: TrustTier;
   hasOpenLocalMilestone: boolean;
   alreadyVerifiedByCaller: boolean;
+  bountyCreatorId?: string | null;
 }>;
 
 export type MilestoneEvidenceContext = Readonly<{
@@ -276,6 +277,7 @@ export type LocalVerificationContext = Readonly<{
   alreadyVerified: boolean;
   pairwiseCount30d: number;
   planterPhashes: readonly string[];
+  bountyCreatorId?: string | null;
 }>;
 
 export type MilestoneEvidenceSubmissionResult = Readonly<{

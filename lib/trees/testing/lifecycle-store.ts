@@ -124,6 +124,13 @@ export function createInMemoryLifecycleStore(
               "Local bounty has not been funded yet",
             );
           }
+          if (bounty.creatorId === input.callerId) {
+            return failure(
+              "bounty_not_eligible",
+              403,
+              "Local bounty creators cannot plant trees in their own bounty",
+            );
+          }
           if (
             bounty.startDate.getTime() > now.getTime() ||
             bounty.endDate.getTime() < now.getTime()
@@ -572,6 +579,16 @@ export function createInMemoryLifecycleStore(
               "self_verification",
               403,
               "You cannot verify your own tree",
+            );
+          }
+          const bounty = tree.localBountyId
+            ? state.localBounties.get(tree.localBountyId)
+            : undefined;
+          if (bounty?.creatorId === input.callerId) {
+            return failure(
+              "forbidden",
+              403,
+              "Local bounty creators cannot verify trees in their own bounty",
             );
           }
           const alreadyVerified = [...state.verifications.values()].some(

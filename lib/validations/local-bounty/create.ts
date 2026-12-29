@@ -1,7 +1,7 @@
-import { subDays } from "date-fns";
+import { startOfDay } from "date-fns";
 import { z } from "zod";
 
-import { survivalEscrowConfig } from "@/config/rules";
+import { MAX_LOCAL_BOUNTY_PI, survivalEscrowConfig } from "@/config/rules";
 
 export const localBountyModeSchema = z
   .enum(["QUICK_PLANTING", "SURVIVAL_ESCROW"])
@@ -51,8 +51,21 @@ const optionalDescriptionSchema = z.preprocess(
     .optional(),
 );
 
-const notInPastRefinement = (value: Date) =>
-  value.getTime() >= subDays(new Date(), 1).getTime();
+export const localBountyAmountSchema = z.coerce
+  .number()
+  .finite({ message: "Total bounty must be a finite number." })
+  .min(1, {
+    message: "Total bounty must be at least 1 Pi token.",
+  })
+  .max(MAX_LOCAL_BOUNTY_PI, {
+    message: `Total bounty must be at most ${MAX_LOCAL_BOUNTY_PI} Pi.`,
+  })
+  .refine((value) => Number(value.toFixed(7)) === value, {
+    message: "Total bounty can have at most 7 decimal places.",
+  });
+
+export const notBeforeTodayRefinement = (value: Date) =>
+  value.getTime() >= startOfDay(new Date()).getTime();
 
 // add refine to ensure end date is greater than start date
 // and start date is not later than today
@@ -94,12 +107,7 @@ export const createBountySchema = z
         message: "Title must be at most 60 characters.",
       }),
     description: optionalDescriptionSchema,
-    totalBounty: z.coerce
-      .number()
-      .finite({ message: "Total bounty must be a finite number." })
-      .min(1, {
-        message: "Total bounty must be at least 1 Pi token.",
-      }),
+    totalBounty: localBountyAmountSchema,
     //min radius of 100m
     radius: z.coerce
       .number()
@@ -113,10 +121,10 @@ export const createBountySchema = z
 
     startDate: z.coerce
       .date()
-      .refine(notInPastRefinement, { message: "The past is not allowed" }),
+      .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
     endDate: z.coerce
       .date()
-      .refine(notInPastRefinement, { message: "The past is not allowed" }),
+      .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
 
     centerLatitude: z.coerce
       .number()
@@ -182,18 +190,13 @@ export const formBSchema = z
         message: "Title must be at most 60 characters.",
       }),
     description: optionalDescriptionSchema,
-    totalBounty: z.coerce
-      .number()
-      .finite({ message: "Total bounty must be a finite number." })
-      .min(1, {
-        message: "Total bounty must be at least 1 Pi token.",
-      }),
+    totalBounty: localBountyAmountSchema,
     startDate: z.coerce
       .date()
-      .refine(notInPastRefinement, { message: "The past is not allowed" }),
+      .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
     endDate: z.coerce
       .date()
-      .refine(notInPastRefinement, { message: "The past is not allowed" }),
+      .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
     mode: localBountyModeSchema,
   })
   .refine((data) => isValidBountyModeForAmount(data), {

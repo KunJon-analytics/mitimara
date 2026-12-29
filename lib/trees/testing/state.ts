@@ -58,6 +58,7 @@ export type InMemoryLocalBounty = {
   endDate: Date;
   paymentId: string | null;
   mode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
+  creatorId?: string;
 };
 
 export type InMemoryRewardEpoch = {

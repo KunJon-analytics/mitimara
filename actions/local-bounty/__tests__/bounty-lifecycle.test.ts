@@ -130,16 +130,30 @@ describe("updateBountyHunt lifecycle hardening", () => {
   });
 
   it("blocks edits whose end date has already passed", async () => {
+    const now = new Date();
+    const today = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      0,
+      0,
+      0,
+    );
     const yesterday = new Date(
-      Date.now() - 24 * 60 * 60 * 1000 + 60 * 1000,
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - 1,
+      23,
+      59,
+      59,
     );
     const result = await updateBountyHunt(
-      baseUpdate({ startDate: yesterday, endDate: yesterday }),
+      baseUpdate({ startDate: today, endDate: yesterday }),
     );
 
     expect(result).toEqual({
       success: false,
-      error: "End date must be in the future",
+      error: "The past is not allowed",
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
     expect(mocks.localBounty.updateMany).not.toHaveBeenCalled();

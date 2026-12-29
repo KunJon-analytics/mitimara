@@ -1,9 +1,10 @@
-import { subDays } from "date-fns";
 import { z } from "zod";
 
 import {
   isValidBountyModeForAmount,
+  localBountyAmountSchema,
   localBountyModeSchema,
+  notBeforeTodayRefinement,
   SURVIVAL_ESCROW_REQUIRED_MESSAGE,
 } from "./create";
 
@@ -22,9 +23,6 @@ const optionalDescriptionSchema = z.preprocess(
     .optional(),
 );
 
-const notInPastRefinement = (value: Date) =>
-  value.getTime() >= subDays(new Date(), 1).getTime();
-
 export const updateBountySchema = z
   .object({
     title: z
@@ -36,20 +34,15 @@ export const updateBountySchema = z
         message: "Title must be at most 60 characters.",
       }),
     description: optionalDescriptionSchema,
-    totalBounty: z.coerce
-      .number()
-      .finite({ message: "Total bounty must be a finite number." })
-      .min(1, {
-        message: "Total bounty must be at least 1 Pi token.",
-      }),
+    totalBounty: localBountyAmountSchema,
     startDate: z.coerce
       .date()
-      .refine(notInPastRefinement, { message: "The past is not allowed" }),
+      .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
     accessToken: z.string().min(1),
     id: z.string().min(1),
     endDate: z.coerce
       .date()
-      .refine(notInPastRefinement, { message: "The past is not allowed" }),
+      .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
     mode: localBountyModeSchema,
   })
   .refine((data) => isValidBountyModeForAmount(data), {

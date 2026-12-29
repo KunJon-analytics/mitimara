@@ -141,9 +141,13 @@ export function createJuryStore(
         tree: {
           planterId: string;
           planter: { username: string; referrer: string | null };
+          localBounty?: { creatorId: string } | null;
         };
       }): boolean => {
         if (candidate.tree.planterId === user.id) {
+          return false;
+        }
+        if (candidate.tree.localBounty?.creatorId === user.id) {
           return false;
         }
         const guard = evaluateCollusionGuards({
@@ -191,7 +195,14 @@ export function createJuryStore(
           where: {
             status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
             media: { some: { type: "IMAGE" } },
-            tree: { archivedAt: null, planterId: { not: user.id } },
+            tree: {
+              archivedAt: null,
+              planterId: { not: user.id },
+              OR: [
+                { localBountyId: null },
+                { localBounty: { is: { creatorId: { not: user.id } } } },
+              ],
+            },
           },
           orderBy: { id: "asc" },
           take: 50,
@@ -206,6 +217,7 @@ export function createJuryStore(
                 planterId: true,
                 latitude: true,
                 longitude: true,
+                localBounty: { select: { creatorId: true } },
                 planter: { select: { username: true, referrer: true } },
               },
             },
@@ -246,7 +258,14 @@ export function createJuryStore(
         const candidates = await tx.treeMilestone.findMany({
           where: {
             status: "OPEN_JURY",
-            tree: { archivedAt: null, planterId: { not: user.id } },
+            tree: {
+              archivedAt: null,
+              planterId: { not: user.id },
+              OR: [
+                { localBountyId: null },
+                { localBounty: { is: { creatorId: { not: user.id } } } },
+              ],
+            },
           },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           take: 100,
@@ -261,6 +280,7 @@ export function createJuryStore(
                 planterId: true,
                 latitude: true,
                 longitude: true,
+                localBounty: { select: { creatorId: true } },
                 planter: { select: { username: true, referrer: true } },
               },
             },
@@ -589,7 +609,7 @@ export function createJuryStore(
                       isAuthentic: true,
                       dateVerified: true,
                       localBountyId: true,
-                      localBounty: { select: { mode: true } },
+                      localBounty: { select: { mode: true, creatorId: true } },
                       archivedAt: true,
                       planter: {
                         select: {
@@ -618,6 +638,13 @@ export function createJuryStore(
               "verification_closed",
               409,
               "This milestone is not open for jury review",
+            );
+          }
+          if (tree.localBounty?.creatorId === input.stewardId) {
+            return failure(
+              "forbidden",
+              403,
+              "Local bounty creators cannot verify trees in their own bounty",
             );
           }
           const existing = await tx.milestoneVerification.findMany({

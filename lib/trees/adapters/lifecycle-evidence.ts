@@ -410,6 +410,7 @@ export function createLifecycleEvidenceStore(
             planterId: true,
             status: true,
             archivedAt: true,
+            localBounty: { select: { creatorId: true } },
           },
         });
         if (!tree) {
@@ -437,6 +438,13 @@ export function createLifecycleEvidenceStore(
             "self_verification",
             403,
             "You cannot verify your own tree",
+          );
+        }
+        if (tree.localBounty?.creatorId === input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "Local bounty creators cannot verify trees in their own bounty",
           );
         }
 

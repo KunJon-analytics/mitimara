@@ -20,7 +20,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { createBounty } from "@/actions/local-bounty/create-bounty";
-import { localBountyLogicConfig } from "@/config/rules";
+import { MAX_LOCAL_BOUNTY_PI, localBountyLogicConfig } from "@/config/rules";
 import {
   createBountySchema,
   formBSchema,
@@ -183,6 +183,186 @@ describe("local bounty validation hardening", () => {
     }
   });
 
+  it("rejects bounties above MAX_LOCAL_BOUNTY_PI and amounts with more than 7 decimal places", () => {
+    expect(MAX_LOCAL_BOUNTY_PI).toBe(100_000);
+
+    for (const totalBounty of [100_000.01, 100_001]) {
+      const createResult = createBountySchema.safeParse(
+        baseParams({ totalBounty }),
+      );
+      expect(createResult.success, `create ${totalBounty}`).toBe(false);
+
+      const formBResult = formBSchema.safeParse({
+        title: "Park cleanup",
+        description: "Plant trees together",
+        totalBounty,
+        startDate: new Date(Date.now() + 60_000),
+        endDate: new Date(Date.now() + 86_400_000),
+      });
+      expect(formBResult.success, `formB ${totalBounty}`).toBe(false);
+
+      const updateResult = updateBountySchema.safeParse({
+        accessToken: "tok-1",
+        id: "bounty-1",
+        title: "Park cleanup",
+        description: "Plant trees together",
+        totalBounty,
+        startDate: new Date(Date.now() + 60_000),
+        endDate: new Date(Date.now() + 86_400_000),
+      });
+      expect(updateResult.success, `update ${totalBounty}`).toBe(false);
+    }
+
+    const tooPrecise = createBountySchema.safeParse(
+      baseParams({ totalBounty: 1.00000001 }),
+    );
+    expect(tooPrecise.success).toBe(false);
+    if (!tooPrecise.success) {
+      expect(tooPrecise.error.issues.map((issue) => issue.message)).toContain(
+        "Total bounty can have at most 7 decimal places.",
+      );
+    }
+
+    const tooPreciseFormB = formBSchema.safeParse({
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 1.00000001,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+    });
+    expect(tooPreciseFormB.success).toBe(false);
+
+    const tooPreciseUpdate = updateBountySchema.safeParse({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 1.00000001,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+    });
+    expect(tooPreciseUpdate.success).toBe(false);
+
+    for (const totalBounty of [1.0000001, 99999.9999999]) {
+      expect(
+        createBountySchema.safeParse(baseParams({ totalBounty })).success,
+        `create ${totalBounty}`,
+      ).toBe(true);
+      expect(
+        formBSchema.safeParse({
+          title: "Park cleanup",
+          description: "Plant trees together",
+          totalBounty,
+          startDate: new Date(Date.now() + 60_000),
+          endDate: new Date(Date.now() + 86_400_000),
+        }).success,
+        `formB ${totalBounty}`,
+      ).toBe(true);
+      expect(
+        updateBountySchema.safeParse({
+          accessToken: "tok-1",
+          id: "bounty-1",
+          title: "Park cleanup",
+          description: "Plant trees together",
+          totalBounty,
+          startDate: new Date(Date.now() + 60_000),
+          endDate: new Date(Date.now() + 86_400_000),
+        }).success,
+        `update ${totalBounty}`,
+      ).toBe(true);
+    }
+  });
+
+  it("rejects yesterday 23:59:59 and accepts today 00:00:00 for start and end dates", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+      const today = new Date(2026, 11, 29, 0, 0, 0);
+      const yesterday = new Date(2026, 11, 28, 23, 59, 59);
+      const later = new Date(2026, 11, 30, 12, 0, 0);
+
+      expect(
+        createBountySchema.safeParse(
+          baseParams({ startDate: today, endDate: today }),
+        ).success,
+      ).toBe(true);
+      expect(
+        formBSchema.safeParse({
+          title: "Park cleanup",
+          description: "Plant trees together",
+          totalBounty: 5,
+          startDate: today,
+          endDate: today,
+        }).success,
+      ).toBe(true);
+      expect(
+        updateBountySchema.safeParse({
+          accessToken: "tok-1",
+          id: "bounty-1",
+          title: "Park cleanup",
+          description: "Plant trees together",
+          totalBounty: 5,
+          startDate: today,
+          endDate: today,
+        }).success,
+      ).toBe(true);
+
+      const createPastStart = createBountySchema.safeParse(
+        baseParams({ startDate: yesterday, endDate: later }),
+      );
+      expect(createPastStart.success).toBe(false);
+      if (!createPastStart.success) {
+        expect(createPastStart.error.issues.map((issue) => issue.message)).toContain(
+          "The past is not allowed",
+        );
+      }
+      const createPastEnd = createBountySchema.safeParse(
+        baseParams({ startDate: today, endDate: yesterday }),
+      );
+      expect(createPastEnd.success).toBe(false);
+      if (!createPastEnd.success) {
+        expect(createPastEnd.error.issues.map((issue) => issue.message)).toContain(
+          "The past is not allowed",
+        );
+      }
+
+      for (const dates of [
+        { startDate: yesterday, endDate: later },
+        { startDate: today, endDate: yesterday },
+      ]) {
+        const formBResult = formBSchema.safeParse({
+          title: "Park cleanup",
+          description: "Plant trees together",
+          totalBounty: 5,
+          ...dates,
+        });
+        expect(formBResult.success).toBe(false);
+        if (!formBResult.success) {
+          expect(formBResult.error.issues.map((issue) => issue.message)).toContain(
+            "The past is not allowed",
+          );
+        }
+
+        const updateResult = updateBountySchema.safeParse({
+          accessToken: "tok-1",
+          id: "bounty-1",
+          title: "Park cleanup",
+          description: "Plant trees together",
+          totalBounty: 5,
+          ...dates,
+        });
+        expect(updateResult.success).toBe(false);
+        if (!updateResult.success) {
+          expect(updateResult.error.issues.map((issue) => issue.message)).toContain(
+            "The past is not allowed",
+          );
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("getCreateDefaultValues returns fresh date objects each call", () => {
     const first = getCreateDefaultValues();
     const second = getCreateDefaultValues();
@@ -248,6 +428,31 @@ describe("createBounty action mode persistence", () => {
     expect(result).toEqual({
       success: false,
       error: "Bounties of 10 Pi or more use Survival Escrow mode.",
+    });
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
+  });
+
+  it("forwards the first schema issue message for amount precision and past dates", async () => {
+    const tooPrecise = await createBounty(
+      baseParams({ totalBounty: 1.00000001 }),
+    );
+    expect(tooPrecise).toEqual({
+      success: false,
+      error: "Total bounty can have at most 7 decimal places.",
+    });
+
+    const yesterday = new Date(
+      new Date().getFullYear(),
+      new Date().getMonth(),
+      new Date().getDate() - 1,
+      23,
+      59,
+      59,
+    );
+    const past = await createBounty(baseParams({ startDate: yesterday }));
+    expect(past).toEqual({
+      success: false,
+      error: "The past is not allowed",
     });
     expect(mocks.userUpdate).not.toHaveBeenCalled();
   });

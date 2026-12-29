@@ -216,6 +216,10 @@ export async function queryNearbyTree(
       where: {
         archivedAt: null,
         planterId: { not: userId },
+        OR: [
+          { localBountyId: null },
+          { localBounty: { is: { creatorId: { not: userId } } } },
+        ],
         verifications: { none: { verifierId: userId } },
         milestones: {
           some: {

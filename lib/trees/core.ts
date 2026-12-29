@@ -725,6 +725,17 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
           message: "You cannot verify your own tree",
         };
       }
+      if (
+        context.bountyCreatorId &&
+        context.bountyCreatorId === caller.id
+      ) {
+        return {
+          ok: false,
+          failure: "forbidden",
+          status: 403,
+          message: "Local bounty creators cannot verify trees in their own bounty",
+        };
+      }
       if (context.callerTrustTier === "RESTRICTED") {
         return {
           ok: false,

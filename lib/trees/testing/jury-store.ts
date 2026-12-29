@@ -212,6 +212,12 @@ export function createInMemoryJuryStore(
             ) {
               return false;
             }
+            const bounty = tree.localBountyId
+              ? state.localBounties.get(tree.localBountyId)
+              : undefined;
+            if (bounty?.creatorId === input.stewardId) {
+              return false;
+            }
             if (imagesForMilestone(state, milestone.id).length === 0) {
               return false;
             }
@@ -255,6 +261,15 @@ export function createInMemoryJuryStore(
               }
               const tree = state.trees.get(milestone.treeId);
               if (!tree || tree.archivedAt !== null) {
+                return false;
+              }
+              if (tree.planterId === input.stewardId) {
+                return false;
+              }
+              const bounty = tree.localBountyId
+                ? state.localBounties.get(tree.localBountyId)
+                : undefined;
+              if (bounty?.creatorId === input.stewardId) {
                 return false;
               }
               const submitted = milestoneVerificationsFor(
@@ -509,6 +524,16 @@ export function createInMemoryJuryStore(
             "verification_closed",
             409,
             "This milestone is not open for jury review",
+          );
+        }
+        const bounty = tree.localBountyId
+          ? state.localBounties.get(tree.localBountyId)
+          : undefined;
+        if (bounty?.creatorId === input.stewardId) {
+          return failure(
+            "forbidden",
+            403,
+            "Local bounty creators cannot verify trees in their own bounty",
           );
         }
         const existing = milestoneVerificationsFor(state, milestone.id);

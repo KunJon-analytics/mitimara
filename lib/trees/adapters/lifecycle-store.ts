@@ -87,6 +87,7 @@ export function createLifecycleStore(
           where: { id: bountyId },
           select: {
             paymentId: true,
+            creatorId: true,
             startDate: true,
             endDate: true,
             centerLatitude: true,
@@ -99,6 +100,13 @@ export function createLifecycleStore(
             "bounty_not_eligible",
             400,
             "Local bounty has not been funded yet",
+          );
+        }
+        if (bounty.creatorId === input.callerId) {
+          return failure(
+            "bounty_not_eligible",
+            403,
+            "Local bounty creators cannot plant trees in their own bounty",
           );
         }
         if (

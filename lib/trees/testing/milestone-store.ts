@@ -119,6 +119,9 @@ export function createInMemoryMilestoneStore(
         (verification) => verification.verifierId === callerId,
       ),
     );
+    const bounty = tree.localBountyId
+      ? state.localBounties.get(tree.localBountyId)
+      : undefined;
     return {
       treeId: tree.id,
       planterId: tree.planterId,
@@ -127,6 +130,7 @@ export function createInMemoryMilestoneStore(
       callerTrustTier: caller ? userTrustTier(caller) : "RESTRICTED",
       hasOpenLocalMilestone: openMilestones.length > 0,
       alreadyVerifiedByCaller,
+      bountyCreatorId: bounty?.creatorId ?? null,
     };
   }
 
@@ -523,6 +527,9 @@ export function createInMemoryMilestoneStore(
         planterPhashes.push(item.phash);
       }
     }
+    const bounty = tree.localBountyId
+      ? state.localBounties.get(tree.localBountyId)
+      : undefined;
     return {
       milestoneId: milestone.id,
       treeId: tree.id,
@@ -541,6 +548,7 @@ export function createInMemoryMilestoneStore(
       alreadyVerified,
       pairwiseCount30d,
       planterPhashes,
+      bountyCreatorId: bounty?.creatorId ?? null,
     };
   }
 
@@ -589,6 +597,16 @@ export function createInMemoryMilestoneStore(
             "self_verification",
             403,
             "You cannot verify your own tree",
+          );
+        }
+        const bounty = tree.localBountyId
+          ? state.localBounties.get(tree.localBountyId)
+          : undefined;
+        if (bounty?.creatorId === input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "Local bounty creators cannot verify trees in their own bounty",
           );
         }
         const existing = milestoneVerificationsFor(state, milestone.id);

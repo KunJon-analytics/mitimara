@@ -68,6 +68,7 @@ export type LocalBountySummary = {
   startDate: Date;
   endDate: Date;
   mode?: $Enums.LocalBountyMode;
+  creatorId?: string;
 };
 
 export type BountyCardItem = {

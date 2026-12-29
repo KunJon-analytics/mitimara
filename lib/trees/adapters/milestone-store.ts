@@ -96,6 +96,7 @@ export function createMilestoneStore(
         id: true,
         planterId: true,
         archivedAt: true,
+        localBounty: { select: { creatorId: true } },
         milestones: {
           where: { status: "OPEN_LOCAL" },
           select: { id: true },
@@ -129,6 +130,7 @@ export function createMilestoneStore(
       callerTrustTier: caller?.trustTier ?? "RESTRICTED",
       hasOpenLocalMilestone: openIds.length > 0,
       alreadyVerifiedByCaller: alreadyVerified,
+      bountyCreatorId: tree.localBounty?.creatorId ?? null,
     };
   }
 
@@ -607,6 +609,7 @@ export function createMilestoneStore(
             longitude: true,
             status: true,
             archivedAt: true,
+            localBounty: { select: { creatorId: true } },
             planter: { select: { username: true, referrer: true } },
           },
         },
@@ -662,6 +665,7 @@ export function createMilestoneStore(
       alreadyVerified: existing !== null,
       pairwiseCount30d,
       planterPhashes,
+      bountyCreatorId: tree.localBounty?.creatorId ?? null,
     };
   }
 
@@ -708,7 +712,7 @@ export function createMilestoneStore(
                 isAuthentic: true,
                 dateVerified: true,
                 localBountyId: true,
-                localBounty: { select: { mode: true } },
+                localBounty: { select: { mode: true, creatorId: true } },
                 archivedAt: true,
                 planter: {
                   select: {
@@ -740,6 +744,13 @@ export function createMilestoneStore(
             "self_verification",
             403,
             "You cannot verify your own tree",
+          );
+        }
+        if (tree.localBounty?.creatorId === input.callerId) {
+          return failure(
+            "forbidden",
+            403,
+            "Local bounty creators cannot verify trees in their own bounty",
           );
         }
         const existing = await tx.milestoneVerification.findMany({
