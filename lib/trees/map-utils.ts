@@ -1,6 +1,7 @@
 import type { FeatureCollection, Point } from "geojson";
 
 import { treeLogicConfig } from "@/config/rules";
+import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import type { TreeData } from "@/lib/queries/types";
 
 export const treeMarkerStatus = [
@@ -73,6 +74,34 @@ export const canVerifyTree = (input: CanVerifyTreeInput) => {
     distance <= treeLogicConfig.maxVerifierDistance
   );
 };
+
+export type PublicTreeBadgeKind =
+  | "pending"
+  | "verified"
+  | "rejected"
+  | "neutral";
+
+export function getPublicTreeBadge(
+  tree: Pick<TreeData, "status" | "isAuthentic" | "verificationBadge">,
+): { label: string; kind: PublicTreeBadgeKind; pending: boolean } {
+  const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
+
+  if (stage.tone === "warning" || stage.tone === "info") {
+    return { label: "Needs a Check", kind: "pending", pending: true };
+  }
+  if (stage.tone === "destructive") {
+    return { label: "Reported Fake", kind: "rejected", pending: false };
+  }
+  if (stage.tone === "success") {
+    const badge = tree.verificationBadge?.trim();
+    return {
+      label: badge && badge !== "Planted" ? badge : "Confirmed Real",
+      kind: "verified",
+      pending: false,
+    };
+  }
+  return { label: stage.shortLabel, kind: "neutral", pending: false };
+}
 
 export type PopupInfo = {
   tree: TreeData & { distance?: number };

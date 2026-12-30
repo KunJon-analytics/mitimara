@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { TreeData } from "@/lib/queries/types";
 import {
   TREE_MARKER_COLORS,
+  getPublicTreeBadge,
   matchesTreeSearchQuery,
   treesToGeoJson,
 } from "@/lib/trees/map-utils";
@@ -66,6 +67,99 @@ describe("matchesTreeSearchQuery", () => {
     expect(
       matchesTreeSearchQuery(makeTree({ localBounty: null }), "green belt"),
     ).toBe(false);
+  });
+});
+
+describe("getPublicTreeBadge", () => {
+  it("marks warning and info stages as pending checks", () => {
+    expect(getPublicTreeBadge(makeTree({ status: "PLANTED" }))).toEqual({
+      label: "Needs a Check",
+      kind: "pending",
+      pending: true,
+    });
+    expect(getPublicTreeBadge(makeTree({ status: "VERIFYING" }))).toEqual({
+      label: "Needs a Check",
+      kind: "pending",
+      pending: true,
+    });
+  });
+
+  it("marks destructive stages as reported fake", () => {
+    expect(getPublicTreeBadge(makeTree({ status: "FLAGGED" }))).toEqual({
+      label: "Reported Fake",
+      kind: "rejected",
+      pending: false,
+    });
+    expect(
+      getPublicTreeBadge(
+        makeTree({ status: "MATURED", isAuthentic: false }),
+      ),
+    ).toEqual({
+      label: "Reported Fake",
+      kind: "rejected",
+      pending: false,
+    });
+  });
+
+  it("uses a custom verification badge for confirmed trees", () => {
+    expect(
+      getPublicTreeBadge(
+        makeTree({
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          verificationBadge: "  Thriving  ",
+        }),
+      ),
+    ).toEqual({
+      label: "Thriving",
+      kind: "verified",
+      pending: false,
+    });
+  });
+
+  it("falls back to Confirmed Real when the badge is Planted or blank", () => {
+    expect(
+      getPublicTreeBadge(
+        makeTree({
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          verificationBadge: "Planted",
+        }),
+      ),
+    ).toEqual({
+      label: "Confirmed Real",
+      kind: "verified",
+      pending: false,
+    });
+    expect(
+      getPublicTreeBadge(
+        makeTree({
+          status: "VERIFIED",
+          isAuthentic: true,
+          verificationBadge: null,
+        }),
+      ),
+    ).toEqual({
+      label: "Confirmed Real",
+      kind: "verified",
+      pending: false,
+    });
+  });
+
+  it("uses the stage short label for neutral stages", () => {
+    expect(
+      getPublicTreeBadge(
+        makeTree({
+          status: "MATURED",
+          isAuthentic: undefined as unknown as boolean,
+          verificationBadge: null,
+        }),
+      ),
+    ).toEqual({
+      label: "Matured",
+      kind: "neutral",
+      pending: false,
+    });
   });
 });
 

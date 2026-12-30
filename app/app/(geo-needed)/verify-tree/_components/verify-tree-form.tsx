@@ -1,18 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  CheckCircle2,
-  Crosshair,
-  LocateFixed,
-  MapPinOff,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { submitLocalVerification } from "@/actions/tree/submit-local-verification";
-import CameraCaptureButton from "@/components/app/camera-capture-button";
+import CameraCaptureButton, { type CapturedPhoto } from "@/components/app/camera-capture-button";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +30,7 @@ import {
 } from "@/lib/validations/tree";
 import { calculateDistance, cn } from "@/lib/utils";
 import TreeModalContainer from "./tree-modal-container";
+import { VerifyDistanceBanner } from "./verify-distance-banner";
 
 export type VerifyTreeFieldErrors = Partial<
   Record<"photo" | "isAuthentic" | "url" | "additionalInfo" | "form", string>
@@ -81,18 +76,10 @@ const VerifyTreeForm = ({
 
   const maxMeters = verificationV2Config.maxPhysicalVerifyMeters;
   const distanceMeters =
-    calculateDistance(
-      latitude,
-      longitude,
-      nearbyTree.latitude,
-      nearbyTree.longitude,
-    ) * 1000;
+    calculateDistance(latitude, longitude, nearbyTree.latitude, nearbyTree.longitude) * 1000;
   const withinRadius = distanceMeters <= maxMeters;
   const milestone = nearbyTree.milestones?.[0] ?? null;
-  const stake = computeEffectiveStake(
-    trustTierConfig.baseStakes.LOCAL_VERIFY,
-    profile.trustTier,
-  );
+  const stake = computeEffectiveStake(trustTierConfig.baseStakes.LOCAL_VERIFY, profile.trustTier);
   const isLocalBounty = nearbyTree.localBounty !== null;
 
   const {
@@ -103,12 +90,8 @@ const VerifyTreeForm = ({
     enabled: liveDistanceEnabled && !withinRadius,
     targetLatitude: nearbyTree.latitude,
     targetLongitude: nearbyTree.longitude,
-    onPosition: (coords) => {
-      onRecordPosition?.(coords);
-    },
-    onAutoStop: () => {
-      setLiveDistanceEnabled(false);
-    },
+    onPosition: (coords) => onRecordPosition?.(coords),
+    onAutoStop: () => setLiveDistanceEnabled(false),
   });
 
   function clearError(field: keyof VerifyTreeFieldErrors) {
@@ -128,22 +111,27 @@ const VerifyTreeForm = ({
     clearError("photo");
   }
 
+  async function handlePhotoUploaded(uploaded: CapturedPhoto) {
+    onRecordPosition?.({
+      latitude: uploaded.capturedLat,
+      longitude: uploaded.capturedLng,
+    });
+    setPhoto(uploaded);
+    clearError("photo");
+    toast.success("Verification photo captured");
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
     const nextErrors: VerifyTreeFieldErrors = {};
-    if (!photo) {
-      nextErrors.photo = "Take a fresh photo of the tree.";
-    }
+    if (!photo) nextErrors.photo = "Take a fresh photo of the tree.";
     if (isAuthentic === null) {
       nextErrors.isAuthentic = "Choose Real tree or Fake or wrong spot.";
     }
     if (!withinRadius) {
       nextErrors.form = `Move within ${maxMeters} m of the tree before submitting. You are ${Math.round(distanceMeters)} m away.`;
     }
-    if (!milestone) {
-      nextErrors.form = "This tree has no check open right now.";
-    }
+    if (!milestone) nextErrors.form = "This tree has no check open right now.";
 
     const validatedFields = localVerificationSubmissionSchema.safeParse({
       accessToken,
@@ -173,9 +161,7 @@ const VerifyTreeForm = ({
         } else if (field === "additionalInfo" && !nextErrors.additionalInfo) {
           nextErrors.additionalInfo = issue.message;
         } else if (
-          (field === "mediaUrl" ||
-            field === "mediaHandle" ||
-            field === "capturedAt") &&
+          (field === "mediaUrl" || field === "mediaHandle" || field === "capturedAt") &&
           !nextErrors.photo
         ) {
           nextErrors.photo = "Take a fresh photo of the tree.";
@@ -192,10 +178,8 @@ const VerifyTreeForm = ({
 
     setFieldErrors({});
     const payload = validatedFields.data;
-
     startTransition(async () => {
       const result = await submitLocalVerification(payload);
-
       if (result.success) {
         toast.success("Check submitted", {
           description: result.settled
@@ -208,16 +192,10 @@ const VerifyTreeForm = ({
         setPhoto(null);
       } else {
         const failure = "failure" in result ? result.failure : undefined;
-        const message = formatCaptureServerError({
-          failure,
-          message: result.error,
-        });
+        const message = formatCaptureServerError({ failure, message: result.error });
         setFieldErrors((previous) => ({ ...previous, form: message }));
-        toast.error("Check not submitted", {
-          description: message,
-        });
+        toast.error("Check not submitted", { description: message });
       }
-
       queryClient.invalidateQueries({ queryKey: ["nearby-tree"] });
       queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
       queryClient.invalidateQueries({ queryKey: ["my-trees"] });
@@ -244,8 +222,8 @@ const VerifyTreeForm = ({
             <span className="font-semibold tabular-nums text-foreground">
               {stake} operational points
             </span>{" "}
-            (your trust level sets the exact amount). If your check agrees with
-            other neighbors, you get your points back,{" "}
+            (your trust level sets the exact amount). If your check agrees with other neighbors,
+            you get your points back,{" "}
             <span className="font-semibold tabular-nums text-foreground">
               +{operationalPointsConfig.verifyRefill} point
             </span>
@@ -262,110 +240,24 @@ const VerifyTreeForm = ({
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-          <div
-            role="status"
-            aria-live="polite"
-            className={cn(
-              "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-sm border px-3 py-2.5 text-sm",
-              withinRadius
-                ? "border-success/40 bg-success/10 text-success"
-                : "border-destructive/40 bg-destructive/10 text-destructive",
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-2 font-medium">
-              {withinRadius ? (
-                <LocateFixed className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <MapPinOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-              )}
-              <span className="tabular-nums">
-                {withinRadius
-                  ? `You are within ${maxMeters} m of the tree`
-                  : `Too far away. Move within ${maxMeters} m`}
-              </span>
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              {accuracy !== null &&
-              accuracy !== undefined &&
-              Number.isFinite(accuracy) ? (
-                <span className="whitespace-nowrap font-mono text-xs tabular-nums">
-                  ±{Math.round(accuracy)} m
-                </span>
-              ) : null}
-              <span className="whitespace-nowrap font-mono text-xs tabular-nums">
-                {Math.round(distanceMeters)} m away
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-9 gap-1.5 text-foreground"
-                onClick={() => onRefreshLocation?.("precise")}
-                disabled={isRefining}
-              >
-                <LocateFixed className="h-4 w-4" aria-hidden="true" />
-                Refresh GPS
-              </Button>
-            </div>
-          </div>
-
-          {!withinRadius ||
-          isWalkingPaused ||
-          walkingStopReason !== null ||
-          walkingError ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {!withinRadius ? (
-                <Button
-                  type="button"
-                  variant={liveDistanceEnabled ? "default" : "outline"}
-                  size="sm"
-                  aria-pressed={liveDistanceEnabled}
-                  className="min-h-9 gap-1.5"
-                  onClick={() => {
-                    setLiveDistanceEnabled((previous) => !previous);
-                  }}
-                >
-                  <Crosshair className="h-4 w-4" aria-hidden="true" />
-                  Live distance
-                </Button>
-              ) : null}
-              {isWalkingPaused ? (
-                <span role="status" className="text-xs text-muted-foreground">
-                  Paused in background
-                </span>
-              ) : null}
-              {walkingStopReason === "arrived" ? (
-                <span role="status" className="text-xs text-muted-foreground">
-                  Auto-stopped within 120 m
-                </span>
-              ) : null}
-              {walkingStopReason === "timeout" ? (
-                <span role="status" className="text-xs text-muted-foreground">
-                  Auto-stopped after 3 min
-                </span>
-              ) : null}
-              {walkingError ? (
-                <span role="alert" className="text-xs text-destructive">
-                  {walkingError}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
+          <VerifyDistanceBanner
+            withinRadius={withinRadius} maxMeters={maxMeters} accuracy={accuracy}
+            distanceMeters={distanceMeters} isRefining={isRefining}
+            onRefreshLocation={onRefreshLocation} liveDistanceEnabled={liveDistanceEnabled}
+            onToggleLiveDistance={() => setLiveDistanceEnabled((previous) => !previous)}
+            isWalkingPaused={isWalkingPaused} walkingStopReason={walkingStopReason}
+            walkingError={walkingError}
+          />
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium leading-none">
-              Is this a real tree?
-            </legend>
+            <legend className="text-sm font-medium leading-none">Is this a real tree?</legend>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
                 variant={isAuthentic === true ? "success" : "outline"}
                 aria-pressed={isAuthentic === true}
                 disabled={isSubmitting}
-                className={cn(
-                  "min-h-11 w-full",
-                  isAuthentic === true ? "border-success" : "border-border",
-                )}
+                className={cn("min-h-11 w-full", isAuthentic === true ? "border-success" : "border-border")}
                 onClick={() => {
                   setIsAuthentic(true);
                   clearError("isAuthentic");
@@ -381,9 +273,7 @@ const VerifyTreeForm = ({
                 disabled={isSubmitting}
                 className={cn(
                   "min-h-11 w-full",
-                  isAuthentic === false
-                    ? "border-destructive"
-                    : "border-border",
+                  isAuthentic === false ? "border-destructive" : "border-border",
                 )}
                 onClick={() => {
                   setIsAuthentic(false);
@@ -402,9 +292,7 @@ const VerifyTreeForm = ({
           </fieldset>
 
           <div className="space-y-2">
-            <p className="text-sm font-medium leading-none text-foreground">
-              Fresh Photo
-            </p>
+            <p className="text-sm font-medium leading-none text-foreground">Fresh Photo</p>
             {photo ? (
               <div className="space-y-2">
                 <div className="overflow-hidden rounded-sm border border-border bg-muted/40">
@@ -416,46 +304,18 @@ const VerifyTreeForm = ({
                   />
                 </div>
                 <CameraCaptureButton
-                  treeId={nearbyTree.id}
-                  purpose="verification"
-                  accessToken={accessToken}
-                  label="Retake Photo"
-                  workingLabel="Uploading Photo..."
-                  variant="outline"
-                  className="w-full sm:w-auto"
-                  disabled={isSubmitting}
-                  onError={handlePhotoError}
-                  onUploaded={async (uploaded) => {
-                    onRecordPosition?.({
-                      latitude: uploaded.capturedLat,
-                      longitude: uploaded.capturedLng,
-                    });
-                    setPhoto(uploaded);
-                    clearError("photo");
-                    toast.success("Verification photo captured");
-                  }}
+                  treeId={nearbyTree.id} purpose="verification" accessToken={accessToken}
+                  label="Retake Photo" workingLabel="Uploading Photo..." variant="outline"
+                  className="w-full sm:w-auto" disabled={isSubmitting}
+                  onError={handlePhotoError} onUploaded={handlePhotoUploaded}
                 />
               </div>
             ) : (
               <CameraCaptureButton
-                treeId={nearbyTree.id}
-                purpose="verification"
-                accessToken={accessToken}
-                label="Take Fresh Photo"
-                workingLabel="Uploading Photo..."
-                variant="outline"
-                className="w-full sm:w-auto"
-                disabled={isSubmitting}
-                onError={handlePhotoError}
-                onUploaded={async (uploaded) => {
-                  onRecordPosition?.({
-                    latitude: uploaded.capturedLat,
-                    longitude: uploaded.capturedLng,
-                  });
-                  setPhoto(uploaded);
-                  clearError("photo");
-                  toast.success("Verification photo captured");
-                }}
+                treeId={nearbyTree.id} purpose="verification" accessToken={accessToken}
+                label="Take Fresh Photo" workingLabel="Uploading Photo..." variant="outline"
+                className="w-full sm:w-auto" disabled={isSubmitting}
+                onError={handlePhotoError} onUploaded={handlePhotoUploaded}
               />
             )}
             {fieldErrors?.photo ? (
@@ -464,8 +324,7 @@ const VerifyTreeForm = ({
               </p>
             ) : (
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Use your camera on site, within {maxMeters} m of the tree.
-                Photos up to 8 MB work.
+                Use your camera on site, within {maxMeters} m of the tree. Photos up to 8 MB work.
               </p>
             )}
           </div>
@@ -487,11 +346,7 @@ const VerifyTreeForm = ({
               }}
             />
             {fieldErrors?.url ? (
-              <p
-                id="url-error"
-                role="alert"
-                className="text-xs font-medium text-destructive"
-              >
+              <p id="url-error" role="alert" className="text-xs font-medium text-destructive">
                 {fieldErrors.url}
               </p>
             ) : (
@@ -503,9 +358,7 @@ const VerifyTreeForm = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="additionalInfo">
-                Additional Notes (Optional)
-              </Label>
+              <Label htmlFor="additionalInfo">Additional Notes (Optional)</Label>
               <span className="text-xs tabular-nums text-muted-foreground">
                 {additionalInfo.length}/200
               </span>
@@ -517,20 +370,14 @@ const VerifyTreeForm = ({
               maxLength={200}
               disabled={isSubmitting}
               aria-invalid={fieldErrors?.additionalInfo ? true : undefined}
-              aria-describedby={
-                fieldErrors?.additionalInfo ? "additional-info-error" : undefined
-              }
+              aria-describedby={fieldErrors?.additionalInfo ? "additional-info-error" : undefined}
               onChange={(e) => {
                 setAdditionalInfo(e.target.value);
                 clearError("additionalInfo");
               }}
             />
             {fieldErrors?.additionalInfo ? (
-              <p
-                id="additional-info-error"
-                role="alert"
-                className="text-xs font-medium text-destructive"
-              >
+              <p id="additional-info-error" role="alert" className="text-xs font-medium text-destructive">
                 {fieldErrors.additionalInfo}
               </p>
             ) : null}
@@ -545,11 +392,7 @@ const VerifyTreeForm = ({
             </div>
           ) : null}
 
-          <Button
-            className="min-h-11 w-full"
-            type="submit"
-            disabled={isSubmitting}
-          >
+          <Button className="min-h-11 w-full" type="submit" disabled={isSubmitting}>
             {isSubmitting ? (
               <>
                 <LoadingAnimation />

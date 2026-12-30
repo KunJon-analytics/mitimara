@@ -17,6 +17,8 @@ const WALKING_POSITION_OPTIONS: PositionOptions = {
   timeout: 10_000,
   maximumAge: 5_000,
 };
+const SUPPORTED_ERROR = "Location is not supported in this browser.";
+const READ_ERROR = "Unable to read your location.";
 
 export type WalkingStopReason = "arrived" | "timeout";
 
@@ -41,6 +43,36 @@ type UseWalkingLocationResult = {
   error: string | null;
 };
 
+function positionToSample(position: GeolocationPosition): LocationSample {
+  const { coords } = position;
+  const accuracy =
+    typeof coords.accuracy === "number" && Number.isFinite(coords.accuracy) ? coords.accuracy : null;
+  const timestamp =
+    typeof position.timestamp === "number" && Number.isFinite(position.timestamp)
+      ? position.timestamp
+      : Date.now();
+  return {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    accuracy,
+    altitude: null,
+    altitudeAccuracy: null,
+    heading: null,
+    speed: null,
+    timestamp,
+  };
+}
+
+function queueStateUpdate(update: () => void) {
+  let cancelled = false;
+  queueMicrotask(() => {
+    if (!cancelled) update();
+  });
+  return () => {
+    cancelled = true;
+  };
+}
+
 export function useWalkingLocation({
   enabled,
   targetLatitude,
@@ -52,55 +84,35 @@ export function useWalkingLocation({
   const [isPausedInBackground, setIsPausedInBackground] = useState(false);
   const [stopReason, setStopReason] = useState<WalkingStopReason | null>(null);
   const [error, setError] = useState<string | null>(null);
-
   const onPositionRef = useRef(onPosition);
   const onAutoStopRef = useRef(onAutoStop);
-  const targetRef = useRef({
-    latitude: targetLatitude,
-    longitude: targetLongitude,
-  });
+  const targetRef = useRef({ latitude: targetLatitude, longitude: targetLongitude });
 
   useEffect(() => {
     onPositionRef.current = onPosition;
   }, [onPosition]);
-
   useEffect(() => {
     onAutoStopRef.current = onAutoStop;
   }, [onAutoStop]);
-
   useEffect(() => {
-    targetRef.current = {
-      latitude: targetLatitude,
-      longitude: targetLongitude,
-    };
+    targetRef.current = { latitude: targetLatitude, longitude: targetLongitude };
   }, [targetLatitude, targetLongitude]);
 
   useEffect(() => {
     if (!enabled) {
-      let cancelled = false;
-      queueMicrotask(() => {
-        if (cancelled) return;
+      return queueStateUpdate(() => {
         setIsActive(false);
         setIsPausedInBackground(false);
         setError(null);
       });
-      return () => {
-        cancelled = true;
-      };
     }
-
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      let cancelled = false;
-      queueMicrotask(() => {
-        if (cancelled) return;
+      return queueStateUpdate(() => {
         setIsActive(false);
         setIsPausedInBackground(false);
         setStopReason(null);
-        setError("Location is not supported in this browser.");
+        setError(SUPPORTED_ERROR);
       });
-      return () => {
-        cancelled = true;
-      };
     }
 
     const geo = navigator.geolocation;
@@ -121,7 +133,6 @@ export function useWalkingLocation({
         watchId = null;
       }
     };
-
     const autoStop = (reason: WalkingStopReason) => {
       if (stopped) return;
       stopped = true;
@@ -135,36 +146,17 @@ export function useWalkingLocation({
       setStopReason(reason);
       onAutoStopRef.current?.(reason);
     };
-
     const startWatch = () => {
       if (stopped) return;
       const currentSession = ++session;
-
       const onSuccess = (position: GeolocationPosition) => {
         if (stopped || currentSession !== session) return;
-
-        const { coords } = position;
-        const accuracy =
-          typeof coords.accuracy === "number" &&
-          Number.isFinite(coords.accuracy)
-            ? coords.accuracy
-            : null;
-        const timestamp =
-          typeof position.timestamp === "number" &&
-          Number.isFinite(position.timestamp)
-            ? position.timestamp
-            : Date.now();
-        const sample: LocationSample = {
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          accuracy,
-          altitude: null,
-          altitudeAccuracy: null,
-          heading: null,
-          speed: null,
-          timestamp,
+        const sample = positionToSample(position);
+        const coords: WalkingLocationCoords = {
+          latitude: sample.latitude,
+          longitude: sample.longitude,
+          accuracy: sample.accuracy,
         };
-
         const target = targetRef.current;
         const distanceMeters =
           calculateDistance(
@@ -173,19 +165,13 @@ export function useWalkingLocation({
             target.latitude,
             target.longitude,
           ) * 1000;
-
         if (distanceMeters <= WALKING_AUTO_STOP_METERS) {
           lastSample = sample;
           setError(null);
-          onPositionRef.current({
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-            accuracy,
-          });
+          onPositionRef.current(coords);
           autoStop("arrived");
           return;
         }
-
         if (
           !shouldAcceptLocationUpdate(lastSample, sample, {
             deadbandMeters: WALKING_UPDATE_DEADBAND_METERS,
@@ -194,41 +180,26 @@ export function useWalkingLocation({
         ) {
           return;
         }
-
         lastSample = sample;
         setError(null);
-        onPositionRef.current({
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          accuracy,
-        });
+        onPositionRef.current(coords);
       };
-
       const onError = (geoError: GeolocationPositionError) => {
         if (stopped || currentSession !== session) return;
         errorOccurred = true;
-        setError(geoError.message || "Unable to read your location.");
+        setError(geoError.message || READ_ERROR);
       };
-
       try {
-        watchId = geo.watchPosition(
-          onSuccess,
-          onError,
-          WALKING_POSITION_OPTIONS,
-        );
+        watchId = geo.watchPosition(onSuccess, onError, WALKING_POSITION_OPTIONS);
       } catch {
         errorOccurred = true;
-        setError("Unable to read your location.");
+        setError(READ_ERROR);
       }
     };
-
     const handleVisibilityChange = () => {
       if (stopped) return;
-
       const hidden =
-        typeof document !== "undefined" &&
-        document.visibilityState === "hidden";
-
+        typeof document !== "undefined" && document.visibilityState === "hidden";
       if (hidden) {
         if (!paused) {
           paused = true;
@@ -237,7 +208,6 @@ export function useWalkingLocation({
         }
         return;
       }
-
       if (paused) {
         paused = false;
         setIsPausedInBackground(false);
@@ -245,28 +215,15 @@ export function useWalkingLocation({
       }
     };
 
-    if (hasDocument) {
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    maxTimer = setTimeout(() => {
-      autoStop("timeout");
-    }, WALKING_WATCH_MAX_DURATION_MS);
-
-    const startsHidden =
-      hasDocument && document.visibilityState === "hidden";
-    if (startsHidden) {
-      paused = true;
-    } else {
-      startWatch();
-    }
+    if (hasDocument) document.addEventListener("visibilitychange", handleVisibilityChange);
+    maxTimer = setTimeout(() => autoStop("timeout"), WALKING_WATCH_MAX_DURATION_MS);
+    if (hasDocument && document.visibilityState === "hidden") paused = true;
+    else startWatch();
 
     queueMicrotask(() => {
       if (cancellationRequested || stopped) return;
       setStopReason(null);
-      if (!errorOccurred) {
-        setError(null);
-      }
+      if (!errorOccurred) setError(null);
       setIsActive(true);
       setIsPausedInBackground(paused);
     });
@@ -280,18 +237,10 @@ export function useWalkingLocation({
         maxTimer = null;
       }
       if (hasDocument) {
-        document.removeEventListener(
-          "visibilitychange",
-          handleVisibilityChange,
-        );
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
       }
     };
   }, [enabled]);
 
-  return {
-    isActive,
-    isPausedInBackground,
-    stopReason,
-    error,
-  };
+  return { isActive, isPausedInBackground, stopReason, error };
 }

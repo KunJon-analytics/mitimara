@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import {
-  CheckCircle2,
-  LocateFixed,
-  MapPin,
-  Target,
-  TreePine,
-} from "lucide-react";
+import { CheckCircle2, LocateFixed, MapPin, Target, TreePine } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
+import { formatDate } from "@/lib/app/format";
 import { formatDistanceKm, getTreeStageMeta } from "@/lib/app/status-mappers";
 import { toCloudinaryThumbnailUrl } from "@/lib/media/thumbnail";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
-import { canVerifyTree } from "@/lib/trees/map-utils";
+import {
+  canVerifyTree,
+  getPublicTreeBadge,
+  type PublicTreeBadgeKind,
+} from "@/lib/trees/map-utils";
 import { cn } from "@/lib/utils";
 
 type TreeExplorerCardProps = {
@@ -24,41 +23,15 @@ type TreeExplorerCardProps = {
   onFocusMap?: (treeId: string) => void;
 };
 
-type PublicBadgeKind = "pending" | "verified" | "rejected" | "neutral";
-
-function getPublicBadge(tree: TreeMapItemWithDistance): {
-  label: string;
-  kind: PublicBadgeKind;
-} {
-  const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
-  if (stage.tone === "warning" || stage.tone === "info") {
-    return { label: "Needs a Check", kind: "pending" };
-  }
-  if (stage.tone === "destructive") {
-    return { label: "Reported Fake", kind: "rejected" };
-  }
-  if (stage.tone === "success") {
-    const badge = tree.verificationBadge?.trim();
-    return {
-      label: badge && badge !== "Planted" ? badge : "Confirmed Real",
-      kind: "verified",
-    };
-  }
-  return { label: stage.shortLabel, kind: "neutral" };
-}
-
-function getPublicBadgeClass(kind: PublicBadgeKind) {
-  switch (kind) {
-    case "pending":
-      return "border-[#ffd200] bg-[#ffd200] text-[#0b2d23]";
-    case "verified":
-      return "border-[#0e3a2e] bg-[#0e3a2e] text-[#f2efe6] dark:border-[#ffd200]/55 dark:bg-transparent dark:text-[#ffd200]";
-    case "rejected":
-      return "border-[#0e3a2e]/40 bg-[#e7e2d4] text-[#0e2b22] dark:border-[#c2d4cb]/40 dark:bg-transparent dark:text-[#c2d4cb]";
-    default:
-      return "border-[#0e3a2e]/40 text-[#0e2b22] dark:border-[#c2d4cb]/40 dark:text-[#c2d4cb]";
-  }
-}
+const PUBLIC_BADGE_CLASS: Record<PublicTreeBadgeKind, string> = {
+  pending: "border-[#ffd200] bg-[#ffd200] text-[#0b2d23]",
+  verified:
+    "border-[#0e3a2e] bg-[#0e3a2e] text-[#f2efe6] dark:border-[#ffd200]/55 dark:bg-transparent dark:text-[#ffd200]",
+  rejected:
+    "border-[#0e3a2e]/40 bg-[#e7e2d4] text-[#0e2b22] dark:border-[#c2d4cb]/40 dark:bg-transparent dark:text-[#c2d4cb]",
+  neutral:
+    "border-[#0e3a2e]/40 text-[#0e2b22] dark:border-[#c2d4cb]/40 dark:text-[#c2d4cb]",
+};
 
 function getOutlineActionClass(isPublic: boolean) {
   return isPublic
@@ -82,28 +55,22 @@ export function TreeExplorerCard({
   const isPublic = variant === "public";
   const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
   const badgeLabel = tree.verificationBadge ?? stage.label;
-  const publicBadge = isPublic ? getPublicBadge(tree) : null;
+  const publicBadge = isPublic ? getPublicTreeBadge(tree) : null;
   const shortId = tree.id.slice(-6);
   const speciesName = tree.speciesName?.trim() || null;
   const title = speciesName ?? `Tree #${shortId}`;
-  const altText = speciesName
-    ? `${speciesName} — Tree #${shortId}`
-    : `Tree #${shortId}`;
-  const thumbnailUrl = toCloudinaryThumbnailUrl(tree.thumbnailUrl, {
-    width: 320,
-    height: 200,
-  });
+  const altText = speciesName ? `${speciesName} — Tree #${shortId}` : `Tree #${shortId}`;
+  const thumbnailUrl = toCloudinaryThumbnailUrl(tree.thumbnailUrl, { width: 320, height: 200 });
   const distanceLabel = formatDistanceKm(tree.distance);
   const checkCount = tree.verificationCount ?? 0;
   const canVerify = canVerifyTree(tree);
+  const mutedText = isPublic ? "text-[#3a564c] dark:text-[#c2d4cb]" : "text-muted-foreground";
 
   return (
     <article
       className={cn(
         "flex flex-col transition-colors",
-        isPublic
-          ? "rounded-none border-2"
-          : "rounded-sm border",
+        isPublic ? "rounded-none border-2" : "rounded-sm border",
         isPublic
           ? selected
             ? "border-[#ffd200] bg-[#f2efe6] text-[#0e2b22] ring-2 ring-[#ffd200] ring-offset-2 ring-offset-[var(--depot-prose-bg)] dark:bg-[#09271f] dark:text-[#f2efe6]"
@@ -124,27 +91,14 @@ export function TreeExplorerCard({
       >
         {thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={thumbnailUrl}
-            alt={altText}
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
+          <img src={thumbnailUrl} alt={altText} loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <div
             role="img"
             aria-label={altText}
             className="flex h-full w-full items-center justify-center"
           >
-            <TreePine
-              className={cn(
-                "h-9 w-9",
-                isPublic
-                  ? "text-[#3a564c] dark:text-[#c2d4cb]"
-                  : "text-muted-foreground",
-              )}
-              aria-hidden="true"
-            />
+            <TreePine className={cn("h-9 w-9", mutedText)} aria-hidden="true" />
           </div>
         )}
       </div>
@@ -161,24 +115,16 @@ export function TreeExplorerCard({
               {title}
             </h3>
             {speciesName ? (
-              <p
-                className={cn(
-                  "mt-1 font-mono text-[11px] leading-none tabular-nums",
-                  isPublic
-                    ? "text-[#3a564c] dark:text-[#c2d4cb]"
-                    : "text-muted-foreground",
-                )}
-              >
+              <p className={cn("mt-1 font-mono text-[11px] leading-none tabular-nums", mutedText)}>
                 #{shortId}
               </p>
             ) : null}
           </div>
-
           {isPublic && publicBadge ? (
             <span
               className={cn(
                 "depot-label inline-flex shrink-0 items-center border px-2 py-1 text-[11px] font-bold leading-none",
-                getPublicBadgeClass(publicBadge.kind),
+                PUBLIC_BADGE_CLASS[publicBadge.kind],
               )}
             >
               {publicBadge.label}
@@ -190,14 +136,7 @@ export function TreeExplorerCard({
           )}
         </div>
 
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs",
-            isPublic
-              ? "text-[#3a564c] dark:text-[#c2d4cb]"
-              : "text-muted-foreground",
-          )}
-        >
+        <div className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs", mutedText)}>
           <span
             className={cn(
               "truncate font-semibold",
@@ -207,14 +146,11 @@ export function TreeExplorerCard({
             @{tree.planter.username}
           </span>
           <span aria-hidden="true">·</span>
-          <span className="tabular-nums">
-            {new Date(tree.createdAt).toLocaleDateString()}
-          </span>
+          <span className="tabular-nums">{formatDate(tree.createdAt, { fallback: "—" })}</span>
           <span aria-hidden="true">·</span>
           <span className="tabular-nums">
             {checkCount} {checkCount === 1 ? "check" : "checks"}
           </span>
-
           {distanceLabel ? (
             <span
               className={cn(
@@ -228,7 +164,6 @@ export function TreeExplorerCard({
               {distanceLabel}
             </span>
           ) : null}
-
           {tree.localBounty ? (
             <span
               className={cn(
@@ -239,9 +174,7 @@ export function TreeExplorerCard({
               )}
             >
               <Target className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                Local Bounty: {tree.localBounty.title}
-              </span>
+              <span className="truncate">Local Bounty: {tree.localBounty.title}</span>
             </span>
           ) : null}
         </div>
@@ -256,23 +189,12 @@ export function TreeExplorerCard({
             <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>On Map</span>
           </button>
-
-          <Link
-            href={`${detailHrefBase}/${tree.id}`}
-            className={getPrimaryLinkClass(isPublic)}
-          >
+          <Link href={`${detailHrefBase}/${tree.id}`} className={getPrimaryLinkClass(isPublic)}>
             {isPublic ? "Inspect Proof" : "Details"}
           </Link>
-
           {canVerify ? (
-            <Link
-              href="/app/verify-tree"
-              className={getOutlineActionClass(isPublic)}
-            >
-              <CheckCircle2
-                className="h-3.5 w-3.5 shrink-0"
-                aria-hidden="true"
-              />
+            <Link href="/app/verify-tree" className={getOutlineActionClass(isPublic)}>
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Verify Nearby</span>
             </Link>
           ) : null}

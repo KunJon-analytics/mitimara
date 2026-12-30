@@ -6,6 +6,7 @@ import { Popup } from "react-map-gl/maplibre";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/app/format";
 import { formatDistanceKm, getTreeStageMeta } from "@/lib/app/status-mappers";
 import { toCloudinaryThumbnailUrl } from "@/lib/media/thumbnail";
 import { canVerifyTree, type PopupInfo } from "@/lib/trees/map-utils";
@@ -101,7 +102,7 @@ export function TreePopup({
             <div className="flex items-baseline justify-between gap-3">
               <dt className="shrink-0 text-muted-foreground">Date</dt>
               <dd className="font-medium tabular-nums text-foreground">
-                {new Date(tree.createdAt).toLocaleDateString()}
+                {formatDate(tree.createdAt, { fallback: "—" })}
               </dd>
             </div>
             {typeof tree.verificationCount === "number" ? (
