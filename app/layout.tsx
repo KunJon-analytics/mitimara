@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import ReactQueryProvider from "@/components/providers/react-query";
 import { SessionProvider } from "@/components/providers/session-provider";
+import { PiProvider } from "@/components/providers/pi-provider";
 import {
   defaultMetadata,
   ogMetadata,
@@ -77,6 +78,7 @@ export default function RootLayout({
           </ReactQueryProvider>
           <Toaster richColors closeButton />
         </ThemeProvider>
+        <PiProvider />
       </body>
     </html>
   );
