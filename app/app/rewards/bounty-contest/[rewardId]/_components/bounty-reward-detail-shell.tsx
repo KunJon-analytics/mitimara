@@ -40,18 +40,18 @@ function RewardDetailSkeleton() {
     <div
       role="status"
       aria-label="Loading Local Bounty payout"
-      className="space-y-6"
+      className="flex flex-col gap-6"
     >
-      <div className="space-y-3">
-        <Skeleton className="h-8 w-64 rounded-sm" />
-        <Skeleton className="h-4 w-full max-w-md rounded-sm" />
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-8 w-64 rounded-md" />
+        <Skeleton className="h-4 w-full max-w-md rounded-md" />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         {Array.from({ length: 3 }, (_, index) => (
-          <Skeleton key={index} className="h-28 rounded-sm" />
+          <Skeleton key={index} className="h-28 rounded-md" />
         ))}
       </div>
-      <Skeleton className="h-48 rounded-sm" />
+      <Skeleton className="h-48 rounded-md" />
     </div>
   );
 }
@@ -93,7 +93,7 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
               action={
                 <Button asChild variant="outline" className="min-h-11">
                   <Link href="/app/rewards/bounty-contest">
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <ArrowLeft className="size-4" aria-hidden="true" />
                     Back to Local Bounty Payouts
                   </Link>
                 </Button>
@@ -116,7 +116,7 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
         };
 
         return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={data.bounty.title}
         description="See what you did in this drive and claim your share of its Pi pool."
@@ -162,17 +162,17 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
       </div>
 
       <Card>
-        <CardHeader className="space-y-1.5">
-          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+        <CardHeader className="flex flex-col gap-1.5">
+          <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
             Payout Summary
           </CardTitle>
           <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
-            <Calendar className="h-4 w-4" aria-hidden="true" />
+            <Calendar className="size-4" aria-hidden="true" />
             {format(startDate, "MMM d, yyyy")} to{" "}
             {format(endDate, "MMM d, yyyy")}
           </p>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="flex flex-col gap-4">
           <p className="text-sm leading-relaxed text-muted-foreground">
             Your share is based on confirmed planting and tree checks inside
             this drive.
@@ -180,7 +180,7 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
           {!data.bounty.funded ? (
             <p
               role="status"
-              className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+              className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
             >
               This drive has not been funded yet. Payouts open only after its
               creator completes the Pi deposit.
@@ -189,10 +189,10 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
           {data.pendingStageTrees > 0 ? (
             <p
               role="status"
-              className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+              className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
             >
               <Clock
-                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning"
+                className="mt-0.5 size-3.5 shrink-0 text-warning"
                 aria-hidden="true"
               />
               <span>
@@ -209,7 +209,7 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
             className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             View Local Bounty
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </CardContent>
         <RewardFooter

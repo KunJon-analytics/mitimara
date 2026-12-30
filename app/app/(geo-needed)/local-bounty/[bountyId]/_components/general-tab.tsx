@@ -56,7 +56,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
       return (
         <Card>
           <CardContent className="flex items-center gap-2.5 p-5 text-sm text-muted-foreground">
-            <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Lock className="size-4 shrink-0" aria-hidden="true" />
             Checking draft access...
           </CardContent>
         </Card>
@@ -65,9 +65,9 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
     if (!isCreator) {
       return (
         <Card>
-          <CardHeader className="space-y-1.5">
-            <CardTitle className="flex items-center gap-2 font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
-              <Lock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+          <CardHeader className="flex flex-col gap-1.5">
+            <CardTitle className="flex items-center gap-2 font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
+              <Lock className="size-5 text-muted-foreground" aria-hidden="true" />
               Private Draft
             </CardTitle>
             <CardDescription>
@@ -130,12 +130,12 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
     : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <Card>
-        <CardHeader className="space-y-3">
+        <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
-              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+            <div className="flex flex-col gap-1">
+              <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
                 Overview
               </CardTitle>
               <CardDescription>
@@ -147,7 +147,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                 {isActive && !isCreator ? (
                   <Button asChild className="min-h-11 w-full sm:w-auto">
                     <Link href={`/app/local-bounty/${bountyHunt.id}/hunt`}>
-                      <Sprout className="h-4 w-4" aria-hidden="true" />
+                      <Sprout className="size-4" aria-hidden="true" />
                       Plant Tree in Bounty
                     </Link>
                   </Button>
@@ -159,7 +159,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                     className="min-h-11 w-full sm:w-auto"
                     onClick={() => void share()}
                   >
-                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                    <Share2 className="size-4" aria-hidden="true" />
                     Share
                   </Button>
                 ) : null}
@@ -186,7 +186,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                         disabled={hasPendingDeposit}
                         onClick={() => setIsEditing(true)}
                       >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        <Pencil className="size-4" aria-hidden="true" />
                         Edit Details
                       </Button>
                     ) : null}
@@ -196,14 +196,14 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
             ) : null}
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="flex flex-col gap-4">
           {canEdit ? (
             <div
               role="note"
-              className="flex items-start gap-2.5 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm"
+              className="flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
             >
               <span
-                className="mt-1 h-2 w-2 shrink-0 rounded-full bg-warning"
+                className="mt-1 size-2 shrink-0 rounded-full bg-warning"
                 aria-hidden="true"
               />
               <p className="leading-relaxed text-foreground">
@@ -219,10 +219,10 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
           {isActive && isCreator ? (
             <div
               role="note"
-              className="flex items-start gap-2.5 rounded-sm border border-info/40 bg-info/10 p-3 text-sm"
+              className="flex items-start gap-2.5 rounded-lg border border-info/40 bg-info/10 p-3 text-sm"
             >
               <Info
-                className="mt-0.5 h-4 w-4 shrink-0 text-info"
+                className="mt-0.5 size-4 shrink-0 text-info"
                 aria-hidden="true"
               />
               <p className="leading-relaxed text-foreground">
@@ -235,10 +235,10 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
           {canEdit && hasPendingDeposit ? (
             <div
               role="status"
-              className="flex items-start gap-2.5 rounded-sm border border-info/40 bg-info/10 p-3 text-sm"
+              className="flex items-start gap-2.5 rounded-lg border border-info/40 bg-info/10 p-3 text-sm"
             >
               <Info
-                className="mt-0.5 h-4 w-4 shrink-0 text-info"
+                className="mt-0.5 size-4 shrink-0 text-info"
                 aria-hidden="true"
               />
               <p className="leading-relaxed text-foreground">
@@ -252,10 +252,10 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
           {isExpiredDraft ? (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm"
+              className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
             >
               <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+                className="mt-0.5 size-4 shrink-0 text-destructive"
                 aria-hidden="true"
               />
               <p className="leading-relaxed text-foreground">
@@ -290,7 +290,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
       {canEdit ? (
         <Card className="border-destructive/40">
           <CardHeader>
-            <CardTitle className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+            <CardTitle className="font-sans text-lg font-bold leading-none tracking-[-0.015em] text-card-foreground">
               Delete Draft
             </CardTitle>
             <CardDescription>

@@ -134,16 +134,16 @@ function EpochTimerBadge({ endsAt }: { endsAt: Date }) {
   const msRemaining = Math.max(0, endsAtMs - nowMs);
 
   return (
-    <div className="min-w-0 max-w-full rounded-sm border border-border bg-background px-4 py-3 sm:shrink-0 sm:text-right">
+    <div className="min-w-0 max-w-full rounded-lg border border-border bg-background px-4 py-3 sm:shrink-0 sm:text-right">
       <p className="flex items-start gap-1.5 text-xs font-semibold text-muted-foreground sm:items-center sm:justify-end">
         <CalendarClock
-          className="mt-0.5 h-3.5 w-3.5 shrink-0 sm:mt-0"
+          className="mt-0.5 size-3.5 shrink-0 sm:mt-0"
           aria-hidden="true"
         />
         <span>Cycle ends {format(endsAt, "PPP p")}</span>
       </p>
       <p
-        className="mt-1 font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
+        className="mt-1 font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
         aria-live="off"
       >
         {formatCountdown(msRemaining)}
@@ -171,14 +171,14 @@ function EpochOverview({
   return (
     <section
       aria-labelledby="reward-epoch-heading"
-      className="space-y-5 rounded-sm border border-border bg-card p-5 text-card-foreground"
+      className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-5"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2
               id="reward-epoch-heading"
-              className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground sm:text-2xl"
+              className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground sm:text-2xl"
             >
               Reward Cycle #{epoch.epochNumber}
             </h2>
@@ -204,22 +204,22 @@ function EpochOverview({
           return (
             <div
               key={pool}
-              className="space-y-3 rounded-sm border border-border bg-background p-4"
+              className="flex flex-col rounded-xl border border-border bg-background p-4 gap-3"
             >
-              <div className="space-y-0.5">
-                <dt className="font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+              <div className="flex flex-col gap-0.5">
+                <dt className="font-sans text-sm font-bold leading-none tracking-[-0.015em] text-foreground">
                   {meta.label}
                 </dt>
                 <dd className="text-xs text-muted-foreground">
                   {meta.code} pool
                 </dd>
               </div>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
                     Cycle budget
                   </span>
-                  <span className="font-display text-lg font-extrabold text-foreground tabular-nums">
+                  <span className="font-sans text-lg font-extrabold text-foreground tabular-nums">
                     π {formatPiAmount(budgets[pool])}
                   </span>
                 </div>
@@ -268,7 +268,7 @@ function EpochOverview({
       </dl>
 
       <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-        <Coins className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <Coins className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span>
           Total available across the three pools:{" "}
           <span className="font-semibold text-foreground tabular-nums">
@@ -323,7 +323,7 @@ function ClaimActionCell({
     >
       {isClaiming ? (
         <>
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           Claiming payout...
         </>
       ) : (
@@ -345,12 +345,12 @@ function EpochClaimsSection({
   return (
     <section
       aria-labelledby="epoch-claims-heading"
-      className="space-y-4 rounded-sm border border-border bg-card p-5 text-card-foreground"
+      className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-4"
     >
-      <div className="space-y-1">
+      <div className="flex flex-col gap-1">
         <h2
           id="epoch-claims-heading"
-          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+          className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
         >
           Your Reward Payouts
         </h2>
@@ -362,11 +362,11 @@ function EpochClaimsSection({
       </div>
 
       {claims.length === 0 ? (
-        <div className="rounded-sm border border-dashed border-border bg-background p-5 text-sm text-muted-foreground">
+        <div className="rounded-xl border border-dashed border-border bg-background p-5 text-sm text-muted-foreground">
           No reward payouts yet. They appear here after a cycle closes.
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="flex flex-col gap-3">
           {claims.map((claim) => {
             const isRetryPending =
               claim.status === "CLAIMED" &&
@@ -376,11 +376,11 @@ function EpochClaimsSection({
             return (
               <li
                 key={claim.id}
-                className="flex flex-col gap-3 rounded-sm border border-border bg-background p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="min-w-0 space-y-1">
+                <div className="flex flex-col min-w-0 gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="break-words font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                    <p className="break-words font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
                       {EPOCH_POOL_META[claim.pool].label} payout
                       {claim.epochNumber > 0
                         ? ` · Cycle #${claim.epochNumber}`
@@ -406,7 +406,7 @@ function EpochClaimsSection({
                 </div>
 
                 <div className="flex flex-col gap-2 sm:items-end">
-                  <p className="font-display text-xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+                  <p className="font-sans text-xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
                     π {formatPiAmount(claim.amountPi)}
                   </p>
                   {claim.status === "CLAIMABLE" ? (
@@ -427,7 +427,7 @@ function EpochClaimsSection({
                     >
                       View Pi transaction
                       <ExternalLink
-                        className="h-3.5 w-3.5 shrink-0"
+                        className="size-3.5 shrink-0"
                         aria-hidden="true"
                       />
                     </a>
@@ -449,24 +449,24 @@ export function EpochPanel({
   onClaimEpoch,
 }: EpochPanelProps) {
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {epoch ? (
         <EpochOverview key={epoch.epochNumber} epoch={epoch} />
       ) : (
         <section
           aria-labelledby="reward-epoch-empty-heading"
-          className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-border bg-card px-6 py-10 text-center"
+          className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card px-6 py-10 text-center"
         >
           <div
-            className="flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground"
+            className="flex size-12 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground"
             aria-hidden="true"
           >
-            <CalendarClock className="h-5 w-5" />
+            <CalendarClock className="size-5" />
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <h2
               id="reward-epoch-empty-heading"
-              className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+              className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground"
             >
               The reward cycle has not opened yet
             </h2>

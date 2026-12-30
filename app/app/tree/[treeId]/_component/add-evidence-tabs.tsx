@@ -17,9 +17,9 @@ const AddEvidenceTabs = ({
 }: AddEvidenceTabsProps) => {
   if (photoOnly) {
     return (
-      <Tabs defaultValue="add-image" className="space-y-3">
+      <Tabs defaultValue="add-image" className="flex flex-col gap-3">
         <TabsList className="grid h-auto w-full grid-cols-1 gap-1 p-1">
-          <TabsTrigger value="add-image" className="min-h-11 rounded-sm">
+          <TabsTrigger value="add-image" className="min-h-11 rounded-lg">
             Re-upload Photo (Free)
           </TabsTrigger>
         </TabsList>
@@ -32,9 +32,9 @@ const AddEvidenceTabs = ({
 
   if (!showPhotoTab) {
     return (
-      <Tabs defaultValue="add-video" className="space-y-3">
+      <Tabs defaultValue="add-video" className="flex flex-col gap-3">
         <TabsList className="grid h-auto w-full grid-cols-1 gap-1 p-1">
-          <TabsTrigger value="add-video" className="min-h-11 rounded-sm">
+          <TabsTrigger value="add-video" className="min-h-11 rounded-lg">
             Add YouTube Video
           </TabsTrigger>
         </TabsList>
@@ -46,12 +46,12 @@ const AddEvidenceTabs = ({
   }
 
   return (
-    <Tabs defaultValue="add-image" className="space-y-3">
+    <Tabs defaultValue="add-image" className="flex flex-col gap-3">
       <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1">
-        <TabsTrigger value="add-image" className="min-h-11 rounded-sm">
+        <TabsTrigger value="add-image" className="min-h-11 rounded-lg">
           Add Photo
         </TabsTrigger>
-        <TabsTrigger value="add-video" className="min-h-11 rounded-sm">
+        <TabsTrigger value="add-video" className="min-h-11 rounded-lg">
           Add YouTube Video
         </TabsTrigger>
       </TabsList>

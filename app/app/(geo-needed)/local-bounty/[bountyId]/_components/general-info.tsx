@@ -57,20 +57,20 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
   const now = new Date();
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <p className="break-words text-sm leading-relaxed text-muted-foreground">
         {localHunt.description?.trim() ||
           "No description provided for this Local Bounty."}
       </p>
 
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="flex items-start gap-2.5 rounded-sm border border-border bg-background p-3">
+        <div className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3">
           <MapPin
-            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <dt className="font-sans text-xs font-bold text-muted-foreground">
               Location
             </dt>
             <dd className="mt-1 break-words font-mono text-xs tabular-nums text-foreground">
@@ -88,13 +88,13 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-sm border border-border bg-background p-3">
+        <div className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3">
           <Calendar
-            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <dt className="font-sans text-xs font-bold text-muted-foreground">
               Dates
             </dt>
             <dd className="mt-1 text-xs tabular-nums text-foreground">
@@ -104,13 +104,13 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-sm border border-border bg-background p-3">
+        <div className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3">
           <User
-            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <dt className="font-sans text-xs font-bold text-muted-foreground">
               Creator
             </dt>
             <dd className="mt-1 break-words text-sm font-medium text-foreground">
@@ -119,20 +119,20 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-sm border border-border bg-background p-3">
+        <div className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3">
           {isSurvivalEscrow ? (
             <Timer
-              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
           ) : (
             <Sprout
-              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
           )}
           <div className="min-w-0">
-            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <dt className="font-sans text-xs font-bold text-muted-foreground">
               Payout Style
             </dt>
             <dd className="mt-1 text-sm font-medium text-foreground">
@@ -146,14 +146,14 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-sm border border-border bg-background p-3 sm:col-span-2">
+        <div className="flex items-center gap-2.5 rounded-lg border border-border bg-background p-3 sm:col-span-2">
           <Coins
-            className="h-4 w-4 shrink-0 text-muted-foreground"
+            className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              <dt className="font-sans text-xs font-bold text-muted-foreground">
                 Where the Pi goes
               </dt>
               <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
@@ -161,7 +161,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
                 {formatPi(tax)} · For rewards π {formatPi(netEscrow)}
               </dd>
             </div>
-            <dd className="shrink-0 text-right font-display text-2xl font-extrabold tabular-nums text-foreground">
+            <dd className="shrink-0 text-right font-sans text-2xl font-extrabold tabular-nums text-foreground">
               π {formatPi(netEscrow)}
             </dd>
           </div>
@@ -169,9 +169,9 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
       </dl>
 
       {isSurvivalEscrow ? (
-        <section className="space-y-2.5 rounded-sm border border-border bg-background p-3">
+        <section className="flex flex-col rounded-lg border border-border bg-background p-3 gap-2.5">
           <div>
-            <h3 className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <h3 className="font-sans text-xs font-bold text-muted-foreground">
               Payout Schedule
             </h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
@@ -188,7 +188,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
               for the exact schedule.
             </p>
           </div>
-          <ul className="divide-y divide-border rounded-sm border border-border">
+          <ul className="divide-y divide-border rounded-lg border border-border">
             {TRANCHE_STAGES.map(({ stage, label }) => {
               const fraction = survivalEscrowConfig.trancheFractions[stage];
               const percent = Math.round(fraction * 100);

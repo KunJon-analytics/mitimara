@@ -10,7 +10,7 @@ import {
 } from "@/config/rules";
 import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
 import { Background } from "./_components/background";
-import { SIZE, getCalSemiBold, loadOgImageSrc } from "./utils";
+import { SIZE, loadOgImageSrc } from "./utils";
 
 const IMAGE = "assets/og/dashboard.png";
 const FOOTER = siteConfig.name;
@@ -32,10 +32,9 @@ function truncateAtWord(value: string, maxLength: number): string {
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const explicitImage = searchParams.get("image")?.trim();
-  const [calSemiBoldData, imageSrc] = await Promise.all([
-    getCalSemiBold(),
-    explicitImage ? loadOgImageSrc(explicitImage, IMAGE) : Promise.resolve(""),
-  ]);
+  const imageSrc = explicitImage
+    ? await loadOgImageSrc(explicitImage, IMAGE)
+    : "";
 
   const rawTitle = searchParams.get("title")?.trim() || TITLE;
   const title = rawTitle.length > 84 ? `${rawTitle.slice(0, 81)}...` : rawTitle;
@@ -47,18 +46,18 @@ export async function GET(req: Request) {
 
   const telemetryRows = [
     {
-      label: "LOCAL VERIFY",
-      value: `<= ${verificationV2Config.maxPhysicalVerifyMeters} M`,
+      label: "Local verify",
+      value: `<= ${verificationV2Config.maxPhysicalVerifyMeters} m`,
     },
     {
-      label: "VERIFICATION QUORUM",
-      value: `${CUTOFF_VERIFICATIONS} OF ${treeLogicConfig.maxNoOfTreeVerifications}`,
+      label: "Verification quorum",
+      value: `${CUTOFF_VERIFICATIONS} of ${treeLogicConfig.maxNoOfTreeVerifications}`,
     },
     {
-      label: "REWARD EPOCHS",
-      value: `${epochEconomyConfig.epochDurationDays} DAYS`,
+      label: "Reward epochs",
+      value: `${epochEconomyConfig.epochDurationDays} days`,
     },
-    { label: "ACTIVE COUNTRIES", value: `${ACTIVE_COUNTRIES}` },
+    { label: "Active countries", value: `${ACTIVE_COUNTRIES}` },
   ];
 
   return new ImageResponse(
@@ -67,30 +66,29 @@ export async function GET(req: Request) {
         <div
           tw="flex flex-row items-center justify-between w-full px-14 py-6"
           style={{
-            backgroundColor: "#09271f",
-            borderBottom: "3px solid #ffd200",
+            backgroundColor: "#12291F",
+            borderBottom: "1px solid rgba(248,245,238,0.14)",
           }}
         >
           <div
             style={{
-              fontFamily: "Cal",
-              color: "#ffd200",
-              letterSpacing: "0.08em",
+              color: "#F8F5EE",
+              letterSpacing: "-0.01em",
             }}
-            tw="flex text-2xl uppercase"
+            tw="flex text-2xl"
           >
             {footer}
           </div>
           <div
             style={{
-              fontFamily: "Cal",
-              color: "#0b2d23",
-              backgroundColor: "#ffd200",
-              letterSpacing: "0.06em",
+              color: "#1A1E1A",
+              backgroundColor: "#EAB84B",
+              borderRadius: 8,
+              letterSpacing: "-0.01em",
             }}
-            tw="flex px-4 py-1 text-base uppercase"
+            tw="flex px-4 py-1.5 text-base"
           >
-            PI MAINNET
+            Pi Mainnet
           </div>
         </div>
 
@@ -101,11 +99,9 @@ export async function GET(req: Request) {
           >
             <h1
               style={{
-                fontFamily: "Cal",
-                color: "#f2efe6",
-                lineHeight: 0.98,
+                color: "#F8F5EE",
+                lineHeight: 1.05,
                 letterSpacing: "-0.02em",
-                textTransform: "uppercase",
                 wordBreak: "break-word",
               }}
               tw="text-6xl m-0"
@@ -114,7 +110,7 @@ export async function GET(req: Request) {
             </h1>
             <p
               style={{
-                color: "#c2d4cb",
+                color: "#C7D6CD",
                 lineHeight: 1.4,
                 wordBreak: "break-word",
               }}
@@ -130,14 +126,20 @@ export async function GET(req: Request) {
               style={{
                 width: 400,
                 height: 340,
-                backgroundColor: "#f2efe6",
-                border: "3px solid #ffd200",
+                backgroundColor: "#F8F5EE",
+                border: "2px solid #EAB84B",
+                borderRadius: 12,
                 flexShrink: 0,
               }}
             >
               <img
                 alt=""
-                style={{ objectFit: "cover", width: "100%", height: "100%" }}
+                style={{
+                  objectFit: "cover",
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: 8,
+                }}
                 src={imageSrc}
               />
             </div>
@@ -147,32 +149,37 @@ export async function GET(req: Request) {
               style={{
                 width: 410,
                 height: 340,
-                backgroundColor: "#09271f",
-                border: "3px solid #ffd200",
+                backgroundColor: "#12291F",
+                border: "1px solid #EAB84B",
+                borderRadius: 12,
                 flexShrink: 0,
               }}
             >
               <div
                 tw="flex flex-row items-center justify-between pb-3"
                 style={{
-                  borderBottom: "2px dashed rgba(255,210,0,0.45)",
+                  borderBottom: "1px solid rgba(248,245,238,0.14)",
                 }}
               >
                 <span
                   style={{
-                    fontFamily: "Cal",
-                    color: "#ffd200",
-                    letterSpacing: "0.08em",
+                    color: "#EAB84B",
+                    letterSpacing: "-0.01em",
                   }}
-                  tw="flex text-lg uppercase"
+                  tw="flex text-lg"
                 >
-                  LIVE NETWORK RULES
+                  Live network rules
                 </span>
                 <span
-                  style={{ color: "#c2d4cb", letterSpacing: "0.06em" }}
-                  tw="flex text-sm uppercase"
+                  style={{
+                    color: "#C7D6CD",
+                    backgroundColor: "rgba(248,245,238,0.08)",
+                    borderRadius: 8,
+                    letterSpacing: "-0.01em",
+                  }}
+                  tw="flex px-3 py-1 text-sm"
                 >
-                  OPEN POTS
+                  Open Pi pools
                 </span>
               </div>
 
@@ -183,23 +190,22 @@ export async function GET(req: Request) {
                     tw="flex flex-row items-baseline justify-between py-2"
                     style={
                       idx < telemetryRows.length - 1
-                        ? { borderBottom: "1px dashed rgba(255,210,0,0.28)" }
+                        ? { borderBottom: "1px solid rgba(248,245,238,0.12)" }
                         : undefined
                     }
                   >
                     <span
-                      style={{ color: "#c2d4cb", letterSpacing: "0.06em" }}
-                      tw="flex text-base uppercase"
+                      style={{ color: "#C7D6CD", letterSpacing: "-0.01em" }}
+                      tw="flex text-base"
                     >
                       {row.label}
                     </span>
                     <span
                       style={{
-                        fontFamily: "Cal",
-                        color: "#ffd200",
-                        letterSpacing: "0.02em",
+                        color: "#EAB84B",
+                        letterSpacing: "-0.01em",
                       }}
-                      tw="flex text-2xl uppercase"
+                      tw="flex text-2xl"
                     >
                       {row.value}
                     </span>
@@ -213,14 +219,14 @@ export async function GET(req: Request) {
         <div
           tw="flex flex-row items-center justify-between w-full px-14 py-5"
           style={{
-            backgroundColor: "#09271f",
-            borderTop: "2px dashed rgba(255,210,0,0.45)",
+            backgroundColor: "#12291F",
+            borderTop: "1px solid rgba(248,245,238,0.14)",
           }}
         >
-          <div style={{ color: "#c2d4cb" }} tw="flex text-xl">
+          <div style={{ color: "#C7D6CD" }} tw="flex text-xl">
             {`3-Stage dMRV · <= ${verificationV2Config.maxPhysicalVerifyMeters} m Local Verify · ${epochEconomyConfig.epochDurationDays}-Day Reward Epochs`}
           </div>
-          <div style={{ color: "#ffd200", fontFamily: "Cal" }} tw="flex text-xl">
+          <div style={{ color: "#EAB84B" }} tw="flex text-xl">
             Plant. Verify. Earn Pi.
           </div>
         </div>
@@ -232,14 +238,6 @@ export async function GET(req: Request) {
         "Cache-Control":
           "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
       },
-      fonts: [
-        {
-          name: "Cal",
-          data: calSemiBoldData,
-          style: "normal",
-          weight: 600,
-        },
-      ],
     },
   );
 }

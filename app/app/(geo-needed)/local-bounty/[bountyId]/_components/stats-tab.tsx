@@ -68,7 +68,7 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
   const now = new Date();
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
         <MetricTile
           label="Trees Planted"
@@ -115,8 +115,8 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
 
       {isSurvivalEscrow ? (
         <Card>
-          <CardHeader className="space-y-1">
-            <CardTitle className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+          <CardHeader className="flex flex-col gap-1">
+            <CardTitle className="font-sans text-lg font-bold leading-none tracking-[-0.015em] text-card-foreground">
               Staged Payouts
             </CardTitle>
             <CardDescription>
@@ -125,7 +125,7 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="divide-y divide-border rounded-sm border border-border">
+            <ul className="divide-y divide-border rounded-lg border border-border">
               {TRANCHE_STAGES.map(({ stage, label }) => {
                 const budget = getTrancheBudgetPi(totalBounty, taxRate, stage);
                 const unlockDate = getTrancheUnlockDate(
@@ -164,7 +164,7 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
                     key={stage}
                     className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0 space-y-1">
+                    <div className="flex flex-col min-w-0 gap-1">
                       <p className="text-sm font-semibold text-foreground">
                         {label}
                       </p>

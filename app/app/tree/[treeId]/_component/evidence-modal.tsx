@@ -107,7 +107,7 @@ function EvidencePreview({
   evidence: Evidence;
 }) {
   return (
-    <div className="overflow-hidden rounded-sm border border-border bg-muted/40">
+    <div className="overflow-hidden rounded-xl border border-border bg-muted/40">
       {evidence.type === "IMAGE" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -235,15 +235,15 @@ export function TreeEvidenceSection({
     <section
       aria-labelledby="tree-evidence-heading"
       className={cn(
-        "space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5",
+        "flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4",
         className,
       )}
     >
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="tree-evidence-heading"
-            className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+            className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground"
           >
             Tree Evidence
           </h2>
@@ -272,7 +272,7 @@ export function TreeEvidenceSection({
           {evidences.map((evidence) => (
             <article
               key={evidence.id}
-              className="flex flex-col gap-3 rounded-sm border border-border bg-background p-3"
+              className="flex flex-col gap-3 rounded-lg border border-border bg-background p-3"
             >
               <EvidencePreview treeId={treeId} evidence={evidence} />
               <div className="flex flex-wrap items-center gap-2">
@@ -291,14 +291,14 @@ export function TreeEvidenceSection({
           ))}
         </div>
       ) : (
-        <div className="rounded-sm border border-dashed border-border bg-muted/40 p-4 text-sm leading-relaxed text-muted-foreground">
+        <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4 text-sm leading-relaxed text-muted-foreground">
           No Tree Evidence has been added yet. Add a photo or YouTube video
           showing the Tree, its Tree Code, and a nearby landmark.
         </div>
       )}
 
       {showTreeCode ? (
-        <div className="space-y-4 border-t border-border pt-4">
+        <div className="flex flex-col border-t border-border pt-4 gap-4">
           <TreeCode treeId={treeId} />
           {canAddVideo ? (
             hasMilestones ? (
@@ -362,7 +362,7 @@ export function EvidenceModal({
           aria-label={isVerificationPage ? "View Tree Evidence" : undefined}
           {...props}
         >
-          <ImageIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+          <ImageIcon className="size-4 text-primary" aria-hidden="true" />
           {isVerificationPage
             ? null
             : evidences.length > 0
@@ -382,7 +382,7 @@ export function EvidenceModal({
         </CredenzaHeader>
         <CredenzaBody className="grid min-w-0 gap-4 py-2">
           {evidences.map((evidence) => (
-            <div key={evidence.id} className="min-w-0 space-y-3">
+            <div key={evidence.id} className="flex flex-col min-w-0 gap-3">
               <EvidencePreview treeId={treeId} evidence={evidence} />
               <div className="flex flex-wrap items-center gap-2">
                 <MediaModal type={evidence.type} url={evidence.url} />

@@ -65,7 +65,7 @@ export function BountyHuntList({
         action={
           <Button asChild variant="outline" className="min-h-11">
             <Link href="/app/local-bounty/create">
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="size-4" aria-hidden="true" />
               Create Local Bounty
             </Link>
           </Button>

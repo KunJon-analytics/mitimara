@@ -65,33 +65,33 @@ const ConfirmTreeModal = ({
             Check the exact spot where you planted this tree.
           </CredenzaDescription>
         </CredenzaHeader>
-        <CredenzaBody className="space-y-4">
+        <CredenzaBody className="flex flex-col gap-4">
           {hasCoordinates ? (
-            <dl className="grid grid-cols-2 gap-2 rounded-sm border border-border bg-muted/40 p-3">
+            <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted/40 p-3">
               <div>
-                <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                <dt className="font-sans text-xs font-bold text-muted-foreground">
                   Latitude
                 </dt>
-                <dd className="mt-1 font-display text-sm font-bold tabular-nums text-foreground">
+                <dd className="mt-1 font-sans text-sm font-bold tabular-nums text-foreground">
                   {latitude.toFixed(6)}
                 </dd>
               </div>
               <div>
-                <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                <dt className="font-sans text-xs font-bold text-muted-foreground">
                   Longitude
                 </dt>
-                <dd className="mt-1 font-display text-sm font-bold tabular-nums text-foreground">
+                <dd className="mt-1 font-sans text-sm font-bold tabular-nums text-foreground">
                   {longitude.toFixed(6)}
                 </dd>
               </div>
             </dl>
           ) : (
-            <p className="rounded-sm border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+            <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
               Waiting for your location.
             </p>
           )}
 
-          <p className="rounded-sm border border-border bg-card px-3 py-2 text-xs font-medium leading-relaxed text-foreground">
+          <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium leading-relaxed text-foreground">
             Set aside{" "}
             <span className="tabular-nums">{stake} operational points</span>.
             When confirmed, you get them back,{" "}
@@ -107,14 +107,14 @@ const ConfirmTreeModal = ({
             you earn staged Pi payouts instead.
           </p>
 
-          <ul className="space-y-2">
+          <ul className="flex flex-col gap-2">
             {notifications.map((notification, index) => (
               <li
                 key={index}
                 className="flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground"
               >
                 <span
-                  className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary"
                   aria-hidden="true"
                 />
                 <span>{notification}</span>

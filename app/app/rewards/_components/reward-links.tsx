@@ -42,7 +42,7 @@ export default function RewardLinks() {
     isSessionPending || (session.isLoggedIn && isLoading && !data);
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <div className="grid gap-4 md:grid-cols-2">
         {links.map((link, index) => {
           const Icon = link.icon;
@@ -61,16 +61,16 @@ export default function RewardLinks() {
 
           return (
             <Card key={link.href} className="flex h-full flex-col">
-              <CardHeader className="space-y-3 p-5 pb-3">
+              <CardHeader className="flex flex-col p-5 pb-3 gap-3">
                 <div className="flex items-start gap-3">
                   <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-primary"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary"
                     aria-hidden="true"
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="size-5" />
                   </div>
-                  <div className="min-w-0 space-y-1">
-                    <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                  <div className="flex flex-col min-w-0 gap-1">
+                    <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
                       {link.title}
                     </CardTitle>
                     <CardDescription>{link.description}</CardDescription>
@@ -82,13 +82,13 @@ export default function RewardLinks() {
                   <div
                     role="status"
                     aria-label={`Loading ${link.title}`}
-                    className="space-y-2"
+                    className="flex flex-col gap-2"
                   >
-                    <Skeleton className="h-7 w-36 rounded-sm" />
-                    <Skeleton className="h-3 w-44 rounded-sm" />
+                    <Skeleton className="h-7 w-36 rounded-md" />
+                    <Skeleton className="h-3 w-44 rounded-md" />
                   </div>
                 ) : session.isLoggedIn && metric ? (
-                  <p className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground tabular-nums">
+                  <p className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
                     {metric}
                   </p>
                 ) : (
@@ -103,7 +103,7 @@ export default function RewardLinks() {
                   className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   {link.cta}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </CardFooter>
             </Card>

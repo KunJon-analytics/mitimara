@@ -15,19 +15,19 @@ export function PointExchangeSkeleton() {
     <div
       role="status"
       aria-label="Loading Points Exchange Archive"
-      className="space-y-4"
+      className="flex flex-col gap-4"
     >
-      <div className="space-y-3 rounded-sm border border-border bg-card p-5">
-        <Skeleton className="h-6 w-56 rounded-sm" />
-        <Skeleton className="h-4 w-full max-w-xl rounded-sm" />
+      <div className="flex flex-col rounded-xl border border-border bg-card p-5 gap-3">
+        <Skeleton className="h-6 w-56 rounded-md" />
+        <Skeleton className="h-4 w-full max-w-xl rounded-md" />
       </div>
-      <div className="space-y-3 rounded-sm border border-border bg-card p-5">
-        <Skeleton className="h-6 w-48 rounded-sm" />
-        <Skeleton className="h-4 w-72 max-w-full rounded-sm" />
+      <div className="flex flex-col rounded-xl border border-border bg-card p-5 gap-3">
+        <Skeleton className="h-6 w-48 rounded-md" />
+        <Skeleton className="h-4 w-72 max-w-full rounded-md" />
       </div>
-      <div className="space-y-3 rounded-sm border border-border bg-card p-5">
-        <Skeleton className="h-6 w-44 rounded-sm" />
-        <Skeleton className="h-40 w-full rounded-sm" />
+      <div className="flex flex-col rounded-xl border border-border bg-card p-5 gap-3">
+        <Skeleton className="h-6 w-44 rounded-md" />
+        <Skeleton className="h-40 w-full rounded-md" />
       </div>
     </div>
   );
@@ -59,22 +59,22 @@ export function ExchangeArchiveClient() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <section
         aria-labelledby="legacy-exchange-banner-heading"
-        className="flex flex-col gap-4 rounded-sm border border-primary/40 bg-card p-5 text-card-foreground sm:flex-row sm:items-start sm:justify-between"
+        className="flex flex-col gap-4 rounded-xl border border-primary/40 bg-card p-5 text-card-foreground sm:flex-row sm:items-start sm:justify-between"
       >
         <div className="flex items-start gap-3">
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-primary"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary"
             aria-hidden="true"
           >
-            <Archive className="h-5 w-5" />
+            <Archive className="size-5" />
           </div>
-          <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-col min-w-0 gap-1.5">
             <h2
               id="legacy-exchange-banner-heading"
-              className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+              className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
             >
               Read-only legacy archive
             </h2>
@@ -96,20 +96,20 @@ export function ExchangeArchiveClient() {
         <Button asChild className="min-h-11 shrink-0">
           <Link href="/app/rewards">
             Open Rewards
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
       </section>
 
       <section
         aria-labelledby="legacy-balance-heading"
-        className="space-y-4 rounded-sm border border-border bg-card p-5 text-card-foreground"
+        className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-4"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
+          <div className="flex flex-col gap-1">
             <h2
               id="legacy-balance-heading"
-              className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+              className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
             >
               Operational Points Balance
             </h2>
@@ -120,7 +120,7 @@ export function ExchangeArchiveClient() {
             </p>
           </div>
           <div className="text-left sm:text-right">
-            <p className="font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+            <p className="font-sans text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
               {points}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -132,12 +132,12 @@ export function ExchangeArchiveClient() {
 
       <section
         aria-labelledby="exchange-history-heading"
-        className="space-y-4 rounded-sm border border-border bg-card p-5 text-card-foreground"
+        className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-4"
       >
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
           <h2
             id="exchange-history-heading"
-            className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+            className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
           >
             Points Exchange History
           </h2>

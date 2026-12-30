@@ -42,7 +42,7 @@ export function MapModal({ nearbyTree, userLocation }: MapModalProps) {
     <Credenza>
       <CredenzaTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="min-h-11">
-          <MapPin className="h-4 w-4" aria-hidden="true" />
+          <MapPin className="size-4" aria-hidden="true" />
           View on Map
         </Button>
       </CredenzaTrigger>
@@ -53,15 +53,15 @@ export function MapModal({ nearbyTree, userLocation }: MapModalProps) {
             This is the GPS location where the Tree was planted.
           </CredenzaDescription>
         </CredenzaHeader>
-        <CredenzaBody className="space-y-3">
-          <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
+        <CredenzaBody className="flex flex-col gap-3">
+          <div className="h-72 w-full overflow-hidden rounded-xl border border-border sm:h-80">
             <DynamicTreeMap
               latitude={latitude}
               longitude={longitude}
               userLocation={userLocation}
             />
           </div>
-          <div className="space-y-1 text-center text-sm text-muted-foreground">
+          <div className="flex flex-col text-center text-sm text-muted-foreground gap-1">
             <p>
               Your location is in{" "}
               <span className="font-medium text-pi">pink</span> and the Tree

@@ -12,7 +12,7 @@ type RewardUserPageParams = {
 
 export default async function RewardUserPage({ params }: RewardUserPageParams) {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="User Points Adjustment"
         description="Adjust a User's Ecosystem Points or Policing Points with an audit reason."

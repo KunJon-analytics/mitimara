@@ -39,7 +39,7 @@ export function VerifyDistanceBanner({
         role="status"
         aria-live="polite"
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-sm border px-3 py-2.5 text-sm",
+          "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-3 py-2.5 text-sm",
           withinRadius
             ? "border-success/40 bg-success/10 text-success"
             : "border-destructive/40 bg-destructive/10 text-destructive",
@@ -47,9 +47,9 @@ export function VerifyDistanceBanner({
       >
         <span className="flex min-w-0 items-center gap-2 font-medium">
           {withinRadius ? (
-            <LocateFixed className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <LocateFixed className="size-4 shrink-0" aria-hidden="true" />
           ) : (
-            <MapPinOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <MapPinOff className="size-4 shrink-0" aria-hidden="true" />
           )}
           <span className="tabular-nums">
             {withinRadius
@@ -76,7 +76,7 @@ export function VerifyDistanceBanner({
             onClick={() => onRefreshLocation?.("precise")}
             disabled={isRefining}
           >
-            <LocateFixed className="h-4 w-4" aria-hidden="true" />
+            <LocateFixed className="size-4" aria-hidden="true" />
             Refresh GPS
           </Button>
         </div>
@@ -96,7 +96,7 @@ export function VerifyDistanceBanner({
               className="min-h-11 gap-1.5"
               onClick={onToggleLiveDistance}
             >
-              <Crosshair className="h-4 w-4" aria-hidden="true" />
+              <Crosshair className="size-4" aria-hidden="true" />
               Live distance
             </Button>
           ) : null}

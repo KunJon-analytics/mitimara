@@ -43,14 +43,14 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+        <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
           Local Bounty Location
         </CardTitle>
         <CardDescription>
           The center and radius for Tree planting and Tree Verification.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="flex flex-col gap-4">
         <DynamicMapWithRadius
           className="w-full"
           center={{
@@ -80,16 +80,16 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
               onClick={() => refresh("balanced")}
               disabled={isRefining}
             >
-              <LocateFixed className="h-4 w-4" aria-hidden="true" />
+              <LocateFixed className="size-4" aria-hidden="true" />
               Refresh Location
             </Button>
           </div>
         ) : (
           <div
             role={locationStatus.status === "loading" ? "status" : "alert"}
-            className="flex flex-col gap-2 rounded-sm border border-border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="space-y-0.5">
+            <div className="flex flex-col gap-0.5">
               <p className="font-medium text-foreground">
                 {locationStatus.title}
               </p>
@@ -105,7 +105,7 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
                 className="min-h-9 shrink-0"
                 onClick={retry}
               >
-                <LocateFixed className="h-4 w-4" aria-hidden="true" />
+                <LocateFixed className="size-4" aria-hidden="true" />
                 Retry Location
               </Button>
             ) : null}
@@ -113,8 +113,8 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
         )}
 
         <dl className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-sm border border-border bg-background p-3">
-            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="rounded-lg border border-border bg-background p-3">
+            <dt className="font-sans text-xs font-bold text-muted-foreground">
               Center
             </dt>
             <dd className="mt-1 font-mono text-xs tabular-nums text-foreground">
@@ -127,8 +127,8 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
               </dd>
             ) : null}
           </div>
-          <div className="rounded-sm border border-border bg-background p-3">
-            <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+          <div className="rounded-lg border border-border bg-background p-3">
+            <dt className="font-sans text-xs font-bold text-muted-foreground">
               Radius
             </dt>
             <dd className="mt-1 text-sm font-medium tabular-nums text-foreground">

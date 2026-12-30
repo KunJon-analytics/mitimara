@@ -17,18 +17,18 @@ function FormSkeleton() {
     <div
       role="status"
       aria-label="Loading Local Bounty form"
-      className="space-y-4"
+      className="flex flex-col gap-4"
     >
       <div className="grid grid-cols-3 gap-2">
         {[1, 2, 3].map((item) => (
-          <Skeleton key={item} className="h-12 w-full rounded-sm" />
+          <Skeleton key={item} className="h-12 w-full rounded-md" />
         ))}
       </div>
-      <div className="space-y-4 rounded-sm border border-border bg-card p-4 sm:p-6">
-        <Skeleton className="h-6 w-40 rounded-sm" />
-        <Skeleton className="h-4 w-full max-w-md rounded-sm" />
-        <Skeleton className="h-64 w-full rounded-sm" />
-        <Skeleton className="h-11 w-full rounded-sm sm:w-32" />
+      <div className="flex flex-col rounded-xl border border-border bg-card p-4 sm:p-6 gap-4">
+        <Skeleton className="h-6 w-40 rounded-md" />
+        <Skeleton className="h-4 w-full max-w-md rounded-md" />
+        <Skeleton className="h-64 w-full rounded-md" />
+        <Skeleton className="h-11 w-full rounded-md sm:w-32" />
       </div>
     </div>
   );

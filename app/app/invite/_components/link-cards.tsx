@@ -42,8 +42,8 @@ export function LinkCards({ referral }: { referral?: string }) {
     <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
       {links.map((link) => (
         <Card key={link.href} className="flex h-full w-full flex-col">
-          <CardHeader className="flex-1 space-y-1.5">
-            <CardTitle className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em]">
+          <CardHeader className="flex flex-col flex-1 gap-1.5">
+            <CardTitle className="font-sans text-lg font-bold leading-none tracking-[-0.015em]">
               {link.title}
             </CardTitle>
             <CardDescription className="leading-relaxed">

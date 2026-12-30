@@ -54,7 +54,7 @@ const NoNearbyTree = ({ title, description, showAuth }: NoNearbyTreeProps) => {
           />
           <Button asChild className="min-h-11 w-full sm:w-auto">
             <Link href="/app/plant-tree">
-              <TreePine className="h-4 w-4" aria-hidden="true" />
+              <TreePine className="size-4" aria-hidden="true" />
               Plant a Tree
             </Link>
           </Button>

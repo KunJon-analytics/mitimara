@@ -37,8 +37,8 @@ function CoordinateBar({
       : null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-      <span className="font-display font-bold uppercase tracking-[0.06em]">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+      <span className="font-sans font-bold">
         Your GPS Coordinates
       </span>
       <span className="tabular-nums text-foreground">
@@ -64,7 +64,7 @@ function CoordinateBar({
         onClick={onRefresh}
         disabled={isRefining}
       >
-        <LocateFixed className="h-4 w-4" aria-hidden="true" />
+        <LocateFixed className="size-4" aria-hidden="true" />
         Refresh GPS
       </Button>
     </div>
@@ -83,7 +83,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
     <AuthGate
       title="Sign in to plant a tree"
       description="Sign in with Pi Browser to pin your tree, add a photo and tree code, and earn points."
-      loadingFallback={<Skeleton className="h-72 w-full rounded-sm sm:h-80" />}
+      loadingFallback={<Skeleton className="h-72 w-full rounded-md sm:h-80" />}
     >
       {() => {
         if (loading) {
@@ -95,7 +95,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
         }
 
         if (latitude === null || longitude === null) {
-          return <Skeleton className="h-72 w-full rounded-sm sm:h-80" />;
+          return <Skeleton className="h-72 w-full rounded-md sm:h-80" />;
         }
 
         if (localBounty) {
@@ -111,10 +111,10 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
           );
 
           return (
-            <div className="w-full space-y-3">
-              <div className="flex flex-wrap items-start gap-2 rounded-sm border border-info/40 bg-info/10 px-3 py-2.5 text-sm text-foreground">
+            <div className="flex flex-col w-full gap-3">
+              <div className="flex flex-wrap items-start gap-2 rounded-lg border border-info/40 bg-info/10 px-3 py-2.5 text-sm text-foreground">
                 <Info
-                  className="mt-0.5 h-4 w-4 shrink-0 text-info"
+                  className="mt-0.5 size-4 shrink-0 text-info"
                   aria-hidden="true"
                 />
                 <p className="min-w-0 flex-1 leading-relaxed">
@@ -124,13 +124,13 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
                     className="inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     Verify Tree
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>{" "}
                   to add a check near you.
                 </p>
               </div>
 
-              <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
+              <div className="h-72 w-full overflow-hidden rounded-xl border border-border sm:h-80">
                 <DynamicMapWithRadius
                   className="relative h-full w-full rounded-none border-0"
                   center={{
@@ -150,15 +150,15 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
                 onRefresh={refreshGps}
               />
 
-              <div className="space-y-2 rounded-sm border border-border bg-card p-3 text-sm text-card-foreground">
+              <div className="flex flex-col rounded-xl border border-border bg-card p-3 text-sm text-card-foreground gap-2">
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {withinBounty.withinEvent
                     ? "You are inside this Local Bounty area. Trees planted here count toward this drive."
                     : `You are ${distanceLabel ?? "—"} from the drive center. Move within ${localBounty.radius} km to join this drive.`}
                 </p>
                 <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                  <div className="rounded-sm border border-border bg-muted/40 p-2">
-                    <dt className="font-display font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                  <div className="rounded-lg border border-border bg-muted/40 p-2">
+                    <dt className="font-sans font-bold text-muted-foreground">
                       Drive Center
                     </dt>
                     <dd className="mt-1 tabular-nums text-foreground">
@@ -166,8 +166,8 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
                       {localBounty.centerLongitude.toFixed(6)}
                     </dd>
                   </div>
-                  <div className="rounded-sm border border-border bg-muted/40 p-2">
-                    <dt className="font-display font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                  <div className="rounded-lg border border-border bg-muted/40 p-2">
+                    <dt className="font-sans font-bold text-muted-foreground">
                       Radius
                     </dt>
                     <dd className="mt-1 tabular-nums text-foreground">
@@ -186,8 +186,8 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
         }
 
         return (
-          <div className="w-full space-y-3">
-            <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
+          <div className="flex flex-col w-full gap-3">
+            <div className="h-72 w-full overflow-hidden rounded-xl border border-border sm:h-80">
               <DynamicTreeMap latitude={latitude} longitude={longitude} />
             </div>
             <CoordinateBar

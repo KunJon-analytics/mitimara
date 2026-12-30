@@ -53,7 +53,7 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
 
         if (result.success) {
           toast.success("Tree Report Resolved", {
-            icon: <CheckCircle className="h-4 w-4" />,
+            icon: <CheckCircle className="size-4" />,
             description: `The Tree Report has been marked as ${
               values.resolution === "AGREED" ? "Agreed" : "Declined"
             }.`,
@@ -62,13 +62,13 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
           router.refresh();
         } else {
           toast.error("Error", {
-            icon: <AlertCircle className="h-4 w-4" />,
+            icon: <AlertCircle className="size-4" />,
             description: result.error || "Something went wrong",
           });
         }
       } catch {
         toast.error("Error", {
-          icon: <AlertCircle className="h-4 w-4" />,
+          icon: <AlertCircle className="size-4" />,
           description: "An unexpected error occurred",
         });
       }
@@ -77,12 +77,12 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
         <FormField
           control={form.control}
           name="resolution"
           render={({ field }) => (
-            <FormItem className="space-y-3">
+            <FormItem className="flex flex-col gap-3">
               <FormLabel>Resolution</FormLabel>
               <FormControl>
                 <RadioGroup
@@ -90,7 +90,7 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
                   value={field.value ?? ""}
                   className="flex flex-col gap-2"
                 >
-                  <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
+                  <FormItem className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
                     <FormControl>
                       <RadioGroupItem value="AGREED" />
                     </FormControl>
@@ -98,7 +98,7 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
                       Agree with Tree Report
                     </FormLabel>
                   </FormItem>
-                  <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
+                  <FormItem className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
                     <FormControl>
                       <RadioGroupItem value="DECLINED" />
                     </FormControl>

@@ -32,11 +32,11 @@ function UserReferralsSkeleton() {
       {Array.from({ length: 2 }, (_, index) => (
         <div
           key={index}
-          className="space-y-4 rounded-sm border border-border bg-card p-6"
+          className="flex flex-col rounded-xl border border-border bg-card p-6 gap-4"
         >
-          <Skeleton className="h-6 w-44 rounded-sm" />
-          <Skeleton className="h-9 w-32 rounded-sm" />
-          <Skeleton className="h-4 w-56 max-w-full rounded-sm" />
+          <Skeleton className="h-6 w-44 rounded-md" />
+          <Skeleton className="h-9 w-32 rounded-md" />
+          <Skeleton className="h-4 w-56 max-w-full rounded-md" />
         </div>
       ))}
     </div>
@@ -125,8 +125,8 @@ export default function UserReferrals() {
         return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <Card>
-        <CardHeader className="space-y-1.5">
-          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+        <CardHeader className="flex flex-col gap-1.5">
+          <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
             Your Referral Stats
           </CardTitle>
           <CardDescription>
@@ -139,8 +139,8 @@ export default function UserReferrals() {
             {epochEconomyConfig.epochDurationDays} days.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2">
-          <p className="font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+        <CardContent className="flex flex-col gap-2">
+          <p className="font-sans text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
             {referralCountLabel}
           </p>
           <p className="text-sm leading-relaxed text-muted-foreground tabular-nums">
@@ -160,21 +160,21 @@ export default function UserReferrals() {
       </Card>
 
       <Card>
-        <CardHeader className="space-y-1.5">
-          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+        <CardHeader className="flex flex-col gap-1.5">
+          <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
             Your Referral Link
           </CardTitle>
           <CardDescription>
             Share your invite link with friends.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="flex flex-col gap-3">
           <input
             type="text"
             value={referralLink ?? ""}
             readOnly
             aria-label="Your referral link"
-            className="min-h-11 w-full min-w-0 truncate rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="min-h-11 w-full min-w-0 truncate rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           />
           <div className="flex flex-wrap gap-2">
             <Button
@@ -185,7 +185,7 @@ export default function UserReferrals() {
                 void onCopy();
               }}
             >
-              <Copy className="h-4 w-4" aria-hidden="true" />
+              <Copy className="size-4" aria-hidden="true" />
               Copy Link
             </Button>
             {canShareViaPi ? (
@@ -196,7 +196,7 @@ export default function UserReferrals() {
                   void onShare();
                 }}
               >
-                <Share2 className="h-4 w-4" aria-hidden="true" />
+                <Share2 className="size-4" aria-hidden="true" />
                 Share via Pi
               </Button>
             ) : null}

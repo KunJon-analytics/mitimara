@@ -3,7 +3,7 @@ import QuickLinks from "./_components/quick-links";
 
 export default function Dashboard() {
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="flex flex-col gap-6 sm:gap-8">
       <ProfileStats />
       <QuickLinks />
     </div>

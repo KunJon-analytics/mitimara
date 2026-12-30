@@ -87,24 +87,8 @@ body {
 }
 
 @layer base {
+  .light,
   :root {
-    /* LEGACY BRIDGE — removed in Slice 4 */
-    --depot-green: #0e3a2e;
-    --depot-green-deep: #09271f;
-    --depot-green-raised: #144a3b;
-    --depot-yellow: #ffd200;
-    --depot-yellow-hover: #f2c400;
-    --depot-yellow-ink: #0b2d23;
-    --depot-calico: #f2efe6;
-    --depot-calico-band: #e7e2d4;
-    --depot-calico-ink: #0e2b22;
-    --depot-calico-muted: #3a564c;
-    --depot-on-green: #f2efe6;
-    --depot-on-green-muted: #c2d4cb;
-    --depot-prose-bg: #f2efe6;
-    --depot-prose-ink: #0e2b22;
-    --depot-prose-muted: #3a564c;
-
     /* Botanical Monograph — Light (Herbarium Warmth) */
     --background: 42 38% 95%;
     --foreground: 120 7% 11%;
@@ -147,23 +131,6 @@ body {
   }
 
   .dark {
-    /* LEGACY BRIDGE — removed in Slice 4 */
-    --depot-green: #0e3a2e;
-    --depot-green-deep: #09271f;
-    --depot-green-raised: #144a3b;
-    --depot-yellow: #ffd200;
-    --depot-yellow-hover: #f2c400;
-    --depot-yellow-ink: #0b2d23;
-    --depot-calico: #f2efe6;
-    --depot-calico-band: #e7e2d4;
-    --depot-calico-ink: #0e2b22;
-    --depot-calico-muted: #3a564c;
-    --depot-on-green: #f2efe6;
-    --depot-on-green-muted: #c2d4cb;
-    --depot-prose-bg: #0d2f25;
-    --depot-prose-ink: #f2efe6;
-    --depot-prose-muted: #bdd0c6;
-
     /* Botanical Monograph — Dark (Deep Canopy Night) */
     --background: 140 8% 7%;
     --foreground: 42 29% 94%;
@@ -281,25 +248,6 @@ body {
     --offset-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
     --offset-right: 5.5rem !important;
   }
-}
-
-/* LEGACY BRIDGE — removed in Slice 4 */
-.depot-operate {
-  font-family: var(--font-barlow), system-ui, sans-serif;
-  caret-color: var(--depot-green);
-}
-
-.dark .depot-operate {
-  caret-color: var(--depot-yellow);
-}
-
-.depot-operate ::selection {
-  background-color: var(--depot-yellow);
-  color: var(--depot-yellow-ink);
-}
-
-.depot-operate .tabular-nums {
-  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

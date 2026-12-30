@@ -99,7 +99,7 @@ export function FormB() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
         <FormField
           control={form.control}
           name="title"
@@ -220,7 +220,7 @@ export function FormB() {
           control={form.control}
           name="mode"
           render={({ field }) => (
-            <FormItem className="space-y-3">
+            <FormItem className="flex flex-col gap-3">
               <FormLabel>Payout Style</FormLabel>
               <FormControl>
                 <RadioGroup
@@ -230,16 +230,16 @@ export function FormB() {
                 >
                   <label
                     htmlFor="bounty-mode-survival"
-                    className="flex cursor-pointer items-start gap-3 rounded-sm border border-border bg-background p-4 transition-colors has-[[data-state=checked]]:border-primary"
+                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-4 transition-colors has-[[data-state=checked]]:border-primary"
                   >
                     <RadioGroupItem
                       id="bounty-mode-survival"
                       value="SURVIVAL_ESCROW"
                       className="mt-0.5"
                     />
-                    <span className="min-w-0 space-y-1.5">
-                      <span className="flex items-center gap-2 font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
-                        <Timer className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span className="flex flex-col min-w-0 gap-1.5">
+                      <span className="flex items-center gap-2 font-sans text-sm font-bold leading-none tracking-[-0.015em] text-foreground">
+                        <Timer className="size-4 text-primary" aria-hidden="true" />
                         Staged survival payouts
                       </span>
                       <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">
@@ -257,11 +257,11 @@ export function FormB() {
                   <label
                     htmlFor="bounty-mode-quick"
                     aria-disabled={requiresSurvivalEscrow}
-                    className={`flex items-start gap-3 rounded-sm border border-border bg-background p-4 transition-colors has-[[data-state=checked]]:border-primary ${
-                      requiresSurvivalEscrow
-                        ? "cursor-not-allowed opacity-60"
-                        : "cursor-pointer"
-                    }`}
+                    className={`flex items-start gap-3 rounded-xl border border-border bg-background p-4 transition-colors has-[[data-state=checked]]:border-primary ${
+ requiresSurvivalEscrow
+ ? "cursor-not-allowed opacity-60"
+ : "cursor-pointer"
+ }`}
                   >
                     <RadioGroupItem
                       id="bounty-mode-quick"
@@ -269,9 +269,9 @@ export function FormB() {
                       disabled={requiresSurvivalEscrow}
                       className="mt-0.5"
                     />
-                    <span className="min-w-0 space-y-1.5">
-                      <span className="flex items-center gap-2 font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
-                        <Sprout className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span className="flex flex-col min-w-0 gap-1.5">
+                      <span className="flex items-center gap-2 font-sans text-sm font-bold leading-none tracking-[-0.015em] text-foreground">
+                        <Sprout className="size-4 text-primary" aria-hidden="true" />
                         Quick payout
                       </span>
                       <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">

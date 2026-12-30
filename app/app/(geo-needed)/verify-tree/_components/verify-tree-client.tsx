@@ -80,8 +80,8 @@ function LocalVerificationTab({
 
   if (profile.trustTier === "RESTRICTED") {
     return (
-      <section className="mx-auto w-full max-w-xl rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground">
-        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+      <section className="mx-auto w-full max-w-xl rounded-xl border border-destructive/40 bg-card p-5 text-card-foreground">
+        <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
           Nearby Trees
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -157,28 +157,28 @@ export default function VerifyTreeClient({ nowIso }: { nowIso: string }) {
         return (
           <Tabs
             defaultValue="local"
-            className="mx-auto w-full max-w-3xl space-y-4"
+            className="flex flex-col mx-auto w-full max-w-3xl gap-4"
           >
-            <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-sm p-1">
+            <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg p-1">
               <TabsTrigger
                 value="local"
-                className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+                className="min-h-11 gap-1.5 whitespace-normal rounded-lg px-2 py-2 text-xs leading-tight sm:text-sm"
               >
-                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <MapPin className="size-4 shrink-0" aria-hidden="true" />
                 Nearby
               </TabsTrigger>
               <TabsTrigger
                 value="jury"
-                className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+                className="min-h-11 gap-1.5 whitespace-normal rounded-lg px-2 py-2 text-xs leading-tight sm:text-sm"
               >
-                <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
                 Steward Jury
               </TabsTrigger>
               <TabsTrigger
                 value="dispute"
-                className="min-h-11 gap-1.5 whitespace-normal rounded-sm px-2 py-2 text-xs leading-tight sm:text-sm"
+                className="min-h-11 gap-1.5 whitespace-normal rounded-lg px-2 py-2 text-xs leading-tight sm:text-sm"
               >
-                <Scale className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Scale className="size-4 shrink-0" aria-hidden="true" />
                 Dispute Panel
               </TabsTrigger>
             </TabsList>

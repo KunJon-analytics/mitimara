@@ -127,8 +127,8 @@ function RecommendationsList() {
         }
 
         return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-sm border border-border bg-card p-3 text-sm text-card-foreground sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 text-sm text-card-foreground sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {supporterActive ? (
             <>
@@ -150,7 +150,7 @@ function RecommendationsList() {
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <Coins
-                  className="h-4 w-4 text-primary"
+                  className="size-4 text-primary"
                   aria-hidden="true"
                 />
                 Operational points
@@ -185,7 +185,7 @@ function RecommendationsList() {
           disabled={isFetching}
         >
           <RefreshCw
-            className={`h-4 w-4 ${isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
+            className={`size-4 ${isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
             aria-hidden="true"
           />
           Refresh Status
@@ -219,9 +219,9 @@ function RecommendationsList() {
 
             return (
               <Card key={recommendation.id} className="flex h-full flex-col">
-                <CardHeader className="space-y-2">
+                <CardHeader className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+                    <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
                       {recommendation.commonName || "Tree Recommendation"}
                     </CardTitle>
                     <RecommendationStatusBadge
@@ -238,9 +238,9 @@ function RecommendationsList() {
                     )}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="flex-1 space-y-3">
+                <CardContent className="flex flex-col flex-1 gap-3">
                   <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <MapPin className="size-4 shrink-0" aria-hidden="true" />
                     <span className="font-mono text-xs tabular-nums">
                       {recommendation.latitude.toFixed(4)},{" "}
                       {recommendation.longitude.toFixed(4)}
@@ -248,7 +248,7 @@ function RecommendationsList() {
                   </p>
 
                   {recommendation.status === "PENDING" && (
-                    <div className="rounded-sm border border-border bg-muted p-3 text-sm text-muted-foreground">
+                    <div className="rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
                       <p>
                         Your Tree Recommendation is being generated. This
                         typically takes 1–2 minutes.
@@ -264,7 +264,7 @@ function RecommendationsList() {
                     )}
 
                   {recommendation.status === "FAILED" && (
-                    <div className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
+                    <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
                       <p className="tabular-nums">{refundCopy}</p>
                       {safeError ? (
                         <p className="mt-1 font-medium">Details: {safeError}</p>
@@ -277,7 +277,7 @@ function RecommendationsList() {
                     <div className="flex w-full flex-col gap-2 sm:flex-row">
                       <Button asChild className="min-h-11 flex-1">
                         <Link href={`/app/recommended-tree/${recommendation.id}`}>
-                          <Leaf className="h-4 w-4" aria-hidden="true" />
+                          <Leaf className="size-4" aria-hidden="true" />
                           View Full Recommendation
                         </Link>
                       </Button>
@@ -303,7 +303,7 @@ function RecommendationsList() {
 
                   {recommendation.status === "PENDING" && (
                     <Button disabled className="min-h-11 w-full">
-                      <Clock className="h-4 w-4" aria-hidden="true" />
+                      <Clock className="size-4" aria-hidden="true" />
                       Generating...
                     </Button>
                   )}

@@ -73,7 +73,7 @@ export function ExchangeDataTable({ data }: Props) {
               aria-label="Toggle Points Exchange columns"
             >
               Columns
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              <ChevronDown className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -96,7 +96,7 @@ export function ExchangeDataTable({ data }: Props) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="overflow-x-auto rounded-sm border border-border">
+      <div className="overflow-x-auto rounded-lg border border-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

@@ -61,10 +61,10 @@ function CreateBountyFormContent() {
   } else {
     content = (
       <>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-sm border border-border bg-card px-3 py-2.5 text-sm text-card-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-card-foreground">
           <span className="inline-flex items-center gap-1.5">
             <Coins
-              className="h-4 w-4 text-muted-foreground"
+              className="size-4 text-muted-foreground"
               aria-hidden="true"
             />
             Setup cost:{" "}
@@ -74,7 +74,7 @@ function CreateBountyFormContent() {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Percent
-              className="h-4 w-4 text-muted-foreground"
+              className="size-4 text-muted-foreground"
               aria-hidden="true"
             />
             Service fee:{" "}
@@ -85,7 +85,7 @@ function CreateBountyFormContent() {
           </span>
         </div>
 
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Stepper currentStep={formStep} />
           <Card>
             <CardContent className="p-4 sm:p-6">
@@ -104,7 +104,7 @@ function CreateBountyFormContent() {
 
 export function CreateBountyForm() {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Create Local Bounty"
         backHref="/app/local-bounty"

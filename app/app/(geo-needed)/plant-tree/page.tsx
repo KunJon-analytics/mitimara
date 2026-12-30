@@ -33,7 +33,7 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
     parsePlantTreeRecommendationParams(resolvedSearchParams);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Plant a Tree"
         description="Stand by your tree, lock its location, and add a clear photo with its tree code."
@@ -54,16 +54,16 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
           return (
             <li
               key={item.step}
-              className="flex items-center gap-2.5 rounded-sm border border-border bg-card px-3 py-2.5 text-sm text-card-foreground"
+              className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-card-foreground"
             >
               <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-border bg-muted font-display text-xs font-bold tabular-nums text-foreground"
+                className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-muted font-sans text-xs font-bold tabular-nums text-foreground"
                 aria-hidden="true"
               >
                 {item.step}.
               </span>
               <Icon
-                className="h-4 w-4 shrink-0 text-muted-foreground"
+                className="size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <span className="min-w-0 font-medium leading-snug">
@@ -84,7 +84,7 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
         .
       </p>
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <TreeLocationContainer />
         <PlantTreeForm
           initialSpecies={initialSpecies}

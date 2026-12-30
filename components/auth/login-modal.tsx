@@ -66,7 +66,7 @@ const LoginModal = ({
       <CredenzaTrigger asChild>
         <Button
           {...buttonProps}
-          className={cn("rounded-sm", className)}
+          className={cn("rounded-lg", className)}
           aria-label={iconOnly ? ariaLabel ?? "Sign in with Pi" : ariaLabel}
         >
           <span className="inline-flex items-center justify-center gap-2">
@@ -85,7 +85,7 @@ const LoginModal = ({
                 : `Open ${siteConfig.name} inside Pi Browser to sign in and transact with Pi.`}
           </CredenzaDescription>
         </CredenzaHeader>
-        <CredenzaBody className="space-y-3 text-sm leading-relaxed">
+        <CredenzaBody className="flex flex-col gap-3 text-sm leading-relaxed">
           {isPiBrowser ? (
             <p>
               Sign in with your Pi Browser wallet to plant geotagged Trees,
@@ -98,14 +98,14 @@ const LoginModal = ({
                 Pi Sign-In verifies your Pi username and wallet address in this
                 browser without leaving your session.
               </p>
-              <p className="rounded-sm border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
                 On-chain Pi Payments (donations, subscriptions, and Local
                 Bounties) still require opening {siteConfig.name} inside Pi
                 Browser.
               </p>
             </>
           ) : (
-            <ol className="list-decimal space-y-1.5 pl-5">
+            <ol className="flex list-decimal flex-col gap-1.5 pl-5">
               <li>Copy the {siteConfig.name} link below.</li>
               <li>Open Pi Browser on your phone and paste the link to sign in.</li>
             </ol>
@@ -122,7 +122,7 @@ const LoginModal = ({
             </Button>
           ) : (
             <Button type="button" onClick={onCopyUrl}>
-              <Copy className="h-4 w-4" aria-hidden="true" />
+              <Copy className="size-4" aria-hidden="true" />
               Copy MitiMara URL
             </Button>
           )}

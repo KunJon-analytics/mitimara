@@ -22,7 +22,7 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <CameraCaptureButton
         treeId={treeId}
         purpose="evidence"
@@ -91,7 +91,7 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
       {uploadError ? (
         <div
           role="alert"
-          className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
         >
           {uploadError}
         </div>

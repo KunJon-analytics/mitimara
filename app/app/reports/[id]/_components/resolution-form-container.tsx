@@ -21,12 +21,12 @@ function ResolutionFormSkeleton() {
     <div
       role="status"
       aria-label="Loading Tree Report resolution form"
-      className="space-y-4 rounded-sm border border-border bg-card p-6"
+      className="flex flex-col rounded-xl border border-border bg-card p-6 gap-4"
     >
-      <Skeleton className="h-6 w-44 rounded-sm" />
-      <Skeleton className="h-4 w-72 max-w-full rounded-sm" />
-      <Skeleton className="h-24 w-full rounded-sm" />
-      <Skeleton className="h-11 w-full rounded-sm" />
+      <Skeleton className="h-6 w-44 rounded-md" />
+      <Skeleton className="h-4 w-72 max-w-full rounded-md" />
+      <Skeleton className="h-24 w-full rounded-md" />
+      <Skeleton className="h-11 w-full rounded-md" />
     </div>
   );
 }
@@ -43,8 +43,8 @@ const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
       loadingFallback={<ResolutionFormSkeleton />}
     >
     <Card>
-      <CardHeader className="space-y-1.5">
-        <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+      <CardHeader className="flex flex-col gap-1.5">
+        <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
           Resolve Tree Report
         </CardTitle>
         <CardDescription>
@@ -53,17 +53,17 @@ const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="mb-6 rounded-sm border border-warning/40 bg-warning/10 p-4">
+        <div className="mb-6 rounded-xl border border-warning/40 bg-warning/10 p-4">
           <div className="flex items-start gap-2.5">
             <AlertTriangle
-              className="mt-0.5 h-5 w-5 shrink-0 text-warning"
+              className="mt-0.5 size-5 shrink-0 text-warning"
               aria-hidden="true"
             />
-            <div className="min-w-0 space-y-2">
+            <div className="flex flex-col min-w-0 gap-2">
               <p className="text-sm font-semibold text-foreground">
                 Resolution Impact
               </p>
-              <ul className="list-disc space-y-1 pl-4 text-sm leading-relaxed text-foreground">
+              <ul className="flex flex-col list-disc pl-4 text-sm leading-relaxed text-foreground gap-1">
                 {treeIsAuthentic ? (
                   <>
                     <li>

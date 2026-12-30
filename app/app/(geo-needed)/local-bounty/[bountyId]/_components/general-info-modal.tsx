@@ -42,7 +42,7 @@ const GeneralInfoModal = ({
           className={cn("min-h-9", className)}
           {...props}
         >
-          <Target className="h-4 w-4 text-primary" aria-hidden="true" />
+          <Target className="size-4 text-primary" aria-hidden="true" />
           Local Bounty Info
         </Button>
       </CredenzaTrigger>
@@ -54,9 +54,9 @@ const GeneralInfoModal = ({
           </CredenzaDescription>
         </CredenzaHeader>
         <CredenzaBody>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <h3 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <div className="flex flex-col py-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <h3 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
                 {localHunt.title}
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -69,7 +69,7 @@ const GeneralInfoModal = ({
 
             <div className="flex items-start gap-2.5">
               <MapPin
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <div className="min-w-0">
@@ -91,7 +91,7 @@ const GeneralInfoModal = ({
 
             <div className="flex items-start gap-2.5">
               <Calendar
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <div className="min-w-0">
@@ -105,7 +105,7 @@ const GeneralInfoModal = ({
 
             <div className="flex items-start gap-2.5">
               <Target
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <div className="min-w-0">
@@ -125,14 +125,14 @@ const GeneralInfoModal = ({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Coins
-                  className="h-4 w-4 text-muted-foreground"
+                  className="size-4 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <p className="text-sm font-medium text-foreground">
                   Pi Pool
                 </p>
               </div>
-              <p className="font-display text-xl font-extrabold tabular-nums text-foreground">
+              <p className="font-sans text-xl font-extrabold tabular-nums text-foreground">
                 π {localHunt.totalBounty}
               </p>
             </div>

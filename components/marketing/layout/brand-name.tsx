@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 
 type BrandNameProps = {
   homeLink?: string;
-  variant?: "default" | "depot";
   className?: string;
 };
 

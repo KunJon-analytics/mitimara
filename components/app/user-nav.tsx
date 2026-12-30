@@ -38,7 +38,7 @@ export function UserNav() {
       <LoginButton
         size="sm"
         buttonText="Sign in"
-        className="min-h-10 rounded-sm bg-[var(--depot-yellow)] px-3 text-xs font-bold text-[var(--depot-yellow-ink)] hover:bg-[var(--depot-yellow-hover)]"
+        className="min-h-10 rounded-lg bg-pi px-3 text-xs font-bold text-pi-foreground hover:bg-pi/90"
       />
     );
   }
@@ -51,7 +51,7 @@ export function UserNav() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Open account menu"
-          className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-sm border border-[var(--depot-yellow)]/45 bg-transparent p-1 text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)] data-[state=open]:border-[var(--depot-yellow)]"
+          className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-border bg-transparent p-1 text-foreground transition-colors hover:border-pi/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=open]:border-pi/40"
         >
           <UserAvatar userId={session.id} size={30} />
         </DropdownMenuTrigger>

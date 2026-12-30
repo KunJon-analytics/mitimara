@@ -51,12 +51,12 @@ export function AccountCard({
   return (
     <section
       aria-labelledby="account-rewards-heading"
-      className="space-y-5 rounded-sm border border-border bg-card p-5 text-card-foreground"
+      className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-5"
     >
-      <div className="space-y-1">
+      <div className="flex flex-col gap-1">
         <h2
           id="account-rewards-heading"
-          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+          className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
         >
           Trust Level &amp; Points
         </h2>
@@ -68,40 +68,40 @@ export function AccountCard({
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1.5 rounded-sm border border-border bg-background p-4">
-          <dt className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+        <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-1.5">
+          <dt className="flex items-center gap-1.5 font-sans text-xs font-bold text-muted-foreground">
+            <ShieldCheck className="size-3.5" aria-hidden="true" />
             Trust Level
           </dt>
-          <dd className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <dd className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground">
             {formatTrustTier(account.trustTier)}
           </dd>
         </div>
 
-        <div className="space-y-1.5 rounded-sm border border-border bg-background p-4">
-          <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-1.5">
+          <dt className="font-sans text-xs font-bold text-muted-foreground">
             Trust Score
           </dt>
-          <dd className="font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+          <dd className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
             {account.trustScore}
           </dd>
         </div>
 
-        <div className="space-y-1.5 rounded-sm border border-border bg-background p-4">
-          <dt className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-            <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+        <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-1.5">
+          <dt className="flex items-center gap-1.5 font-sans text-xs font-bold text-muted-foreground">
+            <Coins className="size-3.5" aria-hidden="true" />
             Operational Points
           </dt>
-          <dd className="font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+          <dd className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
             {account.points}
           </dd>
         </div>
       </dl>
 
-      <div className="space-y-3 rounded-sm border border-border bg-background p-4">
+      <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
-            <HeartHandshake className="h-4 w-4 text-primary" aria-hidden="true" />
+          <p className="flex items-center gap-2 font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
+            <HeartHandshake className="size-4 text-primary" aria-hidden="true" />
             Supporter Perks
           </p>
           {supporterActive ? (
@@ -117,7 +117,7 @@ export function AccountCard({
         </div>
 
         {supporterActive && supporterUntil ? (
-          <div className="space-y-2 text-sm text-muted-foreground">
+          <div className="flex flex-col text-sm text-muted-foreground gap-2">
             <p className="break-words tabular-nums">
               Supporter status active until{" "}
               <span className="font-semibold text-foreground">
@@ -127,7 +127,7 @@ export function AccountCard({
             </p>
             <p className="flex items-start gap-1.5 tabular-nums">
               <Sparkles
-                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                className="mt-0.5 size-3.5 shrink-0"
                 aria-hidden="true"
               />
               <span>
@@ -139,11 +139,11 @@ export function AccountCard({
             </p>
           </div>
         ) : (
-          <div className="space-y-2 text-sm leading-relaxed text-muted-foreground tabular-nums">
+          <div className="flex flex-col text-sm leading-relaxed text-muted-foreground tabular-nums gap-2">
             {account.freeAiRecsRemaining > 0 ? (
-              <p className="flex items-start gap-1.5 rounded-sm border border-border bg-card px-3 py-2 text-foreground">
+              <p className="flex items-start gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-foreground">
                 <Sparkles
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+                  className="mt-0.5 size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
                 />
                 <span>
@@ -184,9 +184,9 @@ export function AccountCard({
         )}
       </div>
 
-      <div className="space-y-3 rounded-sm border border-border bg-background p-4">
+      <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <p className="font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
             Free +{refillAmount} Point Top-Up
           </p>
           {refill.eligible ? (
@@ -212,7 +212,7 @@ export function AccountCard({
           >
             {claimingRefill ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 Claiming top-up...
               </>
             ) : (
@@ -220,7 +220,7 @@ export function AccountCard({
             )}
           </Button>
         ) : (
-          <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+          <div className="flex flex-col text-xs leading-relaxed text-muted-foreground gap-1">
             {refill.reason ? <p>{refill.reason}.</p> : null}
             {refill.nextEligibleAt ? (
               <p className="tabular-nums">

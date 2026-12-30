@@ -22,7 +22,7 @@ export default async function PlantBountyTree({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Plant in Local Bounty"
         backHref={`/app/local-bounty/${activeBounty.id}`}
@@ -36,9 +36,9 @@ export default async function PlantBountyTree({
         }
       />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-sm border border-border bg-card px-3 py-2.5 text-sm text-card-foreground">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-card-foreground">
         <span className="inline-flex items-center gap-1.5 font-medium">
-          <Target className="h-4 w-4 text-primary" aria-hidden="true" />
+          <Target className="size-4 text-primary" aria-hidden="true" />
           Local Bounty
         </span>
         <span className="min-w-0 truncate font-semibold">
@@ -72,7 +72,7 @@ export default async function PlantBountyTree({
         </span>
       </div>
 
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <TreeLocationContainer localBounty={activeBounty} />
         <PlantTreeForm localhunt={activeBounty} />
       </div>

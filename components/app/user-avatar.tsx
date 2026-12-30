@@ -7,13 +7,19 @@ interface Props {
   size: number;
 }
 
-const AVATAR_COLORS = ["#0e3a2e", "#ffd200", "#144a3b", "#f2efe6", "#3a564c"];
+const AVATAR_COLORS = [
+  "hsl(var(--canopy))",
+  "hsl(var(--pi))",
+  "hsl(var(--primary))",
+  "hsl(var(--background))",
+  "hsl(var(--canopy-muted))",
+];
 
 const UserAvatar = ({ userId, size }: Props) => {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 overflow-hidden rounded-sm"
+      className="inline-flex shrink-0 overflow-hidden rounded-full"
     >
       <Avatar
         size={size}

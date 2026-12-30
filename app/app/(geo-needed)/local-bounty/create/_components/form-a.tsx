@@ -63,15 +63,15 @@ export function FormA() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
         {hasLocation ? (
-          <div className="space-y-3">
-            <div className="flex items-start gap-2.5 rounded-sm border border-border bg-muted/40 p-3 text-sm">
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-sm">
               <MapPin
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-col min-w-0 flex-1 gap-1">
                 <p className="font-medium leading-snug text-foreground">
                   Local Bounty Center
                 </p>
@@ -91,7 +91,7 @@ export function FormA() {
                 onClick={refreshCenterFromGps}
                 disabled={isRefining}
               >
-                <LocateFixed className="h-4 w-4" aria-hidden="true" />
+                <LocateFixed className="size-4" aria-hidden="true" />
                 Refresh GPS
               </Button>
             </div>
@@ -103,7 +103,7 @@ export function FormA() {
         ) : (
           <div
             role="status"
-            className="rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground"
+            className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"
           >
             Waiting for your GPS location to set the Local Bounty center.
           </div>

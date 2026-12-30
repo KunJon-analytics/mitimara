@@ -76,8 +76,8 @@ const AddVideoEvidenceForm = ({ treeId }: AddVideoEvidenceFormProps) => {
 
   if (!accessToken) {
     return (
-      <div className="space-y-2 rounded-sm border border-dashed border-border bg-muted/40 p-4">
-        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground">
+      <div className="flex flex-col rounded-xl border border-dashed border-border bg-muted/40 p-4 gap-2">
+        <h3 className="font-sans text-base font-bold leading-none tracking-[-0.01em] text-foreground">
           Add YouTube Video
         </h3>
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -88,9 +88,9 @@ const AddVideoEvidenceForm = ({ treeId }: AddVideoEvidenceFormProps) => {
   }
 
   return (
-    <div className="space-y-3 rounded-sm border border-border bg-background p-4">
-      <div className="space-y-1">
-        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground">
+    <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-3">
+      <div className="flex flex-col gap-1">
+        <h3 className="font-sans text-base font-bold leading-none tracking-[-0.01em] text-foreground">
           Add YouTube Video
         </h3>
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -98,7 +98,7 @@ const AddVideoEvidenceForm = ({ treeId }: AddVideoEvidenceFormProps) => {
         </p>
       </div>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <FormField
             control={form.control}
             name="url"

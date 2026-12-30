@@ -44,7 +44,7 @@ const PlanterReportTreeLink = ({
     return (
       <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
         <Link href={`/app/reports/${report.id}`}>
-          <FileText className="h-4 w-4" aria-hidden="true" />
+          <FileText className="size-4" aria-hidden="true" />
           View Tree Report
         </Link>
       </Button>
@@ -55,7 +55,7 @@ const PlanterReportTreeLink = ({
     return (
       <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
         <Link href={`/app/tree/${treeId}/report`}>
-          <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+          <ShieldAlert className="size-4" aria-hidden="true" />
           Contest Verdict
         </Link>
       </Button>
@@ -66,7 +66,7 @@ const PlanterReportTreeLink = ({
     return (
       <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
         <Link href={`/app/tree/${treeId}/report`}>
-          <Flag className="h-4 w-4" aria-hidden="true" />
+          <Flag className="size-4" aria-hidden="true" />
           Report Tree
         </Link>
       </Button>

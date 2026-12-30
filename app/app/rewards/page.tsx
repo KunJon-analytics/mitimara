@@ -6,7 +6,7 @@ import RewardsDashboard from "./_components/rewards-dashboard";
 
 export default function RewardsPage() {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Rewards"
         description="See this 28-day payout cycle, claim your Pi rewards and staged Local Bounty payouts, and check your trust level and points."

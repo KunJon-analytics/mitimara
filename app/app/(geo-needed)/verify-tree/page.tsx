@@ -11,7 +11,7 @@ import VerifyTreeInfo from "./_components/verify-tree-info";
 
 const VerifyTreePage = () => {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Verify a Tree"
         description={`Find trees within ${treeLogicConfig.maxVerifierDistance} km. Walk to one, take a fresh photo from within ${verificationV2Config.maxPhysicalVerifyMeters} m, and share what you see. When ${CUTOFF_VERIFICATIONS} of ${treeLogicConfig.maxNoOfTreeVerifications} neighbors agree, the check is done. Stewards and Guardians can also help with jury and dispute cases.`}

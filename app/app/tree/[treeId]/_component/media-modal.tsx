@@ -21,13 +21,13 @@ const MediaModal = ({ type, url }: MediaModalProps) => {
     <Dialog>
       <DialogTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="min-h-11">
-          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          <Maximize2 className="size-4" aria-hidden="true" />
           View Full Media
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+          <DialogTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
             Tree Evidence Media
           </DialogTitle>
           <DialogDescription>
@@ -39,7 +39,7 @@ const MediaModal = ({ type, url }: MediaModalProps) => {
           <img
             src={url}
             alt="Tree Evidence"
-            className="h-auto max-h-[70dvh] w-full rounded-sm border border-border object-contain"
+            className="h-auto max-h-[70dvh] w-full rounded-lg border border-border object-contain"
           />
         ) : (
           <VideoPlayer url={url} />

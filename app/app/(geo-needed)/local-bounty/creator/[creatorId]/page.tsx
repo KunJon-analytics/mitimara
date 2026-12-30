@@ -16,7 +16,7 @@ export default async function CreatorHuntsPage({
   const bountyHuntsPromise = getBountiesByCreator(creatorId);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <CreatorBountiesHeader creatorId={creatorId} />
       <BountyNavTabs />
       <Suspense fallback={<BountyHuntsSkeleton />}>

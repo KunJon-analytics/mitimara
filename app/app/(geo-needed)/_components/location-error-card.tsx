@@ -35,20 +35,20 @@ const LocationErrorCard = ({
         role="status"
         aria-label={status.title}
         className={cn(
-          "flex w-full flex-col gap-4 rounded-sm border border-border bg-card p-5 text-card-foreground",
+          "flex w-full flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground",
           className,
         )}
         {...props}
       >
         <div className="flex items-start gap-3">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-info"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-info"
             aria-hidden="true"
           >
-            <MapPin className="h-5 w-5 animate-pulse motion-reduce:animate-none" />
+            <MapPin className="size-5 animate-pulse motion-reduce:animate-none" />
           </span>
-          <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-sans text-lg font-bold leading-none tracking-[-0.015em] text-foreground">
               {status.title}
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -56,9 +56,9 @@ const LocationErrorCard = ({
             </p>
           </div>
         </div>
-        <div className="space-y-2" aria-hidden="true">
-          <Skeleton className="h-3 w-full rounded-sm" />
-          <Skeleton className="h-3 w-2/3 rounded-sm" />
+        <div className="flex flex-col gap-2" aria-hidden="true">
+          <Skeleton className="h-3 w-full rounded-md" />
+          <Skeleton className="h-3 w-2/3 rounded-md" />
         </div>
       </section>
     );
@@ -75,20 +75,20 @@ const LocationErrorCard = ({
     <section
       role="alert"
       className={cn(
-        "flex w-full flex-col gap-4 rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground",
+        "flex w-full flex-col gap-4 rounded-xl border border-destructive/40 bg-card p-5 text-card-foreground",
         className,
       )}
       {...props}
     >
       <div className="flex items-start gap-3">
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-destructive/40 bg-destructive/10 text-destructive"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-destructive/40 bg-destructive/10 text-destructive"
           aria-hidden="true"
         >
-          <MapPinOff className="h-5 w-5" />
+          <MapPinOff className="size-5" />
         </span>
-        <div className="space-y-1">
-          <h2 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-sans text-lg font-bold leading-none tracking-[-0.015em] text-foreground">
             {status.title}
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -108,7 +108,7 @@ const LocationErrorCard = ({
           onClick={retry}
           className="w-full sm:w-auto sm:self-start"
         >
-          <LocateFixed className="h-4 w-4" aria-hidden="true" />
+          <LocateFixed className="size-4" aria-hidden="true" />
           Retry Location
         </Button>
       ) : null}

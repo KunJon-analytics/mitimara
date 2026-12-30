@@ -62,7 +62,7 @@ export const columns: ColumnDef<
       const item = row.original;
 
       return (
-        <Button variant="ghost" asChild className="h-11 w-11 p-0">
+        <Button variant="ghost" asChild className="size-11 p-0">
           <Link href={`/app/exchange/ecosystem/${item.id}`}>
             <span className="sr-only">View Points Exchange details</span>
             <Eye aria-hidden="true" />

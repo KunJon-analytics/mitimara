@@ -104,9 +104,9 @@ export function AdditionalInfo({
     additionalInfoValue?.length ?? initialInfo.length;
 
   return (
-    <div className="space-y-2.5 border-t border-border pt-4">
+    <div className="flex flex-col border-t border-border pt-4 gap-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <h3 className="font-sans text-xs font-bold text-muted-foreground">
           Additional Notes
         </h3>
         {isAuthorized && !isEditing ? (
@@ -117,7 +117,7 @@ export function AdditionalInfo({
             className="min-h-9"
             onClick={startEditing}
           >
-            <Pen className="h-4 w-4" aria-hidden="true" />
+            <Pen className="size-4" aria-hidden="true" />
             Edit Notes
           </Button>
         ) : null}
@@ -125,7 +125,7 @@ export function AdditionalInfo({
 
       {isEditing ? (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSave)} className="space-y-3">
+          <form onSubmit={form.handleSubmit(handleSave)} className="flex flex-col gap-3">
             <FormField
               control={form.control}
               name="additionalInfo"

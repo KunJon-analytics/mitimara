@@ -13,18 +13,6 @@ export const DEFAULT_URL = env.NEXT_PUBLIC_APP_URL;
 
 const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 const PUBLIC_ASSETS_DIR = path.resolve(PUBLIC_DIR, "assets");
-const FONT_PATH = path.resolve(PUBLIC_DIR, "fonts", "CalSans-SemiBold.ttf");
-
-let cachedFontPromise: Promise<ArrayBuffer> | null = null;
-
-export function getCalSemiBold(): Promise<ArrayBuffer> {
-  if (!cachedFontPromise) {
-    cachedFontPromise = readFile(FONT_PATH).then((buf) =>
-      buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
-    );
-  }
-  return cachedFontPromise;
-}
 
 function getMimeType(relativePath: string): string {
   const lower = relativePath.toLowerCase();

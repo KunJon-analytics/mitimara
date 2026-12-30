@@ -121,29 +121,29 @@ const RewardFooter = ({
         </div>
       ) : rewardClaimed ? (
         <div className="flex w-full items-center justify-center gap-2 text-sm font-medium text-success">
-          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          <CheckCircle2 className="size-4" aria-hidden="true" />
           Reward Claimed
         </div>
       ) : !bountyFunded ? (
         <div className="flex w-full items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           This Local Bounty has not been funded yet.
         </div>
       ) : !bountyEnded ? (
         <div className="flex w-full items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Clock className="h-4 w-4" aria-hidden="true" />
+          <Clock className="size-4" aria-hidden="true" />
           Available after this Local Bounty ends
         </div>
       ) : !isOwner ? (
         <div className="flex w-full items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           {session.isLoggedIn
             ? "Only the participating User can claim this Bounty Claim."
             : "Sign in as the participating User to claim this Bounty Claim."}
         </div>
       ) : hasPendingVerifications ? (
         <div className="flex w-full items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-          <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Clock className="size-4 shrink-0" aria-hidden="true" />
           Waiting for remaining tree checks in this drive to finish
         </div>
       ) : (
@@ -168,22 +168,22 @@ const RewardFooter = ({
           role={claimFeedback.tone === "success" ? "status" : "alert"}
           className={
             claimFeedback.tone === "success"
-              ? "flex w-full items-start gap-2.5 rounded-sm border border-success/40 bg-success/10 p-3 text-sm"
-              : "flex w-full items-start gap-2.5 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm"
+              ? "flex w-full items-start gap-2.5 rounded-lg border border-success/40 bg-success/10 p-3 text-sm"
+              : "flex w-full items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
           }
         >
           {claimFeedback.tone === "success" ? (
             <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0 text-success"
+              className="mt-0.5 size-4 shrink-0 text-success"
               aria-hidden="true"
             />
           ) : (
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+              className="mt-0.5 size-4 shrink-0 text-destructive"
               aria-hidden="true"
             />
           )}
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-col min-w-0 flex-1 gap-2">
             <p className="break-words leading-relaxed text-foreground">
               {claimFeedback.message}
             </p>
@@ -201,7 +201,7 @@ const RewardFooter = ({
                     })();
                   }}
                 >
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <LogIn className="size-4" aria-hidden="true" />
                   Sign in with Pi
                 </Button>
               </div>
@@ -211,9 +211,9 @@ const RewardFooter = ({
             type="button"
             onClick={() => setClaimFeedback(null)}
             aria-label="Dismiss claim message"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
       ) : null}

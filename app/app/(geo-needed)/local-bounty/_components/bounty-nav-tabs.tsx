@@ -35,7 +35,7 @@ export function BountyNavTabs({ className }: { className?: string }) {
     <nav
       aria-label="Local Bounty views"
       className={cn(
-        "flex w-full flex-wrap items-center gap-1 rounded-sm border border-border bg-card p-1 sm:w-fit",
+        "flex w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1 sm:w-fit",
         className,
       )}
     >
@@ -51,7 +51,7 @@ export function BountyNavTabs({ className }: { className?: string }) {
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-11 flex-1 items-center justify-center rounded-sm px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-none",
+              "inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-none",
               isActive
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",

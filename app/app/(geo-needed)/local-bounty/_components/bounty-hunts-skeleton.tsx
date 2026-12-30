@@ -10,20 +10,20 @@ export function BountyHuntsSkeleton() {
     >
       {Array.from({ length: 6 }, (_, index) => (
         <Card key={index} className="flex h-full flex-col">
-          <CardContent className="flex-1 space-y-3 p-4">
+          <CardContent className="flex flex-col flex-1 p-4 gap-3">
             <div className="flex items-start justify-between gap-2">
-              <Skeleton className="h-6 w-3/4 rounded-sm" />
-              <Skeleton className="h-6 w-16 rounded-sm" />
+              <Skeleton className="h-6 w-3/4 rounded-md" />
+              <Skeleton className="h-6 w-16 rounded-md" />
             </div>
-            <Skeleton className="h-4 w-36 rounded-sm" />
-            <div className="space-y-1.5 pt-2">
-              <Skeleton className="h-4 w-28 rounded-sm" />
-              <Skeleton className="h-3 w-44 rounded-sm" />
+            <Skeleton className="h-4 w-36 rounded-md" />
+            <div className="flex flex-col pt-2 gap-1.5">
+              <Skeleton className="h-4 w-28 rounded-md" />
+              <Skeleton className="h-3 w-44 rounded-md" />
             </div>
           </CardContent>
           <CardFooter className="flex items-center justify-between gap-2 border-t border-border p-4 pt-3">
-            <Skeleton className="h-7 w-20 rounded-sm" />
-            <Skeleton className="h-4 w-16 rounded-sm" />
+            <Skeleton className="h-7 w-20 rounded-md" />
+            <Skeleton className="h-4 w-16 rounded-md" />
           </CardFooter>
         </Card>
       ))}

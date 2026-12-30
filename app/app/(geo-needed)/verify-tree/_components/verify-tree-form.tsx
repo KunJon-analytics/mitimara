@@ -204,17 +204,17 @@ const VerifyTreeForm = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <TreeModalContainer nearbyTree={nearbyTree} />
 
       <section
         aria-labelledby="tree-verification-form-heading"
-        className="rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5"
+        className="rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5"
       >
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <h2
             id="tree-verification-form-heading"
-            className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+            className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground"
           >
             Submit Local Check
           </h2>
@@ -240,7 +240,7 @@ const VerifyTreeForm = ({
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col mt-5 gap-4">
           <VerifyDistanceBanner
             withinRadius={withinRadius} maxMeters={maxMeters} accuracy={accuracy}
             distanceMeters={distanceMeters} isRefining={isRefining}
@@ -250,7 +250,7 @@ const VerifyTreeForm = ({
             walkingError={walkingError}
           />
 
-          <fieldset className="space-y-2">
+          <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium leading-none">Is this a real tree?</legend>
             <div className="grid grid-cols-2 gap-2">
               <Button
@@ -264,7 +264,7 @@ const VerifyTreeForm = ({
                   clearError("isAuthentic");
                 }}
               >
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <CheckCircle2 className="size-4" aria-hidden="true" />
                 Real tree
               </Button>
               <Button
@@ -281,7 +281,7 @@ const VerifyTreeForm = ({
                   clearError("isAuthentic");
                 }}
               >
-                <XCircle className="h-4 w-4" aria-hidden="true" />
+                <XCircle className="size-4" aria-hidden="true" />
                 Fake or wrong spot
               </Button>
             </div>
@@ -292,11 +292,11 @@ const VerifyTreeForm = ({
             ) : null}
           </fieldset>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <p className="text-sm font-medium leading-none text-foreground">Fresh Photo</p>
             {photo ? (
-              <div className="space-y-2">
-                <div className="overflow-hidden rounded-sm border border-border bg-muted/40">
+              <div className="flex flex-col gap-2">
+                <div className="overflow-hidden rounded-xl border border-border bg-muted/40">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={photo.url}
@@ -330,7 +330,7 @@ const VerifyTreeForm = ({
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="videoUrl">YouTube Video Link (Optional)</Label>
             <Input
               id="videoUrl"
@@ -357,7 +357,7 @@ const VerifyTreeForm = ({
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="additionalInfo">Additional Notes (Optional)</Label>
               <span className="text-xs tabular-nums text-muted-foreground">
@@ -387,7 +387,7 @@ const VerifyTreeForm = ({
           {fieldErrors?.form ? (
             <div
               role="alert"
-              className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
             >
               {fieldErrors.form}
             </div>

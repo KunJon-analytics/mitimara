@@ -45,12 +45,12 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
   return (
     <Link
       href={`/app/local-bounty/${bounty.id}`}
-      className="group block h-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <Card className="flex h-full flex-col transition-colors group-hover:border-primary/60 group-hover:bg-muted/40">
-        <CardHeader className="space-y-2 p-4">
+        <CardHeader className="flex flex-col p-4 gap-2">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="line-clamp-2 font-display text-lg font-bold uppercase leading-tight tracking-[-0.01em] text-card-foreground">
+            <h2 className="line-clamp-2 font-sans text-lg font-bold leading-tight tracking-[-0.01em] text-card-foreground">
               {bounty.title}
             </h2>
             <StatusBadge tone={statusMeta.tone}>
@@ -58,22 +58,22 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
             </StatusBadge>
           </div>
           <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+            <Calendar className="size-3.5" aria-hidden="true" />
             {formatDate(bounty.startDate, { fallback: "—" })} –{" "}
             {formatDate(bounty.endDate, { fallback: "—" })}
           </p>
-          <span className="inline-flex w-fit items-center rounded-sm border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold leading-none text-foreground">
+          <span className="inline-flex w-fit items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-semibold leading-none text-foreground">
             {modeLabel}
           </span>
         </CardHeader>
 
-        <CardContent className="flex-1 space-y-2 p-4 pt-0 text-sm">
+        <CardContent className="flex flex-col flex-1 p-4 pt-0 text-sm gap-2">
           <div className="flex items-start gap-2">
             <MapPin
-              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
-            <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-col min-w-0 gap-0.5">
               <p className="font-medium text-foreground">
                 Radius{" "}
                 <span className="tabular-nums">{bounty.radius} km</span>
@@ -87,8 +87,8 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
         </CardContent>
 
         <CardFooter className="mt-auto flex items-center justify-between gap-2 border-t border-border p-4 pt-3">
-          <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted px-2 py-1 font-display text-sm font-bold tabular-nums text-foreground">
-            <Coins className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 font-sans text-sm font-bold tabular-nums text-foreground">
+            <Coins className="size-3.5 text-muted-foreground" aria-hidden="true" />
             π {bounty.totalBounty}
           </span>
           <span className="text-xs text-muted-foreground tabular-nums">

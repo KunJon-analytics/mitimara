@@ -39,30 +39,30 @@ function RecommendationDetailSkeleton() {
     <div
       role="status"
       aria-label="Loading Tree Recommendation"
-      className="space-y-6"
+      className="flex flex-col gap-6"
     >
-      <div className="space-y-2 border-b border-border pb-5">
-        <Skeleton className="h-4 w-32 rounded-sm" />
-        <Skeleton className="h-9 w-56 rounded-sm" />
-        <Skeleton className="h-4 w-40 rounded-sm" />
+      <div className="flex flex-col border-b border-border pb-5 gap-2">
+        <Skeleton className="h-4 w-32 rounded-md" />
+        <Skeleton className="h-9 w-56 rounded-md" />
+        <Skeleton className="h-4 w-40 rounded-md" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-1">
-          <Skeleton className="aspect-square w-full rounded-sm" />
-          <Skeleton className="h-8 w-full rounded-sm" />
+        <div className="flex flex-col lg:col-span-1 gap-4">
+          <Skeleton className="aspect-square w-full rounded-md" />
+          <Skeleton className="h-8 w-full rounded-md" />
         </div>
 
-        <div className="space-y-4 lg:col-span-2">
+        <div className="flex flex-col lg:col-span-2 gap-4">
           {Array.from({ length: 4 }, (_, index) => (
             <div
               key={index}
-              className="space-y-4 rounded-sm border border-border bg-card p-6"
+              className="flex flex-col rounded-xl border border-border bg-card p-6 gap-4"
             >
-              <Skeleton className="h-6 w-48 rounded-sm" />
-              <Skeleton className="h-4 w-full rounded-sm" />
-              <Skeleton className="h-4 w-5/6 rounded-sm" />
-              <Skeleton className="h-4 w-2/3 rounded-sm" />
+              <Skeleton className="h-6 w-48 rounded-md" />
+              <Skeleton className="h-4 w-full rounded-md" />
+              <Skeleton className="h-4 w-5/6 rounded-md" />
+              <Skeleton className="h-4 w-2/3 rounded-md" />
             </div>
           ))}
         </div>
@@ -83,10 +83,10 @@ function DetailRow({
   return (
     <div className="flex items-start gap-3">
       <Icon
-        className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
-      <div className="min-w-0 space-y-0.5">
+      <div className="flex flex-col min-w-0 gap-0.5">
         <dt className="text-sm font-semibold text-foreground">{label}</dt>
         <dd className="text-sm leading-relaxed text-muted-foreground">
           {value || "Not specified"}
@@ -122,7 +122,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
                 action={
                   <Button asChild variant="outline" className="min-h-11">
                     <Link href="/app/my-recommendations">
-                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      <ArrowLeft className="size-4" aria-hidden="true" />
                       Back to Tree Recommendations
                     </Link>
                   </Button>
@@ -151,7 +151,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
               action={
                 <Button asChild variant="outline" className="min-h-11">
                   <Link href="/app/my-recommendations">
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <ArrowLeft className="size-4" aria-hidden="true" />
                     Back to Tree Recommendations
                   </Link>
                 </Button>
@@ -163,7 +163,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
         const tree = data;
 
         return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={tree.commonName ?? "Tree Recommendation"}
         description={tree.scientificName ?? undefined}
@@ -185,22 +185,22 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-1">
+        <div className="flex flex-col lg:col-span-1 gap-4">
           {tree.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={tree.imageUrl}
               alt={tree.commonName || "Your Recommended Tree"}
-              className="aspect-square w-full rounded-sm border border-border bg-muted object-cover"
+              className="aspect-square w-full rounded-lg border border-border bg-muted object-cover"
             />
           ) : (
             <div
-              className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-sm border border-border bg-muted text-muted-foreground"
+              className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-md border border-border bg-muted text-muted-foreground"
               role="img"
               aria-label="No reference image available"
             >
-              <Leaf className="h-16 w-16" aria-hidden="true" />
-              <span className="text-xs font-medium uppercase tracking-[0.06em]">
+              <Leaf className="size-16" aria-hidden="true" />
+              <span className="text-xs font-medium">
                 No reference image
               </span>
             </div>
@@ -216,10 +216,10 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
           </StatusBadge>
         </div>
 
-        <div className="space-y-4 lg:col-span-2">
+        <div className="flex flex-col lg:col-span-2 gap-4">
           <Card>
             <CardHeader>
-              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
                 Overview
               </CardTitle>
             </CardHeader>
@@ -232,17 +232,17 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
                 Why This Tree Fits Your Location
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="flex flex-col gap-3">
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {tree.recommendationReason ||
                   "No location rationale was provided."}
               </p>
               <p className="flex items-center gap-1.5 text-muted-foreground">
-                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <MapPin className="size-4 shrink-0" aria-hidden="true" />
                 <span className="font-mono text-xs tabular-nums">
                   {tree.latitude.toFixed(4)},{" "}
                   {tree.longitude.toFixed(4)}
@@ -253,12 +253,12 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
                 Planting Guide
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <dl className="space-y-4">
+              <dl className="flex flex-col gap-4">
                 <DetailRow
                   icon={CloudSun}
                   label="Recommended Climate"
@@ -299,13 +299,13 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
 
           <Card>
             <CardHeader>
-              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
                 Growth &amp; Benefits
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="flex flex-col gap-4">
               <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-0.5">
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-sm font-semibold text-foreground">
                     Growth Rate
                   </dt>
@@ -313,7 +313,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
                     {tree.growthRate || "Not specified"}
                   </dd>
                 </div>
-                <div className="space-y-0.5">
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-sm font-semibold text-foreground">
                     Mature Size
                   </dt>
@@ -323,7 +323,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
                       : "Not specified"}
                   </dd>
                 </div>
-                <div className="space-y-0.5">
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-sm font-semibold text-foreground">
                     Carbon Sequestration
                   </dt>
@@ -331,7 +331,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
                     {tree.carbonSequestration || "Not specified"}
                   </dd>
                 </div>
-                <div className="space-y-0.5">
+                <div className="flex flex-col gap-0.5">
                   <dt className="text-sm font-semibold text-foreground">
                     Wildlife Value
                   </dt>
@@ -342,7 +342,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
               </dl>
 
               {tree.indigenousUses ? (
-                <div className="space-y-0.5">
+                <div className="flex flex-col gap-0.5">
                   <h3 className="text-sm font-semibold text-foreground">
                     Indigenous Uses
                   </h3>
@@ -353,7 +353,7 @@ export function RecommendedTreeDetailShell({ id }: { id: string }) {
               ) : null}
 
               {tree.otherBenefits ? (
-                <div className="space-y-0.5">
+                <div className="flex flex-col gap-0.5">
                   <h3 className="text-sm font-semibold text-foreground">
                     Additional Benefits
                   </h3>

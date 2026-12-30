@@ -17,30 +17,29 @@ export function BasicLayout({
       <div
         tw="flex flex-row items-center justify-between w-full px-14 py-5"
         style={{
-          backgroundColor: "#09271f",
-          borderBottom: "3px solid #ffd200",
+          backgroundColor: "#12291F",
+          borderBottom: "1px solid rgba(248,245,238,0.14)",
         }}
       >
         <div
           style={{
-            fontFamily: "Cal",
-            color: "#ffd200",
-            letterSpacing: "0.08em",
+            color: "#F8F5EE",
+            letterSpacing: "-0.01em",
           }}
-          tw="flex text-2xl uppercase"
+          tw="flex text-2xl"
         >
-          MITIMARA
+          MitiMara
         </div>
         <div
           style={{
-            fontFamily: "Cal",
-            color: "#0b2d23",
-            backgroundColor: "#ffd200",
-            letterSpacing: "0.06em",
+            color: "#1A1E1A",
+            backgroundColor: "#EAB84B",
+            borderRadius: 8,
+            letterSpacing: "-0.01em",
           }}
-          tw="flex px-4 py-1 text-base uppercase"
+          tw="flex px-4 py-1.5 text-base"
         >
-          PI MAINNET FIELD GUIDE
+          Pi Mainnet field guide
         </div>
       </div>
 
@@ -51,11 +50,9 @@ export function BasicLayout({
         >
           <h1
             style={{
-              fontFamily: "Cal",
-              color: "#f2efe6",
-              lineHeight: 0.98,
+              color: "#F8F5EE",
+              lineHeight: 1.05,
               letterSpacing: "-0.02em",
-              textTransform: "uppercase",
               wordBreak: "break-word",
             }}
             tw="text-5xl m-0"
@@ -65,7 +62,7 @@ export function BasicLayout({
           {description ? (
             <p
               style={{
-                color: "#c2d4cb",
+                color: "#C7D6CD",
                 lineHeight: 1.35,
                 wordBreak: "break-word",
               }}
@@ -83,14 +80,15 @@ export function BasicLayout({
           style={{
             width: 460,
             height: 310,
-            backgroundColor: "#f2efe6",
-            border: "3px solid #ffd200",
+            backgroundColor: "#F8F5EE",
+            border: "2px solid #EAB84B",
+            borderRadius: 12,
             flexShrink: 0,
           }}
         >
           <div
             tw="flex w-full h-full overflow-hidden"
-            style={{ backgroundColor: "#09271f" }}
+            style={{ backgroundColor: "#12291F", borderRadius: 8 }}
           >
             {children}
           </div>
@@ -100,14 +98,14 @@ export function BasicLayout({
       <div
         tw="flex flex-row items-center justify-between w-full px-14 py-4"
         style={{
-          backgroundColor: "#09271f",
-          borderTop: "2px dashed rgba(255,210,0,0.45)",
+          backgroundColor: "#12291F",
+          borderTop: "1px solid rgba(248,245,238,0.14)",
         }}
       >
-        <div style={{ color: "#c2d4cb" }} tw="flex text-lg">
+        <div style={{ color: "#C7D6CD" }} tw="flex text-lg">
           MitiMara Field Guide · 2-of-3 Verification Quorum
         </div>
-        <div style={{ color: "#ffd200", fontFamily: "Cal" }} tw="flex text-lg">
+        <div style={{ color: "#EAB84B" }} tw="flex text-lg">
           Plant. Verify. Earn Pi.
         </div>
       </div>

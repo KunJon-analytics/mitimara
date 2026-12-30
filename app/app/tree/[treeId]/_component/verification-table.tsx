@@ -39,7 +39,7 @@ export function VerificationTable({
 
   if (verifications.length === 0) {
     return (
-      <div className="rounded-sm border border-dashed border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
         <p className="font-medium text-foreground">No Tree Verifications yet</p>
         <p className="mt-1 tabular-nums">
           0 of {safeMax} Tree Verifications toward {safeQuorum}-of-{safeMax}{" "}
@@ -50,7 +50,7 @@ export function VerificationTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-sm border border-border">
+    <div className="overflow-x-auto rounded-lg border border-border">
       <Table>
         <TableHeader>
           <TableRow>

@@ -41,9 +41,9 @@ export function RewardItem({
 
   return (
     <Card className="flex h-full flex-col">
-      <CardHeader className="space-y-1.5">
+      <CardHeader className="flex flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="line-clamp-2 font-display text-lg font-bold uppercase leading-tight tracking-[-0.01em]">
+          <CardTitle className="line-clamp-2 font-sans text-lg font-bold leading-tight tracking-[-0.01em]">
             {bountyTitle}
           </CardTitle>
           {endDate != null ? (
@@ -53,10 +53,10 @@ export function RewardItem({
           ) : null}
         </div>
       </CardHeader>
-      <CardContent className="flex-1 space-y-2 text-sm">
+      <CardContent className="flex flex-col flex-1 text-sm gap-2">
         <p className="flex items-center gap-2">
           <TreePine
-            className="h-4 w-4 shrink-0 text-success"
+            className="size-4 shrink-0 text-success"
             aria-hidden="true"
           />
           <span className="tabular-nums">
@@ -66,7 +66,7 @@ export function RewardItem({
         </p>
         <p className="flex items-center gap-2">
           <CheckCircle2
-            className="h-4 w-4 shrink-0 text-info"
+            className="size-4 shrink-0 text-info"
             aria-hidden="true"
           />
           <span className="tabular-nums">
@@ -83,7 +83,7 @@ export function RewardItem({
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {linkLabel}
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </CardFooter>
     </Card>

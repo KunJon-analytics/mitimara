@@ -57,7 +57,7 @@ function EvidenceMediaDialog({
           <img
             src={evidence.url}
             alt={`Tree Evidence media ${index + 1}`}
-            className="max-h-[70dvh] w-full rounded-sm border border-border object-contain"
+            className="max-h-[70dvh] w-full rounded-lg border border-border object-contain"
           />
         ) : (
           <VideoPlayer url={evidence.url} />
@@ -96,13 +96,13 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
   return (
     <section
       aria-labelledby="tree-under-verification-heading"
-      className="rounded-sm border border-border bg-card text-card-foreground"
+      className="rounded-xl border border-border bg-card text-card-foreground"
     >
       <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
-        <div className="min-w-0 space-y-1">
+        <div className="flex flex-col min-w-0 gap-1">
           <h2
             id="tree-under-verification-heading"
-            className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground tabular-nums"
+            className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums"
           >
             <span className="sr-only">Tree Under Verification: </span>
             Tree #{nearbyTree.id.slice(-6)}
@@ -133,7 +133,7 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
           {localBounty ? (
             <Button asChild variant="outline" size="sm" className="min-h-11">
               <Link href={`/app/local-bounty/${localBounty.id}`}>
-                <Target className="h-4 w-4" aria-hidden="true" />
+                <Target className="size-4" aria-hidden="true" />
                 <span className="max-w-[14rem] truncate">
                   Local Bounty: {localBounty.title}
                 </span>
@@ -143,21 +143,21 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
         </div>
       </div>
 
-      <div className="space-y-5 p-4 sm:p-5">
-        <div className="space-y-2">
-          <h3 className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+      <div className="flex flex-col p-4 sm:p-5 gap-5">
+        <div className="flex flex-col gap-2">
+          <h3 className="font-sans text-xs font-bold text-muted-foreground">
             Planter Notes
           </h3>
-          <p className="break-words rounded-sm border border-border bg-muted/40 p-3 text-sm leading-relaxed text-foreground">
+          <p className="break-words rounded-lg border border-border bg-muted/40 p-3 text-sm leading-relaxed text-foreground">
             {nearbyTree.additionalInfo?.trim()
               ? nearbyTree.additionalInfo
               : "No additional notes provided by the planter."}
           </p>
         </div>
 
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <h3 className="font-sans text-xs font-bold text-muted-foreground">
               Tree Evidence
             </h3>
             <span className="text-xs tabular-nums text-muted-foreground">
@@ -170,7 +170,7 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
               {evidence.map((item, index) => (
                 <figure
                   key={item.id}
-                  className="overflow-hidden rounded-sm border border-border bg-background"
+                  className="overflow-hidden rounded-xl border border-border bg-background"
                 >
                   {item.type === "IMAGE" ? (
                     <div className="w-full overflow-hidden bg-muted/40">
@@ -192,7 +192,7 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
               ))}
             </div>
           ) : (
-            <p className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+            <p className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground">
               No Tree Evidence is attached to this Tree yet.
             </p>
           )}

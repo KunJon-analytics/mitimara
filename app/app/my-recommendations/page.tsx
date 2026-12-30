@@ -7,7 +7,7 @@ import RecommendationsListSkeleton from "./_components/recommendation-list-skele
 
 export default function MyRecommendationsPage() {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Tree Recommendations"
         description="Location-based species recommendations and planting guides."

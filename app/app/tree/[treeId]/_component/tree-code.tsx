@@ -37,19 +37,19 @@ const TreeCode = ({ treeId }: TreeCodeProps) => {
       <div
         role="status"
         aria-label="Loading Tree Code"
-        className="space-y-2.5 rounded-sm border border-border bg-background p-3"
+        className="flex flex-col rounded-lg border border-border bg-background p-3 gap-2.5"
       >
-        <Skeleton className="h-4 w-24 rounded-sm" />
-        <Skeleton className="h-8 w-32 rounded-sm" />
-        <Skeleton className="h-3 w-full rounded-sm" />
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="h-8 w-32 rounded-md" />
+        <Skeleton className="h-3 w-full rounded-md" />
       </div>
     );
   }
 
   if (!code) {
     return (
-      <div className="space-y-1 rounded-sm border border-border bg-background p-3">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+      <div className="flex flex-col rounded-lg border border-border bg-background p-3 gap-1">
+        <p className="font-sans text-xs font-bold text-muted-foreground">
           Tree Code
         </p>
         <p className="text-sm text-muted-foreground">
@@ -60,9 +60,9 @@ const TreeCode = ({ treeId }: TreeCodeProps) => {
   }
 
   return (
-    <div className="space-y-3 rounded-sm border border-border bg-background p-3">
+    <div className="flex flex-col rounded-lg border border-border bg-background p-3 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <p className="font-sans text-xs font-bold text-muted-foreground">
           Tree Code
         </p>
         <Button
@@ -73,14 +73,14 @@ const TreeCode = ({ treeId }: TreeCodeProps) => {
           onClick={() => void copyCode()}
         >
           {copied ? (
-            <Check className="h-4 w-4" aria-hidden="true" />
+            <Check className="size-4" aria-hidden="true" />
           ) : (
-            <Copy className="h-4 w-4" aria-hidden="true" />
+            <Copy className="size-4" aria-hidden="true" />
           )}
           {copied ? "Copied" : "Copy Code"}
         </Button>
       </div>
-      <p className="font-mono text-2xl font-bold tracking-[0.2em] text-foreground tabular-nums">
+      <p className="font-mono text-2xl font-bold text-foreground tabular-nums">
         {code}
       </p>
       <p className="text-xs leading-relaxed text-muted-foreground">

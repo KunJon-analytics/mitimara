@@ -26,17 +26,17 @@ export default async function InvitePage(props: {
 
   if (!referrer) {
     return (
-      <div className="mx-auto w-full max-w-2xl space-y-6">
+      <div className="flex flex-col mx-auto w-full max-w-2xl gap-6">
         <PageHeader title="Invitation" />
         <Card>
-          <CardHeader className="space-y-2">
+          <CardHeader className="flex flex-col gap-2">
             <div
-              className="flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground"
+              className="flex size-10 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground"
               aria-hidden="true"
             >
-              <Link2Off className="h-5 w-5" />
+              <Link2Off className="size-5" />
             </div>
-            <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
               Invitation Link Unavailable
             </CardTitle>
             <CardDescription>
@@ -57,17 +57,17 @@ export default async function InvitePage(props: {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <div className="flex flex-col mx-auto w-full max-w-2xl gap-6">
       <PageHeader title="Invitation" />
       <div
         role="status"
-        className="flex items-start gap-3 rounded-sm border border-success/40 bg-success/10 p-4 text-sm"
+        className="flex items-start gap-3 rounded-xl border border-success/40 bg-success/10 p-4 text-sm"
       >
         <CheckCircle2
-          className="mt-0.5 h-5 w-5 shrink-0 text-success"
+          className="mt-0.5 size-5 shrink-0 text-success"
           aria-hidden="true"
         />
-        <div className="min-w-0 space-y-1">
+        <div className="flex flex-col min-w-0 gap-1">
           <p className="font-semibold text-foreground">
             You were invited by @{referrer.username}
           </p>

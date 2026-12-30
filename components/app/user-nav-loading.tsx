@@ -7,9 +7,9 @@ const UserNavLoading = () => {
     <div
       role="status"
       aria-label="Loading account menu"
-      className="inline-flex h-10 w-10 items-center justify-center"
+      className="inline-flex size-10 items-center justify-center"
     >
-      <Skeleton className="h-8 w-8 rounded-sm bg-[var(--depot-on-green)]/20" />
+      <Skeleton className="size-8 rounded-full bg-muted-foreground/20" />
     </div>
   );
 };

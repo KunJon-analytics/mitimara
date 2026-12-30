@@ -210,7 +210,7 @@ All color tokens are HSL triples applied through `hsl(var(--token))` and exposed
 - **UI, Body & Operate (`--font-sans`, `--font-body`):** `Barlow` (weights 400–700), loaded as `--font-barlow`. Sentence-case across every button, nav link, form label, badge, table, prose body, and `/app/*` workspace heading.
 - **Data & Coordinates:** `tabular-nums` on every live count, Pi balance, date, and percentage. `font-mono` strictly for GPS coordinates, Tree IDs, and code blocks.
 
-Retired fonts: `Barlow Condensed` and unused `Geist` are removed from `app/layout.tsx`; legacy `Cal` OG fonts are scheduled for removal in Slice 4.
+Retired fonts: `Barlow Condensed` and unused `Geist` are removed from `app/layout.tsx`; the legacy `Cal` OG font is no longer loaded by `app/api/og/*`, which now uses Satori's built-in default sans font.
 
 ### Minimum Size
 `12px` (`text-xs`) is the floor everywhere. No `text-[10px]`, `text-[11px]`, or `text-[0.8rem]` overrides.
@@ -224,7 +224,7 @@ Retired fonts: `Barlow Condensed` and unused `Geist` are removed from `app/layou
 
 ## Layout
 
-Mobile-first breakpoints: `sm` (`640px`), `md` (`768px`), `lg` (`1024px`), `xl` (`1280px`). Public pages use a responsive 12-column bento system anchored by one committed canopy card; content and legal pages constrain long-form copy to `max-w-[68ch]`. Workspace pages use a native document-scrolling shell with a sticky top bar, compact left sidebar on `lg+`, and a 5-tab mobile dock below `lg` (migrated in Slice 4).
+Mobile-first breakpoints: `sm` (`640px`), `md` (`768px`), `lg` (`1024px`), `xl` (`1280px`). Public pages use a responsive 12-column bento system anchored by one committed canopy card; content and legal pages constrain long-form copy to `max-w-[68ch]`. Workspace pages use a native document-scrolling shell with an adaptive flat sticky top bar, compact left sidebar on `lg+`, and an adaptive 5-tab mobile dock below `lg` (migrated in Slice 4).
 
 Control heights are matched across inputs, selects, triggers, and buttons: `h-10` default desktop, `h-8` small, `h-11` large; mobile touch targets stay at least `44px` where practical.
 
@@ -288,6 +288,11 @@ All primitives live in `components/ui/*` and follow shadcn authoring rules: sema
 
 `components/app/supporter-badge.tsx` removes all legacy hexes, `dark:` overrides, and sub-12px text: public variant composes `Badge variant="pi"`, app variant composes `StatusBadge tone="success"` with `HeartHandshake`, `text-xs`, and `size-3.5`/`size-3` compact icons.
 
+### Workspace Shell & OG Templates (Slice 4)
+- **Workspace chrome:** `DashboardHeader` is a flat adaptive sticky bar (`border-b border-border bg-background text-foreground`) with `<BrandName homeLink="/app" />`, a semantic `bg-pi-soft text-pi` Ecosystem Points pill, default `ModeToggle`, and `UserNav`. `AppSidebar` uses `border-r border-border bg-card` with sentence-case `font-sans` group labels and `border-primary/30 bg-primary/10 text-primary` active links. `DashboardFooter` is an adaptive 5-tab mobile dock with `text-primary` active state, top `h-0.5 bg-primary` bar, `min-h-14` targets, and `safe-area-inset-bottom`.
+- **All 25 `/app/*` routes:** migrated to unified shadcn primitives, sentence-case `font-sans` hierarchy, `rounded-xl` cards, `rounded-lg` controls/alerts, `rounded-md` badges/skeletons, `rounded-full` pills/tracks, `gap-*`, `size-*`, and semantic tokens with zero `depot-*`, hardcoded hexes, `dark:` color overrides, sub-12px text, or drop shadows. Appearance settings render live semantic mini-previews scoped with `.light` and `.dark` classes.
+- **OG templates:** `app/api/og/route.tsx`, `app/api/og/post/route.tsx`, `app/api/og/_components/background.tsx`, and `basic-layout.tsx` use Botanical Monograph literal hex/rgba tokens (`#153E2D`, `#12291F`, `#F8F5EE`, `#EAB84B`, `#C7D6CD`, `#1A1E1A`), sentence-case labels, solid borders, 12px frames/cards, 8px badges, and Satori's built-in default sans font. `getCalSemiBold()` and the `Cal` font payload were removed from `app/api/og/utils.ts`; `public/fonts/CalSans-SemiBold.ttf` and `url-guard.ts` remain untouched.
+
 ## Do's and Don'ts
 
 ### Do
@@ -297,7 +302,7 @@ All primitives live in `components/ui/*` and follow shadcn authoring rules: sema
 - **Do** use `PaymentButton` (`purpose="donate"` / `"subscribe"`) for working Pi actions on public surfaces.
 - **Do** compose shadcn primitives (`Empty`, `Field`, `SegmentedControl`, `Alert`, `Badge`, `Tabs`, `Dialog`, `Sheet`, `Drawer`) instead of hand-rolled divs.
 - **Do** honor `prefers-reduced-motion: reduce` through the targeted calm rule `html { scroll-behavior: auto; }` that keeps color/opacity feedback while disabling smooth scrolling.
-- **Do** keep `components/ui/__tests__/overlay-overflow.test.ts` and `components/content/__tests__/readability.test.ts` passing until their slices retire the temporary legacy bridge.
+- **Do** keep `components/ui/__tests__/overlay-overflow.test.ts` and `components/content/__tests__/readability.test.ts` passing as permanent regression guards.
 
 ### Don't
 - **Don't** place kickers, pill badges, or eyebrow labels above `<h1>` or section headings.
@@ -310,14 +315,11 @@ All primitives live in `components/ui/*` and follow shadcn authoring rules: sema
 - **Don't** change existing URLs or add dependencies during design migration slices.
 - **Don't** pass user-supplied MDX content into `CustomMDX` while `blockJS: false` is enabled for trusted static `content/**/*.mdx` interpolation.
 
-## Minimal Legacy Bridge
+## Legacy Bridge Removed
 
-Until Slice 4 migrates the remaining `/app/*` workspace routes, `app/globals.css` keeps only a minimal `/* LEGACY BRIDGE — removed in Slice 4 */` section containing:
+The Slice 4 migration retired the final CSS legacy bridge. `app/globals.css` now defines Light tokens on `.light, :root` and Dark tokens on `.dark`, with zero `--depot-*` variables and no `.depot-operate` / `.dark .depot-operate` / `.depot-operate ::selection` / `.depot-operate .tabular-nums` rules. The targeted `@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }` rule and all `.monograph-prose` rules remain intact; `components/content/__tests__/readability.test.ts` continues to assert the `:root`/`.dark` canopy tokens and Sugar High code rules.
 
-- `--depot-*` variables (including `--depot-prose-bg` and `--depot-prose-ink`) in `:root` and `.dark`.
-- `.depot-operate`, `.dark .depot-operate`, `.depot-operate ::selection`, `.depot-operate .tabular-nums`.
-
-Slice 2 retired the legacy prose class in favor of `.monograph-prose` (whose code rules are guarded by `:not(:where([class~="not-prose"], [class~="not-prose"] *))` and asserted by `components/content/__tests__/readability.test.ts`) and removed the reduced-motion `animate-bounce` rule. Slice 3 deleted the public marketing primitives module and retired the former surface, display, label, bias, seam, weave, and roll legacy classes plus the reduced-motion roll transition rule. New work must not add new uses of these legacy classes. Slice 4 removes `.depot-operate` and the remaining variables.
+Slice 2 retired the legacy prose class in favor of `.monograph-prose` (whose code rules are guarded by `:not(:where([class~="not-prose"], [class~="not-prose"] *))`) and removed the reduced-motion `animate-bounce` rule. Slice 3 deleted the public marketing primitives module and retired the former surface, display, label, bias, seam, weave, and roll legacy classes plus the reduced-motion roll transition rule. Slice 4 removed `.depot-operate` and all remaining `--depot-*` variables. New work must not reintroduce any legacy classes.
 
 ## 4-Slice Migration Status
 
@@ -326,4 +328,4 @@ Slice 2 retired the legacy prose class in favor of `.monograph-prose` (whose cod
 | **Slice 1: Foundation, Tokens & shadcn Core** | Semantic Light/Dark tokens, calm reduced motion, `.monograph-prose`, temporary legacy bridge; `Source Serif 4` + `Barlow`; lightweight `BrandLogo`; `ModeToggle`; `Shell`; `SupporterBadge`; harmonized `components/ui/*`; new `empty.tsx`, `field.tsx`, `segmented-control.tsx`, `growth-rings-visual.tsx`; sentence-case `operate-primitives.tsx`; updated design docs | `app/globals.css`, `app/layout.tsx`, `components/ui/*`, `components/common/*`, `components/app/operate-primitives.tsx`, `components/app/supporter-badge.tsx`, `components/marketing/growth-rings-visual.tsx`, `DESIGN.md` | **Complete** |
 | **Slice 2: Public Shell, Bento Home, CRO & Content** | Adaptive Light/Dark `MarketingHeader` (5 links), `MarketingFooter`, grouped `MarketingMenu`, `BrandName`; Botanical Monograph Hero + asymmetric bento + `Stats` + single-pass `HowItWorks` + `HomeAccountability` + `RecentVerifiedTrees` + `FAQs`; unified `/donate` card + `/revenue-pots`; `.monograph-prose` MDX shell; semantic loading states; update `readability.test.ts` and remove `.depot-prose`/`animate-bounce` CSS | `/`, `/donate`, `/revenue-pots`, `/blog`, `/blog/[slug]`, `/docs`, `/docs/[slug]`, `/[slug]`, `/legal/[slug]`, `/signin/callback`, marketing/content layouts and error/loading states | **Complete** |
 | **Slice 3: Unified Trees Explorer, Maps, Payments UI & Mara AI** | Remove `variant="public" | "operate"` forks and hardcoded hexes in tree explorer/map components; harmonize `components/payments/*` visual chrome without touching `lib/payments/*`; migrate Mara AI chat to adaptive semantic tokens; delete the public marketing primitives module and retire legacy public CSS rules | `/trees`, `/trees/[treeId]`, `/app/trees`, `components/trees/*`, `components/map/*`, `components/chat/*`, `components/payments/*` | **Complete** |
-| **Slice 4: `/app/*` Workspace, OG Images & Final Polish** | Adaptive Light/Dark `DashboardHeader`, `AppSidebar`, `DashboardFooter` (5-tab dock); migrate all 25 `/app/*` pages; replace appearance hexes; replace legacy `Cal` in `app/api/og/*`; remove `.depot-operate` bridge; final polish | `/app` workspace routes and layouts/loading/not-found states + `app/api/og/*` | **Pending** |
+| **Slice 4: `/app/*` Workspace, OG Images & Final Polish** | Adaptive Light/Dark `DashboardHeader`, `AppSidebar`, `DashboardFooter` (5-tab dock); migrate all 25 `/app/*` pages; live `.light`/`.dark` appearance previews; replace legacy `Cal` and depot palette in `app/api/og/*` with Botanical Monograph tokens + Satori default sans; remove all `--depot-*` variables and `.depot-operate` bridge; final polish | `/app` workspace routes and layouts/loading/not-found states + `app/api/og/*` | **Complete** |

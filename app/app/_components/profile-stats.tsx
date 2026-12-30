@@ -33,11 +33,11 @@ function StatsSkeleton() {
       {Array.from({ length: 5 }).map((_, index) => (
         <div
           key={index}
-          className="flex h-full flex-col gap-3 rounded-sm border border-border bg-card p-4"
+          className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4"
         >
-          <Skeleton className="h-3 w-20 rounded-sm" />
-          <Skeleton className="h-8 w-14 rounded-sm" />
-          <Skeleton className="h-3 w-24 rounded-sm" />
+          <Skeleton className="h-3 w-20 rounded-md" />
+          <Skeleton className="h-8 w-14 rounded-md" />
+          <Skeleton className="h-3 w-24 rounded-md" />
         </div>
       ))}
     </div>
@@ -52,7 +52,7 @@ const ProfileStats = () => {
       title="Sign in with Pi to track your progress"
       description="See your points, trees, and referrals in one place."
       loadingFallback={
-        <div className="space-y-5">
+        <div className="flex flex-col gap-5">
           <PageHeader
             title="MitiMara Workspace"
             description="Loading your workspace..."
@@ -78,9 +78,9 @@ const ProfileStats = () => {
                     href={
                       freeRecs > 0 ? "/app/my-recommendations" : "/app/rewards"
                     }
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
                     <span className="tabular-nums">
                       {freeRecs} free AI tree tip{freeRecs === 1 ? "" : "s"}
                     </span>
@@ -93,7 +93,7 @@ const ProfileStats = () => {
 
         if (isLoading) {
           return (
-            <div className="space-y-5">
+            <div className="flex flex-col gap-5">
               {header}
               <StatsSkeleton />
             </div>
@@ -102,7 +102,7 @@ const ProfileStats = () => {
 
         if (error || !stats) {
           return (
-            <div className="space-y-5">
+            <div className="flex flex-col gap-5">
               {header}
               <ErrorStateCard
                 title="Unable to load your stats"
@@ -115,7 +115,7 @@ const ProfileStats = () => {
         }
 
         return (
-          <div className="space-y-5">
+          <div className="flex flex-col gap-5">
             {header}
             <div className={STATS_GRID_CLASS}>
               <MetricTile

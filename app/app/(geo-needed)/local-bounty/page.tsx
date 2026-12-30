@@ -13,14 +13,14 @@ export default function BountyHuntsPage() {
   const bountyHuntsPromise = getOpenBountyContests();
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Local Bounties"
         description="Plant or check trees inside a local tree drive to share its Pi pool."
         actions={
           <Button asChild className="min-h-11">
             <Link href="/app/local-bounty/create">
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              <Plus className="size-4" aria-hidden="true" />
               Create Local Bounty
             </Link>
           </Button>

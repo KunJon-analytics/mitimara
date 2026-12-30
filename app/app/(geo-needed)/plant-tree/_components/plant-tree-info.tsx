@@ -21,7 +21,7 @@ const PlantTreeInfo = () => {
     <Credenza>
       <CredenzaTrigger asChild>
         <Button type="button" variant="outline" size="sm">
-          <CircleHelp className="h-4 w-4" aria-hidden="true" />
+          <CircleHelp className="size-4" aria-hidden="true" />
           Planting Guide
         </Button>
       </CredenzaTrigger>

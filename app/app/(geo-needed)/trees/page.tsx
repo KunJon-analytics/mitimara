@@ -18,7 +18,7 @@ export default async function TreesPage({ searchParams }: PageProps) {
   await searchParamsCache.parse(searchParams);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Trees Map"
         description={`Inspect planted Trees, filter by verification stage, or locate nearby Trees to verify within ${treeLogicConfig.maxVerifierDistance} km.`}
@@ -26,13 +26,13 @@ export default async function TreesPage({ searchParams }: PageProps) {
           <>
             <Button asChild className="min-h-11">
               <Link href="/app/plant-tree">
-                <TreePine className="h-4 w-4" aria-hidden="true" />
+                <TreePine className="size-4" aria-hidden="true" />
                 Plant a Tree
               </Link>
             </Button>
             <Button asChild variant="outline" className="min-h-11">
               <Link href="/app/verify-tree">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <CheckCircle2 className="size-4" aria-hidden="true" />
                 Verify Nearby
               </Link>
             </Button>

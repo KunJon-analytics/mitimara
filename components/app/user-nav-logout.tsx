@@ -17,7 +17,7 @@ const UserNavLogout = () => {
 
   return (
     <DropdownMenuItem onClick={signout} disabled={isPending}>
-      <LogOut className="h-4 w-4" aria-hidden="true" />
+      <LogOut className="size-4" aria-hidden="true" />
       Log out
     </DropdownMenuItem>
   );

@@ -105,8 +105,8 @@ function MilestoneCard({
 
   if (!milestone) {
     return (
-      <article className="flex flex-col gap-2 rounded-sm border border-dashed border-border bg-background p-4">
-        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+      <article className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-background p-4">
+        <h3 className="font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
           {stageLabel}
         </h3>
         <p className="text-sm text-muted-foreground">
@@ -232,9 +232,9 @@ function MilestoneCard({
   }
 
   return (
-    <article className="flex h-full min-w-0 flex-col gap-3 rounded-sm border border-border bg-background p-4">
+    <article className="flex h-full min-w-0 flex-col gap-3 rounded-xl border border-border bg-background p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+        <h3 className="font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
           {stageLabel}
         </h3>
         <StatusBadge
@@ -267,13 +267,13 @@ function MilestoneCard({
       ) : null}
 
       {milestone.status === "AI_REJECTED" && milestone.aiSummary ? (
-        <p className="break-words rounded-sm border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
+        <p className="break-words rounded-lg border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
           Automatic check note: {milestone.aiSummary}
         </p>
       ) : null}
 
       {isFlagged && isPlanter ? (
-        <p className="break-words rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive">
+        <p className="break-words rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive">
           This tree is flagged. Uploads, free re-uploads, and AI rejection
           contests are paused while the Tree Report is under review.
         </p>
@@ -282,14 +282,14 @@ function MilestoneCard({
       {uploadError ? (
         <div
           role="alert"
-          className="break-words rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
+          className="break-words rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs leading-relaxed text-destructive"
         >
           {uploadError}
         </div>
       ) : null}
 
       {canUploadAwaiting ? (
-        <div className="space-y-1.5 border-t border-border pt-3">
+        <div className="flex flex-col border-t border-border pt-3 gap-1.5">
           <CameraCaptureButton
             treeId={treeId}
             purpose="evidence"
@@ -313,13 +313,13 @@ function MilestoneCard({
       ) : null}
 
       {isPlanter && milestone.status === "AI_REJECTED" && !isFlagged ? (
-        <div className="space-y-4 border-t border-border pt-3">
-          <div className="space-y-2">
-            <p className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+        <div className="flex flex-col border-t border-border pt-3 gap-4">
+          <div className="flex flex-col gap-2">
+            <p className="font-sans text-sm font-bold text-foreground">
               Free Re-upload
             </p>
             {canFreeReupload ? (
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <CameraCaptureButton
                   treeId={treeId}
                   purpose="evidence"
@@ -330,7 +330,7 @@ function MilestoneCard({
                   onError={setUploadError}
                   onUploaded={handleEvidenceUploaded}
                 />
-                <div className="space-y-1">
+                <div className="flex flex-col gap-1">
                   <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                     {graceCountdown ? (
                       <>
@@ -362,7 +362,7 @@ function MilestoneCard({
             )}
           </div>
 
-          <div className="space-y-2 border-t border-border pt-3">
+          <div className="flex flex-col border-t border-border pt-3 gap-2">
             <label
               htmlFor={`contest-${milestone.id}`}
               className="block text-sm font-medium leading-none text-foreground"
@@ -397,7 +397,7 @@ function MilestoneCard({
                 }
                 onClick={handleContest}
               >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <ShieldCheck className="size-4" aria-hidden="true" />
                 {isContesting ? "Submitting..." : "Ask for Review"}
               </Button>
             </div>
@@ -429,12 +429,12 @@ export default function MilestoneTimeline({
   return (
     <section
       aria-labelledby="milestone-timeline-heading"
-      className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5"
+      className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4"
     >
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5">
         <h2
           id="milestone-timeline-heading"
-          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+          className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground"
         >
           Tree Checks
         </h2>
@@ -451,13 +451,13 @@ export default function MilestoneTimeline({
       </div>
 
       {legacyMilestone ? (
-        <div className="flex items-start gap-3 rounded-sm border border-success/40 bg-success/10 p-4">
+        <div className="flex items-start gap-3 rounded-xl border border-success/40 bg-success/10 p-4">
           <BadgeCheck
-            className="mt-0.5 h-5 w-5 shrink-0 text-success"
+            className="mt-0.5 size-5 shrink-0 text-success"
             aria-hidden="true"
           />
-          <div className="space-y-1">
-            <p className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <div className="flex flex-col gap-1">
+            <p className="font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
               Legacy Verified
             </p>
             <p className="text-sm leading-relaxed text-muted-foreground">

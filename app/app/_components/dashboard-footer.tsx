@@ -40,7 +40,7 @@ const DashboardFooter = () => {
   const pathname = usePathname();
 
   return (
-    <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--depot-yellow)]/30 bg-[var(--depot-green-deep)] pb-[env(safe-area-inset-bottom)] text-[var(--depot-on-green)] lg:hidden">
+    <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] text-foreground lg:hidden">
       <nav aria-label="Primary navigation" className="mx-auto grid max-w-lg grid-cols-5">
         {MOBILE_DOCK_ITEMS.map((item) => {
           const Icon = DOCK_ICONS[item.icon];
@@ -52,19 +52,19 @@ const DashboardFooter = () => {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--depot-yellow)]",
+                "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-xs font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 active
-                  ? "text-[var(--depot-yellow)]"
-                  : "text-[var(--depot-on-green-muted)] hover:text-[var(--depot-on-green)]",
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {active ? (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-0.5 bg-[var(--depot-yellow)]"
+                  className="absolute inset-x-0 top-0 h-0.5 bg-primary"
                 />
               ) : null}
-              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <Icon className="size-5 shrink-0" aria-hidden="true" />
               <span>{item.label}</span>
             </Link>
           );

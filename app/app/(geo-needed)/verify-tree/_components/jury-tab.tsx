@@ -67,7 +67,7 @@ function EvidencePhoto({
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <figure className="min-w-0 overflow-hidden rounded-sm border border-border bg-card">
+    <figure className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
       <button
         type="button"
         onClick={() => setIsOpen(true)}
@@ -90,14 +90,14 @@ function EvidencePhoto({
           className="min-h-11 w-full"
           onClick={() => setIsOpen(true)}
         >
-          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          <Maximize2 className="size-4" aria-hidden="true" />
           View Full Photo
         </Button>
       </figcaption>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-h-[92dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            <DialogTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
               {title}
             </DialogTitle>
             <DialogDescription>
@@ -109,7 +109,7 @@ function EvidencePhoto({
           <img
             src={url}
             alt={alt}
-            className="mx-auto h-auto max-h-[75dvh] w-auto max-w-full rounded-sm border border-border bg-muted/40 object-contain"
+            className="mx-auto h-auto max-h-[75dvh] w-auto max-w-full rounded-lg border border-border bg-muted/40 object-contain"
           />
         </DialogContent>
       </Dialog>
@@ -162,16 +162,16 @@ const JuryTab = ({
 
   if (isSuspended) {
     return (
-      <section className="rounded-sm border border-destructive/40 bg-card p-4 text-card-foreground sm:p-5">
+      <section className="rounded-xl border border-destructive/40 bg-card p-4 text-card-foreground sm:p-5">
         <div className="flex items-start gap-3">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-destructive/40 bg-destructive/10 text-destructive"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-destructive/40 bg-destructive/10 text-destructive"
             aria-hidden="true"
           >
-            <Clock className="h-5 w-5" />
+            <Clock className="size-5" />
           </span>
-          <div className="space-y-1.5">
-            <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
               Steward Jury
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -278,9 +278,9 @@ const JuryTab = ({
   }
 
   return (
-    <section className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5">
-      <div className="space-y-1.5">
-        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+    <section className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4">
+      <div className="flex flex-col gap-1.5">
+        <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
           Steward Jury
         </h2>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
@@ -298,7 +298,7 @@ const JuryTab = ({
       </div>
 
       {!assignment ? (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <Button
             type="button"
             className="min-h-11 w-full sm:w-auto"
@@ -312,7 +312,7 @@ const JuryTab = ({
               </>
             ) : (
               <>
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <ShieldCheck className="size-4" aria-hidden="true" />
                 Pick Up Next Case
               </>
             )}
@@ -321,7 +321,7 @@ const JuryTab = ({
           {emptyMessage ? (
             <p
               role="status"
-              className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+              className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground"
             >
               No jury cases are waiting right now. Check back soon.
             </p>
@@ -334,10 +334,10 @@ const JuryTab = ({
           ) : null}
         </div>
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
           <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
-            <div className="space-y-1">
-              <h3 className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground tabular-nums">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
                 Case #{assignment.assignmentId.slice(-6)}
               </h3>
               <p className="text-sm text-muted-foreground">
@@ -345,7 +345,7 @@ const JuryTab = ({
               </p>
             </div>
             <p className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <Clock className="size-3.5" aria-hidden="true" />
               Expires{" "}
               {new Date(assignment.expiresAt).toLocaleTimeString([], {
                 hour: "2-digit",
@@ -355,20 +355,20 @@ const JuryTab = ({
           </div>
 
           <dl className="grid gap-2 text-xs sm:grid-cols-3">
-            <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
+            <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5">
               <dt className="text-muted-foreground">Photo check</dt>
               <dd className="mt-1 font-medium text-foreground">
                 {assignment.exifStatus}
               </dd>
             </div>
-            <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
+            <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5">
               <dt className="text-muted-foreground">Tree location</dt>
               <dd className="mt-1 break-words font-mono text-foreground tabular-nums">
                 {assignment.latitude.toFixed(5)},{" "}
                 {assignment.longitude.toFixed(5)}
               </dd>
             </div>
-            <div className="min-w-0 rounded-sm border border-border bg-background px-3 py-2.5">
+            <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2.5">
               <dt className="text-muted-foreground">Photos</dt>
               <dd className="mt-1 font-medium tabular-nums text-foreground">
                 {safeMediaUrls.length}
@@ -377,8 +377,8 @@ const JuryTab = ({
           </dl>
 
           {assignment.contestReason?.trim() ? (
-            <div className="space-y-1.5 rounded-sm border border-border bg-muted/40 p-3">
-              <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+            <div className="flex flex-col rounded-lg border border-border bg-muted/40 p-3 gap-1.5">
+              <h3 className="font-sans text-sm font-bold text-foreground">
                 Planter Contest Note
               </h3>
               <p className="break-words text-sm leading-relaxed text-muted-foreground">
@@ -387,8 +387,8 @@ const JuryTab = ({
             </div>
           ) : null}
 
-          <div className="space-y-2">
-            <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+          <div className="flex flex-col gap-2">
+            <h3 className="font-sans text-sm font-bold text-foreground">
               Check Photos
             </h3>
             {safeMediaUrls.length > 0 ? (
@@ -403,15 +403,15 @@ const JuryTab = ({
                 ))}
               </div>
             ) : (
-              <p className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+              <p className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground">
                 There are no photos attached to this case.
               </p>
             )}
           </div>
 
           {safePriorMediaUrls.length > 0 ? (
-            <div className="space-y-2">
-              <h3 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-sm font-bold text-foreground">
                 Earlier Photos
               </h3>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -427,7 +427,7 @@ const JuryTab = ({
             </div>
           ) : null}
 
-          <fieldset className="space-y-2">
+          <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium leading-none">
               Does this look like a real tree at this check?
             </legend>
@@ -446,7 +446,7 @@ const JuryTab = ({
                   setFormError(null);
                 }}
               >
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <CheckCircle2 className="size-4" aria-hidden="true" />
                 Real tree
               </Button>
               <Button
@@ -465,13 +465,13 @@ const JuryTab = ({
                   setFormError(null);
                 }}
               >
-                <XCircle className="h-4 w-4" aria-hidden="true" />
+                <XCircle className="size-4" aria-hidden="true" />
                 Fake or wrong spot
               </Button>
             </div>
           </fieldset>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="jury-notes">Notes (optional)</Label>
             <Textarea
               id="jury-notes"
@@ -502,7 +502,7 @@ const JuryTab = ({
                 </>
               ) : (
                 <>
-                  <Scale className="h-4 w-4" aria-hidden="true" />
+                  <Scale className="size-4" aria-hidden="true" />
                   Submit Answer
                 </>
               )}

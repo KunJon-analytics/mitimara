@@ -80,7 +80,7 @@ function EvidencePhoto({
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <figure className="min-w-0 overflow-hidden rounded-sm border border-border bg-card">
+    <figure className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
       <button
         type="button"
         onClick={() => setIsOpen(true)}
@@ -103,14 +103,14 @@ function EvidencePhoto({
           className="min-h-11 w-full"
           onClick={() => setIsOpen(true)}
         >
-          <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          <Maximize2 className="size-4" aria-hidden="true" />
           View Full Photo
         </Button>
       </figcaption>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-h-[92dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            <DialogTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
               {title}
             </DialogTitle>
             <DialogDescription>
@@ -121,7 +121,7 @@ function EvidencePhoto({
           <img
             src={url}
             alt={alt}
-            className="mx-auto h-auto max-h-[75dvh] w-auto max-w-full rounded-sm border border-border bg-muted/40 object-contain"
+            className="mx-auto h-auto max-h-[75dvh] w-auto max-w-full rounded-lg border border-border bg-muted/40 object-contain"
           />
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
@@ -130,7 +130,7 @@ function EvidencePhoto({
               className="min-h-11 w-full sm:w-auto"
             >
               <a href={url} target="_blank" rel="noreferrer noopener">
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <ExternalLink className="size-4" aria-hidden="true" />
                 Open original
               </a>
             </Button>
@@ -182,16 +182,16 @@ const DisputePanelTab = ({
 
   if (isSuspended) {
     return (
-      <section className="rounded-sm border border-destructive/40 bg-card p-4 text-card-foreground sm:p-5">
+      <section className="rounded-xl border border-destructive/40 bg-card p-4 text-card-foreground sm:p-5">
         <div className="flex items-start gap-3">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-destructive/40 bg-destructive/10 text-destructive"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-destructive/40 bg-destructive/10 text-destructive"
             aria-hidden="true"
           >
-            <Clock className="h-5 w-5" />
+            <Clock className="size-5" />
           </span>
-          <div className="space-y-1.5">
-            <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
               Dispute Panel
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -304,9 +304,9 @@ const DisputePanelTab = ({
   }
 
   return (
-    <section className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5">
-      <div className="space-y-1.5">
-        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+    <section className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4">
+      <div className="flex flex-col gap-1.5">
+        <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
           Dispute Panel
         </h2>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
@@ -324,7 +324,7 @@ const DisputePanelTab = ({
       </div>
 
       {!assignment ? (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <Button
             type="button"
             className="min-h-11 w-full sm:w-auto"
@@ -338,7 +338,7 @@ const DisputePanelTab = ({
               </>
             ) : (
               <>
-                <Scale className="h-4 w-4" aria-hidden="true" />
+                <Scale className="size-4" aria-hidden="true" />
                 Pick Up Next Dispute Case
               </>
             )}
@@ -347,7 +347,7 @@ const DisputePanelTab = ({
           {emptyMessage ? (
             <p
               role="status"
-              className="rounded-sm border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+              className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground"
             >
               No dispute cases are waiting right now. Check back soon.
             </p>
@@ -360,10 +360,10 @@ const DisputePanelTab = ({
           ) : null}
         </div>
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
           <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
-            <div className="space-y-1">
-              <h3 className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground tabular-nums">
+            <div className="flex flex-col gap-1">
+              <h3 className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
                 Dispute #{assignment.reportId.slice(-6)}
               </h3>
               <p className="text-sm text-muted-foreground">
@@ -372,7 +372,7 @@ const DisputePanelTab = ({
             </div>
             <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
               <div className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <Clock className="size-3.5" aria-hidden="true" />
                 <dt>Lease ends</dt>
                 <dd className="font-medium text-foreground">
                   {formatDeadline(assignment.expiresAt)}
@@ -389,12 +389,12 @@ const DisputePanelTab = ({
 
           <section
             aria-labelledby="dispute-case-facts-heading"
-            className="space-y-4 rounded-sm border border-border bg-background p-4"
+            className="flex flex-col rounded-xl border border-border bg-background p-4 gap-4"
           >
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <h3
                 id="dispute-case-facts-heading"
-                className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+                className="font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground"
               >
                 Tree Report
               </h3>
@@ -404,13 +404,13 @@ const DisputePanelTab = ({
             </div>
 
             <dl className="grid gap-2 sm:grid-cols-2">
-              <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5">
+              <div className="min-w-0 rounded-lg border border-border bg-card px-3 py-2.5">
                 <dt className="text-xs text-muted-foreground">Tree</dt>
                 <dd className="mt-1 text-sm font-medium text-foreground tabular-nums">
                   Tree #{assignment.treeId.slice(-6)}
                 </dd>
               </div>
-              <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5">
+              <div className="min-w-0 rounded-lg border border-border bg-card px-3 py-2.5">
                 <dt className="text-xs text-muted-foreground">
                   Tree Check
                 </dt>
@@ -420,7 +420,7 @@ const DisputePanelTab = ({
                     : "No check linked"}
                 </dd>
               </div>
-              <div className="min-w-0 rounded-sm border border-border bg-card px-3 py-2.5 sm:col-span-2">
+              <div className="min-w-0 rounded-lg border border-border bg-card px-3 py-2.5 sm:col-span-2">
                 <dt className="text-xs text-muted-foreground">
                   Tree Location
                 </dt>
@@ -432,8 +432,8 @@ const DisputePanelTab = ({
             </dl>
 
             {safeMediaUrls.length > 0 ? (
-              <div className="space-y-2">
-                <h4 className="font-display text-sm font-bold uppercase tracking-[0.04em] text-foreground">
+              <div className="flex flex-col gap-2">
+                <h4 className="font-sans text-sm font-bold text-foreground">
                   Photos
                 </h4>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -448,13 +448,13 @@ const DisputePanelTab = ({
                 </div>
               </div>
             ) : (
-              <p className="rounded-sm border border-dashed border-border bg-card p-3 text-sm text-muted-foreground">
+              <p className="rounded-xl border border-dashed border-border bg-card p-3 text-sm text-muted-foreground">
                 There are no photos attached to this case.
               </p>
             )}
           </section>
 
-          <fieldset className="space-y-2">
+          <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium leading-none">
               Your decision
             </legend>
@@ -477,7 +477,7 @@ const DisputePanelTab = ({
                   setFormError(null);
                 }}
               >
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <CheckCircle2 className="size-4" aria-hidden="true" />
                 Upheld
               </Button>
               <Button
@@ -496,13 +496,13 @@ const DisputePanelTab = ({
                   setFormError(null);
                 }}
               >
-                <XCircle className="h-4 w-4" aria-hidden="true" />
+                <XCircle className="size-4" aria-hidden="true" />
                 Dismissed
               </Button>
             </div>
           </fieldset>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="dispute-notes">Panel Notes</Label>
               <span className="text-xs tabular-nums text-muted-foreground">
@@ -542,7 +542,7 @@ const DisputePanelTab = ({
                 </>
               ) : (
                 <>
-                  <Scale className="h-4 w-4" aria-hidden="true" />
+                  <Scale className="size-4" aria-hidden="true" />
                   Submit Decision
                 </>
               )}

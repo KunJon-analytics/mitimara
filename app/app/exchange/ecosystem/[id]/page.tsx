@@ -36,9 +36,9 @@ async function ExchangeDetailContent({ id }: { id: string }) {
 
   return (
     <Card>
-      <CardHeader className="space-y-2">
+      <CardHeader className="flex flex-col gap-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+          <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
             Points Exchange Summary
           </CardTitle>
           <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
@@ -51,7 +51,7 @@ async function ExchangeDetailContent({ id }: { id: string }) {
         <dl className="divide-y divide-border">
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
             <dt className="text-sm font-semibold text-foreground">Amount</dt>
-            <dd className="font-display text-lg font-bold tabular-nums text-foreground">
+            <dd className="font-sans text-lg font-bold tabular-nums text-foreground">
               π {exchange.amount.toFixed(2)}
             </dd>
           </div>
@@ -69,7 +69,7 @@ async function ExchangeDetailContent({ id }: { id: string }) {
           </div>
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
             <dt className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Calendar className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <Calendar className="size-4 text-muted-foreground" aria-hidden="true" />
               Initiated
             </dt>
             <dd className="tabular-nums text-foreground">
@@ -78,7 +78,7 @@ async function ExchangeDetailContent({ id }: { id: string }) {
           </div>
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
             <dt className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <RefreshCw className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <RefreshCw className="size-4 text-muted-foreground" aria-hidden="true" />
               Previous Exchange
             </dt>
             <dd className="tabular-nums text-foreground">
@@ -87,7 +87,7 @@ async function ExchangeDetailContent({ id }: { id: string }) {
           </div>
           <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
             <dt className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Coins className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <Coins className="size-4 text-muted-foreground" aria-hidden="true" />
               Pi Payment
             </dt>
             <dd className="text-foreground">
@@ -99,7 +99,7 @@ async function ExchangeDetailContent({ id }: { id: string }) {
                   className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   View on Pi Explorer
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  <ExternalLink className="size-4" aria-hidden="true" />
                 </Link>
               ) : (
                 <span className="text-sm text-muted-foreground">
@@ -122,7 +122,7 @@ export default async function ExchangeDetailPage({
   const id = (await params).id;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Points Exchange Details"
         backHref="/app/exchange/ecosystem"
@@ -140,18 +140,18 @@ function ExchangeDetailSkeleton() {
     <div
       role="status"
       aria-label="Loading Points Exchange details"
-      className="space-y-4 rounded-sm border border-border bg-card p-5"
+      className="flex flex-col rounded-xl border border-border bg-card p-5 gap-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <Skeleton className="h-6 w-56 rounded-sm" />
-        <Skeleton className="h-6 w-24 rounded-sm" />
+        <Skeleton className="h-6 w-56 rounded-md" />
+        <Skeleton className="h-6 w-24 rounded-md" />
       </div>
-      <Skeleton className="h-4 w-72 max-w-full rounded-sm" />
-      <div className="space-y-3 pt-2">
-        <Skeleton className="h-5 w-full rounded-sm" />
-        <Skeleton className="h-5 w-full rounded-sm" />
-        <Skeleton className="h-5 w-full rounded-sm" />
-        <Skeleton className="h-5 w-2/3 rounded-sm" />
+      <Skeleton className="h-4 w-72 max-w-full rounded-md" />
+      <div className="flex flex-col pt-2 gap-3">
+        <Skeleton className="h-5 w-full rounded-md" />
+        <Skeleton className="h-5 w-full rounded-md" />
+        <Skeleton className="h-5 w-full rounded-md" />
+        <Skeleton className="h-5 w-2/3 rounded-md" />
       </div>
     </div>
   );

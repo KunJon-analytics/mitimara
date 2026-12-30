@@ -29,12 +29,12 @@ export async function TreeReportContent({ treeId }: { treeId: string }) {
   ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1.5">
-              <CardTitle className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+            <div className="flex flex-col gap-1.5">
+              <CardTitle className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-card-foreground">
                 Tree #{tree.id.slice(-6)}
               </CardTitle>
               <CardDescription>
@@ -47,25 +47,25 @@ export async function TreeReportContent({ treeId }: { treeId: string }) {
             </StatusBadge>
           </div>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="flex flex-col gap-5">
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-sm border border-border bg-background p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-background p-3">
+              <dt className="font-sans text-xs font-bold text-muted-foreground">
                 Location
               </dt>
               <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
                 {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
               </dd>
             </div>
-            <div className="rounded-sm border border-border bg-background p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-background p-3">
+              <dt className="font-sans text-xs font-bold text-muted-foreground">
                 Verification Status
               </dt>
               <dd className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
                 {tree.isAuthentic ? (
                   <>
                     <CheckCircle2
-                      className="h-4 w-4 text-success"
+                      className="size-4 text-success"
                       aria-hidden="true"
                     />
                     Verified as authentic
@@ -73,7 +73,7 @@ export async function TreeReportContent({ treeId }: { treeId: string }) {
                 ) : (
                   <>
                     <XCircle
-                      className="h-4 w-4 text-destructive"
+                      className="size-4 text-destructive"
                       aria-hidden="true"
                     />
                     Marked as fake

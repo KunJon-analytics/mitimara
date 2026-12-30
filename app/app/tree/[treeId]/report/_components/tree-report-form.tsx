@@ -108,13 +108,13 @@ export function TreeReportForm({
           router.push(`/app/tree/${treeId}`);
         } else {
           toast.error("Report not sent", {
-            icon: <AlertCircle className="h-4 w-4" aria-hidden="true" />,
+            icon: <AlertCircle className="size-4" aria-hidden="true" />,
             description: result.error || "Something went wrong",
           });
         }
       } catch {
         toast.error("Report not sent", {
-          icon: <AlertCircle className="h-4 w-4" aria-hidden="true" />,
+          icon: <AlertCircle className="size-4" aria-hidden="true" />,
           description: "Something went wrong. Please try again.",
         });
       }
@@ -122,18 +122,18 @@ export function TreeReportForm({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <section
         aria-labelledby="tree-report-guidelines"
-        className="space-y-2 rounded-sm border border-border bg-background p-4 text-sm"
+        className="flex flex-col rounded-xl border border-border bg-background p-4 text-sm gap-2"
       >
         <h3
           id="tree-report-guidelines"
-          className="font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground"
+          className="font-sans text-base font-bold leading-none tracking-[-0.01em] text-foreground"
         >
           Before You Report
         </h3>
-        <ul className="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground">
+        <ul className="flex flex-col list-disc pl-5 leading-relaxed text-muted-foreground gap-1.5">
           <li>Sending a report uses 1 Policing Point.</li>
           <li className="tabular-nums">
             You have {userPolicingPoints} Policing Point
@@ -161,7 +161,7 @@ export function TreeReportForm({
       </section>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
           {milestoneOptions.length > 1 ? (
             <FormField
               control={form.control}
@@ -192,7 +192,7 @@ export function TreeReportForm({
               )}
             />
           ) : milestoneOptions.length === 1 ? (
-            <p className="rounded-sm border border-border bg-background px-3 py-2.5 text-sm text-muted-foreground">
+            <p className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-muted-foreground">
               Reporting the{" "}
               <span className="font-medium text-foreground">
                 {MILESTONE_STAGE_LABELS[milestoneOptions[0].stage]}

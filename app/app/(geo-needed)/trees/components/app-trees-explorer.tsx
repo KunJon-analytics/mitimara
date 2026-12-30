@@ -86,7 +86,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
           />
         ))
       ) : (
-        <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+        <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
           No Trees match these filters.
         </div>
       )}
@@ -96,7 +96,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
   const mapPane = (
     <div
       id="app-trees-map-pane"
-      className="flex h-full min-h-0 flex-col overflow-hidden rounded-sm border border-border bg-card"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card"
     >
       <div className="relative min-h-0 flex-1">
         <DynamicTreesMap
@@ -112,7 +112,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <TreesFilters
         treeCount={trees.length}
         locationMode="provider"
@@ -124,10 +124,10 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
 
       {hasLocation ? (
         nearbyVerifiableCount > 0 ? (
-          <div className="flex flex-col gap-3 rounded-sm border border-success/40 bg-success/10 px-4 py-3 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2">
               <CheckCircle2
-                className="mt-0.5 h-4 w-4 shrink-0 text-success"
+                className="mt-0.5 size-4 shrink-0 text-success"
                 aria-hidden="true"
               />
               <p className="text-sm font-medium text-foreground">
@@ -146,7 +146,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 rounded-sm border border-border bg-card px-4 py-3 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">
               {trees.length > 0
                 ? closestDistanceLabel
@@ -179,7 +179,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
               />
             ))
           ) : (
-            <div className="rounded-sm border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
+            <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
               No Trees match these filters.
             </div>
           )}
@@ -192,7 +192,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
             {mapPane}
           </div>
           <div className="hidden min-h-0 flex-col lg:col-span-5 lg:flex">
-            {renderCards("flex-1 space-y-3 overflow-y-auto p-1")}
+            {renderCards("flex flex-col flex-1 overflow-y-auto p-1 gap-3")}
           </div>
         </div>
       )}

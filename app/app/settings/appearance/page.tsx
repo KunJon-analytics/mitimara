@@ -19,12 +19,12 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     value: "light",
     label: "Light",
-    description: "Calico canvas with bottle-green ink.",
+    description: "Warm parchment canvas with deep canopy ink.",
   },
   {
     value: "dark",
     label: "Dark",
-    description: "Deep bottle-green surfaces for low light.",
+    description: "Deep canopy night surfaces for low light.",
   },
   {
     value: "system",
@@ -33,53 +33,46 @@ const THEME_OPTIONS: ThemeOption[] = [
   },
 ];
 
-function LightPreview() {
+function ThemePreview({ theme }: { theme: "light" | "dark" }) {
   return (
     <div
       aria-hidden="true"
-      className="space-y-2 rounded-sm border border-[#d8d3c4] bg-[#f2efe6] p-2"
+      className={cn(
+        "flex flex-col gap-2 rounded-lg border border-border bg-background p-2",
+        theme === "dark" ? "dark" : "light",
+      )}
     >
-      <div className="flex items-center justify-between rounded-sm bg-[#0e3a2e] px-2 py-1.5">
-        <div className="h-2 w-10 rounded-sm bg-[#ffd200]" />
-        <div className="h-2 w-4 rounded-sm bg-[#f2efe6]/70" />
+      <div className="flex items-center justify-between gap-2 rounded-md bg-canopy px-2 py-1.5">
+        <div className="h-2 w-10 rounded-full bg-canopy-accent" />
+        <div className="h-2 w-4 rounded-full bg-canopy-muted/70" />
       </div>
-      <div className="space-y-2 rounded-sm border border-[#d8d3c4] bg-[#faf8f3] p-2">
-        <div className="h-2 w-20 rounded-sm bg-[#0e2b22]" />
-        <div className="h-2 w-28 rounded-sm bg-[#3a564c]/60" />
+      <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-2">
+        <div className="h-2 w-20 rounded-full bg-foreground" />
+        <div className="h-2 w-28 rounded-full bg-muted-foreground/50" />
       </div>
       <div className="flex gap-2">
-        <div className="h-8 flex-1 rounded-sm border border-[#d8d3c4] bg-[#faf8f3]" />
-        <div className="h-8 flex-1 rounded-sm border border-[#d8d3c4] bg-[#faf8f3]" />
+        <div className="flex h-8 flex-1 items-center justify-center rounded-md bg-primary">
+          <span className="h-2 w-8 rounded-full bg-primary-foreground/80" />
+        </div>
+        <div className="flex h-8 flex-1 items-center justify-center rounded-md border border-border bg-card">
+          <span className="size-2.5 rounded-full bg-pi" />
+        </div>
       </div>
     </div>
   );
 }
 
+function LightPreview() {
+  return <ThemePreview theme="light" />;
+}
+
 function DarkPreview() {
-  return (
-    <div
-      aria-hidden="true"
-      className="space-y-2 rounded-sm border border-[#1f4a3c] bg-[#09221b] p-2"
-    >
-      <div className="flex items-center justify-between rounded-sm bg-[#09271f] px-2 py-1.5">
-        <div className="h-2 w-10 rounded-sm bg-[#ffd200]" />
-        <div className="h-2 w-4 rounded-sm bg-[#f2efe6]/70" />
-      </div>
-      <div className="space-y-2 rounded-sm border border-[#1f4a3c] bg-[#0e3a2e] p-2">
-        <div className="h-2 w-20 rounded-sm bg-[#f2efe6]" />
-        <div className="h-2 w-28 rounded-sm bg-[#c2d4cb]/60" />
-      </div>
-      <div className="flex gap-2">
-        <div className="h-8 flex-1 rounded-sm border border-[#1f4a3c] bg-[#144a3b]" />
-        <div className="h-8 flex-1 rounded-sm border border-[#1f4a3c] bg-[#144a3b]" />
-      </div>
-    </div>
-  );
+  return <ThemePreview theme="dark" />;
 }
 
 function SystemPreview() {
   return (
-    <div aria-hidden="true" className="relative overflow-hidden rounded-sm">
+    <div aria-hidden="true" className="relative overflow-hidden rounded-lg">
       <LightPreview />
       <div
         className="pointer-events-none absolute inset-0"
@@ -102,7 +95,7 @@ export default function AppearancePage() {
   const activeTheme = isHydrated ? (theme ?? "system") : undefined;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Appearance"
         description="Choose how MitiMara looks in Pi Browser and on desktop."
@@ -123,7 +116,7 @@ export default function AppearancePage() {
               aria-checked={active}
               onClick={() => setTheme(option.value)}
               className={cn(
-                "flex h-full flex-col gap-3 rounded-sm border border-border bg-card p-3 text-left transition-colors hover:border-primary/60 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                "flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/60 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 active && "border-primary bg-muted/60",
               )}
             >
@@ -138,8 +131,8 @@ export default function AppearancePage() {
               </div>
 
               <div className="flex flex-1 items-start justify-between gap-2 px-1">
-                <div className="min-w-0 space-y-0.5">
-                  <span className="block font-display text-base font-bold uppercase leading-none tracking-[-0.01em] text-foreground">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="block font-sans text-base font-semibold leading-none tracking-tight text-foreground">
                     {option.label}
                   </span>
                   <span className="block text-xs leading-relaxed text-muted-foreground">
@@ -149,13 +142,13 @@ export default function AppearancePage() {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border",
+                    "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border",
                     active
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border text-transparent",
                   )}
                 >
-                  <Check className="h-3.5 w-3.5" />
+                  <Check className="size-3.5" />
                 </span>
               </div>
             </button>

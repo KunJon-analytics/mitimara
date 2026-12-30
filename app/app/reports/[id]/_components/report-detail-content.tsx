@@ -60,17 +60,17 @@ export async function ReportDetailContent({ params }: { params: Params }) {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className="h-full">
           <CardHeader>
-            <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+            <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
               Report Details
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+          <CardContent className="flex flex-col text-sm gap-4">
             <div className="flex items-start gap-2">
               <User
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-col min-w-0 gap-0.5">
                 <p className="font-semibold text-foreground">Reporter</p>
                 <p className="text-muted-foreground">
                   @{report.reporter.username}
@@ -80,10 +80,10 @@ export async function ReportDetailContent({ params }: { params: Params }) {
 
             <div className="flex items-start gap-2">
               <Calendar
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-col min-w-0 gap-0.5">
                 <p className="font-semibold text-foreground">Dates</p>
                 <p className="text-muted-foreground tabular-nums">
                   Created:{" "}
@@ -105,10 +105,10 @@ export async function ReportDetailContent({ params }: { params: Params }) {
             {report.resolver ? (
               <div className="flex items-start gap-2">
                 <ShieldCheck
-                  className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-col min-w-0 gap-0.5">
                   <p className="font-semibold text-foreground">Resolved By</p>
                   <p className="text-muted-foreground">{report.resolver}</p>
                 </div>
@@ -120,7 +120,7 @@ export async function ReportDetailContent({ params }: { params: Params }) {
         <Card className="h-full">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+              <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
                 Tree Summary
               </CardTitle>
               <StatusBadge
@@ -130,13 +130,13 @@ export async function ReportDetailContent({ params }: { params: Params }) {
               </StatusBadge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+          <CardContent className="flex flex-col text-sm gap-4">
             <div className="flex items-start gap-2">
               <TreePine
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-col min-w-0 gap-0.5">
                 <p className="font-semibold text-foreground">
                   Tree #{report.tree.id.slice(-6)}
                 </p>
@@ -159,10 +159,10 @@ export async function ReportDetailContent({ params }: { params: Params }) {
             {report.milestone ? (
               <div className="flex items-start gap-2">
                 <ShieldCheck
-                  className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-col min-w-0 gap-0.5">
                   <p className="font-semibold text-foreground">
                     Reported Tree Check
                   </p>
@@ -182,7 +182,7 @@ export async function ReportDetailContent({ params }: { params: Params }) {
             >
               <Link href={`/app/tree/${report.tree.id}`}>
                 View Tree Details
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <ExternalLink className="size-4" aria-hidden="true" />
               </Link>
             </Button>
           </CardContent>
@@ -191,12 +191,12 @@ export async function ReportDetailContent({ params }: { params: Params }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+          <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
             Report Content
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="whitespace-pre-wrap break-words rounded-sm border border-border bg-muted p-4 text-sm leading-relaxed text-foreground">
+          <div className="whitespace-pre-wrap break-words rounded-xl border border-border bg-muted p-4 text-sm leading-relaxed text-foreground">
             {report.report}
           </div>
         </CardContent>

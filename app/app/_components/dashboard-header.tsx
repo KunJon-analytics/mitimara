@@ -28,14 +28,14 @@ function EcosystemPointsPill() {
     <Link
       href="/app/rewards"
       aria-label={label}
-      className="inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-[var(--depot-yellow)]/45 px-2.5 text-sm font-semibold tabular-nums text-[var(--depot-yellow)] transition-colors hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-pi/40 bg-pi-soft px-3 text-sm font-medium tabular-nums text-pi transition-colors hover:bg-pi hover:text-pi-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
-      <Coins className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <Coins className="size-4 shrink-0" aria-hidden="true" />
       {typeof points === "number" ? (
         <span>{points}</span>
       ) : (
         <Skeleton
-          className="h-4 w-8 rounded-sm bg-[var(--depot-on-green)]/20"
+          className="h-4 w-8 rounded-full bg-pi/20"
           aria-hidden="true"
         />
       )}
@@ -45,12 +45,12 @@ function EcosystemPointsPill() {
 
 const DashboardHeader = () => {
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--depot-yellow)]/30 bg-[var(--depot-green-deep)] text-[var(--depot-on-green)]">
+    <header className="sticky top-0 z-40 border-b border-border bg-background text-foreground">
       <div className="mx-auto flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
-        <BrandName variant="depot" homeLink="/app" />
+        <BrandName homeLink="/app" />
         <div className="flex items-center gap-1.5 sm:gap-2">
           <EcosystemPointsPill />
-          <ModeToggle className="rounded-sm border-[var(--depot-yellow)]/45 bg-transparent text-[var(--depot-on-green)] hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)]" />
+          <ModeToggle />
           <UserNav />
         </div>
       </div>

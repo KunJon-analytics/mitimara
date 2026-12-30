@@ -5,26 +5,26 @@ export default function AppearanceLoading() {
     <div
       role="status"
       aria-label="Loading Appearance settings"
-      className="space-y-6"
+      className="flex flex-col gap-6"
     >
-      <div className="space-y-2 border-b border-border pb-5">
-        <Skeleton className="h-9 w-40 rounded-sm" />
-        <Skeleton className="h-4 w-full max-w-md rounded-sm" />
+      <div className="flex flex-col gap-2 border-b border-border pb-5">
+        <Skeleton className="h-9 w-40 rounded-md" />
+        <Skeleton className="h-4 w-full max-w-md rounded-md" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {Array.from({ length: 3 }, (_, index) => (
           <div
             key={index}
-            className="space-y-3 rounded-sm border border-border bg-card p-3"
+            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3"
           >
-            <Skeleton className="h-40 w-full rounded-sm" />
+            <Skeleton className="h-40 w-full rounded-md" />
             <div className="flex items-start justify-between gap-2 px-1 pb-1">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-20 rounded-sm" />
-                <Skeleton className="h-3 w-40 max-w-full rounded-sm" />
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-4 w-20 rounded-md" />
+                <Skeleton className="h-3 w-40 max-w-full rounded-md" />
               </div>
-              <Skeleton className="h-5 w-5 rounded-sm" />
+              <Skeleton className="size-5 rounded-md" />
             </div>
           </div>
         ))}

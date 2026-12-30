@@ -26,16 +26,16 @@ const TrustGate = ({
   const progress = Math.min(100, Math.max(0, Math.round((trustScore / required) * 100)));
 
   return (
-    <section className="rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5">
+    <section className="rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5">
       <div className="flex items-start gap-3">
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground"
           aria-hidden="true"
         >
-          <Lock className="h-5 w-5" />
+          <Lock className="size-5" />
         </span>
-        <div className="min-w-0 space-y-1.5">
-          <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+        <div className="flex flex-col min-w-0 gap-1.5">
+          <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
             {title}
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -44,7 +44,7 @@ const TrustGate = ({
         </div>
       </div>
 
-      <div className="mt-4 space-y-2 rounded-sm border border-border bg-background p-3">
+      <div className="flex flex-col mt-4 rounded-lg border border-border bg-background p-3 gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
             Your current trust level
@@ -64,7 +64,7 @@ const TrustGate = ({
           aria-valuemin={0}
           aria-valuemax={required}
           aria-valuenow={Math.min(trustScore, required)}
-          className="h-2 w-full overflow-hidden rounded-sm border border-border bg-muted"
+          className="h-2 w-full overflow-hidden rounded-full border border-border bg-muted"
         >
           <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
         </div>

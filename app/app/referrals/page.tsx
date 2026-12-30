@@ -12,7 +12,7 @@ const referralDescription = `Invite friends to MitiMara. You earn nothing just f
 
 export default function ReferralsPage() {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader title="Referrals" description={referralDescription} />
       <p className="-mt-3 text-xs leading-relaxed text-muted-foreground">
         Want the exact referral rules? Read{" "}
@@ -24,17 +24,17 @@ export default function ReferralsPage() {
         </Link>
         .
       </p>
-      <Tabs defaultValue="user-referrals" className="space-y-4">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm border border-border bg-card p-1 sm:inline-grid sm:w-auto">
+      <Tabs defaultValue="user-referrals" className="flex flex-col gap-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1 sm:inline-grid sm:w-auto">
           <TabsTrigger
             value="user-referrals"
-            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Your Referrals
           </TabsTrigger>
           <TabsTrigger
             value="leaderboard"
-            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Leaderboard
           </TabsTrigger>

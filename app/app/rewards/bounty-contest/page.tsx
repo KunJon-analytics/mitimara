@@ -6,7 +6,7 @@ import { RewardsListSkeleton } from "./_components/reward-list-skeleton";
 
 export default function RewardsPage() {
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Local Bounty Payouts"
         description="Claim your share of Pi from ended local tree drives."

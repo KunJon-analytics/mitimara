@@ -149,18 +149,18 @@ export function FormC() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
         {validationMessage ? (
           <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" aria-hidden="true" />
+            <AlertCircle className="size-4" aria-hidden="true" />
             <AlertTitle>Check your Local Bounty details</AlertTitle>
             <AlertDescription>{validationMessage}</AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="space-y-4 rounded-sm border border-border bg-background p-4">
-          <div className="space-y-1.5">
-            <h3 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+        <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-4">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
               {watchedTitle || "Untitled Local Bounty"}
             </h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -172,9 +172,9 @@ export function FormC() {
           <div className="border-t border-border" />
 
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="flex items-start gap-2.5 rounded-sm border border-border bg-card p-3">
+            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-3">
               <MapPin
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <div className="min-w-0">
@@ -188,9 +188,9 @@ export function FormC() {
               </div>
             </div>
 
-            <div className="flex items-start gap-2.5 rounded-sm border border-border bg-card p-3">
+            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-3">
               <Calendar
-                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <div className="min-w-0">
@@ -204,15 +204,15 @@ export function FormC() {
           </dl>
 
           <dl className="grid gap-3 sm:grid-cols-3">
-            <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
               <dt className="text-sm font-medium text-foreground">
                 Pi pool
               </dt>
-              <dd className="font-display text-lg font-extrabold tabular-nums text-foreground">
+              <dd className="font-sans text-lg font-extrabold tabular-nums text-foreground">
                 π {Number.isFinite(totalBounty) ? totalBounty : 0}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
               <dt className="text-sm text-muted-foreground">
                 Service fee ({feePercent}%)
               </dt>
@@ -220,7 +220,7 @@ export function FormC() {
                 π {feeAmount}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-card p-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
               <dt className="text-sm text-muted-foreground">Payout style</dt>
               <dd className="text-sm font-semibold text-foreground">
                 {isSurvivalEscrow
@@ -231,15 +231,15 @@ export function FormC() {
           </dl>
 
           {isSurvivalEscrow && trancheRows.length > 0 ? (
-            <div className="space-y-2 rounded-sm border border-border bg-background p-4">
+            <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-2">
               <p className="text-sm font-semibold text-foreground">
                 Payout schedule
               </p>
-              <ul className="space-y-2">
+              <ul className="flex flex-col gap-2">
                 {trancheRows.map((row) => (
                   <li
                     key={row.stage}
-                    className="flex flex-col gap-1 rounded-sm border border-border bg-card px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
                   >
                     <span className="font-medium text-foreground">
                       {row.label}
@@ -270,7 +270,7 @@ export function FormC() {
           ) : null}
 
           <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
-            <Coins className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Coins className="size-3.5 shrink-0" aria-hidden="true" />
             After you create this drive, deposit π{" "}
             {Number.isFinite(totalBounty) ? totalBounty : 0} to make it live.
           </p>

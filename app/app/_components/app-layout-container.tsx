@@ -4,7 +4,7 @@ import DashboardHeader from "./dashboard-header";
 
 const AppLayoutContainer = ({ children }: { children: React.ReactNode }) => {
   return (
-    <div className="depot-operate flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <DashboardHeader />
       <div className="flex flex-1">
         <AppSidebar />

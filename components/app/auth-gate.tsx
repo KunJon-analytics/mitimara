@@ -32,13 +32,13 @@ function DefaultAuthGateSkeleton({ className }: { className?: string }) {
       role="status"
       aria-label="Loading"
       className={cn(
-        "space-y-4 rounded-sm border border-border bg-card p-5",
+        "flex flex-col gap-4 rounded-xl border border-border bg-card p-5",
         className,
       )}
     >
-      <Skeleton className="h-5 w-48 rounded-sm" />
-      <Skeleton className="h-4 w-full max-w-md rounded-sm" />
-      <Skeleton className="h-24 w-full rounded-sm" />
+      <Skeleton className="h-5 w-48 rounded-md" />
+      <Skeleton className="h-4 w-full max-w-md rounded-md" />
+      <Skeleton className="h-24 w-full rounded-md" />
     </div>
   );
 }
@@ -89,18 +89,18 @@ export function AuthGate({
       <section
         role="status"
         className={cn(
-          "mx-auto flex max-w-lg flex-col items-center gap-4 rounded-sm border border-border bg-card p-6 text-center text-card-foreground sm:p-8",
+          "mx-auto flex max-w-lg flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 text-center text-card-foreground sm:p-8",
           className,
         )}
       >
         <div
-          className="flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground [&_svg]:size-5"
+          className="flex size-12 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground [&_svg]:size-5"
           aria-hidden="true"
         >
           <ShieldAlert />
         </div>
-        <div className="space-y-1.5">
-          <Heading className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground">
+        <div className="flex flex-col gap-1.5">
+          <Heading className="font-sans text-2xl font-semibold leading-tight tracking-tight text-foreground">
             {adminTitle}
           </Heading>
           <p className="text-sm leading-relaxed text-muted-foreground">

@@ -183,8 +183,10 @@
       "slice1": "Complete",
       "slice2": "Complete",
       "slice3": "Complete",
-      "slice4": "Pending"
-    }
+      "slice4": "Complete"
+    },
+    "legacyBridge": "removed",
+    "ogTemplates": "Botanical Monograph literal palette with Satori's built-in default sans font"
   },
   "components": [
     {
@@ -290,7 +292,7 @@
       "Do use PaymentButton (purpose=\"donate\" / \"subscribe\") for working Pi actions on public surfaces.",
       "Do compose shadcn primitives (Empty, Field, SegmentedControl, Alert, Badge, Tabs, Dialog, Sheet, Drawer) instead of hand-rolled divs.",
       "Do honor prefers-reduced-motion: reduce through the targeted calm rule html { scroll-behavior: auto; } that preserves color/opacity feedback while disabling smooth scrolling.",
-      "Do keep components/ui/__tests__/overlay-overflow.test.ts and components/content/__tests__/readability.test.ts passing until their slices retire the temporary legacy bridge."
+      "Do keep components/ui/__tests__/overlay-overflow.test.ts and components/content/__tests__/readability.test.ts passing as permanent regression guards."
     ],
     "donts": [
       "Don't place kickers, pill badges, or eyebrow labels above <h1> or section headings.",

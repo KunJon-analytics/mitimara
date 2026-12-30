@@ -49,7 +49,7 @@ const LinkCardButton = ({
       onClick={() => router.push(redirect)}
     >
       {label}
-      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      <ArrowRight className="size-4" aria-hidden="true" />
     </Button>
   );
 };

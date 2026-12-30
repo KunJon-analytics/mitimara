@@ -29,9 +29,9 @@ const InsufficientPoints = ({
     : `You need ${shortfall} more points for this action. You have ${have} and need ${need}. A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.`;
 
   return (
-    <section className="mx-auto w-full max-w-xl rounded-sm border border-border bg-card p-5 text-card-foreground sm:p-6">
-      <div className="space-y-1.5">
-        <h2 className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground">
+    <section className="mx-auto w-full max-w-xl rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6">
+      <div className="flex flex-col gap-1.5">
+        <h2 className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground">
           {title}
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -42,40 +42,40 @@ const InsufficientPoints = ({
       </div>
 
       <dl className="mt-5 grid grid-cols-3 gap-2">
-        <div className="rounded-sm border border-border bg-background p-3">
-          <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <div className="rounded-lg border border-border bg-background p-3">
+          <dt className="font-sans text-xs font-bold text-muted-foreground">
             You have
           </dt>
-          <dd className="mt-1 font-display text-2xl font-extrabold leading-none tabular-nums text-foreground">
+          <dd className="mt-1 font-sans text-2xl font-extrabold leading-none tabular-nums text-foreground">
             {have}
           </dd>
         </div>
-        <div className="rounded-sm border border-border bg-background p-3">
-          <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <div className="rounded-lg border border-border bg-background p-3">
+          <dt className="font-sans text-xs font-bold text-muted-foreground">
             You need
           </dt>
-          <dd className="mt-1 font-display text-2xl font-extrabold leading-none tabular-nums text-foreground">
+          <dd className="mt-1 font-sans text-2xl font-extrabold leading-none tabular-nums text-foreground">
             {need}
           </dd>
         </div>
-        <div className="rounded-sm border border-destructive/40 bg-destructive/10 p-3">
-          <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+          <dt className="font-sans text-xs font-bold text-muted-foreground">
             Still needed
           </dt>
-          <dd className="mt-1 font-display text-2xl font-extrabold leading-none tabular-nums text-destructive">
+          <dd className="mt-1 font-sans text-2xl font-extrabold leading-none tabular-nums text-destructive">
             {shortfall}
           </dd>
         </div>
       </dl>
 
-      <div className="mt-4 space-y-1.5">
+      <div className="flex flex-col mt-4 gap-1.5">
         <div
           role="progressbar"
           aria-label="Points balance toward requirement"
           aria-valuemin={0}
           aria-valuemax={need}
           aria-valuenow={Math.min(have, need)}
-          className="h-2.5 w-full overflow-hidden rounded-sm border border-border bg-muted"
+          className="h-2.5 w-full overflow-hidden rounded-full border border-border bg-muted"
         >
           <div
             className="h-full bg-primary"
@@ -87,7 +87,7 @@ const InsufficientPoints = ({
         </p>
       </div>
 
-      <div className="mt-4 rounded-sm border border-border bg-background p-3 text-xs leading-relaxed text-muted-foreground">
+      <div className="mt-4 rounded-lg border border-border bg-background p-3 text-xs leading-relaxed text-muted-foreground">
         <p>
           If you have fewer than{" "}
           {operationalPointsConfig.rescueRefillAmount} points, no trees waiting

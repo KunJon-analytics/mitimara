@@ -29,7 +29,7 @@ export function AdditionalInfoModal({ nearbyTree }: AdditionalInfoModalProps) {
     <Credenza>
       <CredenzaTrigger asChild>
         <Button type="button" variant="outline" size="sm">
-          <Info className="h-4 w-4" aria-hidden="true" />
+          <Info className="size-4" aria-hidden="true" />
           Additional Notes
         </Button>
       </CredenzaTrigger>

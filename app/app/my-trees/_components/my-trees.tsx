@@ -34,22 +34,22 @@ function MyTreesSkeleton() {
     <div
       role="status"
       aria-label="Loading My Trees"
-      className="space-y-4"
+      className="flex flex-col gap-4"
     >
-      <Skeleton className="h-10 w-full max-w-xs rounded-sm" />
+      <Skeleton className="h-10 w-full max-w-xs rounded-md" />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }, (_, index) => (
           <div
             key={index}
-            className="space-y-4 rounded-sm border border-border bg-card p-5"
+            className="flex flex-col rounded-xl border border-border bg-card p-5 gap-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <Skeleton className="h-6 w-28 rounded-sm" />
-              <Skeleton className="h-6 w-24 rounded-sm" />
+              <Skeleton className="h-6 w-28 rounded-md" />
+              <Skeleton className="h-6 w-24 rounded-md" />
             </div>
-            <Skeleton className="h-4 w-36 rounded-sm" />
-            <Skeleton className="h-4 w-44 rounded-sm" />
-            <Skeleton className="h-10 w-full rounded-sm" />
+            <Skeleton className="h-4 w-36 rounded-md" />
+            <Skeleton className="h-4 w-44 rounded-md" />
+            <Skeleton className="h-10 w-full rounded-md" />
           </div>
         ))}
       </div>
@@ -61,7 +61,7 @@ function PlantTreeCta() {
   return (
     <Button asChild className="min-h-11 w-full sm:w-auto">
       <Link href="/app/plant-tree">
-        <TreePine className="h-4 w-4" aria-hidden="true" />
+        <TreePine className="size-4" aria-hidden="true" />
         Plant a Tree
       </Link>
     </Button>
@@ -86,9 +86,9 @@ function TreeGrid({
 
         return (
           <Card key={tree.id} className="flex h-full flex-col">
-            <CardHeader className="space-y-2">
+            <CardHeader className="flex flex-col gap-2">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground">
+                <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
                   Tree #{tree.id.slice(-6)}
                 </CardTitle>
                 <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
@@ -103,7 +103,7 @@ function TreeGrid({
             <CardContent className="flex-1">
               <div className="flex items-start gap-2 text-sm">
                 <MapPin
-                  className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -115,7 +115,7 @@ function TreeGrid({
               <Button asChild className="min-h-11 w-full">
                 <Link href={`/app/tree/${tree.id}`}>
                   View Tree Details
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
             </CardFooter>
@@ -157,11 +157,11 @@ const MyTrees = () => {
         const { needsActionTrees, markedFakeTrees } = bucketMyTrees(allTrees);
 
         return (
-          <Tabs defaultValue="needs-action" className="space-y-4">
-            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-sm border border-border bg-card p-1 sm:inline-grid sm:w-auto">
+          <Tabs defaultValue="needs-action" className="flex flex-col gap-4">
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1 sm:inline-grid sm:w-auto">
               <TabsTrigger
                 value="needs-action"
-                className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+                className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
               >
                 <span className="tabular-nums">
                   Needs Action ({needsActionTrees.length})
@@ -169,7 +169,7 @@ const MyTrees = () => {
               </TabsTrigger>
               <TabsTrigger
                 value="marked-fake"
-                className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+                className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
               >
                 <span className="tabular-nums">
                   Marked Fake ({markedFakeTrees.length})
@@ -177,7 +177,7 @@ const MyTrees = () => {
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="needs-action" className="mt-0 space-y-4">
+            <TabsContent value="needs-action" className="flex flex-col mt-0 gap-4">
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Add Tree Evidence to list a Tree for Tree Verification, then wait
                 for nearby Users to submit Tree Verification toward the
@@ -196,7 +196,7 @@ const MyTrees = () => {
               />
             </TabsContent>
 
-            <TabsContent value="marked-fake" className="mt-0 space-y-4">
+            <TabsContent value="marked-fake" className="flex flex-col mt-0 gap-4">
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Trees marked fake after maturing appear here so you can file a
                 Tree Report to contest the verdict.

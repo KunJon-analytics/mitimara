@@ -24,8 +24,8 @@ export default async function ReferralLeaderboard() {
 
   return (
     <Card>
-      <CardHeader className="space-y-1.5">
-        <CardTitle className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em]">
+      <CardHeader className="flex flex-col gap-1.5">
+        <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em]">
           Referral Leaderboard
         </CardTitle>
         <CardDescription>
@@ -41,7 +41,7 @@ export default async function ReferralLeaderboard() {
             description="No Users have referrals yet. Share your invite link to become the first referrer on the leaderboard."
           />
         ) : (
-          <div className="overflow-x-auto rounded-sm border border-border">
+          <div className="overflow-x-auto rounded-lg border border-border">
             <Table>
               <TableHeader>
                 <TableRow>

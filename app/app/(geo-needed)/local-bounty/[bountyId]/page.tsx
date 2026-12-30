@@ -36,7 +36,7 @@ export default async function BountyHuntDetailPage({
   const countdown = getLocalBountyCountdown(statusInput);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={bountyHunt.title}
         backHref="/app/local-bounty"
@@ -55,22 +55,22 @@ export default async function BountyHuntDetailPage({
       />
 
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-sm border border-border bg-card p-1 sm:inline-grid sm:w-auto">
+        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg border border-border bg-card p-1 sm:inline-grid sm:w-auto">
           <TabsTrigger
             value="overview"
-            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Overview
           </TabsTrigger>
           <TabsTrigger
             value="stats"
-            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Stats
           </TabsTrigger>
           <TabsTrigger
             value="location"
-            className="min-h-10 rounded-sm px-3 data-[state=active]:shadow-none"
+            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Location
           </TabsTrigger>

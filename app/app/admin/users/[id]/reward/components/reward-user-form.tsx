@@ -50,14 +50,14 @@ function RewardUserFormSkeleton() {
     <div
       role="status"
       aria-label="Loading points adjustment form"
-      className="space-y-4"
+      className="flex flex-col gap-4"
     >
-      <Skeleton className="h-5 w-28 rounded-sm" />
-      <Skeleton className="h-20 w-full rounded-sm" />
-      <Skeleton className="h-5 w-24 rounded-sm" />
-      <Skeleton className="h-20 w-full rounded-sm" />
-      <Skeleton className="h-20 w-full rounded-sm" />
-      <Skeleton className="h-11 w-44 rounded-sm" />
+      <Skeleton className="h-5 w-28 rounded-md" />
+      <Skeleton className="h-20 w-full rounded-md" />
+      <Skeleton className="h-5 w-24 rounded-md" />
+      <Skeleton className="h-20 w-full rounded-md" />
+      <Skeleton className="h-20 w-full rounded-md" />
+      <Skeleton className="h-11 w-44 rounded-md" />
     </div>
   );
 }
@@ -176,12 +176,12 @@ export function RewardUserForm({
     >
       <>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
           <FormField
             control={form.control}
             name="pointType"
             render={({ field }) => (
-              <FormItem className="space-y-3">
+              <FormItem className="flex flex-col gap-3">
                 <FormLabel>Point Type</FormLabel>
                 <FormControl>
                   <RadioGroup
@@ -189,7 +189,7 @@ export function RewardUserForm({
                     value={field.value}
                     className="flex flex-col gap-2"
                   >
-                    <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
+                    <FormItem className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
                       <FormControl>
                         <RadioGroupItem value="ecosystem" />
                       </FormControl>
@@ -197,7 +197,7 @@ export function RewardUserForm({
                         Ecosystem Points
                       </FormLabel>
                     </FormItem>
-                    <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
+                    <FormItem className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
                       <FormControl>
                         <RadioGroupItem value="policing" />
                       </FormControl>
@@ -216,7 +216,7 @@ export function RewardUserForm({
             control={form.control}
             name="action"
             render={({ field }) => (
-              <FormItem className="space-y-3">
+              <FormItem className="flex flex-col gap-3">
                 <FormLabel>Action</FormLabel>
                 <FormControl>
                   <RadioGroup
@@ -224,7 +224,7 @@ export function RewardUserForm({
                     value={field.value}
                     className="flex flex-col gap-2"
                   >
-                    <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
+                    <FormItem className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
                       <FormControl>
                         <RadioGroupItem value="reward" />
                       </FormControl>
@@ -232,7 +232,7 @@ export function RewardUserForm({
                         Reward (Add Points)
                       </FormLabel>
                     </FormItem>
-                    <FormItem className="flex min-h-11 items-center gap-3 space-y-0 rounded-sm border border-border px-3 py-2">
+                    <FormItem className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
                       <FormControl>
                         <RadioGroupItem value="penalize" />
                       </FormControl>
@@ -318,8 +318,8 @@ export function RewardUserForm({
             )}
           />
 
-          <div className="space-y-2 rounded-sm border border-border bg-muted/40 p-4">
-            <p className="font-display text-sm font-bold uppercase leading-none tracking-[-0.01em] text-foreground">
+          <div className="flex flex-col rounded-xl border border-border bg-muted/40 p-4 gap-2">
+            <p className="font-sans text-sm font-bold leading-none tracking-[-0.01em] text-foreground">
               Resulting Balance Preview
             </p>
             <p className="text-sm text-muted-foreground">{pointTypeLabel}</p>

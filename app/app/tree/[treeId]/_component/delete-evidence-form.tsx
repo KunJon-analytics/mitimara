@@ -75,7 +75,7 @@ const DeleteEvidenceForm = ({ evidenceId }: DeleteEvidenceFormProps) => {
           size="sm"
           className="min-h-11"
         >
-          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          <Trash2 className="size-4" aria-hidden="true" />
           Remove
         </Button>
       </CredenzaTrigger>

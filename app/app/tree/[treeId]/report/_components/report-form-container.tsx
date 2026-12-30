@@ -18,13 +18,13 @@ function FormSkeleton() {
     <div
       role="status"
       aria-label="Loading Tree Report form"
-      className="space-y-4 rounded-sm border border-border bg-card p-4"
+      className="flex flex-col rounded-xl border border-border bg-card p-4 gap-4"
     >
-      <Skeleton className="h-5 w-48 rounded-sm" />
-      <Skeleton className="h-16 w-full rounded-sm" />
-      <Skeleton className="h-4 w-32 rounded-sm" />
-      <Skeleton className="h-36 w-full rounded-sm" />
-      <Skeleton className="h-11 w-full rounded-sm sm:w-44" />
+      <Skeleton className="h-5 w-48 rounded-md" />
+      <Skeleton className="h-16 w-full rounded-md" />
+      <Skeleton className="h-4 w-32 rounded-md" />
+      <Skeleton className="h-36 w-full rounded-md" />
+      <Skeleton className="h-11 w-full rounded-md sm:w-44" />
     </div>
   );
 }
@@ -120,7 +120,7 @@ const ReportFormContainer = ({ tree }: Props) => {
         if (!canReport) {
           return (
             <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertCircle className="size-4" aria-hidden="true" />
               <AlertTitle>Cannot File Tree Report</AlertTitle>
               <AlertDescription>{reason}</AlertDescription>
             </Alert>

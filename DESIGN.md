@@ -172,7 +172,7 @@ The design system replaces the former Depot transit-blind costume and the dual p
 
 ## Design Tokens
 
-All tokens are defined as HSL triples on `:root` (Light — *Herbarium Warmth*) and `.dark` (Dark — *Deep Canopy Night*) inside `@layer base`, then exposed as Tailwind theme colors in `@theme inline`.
+All tokens are defined as HSL triples on `.light, :root` (Light — *Herbarium Warmth*) and `.dark` (Dark — *Deep Canopy Night*) inside `@layer base`, then exposed as Tailwind theme colors in `@theme inline`. Scoping Light under `.light` lets appearance previews render either theme live on any page.
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
@@ -243,7 +243,8 @@ All primitives live in `components/ui/*` and use semantic tokens only. Shared co
 - **New local primitives in Slice 1:** `empty.tsx` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`), `field.tsx` (`FieldGroup`, `Field`, `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`), `segmented-control.tsx` (`SegmentedControl`, `SegmentedControlItem` on `@radix-ui/react-radio-group`).
 - **Upgraded app primitives:** `components/app/operate-primitives.tsx` keeps its exported names and prop signatures while moving to sentence-case `font-sans` hierarchy, `Badge`-based `StatusBadge`, `Empty`-based `EmptyState`, `Alert`-based `ErrorStateCard`, and the flat Pi-marker `StalledQuorumStrip`.
 - **Overlay safety:** Every class and DOM order required by `components/ui/__tests__/overlay-overflow.test.ts` is preserved.
-- **Minimal CSS legacy bridge:** `app/globals.css` keeps only the `--depot-*` variables in `:root`/`.dark` plus `.depot-operate`, `.dark .depot-operate`, `.depot-operate ::selection`, and `.depot-operate .tabular-nums` for the remaining Slice 4 `/app/*` workspace routes. Slices 2–3 retired the former prose, surface, display, label, bias, seam, weave, and roll legacy classes plus the public marketing primitives module. New work must not add references to these legacy classes.
+- **Legacy CSS bridge removed (Slice 4):** `app/globals.css` contains zero `--depot-*` variables or `.depot-operate` rules. Slices 2–4 retired the former prose, surface, display, label, bias, seam, weave, roll, and operate legacy classes plus the public marketing primitives module. New work must not reintroduce legacy classes.
+- **OG image templates (Slice 4):** `app/api/og/*` render Botanical Monograph literal tokens (`#153E2D` canopy canvas, `#12291F` deep panels, `#F8F5EE` parchment ink/frame, `#EAB84B` amber accent, `#C7D6CD` canopy muted, `#1A1E1A` ink on amber) with Satori's built-in default sans font, solid hairline borders, and 12px card / 8px badge radii. `CalSans-SemiBold.ttf` is no longer loaded at runtime.
 
 ## Migration Status
 
@@ -252,16 +253,17 @@ All primitives live in `components/ui/*` and use semantic tokens only. Shared co
 | **Slice 1** | Foundation tokens + calm reduced motion + `.monograph-prose` + legacy bridge; `Source Serif 4` + `Barlow`; lightweight `BrandLogo`; `ModeToggle`; `Shell`; `SupporterBadge`; harmonized `components/ui/*`; new `empty.tsx`, `field.tsx`, `segmented-control.tsx`, `growth-rings-visual.tsx`; sentence-case `operate-primitives.tsx`; design docs | **Complete** |
 | **Slice 2** | Public shell/header/footer/mobile menu, Hero + asymmetric bento home, single-pass `HowItWorks`, unified `/donate` + `/revenue-pots`, `.monograph-prose` content shell, loading/error states, remove `.depot-prose` and `animate-bounce` rules | **Complete** |
 | **Slice 3** | Unified Trees explorer, maps, payment UI chrome, Mara AI chat semantic Light/Dark migration; retired the public marketing primitives module and public legacy CSS rules | **Complete** |
-| **Slice 4** | `/app/*` workspace layouts and 25 pages, dashboard header/sidebar/5-tab dock, OG image tokens/fonts, remove `.depot-operate` bridge, final polish | Pending |
+| **Slice 4** | `/app/*` workspace layouts and 25 pages, dashboard header/sidebar/5-tab dock, live Light/Dark appearance previews, Botanical Monograph OG templates with Satori default sans font, remove `--depot-*`/`.depot-operate` bridge, final polish | **Complete** |
 
 ## Do's and Don'ts
 
 ### Do
 - **Do** use semantic tokens (`bg-background`, `text-foreground`, `bg-card`, `border-border`, `bg-canopy`, `text-canopy-foreground`, `bg-pi`, `text-pi-foreground`, `bg-pi-soft`, status tokens) exclusively in components.
+- **Do** keep literal hex values strictly to the four exemptions where CSS variables cannot apply: MapLibre WebGL paint definitions (`config/map.ts`, `lib/trees/map-utils.ts`, `components/trees/trees-map-layers.ts`), Satori OG templates (`app/api/og/*`), standalone error fallback (`app/global-error.tsx`), and viewport `themeColor` metadata (`app/layout.tsx`).
 - **Do** keep long-form copy aligned to `GLOSSARY.md` terms and use Layer 1 plain English on public pages, blogs, and default Mara answers.
 - **Do** use `tabular-nums` for live counts, Pi balances, dates, and percentages.
 - **Do** compose shadcn primitives (`Empty`, `Field`, `SegmentedControl`, `Alert`, `Badge`, `Tabs`, `Dialog`, `Sheet`, `Drawer`) instead of hand-rolled divs.
-- **Do** keep `components/ui/__tests__/overlay-overflow.test.ts` and `components/content/__tests__/readability.test.ts` green until their slices retire the legacy bridge.
+- **Do** keep `components/ui/__tests__/overlay-overflow.test.ts` and `components/content/__tests__/readability.test.ts` green as permanent regression guards.
 
 ### Don't
 - **Don't** place eyebrow labels, kicker pills, or badge rows above `<h1>` or section headings.

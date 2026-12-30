@@ -51,16 +51,16 @@ function FormSkeleton() {
     <div
       role="status"
       aria-label="Loading planting form"
-      className="space-y-3 rounded-sm border border-border bg-card p-5"
+      className="flex flex-col rounded-xl border border-border bg-card p-5 gap-3"
     >
-      <Skeleton className="h-5 w-48 rounded-sm" />
-      <Skeleton className="h-4 w-full max-w-md rounded-sm" />
+      <Skeleton className="h-5 w-48 rounded-md" />
+      <Skeleton className="h-4 w-full max-w-md rounded-md" />
       <div className="grid gap-2 sm:grid-cols-3">
-        <Skeleton className="h-14 rounded-sm" />
-        <Skeleton className="h-14 rounded-sm" />
-        <Skeleton className="h-14 rounded-sm" />
+        <Skeleton className="h-14 rounded-md" />
+        <Skeleton className="h-14 rounded-md" />
+        <Skeleton className="h-14 rounded-md" />
       </div>
-      <Skeleton className="h-11 w-full rounded-sm sm:w-44" />
+      <Skeleton className="h-11 w-full rounded-md sm:w-44" />
     </div>
   );
 }
@@ -205,12 +205,12 @@ const PlantTreeForm = ({
         return (
     <section
       aria-labelledby="plant-tree-confirm-heading"
-      className="space-y-4 rounded-sm border border-border bg-card p-4 text-card-foreground sm:p-5"
+      className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4"
     >
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5">
         {recommendedSpecies ? (
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-primary/40 bg-primary/10 py-1 pl-2.5 pr-1 text-xs font-semibold text-foreground">
-            <Leaf className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 py-1 pl-2.5 pr-1 text-xs font-semibold text-foreground">
+            <Leaf className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span className="min-w-0 truncate">
               Recommended species: {recommendedSpecies}
             </span>
@@ -221,15 +221,15 @@ const PlantTreeForm = ({
                 setRecommendedSite(undefined);
               }}
               aria-label={`Dismiss recommended species ${recommendedSpecies}`}
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="size-3.5" aria-hidden="true" />
             </button>
           </div>
         ) : null}
         <h2
           id="plant-tree-confirm-heading"
-          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground"
+          className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground"
         >
           Confirm Tree Planting
         </h2>
@@ -258,13 +258,13 @@ const PlantTreeForm = ({
       {siteMismatch?.isMismatch ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm"
+          className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
         >
           <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            className="mt-0.5 size-4 shrink-0 text-warning"
             aria-hidden="true"
           />
-          <div className="space-y-1">
+          <div className="flex flex-col gap-1">
             <p className="font-medium leading-snug text-foreground tabular-nums">
               Your live location is {siteMismatch.distanceKm.toFixed(1)} km
               from the recommended planting site.
@@ -285,10 +285,10 @@ const PlantTreeForm = ({
       {isCreator ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm"
+          className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
         >
           <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+            className="mt-0.5 size-4 shrink-0 text-warning"
             aria-hidden="true"
           />
           <p className="leading-relaxed text-foreground">
@@ -299,7 +299,7 @@ const PlantTreeForm = ({
       ) : null}
 
       {!hasEnoughPoints ? (
-        <div className="space-y-3 rounded-sm border border-warning/40 bg-warning/10 p-4">
+        <div className="flex flex-col rounded-xl border border-warning/40 bg-warning/10 p-4 gap-3">
           <p className="text-sm leading-relaxed text-foreground">
             You need {shortfall} more points to plant a tree. You have {points}{" "}
             and need {effectiveStake}.
@@ -340,9 +340,9 @@ const PlantTreeForm = ({
           />
         </div>
       ) : locationLoading || locationError || noTreeLocation ? (
-        <div className="space-y-3 rounded-sm border border-border bg-muted/40 p-4">
-          <Skeleton className="h-4 w-full max-w-sm rounded-sm" />
-          <Skeleton className="h-10 w-full rounded-sm sm:w-56" />
+        <div className="flex flex-col rounded-xl border border-border bg-muted/40 p-4 gap-3">
+          <Skeleton className="h-4 w-full max-w-sm rounded-md" />
+          <Skeleton className="h-10 w-full rounded-md sm:w-56" />
           <p className="text-xs text-muted-foreground">
             {locationError
               ? "Turn on location access above so we can pin your tree."
@@ -354,13 +354,13 @@ const PlantTreeForm = ({
           {localhunt && !canPlantTreeForBounty ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm"
+              className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
             >
               <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                className="mt-0.5 size-4 shrink-0 text-warning"
                 aria-hidden="true"
               />
-              <div className="space-y-1">
+              <div className="flex flex-col gap-1">
                 <p className="font-medium leading-snug text-foreground">
                   You are outside this Local Bounty area.
                 </p>

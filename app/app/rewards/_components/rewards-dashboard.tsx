@@ -34,25 +34,25 @@ function RewardsDashboardSkeleton() {
     <div
       role="status"
       aria-label="Loading rewards"
-      className="space-y-4"
+      className="flex flex-col gap-4"
     >
-      <div className="space-y-4 rounded-sm border border-border bg-card p-5">
+      <div className="flex flex-col rounded-xl border border-border bg-card p-5 gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-6 w-48 rounded-sm" />
-            <Skeleton className="h-4 w-72 max-w-full rounded-sm" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-6 w-48 rounded-md" />
+            <Skeleton className="h-4 w-72 max-w-full rounded-md" />
           </div>
-          <Skeleton className="h-16 w-44 rounded-sm" />
+          <Skeleton className="h-16 w-44 rounded-md" />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Skeleton className="h-36 w-full rounded-sm" />
-          <Skeleton className="h-36 w-full rounded-sm" />
-          <Skeleton className="h-36 w-full rounded-sm" />
+          <Skeleton className="h-36 w-full rounded-md" />
+          <Skeleton className="h-36 w-full rounded-md" />
+          <Skeleton className="h-36 w-full rounded-md" />
         </div>
       </div>
-      <div className="space-y-3 rounded-sm border border-border bg-card p-5">
-        <Skeleton className="h-6 w-40 rounded-sm" />
-        <Skeleton className="h-16 w-full rounded-sm" />
+      <div className="flex flex-col rounded-xl border border-border bg-card p-5 gap-3">
+        <Skeleton className="h-6 w-40 rounded-md" />
+        <Skeleton className="h-16 w-full rounded-md" />
       </div>
     </div>
   );
@@ -223,28 +223,28 @@ export default function RewardsDashboard() {
         }
 
         return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       {claimFeedback ? (
         <div
           role={claimFeedback.tone === "success" ? "status" : "alert"}
           className={
             claimFeedback.tone === "success"
-              ? "flex items-start gap-2.5 rounded-sm border border-success/40 bg-success/10 p-3 text-sm"
-              : "flex items-start gap-2.5 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm"
+              ? "flex items-start gap-2.5 rounded-lg border border-success/40 bg-success/10 p-3 text-sm"
+              : "flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
           }
         >
           {claimFeedback.tone === "success" ? (
             <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0 text-success"
+              className="mt-0.5 size-4 shrink-0 text-success"
               aria-hidden="true"
             />
           ) : (
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+              className="mt-0.5 size-4 shrink-0 text-destructive"
               aria-hidden="true"
             />
           )}
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-col min-w-0 flex-1 gap-2">
             <p className="break-words leading-relaxed text-foreground">
               {claimFeedback.message}
             </p>
@@ -257,7 +257,7 @@ export default function RewardsDashboard() {
                     void login({ redirect: "/app/rewards" });
                   }}
                 >
-                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <LogIn className="size-4" aria-hidden="true" />
                   Sign in with Pi
                 </Button>
               </div>
@@ -267,9 +267,9 @@ export default function RewardsDashboard() {
             type="button"
             onClick={() => setClaimFeedback(null)}
             aria-label="Dismiss claim message"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
       ) : null}

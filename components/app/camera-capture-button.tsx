@@ -260,9 +260,9 @@ export default function CameraCaptureButton({
         onClick={() => inputRef.current?.click()}
       >
         {uploading ? (
-          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         ) : (
-          <Camera className="h-4 w-4" aria-hidden="true" />
+          <Camera className="size-4" aria-hidden="true" />
         )}
         <span>{uploading ? workingLabel : label}</span>
       </Button>

@@ -69,12 +69,12 @@ export function TrancheClaims({
   return (
     <section
       aria-labelledby="tranche-claims-heading"
-      className="space-y-4 rounded-sm border border-border bg-card p-5 text-card-foreground"
+      className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-4"
     >
-      <div className="space-y-1">
+      <div className="flex flex-col gap-1">
         <h2
           id="tranche-claims-heading"
-          className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-card-foreground"
+          className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
         >
           Staged Local Bounty Payouts
         </h2>
@@ -97,15 +97,15 @@ export function TrancheClaims({
       </div>
 
       {trancheRewards.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-border bg-background px-6 py-10 text-center">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-background px-6 py-10 text-center">
           <div
-            className="flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground"
+            className="flex size-12 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground"
             aria-hidden="true"
           >
-            <Sprout className="h-5 w-5" />
+            <Sprout className="size-5" />
           </div>
-          <div className="space-y-1.5">
-            <h3 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="font-sans text-lg font-bold leading-none tracking-[-0.015em] text-foreground">
               No staged payouts yet
             </h3>
             <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
@@ -116,7 +116,7 @@ export function TrancheClaims({
           </div>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="flex flex-col gap-3">
           {trancheRewards.map((reward) => {
             const stageMeta = TRANCHE_STAGE_META[reward.stage];
             const statusMeta = trancheStatusMeta(reward, nowMs);
@@ -131,12 +131,12 @@ export function TrancheClaims({
             return (
               <li
                 key={reward.id}
-                className="min-w-0 space-y-4 rounded-sm border border-border bg-background p-4"
+                className="flex flex-col min-w-0 rounded-xl border border-border bg-background p-4 gap-4"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-col min-w-0 gap-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                      <h3 className="font-sans text-lg font-bold leading-none tracking-[-0.015em] text-foreground">
                         {stageMeta.label}
                       </h3>
                       <StatusBadge
@@ -159,7 +159,7 @@ export function TrancheClaims({
                     </p>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
                       <span className="inline-flex items-center gap-1">
-                        <TreePine className="h-3.5 w-3.5" aria-hidden="true" />
+                        <TreePine className="size-3.5" aria-hidden="true" />
                         {reward.treesPlanted} planted · {reward.treesVerified}{" "}
                         verified
                       </span>
@@ -175,7 +175,7 @@ export function TrancheClaims({
                     <p className="text-xs text-muted-foreground">
                       {reward.isClaimed ? "Claimed amount" : "Estimated payout"}
                     </p>
-                    <p className="font-display text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+                    <p className="font-sans text-2xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
                       π {formatPiAmount(displayAmount)}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -213,7 +213,7 @@ export function TrancheClaims({
                       {isClaiming ? (
                         <>
                           <Loader2
-                            className="h-4 w-4 animate-spin"
+                            className="size-4 animate-spin"
                             aria-hidden="true"
                           />
                           Claiming payout...

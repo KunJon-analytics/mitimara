@@ -160,7 +160,7 @@ const DepositBountyModal = ({
           {...props}
           disabled={disabled || isSessionPending}
         >
-          <Pi className="h-4 w-4" aria-hidden="true" />
+          <Pi className="size-4" aria-hidden="true" />
           Deposit π{formatPiForMemo(amount)} to Activate
         </Button>
       </CredenzaTrigger>
@@ -176,34 +176,34 @@ const DepositBountyModal = ({
           </CredenzaDescription>
         </CredenzaHeader>
 
-        <CredenzaBody className="space-y-4">
+        <CredenzaBody className="flex flex-col gap-4">
           <dl className="grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-sm border border-border bg-muted/40 p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <dt className="font-sans text-xs font-bold text-muted-foreground">
                 Payout Style
               </dt>
               <dd className="mt-1 font-semibold text-foreground">
                 {modeLabel}
               </dd>
             </div>
-            <div className="rounded-sm border border-border bg-muted/40 p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <dt className="font-sans text-xs font-bold text-muted-foreground">
                 Pi Pool
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
                 π {formatPiForMemo(amount)}
               </dd>
             </div>
-            <div className="rounded-sm border border-border bg-muted/40 p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <dt className="font-sans text-xs font-bold text-muted-foreground">
                 {feePercent}% Service Fee
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
                 π {formatPiForMemo(tax)}
               </dd>
             </div>
-            <div className="rounded-sm border border-border bg-muted/40 p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <dt className="font-sans text-xs font-bold text-muted-foreground">
                 Pi for Rewards
               </dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">
@@ -247,7 +247,7 @@ const DepositBountyModal = ({
         {!isPiBrowser ? (
           <CredenzaFooter>
             <Button type="button" onClick={onCopyPageUrl}>
-              <Copy className="h-4 w-4" aria-hidden="true" /> Copy Page URL
+              <Copy className="size-4" aria-hidden="true" /> Copy Page URL
             </Button>
             <CredenzaClose asChild>
               <Button variant="outline" type="button">
