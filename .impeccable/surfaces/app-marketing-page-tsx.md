@@ -2,23 +2,22 @@
 version: 1
 slug: "app-marketing-page-tsx"
 primary_target: "app/(marketing)/page.tsx"
-related_targets: ["app/(marketing)/donate/page.tsx","app/(marketing)/revenue-pots/page.tsx","app/(marketing)/blog/page.tsx","app/(content)/layout.tsx"]
+related_targets: ["app/(marketing)/donate/page.tsx","app/(marketing)/revenue-pots/page.tsx","app/(marketing)/trees/page.tsx","app/(marketing)/blog/page.tsx","app/(marketing)/docs/page.tsx","app/(content)/layout.tsx"]
 ---
 
 # MitiMara Public Site Surface Brief
 
-- **Scope:** Public site Phase 1 — Home (`/`), Donate (`/donate`), Revenue Pots (`/revenue-pots`), Blog (`/blog`, `/blog/[slug]`), About (`/about`), Roadmap (`/roadmap`), Legal (`/legal/*`), shared marketing navigation and footer.
-- **Mode:** Persuade (`/`, `/donate`, `/revenue-pots`) and Read (`/blog`, `/about`, `/roadmap`, `/legal/*`).
-- **Audience & Job:** Pi Browser mobile users on live Pi Mainnet evaluating MitiMara's 2-of-3 physical tree verification mechanism and taking working actions (sign in via Pi Browser, explore verified trees, inspect Revenue Pots, donate Pi).
-- **Proof:** Live database counts from `getSiteStats()` and `getPublicOpenPots()`, `ACTIVE_COUNTRIES` (`29`), domain rules in `config/rules.ts`, Pi Explorer wallet link, GitHub open-source repo, and published MDX guides.
-- **Constraints:** UI/UX only; keep backend/Prisma/Pi auth & payments untouched; preserve AdSense, circular `BrandLogo`, and light + dark mode; canonical `GLOSSARY.md` terms; no fabricated testimonials or dead "Coming Soon" buttons.
-- **Critique References:** `.impeccable/mocks/decision/challenger-depot-blind.png` and `.impeccable/reference/operate-c-depot-blind-courses-hero.webp`.
+- **Scope:** Public marketing & reading surfaces — Homepage (`/`), Donate (`/donate`), Open Pi Pools (`/revenue-pots`), Live Trees (`/trees`, `/trees/[treeId]`), Guides (`/blog`, `/blog/[slug]`), Technical Docs (`/docs`, `/docs/[slug]`), About (`/about`), Roadmap (`/roadmap`), Legal (`/legal/[slug]`), and Pi Sign-In callback (`/signin/callback`).
+- **Mode:** Persuade (with Read mode for `/blog/*`, `/docs/*`, `/about`, `/roadmap`, and `/legal/*`).
+- **Audience & Job:** Equal three-pillar front door for Everyday Planters & Farmers, Nearby Verifiers (Pi Pioneers), and Pi Donors & Local Sponsors — plus auditors/reviewers reading `/docs/*`. Understand the three ways to participate in five seconds and act immediately on mobile Pi Browser or desktop.
+- **Proof:** Live DB queries (`getSiteStats`, `getPublicOpenPots`, `getActiveRewardEpoch`, `getRecentVerifiedTrees`), `ACTIVE_COUNTRIES = 29`, exact `config/rules.ts` parameters in `/docs/*`, and real tree photos/GPS pins.
+- **Constraints:** Zero Prisma/migration changes, zero `lib/payments/*` settlement changes, zero `package.json`/`pnpm-lock.yaml` changes, 100% URL preservation, keep Google AdSense in `app/(content)/layout.tsx`, preserve `public/logo.svg` emblem via CSS mask, plain English on Layer 1 / exact math in `/docs/*`, strict Light/Dark separation, zero eyebrows above headings, zero fabricated claims/testimonials, zero emoji UI icons.
 
 ## Direction contract
 
-- **THESIS:** MitiMara's public site is a backlit woven Depot Destination Blind where stacked bias-cut cloth courses step visitors from live Pi Mainnet proof through the 2-of-3 physical Verification Quorum into working Pi Browser and Donate actions—refusing generic green SaaS cards and neon Web3 hype.
-- **OWN-WORLD:** Strict three-dye cloth palette (`#0E3A2E` bottle-green duck cloth, `#FFD200` chrome-yellow legends and primary actions, `#F2EFE6` bleached calico prose; backlit `#09221B`/`#0E3A2E` duck cloth ground in dark mode), condensed uppercase `Barlow Condensed` display paired with readable `Barlow` body and tabular numerals, `-10deg` bias-cut parallelogram controls with level text inside, stitched double-hairline course seams, punched brass-eyelet left binding rail, and rank-by-inversion where the lead panel alone prints dark on pale calico.
-- **STORY:** A mobile Pi Browser visitor sees live Mainnet totals and understands the 2 km 2-of-3 Verification Quorum within seconds, steps interactively through the 4-stage verification roll (including the mid-step stalled seam for pending trees awaiting a 2nd verifier), verifies open Pi Revenue Pot splits, and clicks directly into Start in Pi Browser, Explore Verified Trees, or Donate Pi.
-- **FIRST VIEWPORT:** Edge-to-edge bottle-green top trim bar (`MitiMara` circular tree emblem + wordmark, concise links, theme toggle, mobile menu) over a slim left brass-eyelet binding tape and an inverted bleached-calico lead course with display headline `"PLANT REAL TREES. VERIFY 2 OF 3. EARN PI."`, plain-language summary, and two bias-cut working buttons (`Start in Pi Browser` solid chrome yellow + `Explore Verified Trees` crisp bottle-green outline), directly above the stitched-seam bottle-green live Mainnet telemetry course and the opening of Stage 01 below the fold.
-- **FORM:** Depot Blind (`operate-c-depot-blind-courses`, competitive catalog alternate chosen by user); seed:776fefd9fb91bf22.
+- **THESIS:** Botanical Monograph replaces the dark transit-blind costume with a warm editorial herbarium-and-ledger surface where real tree survival and open Pi pools lead immediately, refusing both dark-locked crypto templates and generic SaaS card grids.
+- **OWN-WORLD:** Warm parchment light (`#F8F5EE` / `#FFFFFF` / `#174B36` moss / `#9A5B13` Pi ochre) and deep obsidian-loam dark (`#101311` / `#181D1A` / `#52D18A` lichen / `#F2B84B` honey gold), `Source Serif 4` editorial display paired with `Barlow` UI and `tabular-nums`, `8px–16px` hairline-bordered shadcn cards, and one committed deep-canopy 3-stage growth-ring panel.
+- **STORY:** A farmer, neighbor, or Pi donor understands all three ways to participate within five seconds, sees live Mainnet counts, 2-of-3 quorum proof, and 70/5/5/20 pool splits immediately, and opens Pi Browser, explores `/trees`, or funds Pi pools with one click.
+- **FIRST VIEWPORT:** Adaptive sticky masthead (5 links: `Trees`, `Pi Pools`, `Donate`, `Guides`, `Docs`, Light/Dark toggle, `Open App`) over sentence-case serif `<h1>` (`Plant trees. Verify nearby. Fund real growth.`), primary/secondary CTAs, inline Mainnet proof line, and an asymmetric 12-column Bento showcase (tall deep-canopy 3-stage Growth Rings card beside Open Pi Pools, 2-of-3 Neighbor Quorum, and 3-pillar index).
+- **FORM:** Botanical Monograph (Round 2 `IMPECCABLE’S PICK`, `botanical-monograph`), `seed:f21daca38fd942a8`.
 - **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
