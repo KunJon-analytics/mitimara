@@ -15,12 +15,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { buildDocArticleJsonLd } from "@/lib/seo/json-ld";
 import { BackButton } from "@/components/content/back-button";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
-import {
-  DepotButtonLabel,
-  depotOutlineAdaptiveBtnClass,
-  depotPrimaryBtnClass,
-} from "@/components/marketing/depot-primitives";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 type DocPageProps = {
   params: Promise<{ slug: string }>;
@@ -114,39 +109,27 @@ export default async function DocPage({ params }: DocPageProps) {
 
       <section
         aria-label="More technical documentation"
-        className="not-prose mt-12 border-t-2 border-dashed border-[#0e3a2e]/25 pt-8 dark:border-[#ffd200]/30"
+        className="not-prose mt-12 border-t border-border pt-8"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]">
-              Keep Reading the Rules
+          <div className="flex flex-col gap-1">
+            <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+              Keep reading the rules
             </h2>
-            <p className="mt-1 text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+            <p className="text-sm text-muted-foreground">
               Sibling reference pages, then live proof on Pi Mainnet.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/trees"
-              className={cn(
-                depotPrimaryBtnClass,
-                "inline-flex items-center justify-center",
-              )}
-            >
-              <DepotButtonLabel>
-                <span>Explore Live Trees</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </DepotButtonLabel>
-            </Link>
-            <Link
-              href="/revenue-pots"
-              className={cn(
-                depotOutlineAdaptiveBtnClass,
-                "inline-flex items-center justify-center",
-              )}
-            >
-              <DepotButtonLabel>Open Revenue Pots</DepotButtonLabel>
-            </Link>
+            <Button asChild>
+              <Link href="/trees">
+                Explore Live Trees
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/revenue-pots">Open Revenue Pots</Link>
+            </Button>
           </div>
         </div>
 
@@ -156,26 +139,18 @@ export default async function DocPage({ params }: DocPageProps) {
             className="mt-6 flex flex-wrap items-center gap-3"
           >
             {prevDoc ? (
-              <Link
-                href={`/docs/${prevDoc.slug}`}
-                className={cn(
-                  depotOutlineAdaptiveBtnClass,
-                  "inline-flex items-center justify-center",
-                )}
-              >
-                <DepotButtonLabel>Previous: {prevDoc.metadata.title}</DepotButtonLabel>
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={`/docs/${prevDoc.slug}`}>
+                  Previous: {prevDoc.metadata.title}
+                </Link>
+              </Button>
             ) : null}
             {nextDoc ? (
-              <Link
-                href={`/docs/${nextDoc.slug}`}
-                className={cn(
-                  depotOutlineAdaptiveBtnClass,
-                  "inline-flex items-center justify-center",
-                )}
-              >
-                <DepotButtonLabel>Next: {nextDoc.metadata.title}</DepotButtonLabel>
-              </Link>
+              <Button asChild variant="outline">
+                <Link href={`/docs/${nextDoc.slug}`}>
+                  Next: {nextDoc.metadata.title}
+                </Link>
+              </Button>
             ) : null}
           </nav>
         )}
@@ -186,10 +161,10 @@ export default async function DocPage({ params }: DocPageProps) {
               <li key={sibling.slug}>
                 <Link
                   href={`/docs/${sibling.slug}`}
-                  className="depot-label inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline-offset-4 hover:underline dark:text-[var(--depot-yellow)]"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   <span>{sibling.metadata.title}</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </li>
             ))}

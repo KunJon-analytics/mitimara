@@ -1,13 +1,10 @@
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
 
-import {
-  DepotButtonLabel,
-  DepotCourse,
-  depotOutlineOnCalicoBtnClass,
-} from "@/components/marketing/depot-primitives";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getRecentVerifiedTrees } from "@/lib/queries";
-import { cn } from "@/lib/utils";
 
 export async function RecentVerifiedTrees() {
   const trees = await getRecentVerifiedTrees(4);
@@ -17,89 +14,87 @@ export async function RecentVerifiedTrees() {
   }
 
   return (
-    <DepotCourse tone="calico" className="py-10 sm:py-14">
-      <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-calico-ink)] sm:text-5xl">
-            Recent Confirmed Trees
-          </h2>
-          <p className="mt-2 max-w-[54ch] text-sm text-[var(--depot-calico-muted)] sm:text-base">
-            Real plantings confirmed by neighbors with fresh photos. Open any
-            tree to see its live photos and pinned location.
-          </p>
+    <section className="border-b border-border bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-2">
+            <h2 className="font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              Recent confirmed trees
+            </h2>
+            <p className="max-w-[54ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Real plantings confirmed by neighbors with fresh photos. Open any
+              tree to see its live photos and pinned location.
+            </p>
+          </div>
+
+          <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
+            <Link href="/trees">
+              Explore Trees Map
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
 
-        <Link
-          href="/trees"
-          className={cn(
-            depotOutlineOnCalicoBtnClass,
-            "inline-flex w-full shrink-0 items-center justify-center sm:w-auto",
-          )}
-        >
-          <DepotButtonLabel>
-            <span>Explore Trees Map</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </DepotButtonLabel>
-        </Link>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {trees.map((tree) => {
+            const shortId = tree.id.slice(-6);
+            const imageUrl = tree.mediaEvidence[0]?.url;
+
+            return (
+              <li key={tree.id} className="min-w-0">
+                <Card className="flex h-full flex-col overflow-hidden">
+                  <Link href={`/trees/${tree.id}`} className="block">
+                    {imageUrl ? (
+                      <div className="border-b border-border bg-muted">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={imageUrl}
+                          alt={`Confirmed Tree #${shortId} planted by @${tree.planter.username}`}
+                          className="aspect-[16/10] w-full object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                    ) : null}
+                    <div className="flex flex-col gap-2 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-serif text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                          Tree #{shortId}
+                        </h3>
+                        <Badge variant="success" className="tabular-nums">
+                          {tree._count.verifications} checks
+                        </Badge>
+                      </div>
+                      <p className="text-xs font-medium text-muted-foreground">
+                        @{tree.planter.username} ·{" "}
+                        <span className="tabular-nums">
+                          {new Date(tree.createdAt).toLocaleDateString()}
+                        </span>
+                      </p>
+                      <p className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+                        <MapPin
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        {tree.latitude.toFixed(3)}, {tree.longitude.toFixed(3)}
+                      </p>
+                    </div>
+                  </Link>
+
+                  <div className="border-t border-border px-4 py-3">
+                    <Link
+                      href={`/trees/${tree.id}`}
+                      className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    >
+                      See photos
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {trees.map((tree) => {
-          const shortId = tree.id.slice(-6);
-          const imageUrl = tree.mediaEvidence[0]?.url;
-
-          return (
-            <li
-              key={tree.id}
-              className="flex flex-col justify-between border border-[#0b2d23]/30 bg-[#f7f4ec] text-[var(--depot-calico-ink)]"
-            >
-              <div>
-                {imageUrl ? (
-                  <div className="border-b border-[#0b2d23]/20 bg-[#e7e2d4]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={imageUrl}
-                      alt={`Confirmed Tree #${shortId} planted by @${tree.planter.username}`}
-                      className="aspect-[16/10] w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                ) : null}
-                <div className="space-y-2 p-4">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="depot-display text-xl font-bold text-[var(--depot-calico-ink)] tabular-nums">
-                      Tree #{shortId}
-                    </h3>
-                    <span className="depot-label text-xs font-bold text-[var(--depot-green)] tabular-nums">
-                      {tree._count.verifications} checks
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium text-[var(--depot-calico-muted)]">
-                    @{tree.planter.username} ·{" "}
-                    <span className="tabular-nums">
-                      {new Date(tree.createdAt).toLocaleDateString()}
-                    </span>
-                  </p>
-                  <p className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-[var(--depot-calico-muted)]">
-                    <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    {tree.latitude.toFixed(3)}, {tree.longitude.toFixed(3)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="border-t border-dashed border-[#0e3a2e]/20 px-4 py-3">
-                <Link
-                  href={`/trees/${tree.id}`}
-                  className="depot-label inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-green)]"
-                >
-                  <span>See Photos</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </DepotCourse>
+    </section>
   );
 }

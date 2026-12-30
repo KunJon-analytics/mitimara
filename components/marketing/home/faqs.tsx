@@ -17,7 +17,6 @@ import {
   treeLogicConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { DepotCourse } from "@/components/marketing/depot-primitives";
 
 type FAQItem = {
   question: string;
@@ -96,65 +95,67 @@ const content: FAQItem[] = [
 
 export function FAQs() {
   return (
-    <DepotCourse id="faq" tone="prose" className="py-10 sm:py-14">
-      <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-4">
-          <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)] sm:text-4xl">
-            Frequently Asked Questions
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
-            Can&apos;t find what you need? Reach the community on{" "}
-            <Link
-              href="/telegram"
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 dark:text-[var(--depot-yellow)]"
-            >
-              Telegram
-            </Link>{" "}
-            or browse the{" "}
-            <Link
-              href="/blog"
-              className="font-semibold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 dark:text-[var(--depot-yellow)]"
-            >
-              Guides
-            </Link>
-            .
-          </p>
-        </div>
-
-        <div className="lg:col-span-8">
-          <Accordion
-            type="single"
-            collapsible
-            className="w-full border-y border-[var(--depot-green)]/25 dark:border-[#ffd200]/30"
-          >
-            {content.map((faq, i) => (
-              <AccordionItem
-                key={faq.question}
-                value={`item-${i}`}
-                className="border-b border-dashed border-[var(--depot-green)]/25 last:border-b-0 dark:border-[#ffd200]/25"
+    <section id="faq" className="bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="flex flex-col gap-3 lg:col-span-4">
+            <h2 className="font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              Frequently asked questions
+            </h2>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Can&apos;t find what you need? Reach the community on{" "}
+              <Link
+                href="/telegram"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
               >
-                <AccordionTrigger className="py-4 text-left text-base font-semibold text-[var(--depot-calico-ink)] hover:text-[var(--depot-green)] hover:no-underline dark:text-[var(--depot-prose-ink)] dark:hover:text-[var(--depot-yellow)]">
-                  {faq.question}
-                </AccordionTrigger>
-                <AccordionContent className="pb-5 text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
-                  <p className="max-w-[65ch]">{faq.answer}</p>
-                  {faq.link ? (
-                    <Link
-                      href={faq.link.href}
-                      className="depot-label mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 dark:text-[var(--depot-yellow)]"
-                    >
-                      <span>{faq.link.label}</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Link>
-                  ) : null}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+                Telegram
+              </Link>{" "}
+              or browse the{" "}
+              <Link
+                href="/blog"
+                className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+              >
+                Guides
+              </Link>
+              .
+            </p>
+          </div>
+
+          <div className="lg:col-span-8">
+            <Accordion
+              type="single"
+              collapsible
+              className="w-full rounded-xl border border-border bg-card px-4 text-card-foreground sm:px-6"
+            >
+              {content.map((faq, i) => (
+                <AccordionItem
+                  key={faq.question}
+                  value={`item-${i}`}
+                  className="border-b border-border last:border-b-0"
+                >
+                  <AccordionTrigger className="py-4 text-left text-base font-medium text-foreground hover:no-underline">
+                    {faq.question}
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                    <p className="max-w-[65ch]">{faq.answer}</p>
+                    {faq.link ? (
+                      <Link
+                        href={faq.link.href}
+                        className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                      >
+                        <span>{faq.link.label}</span>
+                        <ArrowUpRight className="size-4" aria-hidden="true" />
+                      </Link>
+                    ) : null}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
         </div>
       </div>
-    </DepotCourse>
+    </section>
   );
 }

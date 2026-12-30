@@ -1,26 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Trees } from "lucide-react";
+import { Check } from "lucide-react";
 
+import PaymentButton from "@/components/payments/payment-button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import {
+  Field,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control";
 import { operationalPointsConfig, subscriptionConfig } from "@/config/rules";
 import { pots } from "@/lib/pots/constants";
 import { cn } from "@/lib/utils";
-import PaymentButton from "@/components/payments/payment-button";
-import {
-  DepotCourse,
-  depotOutlineOnCalicoBtnClass,
-  depotPrimaryBtnClass,
-  depotPrimaryBtnOnCalicoClass,
-} from "@/components/marketing/depot-primitives";
 
-const quickAmounts = [
-  { amount: 10, label: "Starter Grove" },
-  { amount: 25, label: "Neighborhood Grove" },
-  { amount: 50, label: "Community Plot" },
-  { amount: 100, label: "Watershed Grant" },
+const amountOptions = ["5", "10", "25", "50", "custom"] as const;
+type AmountOption = (typeof amountOptions)[number];
+
+const splitColors = [
+  "bg-primary",
+  "bg-pi",
+  "bg-info",
+  "bg-muted-foreground/45",
 ] as const;
 
 const poolSplit = [...pots]
@@ -29,160 +35,181 @@ const poolSplit = [...pots]
     fraction: Number(pot.revenueFraction ?? 0),
   }))
   .filter((pot) => Number.isFinite(pot.fraction) && pot.fraction > 0)
-  .sort((a, b) => b.fraction - a.fraction)
+  .sort((a, b) => b.fraction - a.fraction || a.name.localeCompare(b.name))
   .map((pot) => ({
     name: pot.name,
     pct: Math.round(pot.fraction * 100),
   }));
 
+const supporterBenefits = [
+  `${subscriptionConfig.fee} Pi a month splits 100% across the four open pools.`,
+  `Adds +${subscriptionConfig.userPointsPerPi} activity points and ${operationalPointsConfig.supporterDurationDays} days of Supporter status.`,
+  `${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips while active.`,
+  "Adds no reward shares, so it never reduces what planters and checkers earn.",
+] as const;
+
 export function DonationOptions() {
-  const [customAmount, setCustomAmount] = useState(1);
+  const [selection, setSelection] = useState<AmountOption>("10");
+  const [customAmount, setCustomAmount] = useState("");
+
+  const parsedCustom = Number(customAmount);
   const safeAmount =
-    Number.isFinite(customAmount) && customAmount > 0 ? customAmount : 0;
+    selection === "custom"
+      ? Number.isFinite(parsedCustom) && parsedCustom > 0
+        ? parsedCustom
+        : 0
+      : Number(selection);
 
   return (
-    <DepotCourse id="one-time-impact" tone="green" className="py-10 sm:py-14">
-      <div className="mb-8 max-w-[60ch]">
-        <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-yellow)] sm:text-5xl">
-          Make a One-Time Gift
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--depot-on-green-muted)] sm:text-base">
-          Pick a preset or enter your own amount. Every Pi splits across the
-          four open pools right away, and you can follow each balance live.
-        </p>
-      </div>
+    <section id="one-time-impact" className="border-b border-border bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Card className="flex flex-col gap-6 p-6 sm:p-8 lg:col-span-7">
+            <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Choose your one-time gift
+            </h2>
 
-      <div className="grid gap-8 lg:grid-cols-12">
-        <div className="border border-[#ffd200]/45 bg-[#09271f]/60 p-6 sm:p-8 lg:col-span-7">
-          <h3 className="depot-display pb-4 text-2xl font-extrabold text-[var(--depot-on-green)]">
-            Quick Donations
-          </h3>
-          <ul className="divide-y divide-dashed divide-[#ffd200]/30">
-            {quickAmounts.map((option) => (
-              <li
-                key={option.amount}
-                className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <Trees
-                    aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-[var(--depot-yellow)]"
-                  />
-                  <div>
-                    <p className="depot-display text-2xl font-bold text-[var(--depot-yellow)] tabular-nums">
-                      π {option.amount}
-                    </p>
-                    <p className="text-xs text-[var(--depot-on-green-muted)]">
-                      {option.label}
-                    </p>
-                  </div>
-                </div>
+            <SegmentedControl
+              value={selection}
+              onValueChange={(value) => setSelection(value as AmountOption)}
+              aria-label="One-time donation amount"
+              className="grid w-full grid-cols-3 gap-1 sm:grid-cols-5"
+            >
+              {amountOptions.map((amount) => (
+                <SegmentedControlItem key={amount} value={amount}>
+                  {amount === "custom" ? "Custom" : `${amount} Pi`}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
 
-                <PaymentButton
-                  purpose="donate"
-                  size="sm"
-                  className={cn(
-                    depotPrimaryBtnClass,
-                    "min-h-10 px-5 py-2 text-xs sm:w-auto"
-                  )}
-                  buttonText="Donate"
-                  defaultAmount={option.amount}
+            {selection === "custom" ? (
+              <Field>
+                <FieldLabel htmlFor="custom-pi-donation">
+                  Custom Pi amount
+                </FieldLabel>
+                <Input
+                  id="custom-pi-donation"
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="Enter amount..."
+                  value={customAmount}
+                  onChange={(e) => setCustomAmount(e.target.value)}
+                  className="tabular-nums"
                 />
-              </li>
-            ))}
-          </ul>
-        </div>
+              </Field>
+            ) : null}
 
-        <div className="depot-weave-calico flex flex-col justify-between p-6 text-[var(--depot-calico-ink)] sm:p-8 lg:col-span-5">
-          <div className="space-y-5">
-            <h3 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)]">
-              Custom Amount
-            </h3>
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary/40 p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Where your gift goes
+                </h3>
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                  100% to open pools
+                </span>
+              </div>
 
-            <div className="space-y-2">
-              <Label
-                htmlFor="custom-pi-donation"
-                className="depot-label text-xs font-bold text-[var(--depot-calico-ink)]"
+              <div
+                aria-hidden="true"
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
               >
-                Enter Pi Amount
-              </Label>
-              <Input
-                id="custom-pi-donation"
-                type="number"
-                min={1}
-                step={1}
-                placeholder="Enter amount..."
-                value={customAmount || ""}
-                onChange={(e) => setCustomAmount(Number(e.target.value))}
-                className="h-12 rounded-none border-[1.5px] border-[var(--depot-green)] bg-white/80 text-lg font-bold text-[var(--depot-calico-ink)] tabular-nums focus-visible:ring-[var(--depot-yellow)]"
-              />
-            </div>
+                {poolSplit.map((pool, index) => (
+                  <span
+                    key={pool.name}
+                    className={cn(
+                      "h-full",
+                      splitColors[index % splitColors.length]
+                    )}
+                    style={{ width: `${pool.pct}%` }}
+                  />
+                ))}
+              </div>
 
-            {safeAmount > 0 ? (
-              <div className="space-y-3 border-y border-dashed border-[#0e3a2e]/30 py-4">
-                <p className="depot-label text-xs font-bold text-[var(--depot-green)]">
-                  Where Your Gift Goes
-                </p>
-                <ul className="divide-y divide-dashed divide-[#0e3a2e]/20 text-sm">
-                  {poolSplit.map((pool) => (
-                    <li
-                      key={pool.name}
-                      className="flex items-baseline justify-between gap-3 py-2"
-                    >
-                      <span className="text-[var(--depot-calico-ink)]">
+              <ul className="flex flex-col gap-2 text-sm tabular-nums">
+                {poolSplit.map((pool, index) => (
+                  <li
+                    key={pool.name}
+                    className="flex items-baseline justify-between gap-3"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          splitColors[index % splitColors.length]
+                        )}
+                      />
+                      <span className="truncate text-muted-foreground">
                         {pool.name}
                       </span>
-                      <span className="shrink-0 whitespace-nowrap font-bold text-[var(--depot-green)] tabular-nums">
-                        π {((safeAmount * pool.pct) / 100).toFixed(2)}{" "}
-                        <span className="text-xs font-semibold text-[var(--depot-calico-muted)]">
-                          ({pool.pct}%)
-                        </span>
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap font-medium text-foreground">
+                      π {((safeAmount * pool.pct) / 100).toFixed(2)}
+                      <span className="ml-1 text-xs font-normal text-muted-foreground">
+                        ({pool.pct}%)
                       </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-xs leading-relaxed text-[var(--depot-calico-muted)]">
-                  100% of your one-time gift funds these open pools. One-time
-                  gifts do not add points.
-                </p>
-              </div>
-            ) : (
-              <p className="border-y border-dashed border-[#0e3a2e]/30 py-4 text-sm text-[var(--depot-calico-muted)]">
-                Enter at least 1 Pi to see how your gift splits across the four
-                open pools.
-              </p>
-            )}
-          </div>
+                    </span>
+                  </li>
+                ))}
+              </ul>
 
-          <div className="space-y-3 pt-6">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                100% of your one-time gift funds these open pools. One-time gifts
+                do not add points.
+              </p>
+            </div>
+
             <PaymentButton
               purpose="donate"
+              variant="pi"
               size="lg"
-              className={cn(depotPrimaryBtnOnCalicoClass, "w-full")}
+              className="w-full"
               disabled={safeAmount <= 0}
               buttonText={
-                safeAmount > 0 ? `Donate ${safeAmount} Pi` : "Enter Pi Amount"
+                safeAmount > 0 ? `Donate ${safeAmount} Pi` : "Enter Pi amount"
               }
               defaultAmount={safeAmount}
             />
+          </Card>
+
+          <Card className="flex flex-col justify-between gap-6 bg-secondary/50 p-6 sm:p-8 lg:col-span-5">
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                    1 Pi Supporter
+                  </h2>
+                  <Badge variant="pi">Optional monthly perk</Badge>
+                </div>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  A separate monthly subscription. One-time gifts add no points.
+                </p>
+              </div>
+
+              <ul className="flex flex-col gap-3 text-sm">
+                {supporterBenefits.map((benefit) => (
+                  <li key={benefit} className="flex items-start gap-3">
+                    <Check
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-primary"
+                    />
+                    <span className="text-foreground">{benefit}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             <PaymentButton
               purpose="subscribe"
               variant="outline"
               size="lg"
-              className={cn(depotOutlineOnCalicoBtnClass, "w-full")}
+              className="w-full"
               buttonText={`Become a ${subscriptionConfig.fee} Pi Supporter`}
             />
-            <p className="text-xs leading-relaxed text-[var(--depot-calico-muted)]">
-              Separate from a one-time gift: the {subscriptionConfig.fee} Pi
-              Supporter subscription adds +
-              {subscriptionConfig.userPointsPerPi} activity points,{" "}
-              {operationalPointsConfig.supporterDurationDays} days of Supporter
-              status, and {operationalPointsConfig.supporterFreeAiRecs} free AI
-              tree tips.
-            </p>
-          </div>
+          </Card>
         </div>
       </div>
-    </DepotCourse>
+    </section>
   );
 }

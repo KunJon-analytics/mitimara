@@ -74,10 +74,12 @@ describe("resolveCodeHighlight", () => {
 });
 
 describe("content readability static contracts", () => {
-  it("RelatedGuidesCta opts out of prose and uses the on-green outline button", () => {
+  it("RelatedGuidesCta opts out of prose and uses the canopy surface", () => {
     const source = read("components/content/related-guides-cta.tsx");
     expect(source).toContain("not-prose");
-    expect(source).toContain("depotOutlineOnGreenBtnClass");
+    expect(source).toContain("bg-canopy");
+    expect(source).not.toContain("depot-primitives");
+    expect(source).not.toContain("depotOutlineOnGreenBtnClass");
     expect(source).not.toContain("depotOutlineAdaptiveBtnClass");
   });
 
@@ -89,7 +91,7 @@ describe("content readability static contracts", () => {
     expect(source).toContain("p-0");
   });
 
-  it("Timeline uses an opaque Depot bottle-green blur placeholder, not neon green", () => {
+  it("Timeline uses an opaque dark-forest blur placeholder, not neon green", () => {
     const source = read("components/content/timeline.tsx");
     expect(source).not.toContain("WjR9aw");
 
@@ -147,39 +149,41 @@ describe("content readability static contracts", () => {
 
   it("ContentContainer scopes prose styles and does not override code colors via prose-code utilities", () => {
     const source = read("components/content/content-container.tsx");
-    expect(source).toContain("depot-prose");
+    expect(source).toContain("monograph-prose");
+    expect(source).not.toContain("depot-prose");
     expect(source).not.toContain("prose-code:bg-");
     expect(source).not.toContain("prose-code:text-");
   });
 
-  it("globals.css defines prose tokens at root/dark and Sugar High tokens for code blocks", () => {
+  it("globals.css defines canopy prose tokens at root/dark and Sugar High tokens for code blocks", () => {
     const css = read("app/globals.css");
     const rootBlock = css.match(/:root\s*\{[\s\S]*?\n  \}/);
     const darkBlock = css.match(/\.dark\s*\{[\s\S]*?\n  \}/);
-    expect(rootBlock?.[0]).toContain("--depot-prose-bg");
-    expect(rootBlock?.[0]).toContain("--depot-prose-ink");
-    expect(darkBlock?.[0]).toContain("--depot-prose-bg");
-    expect(darkBlock?.[0]).toContain("--depot-prose-ink");
+    expect(rootBlock?.[0]).toContain("--canopy");
+    expect(rootBlock?.[0]).toContain("--canopy-foreground");
+    expect(darkBlock?.[0]).toContain("--canopy");
+    expect(darkBlock?.[0]).toContain("--canopy-foreground");
 
     const preRule = css.match(
-      /\.depot-prose pre:not\([^{]*\{[^}]*\}/,
+      /\.monograph-prose pre:not\([^{]*\{[^}]*\}/,
     );
     expect(preRule?.[0]).toContain("--sh-identifier");
     expect(preRule?.[0]).toContain("--sh-keyword");
   });
 
-  it("globals.css guards depot-prose code rules with not-prose escape hatch and wraps language-plain", () => {
+  it("globals.css guards monograph-prose code rules with not-prose escape hatch and wraps language-plain", () => {
     const css = read("app/globals.css");
     const escape = ':not(:where([class~="not-prose"], [class~="not-prose"] *))';
 
+    expect(css).not.toContain(".depot-prose");
+
     const rulePatterns = [
-      /\.depot-prose pre[^{]*\{[^}]*--sh-identifier/,
-      /\.dark \.depot-prose pre[^{]*\{[^}]*border-color/,
-      /\.depot-prose pre code[^{]*\{[^}]*white-space: pre;/,
-      /\.depot-prose pre code\.language-plain[\s\S]*?\{[^}]*overflow-wrap: anywhere;/,
-      /\.depot-prose code[^{]*::before[\s\S]*?\{[^}]*content: none;/,
-      /\.depot-prose :not\(pre\) > code[^{]*\{[^}]*background-color: #e7e2d4;/,
-      /\.dark \.depot-prose :not\(pre\) > code[^{]*\{[^}]*background-color: #09271f;/,
+      /\.monograph-prose pre[^{]*\{[^}]*--sh-identifier/,
+      /\.monograph-prose pre code[^{]*\{[^}]*white-space: pre;/,
+      /\.monograph-prose pre code\.language-plain[\s\S]*?\{[^}]*overflow-wrap: anywhere;/,
+      /\.monograph-prose code[^{]*::before[\s\S]*?\{[^}]*content: none;/,
+      /\.monograph-prose :not\(pre\) > code[^{]*\{[^}]*background-color: hsl\(var\(--muted\)\);/,
+      /\.dark \.monograph-prose :not\(pre\) > code[^{]*\{[^}]*background-color: hsl\(var\(--canopy\)\);/,
     ];
 
     for (const pattern of rulePatterns) {
@@ -191,7 +195,7 @@ describe("content readability static contracts", () => {
 
     const plaintextRule =
       css.match(
-        /\.depot-prose pre code\.language-plain[\s\S]*?\{[^}]*overflow-wrap: anywhere;[^}]*\}/,
+        /\.monograph-prose pre code\.language-plain[\s\S]*?\{[^}]*overflow-wrap: anywhere;[^}]*\}/,
       )?.[0] ?? "";
     expect(plaintextRule).toContain(`.language-plain${escape}`);
     expect(plaintextRule).toContain(`.language-plaintext${escape}`);

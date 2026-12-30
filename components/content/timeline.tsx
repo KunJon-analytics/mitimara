@@ -18,21 +18,19 @@ export function Timeline({
 }: TimelineProps) {
   return (
     <div className="grid gap-10">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--depot-green)]/25 pb-6 dark:border-[#ffd200]/30">
-        <div className="space-y-2">
-          <h1 className="depot-display text-[clamp(2.4rem,7vw,4rem)] font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-serif text-[clamp(2.5rem,7vw,4.5rem)] font-semibold leading-[1.06] tracking-[-0.025em] text-foreground [text-wrap:balance]">
             {title}
           </h1>
-          <p className="max-w-[58ch] text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
+          <p className="max-w-[58ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
             {description}
           </p>
         </div>
         {actions ? <div>{actions}</div> : null}
       </div>
 
-      <div className="divide-y divide-dashed divide-[#0e3a2e]/25 dark:divide-[#ffd200]/25">
-        {children}
-      </div>
+      <div className="flex flex-col divide-y divide-border">{children}</div>
     </div>
   );
 }
@@ -59,9 +57,9 @@ function Article({
       <div className="md:col-span-5">
         <Link
           href={href}
-          className="block overflow-hidden border border-[var(--depot-green)]/30 bg-[var(--depot-calico-band)] p-1.5 dark:border-[#ffd200]/35 dark:bg-[#09271f]"
+          className="block overflow-hidden rounded-xl border border-border bg-secondary p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-          <div className="relative aspect-video w-full overflow-hidden">
+          <div className="relative aspect-video w-full overflow-hidden rounded-lg">
             <Image
               src={imageSrc}
               fill
@@ -78,13 +76,13 @@ function Article({
       </div>
 
       <div className="flex flex-col justify-center gap-3 md:col-span-7">
-        <time className="depot-label text-xs font-bold text-[var(--depot-green)] tabular-nums dark:text-[var(--depot-yellow)]">
+        <time className="text-xs font-medium text-primary tabular-nums">
           {formatDate(publishedAt)}
         </time>
-        <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-prose-ink)] sm:text-3xl">
+        <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           <Link
             href={href}
-            className="hover:underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+            className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {title}
           </Link>

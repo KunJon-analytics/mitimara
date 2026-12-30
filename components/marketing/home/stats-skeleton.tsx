@@ -1,24 +1,22 @@
-import { DepotCourse } from "@/components/marketing/depot-primitives";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const StatsSkeleton = () => {
   return (
-    <DepotCourse tone="green" className="py-8 sm:py-10">
-      <div className="flex items-center justify-between pb-5">
-        <div className="h-4 w-44 animate-pulse bg-[#ffd200]/25" />
-        <div className="h-4 w-32 animate-pulse bg-[#f2efe6]/20" />
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div
-            key={`stats-skeleton-${i}`}
-            className="border border-[#ffd200]/30 bg-[#09271f]/55 px-4 py-4 sm:px-5 sm:py-5"
-          >
-            <div className="h-9 w-20 animate-pulse bg-[#ffd200]/25" />
-            <div className="mt-2 h-3.5 w-24 animate-pulse bg-[#f2efe6]/20" />
+    <section className="border-b border-border bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+        <div className="grid gap-4 lg:grid-cols-12">
+          <Skeleton className="min-h-[360px] w-full rounded-xl lg:col-span-5" />
+          <div className="flex flex-col gap-4 lg:col-span-4">
+            <Skeleton className="h-48 w-full rounded-xl" />
+            <Skeleton className="h-40 w-full rounded-xl" />
           </div>
-        ))}
+          <div className="flex flex-col gap-4 lg:col-span-3">
+            <Skeleton className="h-56 w-full flex-1 rounded-xl" />
+            <Skeleton className="h-28 w-full rounded-xl" />
+          </div>
+        </div>
       </div>
-    </DepotCourse>
+    </section>
   );
 };
 

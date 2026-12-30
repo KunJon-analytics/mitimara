@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 
 import type { ButtonProps } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import useCurrentSession from "@/components/providers/session-provider";
 import LoginModal from "@/components/auth/login-modal";
 
@@ -30,7 +29,7 @@ export function LoginButton({
 
   if (session.isLoggedIn) {
     return (
-      <Button asChild className={cn("rounded-full", className)} {...props}>
+      <Button asChild className={className} {...props}>
         <Link href="/app">
           <span className="inline-flex items-center justify-center gap-2">
             {loggedInText ?? buttonText ?? "Get Started"}

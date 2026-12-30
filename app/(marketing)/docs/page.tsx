@@ -9,16 +9,11 @@ import {
 } from "@/app/shared-metadata";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
-import {
-  DepotButtonLabel,
-  DepotCourse,
-  depotOutlineAdaptiveBtnClass,
-  depotPrimaryBtnClass,
-} from "@/components/marketing/depot-primitives";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { env } from "@/env.mjs";
 import { getDocPosts } from "@/lib/content/utils";
 import { buildDocsDirectoryJsonLd } from "@/lib/seo/json-ld";
-import { cn } from "@/lib/utils";
 
 const docsTitle = "Technical Documentation";
 const docsDescription =
@@ -52,33 +47,33 @@ export default function DocsPage() {
   const docs = getDocPosts();
 
   return (
-    <>
-      <JsonLd
-        data={buildDocsDirectoryJsonLd(env.NEXT_PUBLIC_APP_URL, docs.length)}
-      />
-      <DepotCourse tone="calico" seamTop={false} className="py-10 sm:py-14">
-        <div className="mx-auto w-full max-w-4xl">
+    <section className="bg-background">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <JsonLd
+          data={buildDocsDirectoryJsonLd(env.NEXT_PUBLIC_APP_URL, docs.length)}
+        />
+        <div className="flex flex-col gap-4">
           <Breadcrumbs
             items={[
               { label: "Home", href: "/" },
               { label: "Docs" },
             ]}
           />
-          <h1 className="depot-display text-4xl font-extrabold leading-none text-[var(--depot-calico-ink)] sm:text-5xl">
+          <h1 className="font-serif text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
             Technical Documentation
           </h1>
-          <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-[var(--depot-calico-muted)] sm:text-lg">
+          <p className="max-w-[65ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
             New to MitiMara? Start with the plain-English{" "}
             <Link
               href="/blog"
-              className="font-bold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80"
+              className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
             >
               Blog &amp; Field Guides
             </Link>
             , then see real plantings on the live{" "}
             <Link
               href="/trees"
-              className="font-bold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80"
+              className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
             >
               Trees Map
             </Link>
@@ -87,72 +82,49 @@ export default function DocsPage() {
             evaluators, Stewards, and anyone who wants the fine print.
           </p>
         </div>
-      </DepotCourse>
 
-      <DepotCourse tone="prose" seamTop={false} className="py-10 sm:py-14">
-        <div className="mx-auto w-full max-w-4xl">
-          <ul className="m-0 grid list-none gap-5 p-0">
-            {docs.map((doc) => (
-              <li
-                key={doc.slug}
-                className="flex flex-col justify-between gap-4 border border-[#0e3a2e]/25 bg-[#f7f4ec] p-6 text-[var(--depot-calico-ink)] dark:border-[#ffd200]/30 dark:bg-[#09271f]/65 dark:text-[var(--depot-on-green)]"
-              >
-                <div>
-                  <h2 className="depot-display text-2xl font-bold leading-tight">
+        <ul className="m-0 grid list-none gap-5 p-0">
+          {docs.map((doc) => (
+            <li key={doc.slug}>
+              <Card className="flex flex-col justify-between gap-4 p-6">
+                <div className="flex flex-col gap-2">
+                  <h2 className="font-serif text-2xl font-semibold leading-tight tracking-tight text-foreground">
                     {doc.metadata.title}
                   </h2>
                   {doc.metadata.category ? (
-                    <p className="depot-label mt-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--depot-calico-muted)] dark:text-[var(--depot-on-green-muted)]">
+                    <p className="text-xs font-medium text-muted-foreground">
                       {doc.metadata.category}
                     </p>
                   ) : null}
-                  <p className="mt-2 max-w-[65ch] text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-on-green-muted)] sm:text-base">
+                  <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
                     {doc.metadata.summary}
                   </p>
                 </div>
                 <div>
-                  <Link
-                    href={`/docs/${doc.slug}`}
-                    className={cn(
-                      depotOutlineAdaptiveBtnClass,
-                      "inline-flex items-center justify-center",
-                    )}
-                  >
-                    <DepotButtonLabel>
-                      <span>Read Documentation</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </DepotButtonLabel>
-                  </Link>
+                  <Button asChild variant="outline">
+                    <Link href={`/docs/${doc.slug}`}>
+                      Read Documentation
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
                 </div>
-              </li>
-            ))}
-          </ul>
+              </Card>
+            </li>
+          ))}
+        </ul>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link
-              href="/trees"
-              className={cn(
-                depotPrimaryBtnClass,
-                "inline-flex items-center justify-center",
-              )}
-            >
-              <DepotButtonLabel>
-                <span>Explore Live Trees</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </DepotButtonLabel>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button asChild>
+            <Link href="/trees">
+              Explore Live Trees
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
-            <Link
-              href="/blog"
-              className={cn(
-                depotOutlineAdaptiveBtnClass,
-                "inline-flex items-center justify-center",
-              )}
-            >
-              <DepotButtonLabel>Read Field Guides</DepotButtonLabel>
-            </Link>
-          </div>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/blog">Read Field Guides</Link>
+          </Button>
         </div>
-      </DepotCourse>
-    </>
+      </div>
+    </section>
   );
 }

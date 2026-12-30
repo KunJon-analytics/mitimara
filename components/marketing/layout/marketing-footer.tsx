@@ -6,7 +6,6 @@ import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { ModeToggle } from "@/components/common/mode-toggle";
 import PaymentButton from "@/components/payments/payment-button";
-import { depotOutlineOnGreenBtnClass } from "@/components/marketing/depot-primitives";
 import { BrandName } from "./brand-name";
 import { SocialIconButton } from "./social-icon-button";
 
@@ -18,16 +17,15 @@ export function MarketingFooter({ className }: Props) {
   return (
     <footer
       className={cn(
-        "w-full border-t border-[var(--depot-yellow)]/35 bg-[var(--depot-green-deep)] text-[var(--depot-on-green)]",
+        "w-full border-t border-border bg-secondary/40 text-foreground",
         className
       )}
     >
-      <div aria-hidden="true" className="depot-seam-on-green" />
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
           <div className="col-span-2 flex flex-col gap-4">
-            <BrandName variant="depot" />
-            <p className="max-w-sm text-sm leading-relaxed text-[var(--depot-on-green-muted)]">
+            <BrandName />
+            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
               Plant trees where you live, check nearby trees with a fresh photo,
               or fund local tree growth with Pi. Live on Pi Mainnet across{" "}
               {ACTIVE_COUNTRIES} countries, with every tree and open pool
@@ -37,12 +35,12 @@ export function MarketingFooter({ className }: Props) {
               {socialsConfig.map(({ title, href, icon }) => (
                 <SocialIconButton key={title} {...{ href, icon, title }} />
               ))}
-              <ModeToggle className="relative h-10 w-10 rounded-none border-[var(--depot-yellow)]/45 bg-transparent text-[var(--depot-on-green)] shadow-none hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)] focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]" />
+              <ModeToggle />
             </div>
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">
-            <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
+            <p className="mb-1 text-sm font-semibold text-foreground">
               Platform
             </p>
             <FooterLink href="/trees" label="Trees Map" />
@@ -51,9 +49,7 @@ export function MarketingFooter({ className }: Props) {
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">
-            <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
-              Guides
-            </p>
+            <p className="mb-1 text-sm font-semibold text-foreground">Guides</p>
             <FooterLink href="/blog/how-to-plant-a-tree" label="How to Plant" />
             <FooterLink
               href="/blog/how-to-verify-a-tree"
@@ -64,7 +60,7 @@ export function MarketingFooter({ className }: Props) {
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">
-            <p className="depot-label mb-1 text-sm font-bold text-[var(--depot-yellow)]">
+            <p className="mb-1 text-sm font-semibold text-foreground">
               Project
             </p>
             <FooterLink href="/about" label="About" />
@@ -75,16 +71,15 @@ export function MarketingFooter({ className }: Props) {
           </div>
         </div>
 
-        <div className="depot-seam-on-green" />
-
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <p className="text-xs text-[var(--depot-on-green-muted)] tabular-nums">
+        <div className="flex flex-col items-start justify-between gap-4 border-t border-border pt-6 sm:flex-row sm:items-center">
+          <p className="text-xs text-muted-foreground tabular-nums">
             © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
             Live on Pi Mainnet.
           </p>
           <PaymentButton
             purpose="donate"
-            className={cn(depotOutlineOnGreenBtnClass, "min-h-9 px-5 py-2 text-xs")}
+            variant="outline"
+            size="sm"
             buttonText="Fund Trees With Pi"
           />
         </div>
@@ -111,12 +106,14 @@ function FooterLink({ href, label, external = false }: FooterLinkProps) {
 
   return (
     <Link
-      className="inline-flex w-fit items-center gap-1 text-[var(--depot-on-green-muted)] underline-offset-4 transition-colors hover:text-[var(--depot-yellow)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+      className="inline-flex w-fit items-center gap-1 text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       href={href}
       {...externalProps}
     >
       <span>{label}</span>
-      {isExternal ? <ArrowUpRight className="h-3.5 w-3.5 shrink-0" /> : null}
+      {isExternal ? (
+        <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+      ) : null}
     </Link>
   );
 }

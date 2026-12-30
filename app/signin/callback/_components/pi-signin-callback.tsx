@@ -6,13 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  DepotButtonLabel,
-  depotOutlineAdaptiveBtnClass,
-  depotPrimaryBtnOnCalicoClass,
-} from "@/components/marketing/depot-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   PI_OAUTH_REDIRECT_KEY,
   PI_OAUTH_REFERRAL_KEY,
@@ -22,7 +19,6 @@ import {
   sanitizePostLoginRedirect,
 } from "@/lib/auth/pi-sign-in";
 import { signInResponseSchema } from "@/lib/validations/session";
-import { cn } from "@/lib/utils";
 
 export function PiSignInCallback() {
   const router = useRouter();
@@ -114,65 +110,68 @@ export function PiSignInCallback() {
 
   if (errorMessage) {
     return (
-      <div className="mx-auto w-full max-w-lg border-2 border-[#0b2d23] bg-[#f2efe6] p-6 text-[#0e2b22] sm:p-8">
+      <Alert
+        variant="destructive"
+        className="mx-auto flex w-full max-w-lg flex-col gap-5 p-6 sm:p-8"
+      >
         <div className="flex items-start gap-3">
           <AlertTriangle
             aria-hidden="true"
-            className="mt-0.5 h-5 w-5 shrink-0 text-destructive"
+            className="mt-0.5 size-5 shrink-0 text-destructive"
           />
-          <div className="space-y-2">
-            <h1 className="depot-display text-3xl font-extrabold text-[#0e2b22]">
-              Pi Sign-In Failed
+          <div className="flex flex-col gap-2">
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Pi sign-in failed
             </h1>
-            <p className="text-sm leading-relaxed text-[#3a564c]">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {errorMessage}
             </p>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <Button
             type="button"
+            size="lg"
             onClick={() => void login({ redirect: "/app" })}
-            className={cn(depotPrimaryBtnOnCalicoClass, "w-full sm:w-auto")}
+            className="w-full sm:w-auto"
           >
-            <DepotButtonLabel>Try Again</DepotButtonLabel>
+            Try again
           </Button>
-          <Link
-            href="/trees"
-            className={cn(
-              depotOutlineAdaptiveBtnClass,
-              "inline-flex w-full items-center justify-center sm:w-auto",
-            )}
+          <Button
+            asChild
+            variant="outline"
+            size="lg"
+            className="w-full sm:w-auto"
           >
-            <DepotButtonLabel>
-              <span>Explore Live Trees</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </DepotButtonLabel>
-          </Link>
+            <Link href="/trees">
+              Explore Live Trees
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
-      </div>
+      </Alert>
     );
   }
 
   return (
-    <div
+    <Card
       role="status"
       aria-live="polite"
-      className="mx-auto flex w-full max-w-lg items-center gap-3 border-2 border-[#0b2d23] bg-[#f2efe6] p-6 text-[#0e2b22] sm:p-8"
+      className="mx-auto flex w-full max-w-lg items-center gap-4 p-6 sm:p-8"
     >
       <Loader2
         aria-hidden="true"
-        className="h-5 w-5 shrink-0 animate-spin text-[#0e3a2e]"
+        className="size-5 shrink-0 animate-spin text-primary"
       />
-      <div>
-        <h1 className="depot-display text-2xl font-extrabold text-[#0e2b22]">
-          Completing Pi Sign-In
+      <div className="flex flex-col gap-1">
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+          Completing Pi sign-in
         </h1>
-        <p className="mt-1 text-sm text-[#3a564c]">
+        <p className="text-sm text-muted-foreground">
           Verifying your Pi Identity and opening MitiMara.
         </p>
       </div>
-    </div>
+    </Card>
   );
 }

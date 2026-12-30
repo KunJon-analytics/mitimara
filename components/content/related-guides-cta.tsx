@@ -2,15 +2,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 
-import {
-  DepotButtonLabel,
-  depotOutlineOnGreenBtnClass,
-  depotPrimaryBtnClass,
-} from "@/components/marketing/depot-primitives";
 import { LoginButton } from "@/components/marketing/layout/login-button";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getBlogPosts } from "@/lib/content/utils";
-import { cn } from "@/lib/utils";
 
 type RelatedGuidesCtaProps = {
   currentSlug: string;
@@ -29,13 +24,13 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
   return (
     <section
       aria-labelledby="related-guides-heading"
-      className="not-prose mt-14 space-y-8 border-t-2 border-dashed border-[#0e3a2e]/25 pt-10 dark:border-[#ffd200]/30"
+      className="not-prose mt-14 flex flex-col gap-8 border-t border-border pt-10"
     >
-      <div className="depot-weave-green border border-[#0b2d23] p-6 text-[var(--depot-on-green)] sm:p-8 dark:border-[#ffd200]/45">
-        <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] sm:text-3xl">
-          See Real Trees on Pi Mainnet
+      <div className="rounded-xl border border-border bg-canopy p-6 text-canopy-foreground sm:p-8">
+        <h2 className="font-serif text-2xl font-semibold tracking-tight text-canopy-foreground sm:text-3xl">
+          See real trees on Pi Mainnet
         </h2>
-        <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-[var(--depot-on-green-muted)] sm:text-base">
+        <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-canopy-muted sm:text-base">
           Open the live map to see real plantings with photos and pinned
           locations, or sign in with Pi Browser to plant and check trees nearby.
         </p>
@@ -44,71 +39,71 @@ export function RelatedGuidesCta({ currentSlug }: RelatedGuidesCtaProps) {
             fallback={
               <Button
                 asChild
-                className={cn(depotPrimaryBtnClass, "w-full sm:w-auto")}
+                variant="pi"
+                size="lg"
+                className="w-full sm:w-auto"
               >
-                <Link href="/app">
-                  <DepotButtonLabel>Sign in with Pi</DepotButtonLabel>
-                </Link>
+                <Link href="/app">Sign in with Pi</Link>
               </Button>
             }
           >
             <LoginButton
+              variant="pi"
+              size="lg"
               buttonText="Sign in with Pi"
               loggedInText="Open MitiMara App"
-              className={cn(depotPrimaryBtnClass, "w-full sm:w-auto")}
+              className="w-full sm:w-auto"
             />
           </Suspense>
-          <Link
-            href="/trees"
-            className={cn(
-              depotOutlineOnGreenBtnClass,
-              "inline-flex w-full items-center justify-center sm:w-auto",
-            )}
+          <Button
+            asChild
+            variant="outline"
+            size="lg"
+            className="w-full border-canopy-foreground/30 bg-transparent text-canopy-foreground hover:bg-canopy-foreground/10 hover:text-canopy-foreground sm:w-auto"
           >
-            <DepotButtonLabel>
-              <span>Explore Live Trees</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </DepotButtonLabel>
-          </Link>
+            <Link href="/trees">
+              Explore Live Trees
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
         <Link
           href="/docs"
-          className="depot-label mt-4 inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-yellow)] underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+          className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-canopy-accent underline underline-offset-4 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canopy"
         >
-          <span>Want the exact rules and payout math? Read the Docs</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          Want the exact rules and payout math? Read the Docs
+          <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
 
       {related.length > 0 ? (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <h2
             id="related-guides-heading"
-            className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]"
+            className="font-serif text-2xl font-semibold tracking-tight text-foreground"
           >
-            More Guides
+            More guides
           </h2>
           <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-3">
             {related.map((post) => (
-              <li
-                key={post.slug}
-                className="flex flex-col justify-between border border-[#0e3a2e]/25 bg-[#f7f4ec] p-4 text-[var(--depot-calico-ink)] dark:border-[#ffd200]/30 dark:bg-[#09271f]/65 dark:text-[var(--depot-on-green)]"
-              >
-                <div>
-                  <h3 className="depot-display text-lg font-bold leading-snug">
-                    {post.metadata.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-on-green-muted)]">
-                    {post.metadata.summary}
-                  </p>
-                </div>
-                <Link
-                  href={`/blog/${post.slug}`}
-                  className="depot-label mt-4 inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline-offset-4 hover:underline dark:text-[var(--depot-yellow)]"
-                >
-                  <span>Read Guide</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+              <li key={post.slug} className="min-w-0">
+                <Card className="flex h-full flex-col justify-between gap-4 p-5">
+                  <div className="flex flex-col gap-1.5">
+                    <h3 className="font-serif text-lg font-semibold leading-snug tracking-tight text-foreground">
+                      {post.metadata.title}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {post.metadata.summary}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/blog/${post.slug}`}
+                    className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    Read guide
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Card>
               </li>
             ))}
           </ul>

@@ -10,9 +10,9 @@ export const BackButton = ({ href, children }: BackButtonProps) => {
   return (
     <Link
       href={href}
-      className="depot-label not-prose mb-6 inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] dark:text-[var(--depot-yellow)]"
+      className="not-prose mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
-      <ChevronLeft className="h-4 w-4" />
+      <ChevronLeft className="size-4" aria-hidden="true" />
       <span>{children || "Back to Blog"}</span>
     </Link>
   );

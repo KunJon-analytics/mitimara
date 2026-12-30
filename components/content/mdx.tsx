@@ -61,7 +61,7 @@ function RoundedImage(props: any) {
   return (
     <Image
       alt={props.alt}
-      className="rounded-none border border-[var(--depot-green)]/25 dark:border-[#ffd200]/30"
+      className="rounded-lg border border-border"
       {...props}
     />
   );

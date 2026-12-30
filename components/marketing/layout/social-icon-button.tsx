@@ -25,14 +25,11 @@ export function SocialIconButton({
       asChild
       size="icon"
       variant="outline"
-      className={cn(
-        "h-10 w-10 rounded-none border-[var(--depot-yellow)]/45 bg-transparent text-[var(--depot-calico)] shadow-none hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-yellow)] hover:text-[var(--depot-yellow-ink)] focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]",
-        className
-      )}
+      className={cn("size-10", className)}
     >
       <Link href={href} target="_blank" rel="noreferrer">
         <span className="sr-only">{title}</span>
-        <Icon className="h-4 w-4" />
+        <Icon className="size-4" aria-hidden="true" />
       </Link>
     </Button>
   );

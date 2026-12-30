@@ -1,7 +1,7 @@
+import { Card } from "@/components/ui/card";
+import { ACTIVE_COUNTRIES } from "@/config/site";
 import { getSiteStats } from "@/lib/queries";
 import { numberFormatter } from "@/lib/utils";
-import { ACTIVE_COUNTRIES } from "@/config/site";
-import { DepotCourse } from "@/components/marketing/depot-primitives";
 
 export async function ImpactStats() {
   const { trees, treeVerifications, users, totalBalance } =
@@ -27,31 +27,30 @@ export async function ImpactStats() {
   ];
 
   return (
-    <DepotCourse tone="green" className="py-8 sm:py-10">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-5">
-        <h2 className="depot-label text-xs font-bold text-[var(--depot-yellow)] sm:text-sm">
-          Live on Pi Mainnet
-        </h2>
-        <span className="text-xs font-semibold text-[var(--depot-on-green-muted)]">
-          {ACTIVE_COUNTRIES} active countries · live counts from real work
-        </span>
-      </div>
+    <section className="border-b border-border bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="font-serif text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Live on Pi Mainnet
+          </h2>
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+            {ACTIVE_COUNTRIES} active countries · live counts from real work
+          </span>
+        </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {impactData.map((stat) => (
-          <div
-            key={stat.label}
-            className="flex flex-col justify-between border border-[#ffd200]/45 bg-[#09271f]/55 px-4 py-4 sm:px-5 sm:py-5"
-          >
-            <dd className="depot-display text-3xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-4xl">
-              {stat.value}
-            </dd>
-            <dt className="depot-label mt-1.5 text-xs font-semibold text-[var(--depot-on-green)]">
-              {stat.label}
-            </dt>
-          </div>
-        ))}
-      </dl>
-    </DepotCourse>
+        <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {impactData.map((stat) => (
+            <Card key={stat.label} className="flex flex-col gap-2 p-5">
+              <dt className="order-2 text-xs font-medium text-muted-foreground sm:text-sm">
+                {stat.label}
+              </dt>
+              <dd className="order-1 font-serif text-3xl font-semibold tabular-nums text-foreground sm:text-4xl">
+                {stat.value}
+              </dd>
+            </Card>
+          ))}
+        </dl>
+      </div>
+    </section>
   );
 }

@@ -13,12 +13,6 @@ import { Button } from "@/components/ui/button";
 import { env } from "@/env.mjs";
 import { getBlogPosts } from "@/lib/content/utils";
 import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
-import {
-  DepotButtonLabel,
-  DepotCourse,
-  depotOutlineAdaptiveBtnClass,
-} from "@/components/marketing/depot-primitives";
-import { cn } from "@/lib/utils";
 
 const ITEMS_PER_PAGE = 24;
 
@@ -60,69 +54,60 @@ export default function Post() {
     .slice(0, ITEMS_PER_PAGE);
 
   return (
-    <DepotCourse tone="prose" seamTop={false} className="py-10 sm:py-14">
-      <JsonLd
-        data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
-          { name: "Home", path: "/" },
-          { name: "Guides", path: "/blog" },
-        ])}
-      />
-      <Timeline
-        title="Guides & Stories"
-        description="Plain-English guides for planting trees, checking nearby trees, funding local growth, and following MitiMara on Pi Mainnet."
-        actions={
-          <Button
-            variant="outline"
-            size="icon"
-            asChild
-            className="h-10 w-10 rounded-none border-[1.5px] border-[var(--depot-green)] bg-transparent text-[var(--depot-green)] shadow-none hover:bg-[var(--depot-green)] hover:text-[var(--depot-yellow)] dark:border-[var(--depot-yellow)] dark:text-[var(--depot-yellow)] dark:hover:bg-[var(--depot-yellow)] dark:hover:text-[var(--depot-yellow-ink)]"
-          >
-            <a href="/blog/feed.xml" target="_blank" rel="noreferrer">
-              <Rss className="h-4 w-4" />
-              <span className="sr-only">RSS feed</span>
-            </a>
-          </Button>
-        }
-      >
-        {posts.map((post, i) => (
-          <Timeline.Article
-            key={post.slug}
-            publishedAt={post.metadata.publishedAt}
-            imageSrc={`/${post.metadata.image ?? "assets/og/blog/default.png"}`}
-            title={post.metadata.title}
-            href={`/blog/${post.slug}`}
-            priority={i < 2}
-          >
-            <p className="max-w-[65ch] text-sm leading-relaxed text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)] sm:text-base">
-              {post.metadata.summary}
-            </p>
-            <div>
-              <Link
-                href={`/blog/${post.slug}`}
-                className={cn(
-                  depotOutlineAdaptiveBtnClass,
-                  "inline-flex items-center justify-center"
-                )}
-              >
-                <DepotButtonLabel>Read Guide</DepotButtonLabel>
-              </Link>
-            </div>
-          </Timeline.Article>
-        ))}
-      </Timeline>
+    <section className="bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <JsonLd
+          data={buildBreadcrumbJsonLd(env.NEXT_PUBLIC_APP_URL, [
+            { name: "Home", path: "/" },
+            { name: "Guides", path: "/blog" },
+          ])}
+        />
+        <Timeline
+          title="Guides & Stories"
+          description="Plain-English guides for planting trees, checking nearby trees, funding local growth, and following MitiMara on Pi Mainnet."
+          actions={
+            <Button variant="outline" size="icon" asChild>
+              <a href="/blog/feed.xml" target="_blank" rel="noreferrer">
+                <Rss className="size-4" aria-hidden="true" />
+                <span className="sr-only">RSS feed</span>
+              </a>
+            </Button>
+          }
+        >
+          {posts.map((post, i) => (
+            <Timeline.Article
+              key={post.slug}
+              publishedAt={post.metadata.publishedAt}
+              imageSrc={`/${post.metadata.image ?? "assets/og/blog/default.png"}`}
+              title={post.metadata.title}
+              href={`/blog/${post.slug}`}
+              priority={i < 2}
+            >
+              <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {post.metadata.summary}
+              </p>
+              <div>
+                <Button asChild variant="outline">
+                  <Link href={`/blog/${post.slug}`}>Read Guide</Link>
+                </Button>
+              </div>
+            </Timeline.Article>
+          ))}
+        </Timeline>
 
-      <div className="mt-8 border-t border-dashed border-[var(--depot-green)]/25 pt-5 dark:border-[#ffd200]/25">
-        <p className="text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
-          Looking for exact rules and payout math? Read the{" "}
-          <Link
-            href="/docs"
-            className="font-semibold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 dark:text-[var(--depot-yellow)]"
-          >
-            full Docs
-          </Link>
-          .
-        </p>
+        <div className="mt-8 border-t border-border pt-5">
+          <p className="text-sm text-muted-foreground">
+            Looking for exact rules and payout math? Read the{" "}
+            <Link
+              href="/docs"
+              className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+            >
+              full Docs
+            </Link>
+            .
+          </p>
+        </div>
       </div>
-    </DepotCourse>
+    </section>
   );
 }

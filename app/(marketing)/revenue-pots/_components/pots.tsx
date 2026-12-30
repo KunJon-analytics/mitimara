@@ -2,20 +2,29 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { ArrowRight, CalendarClock, Coins } from "lucide-react";
 
+import { EpochCountdown } from "./epoch-countdown";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import {
-  getActiveRewardEpoch,
-  getPublicOpenPots,
-  getReservedEpochClaimsPi,
-} from "@/lib/queries";
-import { computePotProgressPercent } from "@/lib/queries/rules";
-import { DepotCourse } from "@/components/marketing/depot-primitives";
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Progress } from "@/components/ui/progress";
 import { epochEconomyConfig } from "@/config/rules";
 import {
   policingRewardPot,
   referralRewardPot,
   treeRewardPot,
 } from "@/lib/pots/constants";
-import { EpochCountdown } from "./epoch-countdown";
+import {
+  getActiveRewardEpoch,
+  getPublicOpenPots,
+  getReservedEpochClaimsPi,
+} from "@/lib/queries";
+import { computePotProgressPercent } from "@/lib/queries/rules";
 
 function formatBudget(value: number): string {
   if (!Number.isFinite(value) || value <= 0) {
@@ -38,7 +47,7 @@ export default async function Pots() {
   );
   const totalBalance = sortedPots.reduce((sum, pot) => sum + pot.balance, 0);
   const releasePct = Math.round(
-    epochEconomyConfig.potReleaseFraction * 100,
+    epochEconomyConfig.potReleaseFraction * 100
   );
 
   const epochPools = activeEpoch
@@ -66,158 +75,179 @@ export default async function Pots() {
 
   return (
     <>
-      <DepotCourse tone="calico" seamTop={false} className="py-10 sm:py-14">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <h1 className="depot-display break-words text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)]">
-              Open Pi Pools
-            </h1>
-            <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-[var(--depot-calico-muted)] sm:text-base">
-              See every Pi balance live. Donations and 1 Pi Supporter
-              subscriptions split 100% across four public pools that pay
-              confirmed planting and checking work every{" "}
-              {epochEconomyConfig.epochDurationDays} days.
-            </p>
-            <Link
-              href="/docs/points-and-rewards"
-              className="depot-label mt-4 inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-green)] underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-green)]"
-            >
-              <span>Want the exact payout rules? Read the full Docs</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="depot-weave-green min-w-0 max-w-full px-6 py-5 text-[var(--depot-on-green)] sm:shrink-0">
-            <p className="depot-label flex items-center gap-1.5 text-xs font-bold text-[var(--depot-on-green-muted)]">
-              <Coins
-                aria-hidden="true"
-                className="h-3.5 w-3.5 text-[var(--depot-yellow)]"
-              />
-              Total in Open Pools
-            </p>
-            <p className="depot-display mt-1 break-words text-4xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-5xl">
-              π {totalBalance.toFixed(2)}
-            </p>
-            {reservedClaimsPi > 0 ? (
-              <p className="mt-2 max-w-[34ch] text-xs leading-relaxed text-[var(--depot-on-green-muted)] tabular-nums">
-                Plus π {formatBudget(reservedClaimsPi)} reserved for open cycle
-                claims
+      <section className="border-b border-border bg-background">
+        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0">
+              <h1 className="break-words font-serif text-[clamp(2.5rem,7vw,4.5rem)] font-semibold leading-[1.06] tracking-[-0.025em] text-foreground [text-wrap:balance]">
+                Open Pi Pools
+              </h1>
+              <p className="mt-3 max-w-[54ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
+                See every Pi balance live. Donations and 1 Pi Supporter
+                subscriptions split 100% across four public pools that pay
+                confirmed planting and checking work every{" "}
+                {epochEconomyConfig.epochDurationDays} days.
               </p>
-            ) : null}
-          </div>
-        </div>
-      </DepotCourse>
-
-      <DepotCourse tone="green" className="py-10 sm:py-14">
-        <section
-          aria-labelledby="active-reward-epoch-heading"
-          className="mb-6 border border-[#ffd200]/45 bg-[#09271f]/60 p-5"
-        >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <CalendarClock
-                  aria-hidden="true"
-                  className="h-5 w-5 shrink-0 text-[var(--depot-yellow)]"
-                />
-                <h2
-                  id="active-reward-epoch-heading"
-                  className="depot-display min-w-0 break-words text-2xl font-bold text-[var(--depot-on-green)] sm:text-3xl"
-                >
-                  {activeEpoch
-                    ? `Payout Cycle #${activeEpoch.epochNumber}`
-                    : "Payout Cycle #1 has not opened yet"}
-                </h2>
-              </div>
-              <p className="max-w-[62ch] text-sm leading-relaxed text-[var(--depot-on-green-muted)]">
-                {activeEpoch
-                  ? `Every ${epochEconomyConfig.epochDurationDays} days, up to ${releasePct}% of each active pool becomes available for confirmed planting and checking work. The rest stays in the pool for later cycles.`
-                  : `Payout cycles open once the first pools are funded. Each ${epochEconomyConfig.epochDurationDays}-day cycle releases up to ${releasePct}% of each active pool based on confirmed work.`}
-              </p>
+              <Link
+                href="/docs/points-and-rewards"
+                className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Want the exact payout rules? Read the full Docs
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
 
-            {activeEpoch ? (
-              <div className="min-w-0 max-w-full border border-[#ffd200]/45 px-4 py-3 text-[var(--depot-on-green)] lg:shrink-0">
-                <p className="depot-label break-words text-xs font-bold text-[var(--depot-on-green-muted)] tabular-nums">
-                  Cycle #{activeEpoch.epochNumber} ends{" "}
-                  {format(activeEpoch.endsAt, "PPP p")}
+            <Card className="flex min-w-0 max-w-full flex-col gap-1 p-5 sm:shrink-0 sm:p-6">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <Coins
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-primary"
+                />
+                Total in Open Pools
+              </p>
+              <p className="break-words font-serif text-3xl font-semibold tabular-nums text-foreground sm:text-4xl">
+                π {totalBalance.toFixed(2)}
+              </p>
+              {reservedClaimsPi > 0 ? (
+                <p className="max-w-[34ch] text-xs leading-relaxed text-muted-foreground tabular-nums">
+                  Plus π {formatBudget(reservedClaimsPi)} reserved for open
+                  cycle claims
                 </p>
-                <p className="depot-display mt-1 break-words text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
-                  <EpochCountdown endsAt={activeEpoch.endsAt.toISOString()} />
-                </p>
-              </div>
-            ) : null}
+              ) : null}
+            </Card>
           </div>
+        </div>
+      </section>
 
-          {activeEpoch ? (
-            <dl className="mt-5 grid gap-3 sm:grid-cols-3">
-              {epochPools.map((pool) => (
-                <div
-                  key={pool.key}
-                  className="border border-[#ffd200]/30 bg-[#071b15] p-4"
-                >
-                  <dt className="depot-label text-xs font-bold text-[var(--depot-on-green-muted)]">
-                    {pool.label} payout this cycle
-                  </dt>
-                  <dd className="depot-display mt-1 text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums">
-                    π {formatBudget(pool.budgetPi)}
-                  </dd>
-                  <dd className="mt-1 text-xs text-[var(--depot-on-green-muted)] tabular-nums">
-                    Up to {releasePct}% of {pool.potName}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-        </section>
-
-        {sortedPots.length > 0 ? (
-          <ul className="grid gap-4 md:grid-cols-2">
-            {sortedPots.map((pot) => {
-              const barValue = computePotProgressPercent(
-                pot.balance,
-                totalBalance
-              );
-              const sharePct = pot.revenueFraction * 100;
-              return (
-                <li
-                  key={pot.name}
-                  className="flex min-w-0 flex-col justify-between border border-[#ffd200]/45 bg-[#09271f]/60 p-5"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <h2 className="depot-display min-w-0 break-words text-2xl font-bold text-[var(--depot-on-green)]">
-                      {pot.name}
+      <section className="border-b border-border bg-background">
+        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          <section
+            aria-labelledby="active-reward-epoch-heading"
+            className="mb-6"
+          >
+            <Card className="flex flex-col gap-5 p-5 sm:p-6">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CalendarClock
+                      aria-hidden="true"
+                      className="size-5 shrink-0 text-primary"
+                    />
+                    <h2
+                      id="active-reward-epoch-heading"
+                      className="min-w-0 break-words font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+                    >
+                      {activeEpoch
+                        ? `Payout Cycle #${activeEpoch.epochNumber}`
+                        : "Payout Cycle #1 has not opened yet"}
                     </h2>
-                    <span className="depot-label shrink-0 border border-[#ffd200]/45 px-2 py-0.5 text-xs font-bold text-[var(--depot-yellow)] tabular-nums">
-                      {sharePct.toFixed(1)}%
-                    </span>
                   </div>
+                  <p className="max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
+                    {activeEpoch
+                      ? `Every ${epochEconomyConfig.epochDurationDays} days, up to ${releasePct}% of each active pool becomes available for confirmed planting and checking work. The rest stays in the pool for later cycles.`
+                      : `Payout cycles open once the first pools are funded. Each ${epochEconomyConfig.epochDurationDays}-day cycle releases up to ${releasePct}% of each active pool based on confirmed work.`}
+                  </p>
+                </div>
 
-                  <div className="mt-6">
-                    <p className="depot-display break-words text-3xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-4xl">
-                      π {pot.balance.toFixed(2)}
+                {activeEpoch ? (
+                  <div className="min-w-0 max-w-full rounded-lg border border-border bg-secondary/50 px-4 py-3 lg:shrink-0">
+                    <p className="break-words text-xs font-medium text-muted-foreground tabular-nums">
+                      Cycle #{activeEpoch.epochNumber} ends{" "}
+                      {format(activeEpoch.endsAt, "PPP p")}
                     </p>
-                    <p className="mt-1 break-words text-xs text-[var(--depot-on-green-muted)] tabular-nums">
-                      {sharePct.toFixed(1)}% of new Pi ·{" "}
-                      {barValue.toFixed(1)}% of open pools
-                    </p>
-                    <div className="mt-3 h-2.5 w-full bg-[#071b15]">
-                      <div
-                        className="h-full bg-[var(--depot-yellow)]"
-                        style={{ width: `${Math.max(0, Math.min(100, barValue))}%` }}
+                    <p className="mt-1 break-words font-serif text-2xl font-semibold text-foreground tabular-nums sm:text-3xl">
+                      <EpochCountdown
+                        endsAt={activeEpoch.endsAt.toISOString()}
                       />
-                    </div>
+                    </p>
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="border border-dashed border-[#ffd200]/45 p-8 text-center text-sm text-[var(--depot-on-green-muted)]">
-            No public Pi pools are open right now. Check back shortly.
-          </div>
-        )}
-      </DepotCourse>
+                ) : null}
+              </div>
+
+              {activeEpoch ? (
+                <dl className="grid gap-3 sm:grid-cols-3">
+                  {epochPools.map((pool) => (
+                    <div
+                      key={pool.key}
+                      className="flex flex-col gap-1 rounded-lg border border-border bg-secondary/40 p-4"
+                    >
+                      <dt className="text-xs font-medium text-muted-foreground">
+                        {pool.label} payout this cycle
+                      </dt>
+                      <dd className="font-serif text-2xl font-semibold text-foreground tabular-nums">
+                        π {formatBudget(pool.budgetPi)}
+                      </dd>
+                      <dd className="text-xs text-muted-foreground tabular-nums">
+                        Up to {releasePct}% of {pool.potName}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </Card>
+          </section>
+
+          {sortedPots.length > 0 ? (
+            <ul className="grid gap-4 md:grid-cols-2">
+              {sortedPots.map((pot) => {
+                const barValue = computePotProgressPercent(
+                  pot.balance,
+                  totalBalance
+                );
+                const sharePct = pot.revenueFraction * 100;
+                const clampedBarValue = Math.max(
+                  0,
+                  Math.min(100, barValue)
+                );
+                return (
+                  <li key={pot.name} className="min-w-0">
+                    <Card className="flex h-full min-w-0 flex-col justify-between gap-5 p-5 sm:p-6">
+                      <div className="flex items-start justify-between gap-3">
+                        <h2 className="min-w-0 break-words font-serif text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                          {pot.name}
+                        </h2>
+                        <Badge
+                          variant="neutral"
+                          className="shrink-0 tabular-nums"
+                        >
+                          {sharePct.toFixed(1)}%
+                        </Badge>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        <p className="break-words font-serif text-3xl font-semibold text-foreground tabular-nums sm:text-4xl">
+                          π {pot.balance.toFixed(2)}
+                        </p>
+                        <p className="break-words text-xs text-muted-foreground tabular-nums">
+                          {sharePct.toFixed(1)}% of new Pi ·{" "}
+                          {barValue.toFixed(1)}% of open pools
+                        </p>
+                        <Progress
+                          value={clampedBarValue}
+                          className="mt-1"
+                          aria-label={`${pot.name} share of open pools`}
+                        />
+                      </div>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon" aria-hidden="true">
+                  <Coins />
+                </EmptyMedia>
+                <EmptyTitle>No open pools yet</EmptyTitle>
+                <EmptyDescription>
+                  No public Pi pools are open right now. Check back shortly.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </div>
+      </section>
     </>
   );
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { MarketingLayout } from "@/components/marketing/layout/marketing-layout";
-import { DepotCourse } from "@/components/marketing/depot-primitives";
 import { PiSignInCallback } from "./_components/pi-signin-callback";
 
 export const metadata: Metadata = {
@@ -15,9 +14,9 @@ export const metadata: Metadata = {
 export default function PiSignInCallbackPage() {
   return (
     <MarketingLayout>
-      <DepotCourse tone="green" seamTop={false} className="py-16 sm:py-24">
+      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
         <PiSignInCallback />
-      </DepotCourse>
+      </div>
     </MarketingLayout>
   );
 }

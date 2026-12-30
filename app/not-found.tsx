@@ -4,43 +4,36 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
-import { Shell } from "@/components/common/shell";
+import { Card } from "@/components/ui/card";
 
 export default function NotFound() {
   const router = useRouter();
 
   return (
-    <main className="flex min-h-screen w-full flex-col space-y-6 p-4 md:p-8">
-      <div className="flex flex-1 flex-col items-center justify-center gap-8">
-        <div className="mx-auto max-w-xl text-center">
-          <Shell>
-            <div className="flex flex-col gap-4 p-6 sm:p-12">
-              <div className="flex flex-col gap-2">
-                <p className="font-medium text-muted-foreground sm:text-lg">
-                  404 Page not found
-                </p>
-                <h2 className="text-2xl sm:text-3xl">
-                  Oops, something went wrong.
-                </h2>
-                <p className="text-muted-foreground text-sm sm:text-base">
-                  The page you are looking for doesn&apos;t exist.
-                </p>
-              </div>
-              <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-                <Button
-                  variant="link"
-                  size="lg"
-                  onClick={() => void router.back()}
-                >
-                  Go Back
-                </Button>
-                <Button size="lg" asChild>
-                  <Link href="/">Home</Link>
-                </Button>
-              </div>
-            </div>
-          </Shell>
-        </div>
+    <main className="flex min-h-screen w-full flex-col bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-xl flex-1 items-center justify-center">
+        <Card className="flex w-full flex-col gap-5 p-6 text-center sm:p-10">
+          <div className="flex flex-col gap-2">
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Page not found
+            </h1>
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Error 404. The page you are looking for doesn&apos;t exist.
+            </p>
+          </div>
+          <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => void router.back()}
+            >
+              Go back
+            </Button>
+            <Button size="lg" asChild>
+              <Link href="/">Back to home</Link>
+            </Button>
+          </div>
+        </Card>
       </div>
     </main>
   );

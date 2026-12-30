@@ -13,14 +13,9 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
-import {
-  DepotButtonLabel,
-  depotOutlineAdaptiveBtnClass,
-  depotPrimaryBtnClass,
-} from "@/components/marketing/depot-primitives";
 import { JsonLd } from "@/components/seo/json-ld";
+import { Button } from "@/components/ui/button";
 import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
-import { cn } from "@/lib/utils";
 
 type ContentPageProps = {
   params: Promise<{ slug: string }>;
@@ -104,38 +99,26 @@ export default async function ContentPage({ params }: ContentPageProps) {
       <CustomMDX source={contentPost.content} />
       <section
         aria-label="Explore MitiMara"
-        className="not-prose mt-12 flex flex-col gap-4 border-t-2 border-dashed border-[#0e3a2e]/25 pt-8 sm:flex-row sm:items-center sm:justify-between dark:border-[#ffd200]/30"
+        className="not-prose mt-12 flex flex-col gap-4 border-t border-border pt-8 sm:flex-row sm:items-center sm:justify-between"
       >
-        <div>
-          <h2 className="depot-display text-2xl font-extrabold text-[var(--depot-calico-ink)] dark:text-[var(--depot-yellow)]">
-            See Live Proof on Pi Mainnet
+        <div className="flex flex-col gap-1">
+          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+            See live proof on Pi Mainnet
           </h2>
-          <p className="mt-1 text-sm text-[var(--depot-calico-muted)] dark:text-[var(--depot-prose-muted)]">
+          <p className="text-sm text-muted-foreground">
             Inspect geotagged Trees and open public Revenue Pots.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/trees"
-            className={cn(
-              depotPrimaryBtnClass,
-              "inline-flex items-center justify-center",
-            )}
-          >
-            <DepotButtonLabel>
-              <span>Explore Live Trees</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </DepotButtonLabel>
-          </Link>
-          <Link
-            href="/revenue-pots"
-            className={cn(
-              depotOutlineAdaptiveBtnClass,
-              "inline-flex items-center justify-center",
-            )}
-          >
-            <DepotButtonLabel>Open Revenue Pots</DepotButtonLabel>
-          </Link>
+          <Button asChild>
+            <Link href="/trees">
+              Explore Live Trees
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/revenue-pots">Open Revenue Pots</Link>
+          </Button>
         </div>
       </section>
     </>

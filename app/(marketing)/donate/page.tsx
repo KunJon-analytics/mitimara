@@ -7,6 +7,8 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { JsonLd } from "@/components/seo/json-ld";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { env } from "@/env.mjs";
 import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { DonateHero } from "./_components/donate-hero";
@@ -14,7 +16,6 @@ import { ImpactStats } from "./_components/impact-stats";
 import { PointsSystemExplainer } from "./_components/points-system-explainer";
 import { TransparencySection } from "./_components/transparency-section";
 import { DonationOptions } from "./_components/donation-options";
-import { DepotCourse } from "@/components/marketing/depot-primitives";
 
 export const revalidate = 18000;
 
@@ -70,22 +71,21 @@ export default function DonatePage() {
 
 function ImpactStatsSkeleton() {
   return (
-    <DepotCourse tone="green" className="py-8 sm:py-10">
-      <div className="flex items-center justify-between pb-5">
-        <div className="h-4 w-44 animate-pulse bg-[#ffd200]/25" />
-        <div className="h-4 w-28 animate-pulse bg-[#f2efe6]/20" />
+    <section className="border-b border-border bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Card key={i} className="flex flex-col gap-3 p-5">
+              <Skeleton className="h-9 w-24" />
+              <Skeleton className="h-4 w-28" />
+            </Card>
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className="border border-[#ffd200]/30 bg-[#09271f]/55 px-4 py-4 sm:px-5 sm:py-5"
-          >
-            <div className="h-9 w-20 animate-pulse bg-[#ffd200]/25" />
-            <div className="mt-2 h-3.5 w-24 animate-pulse bg-[#f2efe6]/20" />
-          </div>
-        ))}
-      </div>
-    </DepotCourse>
+    </section>
   );
 }
