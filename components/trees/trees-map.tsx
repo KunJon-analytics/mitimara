@@ -10,6 +10,7 @@ import { getMapAnimationDuration } from "@/components/map/use-map-theme";
 import { getPointsBounds, getTreesInitialView } from "@/config/map";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
 import type { TreeData } from "@/lib/queries/types";
+import { defaultRadius } from "@/lib/trees/map-search-params";
 import { treesToGeoJson, type PopupInfo } from "@/lib/trees/map-utils";
 import { TreePopup, type TreeDetailHrefBase } from "./tree-popup";
 import {
@@ -171,6 +172,13 @@ export function TreesMap({
   const activeSelectedId = activePopup?.tree.id ?? "";
   const selectedHaloLayer = useMemo(() => createSelectedHaloLayer(activeSelectedId), [activeSelectedId]);
 
+  const hasActiveFilters = Boolean(
+    status ||
+      query.trim() ||
+      userLocation ||
+      (radius !== null && radius !== defaultRadius),
+  );
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-card">
       <BaseMap
@@ -208,9 +216,18 @@ export function TreesMap({
         ) : null}
       </BaseMap>
 
-      <TreesMapControlStrip showMyLocation={Boolean(userLocation)} onFitAll={handleFitAll} onMyLocation={handleMyLocation} />
+      <TreesMapControlStrip
+        showFitAll={trees.length > 0}
+        showMyLocation={Boolean(userLocation)}
+        onFitAll={handleFitAll}
+        onMyLocation={handleMyLocation}
+      />
       {trees.length === 0 ? (
-        <TreesMapEmptyOverlay onResetFilters={handleResetFilters} plantHref={emptyPlantHref} />
+        <TreesMapEmptyOverlay
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={handleResetFilters}
+          plantHref={emptyPlantHref}
+        />
       ) : null}
     </div>
   );

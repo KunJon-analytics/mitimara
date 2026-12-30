@@ -86,7 +86,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
           />
         ))
       ) : (
-        <div className="rounded-sm border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+        <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
           No Trees match these filters.
         </div>
       )}

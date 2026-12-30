@@ -24,14 +24,18 @@ type TelemetryTile = {
   highlight?: boolean;
 };
 
-function getTileClass(tile: TelemetryTile, selected: boolean) {
+function getTileClass(
+  tile: TelemetryTile,
+  selected: boolean,
+  hasExplicitFilter: boolean,
+) {
+  const isHighlighted = hasExplicitFilter ? selected : Boolean(tile.highlight);
   return cn(
-    "depot-weave-green flex h-full flex-col border-2 px-3.5 py-4 text-left text-[var(--depot-on-green)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-calico)]",
-    tile.highlight
+    "depot-weave-green flex h-full flex-col justify-between border-2 px-3.5 py-4 text-left text-[var(--depot-on-green)] transition-colors hover:border-[#ffd200] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-calico)]",
+    isHighlighted
       ? "border-[#ffd200]"
-      : "border-[#0b2d23] dark:border-[#ffd200]/45",
-    selected &&
-      "ring-2 ring-[#ffd200] ring-offset-2 ring-offset-[var(--depot-calico)]",
+      : "border-[#0b2d23] dark:border-[#ffd200]/35",
+    selected && hasExplicitFilter && "bg-[#144a3b]",
   );
 }
 
@@ -64,6 +68,8 @@ export function PublicTreesTelemetry({
     },
   ];
 
+  const hasExplicitFilter = activeStatus !== null;
+
   if (interactive) {
     return (
       <div
@@ -78,19 +84,21 @@ export function PublicTreesTelemetry({
             aria-pressed={activeStatus === tile.status}
             onClick={() => onTelemetryFilter?.(tile.status)}
             className={cn(
-              getTileClass(tile, activeStatus === tile.status),
+              getTileClass(tile, activeStatus === tile.status, hasExplicitFilter),
               tile.key === "all" && "col-span-2 sm:col-span-1",
             )}
           >
-            <span className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
-              {tile.value.toLocaleString("en-US")}
-            </span>
-            {tile.note ? (
-              <span className="mt-1 text-[11px] font-medium text-[var(--depot-on-green-muted)] tabular-nums">
-                {tile.note}
+            <span className="flex w-full items-baseline justify-between gap-2">
+              <span className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
+                {tile.value.toLocaleString("en-US")}
               </span>
-            ) : null}
-            <span className="depot-label mt-1.5 text-xs font-bold text-[var(--depot-on-green-muted)]">
+              {tile.note ? (
+                <span className="whitespace-nowrap text-xs font-medium text-[var(--depot-on-green-muted)] tabular-nums">
+                  {tile.note}
+                </span>
+              ) : null}
+            </span>
+            <span className="depot-label mt-3 text-xs font-bold text-[var(--depot-on-green)]">
               {tile.label}
             </span>
           </button>
@@ -105,20 +113,20 @@ export function PublicTreesTelemetry({
         <div
           key={tile.key}
           className={cn(
-            getTileClass(tile, false),
+            getTileClass(tile, false, false),
             "flex-col-reverse",
             tile.key === "all" && "col-span-2 sm:col-span-1",
           )}
         >
-          <dt className="depot-label mt-1.5 text-xs font-bold text-[var(--depot-on-green-muted)]">
+          <dt className="depot-label mt-3 text-xs font-bold text-[var(--depot-on-green)]">
             {tile.label}
           </dt>
-          <dd className="flex flex-col">
+          <dd className="flex w-full items-baseline justify-between gap-2">
             <span className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
               {tile.value.toLocaleString("en-US")}
             </span>
             {tile.note ? (
-              <span className="mt-1 text-[11px] font-medium text-[var(--depot-on-green-muted)] tabular-nums">
+              <span className="whitespace-nowrap text-xs font-medium text-[var(--depot-on-green-muted)] tabular-nums">
                 {tile.note}
               </span>
             ) : null}

@@ -93,7 +93,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
           renderCard(tree, interactive ? focusTreeOnMap : undefined),
         )
       ) : (
-        <div className="border border-dashed border-[#0e3a2e]/35 p-6 text-center text-sm text-[#3a564c] dark:border-[#ffd200]/35 dark:text-[#c2d4cb]">
+        <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 border border-dashed border-[#0e3a2e]/35 p-6 text-center text-sm text-[#3a564c] dark:border-[#ffd200]/35 dark:text-[#c2d4cb]">
           No trees match these filters.
         </div>
       )}

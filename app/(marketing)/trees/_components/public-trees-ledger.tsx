@@ -48,7 +48,7 @@ export function PublicTreesLedger({
         </div>
         <Link
           href="/revenue-pots"
-          className="depot-label inline-flex items-center gap-1 text-xs font-bold text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
+          className="depot-label inline-flex items-center gap-1 text-xs font-bold leading-5 text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
         >
           <span>Open Pi Pools</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -86,8 +86,8 @@ export function PublicTreesLedger({
           ) : null}
         </>
       ) : (
-        <div className="border border-dashed border-[#ffd200]/45 p-8 text-center text-sm text-[var(--depot-on-green-muted)]">
-          No trees match these filters. Reset the filters on the map above or{" "}
+        <div className="border border-dashed border-[#ffd200]/45 p-5 text-center text-sm text-[var(--depot-on-green-muted)]">
+          No trees match these filters. Reset filters above or{" "}
           <Link
             href="/trees"
             className="font-semibold text-[var(--depot-yellow)] underline underline-offset-4"

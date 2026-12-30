@@ -74,7 +74,7 @@ function TreesFiltersView({
   return (
     <div className={cn("flex flex-col gap-3 text-sm", getToolbarContainerClass(variant))}>
       <div className="flex flex-wrap items-start gap-2">
-        <div role="group" aria-label="Filter Trees by status" className="flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-label="Filter Trees by status" className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           {statusOptions.map((option) => {
             const selected = normalizedStatus === option.value;
             return (
@@ -84,7 +84,11 @@ function TreesFiltersView({
                 aria-pressed={selected}
                 disabled={isLoading}
                 onClick={() => handleStatusChange(option.value)}
-                className={getButtonClass(selected, variant)}
+                className={getButtonClass(
+                  selected,
+                  variant,
+                  "px-2 text-center leading-tight sm:px-3",
+                )}
               >
                 <span>{option.label}</span>
                 {typeof option.count === "number" ? (
@@ -97,7 +101,7 @@ function TreesFiltersView({
           })}
         </div>
 
-        <div className="relative min-w-[200px] flex-1">
+        <div className="relative w-full sm:min-w-[200px] sm:flex-1">
           <Search
             className={cn(
               "pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2",
@@ -132,13 +136,13 @@ function TreesFiltersView({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
           <button
             type="button"
             aria-pressed={hasLocation}
             onClick={handleNearMe}
             disabled={isLoading || isLocating}
-            className={getButtonClass(hasLocation, variant)}
+            className={getButtonClass(hasLocation, variant, "px-2 sm:px-3")}
           >
             {nearMeLoading ? (
               <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -154,7 +158,7 @@ function TreesFiltersView({
             onClick={handleVerifyNearby}
             disabled={isLoading || isLocating}
             title={`Needs a Check within ${VERIFY_RADIUS} km, nearest first`}
-            className={getButtonClass(verifyShortcutActive, variant)}
+            className={getButtonClass(verifyShortcutActive, variant, "px-2 sm:px-3")}
           >
             {verifyLoading ? (
               <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />

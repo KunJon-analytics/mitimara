@@ -108,7 +108,7 @@ export function getButtonClass(
   extra?: string,
 ) {
   const base =
-    "inline-flex min-h-11 items-center justify-center gap-1.5 border px-3 py-2 text-xs font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
+    "inline-flex min-h-11 items-center justify-center gap-1.5 border px-3 py-2 text-xs font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-65";
 
   if (variant === "public") {
     return cn(
