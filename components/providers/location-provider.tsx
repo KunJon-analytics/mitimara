@@ -43,7 +43,6 @@ export type LocationContextType = {
 
 type LocationProviderProps = {
   children: ReactNode;
-  locationTimeout?: number;
 };
 
 export const LocationContext = createContext<LocationContextType | null>(null);

@@ -128,10 +128,11 @@ const VerifyTreeForm = ({
     if (isAuthentic === null) {
       nextErrors.isAuthentic = "Choose Real tree or Fake or wrong spot.";
     }
-    if (!withinRadius) {
+    if (!milestone) {
+      nextErrors.form = "This tree has no check open right now.";
+    } else if (!withinRadius) {
       nextErrors.form = `Move within ${maxMeters} m of the tree before submitting. You are ${Math.round(distanceMeters)} m away.`;
     }
-    if (!milestone) nextErrors.form = "This tree has no check open right now.";
 
     const validatedFields = localVerificationSubmissionSchema.safeParse({
       accessToken,

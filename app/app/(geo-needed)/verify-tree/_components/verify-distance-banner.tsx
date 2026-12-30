@@ -72,7 +72,7 @@ export function VerifyDistanceBanner({
             type="button"
             variant="outline"
             size="sm"
-            className="min-h-9 gap-1.5 text-foreground"
+            className="min-h-11 gap-1.5 text-foreground"
             onClick={() => onRefreshLocation?.("precise")}
             disabled={isRefining}
           >
@@ -93,7 +93,7 @@ export function VerifyDistanceBanner({
               variant={liveDistanceEnabled ? "default" : "outline"}
               size="sm"
               aria-pressed={liveDistanceEnabled}
-              className="min-h-9 gap-1.5"
+              className="min-h-11 gap-1.5"
               onClick={onToggleLiveDistance}
             >
               <Crosshair className="h-4 w-4" aria-hidden="true" />

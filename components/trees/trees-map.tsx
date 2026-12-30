@@ -154,7 +154,7 @@ export function TreesMap({
     if (firstTree) {
       map.flyTo({
         center: [firstTree.longitude, firstTree.latitude],
-        zoom: 14,
+        zoom: Math.max(map.getZoom(), 14),
         duration: getMapAnimationDuration(600),
       });
       return;

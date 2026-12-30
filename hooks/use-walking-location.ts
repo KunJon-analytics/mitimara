@@ -87,6 +87,7 @@ export function useWalkingLocation({
   const onPositionRef = useRef(onPosition);
   const onAutoStopRef = useRef(onAutoStop);
   const targetRef = useRef({ latitude: targetLatitude, longitude: targetLongitude });
+  const autoStoppedRef = useRef(false);
 
   useEffect(() => {
     onPositionRef.current = onPosition;
@@ -104,8 +105,12 @@ export function useWalkingLocation({
         setIsActive(false);
         setIsPausedInBackground(false);
         setError(null);
+        if (!autoStoppedRef.current) {
+          setStopReason(null);
+        }
       });
     }
+    autoStoppedRef.current = false;
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       return queueStateUpdate(() => {
         setIsActive(false);
@@ -123,9 +128,31 @@ export function useWalkingLocation({
     let session = 0;
     let lastSample: LocationSample | null = null;
     let maxTimer: ReturnType<typeof setTimeout> | null = null;
+    let remainingMs = WALKING_WATCH_MAX_DURATION_MS;
+    let timerStartedAt: number | null = null;
     let cancellationRequested = false;
     let errorOccurred = false;
 
+    const clearMaxTimer = () => {
+      if (maxTimer !== null) {
+        clearTimeout(maxTimer);
+        maxTimer = null;
+      }
+      if (timerStartedAt !== null) {
+        remainingMs = Math.max(0, remainingMs - (Date.now() - timerStartedAt));
+        timerStartedAt = null;
+      }
+    };
+    const armMaxTimer = () => {
+      clearMaxTimer();
+      if (stopped) return;
+      if (remainingMs <= 0) {
+        autoStop("timeout");
+        return;
+      }
+      timerStartedAt = Date.now();
+      maxTimer = setTimeout(() => autoStop("timeout"), remainingMs);
+    };
     const clearActiveWatch = () => {
       session += 1;
       if (watchId !== null) {
@@ -136,11 +163,9 @@ export function useWalkingLocation({
     const autoStop = (reason: WalkingStopReason) => {
       if (stopped) return;
       stopped = true;
+      autoStoppedRef.current = true;
       clearActiveWatch();
-      if (maxTimer !== null) {
-        clearTimeout(maxTimer);
-        maxTimer = null;
-      }
+      clearMaxTimer();
       setIsActive(false);
       setIsPausedInBackground(false);
       setStopReason(reason);
@@ -204,6 +229,7 @@ export function useWalkingLocation({
         if (!paused) {
           paused = true;
           clearActiveWatch();
+          clearMaxTimer();
           setIsPausedInBackground(true);
         }
         return;
@@ -211,14 +237,21 @@ export function useWalkingLocation({
       if (paused) {
         paused = false;
         setIsPausedInBackground(false);
+        if (remainingMs <= 0) {
+          autoStop("timeout");
+          return;
+        }
+        armMaxTimer();
         startWatch();
       }
     };
 
     if (hasDocument) document.addEventListener("visibilitychange", handleVisibilityChange);
-    maxTimer = setTimeout(() => autoStop("timeout"), WALKING_WATCH_MAX_DURATION_MS);
     if (hasDocument && document.visibilityState === "hidden") paused = true;
-    else startWatch();
+    else {
+      armMaxTimer();
+      startWatch();
+    }
 
     queueMicrotask(() => {
       if (cancellationRequested || stopped) return;
@@ -232,10 +265,7 @@ export function useWalkingLocation({
       cancellationRequested = true;
       stopped = true;
       clearActiveWatch();
-      if (maxTimer !== null) {
-        clearTimeout(maxTimer);
-        maxTimer = null;
-      }
+      clearMaxTimer();
       if (hasDocument) {
         document.removeEventListener("visibilitychange", handleVisibilityChange);
       }
