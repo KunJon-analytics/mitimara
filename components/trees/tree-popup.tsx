@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { Target, TreePine } from "lucide-react";
 import { Popup } from "react-map-gl/maplibre";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
 import { formatDistanceKm, getTreeStageMeta } from "@/lib/app/status-mappers";
+import { toCloudinaryThumbnailUrl } from "@/lib/media/thumbnail";
 import { canVerifyTree, type PopupInfo } from "@/lib/trees/map-utils";
 
 export type TreeDetailHrefBase = "/trees" | "/app/tree";
@@ -21,13 +23,18 @@ export function TreePopup({
   onClose,
   treeDetailHrefBase = "/app/tree",
 }: TreePopupProps) {
-  const stage = getTreeStageMeta(
-    popupInfo.tree.status,
-    popupInfo.tree.isAuthentic,
-  );
-  const badgeLabel = popupInfo.tree.verificationBadge ?? stage.label;
-  const distanceLabel = formatDistanceKm(popupInfo.tree.distance);
+  const tree = popupInfo.tree;
+  const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
+  const badgeLabel = tree.verificationBadge ?? stage.label;
+  const distanceLabel = formatDistanceKm(tree.distance);
   const isPublic = treeDetailHrefBase === "/trees";
+  const shortId = tree.id.slice(-6);
+  const speciesName = tree.speciesName?.trim() || null;
+  const altText = speciesName ? `${speciesName} — Tree #${shortId}` : `Tree #${shortId}`;
+  const thumbnailUrl = toCloudinaryThumbnailUrl(tree.thumbnailUrl, {
+    width: 480,
+    height: 300,
+  });
 
   return (
     <Popup
@@ -37,54 +44,117 @@ export function TreePopup({
       closeButton={true}
       closeOnClick={false}
     >
-      <div className="space-y-3 p-3 pr-8 text-card-foreground">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] tabular-nums text-foreground">
-            Tree #{popupInfo.tree.id.slice(-6)}
-          </h3>
-          <StatusBadge tone={stage.tone}>{badgeLabel}</StatusBadge>
+      <div className="text-card-foreground">
+        <div className="aspect-[16/10] w-full border-b border-border bg-muted">
+          {thumbnailUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={thumbnailUrl}
+              alt={altText}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              role="img"
+              aria-label={altText}
+              className="flex h-full w-full items-center justify-center"
+            >
+              <TreePine
+                className="h-8 w-8 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+          )}
         </div>
 
-        <dl className="space-y-1.5 text-xs">
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-muted-foreground">Planted by</dt>
-            <dd className="truncate font-medium text-foreground">
-              {popupInfo.tree.planter.username}
-            </dd>
+        <div className="space-y-3 p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              {speciesName ? (
+                <>
+                  <h3 className="truncate font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                    {speciesName}
+                  </h3>
+                  <p className="mt-1 font-mono text-[11px] leading-none tabular-nums text-muted-foreground">
+                    #{shortId}
+                  </p>
+                </>
+              ) : (
+                <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] tabular-nums text-foreground">
+                  Tree #{shortId}
+                </h3>
+              )}
+            </div>
+            <StatusBadge tone={stage.tone} className="shrink-0">
+              {badgeLabel}
+            </StatusBadge>
           </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-muted-foreground">Date</dt>
-            <dd className="font-medium tabular-nums text-foreground">
-              {new Date(popupInfo.tree.createdAt).toLocaleDateString()}
-            </dd>
-          </div>
-          {distanceLabel ? (
+
+          <dl className="space-y-1.5 text-xs">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-muted-foreground">Distance</dt>
-              <dd className="font-medium tabular-nums text-foreground">
-                {distanceLabel}
+              <dt className="shrink-0 text-muted-foreground">Planter</dt>
+              <dd className="truncate font-medium text-foreground">
+                @{tree.planter.username}
               </dd>
             </div>
-          ) : null}
-        </dl>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="shrink-0 text-muted-foreground">Date</dt>
+              <dd className="font-medium tabular-nums text-foreground">
+                {new Date(tree.createdAt).toLocaleDateString()}
+              </dd>
+            </div>
+            {typeof tree.verificationCount === "number" ? (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">Checks</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {`${tree.verificationCount} ${
+                    tree.verificationCount === 1 ? "check" : "checks"
+                  }`}
+                </dd>
+              </div>
+            ) : null}
+            {distanceLabel ? (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">Distance</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {distanceLabel}
+                </dd>
+              </div>
+            ) : null}
+            {tree.localBounty ? (
+              <div className="flex items-start justify-between gap-3">
+                <dt className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
+                  <Target className="h-3 w-3" aria-hidden="true" />
+                  Local Bounty
+                </dt>
+                <dd className="min-w-0 truncate font-medium text-foreground">
+                  {tree.localBounty.title}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
 
-        <div className="flex flex-col gap-2">
-          <Button asChild size="sm" className="min-h-10 w-full">
-            <Link href={`${treeDetailHrefBase}/${popupInfo.tree.id}`}>
-              {isPublic ? "Inspect Proof" : "View Details"}
-            </Link>
-          </Button>
-
-          {canVerifyTree(popupInfo.tree) ? (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="min-h-10 w-full"
-            >
-              <Link href="/app/verify-tree">Verify Nearby</Link>
+          <div className="flex flex-col gap-2">
+            <Button asChild size="sm" className="min-h-11 w-full">
+              <Link href={`${treeDetailHrefBase}/${tree.id}`}>
+                {isPublic ? "Inspect Photos & Proof" : "Open Tree Record"}
+              </Link>
             </Button>
-          ) : null}
+
+            {canVerifyTree(tree) ? (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-11 w-full"
+              >
+                <Link href="/app/verify-tree">
+                  {isPublic ? "Verify & Earn Pi" : "Verify Nearby (≤ 2 km)"}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
     </Popup>

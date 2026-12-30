@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+
+import type { TreeData } from "@/lib/queries/types";
+import {
+  TREE_MARKER_COLORS,
+  matchesTreeSearchQuery,
+  treesToGeoJson,
+} from "@/lib/trees/map-utils";
+
+function makeTree(overrides: Partial<TreeData> = {}): TreeData {
+  return {
+    id: "tree-abcdef123456",
+    latitude: -1.2921,
+    longitude: 36.8219,
+    status: "ESTABLISHED",
+    isAuthentic: true,
+    createdAt: new Date("2026-01-02T00:00:00.000Z"),
+    planter: { username: "alice" },
+    verificationBadge: "Planted",
+    speciesName: "Oak",
+    thumbnailUrl: null,
+    verificationCount: 0,
+    localBounty: null,
+    ...overrides,
+  };
+}
+
+describe("matchesTreeSearchQuery", () => {
+  const tree = makeTree({
+    id: "tree-abcdef123456",
+    planter: { username: "alice" },
+    speciesName: "Oak",
+    localBounty: { id: "b1", title: "Nairobi Green Belt" },
+  });
+
+  it("matches everything for empty or whitespace queries", () => {
+    expect(matchesTreeSearchQuery(tree, "")).toBe(true);
+    expect(matchesTreeSearchQuery(tree, "   ")).toBe(true);
+    expect(matchesTreeSearchQuery(tree, null)).toBe(true);
+    expect(matchesTreeSearchQuery(tree, undefined)).toBe(true);
+  });
+
+  it("matches species names case-insensitively", () => {
+    expect(matchesTreeSearchQuery(tree, "oak")).toBe(true);
+    expect(matchesTreeSearchQuery(tree, "OAK")).toBe(true);
+  });
+
+  it("matches usernames with or without a leading @", () => {
+    expect(matchesTreeSearchQuery(tree, "@alice")).toBe(true);
+    expect(matchesTreeSearchQuery(tree, "@ALICE")).toBe(true);
+    expect(matchesTreeSearchQuery(tree, "alice")).toBe(true);
+  });
+
+  it("matches short and full tree ids, with or without a leading #", () => {
+    expect(matchesTreeSearchQuery(tree, "#123456")).toBe(true);
+    expect(matchesTreeSearchQuery(tree, "123456")).toBe(true);
+    expect(matchesTreeSearchQuery(tree, tree.id)).toBe(true);
+  });
+
+  it("matches local bounty titles", () => {
+    expect(matchesTreeSearchQuery(tree, "green belt")).toBe(true);
+  });
+
+  it("returns false when no field matches", () => {
+    expect(matchesTreeSearchQuery(tree, "mango")).toBe(false);
+    expect(
+      matchesTreeSearchQuery(makeTree({ localBounty: null }), "green belt"),
+    ).toBe(false);
+  });
+});
+
+describe("treesToGeoJson", () => {
+  it("maps coordinates in [lng, lat] order with marker status and color", () => {
+    const result = treesToGeoJson([
+      makeTree({
+        id: "t-verified",
+        latitude: -1.25,
+        longitude: 36.8,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+      }),
+      makeTree({
+        id: "t-verifying",
+        latitude: 10,
+        longitude: 20,
+        status: "VERIFYING",
+        isAuthentic: false,
+      }),
+      makeTree({
+        id: "t-rejected",
+        latitude: 30,
+        longitude: 40,
+        status: "MATURED",
+        isAuthentic: false,
+      }),
+    ]);
+
+    expect(result.type).toBe("FeatureCollection");
+    expect(result.features).toHaveLength(3);
+    expect(result.features[0]).toMatchObject({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [36.8, -1.25] },
+      properties: {
+        id: "t-verified",
+        markerStatus: "verified",
+        color: TREE_MARKER_COLORS.verified,
+      },
+    });
+    expect(result.features[1]).toMatchObject({
+      geometry: { type: "Point", coordinates: [20, 10] },
+      properties: {
+        markerStatus: "verifying",
+        color: TREE_MARKER_COLORS.verifying,
+      },
+    });
+    expect(result.features[2]).toMatchObject({
+      geometry: { type: "Point", coordinates: [40, 30] },
+      properties: {
+        markerStatus: "rejected",
+        color: TREE_MARKER_COLORS.rejected,
+      },
+    });
+  });
+
+  it("returns an empty FeatureCollection for empty input", () => {
+    expect(treesToGeoJson([])).toEqual({
+      type: "FeatureCollection",
+      features: [],
+    });
+  });
+
+  it("filters out trees with non-finite coordinates", () => {
+    const result = treesToGeoJson([
+      makeTree({ id: "valid", latitude: 1, longitude: 2 }),
+      makeTree({ id: "nan-lat", latitude: Number.NaN, longitude: 2 }),
+      makeTree({ id: "inf-lng", latitude: 1, longitude: Infinity }),
+      makeTree({
+        id: "neg-inf",
+        latitude: -Infinity,
+        longitude: 2,
+      }),
+    ]);
+
+    expect(result.features.map((feature) => feature.properties.id)).toEqual([
+      "valid",
+    ]);
+  });
+});

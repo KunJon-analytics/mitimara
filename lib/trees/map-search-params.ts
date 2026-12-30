@@ -2,6 +2,7 @@ import {
   createSearchParamsCache,
   parseAsFloat,
   parseAsInteger,
+  parseAsString,
   parseAsStringLiteral,
   type UrlKeys,
 } from "nuqs/server";
@@ -22,12 +23,14 @@ export const searchParamsParsers = {
   status: parseAsStringLiteral(publicTreeStatuses),
   sortBy: parseAsStringLiteral(sortBy).withDefault("newest"),
   radius: parseAsInteger.withDefault(defaultRadius),
+  query: parseAsString.withDefault(""),
 };
 
 export const searchParamsUrlKeys: UrlKeys<typeof searchParamsParsers> = {
   latitude: "lat",
   longitude: "lng",
   sortBy: "sort",
+  query: "q",
 };
 
 export const searchParamsCache = createSearchParamsCache(searchParamsParsers, {

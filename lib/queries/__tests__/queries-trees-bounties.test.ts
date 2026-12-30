@@ -370,6 +370,130 @@ describe("queryTrees", () => {
     ).resolves.toEqual([]);
     expect(db.tree.findMany).not.toHaveBeenCalled();
   });
+
+  it("maps enriched map fields into clean DTOs without leaking raw relations", async () => {
+    const db = createFakeDb();
+    const createdAt = new Date("2026-12-20T00:00:00.000Z");
+    db.tree.findMany.mockResolvedValue([
+      {
+        id: "t-enriched",
+        latitude: -1.29,
+        longitude: 36.82,
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        createdAt,
+        speciesName: "Oak",
+        planter: { username: "alice" },
+        mediaEvidence: [{ url: "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg" }],
+        localBounty: { id: "b1", title: "Nairobi Green Belt" },
+        _count: { verifications: 3 },
+        milestones: [{ stage: "PLANTING", legacyGrandfathered: false }],
+      },
+      {
+        id: "t-bare",
+        latitude: 0,
+        longitude: 0,
+        status: "LISTED",
+        isAuthentic: false,
+        createdAt,
+        planter: { username: "bob" },
+        speciesName: null,
+        mediaEvidence: [],
+        localBounty: null,
+        _count: { verifications: 0 },
+        milestones: [],
+      },
+    ]);
+
+    const result = await queryTrees(db);
+    const enriched = result.find((tree) => tree.id === "t-enriched");
+    const bare = result.find((tree) => tree.id === "t-bare");
+
+    expect(enriched).toMatchObject({
+      id: "t-enriched",
+      speciesName: "Oak",
+      thumbnailUrl: "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg",
+      verificationCount: 3,
+      localBounty: { id: "b1", title: "Nairobi Green Belt" },
+      verificationBadge: "Planted",
+      createdAt,
+      planter: { username: "alice" },
+    });
+    expect(enriched).not.toHaveProperty("mediaEvidence");
+    expect(enriched).not.toHaveProperty("_count");
+    expect(enriched).not.toHaveProperty("milestones");
+
+    expect(bare).toMatchObject({
+      id: "t-bare",
+      speciesName: null,
+      thumbnailUrl: null,
+      verificationCount: 0,
+      localBounty: null,
+    });
+
+    const args = lastArgs(db.tree.findMany);
+    expect(args.select).toMatchObject({
+      speciesName: true,
+      mediaEvidence: {
+        where: { type: "IMAGE" },
+        select: { url: true },
+        take: 1,
+      },
+      localBounty: { select: { id: true, title: true } },
+      _count: { select: { verifications: true } },
+    });
+    expect(args.select).not.toHaveProperty("verifications");
+  });
+
+  it("adds case-insensitive AND search filters for non-empty queries and omits them for blank queries", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([]);
+
+    await queryTrees(db, { query: "  @Alice  " });
+    let args = lastArgs(db.tree.findMany);
+    expect(args.where.AND).toEqual([
+      {
+        OR: [
+          { speciesName: { contains: "@Alice", mode: "insensitive" } },
+          { planter: { username: { contains: "Alice", mode: "insensitive" } } },
+          { id: { contains: "Alice", mode: "insensitive" } },
+          {
+            localBounty: {
+              is: { title: { contains: "@Alice", mode: "insensitive" } },
+            },
+          },
+        ],
+      },
+    ]);
+
+    await queryTrees(db, { query: "  Oak  " });
+    args = lastArgs(db.tree.findMany);
+    expect(args.where.AND).toEqual([
+      {
+        OR: [
+          { speciesName: { contains: "Oak", mode: "insensitive" } },
+          { planter: { username: { contains: "Oak", mode: "insensitive" } } },
+          { id: { contains: "Oak", mode: "insensitive" } },
+          {
+            localBounty: {
+              is: { title: { contains: "Oak", mode: "insensitive" } },
+            },
+          },
+        ],
+      },
+    ]);
+
+    await queryTrees(db, { query: "   " });
+    args = lastArgs(db.tree.findMany);
+    expect(args.where).toEqual({
+      archivedAt: null,
+      OR: [
+        { status: { in: ["LISTED", "VERIFYING"] } },
+        { status: { in: ["ESTABLISHED", "MATURED"] }, isAuthentic: true },
+      ],
+    });
+    expect(args.where).not.toHaveProperty("AND");
+  });
 });
 
 describe("queryNearbyTree", () => {

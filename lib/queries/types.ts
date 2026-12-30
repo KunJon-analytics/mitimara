@@ -18,6 +18,10 @@ export type TreeMapItem = {
     username: string;
   };
   verificationBadge?: string | null;
+  speciesName?: string | null;
+  thumbnailUrl?: string | null;
+  verificationCount?: number;
+  localBounty?: { id: string; title: string } | null;
 };
 
 export type TreeData = TreeMapItem;
@@ -55,6 +59,7 @@ export type TreeMapQueryParams = {
   sortBy?: "distance" | "newest" | "oldest";
   radius?: number;
   limit?: number;
+  query?: string | null;
 };
 
 export type LocalBountySummary = {

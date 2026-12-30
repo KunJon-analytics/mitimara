@@ -1,3 +1,5 @@
+import type { FeatureCollection, Point } from "geojson";
+
 import { treeLogicConfig } from "@/config/rules";
 import type { TreeData } from "@/lib/queries/types";
 
@@ -77,3 +79,68 @@ export type PopupInfo = {
   latitude: number;
   longitude: number;
 };
+
+export function matchesTreeSearchQuery(
+  tree: TreeData,
+  rawQuery: string | null | undefined,
+): boolean {
+  const query = rawQuery?.trim().toLowerCase();
+  if (!query) {
+    return true;
+  }
+
+  const candidates = [
+    tree.id,
+    `#${tree.id.slice(-6)}`,
+    tree.planter.username,
+    `@${tree.planter.username}`,
+    tree.speciesName,
+    tree.localBounty?.title,
+  ];
+
+  return candidates.some(
+    (candidate) =>
+      typeof candidate === "string" &&
+      candidate.toLowerCase().includes(query),
+  );
+}
+
+export type TreeGeoJsonFeatureProperties = {
+  id: string;
+  markerStatus: TreeMarkerStatus;
+  color: string;
+};
+
+export function treesToGeoJson(
+  trees: readonly (TreeData & { distance?: number })[],
+): FeatureCollection<Point, TreeGeoJsonFeatureProperties> {
+  return {
+    type: "FeatureCollection",
+    features: trees.flatMap((tree) => {
+      if (
+        !Number.isFinite(tree.latitude) ||
+        !Number.isFinite(tree.longitude)
+      ) {
+        return [];
+      }
+
+      const markerStatus = getTreeMarkerStatus(tree);
+
+      return [
+        {
+          type: "Feature" as const,
+          id: tree.id,
+          geometry: {
+            type: "Point" as const,
+            coordinates: [tree.longitude, tree.latitude],
+          },
+          properties: {
+            id: tree.id,
+            markerStatus,
+            color: getTreeMarkerColor(markerStatus),
+          },
+        },
+      ];
+    }),
+  };
+}

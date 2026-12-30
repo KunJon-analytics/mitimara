@@ -5,10 +5,11 @@
 }
 
 .maplibregl-popup {
-  max-width: min(280px, calc(100vw - 32px)) !important;
+  max-width: min(300px, calc(100vw - 32px)) !important;
 }
 
 .maplibregl-popup-content {
+  width: min(300px, calc(100vw - 32px));
   background: hsl(var(--popover));
   color: hsl(var(--popover-foreground));
   border: 1px solid hsl(var(--border));
@@ -39,7 +40,10 @@
 }
 
 .maplibregl-popup-close-button {
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--popover-foreground));
+  background-color: hsl(var(--popover));
+  border-left: 1px solid hsl(var(--border));
+  border-bottom: 1px solid hsl(var(--border));
   min-width: 32px;
   min-height: 32px;
   font-size: 1rem;

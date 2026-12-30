@@ -31,13 +31,36 @@ const TREE_MAP_SELECT = {
   status: true,
   isAuthentic: true,
   createdAt: true,
+  speciesName: true,
   planter: { select: { username: true } },
+  mediaEvidence: {
+    where: { type: "IMAGE" },
+    select: { url: true },
+    take: 1,
+  },
+  localBounty: { select: { id: true, title: true } },
+  _count: { select: { verifications: true } },
   milestones: {
     where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
     orderBy: { createdAt: "asc" },
     select: { stage: true, status: true, legacyGrandfathered: true },
   },
 } as const;
+
+type TreeMapQueryRow = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  status: TreeMapItem["status"];
+  isAuthentic: boolean;
+  createdAt: Date;
+  planter: { username: string };
+  speciesName?: string | null;
+  mediaEvidence?: { url: string }[] | null;
+  localBounty?: { id: string; title: string } | null;
+  _count?: { verifications: number } | null;
+  milestones?: MilestoneBadgeInput[] | null;
+};
 
 export async function queryTrees(
   db: TreeQueryDb,
@@ -50,6 +73,7 @@ export async function queryTrees(
     sortBy = "newest",
     radius = DEFAULT_TREES_RADIUS_KM,
     limit,
+    query,
   } = params;
 
   const where: Record<string, unknown> = { archivedAt: null };
@@ -63,6 +87,33 @@ export async function queryTrees(
     }
   } else {
     where.OR = buildPublicListingOrFilter();
+  }
+
+  const trimmedQuery = query?.trim();
+  if (trimmedQuery) {
+    const normalizedQuery = trimmedQuery.replace(/^[@#]+/, "");
+    const identifierQuery = normalizedQuery || trimmedQuery;
+
+    where.AND = [
+      {
+        OR: [
+          { speciesName: { contains: trimmedQuery, mode: "insensitive" } },
+          {
+            planter: {
+              username: { contains: identifierQuery, mode: "insensitive" },
+            },
+          },
+          { id: { contains: identifierQuery, mode: "insensitive" } },
+          {
+            localBounty: {
+              is: {
+                title: { contains: trimmedQuery, mode: "insensitive" },
+              },
+            },
+          },
+        ],
+      },
+    ];
   }
 
   if (isValidCoordinate(latitude, longitude)) {
@@ -86,15 +137,27 @@ export async function queryTrees(
     select: TREE_MAP_SELECT,
     orderBy,
     take: clampTreesLimit(limit),
-  })) as (TreeMapItem & { milestones?: MilestoneBadgeInput[] })[];
+  })) as TreeMapQueryRow[];
 
-  const treesWithBadge = trees.map((tree) => ({
-    ...tree,
+  const treesWithBadge: TreeMapItem[] = trees.map((tree) => ({
+    id: tree.id,
+    latitude: tree.latitude,
+    longitude: tree.longitude,
+    status: tree.status,
+    isAuthentic: tree.isAuthentic,
+    createdAt: tree.createdAt,
+    planter: tree.planter,
     verificationBadge: deriveTreeVerificationBadge(
       tree.status,
       tree.milestones ?? [],
       tree.isAuthentic,
     ),
+    speciesName: tree.speciesName ?? null,
+    thumbnailUrl: tree.mediaEvidence?.[0]?.url ?? null,
+    verificationCount: tree._count?.verifications ?? 0,
+    localBounty: tree.localBounty
+      ? { id: tree.localBounty.id, title: tree.localBounty.title }
+      : null,
   }));
 
   return filterAndSortTreesByDistance(treesWithBadge, {
