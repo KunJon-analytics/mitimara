@@ -1,5 +1,3 @@
-import type { FeatureCollection, Point } from "geojson";
-
 import { treeLogicConfig } from "@/config/rules";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
 import type { TreeData } from "@/lib/queries/types";
@@ -140,9 +138,24 @@ export type TreeGeoJsonFeatureProperties = {
   color: string;
 };
 
+export type TreeGeoJsonPointFeature = {
+  type: "Feature";
+  id: string;
+  geometry: {
+    type: "Point";
+    coordinates: [number, number];
+  };
+  properties: TreeGeoJsonFeatureProperties;
+};
+
+export type TreeGeoJsonFeatureCollection = {
+  type: "FeatureCollection";
+  features: TreeGeoJsonPointFeature[];
+};
+
 export function treesToGeoJson(
   trees: readonly (TreeData & { distance?: number })[],
-): FeatureCollection<Point, TreeGeoJsonFeatureProperties> {
+): TreeGeoJsonFeatureCollection {
   return {
     type: "FeatureCollection",
     features: trees.flatMap((tree) => {
