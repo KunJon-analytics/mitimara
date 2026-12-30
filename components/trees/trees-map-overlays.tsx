@@ -25,7 +25,7 @@ export function TreesMapControlStrip({
       <button
         type="button"
         onClick={onFitAll}
-        className="inline-flex min-h-10 items-center gap-1.5 px-2.5 font-display text-xs font-bold uppercase leading-none tracking-[0.08em] text-popover-foreground transition-colors hover:bg-accent focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center gap-1.5 px-2.5 font-display text-xs font-bold uppercase leading-none tracking-[0.08em] text-popover-foreground transition-colors hover:bg-accent focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>Fit All</span>
@@ -34,7 +34,7 @@ export function TreesMapControlStrip({
         <button
           type="button"
           onClick={onMyLocation}
-          className="inline-flex min-h-10 items-center gap-1.5 border-t border-border px-2.5 font-display text-xs font-bold uppercase leading-none tracking-[0.08em] text-popover-foreground transition-colors hover:bg-accent focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-1.5 border-t border-border px-2.5 font-display text-xs font-bold uppercase leading-none tracking-[0.08em] text-popover-foreground transition-colors hover:bg-accent focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <LocateFixed className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>My Location</span>

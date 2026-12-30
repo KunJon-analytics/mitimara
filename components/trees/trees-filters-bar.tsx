@@ -170,7 +170,7 @@ export function TreesFiltersBar({
               onClick={onClearAllFilters}
               disabled={isLoading}
               className={cn(
-                "min-h-9 px-1 text-xs font-medium underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+                "min-h-11 px-1.5 text-xs font-medium underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
                 mutedTextClass,
                 variant === "public"
                   ? "hover:text-[#0e2b22] focus-visible:ring-[#0e3a2e] dark:hover:text-[#f2efe6] dark:focus-visible:ring-[#ffd200]"
@@ -192,9 +192,7 @@ export function TreesFiltersBar({
               <button
                 type="button"
                 aria-pressed={viewMode !== "list"}
-                onClick={() =>
-                  onViewModeChange(viewMode === "split" ? "split" : "map")
-                }
+                onClick={() => onViewModeChange("map")}
                 className={getCompactButtonClass(viewMode !== "list", variant)}
               >
                 <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />

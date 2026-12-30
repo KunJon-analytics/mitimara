@@ -12,13 +12,21 @@ import {
 } from "./trees-filters-shared";
 
 type PendingAction = "nearMe" | "verify" | "radius" | null;
-type SearchDebounce = { lastPushed: string; timer: ReturnType<typeof setTimeout> | null };
+type SearchDebounce = {
+  lastPushed: string;
+  timer: ReturnType<typeof setTimeout> | null;
+  clearing: boolean;
+};
 
 const searchDebounceStates = new WeakMap<object, SearchDebounce>();
 
 function createSearchDebounce(initialQuery: string) {
   const handle = {};
-  searchDebounceStates.set(handle, { lastPushed: initialQuery, timer: null });
+  searchDebounceStates.set(handle, {
+    lastPushed: initialQuery,
+    timer: null,
+    clearing: false,
+  });
   return handle;
 }
 
@@ -64,6 +72,13 @@ export function useTreesFiltersState({
 
   useEffect(() => {
     const debounce = getSearchDebounce(debounceHandle);
+    if (debounce.clearing) {
+      if (query === "") {
+        debounce.clearing = false;
+        debounce.lastPushed = "";
+      }
+      return;
+    }
     if (query !== debounce.lastPushed) {
       debounce.lastPushed = query;
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -73,8 +88,12 @@ export function useTreesFiltersState({
 
   useEffect(() => {
     const trimmed = searchInput.trim();
-    if (trimmed === query) return;
     const debounce = getSearchDebounce(debounceHandle);
+    if (debounce.clearing) {
+      if (trimmed === "") return;
+      debounce.clearing = false;
+    }
+    if (trimmed === query) return;
     const timer = setTimeout(() => {
       const current = getSearchDebounce(debounceHandle);
       current.timer = null;
@@ -94,7 +113,10 @@ export function useTreesFiltersState({
       clearTimeout(debounce.timer);
       debounce.timer = null;
     }
-    debounce.lastPushed = "";
+    debounce.clearing = query !== "";
+    if (query === "") {
+      debounce.lastPushed = "";
+    }
   };
 
   const requestCoords = (

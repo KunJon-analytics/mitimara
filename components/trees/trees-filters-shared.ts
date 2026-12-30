@@ -139,7 +139,7 @@ export function getCompactButtonClass(
   return getButtonClass(
     selected,
     variant,
-    cn("min-h-10 px-2.5 py-1.5 text-[11px]", extra),
+    cn("min-h-11 px-2.5 py-1.5 text-[11px]", extra),
   );
 }
 

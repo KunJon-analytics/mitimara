@@ -23,6 +23,7 @@ export function useOptInLocation() {
   const [longitude, setLongitude] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cachedFixRef = useRef<CachedFix | null>(null);
+  const locatingRef = useRef(false);
 
   const requestLocation = useCallback(
     (
@@ -54,11 +55,17 @@ export function useOptInLocation() {
         return;
       }
 
+      if (locatingRef.current) {
+        return;
+      }
+
       const geo = navigator.geolocation;
+      locatingRef.current = true;
       setStatus("locating");
       setError(null);
 
       const handleSuccess = (position: GeolocationPosition) => {
+        locatingRef.current = false;
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
         cachedFixRef.current = {
@@ -88,6 +95,7 @@ export function useOptInLocation() {
           return;
         }
 
+        locatingRef.current = false;
         const message =
           geoError.message ||
           "Enable location permissions and try Near Me again.";
