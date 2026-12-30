@@ -11,7 +11,17 @@ import {
 } from "lucide-react";
 
 import LoginModal from "@/components/auth/login-modal";
+import { Alert } from "@/components/ui/alert";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import type { StatusTone } from "@/lib/app/status-mappers";
 import { cn } from "@/lib/utils";
 
@@ -39,17 +49,17 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="min-w-0 space-y-2">
+      <div className="flex min-w-0 flex-col gap-2">
         {backHref ? (
           <Link
             href={backHref}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeft className="size-4" aria-hidden="true" />
             {backLabel ?? "Back"}
           </Link>
         ) : null}
-        <h1 className="font-display text-3xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground sm:text-4xl">
+        <h1 className="font-sans text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">
           {title}
         </h1>
         {description ? (
@@ -65,13 +75,13 @@ export function PageHeader({
   );
 }
 
-const STATUS_BADGE_TONES: Record<StatusTone, string> = {
-  success: "border-transparent bg-success text-success-foreground",
-  warning: "border-transparent bg-warning text-warning-foreground",
-  destructive: "border-transparent bg-destructive text-destructive-foreground",
-  info: "border-transparent bg-info text-info-foreground",
-  neutral: "border-border bg-muted text-muted-foreground",
-};
+const STATUS_BADGE_VARIANTS = {
+  success: "success",
+  warning: "warning",
+  destructive: "destructive",
+  info: "info",
+  neutral: "neutral",
+} as const satisfies Record<StatusTone, NonNullable<BadgeProps["variant"]>>;
 
 type StatusBadgeProps = {
   tone: StatusTone;
@@ -87,16 +97,16 @@ export function StatusBadge({
   className,
 }: StatusBadgeProps) {
   return (
-    <span
+    <Badge
+      variant={STATUS_BADGE_VARIANTS[tone]}
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 py-1 text-xs font-semibold leading-none [&_svg]:size-3.5 [&_svg]:shrink-0",
-        STATUS_BADGE_TONES[tone],
+        "gap-1.5 whitespace-nowrap [&_svg]:size-3.5 [&_svg]:shrink-0",
         className,
       )}
     >
       {icon}
       {children}
-    </span>
+    </Badge>
   );
 }
 
@@ -132,7 +142,7 @@ export function MetricTile({
   className,
 }: MetricTileProps) {
   const classes = cn(
-    "flex h-full flex-col gap-2 rounded-sm border border-border bg-card p-4 text-card-foreground transition-colors",
+    "flex h-full flex-col gap-2 rounded-xl border border-border bg-card p-4 text-card-foreground transition-colors",
     href &&
       "hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     className,
@@ -141,7 +151,7 @@ export function MetricTile({
   const content = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <p className="font-sans text-xs font-semibold tracking-tight text-muted-foreground">
           {label}
         </p>
         {icon ? (
@@ -153,7 +163,7 @@ export function MetricTile({
           </span>
         ) : null}
       </div>
-      <p className="break-words font-display text-3xl font-extrabold leading-none tracking-[-0.015em] text-foreground tabular-nums">
+      <p className="break-words font-sans text-3xl font-bold leading-none tracking-tight text-foreground tabular-nums">
         {value}
       </p>
       {sublabel ? (
@@ -191,28 +201,16 @@ export function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-border bg-card px-6 py-10 text-center",
-        className,
-      )}
-    >
-      <div
-        className="flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-muted-foreground [&_svg]:size-5"
-        aria-hidden="true"
-      >
-        {icon ?? <Inbox />}
-      </div>
-      <div className="space-y-1.5">
-        <h2 className="font-display text-xl font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
-          {title}
-        </h2>
-        <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
-          {description}
-        </p>
-      </div>
-      {action ? <div className="pt-1">{action}</div> : null}
-    </div>
+    <Empty className={className}>
+      <EmptyHeader>
+        <EmptyMedia variant="icon" aria-hidden="true">
+          {icon ?? <Inbox />}
+        </EmptyMedia>
+        <EmptyTitle as="h2">{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      {action ? <EmptyContent>{action}</EmptyContent> : null}
+    </Empty>
   );
 }
 
@@ -234,22 +232,22 @@ export function ErrorStateCard({
   className,
 }: ErrorStateCardProps) {
   return (
-    <div
-      role="alert"
+    <Alert
+      variant="destructive"
       className={cn(
-        "flex flex-col gap-4 rounded-sm border border-destructive/40 bg-card p-5 text-card-foreground sm:flex-row sm:items-start",
+        "flex flex-col gap-4 rounded-lg p-5 sm:flex-row sm:items-start",
         className,
       )}
     >
       <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-destructive/40 bg-destructive/10 text-destructive [&_svg]:size-5"
+        className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-destructive/35 bg-destructive/10 text-destructive [&_svg]:size-5"
         aria-hidden="true"
       >
         <AlertTriangle />
       </div>
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className="space-y-1">
-          <h2 className="font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-sans text-lg font-semibold leading-snug tracking-tight text-foreground">
             {title}
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -260,7 +258,7 @@ export function ErrorStateCard({
           <div className="flex flex-wrap items-center gap-2">
             {onRetry ? (
               <Button type="button" variant="outline" onClick={onRetry}>
-                <RotateCw className="h-4 w-4" aria-hidden="true" />
+                <RotateCw className="size-4" aria-hidden="true" />
                 {retryLabel ?? "Try again"}
               </Button>
             ) : null}
@@ -268,7 +266,7 @@ export function ErrorStateCard({
           </div>
         ) : null}
       </div>
-    </div>
+    </Alert>
   );
 }
 
@@ -294,18 +292,18 @@ export function AuthGateCard({
   return (
     <section
       className={cn(
-        "mx-auto flex max-w-lg flex-col items-center gap-4 rounded-sm border border-border bg-card p-6 text-center text-card-foreground sm:p-8",
+        "mx-auto flex max-w-lg flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 text-center text-card-foreground sm:p-8",
         className,
       )}
     >
       <div
-        className="flex h-12 w-12 items-center justify-center rounded-sm border border-border bg-muted text-primary [&_svg]:size-5"
+        className="flex size-12 items-center justify-center rounded-lg border border-border bg-muted text-primary [&_svg]:size-5"
         aria-hidden="true"
       >
         <LogIn />
       </div>
-      <div className="space-y-1.5">
-        <Heading className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.015em] text-foreground">
+      <div className="flex flex-col gap-1.5">
+        <Heading className="font-sans text-2xl font-semibold leading-tight tracking-tight text-foreground">
           {title}
         </Heading>
         <p className="text-sm leading-relaxed text-muted-foreground">
@@ -316,7 +314,7 @@ export function AuthGateCard({
         redirect={redirect}
         referral={referral}
         buttonText="Sign in with Pi Browser"
-        className="w-full rounded-sm sm:w-auto"
+        className="w-full rounded-md sm:w-auto"
       />
     </section>
   );
@@ -361,12 +359,12 @@ export function StalledQuorumStrip({
       role="group"
       aria-label={`${statusLabel}: ${safeCurrent} of ${safeMax} Tree Verifications, Verification Quorum ${safeQuorum}`}
       className={cn(
-        "space-y-2 rounded-sm border border-border bg-card p-4 text-card-foreground",
+        "flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-card-foreground",
         className,
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+        <p className="font-sans text-sm font-semibold tracking-tight text-foreground">
           {statusLabel}
         </p>
         <p className="text-xs text-muted-foreground tabular-nums">
@@ -374,14 +372,14 @@ export function StalledQuorumStrip({
           {safeQuorum}
         </p>
       </div>
-      <div className="relative h-3 w-full">
-        <div className="flex h-full w-full overflow-hidden rounded-sm border border-border bg-muted">
+      <div className="relative h-2.5 w-full">
+        <div className="flex h-full w-full overflow-hidden rounded-full border border-border bg-muted">
           {Array.from({ length: safeMax }, (_, index) => (
             <span
               key={index}
               aria-hidden="true"
               className={cn(
-                "h-full flex-1 border-r border-border last:border-r-0",
+                "h-full flex-1 border-r border-card last:border-r-0",
                 index < safeCurrent ? filledClass : "bg-muted",
               )}
             />
@@ -389,7 +387,7 @@ export function StalledQuorumStrip({
         </div>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 z-10 w-1 -translate-x-1/2 rounded-none bg-[var(--depot-yellow)] outline outline-1 -outline-offset-1 outline-[var(--depot-green-deep)]"
+          className="pointer-events-none absolute inset-y-0 z-10 w-1 -translate-x-1/2 rounded-full bg-pi ring-2 ring-card"
           style={{ left: quorumMarkerLeft }}
         />
       </div>

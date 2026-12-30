@@ -5,8 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-display: var(--font-depot-display);
-  --font-body: var(--font-depot-body);
+  --font-sans: var(--font-barlow), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-source-serif), Georgia, "Times New Roman", serif;
+  --font-body: var(--font-barlow), system-ui, -apple-system, sans-serif;
 
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
@@ -29,8 +31,14 @@
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
   --color-pi: hsl(var(--pi));
+  --color-pi-foreground: hsl(var(--pi-foreground));
+  --color-pi-soft: hsl(var(--pi-soft));
   --color-info: hsl(var(--info));
   --color-info-foreground: hsl(var(--info-foreground));
+  --color-canopy: hsl(var(--canopy));
+  --color-canopy-foreground: hsl(var(--canopy-foreground));
+  --color-canopy-muted: hsl(var(--canopy-muted));
+  --color-canopy-accent: hsl(var(--canopy-accent));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
@@ -40,12 +48,14 @@
   --color-chart-4: hsl(var(--chart-4));
   --color-chart-5: hsl(var(--chart-5));
 
-  --radius-sm: var(--radius);
+  --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
-  --radius-lg: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
+  --ease-monograph: cubic-bezier(0.22, 1, 0.36, 1);
 
   @keyframes accordion-down {
     from {
@@ -67,11 +77,20 @@
 }
 
 body {
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-barlow), system-ui, -apple-system, sans-serif;
+  caret-color: hsl(var(--primary));
+}
+
+::selection {
+  background-color: hsl(var(--primary) / 0.2);
+  color: hsl(var(--foreground));
 }
 
 @layer base {
   :root {
+    /* LEGACY BRIDGE — removed in Slices 2–4 */
+    --font-depot-display: var(--font-source-serif);
+    --font-depot-body: var(--font-barlow);
     --depot-green: #0e3a2e;
     --depot-green-deep: #09271f;
     --depot-green-raised: #144a3b;
@@ -88,41 +107,49 @@ body {
     --depot-prose-ink: #0e2b22;
     --depot-prose-muted: #3a564c;
 
-    --background: 45 30% 93%;
-    --foreground: 161 51% 11%;
-    --card: 43 44% 97%;
-    --card-foreground: 161 51% 11%;
-    --popover: 43 44% 97%;
-    --popover-foreground: 161 51% 11%;
-    --primary: 164 61% 14%;
-    --primary-foreground: 49 100% 50%;
-    --secondary: 44 26% 87%;
-    --secondary-foreground: 161 51% 11%;
-    --muted: 44 26% 87%;
-    --muted-foreground: 159 19% 28%;
-    --accent: 44 26% 87%;
-    --accent-foreground: 161 51% 11%;
-    --destructive: 8 72% 40%;
-    --destructive-foreground: 45 30% 93%;
-    --warning: 38 92% 41%;
-    --warning-foreground: 162 61% 11%;
-    --success: 156 68% 26%;
-    --success-foreground: 45 30% 93%;
-    --pi: 313 100% 50%;
-    --info: 189 65% 28%;
-    --info-foreground: 45 30% 93%;
-    --border: 84 8% 76%;
-    --input: 84 8% 76%;
-    --ring: 164 61% 14%;
-    --radius: 0.125rem;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    /* Botanical Monograph — Light (Herbarium Warmth) */
+    --background: 42 38% 95%;
+    --foreground: 120 7% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 120 7% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 120 7% 11%;
+    --primary: 156 53% 19%;
+    --primary-foreground: 45 44% 96%;
+    --secondary: 46 27% 91%;
+    --secondary-foreground: 120 7% 11%;
+    --muted: 46 27% 91%;
+    --muted-foreground: 127 5% 34%;
+    --accent: 44 26% 86%;
+    --accent-foreground: 120 7% 11%;
+    --destructive: 6 66% 43%;
+    --destructive-foreground: 45 44% 96%;
+    --warning: 38 92% 46%;
+    --warning-foreground: 120 7% 11%;
+    --success: 155 60% 26%;
+    --success-foreground: 45 44% 96%;
+    --info: 190 62% 27%;
+    --info-foreground: 45 44% 96%;
+    --canopy: 155 49% 16%;
+    --canopy-foreground: 44 33% 94%;
+    --canopy-muted: 144 17% 81%;
+    --canopy-accent: 41 79% 61%;
+    --pi: 32 78% 34%;
+    --pi-foreground: 45 44% 96%;
+    --pi-soft: 42 91% 92%;
+    --border: 43 22% 85%;
+    --input: 43 20% 80%;
+    --ring: 156 53% 19%;
+    --radius: 0.5rem;
+    --chart-1: 155 49% 22%;
+    --chart-2: 146 45% 38%;
+    --chart-3: 41 79% 50%;
+    --chart-4: 190 50% 32%;
+    --chart-5: 18 58% 47%;
   }
 
   .dark {
+    /* LEGACY BRIDGE — removed in Slices 2–4 */
     --depot-green: #0e3a2e;
     --depot-green-deep: #09271f;
     --depot-green-raised: #144a3b;
@@ -139,38 +166,45 @@ body {
     --depot-prose-ink: #f2efe6;
     --depot-prose-muted: #bdd0c6;
 
-    --background: 163 59% 8%;
-    --foreground: 44 30% 93%;
-    --card: 164 61% 14%;
-    --card-foreground: 44 30% 93%;
-    --popover: 163 57% 18%;
-    --popover-foreground: 44 30% 93%;
-    --primary: 49 100% 50%;
-    --primary-foreground: 162 61% 11%;
-    --secondary: 163 57% 18%;
-    --secondary-foreground: 44 30% 93%;
-    --muted: 163 57% 18%;
-    --muted-foreground: 149 20% 78%;
-    --accent: 163 57% 18%;
-    --accent-foreground: 44 30% 93%;
-    --destructive: 6 78% 64%;
-    --destructive-foreground: 162 61% 11%;
-    --warning: 42 92% 54%;
-    --warning-foreground: 162 61% 11%;
-    --success: 152 62% 48%;
-    --success-foreground: 162 61% 11%;
-    --pi: 313 100% 50%;
-    --info: 187 72% 58%;
-    --info-foreground: 162 61% 11%;
-    --border: 162 35% 24%;
-    --input: 162 35% 24%;
-    --ring: 49 100% 50%;
-    --radius: 0.125rem;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+    /* Botanical Monograph — Dark (Deep Canopy Night) */
+    --background: 140 8% 7%;
+    --foreground: 42 29% 94%;
+    --card: 144 9% 10%;
+    --card-foreground: 42 29% 94%;
+    --popover: 140 9% 13%;
+    --popover-foreground: 42 29% 94%;
+    --primary: 146 58% 57%;
+    --primary-foreground: 149 61% 8%;
+    --secondary: 146 10% 14%;
+    --secondary-foreground: 42 29% 94%;
+    --muted: 146 10% 14%;
+    --muted-foreground: 127 5% 64%;
+    --accent: 147 10% 17%;
+    --accent-foreground: 42 29% 94%;
+    --destructive: 6 77% 64%;
+    --destructive-foreground: 6 33% 6%;
+    --warning: 39 87% 62%;
+    --warning-foreground: 47 29% 6%;
+    --success: 146 58% 57%;
+    --success-foreground: 149 61% 8%;
+    --info: 188 61% 60%;
+    --info-foreground: 190 62% 7%;
+    --canopy: 154 39% 12%;
+    --canopy-foreground: 42 29% 94%;
+    --canopy-muted: 142 15% 75%;
+    --canopy-accent: 39 87% 62%;
+    --pi: 39 87% 62%;
+    --pi-foreground: 47 29% 6%;
+    --pi-soft: 39 51% 11%;
+    --border: 143 9% 18%;
+    --input: 144 9% 22%;
+    --ring: 146 58% 57%;
+    --radius: 0.5rem;
+    --chart-1: 146 58% 57%;
+    --chart-2: 144 40% 68%;
+    --chart-3: 39 87% 62%;
+    --chart-4: 188 61% 60%;
+    --chart-5: 18 70% 63%;
   }
 }
 
@@ -183,6 +217,75 @@ body {
   }
 }
 
+/* Botanical Monograph editorial code blocks */
+.monograph-prose pre:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  background-color: hsl(var(--canopy));
+  color: hsl(var(--canopy-foreground));
+  border: 1px solid hsl(var(--canopy-foreground) / 0.14);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  line-height: 1.65;
+  --sh-identifier: hsl(var(--canopy-foreground));
+  --sh-class: hsl(var(--canopy-accent));
+  --sh-keyword: hsl(var(--canopy-accent));
+  --sh-string: hsl(var(--canopy-muted));
+  --sh-property: hsl(var(--canopy-foreground));
+  --sh-entity: hsl(var(--canopy-accent));
+  --sh-sign: hsl(var(--canopy-muted));
+  --sh-comment: hsl(var(--canopy-muted) / 0.8);
+  --sh-jsxliterals: hsl(var(--canopy-foreground));
+}
+
+.monograph-prose pre code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  color: inherit;
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: inherit;
+  white-space: pre;
+}
+
+.monograph-prose pre code.language-plain:not(:where([class~="not-prose"], [class~="not-prose"] *)),
+.monograph-prose pre code.language-plaintext:not(:where([class~="not-prose"], [class~="not-prose"] *)),
+.monograph-prose pre code.language-text:not(:where([class~="not-prose"], [class~="not-prose"] *)),
+.monograph-prose pre code.language-txt:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.monograph-prose code:not(:where([class~="not-prose"], [class~="not-prose"] *))::before,
+.monograph-prose code:not(:where([class~="not-prose"], [class~="not-prose"] *))::after {
+  content: none;
+}
+
+.monograph-prose :not(pre) > code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  background-color: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-sm);
+  color: hsl(var(--foreground));
+  padding: 0.125rem 0.375rem;
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+.dark .monograph-prose :not(pre) > code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  background-color: hsl(var(--canopy));
+  border-color: hsl(var(--border));
+  color: hsl(var(--canopy-foreground));
+}
+
+@media (min-width: 601px) and (max-width: 1023px) {
+  [data-sonner-toaster][data-y-position="bottom"] {
+    --offset-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
+    --offset-right: 5.5rem !important;
+  }
+}
+
+/* LEGACY BRIDGE — removed in Slices 2–4 */
 .depot-surface {
   --depot-green: #0e3a2e;
   --depot-green-deep: #09271f;
@@ -441,26 +544,19 @@ body {
 }
 
 .depot-roll-track {
-  transition: transform 420ms cubic-bezier(0.22, 1.22, 0.36, 1);
-}
-
-@media (min-width: 601px) and (max-width: 1023px) {
-  [data-sonner-toaster][data-y-position="bottom"] {
-    --offset-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
-    --offset-right: 5.5rem !important;
-  }
+  transition: transform 420ms var(--ease-monograph);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .depot-surface *,
-  .depot-surface *::before,
-  .depot-surface *::after,
-  .depot-operate *,
-  .depot-operate *::before,
-  .depot-operate *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
+  }
+
+  .depot-roll-track {
+    transition: none;
+  }
+
+  [class*="animate-bounce"] {
+    animation: none;
   }
 }

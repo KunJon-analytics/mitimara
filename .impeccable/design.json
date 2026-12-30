@@ -1,122 +1,176 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-25T20:46:00Z",
-  "title": "Design System: MitiMara",
+  "generatedAt": "2026-12-30T00:00:00Z",
+  "title": "Design System: MitiMara — Botanical Monograph",
   "extensions": {
     "colorMeta": {
-      "depot-green": {
-        "role": "primary",
-        "displayName": "Depot Green",
-        "canonical": "#0e3a2e",
-        "tonalRamp": ["#061914", "#09271f", "#0e3a2e", "#144a3b", "#1f6652", "#3a8770", "#7fb3a2", "#d8e7e1"]
+      "background": {
+        "role": "neutral",
+        "displayName": "Background",
+        "canonical": "hsl(var(--background))",
+        "light": "42 38% 95% · #F8F5EE",
+        "dark": "140 8% 7% · #101311",
+        "tonalRamp": ["#F8F5EE", "#EFECE2", "#E2DDD0", "#C9C3B4", "#1A1E1A", "#2B332E", "#181D1A", "#101311"]
       },
-      "depot-green-deep": {
-        "role": "primary",
-        "displayName": "Depot Green Deep",
-        "canonical": "#09271f",
-        "tonalRamp": ["#04120e", "#071b15", "#09271f", "#0f382d", "#185142", "#2d715f", "#6ca192", "#d1e3dd"]
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Foreground",
+        "canonical": "hsl(var(--foreground))",
+        "light": "120 7% 11% · #1A1E1A",
+        "dark": "42 29% 94% · #F4F1EA",
+        "tonalRamp": ["#1A1E1A", "#3F463F", "#535C54", "#9DA69E", "#C7C9BF", "#E2DDD0", "#F4F1EA", "#F8F5EE"]
       },
-      "depot-green-raised": {
+      "primary": {
         "role": "primary",
-        "displayName": "Depot Green Raised",
-        "canonical": "#144a3b",
-        "tonalRamp": ["#071b15", "#0c2c23", "#144a3b", "#1b614e", "#287c65", "#4b9c85", "#8dc0b0", "#deebe7"]
+        "displayName": "Primary",
+        "canonical": "hsl(var(--primary))",
+        "light": "156 53% 19% · #174B36",
+        "dark": "146 58% 57% · #52D18A",
+        "tonalRamp": ["#0B261B", "#174B36", "#22694D", "#3A8F6B", "#52D18A", "#7FE0AA", "#B2EFD0", "#E1F9EC"]
       },
-      "depot-ground-dark": {
+      "canopy": {
+        "role": "primary",
+        "displayName": "Canopy",
+        "canonical": "hsl(var(--canopy))",
+        "light": "155 49% 16% · #153E2D",
+        "dark": "154 39% 12% · #12291F",
+        "tonalRamp": ["#0A2017", "#12291F", "#153E2D", "#1E5941", "#2A7558", "#4E9A7B", "#8DC4AE", "#D3E7DE"]
+      },
+      "canopy-foreground": {
+        "role": "primary",
+        "displayName": "Canopy Foreground",
+        "canonical": "hsl(var(--canopy-foreground))",
+        "light": "44 33% 94% · #F5F2EA",
+        "dark": "42 29% 94% · #F4F1EA",
+        "tonalRamp": ["#F4F1EA", "#E8E4D9", "#D5CFC0", "#B8B1A0", "#8F897B", "#646057", "#3E3C37", "#1F1F1C"]
+      },
+      "canopy-muted": {
+        "role": "neutral",
+        "displayName": "Canopy Muted",
+        "canonical": "hsl(var(--canopy-muted))",
+        "light": "144 17% 81% · #C7D6CD",
+        "dark": "142 15% 75% · #B5C8BC",
+        "tonalRamp": ["#3B4A42", "#566860", "#7D9288", "#A6B9AF", "#C7D6CD", "#D9E4DE", "#EDF3F0", "#F7FAF8"]
+      },
+      "canopy-accent": {
+        "role": "primary",
+        "displayName": "Canopy Accent",
+        "canonical": "hsl(var(--canopy-accent))",
+        "light": "41 79% 61% · #EAB84B",
+        "dark": "39 87% 62% · #F2B84B",
+        "tonalRamp": ["#3A2A08", "#75520D", "#B78220", "#EAB84B", "#F2B84B", "#F7D27F", "#FBEAAD", "#FEF9E6"]
+      },
+      "pi": {
+        "role": "primary",
+        "displayName": "Pi",
+        "canonical": "hsl(var(--pi))",
+        "light": "32 78% 34% · #9A5B13",
+        "dark": "39 87% 62% · #F2B84B",
+        "tonalRamp": ["#2E1A05", "#5E360A", "#9A5B13", "#C97E24", "#E7A64A", "#F2B84B", "#F8D58B", "#FDF1D6"]
+      },
+      "pi-soft": {
         "role": "secondary",
-        "displayName": "Depot Ground Dark",
-        "canonical": "#09221b",
-        "tonalRamp": ["#030d0a", "#061813", "#09221b", "#113329", "#1c4b3d", "#326d5c", "#74a193", "#d4e4de"]
+        "displayName": "Pi Soft",
+        "canonical": "hsl(var(--pi-soft))",
+        "light": "42 91% 92% · #FDF1D6",
+        "dark": "39 51% 11% · #2B210E",
+        "tonalRamp": ["#2B210E", "#5D481C", "#94732E", "#C9A45D", "#FDF1D6", "#FEF6E6", "#FFFBF2", "#FFFEFB"]
       },
-      "depot-prose-dark": {
+      "secondary": {
         "role": "secondary",
-        "displayName": "Depot Prose Dark",
-        "canonical": "#0d2f25",
-        "tonalRamp": ["#051510", "#09221b", "#0d2f25", "#154436", "#205f4c", "#3a7f6a", "#78ab9b", "#d6e5e0"]
+        "displayName": "Secondary / Muted",
+        "canonical": "hsl(var(--secondary))",
+        "light": "46 27% 91% · #EFECE2",
+        "dark": "146 10% 14% · #212824",
+        "tonalRamp": ["#EFECE2", "#E6E1D3", "#D7D1C2", "#E2DDD0", "#27302B", "#212824", "#1E2420", "#181D1A"]
       },
-      "chrome-yellow": {
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Muted Foreground",
+        "canonical": "hsl(var(--muted-foreground))",
+        "light": "127 5% 34% · #535C54",
+        "dark": "127 5% 64% · #9DA69E",
+        "tonalRamp": ["#2F3530", "#535C54", "#778178", "#9DA69E", "#BCC4BC", "#D8DDD8", "#EEF0EE", "#FAFBFA"]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "hsl(var(--border))",
+        "light": "43 22% 85% · #E2DDD0",
+        "dark": "143 9% 18% · #2B332E",
+        "tonalRamp": ["#E2DDD0", "#D7D1C2", "#C1B9A6", "#2B332E", "#323C36", "#3E4B44", "#53635A", "#7C8E84"]
+      },
+      "destructive": {
         "role": "primary",
-        "displayName": "Chrome Yellow",
-        "canonical": "#ffd200",
-        "tonalRamp": ["#332900", "#665200", "#997b00", "#cc9f00", "#ffd200", "#ffde42", "#ffe980", "#fff6cc"]
+        "displayName": "Destructive",
+        "canonical": "hsl(var(--destructive))",
+        "light": "6 66% 43% · #B63525",
+        "dark": "6 77% 64% · #EA6A5B",
+        "tonalRamp": ["#3A120D", "#6E2016", "#B63525", "#D95645", "#EA6A5B", "#F19A8F", "#F8C9C3", "#FDEDEB"]
       },
-      "chrome-yellow-hover": {
+      "warning": {
         "role": "primary",
-        "displayName": "Chrome Yellow Hover",
-        "canonical": "#f2c400",
-        "tonalRamp": ["#302700", "#614e00", "#917500", "#c29c00", "#f2c400", "#f5d440", "#f9e37f", "#fcf3cc"]
+        "displayName": "Warning",
+        "canonical": "hsl(var(--warning))",
+        "light": "38 92% 46% · #E19509",
+        "dark": "39 87% 62% · #F2B84B",
+        "tonalRamp": ["#3D2803", "#7B5208", "#B87A0D", "#E19509", "#F2B84B", "#F7D07E", "#FBEAB4", "#FEF9E9"]
       },
-      "chrome-yellow-ink": {
+      "success": {
         "role": "primary",
-        "displayName": "Chrome Yellow Ink",
-        "canonical": "#0b2d23",
-        "tonalRamp": ["#051410", "#071f18", "#0b2d23", "#124234", "#1d5d4b", "#377c68", "#78ab9c", "#d6e5e0"]
+        "displayName": "Success",
+        "canonical": "hsl(var(--success))",
+        "light": "155 60% 26% · #1B6B49",
+        "dark": "146 58% 57% · #52D18A",
+        "tonalRamp": ["#0C2F20", "#1B6B49", "#28956A", "#3AB67F", "#52D18A", "#84E2AF", "#B9F0D3", "#E5FAEF"]
       },
-      "calico-white": {
-        "role": "neutral",
-        "displayName": "Calico White",
-        "canonical": "#f2efe6",
-        "tonalRamp": ["#2d2b24", "#4f4b3f", "#756f5e", "#9b9581", "#bdb7a5", "#dbd6c8", "#e8e4d8", "#f2efe6"]
-      },
-      "calico-band": {
-        "role": "neutral",
-        "displayName": "Calico Band",
-        "canonical": "#e7e2d4",
-        "tonalRamp": ["#28261e", "#484437", "#6b6553", "#908973", "#b4ae98", "#cec8b6", "#e7e2d4", "#f3f0e7"]
-      },
-      "calico-ink": {
-        "role": "neutral",
-        "displayName": "Calico Ink",
-        "canonical": "#0e2b22",
-        "tonalRamp": ["#06130f", "#0a1e18", "#0e2b22", "#174134", "#235c4b", "#3d7a68", "#7ca89b", "#d7e5e0"]
-      },
-      "calico-muted": {
-        "role": "neutral",
-        "displayName": "Calico Muted",
-        "canonical": "#3a564c",
-        "tonalRamp": ["#16221e", "#243630", "#3a564c", "#4e7064", "#668b7e", "#87a79c", "#b4c9c1", "#e0eae6"]
-      },
-      "on-green-muted": {
-        "role": "neutral",
-        "displayName": "On-Green Muted",
-        "canonical": "#c2d4cb",
-        "tonalRamp": ["#1e2b24", "#32463d", "#4a665a", "#658677", "#85a496", "#a4beb2", "#c2d4cb", "#e6eee9"]
+      "info": {
+        "role": "primary",
+        "displayName": "Info",
+        "canonical": "hsl(var(--info))",
+        "light": "190 62% 27% · #1A6070",
+        "dark": "188 61% 60% · #5CC3D6",
+        "tonalRamp": ["#0A2830", "#1A6070", "#248299", "#3FA6BD", "#5CC3D6", "#8FD9E6", "#C4ECF2", "#EAF8FB"]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Lead hero headlines across public landing and transparency pages."
+        "purpose": "Editorial public/content hero headings and key bento figures in Source Serif 4."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Major cloth-course section titles."
+        "purpose": "Major section titles and editorial moments in Source Serif 4."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Panel titles, Revenue Pot headers, stage headings, and blog article titles."
+        "purpose": "Sentence-case Barlow card titles, workspace headings, and dialog titles."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Readable supporting prose, FAQ answers, and long-form MDX field guides."
+        "purpose": "Readable supporting prose, FAQ answers, forms, and MDX field guides in Barlow."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Navigation links, button labels, telemetry captions, and date stamps."
+        "purpose": "Sentence-case Barlow navigation links, button labels, badges, telemetry captions, and date stamps."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "GPS coordinates, Tree IDs, and code blocks only."
       }
     },
     "shadows": [
       {
-        "name": "flat-layered",
+        "name": "flat-hairline",
         "value": "none",
-        "purpose": "Flat dyed-cloth elevation relies on dye contrast, stitched seams, and crisp borders rather than drop shadows."
+        "purpose": "Flat hairline borders and token surface contrast replace drop shadows and glassmorphism across cards, menus, buttons, and overlays."
       }
     ],
     "motion": [
       {
-        "name": "depot-step-overshoot",
-        "value": "cubic-bezier(0.22, 1.22, 0.36, 1)",
-        "purpose": "Mechanical cloth-roll course stepping with slight physical overshoot and settle (420ms; instant under prefers-reduced-motion)."
+        "name": "calm-exponential-ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Calm exponential ease-out for spatial state changes; reduced-motion mode targets scroll, depot roll, and bounce animations while preserving color/opacity feedback."
       }
     ],
     "breakpoints": [
@@ -128,117 +182,120 @@
   },
   "components": [
     {
-      "name": "Primary Bias Button",
+      "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Bias-cut chrome-yellow primary CTA with level upright text inside.",
-      "html": "<button class=\"ds-btn-primary\"><span>Start in Pi Browser</span></button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 12px 24px; background: #ffd200; color: #0b2d23; border: 1px solid rgba(11, 45, 35, 0.2); border-radius: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; transform: skewX(-10deg); cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary > span { display: inline-flex; align-items: center; gap: 8px; transform: skewX(10deg); } .ds-btn-primary:hover { background: #f2c400; } .ds-btn-primary:focus-visible { outline: 2px solid #ffd200; outline-offset: 2px; } .ds-btn-primary:active { transform: skewX(-10deg) translateY(1px); }"
+      "description": "Rounded-md semantic primary CTA with 40px default height and 44px large height.",
+      "html": "<button class=\"ds-btn-primary\">Open in Pi Browser</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border: 1px solid transparent; border-radius: var(--radius-md); font-family: 'Barlow', system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary:hover { background: hsl(var(--primary) / 0.9); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); }"
     },
     {
-      "name": "Outline Bias Button",
+      "name": "Pi Button",
       "kind": "button",
-      "refersTo": "button-outline-green",
-      "description": "Transparent bias-cut secondary CTA framed in chrome yellow on green cloth.",
-      "html": "<button class=\"ds-btn-outline\"><span>Explore Verified Trees</span></button>",
-      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 12px 24px; background: transparent; color: #ffd200; border: 1.5px solid #ffd200; border-radius: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; transform: skewX(-10deg); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; } .ds-btn-outline > span { display: inline-flex; align-items: center; gap: 8px; transform: skewX(10deg); } .ds-btn-outline:hover { background: #ffd200; color: #0b2d23; } .ds-btn-outline:focus-visible { outline: 2px solid #ffd200; outline-offset: 2px; } .ds-btn-outline:active { transform: skewX(-10deg) translateY(1px); }"
+      "refersTo": "button-pi",
+      "description": "Pi-denominated action button using the semantic pi token variant.",
+      "html": "<button class=\"ds-btn-pi\">Donate 10 Pi</button>",
+      "css": ".ds-btn-pi { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 8px 16px; background: hsl(var(--pi)); color: hsl(var(--pi-foreground)); border-radius: var(--radius-md); font-family: 'Barlow', system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-pi:hover { background: hsl(var(--pi) / 0.9); }"
     },
     {
-      "name": "Depot Top Trim Header",
-      "kind": "nav",
-      "refersTo": "header-trim",
-      "description": "Deep bottle-green sticky navigation bar with active chrome-yellow bias chip.",
-      "html": "<header class=\"ds-header\"><a class=\"ds-brand\" href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"14\" r=\"12.5\" stroke=\"#ffd200\" stroke-width=\"1.5\"/><path d=\"M14 21v-7m0 0-4-4m4 4 4-4\" stroke=\"#ffd200\" stroke-width=\"1.5\"/></svg><span>MitiMara</span></a><nav class=\"ds-nav\"><a class=\"ds-nav-link ds-nav-active\" href=\"#\"><span>Donate</span></a><a class=\"ds-nav-link\" href=\"#\"><span>Pots</span></a><a class=\"ds-nav-link\" href=\"#\"><span>Blog</span></a></nav></header>",
-      "css": ".ds-header { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; background: #09271f; color: #f2efe6; border-bottom: 1px solid rgba(255, 210, 0, 0.35); font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; } .ds-brand { display: inline-flex; align-items: center; gap: 10px; color: #ffd200; text-decoration: none; font-size: 1.5rem; font-weight: 800; letter-spacing: 0.04em; } .ds-nav { display: flex; align-items: center; gap: 6px; } .ds-nav-link { padding: 6px 12px; color: #f2efe6; text-decoration: none; font-size: 0.875rem; font-weight: 700; letter-spacing: 0.08em; } .ds-nav-link:hover { color: #ffd200; } .ds-nav-link:focus-visible { outline: 2px solid #ffd200; outline-offset: 2px; } .ds-nav-active { background: #ffd200; color: #0b2d23; transform: skewX(-10deg); } .ds-nav-active > span { display: inline-block; transform: skewX(10deg); } .ds-nav-active:hover { color: #0b2d23; background: #f2c400; }"
+      "name": "Pi Badge",
+      "kind": "badge",
+      "refersTo": "badge-pi",
+      "description": "Rounded-full soft Pi badge for Supporter and Pi emphasis states.",
+      "html": "<span class=\"ds-badge-pi\">Supporter</span>",
+      "css": ".ds-badge-pi { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; background: hsl(var(--pi-soft)); color: hsl(var(--pi)); border: 1px solid hsl(var(--pi) / 0.25); border-radius: 9999px; font-family: 'Barlow', system-ui, sans-serif; font-size: 0.75rem; font-weight: 500; }"
     },
     {
-      "name": "Live Telemetry Cell",
+      "name": "Committed Canopy Growth-Rings Card",
       "kind": "card",
-      "refersTo": "telemetry-cell",
-      "description": "Invariant ruled cell pairing chrome-yellow tabular numerals with calico labels.",
-      "html": "<div class=\"ds-stat\"><div class=\"ds-stat-val\">π 14.61</div><div class=\"ds-stat-lbl\">Open Pot Balance</div></div>",
-      "css": ".ds-stat { display: flex; flex-direction: column; justify-content: space-between; padding: 20px; background: rgba(9, 39, 31, 0.55); border: 1px solid rgba(255, 210, 0, 0.45); font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; } .ds-stat-val { font-size: 2.25rem; font-weight: 800; line-height: 0.96; color: #ffd200; font-variant-numeric: tabular-nums; } .ds-stat-lbl { margin-top: 6px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; color: #f2efe6; }"
-    },
-    {
-      "name": "Stalled Mid-Step Course Window",
-      "kind": "custom",
-      "refersTo": "course-window",
-      "description": "Signature pending-quorum course halted across a solid chrome-yellow seam band.",
-      "html": "<div class=\"ds-window\"><div class=\"ds-window-top\"><span>01 Listed · 1 of 3 Verified</span><span class=\"ds-window-muted\">Stalled Mid-Step</span></div><div class=\"ds-window-seam\">Pending Quorum · Awaiting Next Verifier Within 2 km</div><div class=\"ds-window-body\">02 · 2 of 3 Verification Quorum</div></div>",
-      "css": ".ds-window { border: 2px solid #ffd200; background: #0e3a2e; color: #f2efe6; overflow: hidden; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; } .ds-window-top { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 20px; background: #09271f; font-size: 1.25rem; font-weight: 800; color: rgba(255, 210, 0, 0.78); } .ds-window-muted { font-size: 0.75rem; letter-spacing: 0.08em; color: #c2d4cb; } .ds-window-seam { padding: 6px 20px; background: #ffd200; color: #0b2d23; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; } .ds-window-body { padding: 18px 20px; font-size: 1.75rem; font-weight: 800; color: #ffd200; }"
-    },
-    {
-      "name": "Revenue Pot Allocation Bar",
-      "kind": "custom",
-      "refersTo": "telemetry-cell",
-      "description": "Single-line tabular Revenue Pot balance paired with a flat chrome-yellow fill bar.",
-      "html": "<div class=\"ds-pot\"><div class=\"ds-pot-row\"><span>Planter / Verifier Rewards Pot</span><span class=\"ds-pot-amt\">π 9.93 (70.0%)</span></div><div class=\"ds-pot-track\"><div class=\"ds-pot-fill\" style=\"width: 70%\"></div></div></div>",
-      "css": ".ds-pot { padding: 16px; background: #09271f; color: #f2efe6; font-family: 'Barlow', sans-serif; font-size: 0.875rem; } .ds-pot-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-weight: 600; } .ds-pot-amt { white-space: nowrap; color: #ffd200; font-variant-numeric: tabular-nums; } .ds-pot-track { width: 100%; height: 10px; background: #071b15; } .ds-pot-fill { height: 100%; background: #ffd200; }"
-    },
-    {
-      "name": "Operate Metric Tile",
-      "kind": "card",
-      "refersTo": "telemetry-cell",
-      "description": "Flat 2px-radius Operate metric card with uppercase label and tabular Barlow Condensed numeral.",
-      "html": "<div class=\"ds-metric\"><p class=\"ds-metric-label\">Ecosystem Points</p><p class=\"ds-metric-val\">140</p><p class=\"ds-metric-sub\">Ready for Points Exchange</p></div>",
-      "css": ".ds-metric { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #0e3a2e; color: #f2efe6; border: 1px solid rgba(194, 212, 203, 0.25); border-radius: 2px; font-family: 'Barlow', sans-serif; } .ds-metric-label { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #c2d4cb; } .ds-metric-val { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 1.875rem; font-weight: 800; line-height: 1; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; color: #f2efe6; } .ds-metric-sub { margin: 0; font-size: 0.75rem; line-height: 1.5; color: #c2d4cb; }"
+      "refersTo": "growth-rings-card",
+      "description": "The single intentionally dark-green focal panel in both Light and Dark themes containing the inline SVG 3-stage survival rings.",
+      "html": "<section class=\"ds-growth-card\"><h2>Tree Survival Rings</h2><svg role=\"img\" aria-label=\"Tree survival stages\" viewBox=\"0 0 380 220\"><circle cx=\"106\" cy=\"110\" r=\"86\" fill=\"none\" stroke=\"hsl(var(--canopy-accent))\" stroke-width=\"10\" pathLength=\"100\" stroke-dasharray=\"30 100\" transform=\"rotate(-90 106 110)\" /></svg><ul><li>Day 0 Planting · 30%</li><li>Day 90 Survival · 35%</li><li>Day 365 Mature · 35%</li></ul></section>",
+      "css": ".ds-growth-card { display: flex; flex-direction: column; gap: 16px; padding: 24px; background: hsl(var(--canopy)); color: hsl(var(--canopy-foreground)); border: 1px solid hsl(var(--canopy-foreground) / 0.12); border-radius: var(--radius-xl); font-family: 'Barlow', system-ui, sans-serif; } .ds-growth-card h2 { margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.02em; } .ds-growth-card li { color: hsl(var(--canopy-muted)); font-variant-numeric: tabular-nums; }"
     },
     {
       "name": "Stalled Quorum Strip",
       "kind": "custom",
-      "refersTo": "course-window",
-      "description": "Operate 2-of-3 Verification Quorum progress bar marked by a solid chrome-yellow quorum seam.",
-      "html": "<div class=\"ds-quorum\"><div class=\"ds-quorum-head\"><span class=\"ds-quorum-title\">Verification In Progress</span><span class=\"ds-quorum-meta\">1 of 3 Tree Verifications · Quorum 2</span></div><div class=\"ds-quorum-track\"><div class=\"ds-quorum-slots\"><span class=\"ds-quorum-slot ds-quorum-filled\"></span><span class=\"ds-quorum-slot\"></span><span class=\"ds-quorum-slot\"></span></div><span class=\"ds-quorum-marker\"></span></div></div>",
-      "css": ".ds-quorum { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #0e3a2e; color: #f2efe6; border: 1px solid rgba(194, 212, 203, 0.25); border-radius: 2px; font-family: 'Barlow', sans-serif; } .ds-quorum-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } .ds-quorum-title { font-family: 'Barlow Condensed', sans-serif; font-size: 0.875rem; font-weight: 700; letter-spacing: -0.015em; text-transform: uppercase; color: #f2efe6; } .ds-quorum-meta { font-size: 0.75rem; color: #c2d4cb; font-variant-numeric: tabular-nums; } .ds-quorum-track { position: relative; height: 12px; width: 100%; } .ds-quorum-slots { display: flex; height: 100%; width: 100%; overflow: hidden; border: 1px solid rgba(194, 212, 203, 0.3); border-radius: 2px; background: #144a3b; } .ds-quorum-slot { flex: 1; height: 100%; border-right: 1px solid rgba(194, 212, 203, 0.3); } .ds-quorum-slot:last-child { border-right: none; } .ds-quorum-filled { background: #187a8c; } .ds-quorum-marker { position: absolute; top: 0; bottom: 0; left: 66.6667%; width: 4px; transform: translateX(-50%); background: #ffd200; outline: 1px solid #09271f; outline-offset: -1px; }"
+      "refersTo": "quorum-strip",
+      "description": "Flat rounded horizontal track with recorded verification fills and a crisp bg-pi ring-2 ring-card quorum tick marker at the 2-of-3 slot.",
+      "html": "<div class=\"ds-quorum\"><div class=\"ds-quorum-head\"><span class=\"ds-quorum-title\">Verification in progress</span><span class=\"ds-quorum-meta\">1 of 3 Tree Verifications · Verification Quorum 2</span></div><div class=\"ds-quorum-track\"><div class=\"ds-quorum-slots\"><span class=\"ds-quorum-slot ds-quorum-filled\"></span><span class=\"ds-quorum-slot\"></span><span class=\"ds-quorum-slot\"></span></div><span class=\"ds-quorum-marker\"></span></div></div>",
+      "css": ".ds-quorum { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-xl); font-family: 'Barlow', system-ui, sans-serif; } .ds-quorum-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } .ds-quorum-title { margin: 0; font-size: 0.875rem; font-weight: 600; letter-spacing: -0.015em; } .ds-quorum-meta { margin: 0; font-size: 0.75rem; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; } .ds-quorum-track { position: relative; height: 10px; width: 100%; } .ds-quorum-slots { display: flex; height: 100%; width: 100%; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 9999px; background: hsl(var(--muted)); } .ds-quorum-slot { flex: 1; height: 100%; border-right: 1px solid hsl(var(--card)); } .ds-quorum-slot:last-child { border-right: none; } .ds-quorum-filled { background: hsl(var(--info)); } .ds-quorum-marker { position: absolute; top: 0; bottom: 0; left: 66.6667%; width: 4px; transform: translateX(-50%); border-radius: 9999px; background: hsl(var(--pi)); box-shadow: 0 0 0 2px hsl(var(--card)); }"
+    },
+    {
+      "name": "Operate Metric Tile",
+      "kind": "card",
+      "refersTo": "quorum-strip",
+      "description": "Rounded-xl flat metric card with sentence-case Barlow label and tabular value.",
+      "html": "<div class=\"ds-metric\"><p class=\"ds-metric-label\">Ecosystem Points</p><p class=\"ds-metric-val\">140</p><p class=\"ds-metric-sub\">Ready for Points Exchange</p></div>",
+      "css": ".ds-metric { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-xl); font-family: 'Barlow', system-ui, sans-serif; } .ds-metric-label { margin: 0; font-size: 0.75rem; font-weight: 600; letter-spacing: -0.015em; color: hsl(var(--muted-foreground)); } .ds-metric-val { margin: 0; font-size: 1.875rem; font-weight: 700; line-height: 1; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; color: hsl(var(--foreground)); } .ds-metric-sub { margin: 0; font-size: 0.75rem; line-height: 1.5; color: hsl(var(--muted-foreground)); }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "field-control",
+      "description": "Accessible horizontal RadioGroup segmented control for Pi amount presets with min-h-10 touch targets.",
+      "html": "<div class=\"ds-segmented\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"true\" class=\"ds-segment\">5 Pi</button><button role=\"radio\" aria-checked=\"false\" class=\"ds-segment\">10 Pi</button><button role=\"radio\" aria-checked=\"false\" class=\"ds-segment\">Custom</button></div>",
+      "css": ".ds-segmented { display: inline-flex; align-items: center; gap: 4px; padding: 4px; background: hsl(var(--muted)); border-radius: var(--radius-md); color: hsl(var(--muted-foreground)); font-family: 'Barlow', system-ui, sans-serif; } .ds-segment { display: inline-flex; min-height: 40px; flex: 1; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: inherit; font-size: 0.875rem; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-segment[aria-checked=\"true\"] { border-color: hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)); }"
     }
   ],
   "narrative": {
-    "northStar": "The Backlit Depot Destination Blind",
-    "overview": "MitiMara's public site trades speculative Web3 glow and rounded eco-charity SaaS templates for a physical transit destination blind: stacked courses of dyed duck cloth stepping under a fixed viewing window beside a punched brass-eyelet binding strip. The system puts verifiable proof—live Pi Mainnet tree counts, the 2 km 2-of-3 Verification Quorum, and public Revenue Pot allocations—front and center so Pi Browser mobile users understand the mechanism and take action in seconds.\n\nIn Phase 1, the design system is scoped via `.depot-surface` in `app/globals.css` across all public routes (`/`, `/donate`, `/revenue-pots`, `/blog`, `/about`, `/roadmap`, and `/legal/*`) while keeping the existing `/app/*` workspace isolated until Phase 2 migration. Both light mode (calico reading grounds alternating with drenched bottle-green telemetry courses) and dark mode (backlit deep bottle-green duck cloth with an inverted bleached-calico lead course) preserve high contrast and identical structural rhythm.",
+    "northStar": "The Botanical Monograph",
+    "overview": "MitiMara's interface is an editorial field ledger for verifiable reforestation on Pi Mainnet. It pairs an expressive Source Serif 4 display voice with a calm, highly legible Barlow interface face, an asymmetric 12-column bento rhythm, and a single committed deep-canopy focal panel. Light mode is Herbarium Warmth (warm paper canvas #F8F5EE, crisp white cards #FFFFFF, deep forest-green primary #174B36, warm Pi ochre #9A5B13); dark mode is Deep Canopy Night (green-black canvas #101311, softly raised cards #181D1A, living emerald primary #52D18A, bright Pi gold #F2B84B). Both themes share one semantic HSL token layer in app/globals.css and adapt every header, footer, dock, drawer, sheet, dialog, form, and workspace surface while the committed canopy Growth Rings panel and code blocks stay deep green in both modes.",
     "keyCharacteristics": [
-      "Full-bleed stacked cloth courses separated by double-hairline stitched seams",
-      "Continuous left-edge punched brass-eyelet binding rail running full page height",
-      "Condensed uppercase `Barlow Condensed` display legends paired with readable `Barlow` prose and tabular numerals",
-      "Bias-cut `-10deg` parallelogram buttons and active nav chips carrying level `+10deg` counter-skewed text",
-      "Strict flat textile elevation relying on dye contrast and crisp borders instead of soft drop shadows or glassmorphism"
+      "Source Serif 4 editorial display headings paired with sentence-case Barlow UI, labels, and body copy",
+      "One unified semantic HSL token system in app/globals.css (:root Herbarium Warmth and .dark Deep Canopy Night)",
+      "Flat hairline borders with zero soft drop shadows and zero backdrop-blur glassmorphism",
+      "Controlled radii from 6px inner items to 16px bento cards, plus rounded-full badges and quorum markers",
+      "Reusable shadcn/ui composition with gap-*, size-*, cn(), and semantic tokens only",
+      "Signature inline SVG Growth Rings visual and 2-of-3 Verification Quorum strip",
+      "Two Google font families only (Source Serif 4 + Barlow), a CSS-masked BrandLogo, and zero new npm dependencies"
     ],
     "rules": [
       {
-        "name": "The Three-Dye Rule",
-        "body": "Every public surface pulls exclusively from bottle green, chrome yellow, and bleached calico tones (plus muted tints of those same inks). Never scatter unrelated rainbow status badges or decorative gradients across cards.",
+        "name": "The One-Token-System Rule",
+        "body": "Every route and component reads the same semantic HSL tokens in app/globals.css. Light mode is Herbarium Warmth; dark mode is Deep Canopy Night. Never reintroduce hardcoded hexes, --depot-* variables, or manual dark: color overrides in product UI.",
         "section": "colors"
       },
       {
-        "name": "The Rank-by-Inversion Rule",
-        "body": "The opening lead course prints dark bottle-green ink on pale bleached calico—even in dark mode—so the primary offer and working actions dominate the first viewport before the eye drops into drenched bottle-green telemetry below.",
+        "name": "The Committed-Canopy Rule",
+        "body": "One focal panel per page may commit to bg-canopy text-canopy-foreground in both themes (Growth Rings card or code blocks). Every other surface follows the active theme.",
         "section": "colors"
       },
       {
-        "name": "The Level-Type Bias Rule",
-        "body": "Bias-cut containers apply `transform: skewX(-10deg)` while every direct child label wrapper applies `transform: skewX(10deg)`, preserving sharp `1.5px` borders on all four sides and unclipped keyboard focus rings while keeping text and icons upright and level.",
-        "section": "shapes"
+        "name": "The Flat-Hairline Rule",
+        "body": "Hierarchy comes from 1px semantic borders, token tint fills, and typographic scale. Cards, menus, inputs, and buttons carry zero drop shadows or backdrop-blur glassmorphism.",
+        "section": "elevation"
       },
       {
-        "name": "The Stalled-Seam Rule",
-        "body": "Pending 2-of-3 verification states render as the roll halted mid-step across a full-width chrome-yellow seam band—showing the recorded listing above the seam and the pending verification slots below—turning an abstract quorum rule into the system's signature state cue.",
+        "name": "The 2-of-3 Quorum Rule",
+        "body": "Verification progress is rendered as a flat rounded horizontal track with a crisp bg-pi quorum tick marker, never a stitched seam or skewed banner.",
         "section": "components"
+      },
+      {
+        "name": "The Sentence-Case Field Rule",
+        "body": "Workspace and public headings use sentence-case Barlow or Source Serif 4 with tight tracking and tabular numerals. Uppercase condensed display type is retired.",
+        "section": "typography"
       }
     ],
     "dos": [
-      "Do keep all public-site copy aligned to `GLOSSARY.md` terms (`User`, `Tree`, `Tree Evidence`, `Tree Verification`, `Verification Quorum`, `Tree Report`, `Ecosystem Points`, `Policing Points`, `Revenue Pot`, `Points Exchange`).",
-      "Do use `PaymentButton` (`purpose=\"donate\"` / `\"subscribe\"`) rather than raw `Donate`/`Subscribe` components on public surfaces so logged-out visitors always see a working action.",
-      "Do wrap button text inside `DepotButtonLabel` (or an inner `<span>`) on every `.depot-bias` control so text stays level.",
-      "Do keep numeric balances, dates, and pot percentages in `tabular-nums` with `whitespace-nowrap` where inline beside titles.",
-      "Do scope Depot Blind overrides inside `.depot-surface` (including portaled Radix sheets) until `/app/*` migrates in Phase 2.",
-      "Do honor `prefers-reduced-motion: reduce` by snapping transitions instantaneously."
+      "Do use semantic tokens (bg-background, text-foreground, bg-card, border-border, bg-canopy, text-canopy-foreground, bg-pi, text-pi-foreground, bg-pi-soft, status tokens) exclusively in components.",
+      "Do preserve GLOSSARY.md terminology in technical docs and /docs/*, while keeping Layer 1 public pages, blogs, and default Mara answers in plain everyday English.",
+      "Do keep numeric balances, counts, dates, and percentages in tabular-nums.",
+      "Do use PaymentButton (purpose=\"donate\" / \"subscribe\") for working Pi actions on public surfaces.",
+      "Do compose shadcn primitives (Empty, Field, SegmentedControl, Alert, Badge, Tabs, Dialog, Sheet, Drawer) instead of hand-rolled divs.",
+      "Do honor prefers-reduced-motion: reduce through targeted calm rules that preserve color/opacity feedback while disabling smooth scrolling, spatial roll travel, and bounce animations.",
+      "Do keep components/ui/__tests__/overlay-overflow.test.ts and components/content/__tests__/readability.test.ts passing until their slices retire the temporary legacy bridge."
     ],
     "donts": [
-      "Don't place kickers, pill badges, or eyebrows above `<h1>` or section headings.",
-      "Don't use gradient text (`bg-clip-text text-transparent`), soft drop shadows, or translucent glassmorphism cards.",
-      "Don't substitute Unicode emoji for UI icons—use crisp `lucide-react` icons in matching weight.",
-      "Don't ship dead \"Coming Soon\" buttons, stale Testnet copy, or unverified claims/testimonials.",
-      "Don't tint or crop editorial/blog photography inside the dyed cloth frame; mat foreign images cleanly on neutral ground with a hairline border.",
-      "Don't pass user-supplied MDX content into `CustomMDX` while `blockJS: false` is enabled for trusted static `content/**/*.mdx` interpolation."
+      "Don't place kickers, pill badges, or eyebrow labels above <h1> or section headings.",
+      "Don't use gradient text (bg-clip-text text-transparent), soft drop shadows, translucent glassmorphism, or forced dark chrome in Light mode / white heroes in Dark mode.",
+      "Don't use hardcoded hex values, --depot-* variables/classes, or manual dark: color overrides in product UI.",
+      "Don't use uppercase condensed display type for public or workspace headings.",
+      "Don't drop below text-xs (12px).",
+      "Don't substitute Unicode emoji for UI icons—use lucide-react icons consistently.",
+      "Don't ship dead \"Coming Soon\" buttons, stale Testnet copy, fabricated testimonials, or unverified metrics.",
+      "Don't change existing URLs or add dependencies during design migration slices.",
+      "Don't pass user-supplied MDX content into CustomMDX while blockJS: false is enabled for trusted static content/**/*.mdx interpolation."
     ]
   }
 }

@@ -7,6 +7,7 @@ import { CalendarIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Popover,
   PopoverContent,
@@ -18,7 +19,7 @@ const DynamicCalendar = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-[280px] w-[252px] animate-pulse rounded-sm bg-muted/40" />
+      <Skeleton className="h-[280px] w-[252px] rounded-md" />
     ),
   },
 );
@@ -42,7 +43,7 @@ export function DatePicker({
             !date && "text-muted-foreground"
           )}
         >
-          <CalendarIcon className="mr-2 h-4 w-4" />
+          <CalendarIcon className="mr-2 size-4" />
           {date ? format(date, "PPP") : <span>Pick a date</span>}
         </Button>
       </PopoverTrigger>

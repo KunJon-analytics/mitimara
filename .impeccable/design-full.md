@@ -1,38 +1,73 @@
 ---
 name: MitiMara
-description: Backlit woven destination-blind design system for MitiMara's Pi Mainnet reforestation public site.
+description: Botanical Monograph design system for MitiMara's Pi Mainnet reforestation product — editorial Source Serif 4 display paired with Barlow UI, unified semantic Light (Herbarium Warmth) and Dark (Deep Canopy Night) tokens, a committed canopy Growth Rings focal card, and flat shadcn/ui primitives.
 colors:
-  depot-green: "#0e3a2e"
-  depot-green-deep: "#09271f"
-  depot-green-raised: "#144a3b"
-  depot-ground-dark: "#09221b"
-  depot-prose-dark: "#0d2f25"
-  chrome-yellow: "#ffd200"
-  chrome-yellow-hover: "#f2c400"
-  chrome-yellow-ink: "#0b2d23"
-  calico-white: "#f2efe6"
-  calico-band: "#e7e2d4"
-  calico-ink: "#0e2b22"
-  calico-muted: "#3a564c"
-  on-green-muted: "#c2d4cb"
+  background-light: "#F8F5EE"
+  background-dark: "#101311"
+  foreground-light: "#1A1E1A"
+  foreground-dark: "#F4F1EA"
+  card-light: "#FFFFFF"
+  card-dark: "#181D1A"
+  popover-light: "#FFFFFF"
+  popover-dark: "#1E2420"
+  primary-light: "#174B36"
+  primary-dark: "#52D18A"
+  primary-foreground-light: "#FAF8F2"
+  primary-foreground-dark: "#082114"
+  secondary-light: "#EFECE2"
+  secondary-dark: "#212824"
+  muted-light: "#EFECE2"
+  muted-dark: "#212824"
+  muted-foreground-light: "#535C54"
+  muted-foreground-dark: "#9DA69E"
+  accent-light: "#E6E1D3"
+  accent-dark: "#27302B"
+  canopy-light: "#153E2D"
+  canopy-dark: "#12291F"
+  canopy-foreground-light: "#F5F2EA"
+  canopy-foreground-dark: "#F4F1EA"
+  canopy-muted-light: "#C7D6CD"
+  canopy-muted-dark: "#B5C8BC"
+  canopy-accent-light: "#EAB84B"
+  canopy-accent-dark: "#F2B84B"
+  pi-light: "#9A5B13"
+  pi-dark: "#F2B84B"
+  pi-foreground-light: "#FAF8F2"
+  pi-foreground-dark: "#14120B"
+  pi-soft-light: "#FDF1D6"
+  pi-soft-dark: "#2B210E"
+  border-light: "#E2DDD0"
+  border-dark: "#2B332E"
+  input-light: "#D7D1C2"
+  input-dark: "#323C36"
+  ring-light: "#174B36"
+  ring-dark: "#52D18A"
+  destructive-light: "#B63525"
+  destructive-dark: "#EA6A5B"
+  warning-light: "#E19509"
+  warning-dark: "#F2B84B"
+  success-light: "#1B6B49"
+  success-dark: "#52D18A"
+  info-light: "#1A6070"
+  info-dark: "#5CC3D6"
 typography:
   display:
-    fontFamily: "Barlow Condensed, Barlow, sans-serif"
-    fontSize: "4.9rem"
-    fontWeight: 800
-    lineHeight: 0.94
-    letterSpacing: "-0.02em"
+    fontFamily: "Source Serif 4, Georgia, Times New Roman, serif"
+    fontSize: "clamp(2.75rem, 8vw, 4.75rem)"
+    fontWeight: 600
+    lineHeight: 1.04
+    letterSpacing: "-0.025em"
   headline:
-    fontFamily: "Barlow Condensed, Barlow, sans-serif"
-    fontSize: "3rem"
-    fontWeight: 800
-    lineHeight: 0.96
-    letterSpacing: "-0.015em"
+    fontFamily: "Source Serif 4, Georgia, Times New Roman, serif"
+    fontSize: "clamp(2rem, 5vw, 3rem)"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
   title:
-    fontFamily: "Barlow Condensed, Barlow, sans-serif"
-    fontSize: "1.875rem"
-    fontWeight: 700
-    lineHeight: 1
+    fontFamily: "Barlow, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 600
+    lineHeight: 1.25
     letterSpacing: "-0.015em"
   body:
     fontFamily: "Barlow, system-ui, sans-serif"
@@ -41,14 +76,22 @@ typography:
     lineHeight: 1.65
     letterSpacing: "0em"
   label:
-    fontFamily: "Barlow Condensed, Barlow, sans-serif"
+    fontFamily: "Barlow, system-ui, sans-serif"
     fontSize: "0.875rem"
-    fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: "0.08em"
+    fontWeight: 500
+    lineHeight: 1.3
+    letterSpacing: "0em"
+  mono:
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.6
+    letterSpacing: "0em"
 rounded:
-  none: "0px"
-  sm: "2px"
+  sm: "6px"
+  md: "8px"
+  lg: "12px"
+  xl: "16px"
   full: "9999px"
 spacing:
   xs: "4px"
@@ -59,162 +102,230 @@ spacing:
   2xl: "56px"
 components:
   button-primary:
-    backgroundColor: "{colors.chrome-yellow}"
-    textColor: "{colors.chrome-yellow-ink}"
+    backgroundColor: "{colors.primary-light}"
+    textColor: "{colors.primary-foreground-light}"
     typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "12px 24px"
-  button-primary-hover:
-    backgroundColor: "{colors.chrome-yellow-hover}"
-    textColor: "{colors.chrome-yellow-ink}"
-  button-outline-calico:
-    backgroundColor: "transparent"
-    textColor: "{colors.depot-green}"
+    rounded: "{rounded.md}"
+    padding: "10px 16px"
+  button-pi:
+    backgroundColor: "{colors.pi-light}"
+    textColor: "{colors.pi-foreground-light}"
     typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "12px 24px"
-  button-outline-green:
-    backgroundColor: "transparent"
-    textColor: "{colors.chrome-yellow}"
+    rounded: "{rounded.md}"
+    padding: "10px 16px"
+  badge-pi:
+    backgroundColor: "{colors.pi-soft-light}"
+    textColor: "{colors.pi-light}"
     typography: "{typography.label}"
-    rounded: "{rounded.none}"
-    padding: "12px 24px"
-  header-trim:
-    backgroundColor: "{colors.depot-green-deep}"
-    textColor: "{colors.calico-white}"
-    height: "64px"
-    padding: "0px 32px"
-  telemetry-cell:
-    backgroundColor: "{colors.depot-green-deep}"
-    textColor: "{colors.chrome-yellow}"
-    rounded: "{rounded.none}"
-    padding: "20px"
-  course-window:
-    backgroundColor: "{colors.depot-green}"
-    textColor: "{colors.calico-white}"
-    rounded: "{rounded.none}"
-    padding: "28px"
+    rounded: "{rounded.full}"
+    padding: "2px 10px"
+  growth-rings-card:
+    backgroundColor: "{colors.canopy-light}"
+    textColor: "{colors.canopy-foreground-light}"
+    rounded: "{rounded.xl}"
+    padding: "24px"
+  quorum-strip:
+    backgroundColor: "{colors.card-light}"
+    textColor: "{colors.foreground-light}"
+    rounded: "{rounded.xl}"
+    padding: "16px"
+  field-control:
+    backgroundColor: "{colors.card-light}"
+    textColor: "{colors.foreground-light}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "8px 12px"
 ---
 
-# Design System: MitiMara
+# Design System: MitiMara — Botanical Monograph
 
 ## Overview
-**Creative North Star: "The Backlit Depot Destination Blind"**
 
-MitiMara's public site trades speculative Web3 glow and rounded eco-charity SaaS templates for a physical transit destination blind: stacked courses of dyed duck cloth stepping under a fixed viewing window beside a punched brass-eyelet binding strip. The system puts verifiable proof—live Pi Mainnet tree counts, the 2 km 2-of-3 Verification Quorum, and public Revenue Pot allocations—front and center so Pi Browser mobile users understand the mechanism and take action in seconds.
+**Creative North Star: "The Botanical Monograph."**
 
-In Phase 1, the design system is scoped via `.depot-surface` in `app/globals.css` across all public routes (`/`, `/donate`, `/revenue-pots`, `/blog`, `/about`, `/roadmap`, and `/legal/*`) while keeping the existing `/app/*` workspace isolated until Phase 2 migration. Both light mode (calico reading grounds alternating with drenched bottle-green telemetry courses) and dark mode (backlit deep bottle-green duck cloth with an inverted bleached-calico lead course) preserve high contrast and identical structural rhythm.
+MitiMara's interface is an editorial field ledger for verifiable reforestation on Pi Mainnet. Instead of speculative Web3 glow or a transit-blind costume, the system pairs an expressive **Source Serif 4** display voice with a calm, highly legible **Barlow** interface face, an asymmetric 12-column bento rhythm, and a single committed deep-canopy focal panel. It is designed for phone-first Pi Browser users who need to understand the mechanism, check Mainnet proof, and take action within seconds.
 
-**Key Characteristics:**
-- Full-bleed stacked cloth courses separated by double-hairline stitched seams
-- Continuous left-edge punched brass-eyelet binding rail running full page height
-- Condensed uppercase `Barlow Condensed` display legends paired with readable `Barlow` prose and tabular numerals
-- Bias-cut `-10deg` parallelogram buttons and active nav chips carrying level `+10deg` counter-skewed text
-- Strict flat textile elevation relying on dye contrast and crisp borders instead of soft drop shadows or glassmorphism
+The system has two clearly separated themes driven by one semantic token layer:
+
+- **Light — Herbarium Warmth:** warm paper canvas (`#F8F5EE`), crisp white cards (`#FFFFFF`), deep forest-green primary (`#174B36`), botanical hairline borders (`#E2DDD0`), and warm Pi ochre (`#9A5B13`).
+- **Dark — Deep Canopy Night:** green-black canvas (`#101311`), softly raised card surfaces (`#181D1A`), living emerald primary (`#52D18A`), deep hairline borders (`#2B332E`), and bright Pi gold (`#F2B84B`).
+
+Every surface—headers, footers, mobile dock, drawers, sheets, dialogs, telemetry, forms, and Mara AI—adapts cleanly between the two themes. Only the committed canopy focal panel (`bg-canopy text-canopy-foreground`) and code blocks stay deep green in both modes by design.
+
+### Key Characteristics
+- Source Serif 4 editorial display headings paired with sentence-case Barlow UI, labels, and body copy
+- One unified semantic HSL token system in `app/globals.css` (`:root` and `.dark`)
+- Flat hairline borders with zero soft drop shadows and zero `backdrop-blur` glassmorphism
+- Controlled radii from `6px` inner items to `16px` bento cards, plus `rounded-full` badges and quorum markers
+- Reusable shadcn/ui composition with `gap-*`, `size-*`, `cn()`, and semantic tokens only
+- Signature Growth Rings SVG visual and 2-of-3 Verification Quorum strip
+- Two Google font families only (`Source Serif 4` + `Barlow`), a CSS-masked `BrandLogo`, and zero new npm dependencies
 
 ## Colors
-A disciplined three-dye palette—bottle-green duck cloth, chrome-yellow stencil legends, and bleached calico prose—keeps every surface grounded and outdoor-legible inside mobile Pi Browser.
 
-### Primary
-- **Depot Green** (`#0e3a2e`): Core dyed duck-cloth surface for telemetry bands, the interactive verification roll window, Revenue Pot courses, and dark-mode panels.
-- **Depot Green Deep** (`#09271f`): Sticky trim header, bottom footer course, inset telemetry cells, and code blocks.
-- **Depot Green Raised** (`#144a3b`): Subtle raised bottle-green step token available for future interactive depth inside dark courses.
-- **Chrome Yellow** (`#ffd200`): Reserved for primary actions, live Pi Mainnet telemetry numerals, active route markers, Revenue Pot progress bars, and focus rings.
-- **Chrome Yellow Hover** (`#f2c400`): Active hover tone on primary bias-cut buttons.
-- **Chrome Yellow Ink** (`#0b2d23`): High-contrast dark ink printed on chrome-yellow buttons and active banners (~10:1+ contrast).
+All color tokens are HSL triples applied through `hsl(var(--token))` and exposed as Tailwind utilities in `@theme inline` (`--color-*`). Components never use hardcoded hex values or manual `dark:` color overrides.
 
-### Secondary
-- **Depot Ground Dark** (`#09221b`): Outer canvas background behind `.depot-surface` in dark mode.
-- **Depot Prose Dark** (`#0d2f25`): Long-form dark-mode prose and FAQ course surface so extended reading stays calm and backlit.
+### Light — Herbarium Warmth (`:root`)
+- **Background** `42 38% 95%` (`#F8F5EE`): page canvas, headers, footers, mobile dock.
+- **Foreground** `120 7% 11%` (`#1A1E1A`): primary ink with >14:1 contrast on canvas.
+- **Card / Popover** `0 0% 100%` (`#FFFFFF`): raised bento cards, form controls, menus.
+- **Primary** `156 53% 19%` (`#174B36`) with **Primary Foreground** `45 44% 96%` (`#FAF8F2`): primary CTA, active nav/focus accent (~9.5:1).
+- **Secondary / Muted** `46 27% 91%` (`#EFECE2`): soft chips, sidebar rails, skeletons, tracks.
+- **Muted Foreground** `127 5% 34%` (`#535C54`): supporting prose (>=5.9:1).
+- **Accent** `44 26% 86%` (`#E6E1D3`): hover and subtle active states.
+- **Border / Input** `43 22% 85%` (`#E2DDD0`) / `43 20% 80%` (`#D7D1C2`): crisp hairline borders.
+- **Ring** `156 53% 19%` (`#174B36`): keyboard focus ring.
+- **Canopy** `155 49% 16%` (`#153E2D`) with **Canopy Foreground** `44 33% 94%` (`#F5F2EA`), **Canopy Muted** `144 17% 81%` (`#C7D6CD`), **Canopy Accent** `41 79% 61%` (`#EAB84B`): committed focal panel and code blocks.
+- **Pi** `32 78% 34%` (`#9A5B13`) with **Pi Foreground** `45 44% 96%` (`#FAF8F2`) and **Pi Soft** `42 91% 92%` (`#FDF1D6`): Pi currency, Supporter badge, quorum marker, hero italic emphasis.
+- **Status:** Success `155 60% 26%` (`#1B6B49`), Warning `38 92% 46%` (`#E19509`), Destructive `6 66% 43%` (`#B63525`), Info `190 62% 27%` (`#1A6070`).
 
-### Neutral
-- **Calico White** (`#f2efe6`): Unbleached-paper/cloth surface for lead inverted hero courses, light-mode prose, and primary light text over green cloth.
-- **Calico Band** (`#e7e2d4`): Matted border frame around blog covers, light-mode ledger panels, and the light-mode eyelet binding strip.
-- **Calico Ink** (`#0e2b22`): Primary dark-green ink over calico surfaces.
-- **Calico Muted** (`#3a564c`): Secondary supporting prose on calico surfaces (~6.8:1+ contrast).
-- **On-Green Muted** (`#c2d4cb`): Secondary supporting prose on bottle-green courses (~8.1:1+ contrast).
+### Dark — Deep Canopy Night (`.dark`)
+- **Background** `140 8% 7%` (`#101311`): page canvas.
+- **Foreground** `42 29% 94%` (`#F4F1EA`): primary ink.
+- **Card** `144 9% 10%` (`#181D1A`), **Popover** `140 9% 13%` (`#1E2420`): raised surfaces and menus.
+- **Primary** `146 58% 57%` (`#52D18A`) with **Primary Foreground** `149 61% 8%` (`#082114`): living emerald CTA (~9.2:1).
+- **Secondary / Muted** `146 10% 14%` (`#212824`), **Accent** `147 10% 17%` (`#27302B`), **Muted Foreground** `127 5% 64%` (`#9DA69E`).
+- **Border / Input** `143 9% 18%` (`#2B332E`) / `144 9% 22%` (`#323C36`), **Ring** `146 58% 57%` (`#52D18A`).
+- **Canopy** `154 39% 12%` (`#12291F`) with **Canopy Foreground** `42 29% 94%` (`#F4F1EA`), **Canopy Muted** `142 15% 75%` (`#B5C8BC`), **Canopy Accent** `39 87% 62%` (`#F2B84B`).
+- **Pi** `39 87% 62%` (`#F2B84B`) with **Pi Foreground** `47 29% 6%` (`#14120B`) and **Pi Soft** `39 51% 11%` (`#2B210E`).
+- **Status:** Success `146 58% 57%` (`#52D18A`), Warning `39 87% 62%` (`#F2B84B`), Destructive `6 77% 64%` (`#EA6A5B`), Info `188 61% 60%` (`#5CC3D6`).
+
+### Chart & Browser Surfaces
+- `--chart-1..5` use a harmonized botanical palette (deep moss, emerald lichen, harvest ochre, deep teal, terracotta earth) across both themes.
+- Viewport `theme-color`: `#F8F5EE` (Light) and `#101311` (Dark).
+- `body` uses `caret-color: hsl(var(--primary))`; global `::selection` uses `hsl(var(--primary) / 0.2)` with `hsl(var(--foreground))` text.
+- Editorial code blocks use `.monograph-prose` with semantic canopy colors and high-contrast Sugar High `--sh-*` tokens. Plaintext fences (`language-plain`, `language-plaintext`, `language-text`, `language-txt`) wrap with `pre-wrap` and `overflow-wrap: anywhere`.
 
 ### Named Rules
-**The Three-Dye Rule.** Every public surface pulls exclusively from bottle green, chrome yellow, and bleached calico tones (plus muted tints of those same inks). Never scatter unrelated rainbow status badges or decorative gradients across cards.
+**The One-Token-System Rule.** Every route and component reads the same semantic HSL tokens in `app/globals.css`. Light mode is Herbarium Warmth; dark mode is Deep Canopy Night. Never reintroduce hardcoded hexes, `--depot-*` variables, or manual `dark:` color overrides in product UI.
 
-**The Rank-by-Inversion Rule.** The opening lead course prints dark bottle-green ink on pale bleached calico—even in dark mode—so the primary offer and working actions dominate the first viewport before the eye drops into drenched bottle-green telemetry below.
+**The Committed-Canopy Rule.** One focal panel per page may commit to `bg-canopy text-canopy-foreground` in both themes (Growth Rings card or code blocks). Every other surface follows the active theme.
+
+**The Flat-Hairline Rule.** Hierarchy comes from 1px semantic borders, token tint fills, and typographic scale. Cards, menus, inputs, and buttons carry zero drop shadows or backdrop-blur glassmorphism.
 
 ## Typography
-**Display / Label Font:** `Barlow Condensed` (600, 700, 800) with fallback `Barlow, sans-serif`.
-**Body Font:** `Barlow` (400, 500, 600, 700) with fallback `system-ui, sans-serif`.
 
-Condensed uppercase signage lettering mirrors printed transit legends and fits crisp two-to-four-word headlines cleanly inside narrow mobile Pi Browser viewports without awkward wrapping. `Barlow` keeps long-form field guides, FAQs, and donation math effortless to read, and every live metric, Pi total, and stage numeral uses `tabular-nums`.
+### Font Families
+- **Editorial Display (`--font-serif`, `--font-display`):** `Source Serif 4` (normal + italic, weights 400–700), loaded through `next/font/google` as `--font-source-serif`. Used for public/content `<h1>` and `<h2>` display headings, key bento figures (`π` balance, growth-ring title), and italic editorial emphasis (warm ochre `pi`-colored closing phrase).
+- **UI, Body & Operate (`--font-sans`, `--font-body`):** `Barlow` (weights 400–700), loaded as `--font-barlow`. Sentence-case across every button, nav link, form label, badge, table, prose body, and `/app/*` workspace heading.
+- **Data & Coordinates:** `tabular-nums` on every live count, Pi balance, date, and percentage. `font-mono` strictly for GPS coordinates, Tree IDs, and code blocks.
+
+Retired fonts: `Barlow Condensed` and unused `Geist` are removed from `app/layout.tsx`; legacy `Cal` OG fonts are scheduled for removal in Slice 4.
+
+### Minimum Size
+`12px` (`text-xs`) is the floor everywhere. No `text-[10px]`, `text-[11px]`, or `text-[0.8rem]` overrides.
 
 ### Hierarchy
-- **Display** (`Barlow Condensed`, 800, `clamp(2.6rem, 9.2vw, 4.9rem)`, line-height `0.94`, tracking `-0.02em`, uppercase): Lead hero headlines on `/`, `/donate`, `/revenue-pots`, and `/blog`.
-- **Headline** (`Barlow Condensed`, 800, `1.875rem–3rem`, line-height `0.96`, tracking `-0.015em`, uppercase): Course section titles (`How a Tree Earns Pi`, `Make a One-Time Impact`, `Complete Transparency`).
-- **Title** (`Barlow Condensed`, 700–800, `1.25rem–1.875rem`, line-height `1`, uppercase): Panel headings, Revenue Pot names, stage titles, and blog article titles.
-- **Body** (`Barlow`, 400–600, `0.875rem–1.0625rem`, line-height `1.65–1.7`, max measure `65–68ch`): Supporting copy, FAQ answers, and MDX field guides.
-- **Label** (`Barlow Condensed`, 700, `0.75rem–0.875rem`, line-height `1.2`, tracking `0.08em`, uppercase): Navigation links, button text, telemetry labels, and date stamps.
+- **Display:** `Source Serif 4`, 600, `clamp(2.75rem, 8vw, 4.75rem)`, line-height `1.04`, tracking `-0.025em`, sentence case. Lead hero headlines.
+- **Headline:** `Source Serif 4`, 600, `clamp(2rem, 5vw, 3rem)`, line-height `1.1`, tracking `-0.02em`. Section titles and editorial moments.
+- **Title:** `Barlow`, 600, `1.25rem–1.5rem`, line-height `1.25`, tracking `-0.015em`. Cards, workspace headings, dialogs, and panel titles.
+- **Body:** `Barlow`, 400–600, `0.875rem–1.0625rem`, line-height `1.65–1.7`, max measure `65–68ch`. Supporting copy, FAQ answers, and MDX field guides.
+- **Label:** `Barlow`, 500–600, `0.75rem–0.875rem`, sentence case. Navigation, buttons, badges, telemetry captions, and dates.
 
 ## Layout
-Full-width edge-to-edge top trim header (`64px` tall) and bottom footer frame a centered `max-w-6xl` cloth blind (`border-x` hairline seams). Inside that frame, a slim vertical brass-eyelet binding rail (`28px` mobile / `40px` desktop) flanks a `min-w-0 flex-1` main column composed of stacked full-width cloth courses (`px-4 py-10` mobile, `sm:px-8 sm:py-14`, `lg:px-12`).
 
-- Mobile-first breakpoints: `sm` (`640px`), `md` (`768px`), `lg` (`1024px`), `xl` (`1280px`).
-- Telemetry bands use a 2-column grid on mobile scaling to 4 invariant columns on `lg:` desktop (or balanced 2×2 on `/revenue-pots` for the 4 public pots).
-- Long-form MDX reading routes (`/about`, `/roadmap`, `/blog/[slug]`, `/legal/*`) constrain copy to `max-w-[68ch]` inside `ContentContainer`.
+Mobile-first breakpoints: `sm` (`640px`), `md` (`768px`), `lg` (`1024px`), `xl` (`1280px`). Public pages use a responsive 12-column bento system anchored by one committed canopy card; content and legal pages constrain long-form copy to `max-w-[68ch]`. Workspace pages use a native document-scrolling shell with a sticky top bar, compact left sidebar on `lg+`, and a 5-tab mobile dock below `lg` (migrated in Slice 4).
+
+Control heights are matched across inputs, selects, triggers, and buttons: `h-10` default desktop, `h-8` small, `h-11` large; mobile touch targets stay at least `44px` where practical.
 
 ## Elevation & Depth
-Flat textile layering with **zero drop shadows** and **zero backdrop-blur glassmorphism**. Hierarchy comes strictly from surface dye inversion (`#f2efe6` vs `#0e3a2e` vs `#09271f`), double-hairline stitched horizontal seams (`1px` solid trim + `3px` gap + `1px` dashed stitch), and crisp `1px–2px` borders (`#ffd200` at 30–60% on green, `#0e3a2e` at 25–30% on calico). Subtle `4px × 4px` woven cloth CSS textures sit faintly beneath solid dye surfaces without reducing text contrast.
+
+Flat hairline layering only: `1px` `border-border` borders, token surface contrast (`--background`, `--card`, `--popover`, `--muted`, `--canopy`), and restrained tint overlays. There are no soft drop shadows on cards, menus, buttons, or drawers and no translucent glassmorphism. Overlays use the semantic deep-forest scrim `bg-canopy/75` in both themes.
 
 ## Shapes
-Architectural square edges (`0px` radius) govern courses, panels, telemetry cells, inputs, code blocks, and matted blog cover frames. Interactive primary/secondary buttons and active nav tabs take a `-10deg` horizontal bias parallelogram skew. Circular radii (`9999px`) are reserved exclusively for the preserved MitiMara circular tree emblem and the small `14px–16px` punched brass eyelets along the binding rail.
+
+- `rounded-sm` (`6px`): inner tabs, small menu items, inline controls, inline code.
+- `rounded-md` (`8px`): buttons, inputs, textareas, selects, segmented control container, toggles.
+- `rounded-lg` (`12px`): alerts, dialogs, popovers, dropdown menus, toasts, code blocks, icon tiles.
+- `rounded-xl` (`16px`): bento cards, Shell, MetricTile, Empty state, AuthGateCard, Growth Rings card, dialog content.
+- `rounded-full` (`9999px`): badges, icon pills, progress/quorum tracks, quorum marker, and the circular official tree emblem frame.
 
 ### Named Rules
-**The Level-Type Bias Rule.** Bias-cut containers apply `transform: skewX(-10deg)` while every direct child label wrapper applies `transform: skewX(10deg)`, preserving sharp `1.5px` borders on all four sides and unclipped keyboard focus rings while keeping text and icons upright and level.
+**The Sentence-Case Field Rule.** Workspace and public headings use sentence-case Barlow or Source Serif 4 with tight tracking and tabular numerals. Uppercase condensed display type is retired.
 
-## Components
-- **Primary Bias Button** (`button-primary`): Solid chrome-yellow (`#ffd200`) `-10deg` parallelogram button with dark bottle-green text (`#0b2d23`), `44px` minimum touch height, `12px 24px` padding, shifting to `#f2c400` on hover with a crisp `2px` focus ring.
-- **Outline Bias Button** (`button-outline-calico` / `button-outline-green`): Transparent `-10deg` parallelogram with `1.5px` bottle-green border on calico (or chrome-yellow border on green), inverting fill and text cleanly on hover.
-- **Depot Top Trim Header** (`header-trim`): Sticky `64px` deep bottle-green bar (`#09271f`) carrying the circular MitiMara tree emblem + condensed uppercase wordmark, flat desktop nav links with chrome-yellow bias active chip, theme toggle, desktop `Open App` CTA, and `44px × 44px` mobile menu drawer trigger.
-- **Live Telemetry Cell** (`telemetry-cell`): Square inset bottle-green cell bordered in `#ffd200/45`, displaying a large condensed chrome-yellow tabular numeral above a crisp uppercase calico label.
-- **Stalled Mid-Step Course Window** (`course-window`): Framed viewing window (`312px` mobile / `236px` desktop) translating stacked cloth courses vertically with a mechanical overshoot easing curve (`cubic-bezier(0.22, 1.22, 0.36, 1)`, `420ms`, instant under `prefers-reduced-motion`). Includes accessible roving-tabindex tabs supporting `ArrowRight`, `ArrowLeft`, `Home`, and `End`.
-- **Revenue Pot Allocation Bar**: Full-width flat progress bar (`10px` height) on `#071b15` track filled with solid chrome yellow (`#ffd200`) paired with single-line `whitespace-nowrap` tabular balance and percentage share.
-- **Field Dispatch Article Row**: Uncropped matted `aspect-video` blog cover image inside a `1.5px` hairline frame (never tinted), paired with tabular date, condensed uppercase title, summary, and bias-cut `Read Article` link.
+## Signature Visual Mechanisms
 
-### Named Rules
-**The Stalled-Seam Rule.** Pending 2-of-3 verification states render as the roll halted mid-step across a full-width chrome-yellow seam band—showing the recorded listing above the seam and the pending verification slots below—turning an abstract quorum rule into the system's signature state cue.
+### 1. Committed Canopy Growth-Rings Card
+`components/marketing/growth-rings-visual.tsx` renders an inline SVG of three concentric survival rings inside a panel styled `bg-canopy text-canopy-foreground`. The rings display **Day 0 Planting · 30%**, **Day 90 Survival · 35%**, and **Day 365 Mature · 35%** with progress arcs, aligned legend rows, and tabular percentages. Every fill and stroke uses CSS custom properties only: `hsl(var(--canopy-accent))`, `hsl(var(--canopy-foreground))`, and `hsl(var(--canopy-muted))`. The SVG exposes `role="img"` with a descriptive `<title>` and `aria-label` and scales crisply with `h-auto w-full`.
+
+### 2. Unified 2-of-3 Verification Quorum Strip
+`StalledQuorumStrip` in `components/app/operate-primitives.tsx` renders a flat `rounded-full` `h-2.5` track showing recorded vs open Tree Verifications (`success` / `destructive` / `info` fills by authenticity state) with a crisp `bg-pi ring-2 ring-card` vertical quorum tick marker positioned at the quorum slot. It replaces the former skewed, stitched seam treatment with a calm semantic progress control.
+
+### 3. Lightweight `BrandLogo`
+`components/common/brand-logo.tsx` renders the official `public/logo.svg` via CSS `mask-image: url("/logo.svg")` with `bg-current`. A two-span wrapper (`inline-flex` outer, `block size-full bg-current` inner mask) guarantees caller borders, backgrounds, padding, and rounded frames are never masked out. This cuts ~45–65 KB of repeated inline SVG DOM per SSR page while adapting automatically to Light and Dark themes.
+
+## Shadcn/ui & Component Architecture
+
+All primitives live in `components/ui/*` and follow shadcn authoring rules: semantic tokens only, `gap-*` instead of `space-x/y-*`, `size-*` for equal dimensions, `truncate` where needed, `cn()` for class overrides, `DropdownMenuGroup` / `SelectGroup` for grouped menus, accessible titles on every Dialog/Drawer/Sheet, and icons as `lucide-react` components with `size-4`.
+
+### Harmonized in Slice 1
+- `button.tsx`: `rounded-md` across sizes, `size-10` icon, `size-8` icon-sm, new `pi` variant (`bg-pi text-pi-foreground hover:bg-pi/90`).
+- `card.tsx`: `rounded-xl border border-border bg-card text-card-foreground`; `CardHeader` uses `flex flex-col gap-1.5 p-6`; `CardTitle` uses `text-base font-semibold leading-snug tracking-tight`.
+- `badge.tsx`: semantic `<span>`, `rounded-full border px-2.5 py-0.5 text-xs font-medium`, non-interactive variants without hover shifts, new `pi` variant (`border-pi/25 bg-pi-soft text-pi`).
+- `input.tsx` / `textarea.tsx`: `h-10` / `min-h-[84px]`, `rounded-md border-input bg-card`, semantic `ring-2` focus ring and offset.
+- `select.tsx`: `h-10` trigger, `rounded-lg` popover, `rounded-sm` items, `bg-border` separators, `size-4` icons.
+- `tabs.tsx`: `h-10 rounded-md bg-muted p-1` list and `rounded-sm` bordered active tab with no shadow.
+- `alert.tsx`: `rounded-lg border px-4 py-3 text-sm` with `default`, `destructive`, `warning`, `success`, and `info` variants driven solely by semantic tokens.
+- `dialog.tsx`, `drawer.tsx`, `sheet.tsx`, `popover.tsx`, `dropdown-menu.tsx`: `bg-canopy/75` scrims, flat hairline surfaces, `rounded-xl` dialog, `rounded-t-xl` drawer, `rounded-lg` popovers/menus, and all overflow guarantees required by `components/ui/__tests__/overlay-overflow.test.ts` preserved.
+- `context-menu.tsx`, `navigation-menu.tsx`, `skeleton.tsx`, `progress.tsx`, `radio-group.tsx`, `sonner.tsx`: flat semantic surfaces, `rounded-full` tracks, `size-*` icons, no legacy shadows or dark overrides.
+- `input-group.tsx`, `bubble.tsx`, `form.tsx`, `calendar.tsx`, `date-picker.tsx`, `accordion.tsx`, `avatar.tsx`: `h-10` input group, semantic tinted bubble, `text-xs` form/calendar text, Skeleton-driven date picker loading, `size-*` cleanup.
+
+### New Local Primitives in Slice 1
+- `components/ui/empty.tsx`: composable empty state (`Empty`, `EmptyHeader`, `EmptyMedia` with `default`/`icon` variants, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) on `rounded-xl border border-dashed border-border bg-card`.
+- `components/ui/field.tsx`: form field composition (`FieldGroup`, `Field` with `vertical`/`horizontal`/`responsive` orientation, `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`) using `gap-*` and `text-xs` supporting/error text.
+- `components/ui/segmented-control.tsx`: accessible horizontal `SegmentedControl` / `SegmentedControlItem` built on `@radix-ui/react-radio-group` with `rounded-md bg-muted p-1`, `min-h-10` touch targets, `tabular-nums`, and native arrow-key navigation.
+
+### Upgraded App Primitives
+`components/app/operate-primitives.tsx` preserves 100% backwards-compatible exported names and prop signatures (`PageHeader`, `StatusBadge`, `MetricAccent`, `MetricTile`, `EmptyState`, `ErrorStateCard`, `AuthGateCard`, `StalledQuorumStrip`):
+
+- **`PageHeader`:** sentence-case `font-sans` heading, tight tracking, `gap-*` layout, `size-4` back icon.
+- **`StatusBadge`:** composes `Badge` with semantic status variants (`success`, `warning`, `destructive`, `info`, `neutral`).
+- **`MetricTile`:** `rounded-xl border border-border bg-card`, sentence-case label, tabular `font-sans` value.
+- **`EmptyState`:** composes `Empty` primitives with default `Inbox` icon.
+- **`ErrorStateCard`:** composes `Alert variant="destructive"` with recoverable retry action.
+- **`AuthGateCard`:** `rounded-xl` centered card with sentence-case heading and `LoginModal`.
+- **`StalledQuorumStrip`:** flat rounded track with `bg-pi ring-2 ring-card` quorum marker and `gap-*` layout.
+
+`components/app/supporter-badge.tsx` removes all legacy hexes, `dark:` overrides, and sub-12px text: public variant composes `Badge variant="pi"`, app variant composes `StatusBadge tone="success"` with `HeartHandshake`, `text-xs`, and `size-3.5`/`size-3` compact icons.
 
 ## Do's and Don'ts
-### Do:
-- **Do** keep all public-site copy aligned to `GLOSSARY.md` terms (`User`, `Tree`, `Tree Evidence`, `Tree Verification`, `Verification Quorum`, `Tree Report`, `Ecosystem Points`, `Policing Points`, `Revenue Pot`, `Points Exchange`).
-- **Do** use `PaymentButton` (`purpose="donate"` / `"subscribe"`) rather than raw `Donate`/`Subscribe` components on public surfaces so logged-out visitors always see a working action.
-- **Do** wrap button text inside `DepotButtonLabel` (or an inner `<span>`) on every `.depot-bias` control so text stays level.
-- **Do** keep numeric balances, dates, and pot percentages in `tabular-nums` with `whitespace-nowrap` where inline beside titles.
-- **Do** scope Depot Blind overrides inside `.depot-surface` (including portaled Radix sheets) until `/app/*` migrates in Phase 2.
-- **Do** honor `prefers-reduced-motion: reduce` by snapping transitions instantaneously.
 
-### Don't:
-- **Don't** place kickers, pill badges, or eyebrows above `<h1>` or section headings.
-- **Don't** use gradient text (`bg-clip-text text-transparent`), soft drop shadows, or translucent glassmorphism cards.
-- **Don't** substitute Unicode emoji for UI icons—use crisp `lucide-react` icons in matching weight.
-- **Don't** ship dead "Coming Soon" buttons, stale Testnet copy, or unverified claims/testimonials.
-- **Don't** tint or crop editorial/blog photography inside the dyed cloth frame; mat foreign images cleanly on neutral ground with a hairline border.
+### Do
+- **Do** use semantic tokens (`bg-background`, `text-foreground`, `bg-card`, `border-border`, `bg-canopy`, `text-canopy-foreground`, `bg-pi`, `text-pi-foreground`, `bg-pi-soft`, status tokens) exclusively in components.
+- **Do** preserve `GLOSSARY.md` terminology in technical docs and `/docs/*`, while keeping Layer 1 public pages, blogs, and default Mara answers in plain everyday English.
+- **Do** keep numeric balances, counts, dates, and percentages in `tabular-nums`.
+- **Do** use `PaymentButton` (`purpose="donate"` / `"subscribe"`) for working Pi actions on public surfaces.
+- **Do** compose shadcn primitives (`Empty`, `Field`, `SegmentedControl`, `Alert`, `Badge`, `Tabs`, `Dialog`, `Sheet`, `Drawer`) instead of hand-rolled divs.
+- **Do** honor `prefers-reduced-motion: reduce` through targeted calm rules that keep color/opacity feedback while disabling spatial travel and continuous bounce/spin.
+- **Do** keep `components/ui/__tests__/overlay-overflow.test.ts` and `components/content/__tests__/readability.test.ts` passing until their slices retire the temporary legacy bridge.
+
+### Don't
+- **Don't** place kickers, pill badges, or eyebrow labels above `<h1>` or section headings.
+- **Don't** use gradient text (`bg-clip-text text-transparent`), soft drop shadows, translucent glassmorphism, or forced dark chrome in Light mode / white heroes in Dark mode.
+- **Don't** use hardcoded hex values, `--depot-*` variables/classes, or manual `dark:` color overrides in product UI.
+- **Don't** use uppercase condensed display type for public or workspace headings.
+- **Don't** drop below `text-xs` (12px).
+- **Don't** substitute Unicode emoji for UI icons—use `lucide-react` icons consistently.
+- **Don't** ship dead "Coming Soon" buttons, stale Testnet copy, fabricated testimonials, or unverified metrics.
+- **Don't** change existing URLs or add dependencies during design migration slices.
 - **Don't** pass user-supplied MDX content into `CustomMDX` while `blockJS: false` is enabled for trusted static `content/**/*.mdx` interpolation.
 
-## Phase 2: Calibrated Depot Operate (`/app/*`)
-The authenticated workspace extends the Backlit Depot Destination Blind identity into **Operate mode** under `.depot-operate` in `app/globals.css`, trading editorial cloth seams and skewed controls for high-clarity daily field utility on mobile Pi Browser and desktop.
+## Temporary Legacy Bridge
 
-### Operate Surfaces & Semantic Tokens
-- **Light ground:** `#f2efe6` calico canvas, `#faf8f3` raised card surface, `#e7e2d4` muted/sidebar rail, `#0e2b22` primary ink, `#3a564c` muted ink, `#c4c8be` crisp borders.
-- **Dark ground:** `#09221b` deep bottle-green canvas, `#0e3a2e` card surface, `#144a3b` raised/secondary surface, `#f2efe6` primary ink, `#c2d4cb` muted ink.
-- **Restrained semantic status tokens (AA contrast in both modes):** emerald (`--success`) for verified/live states, amber (`--warning`) for pending/draft/stalled states, brick-red (`--destructive`) for fake/denied/destructive states, and deep teal (`--info`) for in-progress/informational states.
-- **Architectural flatness:** Uniform `2px` radius (`--radius: 0.125rem`), zero drop shadows, zero `backdrop-blur` glassmorphism, zero decorative brass-eyelet rails, and zero `-10deg` button skew inside dense forms, tables, and maps.
+Until Slices 2–4 migrate every route, `app/globals.css` keeps a clearly marked `/* LEGACY BRIDGE — removed in Slices 2–4 */` section containing:
 
-### Navigation Topology
-- **Native scrolling shell:** Replaces `h-screen` + nested `<ScrollArea>` with native document scrolling and shell-managed bottom clearance (`pb-24 lg:pb-10`).
-- **Sticky top trim bar (`DashboardHeader`):** Deep bottle-green (`#09271f`) header with `BrandName variant="depot" homeLink="/app"`, signed-in live Ecosystem Points balance pill (`/app/rewards`), `ModeToggle`, and accessible `UserNav` (explicit `"Sign in"` button when logged out; lifted `Donate`/`Subscribe` modal state when signed in).
-- **Mobile 5-tab bottom dock (`< lg`, `DashboardFooter`):** `Home` (`/app`), `Trees` (`/app/trees`), `Plant` (`/app/plant-tree`), `Verify` (`/app/verify-tree`), and `Bounties` (`/app/local-bounty`) with prefix-aware active matching (`isMobileDockItemActive`), safe-area bottom inset padding, and chrome-yellow top active bar.
-- **Desktop compact left sidebar (`lg+`, `AppSidebar`):** Sticky `240px` rail exposing `Field Actions` (`Home`, `Trees Map`, `Plant Tree`, `Verify Tree`, `Local Bounties`) and `Your Activity` (`My Trees`, `Rewards & Exchange`, `Tree Recommendations`, `Referrals`, `Appearance`), plus quiet bottom links (`Donate Pi`, `Public Site`, `Telegram`). Active links use a restrained bordered surface (`border-primary/40` / dark `border-[#ffd200]/50` + raised green fill) so chrome yellow remains reserved for the page's primary CTA.
+- `--depot-*` variables (including `--depot-prose-bg` and `--depot-prose-ink`) in `:root` and `.dark`.
+- `.depot-surface`, `.dark .depot-surface`, `.depot-operate`, `.dark .depot-operate`, `.depot-surface ::selection`, `.depot-operate ::selection`.
+- `.depot-display`, `.depot-label`, `.depot-bias`, `.depot-seam-*`, `.depot-weave-*`, `.depot-roll*`.
+- `.depot-prose` code/pre/inline-code rules with the `:not(:where([class~="not-prose"], [class~="not-prose"] *))` escape hatch and exact `#e7e2d4` / `#09271f` inline-code colors asserted by `components/content/__tests__/readability.test.ts`.
 
-### Operate Primitives (`components/app/operate-primitives.tsx`)
-- **`PageHeader`:** Condensed uppercase `Barlow Condensed` `<h1>`, optional `backHref` link, `Barlow` description, and right-aligned action slot.
-- **`StatusBadge`:** Semantic flat badge driven by `lib/app/status-mappers.ts` (`getTreeStageMeta`, `getLocalBountyStatusMeta`, `getExchangeStatusMeta`, `getRecommendationStatusMeta`).
-- **`MetricTile`:** Flat bordered tile with uppercase label, tabular `Barlow Condensed` value, optional sublabel/icon/href (uniform border, zero side accent bars).
-- **`EmptyState`, `ErrorStateCard`, `AuthGateCard`:** Distinct, recoverable states replacing false zero/empty/unauthorized flashes across loading, error, and logged-out views.
-- **`StalledQuorumStrip`:** Flat horizontal progress strip visualizing verified vs remaining Tree Verifications against the strict `2`-of-`3` Verification Quorum marker seam.
+New work must not add new uses of these legacy classes. Slice 2 removes `.depot-surface`, `.depot-prose`, `.depot-display`, `.depot-label`, `.depot-bias`, `.depot-seam-*`, and `.depot-weave-*`; Slice 4 removes `.depot-operate` and the remaining bridge.
+
+## 4-Slice Migration Status
+
+| Slice | Deliverables | Routes / Modules | Status |
+|---|---|---|---|
+| **Slice 1: Foundation, Tokens & shadcn Core** | Semantic Light/Dark tokens, calm reduced motion, `.monograph-prose`, temporary legacy bridge; `Source Serif 4` + `Barlow`; lightweight `BrandLogo`; `ModeToggle`; `Shell`; `SupporterBadge`; harmonized `components/ui/*`; new `empty.tsx`, `field.tsx`, `segmented-control.tsx`, `growth-rings-visual.tsx`; sentence-case `operate-primitives.tsx`; updated design docs | `app/globals.css`, `app/layout.tsx`, `components/ui/*`, `components/common/*`, `components/app/operate-primitives.tsx`, `components/app/supporter-badge.tsx`, `components/marketing/growth-rings-visual.tsx`, `DESIGN.md` | **Complete** |
+| **Slice 2: Public Shell, Bento Home, CRO & Content** | Adaptive Light/Dark `MarketingHeader` (5 links), `MarketingFooter`, grouped `MarketingMenu`, `BrandName`; retire `depot-primitives.tsx`; Botanical Monograph Hero + asymmetric bento + `Stats` + single-pass `HowItWorks` + `HomeAccountability` + `RecentVerifiedTrees` + `FAQs`; unified `/donate` card + `/revenue-pots`; `.monograph-prose` MDX shell; semantic loading states; update `readability.test.ts` and remove `.depot-surface`/`.depot-prose` legacy bridge | `/`, `/donate`, `/revenue-pots`, `/blog`, `/blog/[slug]`, `/docs`, `/docs/[slug]`, `/[slug]`, `/legal/[slug]`, `/signin/callback`, marketing/content layouts and error/loading states | **Pending** |
+| **Slice 3: Unified Trees Explorer, Maps, Payments UI & Mara AI** | Remove `variant="public" | "operate"` forks and hardcoded hexes in tree explorer/map components; harmonize `components/payments/*` visual chrome without touching `lib/payments/*`; migrate Mara AI chat to adaptive semantic tokens | `/trees`, `/trees/[treeId]`, `/app/trees`, `components/trees/*`, `components/map/*`, `components/chat/*`, `components/payments/*` | **Pending** |
+| **Slice 4: `/app/*` Workspace, OG Images & Final Polish** | Adaptive Light/Dark `DashboardHeader`, `AppSidebar`, `DashboardFooter` (5-tab dock); migrate all 25 `/app/*` pages; replace appearance hexes; replace legacy `Cal` in `app/api/og/*`; remove `.depot-operate` bridge; final polish | `/app` workspace routes and layouts/loading/not-found states + `app/api/og/*` | **Pending** |

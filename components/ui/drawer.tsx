@@ -29,7 +29,7 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-black/80", className)}
+    className={cn("fixed inset-0 z-50 bg-canopy/75", className)}
     {...props}
   />
 ))
@@ -44,14 +44,14 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-sm border border-border bg-card text-card-foreground",
+        "fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-xl border border-border bg-card text-card-foreground",
         className
       )}
       {...props}
     >
-      <div className="mx-auto mt-4 h-1 w-12 shrink-0 rounded-sm bg-muted-foreground/40" />
-      <DrawerPrimitive.Close className="absolute right-2 top-2 z-10 inline-flex h-10 w-10 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none">
-        <X className="h-4 w-4" aria-hidden="true" />
+      <div className="mx-auto mt-4 h-1 w-12 shrink-0 rounded-full bg-border" />
+      <DrawerPrimitive.Close className="absolute right-2 top-2 z-10 inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none">
+        <X className="size-4" aria-hidden="true" />
         <span className="sr-only">Close</span>
       </DrawerPrimitive.Close>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">

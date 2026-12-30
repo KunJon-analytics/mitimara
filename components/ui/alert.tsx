@@ -8,11 +8,14 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-background text-foreground",
+        default: "border-border bg-card text-card-foreground",
         destructive:
-          "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
+          "border-destructive/35 bg-destructive/10 text-foreground [&>svg]:text-destructive",
         warning:
-          "border-warning/50 text-warning dark:border-warning [&>svg]:text-warning",
+          "border-warning/40 bg-warning/12 text-foreground [&>svg]:text-warning",
+        success:
+          "border-success/35 bg-success/10 text-foreground [&>svg]:text-success",
+        info: "border-info/35 bg-info/10 text-foreground [&>svg]:text-info",
       },
     },
     defaultVariants: {

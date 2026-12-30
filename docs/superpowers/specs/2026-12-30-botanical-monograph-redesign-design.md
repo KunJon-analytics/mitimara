@@ -144,7 +144,7 @@ Two local HTML sketch rounds (`0` image downloads, `0` external font requests) w
   - `components/ui/empty.tsx` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`)
   - `components/ui/field.tsx` (`FieldGroup`, `Field`, `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`)
   - `components/ui/segmented-control.tsx` (`SegmentedControl`, `SegmentedControlItem` built on `@radix-ui/react-radio-group`)
-- **Overlay safety:** Every class and DOM order asserted by `components/ui/__tests__/overlay-overflow.test.ts` stays intact; raw `bg-black/80` scrims become semantic `bg-foreground/55 dark:bg-background/80`.
+- **Overlay safety:** Every class and DOM order asserted by `components/ui/__tests__/overlay-overflow.test.ts` stays intact; raw `bg-black/80` scrims become the semantic deep-forest scrim `bg-canopy/75` (dark in both Light and Dark with zero manual `dark:` overrides).
 - **Temporary CSS legacy bridge (Slice 1 only):** Keep `/* LEGACY BRIDGE — removed in Slices 2–4 */` at the bottom of `app/globals.css` preserving `--depot-*` variables, `.depot-surface`, `.depot-operate`, `.depot-display`, `.depot-label`, `.depot-bias`, `.depot-seam-*`, `.depot-weave-*`, and `.depot-prose` so unmigrated Slices 2–4 pages and `components/content/__tests__/readability.test.ts` stay 100% green until Slice 2 removes `.depot-surface`/`.depot-prose` and Slice 4 removes `.depot-operate`.
 - **Shadcn authoring rules:** `gap-*` (no `space-x/y-*`), `size-*` for equal dimensions, `truncate`, `cn()`, `DropdownMenuGroup`/`SelectGroup`, `DialogTitle`/`SheetTitle`/`DrawerTitle`, icons as objects with `data-icon` inside buttons, semantic tokens only.
 

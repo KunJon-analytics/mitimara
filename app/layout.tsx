@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow, Barlow_Condensed, Geist } from "next/font/google";
+import { Barlow, Source_Serif_4 } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -16,19 +16,15 @@ import ChatSupportLauncher from "@/components/chat/chat-support-launcher";
 
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const sourceSerif = Source_Serif_4({
+  variable: "--font-source-serif",
   subsets: ["latin"],
-});
-
-const barlowCondensed = Barlow_Condensed({
-  variable: "--font-depot-display",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  style: ["normal", "italic"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const barlow = Barlow({
-  variable: "--font-depot-body",
+  variable: "--font-barlow",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
@@ -45,8 +41,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0E3A2E" },
-    { media: "(prefers-color-scheme: dark)", color: "#09221B" },
+    { media: "(prefers-color-scheme: light)", color: "#F8F5EE" },
+    { media: "(prefers-color-scheme: dark)", color: "#101311" },
   ],
 };
 
@@ -58,7 +54,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${barlowCondensed.variable} ${barlow.variable} antialiased`}
+        className={`${sourceSerif.variable} ${barlow.variable} antialiased`}
       >
         <ThemeProvider
           attribute="class"
