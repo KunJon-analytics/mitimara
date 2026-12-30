@@ -464,7 +464,7 @@ function ProviderTreesFilters({
       loading: locationLoading,
       error: locationError,
     },
-    retry,
+    requestCurrentLocation,
   } = useCurrentLocation();
 
   const hasLocation = latitude !== null && longitude !== null;
@@ -491,19 +491,30 @@ function ProviderTreesFilters({
       return;
     }
 
-    if (locationError) {
-      retry();
-      toast.error("Location unavailable", {
-        description:
-          "Enable location permissions and try Near Me again to see Trees near you.",
+    void requestCurrentLocation("balanced")
+      .then((coords) => {
+        updateSearchParams((prevParams) => ({
+          ...prevParams,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          sortBy: "distance",
+        }));
+        toast.success("Location applied — showing Trees near you");
+      })
+      .catch((error: unknown) => {
+        const message =
+          error instanceof Error
+            ? error.message
+            : typeof error === "object" &&
+                error !== null &&
+                "message" in error &&
+                typeof error.message === "string"
+              ? error.message
+              : "Enable location permissions and try Near Me again.";
+        toast.error("Location unavailable", {
+          description: message,
+        });
       });
-      return;
-    }
-
-    toast.info("Locating you...", {
-      description:
-        "Waiting for GPS access to center the map on Trees near you.",
-    });
   };
 
   return (

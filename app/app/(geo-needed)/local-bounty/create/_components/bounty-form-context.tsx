@@ -5,8 +5,11 @@ import {
   Dispatch,
   ReactNode,
   SetStateAction,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -24,6 +27,8 @@ type BountyFormContextType = {
   formStep: FormStep;
   setFormStep: Dispatch<SetStateAction<FormStep>>;
   hasLocation: boolean;
+  refreshCenterFromGps: () => void;
+  isRefining: boolean;
 };
 
 type BountyFormProviderProps = {
@@ -37,6 +42,8 @@ export const BountyFormContext = createContext<BountyFormContextType | null>(
 export function BountyFormProvider({ children }: BountyFormProviderProps) {
   const {
     state: { latitude, longitude },
+    isRefining,
+    requestCurrentLocation,
   } = useCurrentLocation();
   const { accessToken } = useCurrentSession();
   const hasLocation = latitude !== null && longitude !== null;
@@ -44,31 +51,64 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
   const [formStep, setFormStep] = useState<FormStep>("location");
   const [formState, setFormState] = useState<CreateBountySchema>(() => ({
     ...getCreateDefaultValues(),
-    centerLatitude: latitude ?? 0,
-    centerLongitude: longitude ?? 0,
+    centerLatitude: 0,
+    centerLongitude: 0,
     accessToken,
   }));
 
-  const effectiveFormState = useMemo(() => {
-    const nextLatitude = latitude !== null ? latitude : formState.centerLatitude;
-    const nextLongitude =
-      longitude !== null ? longitude : formState.centerLongitude;
+  const hasLatchedRef = useRef(false);
+  const mountedRef = useRef(true);
 
-    if (
-      nextLatitude === formState.centerLatitude &&
-      nextLongitude === formState.centerLongitude &&
-      accessToken === formState.accessToken
-    ) {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (hasLatchedRef.current) return;
+    if (latitude === null || longitude === null) return;
+
+    hasLatchedRef.current = true;
+    const initialLatitude = latitude;
+    const initialLongitude = longitude;
+    queueMicrotask(() => {
+      if (!mountedRef.current) return;
+      setFormState((previous) => ({
+        ...previous,
+        centerLatitude: initialLatitude,
+        centerLongitude: initialLongitude,
+      }));
+    });
+  }, [latitude, longitude]);
+
+  const refreshCenterFromGps = useCallback(() => {
+    void requestCurrentLocation("precise")
+      .then((coords) => {
+        if (!mountedRef.current) return;
+        hasLatchedRef.current = true;
+        setFormState((previous) => ({
+          ...previous,
+          centerLatitude: coords.latitude,
+          centerLongitude: coords.longitude,
+        }));
+      })
+      .catch(() => {
+        // Keep the previously latched center when GPS refresh fails.
+      });
+  }, [requestCurrentLocation]);
+
+  const effectiveFormState = useMemo(() => {
+    if (accessToken === formState.accessToken) {
       return formState;
     }
 
     return {
       ...formState,
-      centerLatitude: nextLatitude,
-      centerLongitude: nextLongitude,
       accessToken,
     };
-  }, [formState, latitude, longitude, accessToken]);
+  }, [formState, accessToken]);
 
   const value = useMemo(
     () => ({
@@ -77,8 +117,16 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
       formStep,
       setFormStep,
       hasLocation,
+      refreshCenterFromGps,
+      isRefining,
     }),
-    [effectiveFormState, formStep, hasLocation],
+    [
+      effectiveFormState,
+      formStep,
+      hasLocation,
+      refreshCenterFromGps,
+      isRefining,
+    ],
   );
 
   return (

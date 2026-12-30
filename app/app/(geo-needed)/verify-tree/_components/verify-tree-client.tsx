@@ -31,8 +31,11 @@ function LocalVerificationTab({
   profile,
 }: LocalVerificationTabProps) {
   const {
-    state: { latitude, longitude, error, loading },
-  } = useCurrentLocation();
+    state: { latitude, longitude, accuracy, error, loading },
+    isRefining,
+    refresh,
+    recordPosition,
+  } = useCurrentLocation({ demand: "balanced" });
   const { data: nearbyTree, isLoading: isFetchingData } = useFindNearbyTree({
     latitude,
     longitude,
@@ -108,6 +111,10 @@ function LocalVerificationTab({
       profile={profile}
       latitude={latitude as number}
       longitude={longitude as number}
+      accuracy={accuracy}
+      isRefining={isRefining}
+      onRefreshLocation={refresh}
+      onRecordPosition={recordPosition}
     />
   );
 }

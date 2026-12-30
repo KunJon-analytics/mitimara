@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { MapPin } from "lucide-react";
+import { LocateFixed, MapPin } from "lucide-react";
 
 import { DynamicMapWithRadius } from "@/components/map/dynamic-maps";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,14 @@ import { zodFormResolver } from "@/lib/zod-form-resolver";
 import useBountyForm from "./bounty-form-context";
 
 export function FormA() {
-  const { formState, setFormState, setFormStep, hasLocation } = useBountyForm();
+  const {
+    formState,
+    setFormState,
+    setFormStep,
+    hasLocation,
+    refreshCenterFromGps,
+    isRefining,
+  } = useBountyForm();
   const { accessToken, centerLatitude, centerLongitude, radius } = formState;
 
   const form = useForm<z.infer<typeof formASchema>>({
@@ -64,7 +71,7 @@ export function FormA() {
                 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-medium leading-snug text-foreground">
                   Local Bounty Center
                 </p>
@@ -76,6 +83,17 @@ export function FormA() {
                   It cannot be changed after creation.
                 </p>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9 shrink-0 gap-1.5"
+                onClick={refreshCenterFromGps}
+                disabled={isRefining}
+              >
+                <LocateFixed className="h-4 w-4" aria-hidden="true" />
+                Refresh GPS
+              </Button>
             </div>
             <DynamicMapWithRadius
               center={{ lat: centerLatitude, lng: centerLongitude }}

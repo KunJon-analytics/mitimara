@@ -24,7 +24,9 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
   const {
     state: { latitude, longitude, loading, error },
     retry,
-  } = useCurrentLocation();
+    refresh,
+    isRefining,
+  } = useCurrentLocation({ demand: "balanced" });
   const userFound = latitude !== null && longitude !== null;
   const user = userFound ? { lat: latitude, lng: longitude } : undefined;
   const locationStatus = getGeolocationStatus({
@@ -60,15 +62,28 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
         />
 
         {user ? (
-          <DistanceText
-            params={{
-              eventLat: bountyHunt.centerLatitude,
-              eventLng: bountyHunt.centerLongitude,
-              eventRadius: bountyHunt.radius,
-              userLat: user.lat,
-              userLng: user.lng,
-            }}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <DistanceText
+              params={{
+                eventLat: bountyHunt.centerLatitude,
+                eventLng: bountyHunt.centerLongitude,
+                eventRadius: bountyHunt.radius,
+                userLat: user.lat,
+                userLng: user.lng,
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9 shrink-0"
+              onClick={() => refresh("balanced")}
+              disabled={isRefining}
+            >
+              <LocateFixed className="h-4 w-4" aria-hidden="true" />
+              Refresh Location
+            </Button>
+          </div>
         ) : (
           <div
             role={locationStatus.status === "loading" ? "status" : "alert"}

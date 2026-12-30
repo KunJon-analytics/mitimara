@@ -20,7 +20,7 @@ import { FormC } from "./form-c";
 import FormStates from "./form-states";
 import { Stepper } from "./stepper";
 
-export function CreateBountyForm() {
+function CreateBountyFormContent() {
   const {
     data: profile,
     isLoading: isProfileLoading,
@@ -29,7 +29,7 @@ export function CreateBountyForm() {
   } = useProfile();
   const {
     state: { latitude, longitude, loading, error },
-  } = useCurrentLocation();
+  } = useCurrentLocation({ demand: "balanced" });
   const { formStep } = useBountyForm();
 
   const hasLocation = latitude !== null && longitude !== null;
@@ -99,6 +99,10 @@ export function CreateBountyForm() {
     );
   }
 
+  return <>{content}</>;
+}
+
+export function CreateBountyForm() {
   return (
     <div className="space-y-6">
       <PageHeader
@@ -124,7 +128,7 @@ export function CreateBountyForm() {
         className="w-full max-w-none"
         loadingFallback={<FormStates states="loading" />}
       >
-        {content}
+        <CreateBountyFormContent />
       </AuthGate>
     </div>
   );

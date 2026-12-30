@@ -8,6 +8,10 @@ import {
   getPointsBounds,
   type MapCoordinate,
 } from "@/config/map";
+import {
+  hasMovedBeyondThreshold,
+  LOCATION_UPDATE_DEADBAND_METERS,
+} from "@/lib/location/policy";
 import { BaseMap } from "./base-map";
 import { TreeMarker, UserMarker } from "./map-pin";
 import { getMapAnimationDuration } from "./use-map-theme";
@@ -49,6 +53,16 @@ export default function TreeMap({
 
     const prev = prevCoordsRef.current;
     if (prev.latitude === latitude && prev.longitude === longitude) {
+      return;
+    }
+
+    if (
+      !hasMovedBeyondThreshold(
+        prevCoordsRef.current,
+        { latitude, longitude },
+        LOCATION_UPDATE_DEADBAND_METERS,
+      )
+    ) {
       return;
     }
 

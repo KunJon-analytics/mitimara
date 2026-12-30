@@ -2,26 +2,24 @@
 
 import {
   createContext,
-  ReactNode,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
-export type GeolocationState = {
-  loading: boolean;
-  accuracy: number | null;
-  altitude: number | null;
-  altitudeAccuracy: number | null;
-  heading: number | null;
-  latitude: number | null;
-  longitude: number | null;
-  speed: number | null;
-  timestamp: number | null;
-  error: GeolocationPositionError | null;
-};
+import {
+  createLocationController,
+  type GeolocationState,
+  type RequestedLocation,
+} from "@/lib/location/controller";
+import type { LocationDemand } from "@/lib/location/policy";
+
+export type { GeolocationState } from "@/lib/location/controller";
 
 // A "provider" is used to encapsulate only the
 // components that needs the state in this context
@@ -29,6 +27,18 @@ export type GeolocationState = {
 export type LocationContextType = {
   state: GeolocationState;
   retry: () => void;
+  refresh: (mode?: "balanced" | "precise") => void;
+  requestCurrentLocation: (
+    mode?: "balanced" | "precise",
+  ) => Promise<RequestedLocation>;
+  recordPosition: (coords: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number | null;
+  }) => void;
+  isRefining: boolean;
+  activeDemand: LocationDemand;
+  registerDemand: (mode: LocationDemand) => () => void;
 };
 
 type LocationProviderProps = {
@@ -36,114 +46,82 @@ type LocationProviderProps = {
   locationTimeout?: number;
 };
 
-const defaultTimeout = 10 * 1000; // defaults to a 10s timeout
-
-const initialLocationState: GeolocationState = {
-  loading: true,
-  accuracy: null,
-  altitude: null,
-  altitudeAccuracy: null,
-  heading: null,
-  latitude: null,
-  longitude: null,
-  speed: null,
-  timestamp: null,
-  error: null,
-};
-
-function createUnsupportedError(): GeolocationPositionError {
-  return {
-    code: 0,
-    message: "Location is not supported in this browser.",
-  } as GeolocationPositionError;
-}
-
 export const LocationContext = createContext<LocationContextType | null>(null);
 
 export function LocationProvider({
   children,
-  locationTimeout,
 }: LocationProviderProps) {
-  const timeout = locationTimeout || defaultTimeout;
-  const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<GeolocationState>(initialLocationState);
+  const [controller] = useState(() => createLocationController());
+  const snapshot = useSyncExternalStore(
+    controller.subscribe,
+    controller.getSnapshot,
+    controller.getSnapshot,
+  );
+  const pendingDestroyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      queueMicrotask(() => {
-        if (cancelled) return;
-        setState({
-          ...initialLocationState,
-          loading: false,
-          error: createUnsupportedError(),
-        });
-      });
-
-      return () => {
-        cancelled = true;
-      };
+    if (pendingDestroyRef.current !== null) {
+      clearTimeout(pendingDestroyRef.current);
+      pendingDestroyRef.current = null;
     }
 
-    const options: PositionOptions = {
-      enableHighAccuracy: true,
-      timeout,
-      maximumAge: 0,
-    };
-
-    const onSuccess = (position: GeolocationPosition) => {
-      if (cancelled) return;
-
-      const { coords } = position;
-      setState({
-        loading: false,
-        accuracy: coords.accuracy,
-        altitude: coords.altitude,
-        altitudeAccuracy: coords.altitudeAccuracy,
-        heading: coords.heading,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        speed: coords.speed,
-        timestamp: position.timestamp,
-        error: null,
-      });
-    };
-
-    const onError = (error: GeolocationPositionError) => {
-      if (cancelled) return;
-
-      setState((previous) => {
-        const hasPosition =
-          previous.latitude !== null && previous.longitude !== null;
-
-        if (hasPosition) {
-          return { ...previous, loading: false };
-        }
-
-        return { ...previous, loading: false, error };
-      });
-    };
-
-    navigator.geolocation.getCurrentPosition(onSuccess, onError, options);
-    const watchId = navigator.geolocation.watchPosition(
-      onSuccess,
-      onError,
-      options,
-    );
-
     return () => {
-      cancelled = true;
-      navigator.geolocation.clearWatch(watchId);
+      // Defer one tick so React Strict Mode's mount/unmount/mount cycle does
+      // not leave the provider bound to a destroyed controller.
+      pendingDestroyRef.current = setTimeout(() => {
+        pendingDestroyRef.current = null;
+        controller.destroy();
+      }, 0);
     };
-  }, [attempt, timeout]);
+  }, [controller]);
 
   const retry = useCallback(() => {
-    setState({ ...initialLocationState });
-    setAttempt((current) => current + 1);
-  }, []);
+    controller.retry();
+  }, [controller]);
 
-  const value = useMemo(() => ({ state, retry }), [state, retry]);
+  const refresh = useCallback(
+    (mode?: "balanced" | "precise") => {
+      controller.refresh(mode);
+    },
+    [controller],
+  );
+
+  const requestCurrentLocation = useCallback(
+    (mode?: "balanced" | "precise") => controller.requestCurrentLocation(mode),
+    [controller],
+  );
+
+  const recordPosition = useCallback(
+    (coords: {
+      latitude: number;
+      longitude: number;
+      accuracy?: number | null;
+    }) => {
+      controller.recordPosition(coords);
+    },
+    [controller],
+  );
+
+  const value = useMemo<LocationContextType>(
+    () => ({
+      state: snapshot.state,
+      retry,
+      refresh,
+      requestCurrentLocation,
+      recordPosition,
+      isRefining: snapshot.isRefining,
+      activeDemand: snapshot.activeDemand,
+      registerDemand: controller.registerDemand,
+    }),
+    [
+      snapshot,
+      retry,
+      refresh,
+      requestCurrentLocation,
+      recordPosition,
+      controller,
+    ],
+  );
 
   return (
     <LocationContext.Provider value={value}>
@@ -156,7 +134,7 @@ export function useOptionalLocation(): LocationContextType | null {
   return useContext(LocationContext);
 }
 
-const useCurrentLocation = () => {
+const useCurrentLocation = (options?: { demand?: LocationDemand }) => {
   const locationContext = useContext(LocationContext);
 
   if (!locationContext) {
@@ -164,6 +142,14 @@ const useCurrentLocation = () => {
       "useClient has to be used within <LocationContext.Provider>",
     );
   }
+
+  const demand = options?.demand ?? "passive";
+  const { registerDemand } = locationContext;
+
+  useEffect(() => {
+    if (demand === "passive") return;
+    return registerDemand(demand);
+  }, [demand, registerDemand]);
 
   return locationContext;
 };

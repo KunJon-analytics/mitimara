@@ -220,7 +220,7 @@ export function RequestTreeRecommendation({
             "Unable to read your location. Enter coordinates manually.",
         );
       },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
     );
   }
 

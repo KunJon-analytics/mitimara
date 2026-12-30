@@ -92,7 +92,7 @@ const PlantTreeForm = ({
   } = useProfile();
   const {
     state: { latitude, longitude, error: locationError, loading: locationLoading },
-  } = useCurrentLocation();
+  } = useCurrentLocation({ demand: "precise" });
 
   const noTreeLocation = latitude === null || longitude === null;
   const isCreator = Boolean(

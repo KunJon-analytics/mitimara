@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Info } from "lucide-react";
+import { ArrowRight, Info, LocateFixed } from "lucide-react";
 
 import { AuthGate } from "@/components/app/auth-gate";
 import {
@@ -9,6 +9,7 @@ import {
   DynamicTreeMap,
 } from "@/components/map/dynamic-maps";
 import useCurrentLocation from "@/components/providers/location-provider";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
@@ -20,12 +21,23 @@ type TreeLocationContainerProps = { localBounty?: BountyHuntModalParam };
 function CoordinateBar({
   latitude,
   longitude,
+  accuracy,
+  isRefining,
+  onRefresh,
 }: {
   latitude: number;
   longitude: number;
+  accuracy: number | null;
+  isRefining: boolean;
+  onRefresh: () => void;
 }) {
+  const accuracyLabel =
+    accuracy !== null && Number.isFinite(accuracy)
+      ? `±${Math.round(accuracy)} m`
+      : null;
+
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-sm border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
       <span className="font-display font-bold uppercase tracking-[0.06em]">
         Your GPS Coordinates
       </span>
@@ -35,14 +47,37 @@ function CoordinateBar({
       <span className="tabular-nums text-foreground">
         Lng {longitude.toFixed(6)}
       </span>
+      {isRefining ? (
+        <span role="status" className="text-muted-foreground">
+          Refining GPS...
+        </span>
+      ) : accuracyLabel ? (
+        <span className="tabular-nums text-muted-foreground">
+          {accuracyLabel}
+        </span>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="ml-auto min-h-9 shrink-0"
+        onClick={onRefresh}
+        disabled={isRefining}
+      >
+        <LocateFixed className="h-4 w-4" aria-hidden="true" />
+        Refresh GPS
+      </Button>
     </div>
   );
 }
 
 const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
   const {
-    state: { latitude, longitude, error, loading },
-  } = useCurrentLocation();
+    state: { latitude, longitude, accuracy, error, loading },
+    isRefining,
+    refresh,
+  } = useCurrentLocation({ demand: "precise" });
+  const refreshGps = () => refresh("precise");
 
   return (
     <AuthGate
@@ -107,7 +142,13 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
                 />
               </div>
 
-              <CoordinateBar latitude={latitude} longitude={longitude} />
+              <CoordinateBar
+                latitude={latitude}
+                longitude={longitude}
+                accuracy={accuracy}
+                isRefining={isRefining}
+                onRefresh={refreshGps}
+              />
 
               <div className="space-y-2 rounded-sm border border-border bg-card p-3 text-sm text-card-foreground">
                 <p className="text-xs leading-relaxed text-muted-foreground">
@@ -149,7 +190,13 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
             <div className="h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
               <DynamicTreeMap latitude={latitude} longitude={longitude} />
             </div>
-            <CoordinateBar latitude={latitude} longitude={longitude} />
+            <CoordinateBar
+              latitude={latitude}
+              longitude={longitude}
+              accuracy={accuracy}
+              isRefining={isRefining}
+              onRefresh={refreshGps}
+            />
           </div>
         );
       }}

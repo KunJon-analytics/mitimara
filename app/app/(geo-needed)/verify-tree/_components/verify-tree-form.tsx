@@ -1,7 +1,13 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, LocateFixed, MapPinOff, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Crosshair,
+  LocateFixed,
+  MapPinOff,
+  XCircle,
+} from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -19,6 +25,7 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { useWalkingLocation } from "@/hooks/use-walking-location";
 import { formatCaptureServerError } from "@/lib/media/upload-errors";
 import { computeEffectiveStake } from "@/lib/trees/rules/trust";
 import type { ProfileData } from "@/lib/validations/profile";
@@ -41,6 +48,14 @@ type VerifyTreeFormProps = {
   profile: NonNullable<ProfileData>;
   latitude: number;
   longitude: number;
+  accuracy?: number | null;
+  isRefining?: boolean;
+  onRefreshLocation?: (mode?: "balanced" | "precise") => void;
+  onRecordPosition?: (coords: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number | null;
+  }) => void;
 };
 
 const VerifyTreeForm = ({
@@ -50,6 +65,10 @@ const VerifyTreeForm = ({
   profile,
   latitude,
   longitude,
+  accuracy,
+  isRefining = false,
+  onRefreshLocation,
+  onRecordPosition,
 }: VerifyTreeFormProps) => {
   const queryClient = useQueryClient();
   const [isAuthentic, setIsAuthentic] = useState<boolean | null>(null);
@@ -58,6 +77,7 @@ const VerifyTreeForm = ({
   const [photo, setPhoto] = useState<VerifyTreePhoto | null>(null);
   const [fieldErrors, setFieldErrors] = useState<VerifyTreeFieldErrors>({});
   const [isSubmitting, startTransition] = useTransition();
+  const [liveDistanceEnabled, setLiveDistanceEnabled] = useState(false);
 
   const maxMeters = verificationV2Config.maxPhysicalVerifyMeters;
   const distanceMeters =
@@ -74,6 +94,22 @@ const VerifyTreeForm = ({
     profile.trustTier,
   );
   const isLocalBounty = nearbyTree.localBounty !== null;
+
+  const {
+    isPausedInBackground: isWalkingPaused,
+    stopReason: walkingStopReason,
+    error: walkingError,
+  } = useWalkingLocation({
+    enabled: liveDistanceEnabled && !withinRadius,
+    targetLatitude: nearbyTree.latitude,
+    targetLongitude: nearbyTree.longitude,
+    onPosition: (coords) => {
+      onRecordPosition?.(coords);
+    },
+    onAutoStop: () => {
+      setLiveDistanceEnabled(false);
+    },
+  });
 
   function clearError(field: keyof VerifyTreeFieldErrors) {
     setFieldErrors((previous) => {
@@ -248,10 +284,73 @@ const VerifyTreeForm = ({
                   : `Too far away. Move within ${maxMeters} m`}
               </span>
             </span>
-            <span className="whitespace-nowrap font-mono text-xs tabular-nums">
-              {Math.round(distanceMeters)} m away
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {accuracy !== null &&
+              accuracy !== undefined &&
+              Number.isFinite(accuracy) ? (
+                <span className="whitespace-nowrap font-mono text-xs tabular-nums">
+                  ±{Math.round(accuracy)} m
+                </span>
+              ) : null}
+              <span className="whitespace-nowrap font-mono text-xs tabular-nums">
+                {Math.round(distanceMeters)} m away
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9 gap-1.5 text-foreground"
+                onClick={() => onRefreshLocation?.("precise")}
+                disabled={isRefining}
+              >
+                <LocateFixed className="h-4 w-4" aria-hidden="true" />
+                Refresh GPS
+              </Button>
+            </div>
           </div>
+
+          {!withinRadius ||
+          isWalkingPaused ||
+          walkingStopReason !== null ||
+          walkingError ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {!withinRadius ? (
+                <Button
+                  type="button"
+                  variant={liveDistanceEnabled ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={liveDistanceEnabled}
+                  className="min-h-9 gap-1.5"
+                  onClick={() => {
+                    setLiveDistanceEnabled((previous) => !previous);
+                  }}
+                >
+                  <Crosshair className="h-4 w-4" aria-hidden="true" />
+                  Live distance
+                </Button>
+              ) : null}
+              {isWalkingPaused ? (
+                <span role="status" className="text-xs text-muted-foreground">
+                  Paused in background
+                </span>
+              ) : null}
+              {walkingStopReason === "arrived" ? (
+                <span role="status" className="text-xs text-muted-foreground">
+                  Auto-stopped within 120 m
+                </span>
+              ) : null}
+              {walkingStopReason === "timeout" ? (
+                <span role="status" className="text-xs text-muted-foreground">
+                  Auto-stopped after 3 min
+                </span>
+              ) : null}
+              {walkingError ? (
+                <span role="alert" className="text-xs text-destructive">
+                  {walkingError}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium leading-none">
@@ -327,6 +426,10 @@ const VerifyTreeForm = ({
                   disabled={isSubmitting}
                   onError={handlePhotoError}
                   onUploaded={async (uploaded) => {
+                    onRecordPosition?.({
+                      latitude: uploaded.capturedLat,
+                      longitude: uploaded.capturedLng,
+                    });
                     setPhoto(uploaded);
                     clearError("photo");
                     toast.success("Verification photo captured");
@@ -345,6 +448,10 @@ const VerifyTreeForm = ({
                 disabled={isSubmitting}
                 onError={handlePhotoError}
                 onUploaded={async (uploaded) => {
+                  onRecordPosition?.({
+                    latitude: uploaded.capturedLat,
+                    longitude: uploaded.capturedLng,
+                  });
                   setPhoto(uploaded);
                   clearError("photo");
                   toast.success("Verification photo captured");
