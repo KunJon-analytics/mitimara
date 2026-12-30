@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { Suspense } from "react";
 
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
@@ -9,6 +10,8 @@ import {
 } from "@/components/marketing/depot-primitives";
 import { LoginButton } from "@/components/marketing/layout/login-button";
 import { Button } from "@/components/ui/button";
+import { treeLogicConfig } from "@/config/rules";
+import { ACTIVE_COUNTRIES } from "@/config/site";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import { cn } from "@/lib/utils";
 import { PublicTreesExplorer } from "./public-trees-explorer";
@@ -19,6 +22,20 @@ type PublicTreesContentProps = {
 };
 
 export function PublicTreesContent({ trees }: PublicTreesContentProps) {
+  const verifiedCount = trees.filter(
+    (tree) =>
+      (tree.status === "ESTABLISHED" || tree.status === "MATURED") &&
+      tree.isAuthentic === true,
+  ).length;
+  const verifyingCount = trees.filter(
+    (tree) => tree.status === "LISTED" || tree.status === "VERIFYING",
+  ).length;
+  const totalCounts = {
+    all: trees.length,
+    verifying: verifyingCount,
+    verified: verifiedCount,
+  };
+
   const breadcrumbs = (
     <Breadcrumbs
       items={[{ label: "Home", href: "/" }, { label: "Trees Map" }]}
@@ -31,9 +48,10 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
         Live Trees Map
       </h1>
       <p className="max-w-[56ch] text-base leading-relaxed text-[var(--depot-calico-muted)] sm:text-lg">
-        Every tree here was planted by someone real and checked with fresh
-        photos by people nearby. Open any tree to see its photos and pinned
-        location, or find one within 2 km to check yourself.
+        Real trees planted across {ACTIVE_COUNTRIES} countries, checked with
+        fresh photos by neighbors nearby. Open any tree to see its photos and
+        pinned location, or find one within{" "}
+        {treeLogicConfig.maxVerifierDistance} km to check yourself.
       </p>
       <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
         <Suspense
@@ -46,14 +64,14 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
               )}
             >
               <Link href="/app">
-                <DepotButtonLabel>Sign in with Pi</DepotButtonLabel>
+                <DepotButtonLabel>Start in Pi Browser</DepotButtonLabel>
               </Link>
             </Button>
           }
         >
           <LoginButton
             id="public-trees-signin-cta"
-            buttonText="Sign in with Pi"
+            buttonText="Start in Pi Browser"
             loggedInText="Open MitiMara App"
             className={cn(
               depotPrimaryBtnOnCalicoClass,
@@ -71,6 +89,13 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
           <DepotButtonLabel>Fund Trees With Pi</DepotButtonLabel>
         </Link>
       </div>
+      <Link
+        href="/docs/verification-and-survival"
+        className="depot-label inline-flex items-center gap-1.5 text-xs font-bold text-[var(--depot-calico-muted)] underline-offset-4 hover:text-[var(--depot-green)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-green)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-calico)]"
+      >
+        <span>How 2-of-3 verification works</span>
+        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+      </Link>
     </div>
   );
 
@@ -79,6 +104,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
       fallback={
         <PublicTreesView
           trees={trees}
+          totalCounts={totalCounts}
           breadcrumbs={breadcrumbs}
           hero={hero}
           interactive={false}
@@ -87,6 +113,7 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
     >
       <PublicTreesExplorer
         trees={trees}
+        totalCounts={totalCounts}
         breadcrumbs={breadcrumbs}
         hero={hero}
       />
