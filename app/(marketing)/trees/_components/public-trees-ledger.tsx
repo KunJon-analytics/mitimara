@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import {
-  DepotButtonLabel,
-  DepotCourse,
-  depotOutlineOnGreenBtnClass,
-} from "@/components/marketing/depot-primitives";
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
-import { cn } from "@/lib/utils";
 import { PublicTreesLedgerCard } from "./public-trees-ledger-card";
 
 const LEDGER_PAGE_SIZE = 18;
@@ -34,69 +35,66 @@ export function PublicTreesLedger({
   const remainingLedgerCount = Math.max(0, trees.length - ledgerTrees.length);
 
   return (
-    <DepotCourse tone="green" className="py-10 sm:py-14">
-      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="depot-display text-3xl font-extrabold text-[var(--depot-yellow)] sm:text-4xl">
-            Recorded Trees
-          </h2>
-          <p className="mt-1.5 text-sm text-[var(--depot-on-green-muted)] tabular-nums">
-            {ledgerTrees.length > 0
-              ? `Showing ${ledgerTrees.length} of ${trees.length} matching trees.`
-              : "No trees match the active filters."}
-          </p>
-        </div>
-        <Link
-          href="/revenue-pots"
-          className="depot-label inline-flex items-center gap-1 text-xs font-bold leading-5 text-[var(--depot-yellow)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)]"
-        >
-          <span>Open Pi Pools</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-      </div>
-
-      {ledgerTrees.length > 0 ? (
-        <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {ledgerTrees.map((tree) => (
-              <PublicTreesLedgerCard key={tree.id} tree={tree} />
-            ))}
-          </ul>
-
-          {interactive && remainingLedgerCount > 0 ? (
-            <div className="mt-6 flex justify-center">
-              <button
-                type="button"
-                onClick={() =>
-                  setLedgerPage({
-                    trees,
-                    count: visibleLedgerCount + LEDGER_PAGE_SIZE,
-                  })
-                }
-                className={cn(
-                  depotOutlineOnGreenBtnClass,
-                  "inline-flex items-center justify-center",
-                )}
-              >
-                <DepotButtonLabel>
-                  Show More Trees ({remainingLedgerCount} more)
-                </DepotButtonLabel>
-              </button>
-            </div>
-          ) : null}
-        </>
-      ) : (
-        <div className="border border-dashed border-[#ffd200]/45 p-5 text-center text-sm text-[var(--depot-on-green-muted)]">
-          No trees match these filters. Reset filters above or{" "}
+    <section className="border-b border-border bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              Recorded trees
+            </h2>
+            <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+              {ledgerTrees.length > 0
+                ? `Showing ${ledgerTrees.length} of ${trees.length} matching trees.`
+                : "No trees match the active filters."}
+            </p>
+          </div>
           <Link
-            href="/trees"
-            className="font-semibold text-[var(--depot-yellow)] underline underline-offset-4"
+            href="/revenue-pots"
+            className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            view all trees
+            <span>Open Pi Pools</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
-          .
         </div>
-      )}
-    </DepotCourse>
+
+        {ledgerTrees.length > 0 ? (
+          <>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {ledgerTrees.map((tree) => (
+                <PublicTreesLedgerCard key={tree.id} tree={tree} />
+              ))}
+            </ul>
+
+            {interactive && remainingLedgerCount > 0 ? (
+              <div className="mt-6 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() =>
+                    setLedgerPage({
+                      trees,
+                      count: visibleLedgerCount + LEDGER_PAGE_SIZE,
+                    })
+                  }
+                >
+                  Show more trees ({remainingLedgerCount} more)
+                </Button>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle as="h2">No trees match these filters</EmptyTitle>
+              <EmptyDescription>
+                Reset filters above or{" "}
+                <Link href="/trees">view all trees</Link>.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </div>
+    </section>
   );
 }

@@ -26,14 +26,14 @@ export const THEME_MAP_STYLE_URLS = Object.freeze({
 
 export const MAP_OVERLAY_COLORS = Object.freeze({
   light: Object.freeze({
-    radiusFill: "#16a34a",
-    radiusFillOpacity: 0.22,
-    radiusLine: "#15803d",
+    radiusFill: "#174B36",
+    radiusFillOpacity: 0.18,
+    radiusLine: "#174B36",
   }),
   dark: Object.freeze({
-    radiusFill: "#4ade80",
+    radiusFill: "#52D18A",
     radiusFillOpacity: 0.2,
-    radiusLine: "#22c55e",
+    radiusLine: "#52D18A",
   }),
 } as const);
 

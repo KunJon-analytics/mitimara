@@ -81,11 +81,11 @@ const Subscribe = ({
 
   const renderedText =
     props.size === "icon" ? (
-      <Pi className="h-4 w-4" aria-hidden="true" />
+      <Pi className="size-4" aria-hidden="true" />
     ) : (
       buttonText ?? (
         <>
-          <Pi className="h-4 w-4" aria-hidden="true" /> Subscribe
+          <Pi className="size-4" aria-hidden="true" /> Subscribe
         </>
       )
     );
@@ -150,7 +150,7 @@ const Subscribe = ({
 
         {!isPiBrowser ? (
           <>
-            <CredenzaBody className="space-y-3">
+            <CredenzaBody className="flex flex-col gap-3">
               <p className="text-sm leading-relaxed text-muted-foreground">
                 On-chain Pi Payments run inside Pi Browser for native wallet
                 signing. Copy this page link and open it in Pi Browser to
@@ -170,7 +170,7 @@ const Subscribe = ({
             </CredenzaBody>
             <CredenzaFooter>
               <Button type="button" onClick={onCopyPageUrl}>
-                <Copy className="h-4 w-4" aria-hidden="true" /> Copy Page URL
+                <Copy className="size-4" aria-hidden="true" /> Copy Page URL
               </Button>
               <CredenzaClose asChild>
                 <Button variant="outline" type="button">
@@ -210,6 +210,7 @@ const Subscribe = ({
               ) : (
                 <>
                   <Button
+                    variant="pi"
                     onClick={() => subscribe()}
                     disabled={payment.isBusy || isSessionPending}
                   >

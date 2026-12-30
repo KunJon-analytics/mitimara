@@ -65,10 +65,10 @@ export function PaymentFeedback({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-start gap-2.5 rounded-sm border border-info/40 bg-info/10 p-3 text-sm text-foreground"
+        className="flex items-start gap-2.5 rounded-lg border border-info/40 bg-info/10 p-3 text-sm text-foreground"
       >
         <Loader2
-          className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-info"
+          className="mt-0.5 size-4 shrink-0 animate-spin text-info"
           aria-hidden="true"
         />
         <p className="min-w-0 flex-1 break-words leading-relaxed">
@@ -83,10 +83,10 @@ export function PaymentFeedback({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-start gap-2.5 rounded-sm border border-success/40 bg-success/10 p-3 text-sm text-foreground"
+        className="flex items-start gap-2.5 rounded-lg border border-success/40 bg-success/10 p-3 text-sm text-foreground"
       >
         <CheckCircle2
-          className="mt-0.5 h-4 w-4 shrink-0 text-success"
+          className="mt-0.5 size-4 shrink-0 text-success"
           aria-hidden="true"
         />
         <p className="min-w-0 flex-1 break-words leading-relaxed">
@@ -101,9 +101,9 @@ export function PaymentFeedback({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-start gap-2.5 rounded-sm border border-info/40 bg-info/10 p-3 text-sm text-foreground"
+        className="flex items-start gap-2.5 rounded-lg border border-info/40 bg-info/10 p-3 text-sm text-foreground"
       >
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
+        <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
         <p className="min-w-0 flex-1 break-words leading-relaxed">
           {state.message}
         </p>
@@ -116,10 +116,10 @@ export function PaymentFeedback({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-start gap-2.5 rounded-sm border border-border bg-muted/50 p-3 text-sm text-foreground"
+        className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/50 p-3 text-sm text-foreground"
       >
         <AlertTriangle
-          className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
           aria-hidden="true"
         />
         <p className="min-w-0 flex-1 break-words leading-relaxed">
@@ -133,13 +133,13 @@ export function PaymentFeedback({
     return (
       <div
         role="alert"
-        className="flex items-start gap-2.5 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
+        className="flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
       >
         <AlertTriangle
-          className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+          className="mt-0.5 size-4 shrink-0 text-warning"
           aria-hidden="true"
         />
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="break-words leading-relaxed">{state.message}</p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -147,7 +147,7 @@ export function PaymentFeedback({
               className="min-h-10 sm:min-h-11"
               onClick={onReauthenticate}
             >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <LogIn className="size-4" aria-hidden="true" />
               {state.duringCompletion
                 ? "Sign in with Pi to Finish"
                 : "Sign in with Pi & Continue"}
@@ -162,13 +162,13 @@ export function PaymentFeedback({
     return (
       <div
         role="alert"
-        className="flex items-start gap-2.5 rounded-sm border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
+        className="flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-foreground"
       >
         <AlertTriangle
-          className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+          className="mt-0.5 size-4 shrink-0 text-warning"
           aria-hidden="true"
         />
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="break-words leading-relaxed">{state.message}</p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -178,9 +178,9 @@ export function PaymentFeedback({
               disabled={isRetryingSdk}
             >
               {isRetryingSdk ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                <RefreshCw className="size-4" aria-hidden="true" />
               )}
               Retry Pi Wallet
             </Button>
@@ -198,7 +198,7 @@ export function PaymentFeedback({
               className="min-h-10 sm:min-h-11"
               onClick={handleCopyUrl}
             >
-              <Copy className="h-4 w-4" aria-hidden="true" />
+              <Copy className="size-4" aria-hidden="true" />
               Copy Page URL
             </Button>
           </div>
@@ -211,11 +211,11 @@ export function PaymentFeedback({
     <div
       role="alert"
       className={cn(
-        "flex items-start gap-2.5 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground",
+        "flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground",
       )}
     >
       <AlertTriangle
-        className="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+        className="mt-0.5 size-4 shrink-0 text-destructive"
         aria-hidden="true"
       />
       <p className="min-w-0 flex-1 break-words leading-relaxed">

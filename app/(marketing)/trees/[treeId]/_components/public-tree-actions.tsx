@@ -4,13 +4,8 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import LoginModal from "@/components/auth/login-modal";
-import {
-  DepotButtonLabel,
-  depotPrimaryBtnOnCalicoClass,
-} from "@/components/marketing/depot-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 type PublicTreeActionsProps = {
   treeId: string;
@@ -26,16 +21,14 @@ export function PublicTreeActions({
   if (session.isLoggedIn) {
     return (
       <>
-        <Button asChild className={cn(depotPrimaryBtnOnCalicoClass)}>
+        <Button asChild className="min-h-11">
           <Link href={`/app/tree/${treeId}`}>
-            <DepotButtonLabel>
-              <span>Manage in App</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </DepotButtonLabel>
+            <span>Manage in App</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
         {canVerifyStage ? (
-          <Button asChild variant="outline" className="min-h-11 rounded-none border-[1.5px] border-[var(--depot-green)] text-[var(--depot-green)]">
+          <Button asChild variant="outline" className="min-h-11">
             <Link href="/app/verify-tree">Verify Nearby</Link>
           </Button>
         ) : null}
@@ -47,7 +40,7 @@ export function PublicTreeActions({
     <LoginModal
       redirect={canVerifyStage ? "/app/verify-tree" : `/app/tree/${treeId}`}
       buttonText={canVerifyStage ? "Sign in to Verify Nearby" : "Sign in with Pi"}
-      className={cn(depotPrimaryBtnOnCalicoClass)}
+      className="min-h-11"
     />
   );
 }

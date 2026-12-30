@@ -3,17 +3,11 @@ import { ArrowRight } from "lucide-react";
 import { Suspense } from "react";
 
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
-import {
-  DepotButtonLabel,
-  depotOutlineOnCalicoBtnClass,
-  depotPrimaryBtnOnCalicoClass,
-} from "@/components/marketing/depot-primitives";
 import { LoginButton } from "@/components/marketing/layout/login-button";
 import { Button } from "@/components/ui/button";
 import { treeLogicConfig } from "@/config/rules";
 import { ACTIVE_COUNTRIES } from "@/config/site";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
-import { cn } from "@/lib/utils";
 import { PublicTreesExplorer } from "./public-trees-explorer";
 import { PublicTreesView } from "./public-trees-view";
 
@@ -43,11 +37,11 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
   );
 
   const hero = (
-    <div className="min-w-0 space-y-5 lg:col-span-7">
-      <h1 className="depot-display text-[clamp(2.6rem,8vw,4.5rem)] font-extrabold text-[var(--depot-calico-ink)] [text-wrap:balance]">
+    <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
+      <h1 className="font-serif text-[clamp(2.75rem,8vw,4.5rem)] font-semibold leading-[1.04] tracking-[-0.025em] text-foreground [text-wrap:balance]">
         Live Trees Map
       </h1>
-      <p className="max-w-[56ch] text-base leading-relaxed text-[var(--depot-calico-muted)] sm:text-lg">
+      <p className="max-w-[56ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
         Real trees planted across {ACTIVE_COUNTRIES} countries, checked with
         fresh photos by neighbors nearby. Open any tree to see its photos and
         pinned location, or find one within{" "}
@@ -56,45 +50,29 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
       <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
         <Suspense
           fallback={
-            <Button
-              asChild
-              className={cn(
-                depotPrimaryBtnOnCalicoClass,
-                "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
-              )}
-            >
-              <Link href="/app">
-                <DepotButtonLabel>Start in Pi Browser</DepotButtonLabel>
-              </Link>
+            <Button asChild size="lg" className="w-full sm:w-auto">
+              <Link href="/app">Open in Pi Browser</Link>
             </Button>
           }
         >
           <LoginButton
             id="public-trees-signin-cta"
-            buttonText="Start in Pi Browser"
+            size="lg"
+            buttonText="Open in Pi Browser"
             loggedInText="Open MitiMara App"
-            className={cn(
-              depotPrimaryBtnOnCalicoClass,
-              "mx-auto w-[calc(100%-0.75rem)] sm:mx-0 sm:w-auto",
-            )}
+            className="w-full sm:w-auto"
           />
         </Suspense>
-        <Link
-          href="/donate"
-          className={cn(
-            depotOutlineOnCalicoBtnClass,
-            "mx-auto inline-flex w-[calc(100%-0.75rem)] items-center justify-center sm:mx-0 sm:w-auto",
-          )}
-        >
-          <DepotButtonLabel>Fund Trees With Pi</DepotButtonLabel>
-        </Link>
+        <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+          <Link href="/donate">Fund Trees With Pi</Link>
+        </Button>
       </div>
       <Link
         href="/docs/verification-and-survival"
-        className="depot-label inline-flex items-center gap-1.5 text-xs font-bold text-[var(--depot-calico-muted)] underline-offset-4 hover:text-[var(--depot-green)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-green)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-calico)]"
+        className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <span>How 2-of-3 verification works</span>
-        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        <ArrowRight className="size-4" aria-hidden="true" />
       </Link>
     </div>
   );

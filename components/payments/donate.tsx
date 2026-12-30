@@ -93,11 +93,11 @@ const Donate = ({
 
   const renderedText =
     props.size === "icon" ? (
-      <HandCoins className="h-4 w-4" aria-hidden="true" />
+      <HandCoins className="size-4" aria-hidden="true" />
     ) : (
       buttonText ?? (
         <>
-          <HandCoins className="h-4 w-4" aria-hidden="true" /> Donate
+          <HandCoins className="size-4" aria-hidden="true" /> Donate
         </>
       )
     );
@@ -172,7 +172,7 @@ const Donate = ({
         </CredenzaHeader>
         {!isPiBrowser ? (
           <>
-            <CredenzaBody className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <CredenzaBody className="flex flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
               <p className="text-foreground">
                 On-chain Pi Payments run inside Pi Browser for native wallet
                 signing.
@@ -195,7 +195,7 @@ const Donate = ({
             </CredenzaBody>
             <CredenzaFooter>
               <Button type="button" onClick={onCopyPageUrl}>
-                <Copy className="h-4 w-4" aria-hidden="true" /> Copy Page URL
+                <Copy className="size-4" aria-hidden="true" /> Copy Page URL
               </Button>
               <CredenzaClose asChild>
                 <Button variant="outline" type="button">
@@ -206,8 +206,8 @@ const Donate = ({
           </>
         ) : (
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <CredenzaBody className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+              <CredenzaBody className="flex flex-col gap-4">
                 <FormField
                   control={form.control}
                   name="amount"
@@ -257,13 +257,14 @@ const Donate = ({
                   <>
                     <Button
                       type="submit"
+                      variant="pi"
                       disabled={payment.isBusy || isSessionPending}
                     >
                       {payment.isBusy ? (
                         <LoadingAnimation />
                       ) : (
                         <>
-                          <HandCoins className="h-4 w-4" aria-hidden="true" />{" "}
+                          <HandCoins className="size-4" aria-hidden="true" />{" "}
                           Donate Pi
                         </>
                       )}

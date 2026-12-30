@@ -13,7 +13,7 @@
   background: hsl(var(--popover));
   color: hsl(var(--popover-foreground));
   border: 1px solid hsl(var(--border));
-  border-radius: 2px;
+  border-radius: var(--radius-lg);
   padding: 0;
   box-shadow: none;
   overflow: hidden;
@@ -46,10 +46,10 @@
   border-bottom: 1px solid hsl(var(--border));
   min-width: 44px;
   min-height: 44px;
-  font-size: 1.125rem;
+  font-size: 1rem;
   line-height: 1;
   padding: 0;
-  border-radius: 0 2px 0 0;
+  border-radius: 0 var(--radius-lg) 0 0;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
@@ -66,7 +66,7 @@
 .maplibregl-ctrl-group {
   background-color: hsl(var(--popover));
   border: 1px solid hsl(var(--border));
-  border-radius: 2px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -98,7 +98,7 @@
   background-color: hsl(var(--popover));
   color: hsl(var(--muted-foreground));
   border: 1px solid hsl(var(--border));
-  border-radius: 2px;
+  border-radius: var(--radius-md);
 }
 
 .maplibregl-ctrl-attrib a {

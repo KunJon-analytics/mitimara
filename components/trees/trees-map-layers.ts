@@ -5,8 +5,8 @@ export const CLUSTERS_LAYER: LayerProps = {
   type: "circle",
   filter: ["has", "point_count"],
   paint: {
-    "circle-color": "#0e3a2e",
-    "circle-stroke-color": "#ffd200",
+    "circle-color": "#153E2D",
+    "circle-stroke-color": "#EAB84B",
     "circle-stroke-width": 2,
     "circle-radius": ["step", ["get", "point_count"], 16, 10, 20, 50, 25],
   },
@@ -23,7 +23,7 @@ export const CLUSTER_COUNT_LAYER: LayerProps = {
     "text-allow-overlap": true,
   },
   paint: {
-    "text-color": "#ffd200",
+    "text-color": "#F5F2EA",
   },
 };
 
@@ -35,7 +35,7 @@ export const UNCLUSTERED_LAYER: LayerProps = {
     "circle-color": ["get", "color"],
     "circle-radius": 7.5,
     "circle-stroke-width": 2,
-    "circle-stroke-color": "#f2efe6",
+    "circle-stroke-color": "#F8F5EE",
   },
 };
 
@@ -50,9 +50,9 @@ export function createSelectedHaloLayer(selectedId: string): LayerProps {
     ],
     paint: {
       "circle-radius": 13,
-      "circle-color": "rgba(255, 210, 0, 0.18)",
+      "circle-color": "rgba(234, 184, 75, 0.22)",
       "circle-stroke-width": 3,
-      "circle-stroke-color": "#ffd200",
+      "circle-stroke-color": "#EAB84B",
     },
   };
 }

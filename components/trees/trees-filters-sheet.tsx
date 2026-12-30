@@ -2,6 +2,7 @@
 
 import { Filter, Loader2, LocateFixed, MapPin, RotateCcw, X } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import {
   Credenza, CredenzaBody, CredenzaClose, CredenzaContent, CredenzaDescription,
   CredenzaFooter, CredenzaHeader, CredenzaTitle, CredenzaTrigger,
@@ -48,35 +49,30 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
       <CredenzaTrigger asChild>
         <button type="button" className={getButtonClass(false, variant)}>
           {isLoading || isLocating ? (
-            <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+            <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
           ) : (
-            <Filter className="h-4 w-4" aria-hidden="true" />
+            <Filter className="size-4" aria-hidden="true" />
           )}
           <span>Filters</span>
           {activeFiltersCount > 0 ? (
-            <span
-              className={cn(
-                "inline-flex h-5 min-w-5 items-center justify-center border px-1 text-[10px] font-bold tabular-nums",
-                variant === "public"
-                  ? "rounded-none border-current"
-                  : "rounded-sm border-transparent bg-primary text-primary-foreground",
-              )}
+            <Badge
+              variant="default"
+              className="min-w-5 justify-center px-1.5 py-0 text-xs tabular-nums"
             >
               {activeFiltersCount}
-            </span>
+            </Badge>
           ) : null}
         </button>
       </CredenzaTrigger>
 
-      <CredenzaContent className={cn("px-2", variant === "public" &&
-        "depot-surface rounded-none border-2 border-[#0e3a2e] bg-[#f2efe6] text-[#0e2b22] dark:border-[#ffd200]/60 dark:bg-[#0d2f25] dark:text-[#f2efe6]")}>
+      <CredenzaContent className="px-2">
         <CredenzaHeader>
           <CredenzaTitle>Filter &amp; Sort Trees</CredenzaTitle>
           <CredenzaDescription>Filter Trees by verification stage, sort order, location, and search radius.</CredenzaDescription>
         </CredenzaHeader>
 
-        <CredenzaBody className="space-y-5">
-          <fieldset className="space-y-2">
+        <CredenzaBody className="flex flex-col gap-5">
+          <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">Status</legend>
             <div className="grid gap-2">
               {statusOptions.map((option) => (
@@ -87,7 +83,7 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
                 >
                   <span>{option.label}</span>
                   {typeof option.count === "number" ? (
-                    <span className="text-[11px] font-bold tabular-nums">
+                    <span className="text-xs font-medium tabular-nums">
                       {option.count.toLocaleString("en-US")}
                     </span>
                   ) : null}
@@ -96,7 +92,7 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
             </div>
           </fieldset>
 
-          <fieldset className="space-y-2">
+          <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">Sort By</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {SORT_OPTIONS.map((option) => {
@@ -119,7 +115,7 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
             ) : null}
           </fieldset>
 
-          <fieldset className="space-y-2">
+          <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">Search Radius</legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {RADIUS_OPTIONS.map((option) => (
@@ -137,39 +133,21 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
             </p>
           </fieldset>
 
-          <fieldset className="space-y-2">
+          <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">Location</legend>
             {hasLocation ? (
-              <div
-                className={cn(
-                  "space-y-2 border p-3",
-                  variant === "public"
-                    ? "rounded-none border-[#0e3a2e]/35 bg-[#e7e2d4]/60 dark:border-[#ffd200]/35 dark:bg-[#0e3a2e]/40"
-                    : "rounded-sm border-success/40 bg-success/10",
-                )}
-              >
+              <div className="flex flex-col gap-2 rounded-lg border border-success/35 bg-success/10 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <MapPin
-                      className={cn(
-                        "h-4 w-4",
-                        variant === "public" ? "text-[#0e3a2e] dark:text-[#ffd200]" : "text-success",
-                      )}
-                      aria-hidden="true"
-                    />
+                    <MapPin className="size-4 text-success" aria-hidden="true" />
                     Location enabled
                   </div>
                   <button
                     type="button" aria-label="Clear location filter" onClick={onClearLocation}
                     disabled={isLoading}
-                    className={cn(
-                      "inline-flex min-h-11 min-w-11 items-center justify-center border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-                      variant === "public"
-                        ? "rounded-none border-[#0e3a2e]/35 text-[#0e2b22] hover:bg-[#e7e2d4] focus-visible:ring-[#0e3a2e] dark:border-[#ffd200]/35 dark:text-[#f2efe6] dark:hover:bg-[#144a3b] dark:focus-visible:ring-[#ffd200]"
-                        : "rounded-sm border-border hover:bg-muted focus-visible:ring-ring",
-                    )}
+                    className="inline-flex size-11 items-center justify-center rounded-md border border-border transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50"
                   >
-                    <X className="h-4 w-4" aria-hidden="true" />
+                    <X className="size-4" aria-hidden="true" />
                   </button>
                 </div>
                 <p className={cn("text-xs leading-relaxed", mutedTextClass)}>
@@ -177,15 +155,15 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <button
                   type="button" onClick={onNearMe} disabled={isLoading || isLocating}
                   className={getButtonClass(false, variant, "w-full justify-start")}
                 >
                   {nearMeLoading ? (
-                    <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+                    <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
                   ) : (
-                    <LocateFixed className="h-4 w-4" aria-hidden="true" />
+                    <LocateFixed className="size-4" aria-hidden="true" />
                   )}
                   Use My Location
                 </button>
@@ -203,7 +181,7 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
           </fieldset>
 
           {activeFiltersCount > 0 ? (
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <p className="text-sm font-medium">Active Filters</p>
               <div className="flex flex-wrap gap-2">
                 {activeFilters.map((chip) => (
@@ -212,7 +190,7 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
                     aria-label={`Remove ${chip.label} filter`} className={getChipClass(variant)}
                   >
                     <span>{chip.label}</span>
-                    <X className="h-3 w-3" aria-hidden="true" />
+                    <X className="size-3" aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -220,7 +198,7 @@ export function TreesFiltersSheet(props: TreesFiltersSheetProps) {
                 type="button" onClick={onClearAllFilters} disabled={isLoading}
                 className={getButtonClass(false, variant, "w-full")}
               >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <RotateCcw className="size-4" aria-hidden="true" />
                 Clear all filters
               </button>
             </div>

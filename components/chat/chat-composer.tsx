@@ -41,7 +41,7 @@ export function ChatComposer({
   return (
     <footer className="shrink-0 border-t border-border bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-3">
       <form onSubmit={onSubmit} className="flex flex-col gap-2">
-        <InputGroup className="items-end rounded-sm border-[1.5px] border-input bg-card">
+        <InputGroup className="items-end rounded-lg border-input bg-card">
           <InputGroupTextarea
             ref={textareaRef}
             value={input}
@@ -62,7 +62,7 @@ export function ChatComposer({
                 size="icon-sm"
                 onClick={onStop}
                 aria-label="Stop response"
-                className="rounded-sm"
+                className="rounded-md"
               >
                 <Square className="size-3.5" aria-hidden="true" />
               </InputGroupButton>
@@ -73,7 +73,7 @@ export function ChatComposer({
                 size="icon-sm"
                 disabled={!input.trim()}
                 aria-label="Send message"
-                className="rounded-sm disabled:opacity-100 disabled:bg-secondary disabled:text-muted-foreground"
+                className="rounded-md disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100"
               >
                 <SendHorizontal className="size-4" aria-hidden="true" />
               </InputGroupButton>

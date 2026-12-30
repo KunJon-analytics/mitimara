@@ -92,7 +92,7 @@ function TreesFiltersView({
               >
                 <span>{option.label}</span>
                 {typeof option.count === "number" ? (
-                  <span className="text-[11px] font-bold tabular-nums">
+                  <span className="text-xs font-medium tabular-nums">
                     ({option.count.toLocaleString("en-US")})
                   </span>
                 ) : null}
@@ -104,7 +104,7 @@ function TreesFiltersView({
         <div className="relative w-full sm:min-w-[200px] sm:flex-1">
           <Search
             className={cn(
-              "pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2",
+              "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2",
               mutedTextClass,
             )}
             aria-hidden="true"
@@ -124,14 +124,12 @@ function TreesFiltersView({
               onClick={clearSearch}
               aria-label="Clear search"
               className={cn(
-                "absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                "absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 mutedTextClass,
-                variant === "public"
-                  ? "hover:text-[#0e2b22] focus-visible:ring-[#0e3a2e] dark:hover:text-[#f2efe6] dark:focus-visible:ring-[#ffd200]"
-                  : "hover:text-foreground focus-visible:ring-ring",
+                "hover:text-foreground",
               )}
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -145,9 +143,9 @@ function TreesFiltersView({
             className={getButtonClass(hasLocation, variant, "px-2 sm:px-3")}
           >
             {nearMeLoading ? (
-              <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+              <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
             ) : (
-              <LocateFixed className="h-4 w-4" aria-hidden="true" />
+              <LocateFixed className="size-4" aria-hidden="true" />
             )}
             <span>Near Me</span>
           </button>
@@ -161,9 +159,9 @@ function TreesFiltersView({
             className={getButtonClass(verifyShortcutActive, variant, "px-2 sm:px-3")}
           >
             {verifyLoading ? (
-              <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+              <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <CheckCircle2 className="size-4" aria-hidden="true" />
             )}
             <span>Verify ≤ {VERIFY_RADIUS} km</span>
           </button>

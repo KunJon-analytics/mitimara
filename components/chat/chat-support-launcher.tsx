@@ -25,7 +25,7 @@ function ChatSupportTrigger({
         aria-expanded={false}
         aria-controls={panelId}
         aria-busy={disabled || undefined}
-        className="flex size-14 items-center justify-center rounded-sm border-[1.5px] border-[var(--depot-yellow)] bg-[var(--depot-green)] text-[var(--depot-yellow)] transition-colors hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-wait"
+        className="inline-flex size-14 items-center justify-center rounded-full border border-border bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-wait"
       >
         {disabled ? (
           <Loader2

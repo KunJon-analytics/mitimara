@@ -53,21 +53,9 @@ export function TreesFiltersBar({
 
   return (
     <>
-      <div
-        className={cn(
-          "hidden flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3 md:flex",
-          variant === "public"
-            ? "border-[#0e3a2e]/15 dark:border-[#ffd200]/20"
-            : "border-border",
-        )}
-      >
+      <div className="hidden flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-3 md:flex">
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              "text-[11px] font-bold uppercase tracking-[0.08em]",
-              mutedTextClass,
-            )}
-          >
+          <span className={cn("text-xs font-medium", mutedTextClass)}>
             Sort
           </span>
           <div
@@ -98,12 +86,7 @@ export function TreesFiltersBar({
 
         {hasLocation ? (
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={cn(
-                "text-[11px] font-bold uppercase tracking-[0.08em]",
-                mutedTextClass,
-              )}
-            >
+            <span className={cn("text-xs font-medium", mutedTextClass)}>
               Radius
             </span>
             <div
@@ -134,7 +117,7 @@ export function TreesFiltersBar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           {typeof treeCount === "number" ? (
-            <p className="font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] tabular-nums">
+            <p className="font-sans text-sm font-semibold leading-none tracking-tight tabular-nums text-foreground">
               {treeCount} {treeCount === 1 ? "Tree" : "Trees"}
             </p>
           ) : null}
@@ -160,7 +143,7 @@ export function TreesFiltersBar({
               className={getChipClass(variant)}
             >
               <span>{chip.label}</span>
-              <X className="h-3 w-3" aria-hidden="true" />
+              <X className="size-3" aria-hidden="true" />
             </button>
           ))}
 
@@ -170,11 +153,9 @@ export function TreesFiltersBar({
               onClick={onClearAllFilters}
               disabled={isLoading}
               className={cn(
-                "min-h-11 px-1.5 text-xs font-medium underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+                "min-h-11 px-1.5 text-xs font-medium underline underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
                 mutedTextClass,
-                variant === "public"
-                  ? "hover:text-[#0e2b22] focus-visible:ring-[#0e3a2e] dark:hover:text-[#f2efe6] dark:focus-visible:ring-[#ffd200]"
-                  : "hover:text-foreground focus-visible:ring-ring",
+                "hover:text-foreground",
               )}
             >
               Reset all
@@ -195,7 +176,7 @@ export function TreesFiltersBar({
                 onClick={() => onViewModeChange("map")}
                 className={getCompactButtonClass(viewMode !== "list", variant)}
               >
-                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <MapIcon className="size-3.5" aria-hidden="true" />
                 <span>Map</span>
               </button>
               <button
@@ -204,7 +185,7 @@ export function TreesFiltersBar({
                 onClick={() => onViewModeChange("list")}
                 className={getCompactButtonClass(viewMode === "list", variant)}
               >
-                <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+                <LayoutList className="size-3.5" aria-hidden="true" />
                 <span>List</span>
               </button>
             </div>
@@ -225,7 +206,7 @@ export function TreesFiltersBar({
                     onClick={() => onViewModeChange(option.value)}
                     className={getCompactButtonClass(selected, variant)}
                   >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Icon className="size-3.5" aria-hidden="true" />
                     <span>{option.label}</span>
                   </button>
                 );

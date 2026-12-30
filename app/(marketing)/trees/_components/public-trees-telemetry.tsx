@@ -31,11 +31,15 @@ function getTileClass(
 ) {
   const isHighlighted = hasExplicitFilter ? selected : Boolean(tile.highlight);
   return cn(
-    "depot-weave-green flex h-full flex-col justify-between border-2 px-3.5 py-4 text-left text-[var(--depot-on-green)] transition-colors hover:border-[#ffd200] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-calico)]",
-    isHighlighted
-      ? "border-[#ffd200]"
-      : "border-[#0b2d23] dark:border-[#ffd200]/35",
-    selected && hasExplicitFilter && "bg-[#144a3b]",
+    "flex h-full flex-col justify-between gap-2 rounded-xl border border-border bg-card p-4 text-left text-card-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    isHighlighted && "border-primary bg-primary/5 ring-1 ring-primary",
+  );
+}
+
+function getValueClass(tile: TelemetryTile, hasExplicitFilter: boolean) {
+  return cn(
+    "font-serif text-3xl font-semibold tabular-nums",
+    tile.highlight && !hasExplicitFilter ? "text-pi" : "text-foreground",
   );
 }
 
@@ -89,16 +93,16 @@ export function PublicTreesTelemetry({
             )}
           >
             <span className="flex w-full items-baseline justify-between gap-2">
-              <span className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
+              <span className={getValueClass(tile, hasExplicitFilter)}>
                 {tile.value.toLocaleString("en-US")}
               </span>
               {tile.note ? (
-                <span className="whitespace-nowrap text-xs font-medium text-[var(--depot-on-green-muted)] tabular-nums">
+                <span className="whitespace-nowrap text-xs font-medium text-muted-foreground tabular-nums">
                   {tile.note}
                 </span>
               ) : null}
             </span>
-            <span className="depot-label mt-3 text-xs font-bold text-[var(--depot-on-green)]">
+            <span className="text-xs font-medium text-muted-foreground">
               {tile.label}
             </span>
           </button>
@@ -118,15 +122,15 @@ export function PublicTreesTelemetry({
             tile.key === "all" && "col-span-2 sm:col-span-1",
           )}
         >
-          <dt className="depot-label mt-3 text-xs font-bold text-[var(--depot-on-green)]">
+          <dt className="text-xs font-medium text-muted-foreground">
             {tile.label}
           </dt>
           <dd className="flex w-full items-baseline justify-between gap-2">
-            <span className="depot-display text-2xl font-extrabold text-[var(--depot-yellow)] tabular-nums sm:text-3xl">
+            <span className={getValueClass(tile, false)}>
               {tile.value.toLocaleString("en-US")}
             </span>
             {tile.note ? (
-              <span className="whitespace-nowrap text-xs font-medium text-[var(--depot-on-green-muted)] tabular-nums">
+              <span className="whitespace-nowrap text-xs font-medium text-muted-foreground tabular-nums">
                 {tile.note}
               </span>
             ) : null}

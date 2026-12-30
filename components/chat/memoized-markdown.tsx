@@ -151,7 +151,7 @@ function createMarkdownComponents(onNavigate?: () => void): Components {
       </h1>
     ),
     h2: ({ children }) => (
-      <h2 className="mt-3.5 mb-1.5 text-[0.95rem] font-bold tracking-[-0.01em] [&:first-child]:mt-0 [&:last-child]:mb-0">
+      <h2 className="mt-3.5 mb-1.5 text-base font-bold tracking-[-0.01em] [&:first-child]:mt-0 [&:last-child]:mb-0">
         {children}
       </h2>
     ),
@@ -166,12 +166,12 @@ function createMarkdownComponents(onNavigate?: () => void): Components {
       </h4>
     ),
     blockquote: ({ children }) => (
-      <blockquote className="my-2 rounded-sm border border-border bg-muted/40 px-3 py-2 text-muted-foreground italic [&:first-child]:mt-0 [&:last-child]:mb-0 [&>p]:my-0">
+      <blockquote className="my-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-muted-foreground italic [&:first-child]:mt-0 [&:last-child]:mb-0 [&>p]:my-0">
         {children}
       </blockquote>
     ),
     table: ({ children }) => (
-      <div className="my-2 w-full max-w-full overflow-x-auto rounded-sm border border-border [&:first-child]:mt-0 [&:last-child]:mb-0">
+      <div className="my-2 w-full max-w-full overflow-x-auto rounded-md border border-border [&:first-child]:mt-0 [&:last-child]:mb-0">
         <table className="w-max min-w-full border-collapse text-left text-xs">
           {children}
         </table>

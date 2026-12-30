@@ -13,10 +13,10 @@ export type TreeMarkerStatus = (typeof treeMarkerStatus)[number];
 
 export const TREE_MARKER_COLORS: Readonly<Record<TreeMarkerStatus, string>> =
   Object.freeze({
-    planted: "#d97706",
-    verifying: "#d97706",
-    verified: "#15803d",
-    rejected: "#b42318",
+    planted: "#E19509",
+    verifying: "#E19509",
+    verified: "#1B6B49",
+    rejected: "#B63525",
   });
 
 export const getTreeMarkerStatus = (tree: TreeData): TreeMarkerStatus => {

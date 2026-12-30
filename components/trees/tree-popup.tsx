@@ -62,27 +62,27 @@ export function TreePopup({
               className="flex h-full w-full items-center justify-center"
             >
               <TreePine
-                className="h-8 w-8 text-muted-foreground"
+                className="size-8 text-muted-foreground"
                 aria-hidden="true"
               />
             </div>
           )}
         </div>
 
-        <div className="space-y-3 p-3">
+        <div className="flex flex-col gap-3 p-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               {speciesName ? (
                 <>
-                  <h3 className="truncate font-display text-lg font-bold uppercase leading-none tracking-[-0.015em] text-foreground">
+                  <h3 className="truncate font-sans text-base font-semibold leading-snug tracking-tight text-foreground">
                     {speciesName}
                   </h3>
-                  <p className="mt-1 font-mono text-[11px] leading-none tabular-nums text-muted-foreground">
+                  <p className="mt-1 font-mono text-xs leading-none tabular-nums text-muted-foreground">
                     #{shortId}
                   </p>
                 </>
               ) : (
-                <h3 className="font-display text-base font-bold uppercase leading-none tracking-[-0.015em] tabular-nums text-foreground">
+                <h3 className="font-sans text-base font-semibold leading-snug tracking-tight tabular-nums text-foreground">
                   Tree #{shortId}
                 </h3>
               )}
@@ -92,7 +92,7 @@ export function TreePopup({
             </StatusBadge>
           </div>
 
-          <dl className="space-y-1.5 text-xs">
+          <dl className="flex flex-col gap-1.5 text-xs">
             <div className="flex items-baseline justify-between gap-3">
               <dt className="shrink-0 text-muted-foreground">Planter</dt>
               <dd className="truncate font-medium text-foreground">
@@ -126,7 +126,7 @@ export function TreePopup({
             {tree.localBounty ? (
               <div className="flex items-start justify-between gap-3">
                 <dt className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
-                  <Target className="h-3 w-3" aria-hidden="true" />
+                  <Target className="size-3" aria-hidden="true" />
                   Local Bounty
                 </dt>
                 <dd className="min-w-0 truncate font-medium text-foreground">

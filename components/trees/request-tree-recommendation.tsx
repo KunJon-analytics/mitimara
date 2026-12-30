@@ -303,7 +303,7 @@ export function RequestTreeRecommendation({
           size={buttonSize}
           className={cn("min-h-11", className)}
         >
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <Sparkles className="size-4" aria-hidden="true" />
           {buttonLabel}
         </Button>
       </CredenzaTrigger>
@@ -316,7 +316,7 @@ export function RequestTreeRecommendation({
           </CredenzaDescription>
         </CredenzaHeader>
 
-        <CredenzaBody className="space-y-4">
+        <CredenzaBody className="flex flex-col gap-4">
           <div
             role="group"
             aria-label="Location source"
@@ -329,7 +329,7 @@ export function RequestTreeRecommendation({
               aria-pressed={mode === "gps"}
               onClick={() => setMode("gps")}
             >
-              <Crosshair className="h-4 w-4" aria-hidden="true" />
+              <Crosshair className="size-4" aria-hidden="true" />
               Use My GPS
             </Button>
             <Button
@@ -339,17 +339,17 @@ export function RequestTreeRecommendation({
               aria-pressed={mode === "coordinates"}
               onClick={() => setMode("coordinates")}
             >
-              <MapPin className="h-4 w-4" aria-hidden="true" />
+              <MapPin className="size-4" aria-hidden="true" />
               Enter Coordinates
             </Button>
           </div>
 
           {mode === "gps" ? (
-            <div className="space-y-3 rounded-sm border border-border bg-muted/40 p-3">
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-3">
               {gpsCoords ? (
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                    Current Location
+                <div className="flex flex-col gap-1">
+                  <p className="font-sans text-xs font-medium text-muted-foreground">
+                    Current location
                   </p>
                   <p className="font-mono text-sm tabular-nums text-foreground">
                     {gpsCoords.latitude.toFixed(6)},{" "}
@@ -365,11 +365,11 @@ export function RequestTreeRecommendation({
                   Reading your GPS location...
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="flex flex-col gap-3">
                   {gpsStatus === "error" ? (
                     <p
                       role="alert"
-                      className="rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+                      className="rounded-lg border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-foreground"
                     >
                       {gpsError ??
                         "Unable to read your location. Try again or enter coordinates manually."}
@@ -386,20 +386,20 @@ export function RequestTreeRecommendation({
                     className="min-h-11 w-full"
                     onClick={requestGpsLocation}
                   >
-                    <Crosshair className="h-4 w-4" aria-hidden="true" />
+                    <Crosshair className="size-4" aria-hidden="true" />
                     {gpsStatus === "error" ? "Retry GPS" : "Locate Me"}
                   </Button>
                 </div>
               )}
             </div>
           ) : (
-            <div className="space-y-3 rounded-sm border border-border bg-muted/40 p-3">
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-3">
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Request recommendations for any target planting site, even on a
                 desktop without GPS.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1.5 text-sm">
+                <label className="flex flex-col gap-1.5 text-sm">
                   <span className="block font-medium text-foreground">
                     Latitude (-90 to 90)
                   </span>
@@ -415,7 +415,7 @@ export function RequestTreeRecommendation({
                     className="min-h-11 tabular-nums"
                   />
                 </label>
-                <label className="space-y-1.5 text-sm">
+                <label className="flex flex-col gap-1.5 text-sm">
                   <span className="block font-medium text-foreground">
                     Longitude (-180 to 180)
                   </span>
@@ -447,22 +447,22 @@ export function RequestTreeRecommendation({
           )}
 
           <dl className="grid grid-cols-2 gap-2">
-            <div className="rounded-sm border border-border bg-muted/40 p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <dt className="font-sans text-xs font-medium text-muted-foreground">
                 Cost
               </dt>
-              <dd className="mt-1 font-display text-base font-bold leading-none text-foreground tabular-nums">
+              <dd className="mt-1 font-sans text-base font-semibold leading-none text-foreground tabular-nums">
                 {usesFreeRec
                   ? "Free (Supporter perk)"
                   : `${TREE_RECOMMENDATION_COST} Ecosystem Points`}
               </dd>
             </div>
-            <div className="rounded-sm border border-border bg-muted/40 p-3">
-              <dt className="font-display text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                {usesFreeRec ? "Free AI Recs Left" : "Balance"}
+            <div className="rounded-lg border border-border bg-muted/40 p-3">
+              <dt className="font-sans text-xs font-medium text-muted-foreground">
+                {usesFreeRec ? "Free AI recs left" : "Balance"}
               </dt>
               <dd
-                className={`mt-1 font-display text-base font-bold leading-none tabular-nums ${
+                className={`mt-1 font-sans text-base font-semibold leading-none tabular-nums ${
                   canRequest ? "text-success" : "text-destructive"
                 }`}
               >
@@ -474,7 +474,7 @@ export function RequestTreeRecommendation({
           {!usesFreeRec && !isProfileLoading && !canRequest ? (
             <p
               role="status"
-              className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+              className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
             >
               You need {shortfall} more Ecosystem Points to request a Tree
               Recommendation.
@@ -501,7 +501,7 @@ export function RequestTreeRecommendation({
                 </>
               ) : (
                 <>
-                  <Leaf className="h-4 w-4" aria-hidden="true" />
+                  <Leaf className="size-4" aria-hidden="true" />
                   Request Tree Recommendation
                 </>
               )}

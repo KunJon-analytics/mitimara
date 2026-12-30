@@ -168,7 +168,7 @@ Full: .impeccable/design-full.md (read a section when you need its detail)
 
 MitiMara is an editorial field ledger for verifiable reforestation on Pi Mainnet. It pairs an expressive **Source Serif 4** display voice with a calm, highly legible **Barlow** UI face, an asymmetric 12-column bento rhythm, and one committed deep-canopy focal panel. Light mode is **Herbarium Warmth** (warm paper grounds, crisp white cards, forest-green ink); dark mode is **Deep Canopy Night** (deep green-black grounds, softly raised cards, living emerald accents). Every surface adapts cleanly between the two through a single semantic HSL token layer in `app/globals.css`.
 
-The design system replaces the former Depot transit-blind costume and the dual `.depot-surface` / `.depot-operate` forks. It prioritizes clear Light/Dark separation, reusable shadcn/ui composition, phone-first clarity in Pi Browser, and a low-bandwidth budget (two font families, a CSS-masked logo, zero new dependencies).
+The design system replaces the former Depot transit-blind costume and the dual public/workspace legacy style forks. It prioritizes clear Light/Dark separation, reusable shadcn/ui composition, phone-first clarity in Pi Browser, and a low-bandwidth budget (two font families, a CSS-masked logo, zero new dependencies).
 
 ## Design Tokens
 
@@ -226,7 +226,7 @@ Retired fonts: `Barlow Condensed` and `Geist` are removed from `app/layout.tsx`.
 
 - **Radii:** `rounded-sm` 6px inner tabs/micro-items; `rounded-md` 8px buttons, inputs, selects, toggles; `rounded-lg` 12px alerts, dialogs, popovers, dropdowns; `rounded-xl` 16px bento cards, Shell, MetricTile, Empty, AuthGate; `rounded-full` badges, icon pills, quorum tracks, and the circular MitiMara tree emblem frame.
 - **Elevation:** Flat hairline borders (`border border-border`). No soft drop shadows on cards, menus, or buttons; no `backdrop-blur` glassmorphism. Overlay scrims use semantic `bg-canopy/75`.
-- **Motion:** Exponential ease-out `cubic-bezier(0.22, 1, 0.36, 1)`. `prefers-reduced-motion: reduce` uses targeted calm rules (`html { scroll-behavior: auto }`, `.depot-roll-track { transition: none }`) rather than the retired wildcard `0.01ms` kill switch.
+- **Motion:** Exponential ease-out `cubic-bezier(0.22, 1, 0.36, 1)`. `prefers-reduced-motion: reduce` uses the targeted calm rule `html { scroll-behavior: auto; }` rather than the retired wildcard `0.01ms` kill switch.
 - **Focus:** `ring-2 ring-ring ring-offset-2 ring-offset-background`.
 
 ## Signature Visual Mechanisms
@@ -243,7 +243,7 @@ All primitives live in `components/ui/*` and use semantic tokens only. Shared co
 - **New local primitives in Slice 1:** `empty.tsx` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`), `field.tsx` (`FieldGroup`, `Field`, `FieldLabel`, `FieldTitle`, `FieldDescription`, `FieldError`, `FieldSet`, `FieldLegend`), `segmented-control.tsx` (`SegmentedControl`, `SegmentedControlItem` on `@radix-ui/react-radio-group`).
 - **Upgraded app primitives:** `components/app/operate-primitives.tsx` keeps its exported names and prop signatures while moving to sentence-case `font-sans` hierarchy, `Badge`-based `StatusBadge`, `Empty`-based `EmptyState`, `Alert`-based `ErrorStateCard`, and the flat Pi-marker `StalledQuorumStrip`.
 - **Overlay safety:** Every class and DOM order required by `components/ui/__tests__/overlay-overflow.test.ts` is preserved.
-- **Temporary CSS legacy bridge:** `app/globals.css` keeps a clearly marked legacy bridge with `--depot-*` variables, `.depot-surface`, `.depot-operate`, `.depot-display`, `.depot-label`, `.depot-bias`, `.depot-seam-*`, `.depot-weave-*`, and `.depot-roll*` through Slice 3 so unmigrated tree, map, and workspace routes stay styled. `.depot-prose` retired in Slice 2 in favor of `.monograph-prose`. New work must not add references to these legacy classes.
+- **Minimal CSS legacy bridge:** `app/globals.css` keeps only the `--depot-*` variables in `:root`/`.dark` plus `.depot-operate`, `.dark .depot-operate`, `.depot-operate ::selection`, and `.depot-operate .tabular-nums` for the remaining Slice 4 `/app/*` workspace routes. Slices 2–3 retired the former prose, surface, display, label, bias, seam, weave, and roll legacy classes plus the public marketing primitives module. New work must not add references to these legacy classes.
 
 ## Migration Status
 
@@ -251,7 +251,7 @@ All primitives live in `components/ui/*` and use semantic tokens only. Shared co
 |---|---|---|
 | **Slice 1** | Foundation tokens + calm reduced motion + `.monograph-prose` + legacy bridge; `Source Serif 4` + `Barlow`; lightweight `BrandLogo`; `ModeToggle`; `Shell`; `SupporterBadge`; harmonized `components/ui/*`; new `empty.tsx`, `field.tsx`, `segmented-control.tsx`, `growth-rings-visual.tsx`; sentence-case `operate-primitives.tsx`; design docs | **Complete** |
 | **Slice 2** | Public shell/header/footer/mobile menu, Hero + asymmetric bento home, single-pass `HowItWorks`, unified `/donate` + `/revenue-pots`, `.monograph-prose` content shell, loading/error states, remove `.depot-prose` and `animate-bounce` rules | **Complete** |
-| **Slice 3** | Unified Trees explorer, maps, payment UI chrome, Mara AI chat semantic Light/Dark migration | Pending |
+| **Slice 3** | Unified Trees explorer, maps, payment UI chrome, Mara AI chat semantic Light/Dark migration; retired the public marketing primitives module and public legacy CSS rules | **Complete** |
 | **Slice 4** | `/app/*` workspace layouts and 25 pages, dashboard header/sidebar/5-tab dock, OG image tokens/fonts, remove `.depot-operate` bridge, final polish | Pending |
 
 ## Do's and Don'ts

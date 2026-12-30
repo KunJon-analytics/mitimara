@@ -41,7 +41,7 @@ export function TreeMarkerWithPopup({
         })
       }
     >
-      <TreePalm className="h-4 w-4" aria-hidden="true" />
+      <TreePalm className="size-4" aria-hidden="true" />
     </MapPin>
   );
 }

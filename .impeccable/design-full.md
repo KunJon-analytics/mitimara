@@ -296,7 +296,7 @@ All primitives live in `components/ui/*` and follow shadcn authoring rules: sema
 - **Do** keep numeric balances, counts, dates, and percentages in `tabular-nums`.
 - **Do** use `PaymentButton` (`purpose="donate"` / `"subscribe"`) for working Pi actions on public surfaces.
 - **Do** compose shadcn primitives (`Empty`, `Field`, `SegmentedControl`, `Alert`, `Badge`, `Tabs`, `Dialog`, `Sheet`, `Drawer`) instead of hand-rolled divs.
-- **Do** honor `prefers-reduced-motion: reduce` through targeted calm rules that keep color/opacity feedback while disabling spatial travel and continuous spin.
+- **Do** honor `prefers-reduced-motion: reduce` through the targeted calm rule `html { scroll-behavior: auto; }` that keeps color/opacity feedback while disabling smooth scrolling.
 - **Do** keep `components/ui/__tests__/overlay-overflow.test.ts` and `components/content/__tests__/readability.test.ts` passing until their slices retire the temporary legacy bridge.
 
 ### Don't
@@ -310,15 +310,14 @@ All primitives live in `components/ui/*` and follow shadcn authoring rules: sema
 - **Don't** change existing URLs or add dependencies during design migration slices.
 - **Don't** pass user-supplied MDX content into `CustomMDX` while `blockJS: false` is enabled for trusted static `content/**/*.mdx` interpolation.
 
-## Temporary Legacy Bridge
+## Minimal Legacy Bridge
 
-Until Slices 3–4 migrate the remaining routes, `app/globals.css` keeps a clearly marked `/* LEGACY BRIDGE — removed in Slices 2–4 */` section containing:
+Until Slice 4 migrates the remaining `/app/*` workspace routes, `app/globals.css` keeps only a minimal `/* LEGACY BRIDGE — removed in Slice 4 */` section containing:
 
 - `--depot-*` variables (including `--depot-prose-bg` and `--depot-prose-ink`) in `:root` and `.dark`.
-- `.depot-surface`, `.dark .depot-surface`, `.depot-operate`, `.dark .depot-operate`, `.depot-surface ::selection`, `.depot-operate ::selection`.
-- `.depot-display`, `.depot-label`, `.depot-bias`, `.depot-seam-*`, `.depot-weave-*`, `.depot-roll*`.
+- `.depot-operate`, `.dark .depot-operate`, `.depot-operate ::selection`, `.depot-operate .tabular-nums`.
 
-Slice 2 retired `.depot-prose` in favor of `.monograph-prose` (whose code rules are guarded by `:not(:where([class~="not-prose"], [class~="not-prose"] *))` and asserted by `components/content/__tests__/readability.test.ts`) and removed the reduced-motion `animate-bounce` rule. New work must not add new uses of these legacy classes. Slices 3–4 remove `.depot-surface`, `.depot-display`, `.depot-label`, `.depot-bias`, `.depot-seam-*`, `.depot-weave-*`, `.depot-operate`, and the remaining bridge.
+Slice 2 retired the legacy prose class in favor of `.monograph-prose` (whose code rules are guarded by `:not(:where([class~="not-prose"], [class~="not-prose"] *))` and asserted by `components/content/__tests__/readability.test.ts`) and removed the reduced-motion `animate-bounce` rule. Slice 3 deleted the public marketing primitives module and retired the former surface, display, label, bias, seam, weave, and roll legacy classes plus the reduced-motion roll transition rule. New work must not add new uses of these legacy classes. Slice 4 removes `.depot-operate` and the remaining variables.
 
 ## 4-Slice Migration Status
 
@@ -326,5 +325,5 @@ Slice 2 retired `.depot-prose` in favor of `.monograph-prose` (whose code rules 
 |---|---|---|---|
 | **Slice 1: Foundation, Tokens & shadcn Core** | Semantic Light/Dark tokens, calm reduced motion, `.monograph-prose`, temporary legacy bridge; `Source Serif 4` + `Barlow`; lightweight `BrandLogo`; `ModeToggle`; `Shell`; `SupporterBadge`; harmonized `components/ui/*`; new `empty.tsx`, `field.tsx`, `segmented-control.tsx`, `growth-rings-visual.tsx`; sentence-case `operate-primitives.tsx`; updated design docs | `app/globals.css`, `app/layout.tsx`, `components/ui/*`, `components/common/*`, `components/app/operate-primitives.tsx`, `components/app/supporter-badge.tsx`, `components/marketing/growth-rings-visual.tsx`, `DESIGN.md` | **Complete** |
 | **Slice 2: Public Shell, Bento Home, CRO & Content** | Adaptive Light/Dark `MarketingHeader` (5 links), `MarketingFooter`, grouped `MarketingMenu`, `BrandName`; Botanical Monograph Hero + asymmetric bento + `Stats` + single-pass `HowItWorks` + `HomeAccountability` + `RecentVerifiedTrees` + `FAQs`; unified `/donate` card + `/revenue-pots`; `.monograph-prose` MDX shell; semantic loading states; update `readability.test.ts` and remove `.depot-prose`/`animate-bounce` CSS | `/`, `/donate`, `/revenue-pots`, `/blog`, `/blog/[slug]`, `/docs`, `/docs/[slug]`, `/[slug]`, `/legal/[slug]`, `/signin/callback`, marketing/content layouts and error/loading states | **Complete** |
-| **Slice 3: Unified Trees Explorer, Maps, Payments UI & Mara AI** | Remove `variant="public" | "operate"` forks and hardcoded hexes in tree explorer/map components; harmonize `components/payments/*` visual chrome without touching `lib/payments/*`; migrate Mara AI chat to adaptive semantic tokens | `/trees`, `/trees/[treeId]`, `/app/trees`, `components/trees/*`, `components/map/*`, `components/chat/*`, `components/payments/*` | **Pending** |
+| **Slice 3: Unified Trees Explorer, Maps, Payments UI & Mara AI** | Remove `variant="public" | "operate"` forks and hardcoded hexes in tree explorer/map components; harmonize `components/payments/*` visual chrome without touching `lib/payments/*`; migrate Mara AI chat to adaptive semantic tokens; delete the public marketing primitives module and retire legacy public CSS rules | `/trees`, `/trees/[treeId]`, `/app/trees`, `components/trees/*`, `components/map/*`, `components/chat/*`, `components/payments/*` | **Complete** |
 | **Slice 4: `/app/*` Workspace, OG Images & Final Polish** | Adaptive Light/Dark `DashboardHeader`, `AppSidebar`, `DashboardFooter` (5-tab dock); migrate all 25 `/app/*` pages; replace appearance hexes; replace legacy `Cal` in `app/api/og/*`; remove `.depot-operate` bridge; final polish | `/app` workspace routes and layouts/loading/not-found states + `app/api/og/*` | **Pending** |

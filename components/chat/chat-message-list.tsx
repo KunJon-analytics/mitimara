@@ -78,7 +78,7 @@ export function ChatMessageList({
                           type="button"
                           onClick={() => onSendPrompt(prompt)}
                           disabled={isLoading}
-                          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-sm border border-border bg-card px-3 py-2 text-left text-sm font-medium text-card-foreground transition-colors hover:border-primary hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50"
+                          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm font-medium text-card-foreground transition-colors hover:border-primary hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50"
                         >
                           <span>{prompt}</span>
                           <ChevronRight
@@ -123,10 +123,10 @@ export function ChatMessageList({
                     <Message align={isUser ? "end" : "start"}>
                       <MessageAvatar
                         className={cn(
-                          "size-8 rounded-sm border",
+                          "size-8 rounded-full border",
                           isUser
                             ? "border-border bg-secondary text-secondary-foreground"
-                            : "border-[var(--depot-yellow)]/60 bg-[var(--depot-green)] text-[var(--depot-yellow)]",
+                            : "border-primary/25 bg-primary/10 text-primary",
                         )}
                       >
                         {isUser ? (
@@ -143,7 +143,7 @@ export function ChatMessageList({
                         >
                           <BubbleContent
                             className={cn(
-                              "rounded-sm border",
+                              "rounded-lg border",
                               isUser ? "border-primary/20" : "border-border",
                             )}
                           >
@@ -205,7 +205,7 @@ export function ChatMessageList({
                                   ? "Copied"
                                   : "Copy reply"
                               }
-                              className="inline-flex items-center gap-1 rounded-sm border border-transparent px-1.5 py-0.5 text-xs font-medium text-foreground/80 transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                              className="inline-flex items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-xs font-medium text-foreground/80 transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                             >
                               {copiedMessageId === message.id ? (
                                 <Check
@@ -234,7 +234,7 @@ export function ChatMessageList({
                 messages[messages.length - 1]?.role === "user") ? (
                 <MessageScrollerItem messageId="pending-assistant">
                   <Message align="start">
-                    <MessageAvatar className="size-8 rounded-sm border border-[var(--depot-yellow)]/60 bg-[var(--depot-green)] text-[var(--depot-yellow)]">
+                    <MessageAvatar className="size-8 rounded-full border border-primary/25 bg-primary/10 text-primary">
                       <Bot className="size-4" aria-hidden="true" />
                     </MessageAvatar>
                     <MessageContent className="gap-1.5">
@@ -243,7 +243,7 @@ export function ChatMessageList({
                         align="start"
                         className="max-w-[88%]"
                       >
-                        <BubbleContent className="rounded-sm border border-border">
+                        <BubbleContent className="rounded-lg border border-border">
                           <Marker className="text-xs">
                             <MarkerIcon>
                               <Loader2 className="animate-spin motion-reduce:animate-none" />
@@ -258,7 +258,7 @@ export function ChatMessageList({
               ) : null}
             </MessageScrollerContent>
           </MessageScrollerViewport>
-          <MessageScrollerButton className="rounded-sm border-[1.5px] border-border bg-card text-card-foreground hover:bg-muted" />
+          <MessageScrollerButton className="rounded-full border border-border bg-card text-card-foreground hover:bg-accent" />
         </MessageScroller>
       </MessageScrollerProvider>
     </div>

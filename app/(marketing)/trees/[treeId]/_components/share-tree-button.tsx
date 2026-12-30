@@ -3,10 +3,6 @@
 import { Share2 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  DepotButtonLabel,
-  depotOutlineOnCalicoBtnClass,
-} from "@/components/marketing/depot-primitives";
 import { Button } from "@/components/ui/button";
 import { isPiBrowserEnvironment } from "@/lib/auth/pi-sign-in";
 import { cn } from "@/lib/utils";
@@ -63,12 +59,10 @@ export function ShareTreeButton({
       type="button"
       variant="outline"
       onClick={handleShare}
-      className={cn(depotOutlineOnCalicoBtnClass, className)}
+      className={cn("min-h-11", className)}
     >
-      <DepotButtonLabel>
-        <Share2 className="h-4 w-4" aria-hidden="true" />
-        <span>Share Proof</span>
-      </DepotButtonLabel>
+      <Share2 className="size-4" aria-hidden="true" />
+      <span>Share Proof</span>
     </Button>
   );
 }

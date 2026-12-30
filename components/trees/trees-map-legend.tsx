@@ -21,17 +21,14 @@ export function TreesMapLegend({
       role="group"
       aria-label="Map legend"
       className={cn(
-        "flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t px-3 py-2 text-xs font-medium",
-        isPublic
-          ? "border-[#0e3a2e]/30 bg-[#f2efe6] text-[#0e2b22] dark:border-[#ffd200]/35 dark:bg-[#09271f] dark:text-[#f2efe6]"
-          : "border-border bg-card text-card-foreground",
+        "flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border bg-card px-3 py-2.5 text-xs font-medium text-card-foreground",
         className,
       )}
     >
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <span
           aria-hidden="true"
-          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          className="size-2.5 shrink-0 rounded-full"
           style={{ backgroundColor: TREE_MARKER_COLORS.verifying }}
         />
         {isPublic ? "Needs a Check" : "Needs Verification"}
@@ -39,7 +36,7 @@ export function TreesMapLegend({
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <span
           aria-hidden="true"
-          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          className="size-2.5 shrink-0 rounded-full"
           style={{ backgroundColor: TREE_MARKER_COLORS.verified }}
         />
         {isPublic ? "Confirmed Real" : "Verified Authentic"}
@@ -47,7 +44,7 @@ export function TreesMapLegend({
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <span
           aria-hidden="true"
-          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          className="size-2.5 shrink-0 rounded-full"
           style={{ backgroundColor: TREE_MARKER_COLORS.rejected }}
         />
         {isPublic ? "Reported Fake" : "Marked Fake"}
@@ -55,7 +52,7 @@ export function TreesMapLegend({
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
         <span
           aria-hidden="true"
-          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-[#ffd200] bg-[#0e3a2e]"
+          className="size-4 shrink-0 rounded-full border-2 border-canopy-accent bg-canopy"
         />
         Cluster
       </span>

@@ -16,7 +16,7 @@ export function UserLocationLegend() {
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span
         aria-hidden="true"
-        className="h-2.5 w-2.5 shrink-0 rounded-full bg-pi"
+        className="size-2.5 shrink-0 rounded-full bg-pi"
       />
       Your Location
     </span>

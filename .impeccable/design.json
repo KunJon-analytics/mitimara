@@ -170,7 +170,7 @@
       {
         "name": "calm-exponential-ease-out",
         "value": "cubic-bezier(0.22, 1, 0.36, 1)",
-        "purpose": "Calm exponential ease-out for spatial state changes; reduced-motion mode targets scroll and depot roll transitions while preserving color/opacity feedback."
+        "purpose": "Calm exponential ease-out for spatial state changes; reduced-motion mode turns smooth scrolling off via html { scroll-behavior: auto; } while preserving color/opacity feedback."
       }
     ],
     "breakpoints": [
@@ -178,7 +178,13 @@
       { "name": "md", "value": "768px" },
       { "name": "lg", "value": "1024px" },
       { "name": "xl", "value": "1280px" }
-    ]
+    ],
+    "migrationStatus": {
+      "slice1": "Complete",
+      "slice2": "Complete",
+      "slice3": "Complete",
+      "slice4": "Pending"
+    }
   },
   "components": [
     {
@@ -283,7 +289,7 @@
       "Do keep numeric balances, counts, dates, and percentages in tabular-nums.",
       "Do use PaymentButton (purpose=\"donate\" / \"subscribe\") for working Pi actions on public surfaces.",
       "Do compose shadcn primitives (Empty, Field, SegmentedControl, Alert, Badge, Tabs, Dialog, Sheet, Drawer) instead of hand-rolled divs.",
-      "Do honor prefers-reduced-motion: reduce through targeted calm rules that preserve color/opacity feedback while disabling smooth scrolling and spatial roll travel.",
+      "Do honor prefers-reduced-motion: reduce through the targeted calm rule html { scroll-behavior: auto; } that preserves color/opacity feedback while disabling smooth scrolling.",
       "Do keep components/ui/__tests__/overlay-overflow.test.ts and components/content/__tests__/readability.test.ts passing until their slices retire the temporary legacy bridge."
     ],
     "donts": [

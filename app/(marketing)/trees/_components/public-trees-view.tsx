@@ -3,11 +3,16 @@
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
 
-import { DepotCourse } from "@/components/marketing/depot-primitives";
 import { DynamicTreesMap } from "@/components/trees/dynamic-trees-map";
 import { TreeExplorerCard } from "@/components/trees/tree-explorer-card";
 import { TreesFilters, type TreesViewMode } from "@/components/trees/trees-filters";
 import { TreesMapLegend } from "@/components/trees/trees-map-legend";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import type { PublicTreeStatusFilter } from "@/lib/trees/map-search-params";
@@ -29,6 +34,20 @@ type PublicTreesViewProps = {
   onShowAllTrees?: () => void; breadcrumbs: ReactNode; hero: ReactNode;
   interactive?: boolean; shallow?: boolean;
 };
+
+function EmptyTreesState({ className }: { className?: string }) {
+  return (
+    <Empty className={className}>
+      <EmptyHeader>
+        <EmptyTitle as="h2">No trees match these filters</EmptyTitle>
+        <EmptyDescription>
+          Reset filters above or widen your search radius to see more recorded
+          trees.
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
 
 export function PublicTreesView(props: PublicTreesViewProps) {
   const {
@@ -93,9 +112,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
           renderCard(tree, interactive ? focusTreeOnMap : undefined),
         )
       ) : (
-        <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 border border-dashed border-[#0e3a2e]/35 p-6 text-center text-sm text-[#3a564c] dark:border-[#ffd200]/35 dark:text-[#c2d4cb]">
-          No trees match these filters.
-        </div>
+        <EmptyTreesState className="h-full min-h-[240px]" />
       )}
     </div>
   );
@@ -103,7 +120,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
   const mapPane = (
     <div
       id="trees-map-pane"
-      className="flex h-full min-h-0 flex-col overflow-hidden rounded-none border-2 border-[#0e3a2e] bg-[#f2efe6] dark:border-[#ffd200]/55 dark:bg-[#09271f]"
+      className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card"
     >
       <div className="relative min-h-0 flex-1">
         {interactive ? (
@@ -123,25 +140,27 @@ export function PublicTreesView(props: PublicTreesViewProps) {
 
   return (
     <div className="flex w-full flex-col">
-      <DepotCourse tone="calico" seamTop={false} className="py-8 sm:py-12">
-        {breadcrumbs}
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
-          {hero}
-          <PublicTreesTelemetry totalCounts={totalCounts} activeStatus={activeStatus}
-            onTelemetryFilter={onTelemetryFilter} interactive={interactive} />
+      <section className="border-b border-border bg-background">
+        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+          {breadcrumbs}
+          <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
+            {hero}
+            <PublicTreesTelemetry totalCounts={totalCounts} activeStatus={activeStatus}
+              onTelemetryFilter={onTelemetryFilter} interactive={interactive} />
+          </div>
         </div>
-      </DepotCourse>
+      </section>
 
-      <DepotCourse id="trees-explorer" tone="prose" className="py-8 sm:py-10">
-        <div className="space-y-4">
+      <section id="trees-explorer" className="border-b border-border bg-background">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           {interactive ? (
             <TreesFilters
               treeCount={trees.length} locationMode="opt-in" shallow={shallow}
               variant="public" counts={counts} viewMode={viewMode} onViewModeChange={setViewMode}
             />
           ) : (
-            <div className="flex flex-wrap items-center gap-2 rounded-none border-2 border-[#0e3a2e] bg-[#f2efe6] p-3 text-[#0e2b22] dark:border-[#ffd200]/60 dark:bg-[#0d2f25] dark:text-[#f2efe6]">
-              <p className="mr-auto font-display text-sm font-bold uppercase leading-none tracking-[-0.015em] tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-card-foreground">
+              <p className="mr-auto font-sans text-sm font-semibold leading-none tracking-tight tabular-nums">
                 {trees.length} {trees.length === 1 ? "Tree" : "Trees"}
               </p>
             </div>
@@ -159,9 +178,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
               {trees.length > 0 ? (
                 trees.map((tree) => renderCard(tree, focusTreeOnMap))
               ) : (
-                <div className="border border-dashed border-[#0e3a2e]/35 p-8 text-center text-sm text-[#3a564c] sm:col-span-2 lg:col-span-3 dark:border-[#ffd200]/35 dark:text-[#c2d4cb]">
-                  No trees match these filters.
-                </div>
+                <EmptyTreesState className="sm:col-span-2 lg:col-span-3" />
               )}
             </div>
           ) : viewMode === "map" ? (
@@ -172,12 +189,12 @@ export function PublicTreesView(props: PublicTreesViewProps) {
                 {mapPane}
               </div>
               <div className="hidden min-h-0 flex-col lg:col-span-5 lg:flex">
-                {renderCards("flex-1 space-y-3 overflow-y-auto p-1")}
+                {renderCards("flex flex-1 flex-col gap-3 overflow-y-auto p-1")}
               </div>
             </div>
           )}
         </div>
-      </DepotCourse>
+      </section>
 
       <PublicTreesLedger trees={trees} interactive={interactive} />
       <PublicTreesCtaCourse />

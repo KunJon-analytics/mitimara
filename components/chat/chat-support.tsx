@@ -14,6 +14,7 @@ import { Bot, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 
 import useCurrentSession from "../providers/session-provider";
+import { Button } from "@/components/ui/button";
 import { ChatComposer } from "./chat-composer";
 import { ChatMessageList } from "./chat-message-list";
 
@@ -206,7 +207,7 @@ export default function ChatSupport({
           aria-label="Open Mara Assistant"
           aria-expanded={false}
           aria-controls={panelId}
-          className="flex size-14 items-center justify-center rounded-sm border-[1.5px] border-[var(--depot-yellow)] bg-[var(--depot-green)] text-[var(--depot-yellow)] transition-colors hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="inline-flex size-14 items-center justify-center rounded-full border border-border bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <Bot className="size-6" aria-hidden="true" />
         </button>
@@ -217,39 +218,41 @@ export default function ChatSupport({
           id={panelId}
           role="dialog"
           aria-label="Mara Assistant"
-          className="fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col bg-background sm:absolute sm:inset-auto sm:bottom-0 sm:right-0 sm:z-50 sm:h-[min(640px,80vh)] sm:w-[420px] sm:rounded-sm sm:border-[1.5px] sm:border-[var(--depot-green)]/50 dark:sm:border-border"
+          className="fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col bg-background text-foreground sm:absolute sm:inset-auto sm:bottom-0 sm:right-0 sm:z-50 sm:h-[min(640px,80vh)] sm:w-[420px] sm:rounded-xl sm:border sm:border-border"
         >
-          <header className="shrink-0 border-b border-[var(--depot-yellow)]/30 bg-[var(--depot-green-deep)] px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] text-[var(--depot-on-green)] sm:pt-3">
+          <header className="shrink-0 border-b border-border bg-card px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] text-card-foreground sm:pt-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <h2 className="depot-display text-xl font-extrabold tracking-[-0.015em] text-[var(--depot-on-green)]">
+                <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">
                   Mara Assistant
                 </h2>
-                <p className="mt-1 text-xs text-[var(--depot-on-green-muted)]">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Ask about planting trees, verifying nearby, or funding with
                   Pi.
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {messages.length > 0 ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="icon-sm"
                     onClick={startNewChat}
                     aria-label="Start new chat"
                     title="New chat"
-                    className="inline-flex size-9 items-center justify-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
                   >
                     <RotateCcw className="size-4" aria-hidden="true" />
-                  </button>
+                  </Button>
                 ) : null}
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="icon-sm"
                   onClick={closePanel}
                   aria-label="Close Mara Assistant"
-                  className="inline-flex size-9 items-center justify-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
                 >
                   <X className="size-4" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </div>
             <nav
@@ -259,21 +262,21 @@ export default function ChatSupport({
               <Link
                 href="/docs"
                 onClick={closeOnMobile}
-                className="inline-flex items-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] px-2.5 py-1 text-xs font-medium text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
+                className="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 Docs
               </Link>
               <Link
                 href="/#faq"
                 onClick={closeOnMobile}
-                className="inline-flex items-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] px-2.5 py-1 text-xs font-medium text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
+                className="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 FAQ
               </Link>
               <Link
                 href="/telegram"
                 onClick={closeOnMobile}
-                className="inline-flex items-center rounded-sm border border-[var(--depot-yellow)]/35 bg-[var(--depot-green)] px-2.5 py-1 text-xs font-medium text-[var(--depot-on-green)] transition-colors hover:border-[var(--depot-yellow)] hover:bg-[var(--depot-green-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--depot-green-deep)]"
+                className="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 Telegram
               </Link>

@@ -90,43 +90,30 @@ export const VIEW_MODE_OPTIONS: {
   { value: "list", label: "List", icon: LayoutList },
 ];
 
-export function getToolbarContainerClass(variant: TreesFiltersVariant) {
-  return variant === "public"
-    ? "rounded-none border-2 border-[#0e3a2e] bg-[#f2efe6] p-3 text-[#0e2b22] dark:border-[#ffd200]/60 dark:bg-[#0d2f25] dark:text-[#f2efe6]"
-    : "rounded-sm border border-border bg-card p-3 text-card-foreground";
+export function getToolbarContainerClass(_variant: TreesFiltersVariant) {
+  void _variant;
+  return "rounded-xl border border-border bg-card p-3 text-card-foreground";
 }
 
-export function getMutedTextClass(variant: TreesFiltersVariant) {
-  return variant === "public"
-    ? "text-[#3a564c] dark:text-[#c2d4cb]"
-    : "text-muted-foreground";
+export function getMutedTextClass(_variant: TreesFiltersVariant) {
+  void _variant;
+  return "text-muted-foreground";
 }
 
 export function getButtonClass(
   selected: boolean,
-  variant: TreesFiltersVariant,
+  _variant: TreesFiltersVariant,
   extra?: string,
 ) {
+  void _variant;
   const base =
-    "inline-flex min-h-11 items-center justify-center gap-1.5 border px-3 py-2 text-xs font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-65";
-
-  if (variant === "public") {
-    return cn(
-      base,
-      "rounded-none focus-visible:ring-[#0e3a2e] focus-visible:ring-offset-[#f2efe6] dark:focus-visible:ring-[#ffd200] dark:focus-visible:ring-offset-[#0d2f25]",
-      selected
-        ? "border-[#0e3a2e] bg-[#0e3a2e] text-[#ffd200] dark:border-[#ffd200] dark:bg-[#ffd200] dark:text-[#0b2d23]"
-        : "border-[#0e3a2e]/35 bg-transparent text-[#0e2b22] hover:border-[#0e3a2e] hover:bg-[#e7e2d4] dark:border-[#ffd200]/35 dark:text-[#f2efe6] dark:hover:border-[#ffd200] dark:hover:bg-[#144a3b]",
-      extra,
-    );
-  }
+    "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-65";
 
   return cn(
     base,
-    "rounded-sm focus-visible:ring-ring focus-visible:ring-offset-background",
     selected
       ? "border-primary bg-primary text-primary-foreground"
-      : "border-border bg-background text-foreground hover:bg-muted",
+      : "border-border bg-background text-foreground hover:bg-accent",
     extra,
   );
 }
@@ -139,24 +126,21 @@ export function getCompactButtonClass(
   return getButtonClass(
     selected,
     variant,
-    cn("min-h-11 px-2.5 py-1.5 text-[11px]", extra),
+    cn("min-h-10 px-2.5 py-1.5 text-xs", extra),
   );
 }
 
-export function getChipClass(variant: TreesFiltersVariant) {
-  return variant === "public"
-    ? "inline-flex min-h-9 items-center gap-1.5 rounded-none border border-[#0e3a2e]/35 bg-transparent px-2.5 py-1 text-xs font-semibold text-[#0e2b22] transition-colors hover:border-[#0e3a2e] hover:bg-[#e7e2d4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e3a2e] focus-visible:ring-offset-2 dark:border-[#ffd200]/35 dark:text-[#f2efe6] dark:hover:border-[#ffd200] dark:hover:bg-[#144a3b] dark:focus-visible:ring-[#ffd200]"
-    : "inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+export function getChipClass(_variant: TreesFiltersVariant) {
+  void _variant;
+  return "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 }
 
-export function getInputClass(variant: TreesFiltersVariant) {
-  return variant === "public"
-    ? "h-11 w-full rounded-none border border-[#0e3a2e]/40 bg-transparent py-2 pl-9 pr-11 text-sm text-[#0e2b22] placeholder:text-[#3a564c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e3a2e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f2efe6] dark:border-[#ffd200]/40 dark:text-[#f2efe6] dark:placeholder:text-[#c2d4cb] dark:focus-visible:ring-[#ffd200] dark:focus-visible:ring-offset-[#0d2f25] [&::-webkit-search-cancel-button]:appearance-none"
-    : "h-11 w-full rounded-sm border border-input bg-background py-2 pl-9 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-search-cancel-button]:appearance-none";
+export function getInputClass(_variant: TreesFiltersVariant) {
+  void _variant;
+  return "h-11 w-full rounded-md border border-input bg-background py-2 pl-9 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-search-cancel-button]:appearance-none";
 }
 
-export function getErrorTextClass(variant: TreesFiltersVariant) {
-  return variant === "public"
-    ? "font-semibold text-[#0e2b22] dark:text-[#f2efe6]"
-    : "text-destructive";
+export function getErrorTextClass(_variant: TreesFiltersVariant) {
+  void _variant;
+  return "text-destructive";
 }

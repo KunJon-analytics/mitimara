@@ -14,7 +14,7 @@ const DynamicTreesMap = dynamic(
         aria-busy="true"
         className="flex h-full min-h-[260px] w-full flex-col items-center justify-center gap-2 bg-card text-sm text-muted-foreground"
       >
-        <MapIcon className="h-5 w-5 motion-safe:animate-pulse" aria-hidden="true" />
+        <MapIcon className="size-5 motion-safe:animate-pulse" aria-hidden="true" />
         <span>Loading live map…</span>
       </div>
     ),

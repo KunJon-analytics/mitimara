@@ -12,15 +12,15 @@ interface ButtonCodeblockProps {
 }
 
 const SUGAR_HIGH_THEME = {
-  "--sh-identifier": "#f2efe6",
-  "--sh-class": "#ffd200",
-  "--sh-keyword": "#ffd200",
-  "--sh-string": "#9ee6bf",
-  "--sh-property": "#c8e6d8",
-  "--sh-entity": "#ffe46b",
-  "--sh-sign": "#c2d4cb",
-  "--sh-comment": "#8eb3a2",
-  "--sh-jsxliterals": "#f2efe6",
+  "--sh-identifier": "hsl(var(--canopy-foreground))",
+  "--sh-class": "hsl(var(--canopy-accent))",
+  "--sh-keyword": "hsl(var(--canopy-accent))",
+  "--sh-string": "hsl(var(--canopy-muted))",
+  "--sh-property": "hsl(var(--canopy-foreground))",
+  "--sh-entity": "hsl(var(--canopy-accent))",
+  "--sh-sign": "hsl(var(--canopy-muted))",
+  "--sh-comment": "hsl(var(--canopy-muted) / 0.8)",
+  "--sh-jsxliterals": "hsl(var(--canopy-foreground))",
 } as React.CSSProperties;
 
 export default function CodeDisplayBlock({
@@ -84,12 +84,12 @@ export default function CodeDisplayBlock({
 
   return (
     <div
-      className="my-2 min-w-0 max-w-full overflow-hidden rounded-sm border border-[var(--depot-green)] bg-[#09271f] text-[#f2efe6] dark:border-[var(--depot-yellow)]/35 [&:first-child]:mt-0 [&:last-child]:mb-0"
+      className="my-2 min-w-0 max-w-full overflow-hidden rounded-lg border border-canopy-foreground/15 bg-canopy text-canopy-foreground [&:first-child]:mt-0 [&:last-child]:mb-0"
       style={SUGAR_HIGH_THEME}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[#0e3a2e] px-3 py-1.5 dark:border-[var(--depot-yellow)]/25">
+      <div className="flex items-center justify-between gap-2 border-b border-canopy-foreground/15 px-3 py-1.5">
         {normalizedLang ? (
-          <span className="min-w-0 truncate font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#c2d4cb]">
+          <span className="min-w-0 truncate font-mono text-xs font-medium text-canopy-muted">
             {normalizedLang}
           </span>
         ) : (
@@ -99,7 +99,7 @@ export default function CodeDisplayBlock({
           type="button"
           onClick={copyCode}
           aria-label={isCopied ? "Copied" : "Copy code"}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-[var(--depot-yellow)]/35 px-2 py-1 text-[11px] font-medium text-[#f2efe6] transition-colors hover:border-[var(--depot-yellow)] hover:text-[var(--depot-yellow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--depot-yellow)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#09271f]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-canopy-foreground/25 px-2 py-1 text-xs font-medium text-canopy-foreground transition-colors hover:border-canopy-accent hover:text-canopy-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canopy"
         >
           {isCopied ? (
             <Check className="size-3.5" aria-hidden="true" />
@@ -109,7 +109,7 @@ export default function CodeDisplayBlock({
           <span>{isCopied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre className="min-w-0 max-w-full overflow-x-auto p-2.5 text-[11px] leading-relaxed sm:p-3 sm:text-xs">
+      <pre className="min-w-0 max-w-full overflow-x-auto p-2.5 text-xs leading-relaxed sm:p-3">
         <code
           className="font-mono"
           dangerouslySetInnerHTML={{ __html: highlighted }}

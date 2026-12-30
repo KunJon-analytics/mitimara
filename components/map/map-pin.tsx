@@ -41,7 +41,7 @@ export function MapPin({
       <span
         aria-hidden="true"
         className={cn(
-          "h-0 w-0 border-l-2 border-r-2 border-t-4 border-transparent",
+          "size-0 border-l-2 border-r-2 border-t-4 border-transparent",
           tipClassName,
         )}
         style={color ? { borderTopColor: color } : undefined}
@@ -92,7 +92,7 @@ type TreeMarkerProps = {
 
 export function TreeMarker({
   tree,
-  color = "#15803d",
+  color,
   label = "Tree location",
 }: TreeMarkerProps) {
   return (
@@ -100,9 +100,11 @@ export function TreeMarker({
       latitude={tree.latitude}
       longitude={tree.longitude}
       color={color}
+      colorClassName={color ? undefined : "bg-primary"}
+      tipClassName={color ? undefined : "border-t-primary"}
       label={label}
     >
-      <TreePalm className="h-4 w-4" aria-hidden="true" />
+      <TreePalm className="size-4" aria-hidden="true" />
     </MapPin>
   );
 }
@@ -124,7 +126,7 @@ export function UserMarker({
       tipClassName="border-t-pi"
       label={label}
     >
-      <User className="h-4 w-4" aria-hidden="true" />
+      <User className="size-4" aria-hidden="true" />
     </MapPin>
   );
 }
