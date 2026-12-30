@@ -2,12 +2,12 @@
 version: 1
 slug: "app-marketing-page-tsx"
 primary_target: "app/(marketing)/page.tsx"
-related_targets: ["app/(marketing)/donate/page.tsx","app/(marketing)/revenue-pots/page.tsx","app/(marketing)/trees/page.tsx","app/(marketing)/blog/page.tsx","app/(marketing)/docs/page.tsx","app/(content)/layout.tsx"]
+related_targets: ["app/(marketing)/layout.tsx","app/(marketing)/loading.tsx","app/(marketing)/donate/page.tsx","app/(marketing)/revenue-pots/page.tsx","app/(marketing)/trees/page.tsx","app/(marketing)/trees/[treeId]/page.tsx","app/(marketing)/blog/page.tsx","app/(marketing)/docs/page.tsx","app/(content)/layout.tsx","app/(content)/[slug]/page.tsx","app/(content)/blog/[slug]/page.tsx","app/(content)/docs/[slug]/page.tsx","app/(content)/legal/[slug]/page.tsx","app/signin/callback/page.tsx","app/not-found.tsx","app/global-error.tsx"]
 ---
 
 # MitiMara Public Site Surface Brief
 
-- **Scope:** Public marketing & reading surfaces — Homepage (`/`), Donate (`/donate`), Open Pi Pools (`/revenue-pots`), Live Trees (`/trees`, `/trees/[treeId]`), Guides (`/blog`, `/blog/[slug]`), Technical Docs (`/docs`, `/docs/[slug]`), About (`/about`), Roadmap (`/roadmap`), Legal (`/legal/[slug]`), and Pi Sign-In callback (`/signin/callback`).
+- **Scope:** All public marketing, content, and system UI surfaces — Homepage (`/`, `app/(marketing)/page.tsx`), marketing layout & loading (`app/(marketing)/layout.tsx`, `app/(marketing)/loading.tsx`), Donate (`/donate`), Open Pi Pools (`/revenue-pots`), Live Trees (`/trees`, `/trees/[treeId]`), Guides (`/blog`, `/blog/[slug]`), Technical Docs (`/docs`, `/docs/[slug]`), Content pages (`/about`, `/roadmap` via `app/(content)/[slug]/page.tsx`), Legal (`/legal/[slug]`), content layout (`app/(content)/layout.tsx`), Pi Sign-In callback (`/signin/callback`), `app/not-found.tsx`, and `app/global-error.tsx`. *(Pure server redirects `app/(redirect)/telegram/page.tsx` and `app/(redirect)/twitter/page.tsx` render no UI.)*
 - **Mode:** Persuade (with Read mode for `/blog/*`, `/docs/*`, `/about`, `/roadmap`, and `/legal/*`).
 - **Audience & Job:** Equal three-pillar front door for Everyday Planters & Farmers, Nearby Verifiers (Pi Pioneers), and Pi Donors & Local Sponsors — plus auditors/reviewers reading `/docs/*`. Understand the three ways to participate in five seconds and act immediately on mobile Pi Browser or desktop.
 - **Proof:** Live DB queries (`getSiteStats`, `getPublicOpenPots`, `getActiveRewardEpoch`, `getRecentVerifiedTrees`), `ACTIVE_COUNTRIES = 29`, exact `config/rules.ts` parameters in `/docs/*`, and real tree photos/GPS pins.
