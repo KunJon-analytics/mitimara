@@ -35,14 +35,25 @@ type PublicTreesViewProps = {
   interactive?: boolean; shallow?: boolean;
 };
 
-function EmptyTreesState({ className }: { className?: string }) {
+function EmptyTreesState({
+  className,
+  hasAnyTrees = true,
+}: {
+  className?: string;
+  hasAnyTrees?: boolean;
+}) {
   return (
     <Empty className={className}>
       <EmptyHeader>
-        <EmptyTitle as="h2">No trees match these filters</EmptyTitle>
+        <EmptyTitle as="h2">
+          {hasAnyTrees
+            ? "No trees match these filters"
+            : "No public trees listed yet"}
+        </EmptyTitle>
         <EmptyDescription>
-          Reset filters above or widen your search radius to see more recorded
-          trees.
+          {hasAnyTrees
+            ? "Reset filters above or widen your search radius to see more recorded trees."
+            : "Plant or check a tree in Pi Browser to add it to the public map."}
         </EmptyDescription>
       </EmptyHeader>
     </Empty>
@@ -112,7 +123,10 @@ export function PublicTreesView(props: PublicTreesViewProps) {
           renderCard(tree, interactive ? focusTreeOnMap : undefined),
         )
       ) : (
-        <EmptyTreesState className="h-full min-h-[240px]" />
+        <EmptyTreesState
+          hasAnyTrees={totalCounts.all > 0}
+          className="flex-1 justify-start pt-8"
+        />
       )}
     </div>
   );
@@ -178,7 +192,10 @@ export function PublicTreesView(props: PublicTreesViewProps) {
               {trees.length > 0 ? (
                 trees.map((tree) => renderCard(tree, focusTreeOnMap))
               ) : (
-                <EmptyTreesState className="sm:col-span-2 lg:col-span-3" />
+                <EmptyTreesState
+                  hasAnyTrees={totalCounts.all > 0}
+                  className="sm:col-span-2 lg:col-span-3"
+                />
               )}
             </div>
           ) : viewMode === "map" ? (

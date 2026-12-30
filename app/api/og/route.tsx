@@ -14,7 +14,7 @@ import { SIZE, loadOgImageSrc } from "./utils";
 
 const IMAGE = "assets/og/dashboard.png";
 const FOOTER = siteConfig.name;
-const MAX_DESCRIPTION_LENGTH = 200;
+const MAX_DESCRIPTION_LENGTH = 240;
 
 function truncateAtWord(value: string, maxLength: number): string {
   if (value.length <= maxLength) return value;
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
   const telemetryRows = [
     {
       label: "Local verify",
-      value: `<= ${verificationV2Config.maxPhysicalVerifyMeters} m`,
+      value: `Within ${verificationV2Config.maxPhysicalVerifyMeters} m`,
     },
     {
       label: "Verification quorum",
@@ -224,7 +224,7 @@ export async function GET(req: Request) {
           }}
         >
           <div style={{ color: "#C7D6CD" }} tw="flex text-xl">
-            {`3-Stage dMRV · <= ${verificationV2Config.maxPhysicalVerifyMeters} m Local Verify · ${epochEconomyConfig.epochDurationDays}-Day Reward Epochs`}
+            {`3-Stage dMRV · Within ${verificationV2Config.maxPhysicalVerifyMeters} m Local Verify · ${epochEconomyConfig.epochDurationDays}-Day Reward Epochs`}
           </div>
           <div style={{ color: "#EAB84B" }} tw="flex text-xl">
             Plant. Verify. Earn Pi.

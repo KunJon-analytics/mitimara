@@ -198,7 +198,7 @@ export default function ChatSupport({
   };
 
   return (
-    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 z-50 lg:bottom-6 lg:right-6">
+    <div className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] right-3 z-50 lg:bottom-6 lg:right-6">
       {!isOpen ? (
         <button
           ref={launcherRef}
@@ -207,9 +207,9 @@ export default function ChatSupport({
           aria-label="Open Mara Assistant"
           aria-expanded={false}
           aria-controls={panelId}
-          className="inline-flex size-14 items-center justify-center rounded-full border border-border bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="inline-flex size-12 items-center justify-center rounded-full border border-border bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:size-14"
         >
-          <Bot className="size-6" aria-hidden="true" />
+          <Bot className="size-5 sm:size-6" aria-hidden="true" />
         </button>
       ) : null}
 

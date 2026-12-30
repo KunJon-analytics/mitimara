@@ -76,22 +76,17 @@ export function BasicLayout({
         </div>
 
         <div
-          tw={cn("flex p-3", tw)}
+          tw={cn("flex overflow-hidden", tw)}
           style={{
             width: 460,
             height: 310,
-            backgroundColor: "#F8F5EE",
+            backgroundColor: "#12291F",
             border: "2px solid #EAB84B",
             borderRadius: 12,
             flexShrink: 0,
           }}
         >
-          <div
-            tw="flex w-full h-full overflow-hidden"
-            style={{ backgroundColor: "#12291F", borderRadius: 8 }}
-          >
-            {children}
-          </div>
+          {children}
         </div>
       </div>
 

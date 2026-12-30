@@ -155,6 +155,18 @@ export default function AppearancePage() {
           );
         })}
       </div>
+
+      <div className="rounded-xl border border-border bg-card p-4 text-card-foreground">
+        <p className="text-sm font-medium text-foreground">
+          {activeTheme
+            ? `Active theme: ${THEME_OPTIONS.find((option) => option.value === activeTheme)?.label ?? "System"}`
+            : "Active theme: loading…"}
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          Your theme preference applies across public pages, the live map, and
+          the workspace, and is saved in this browser.
+        </p>
+      </div>
     </div>
   );
 }
