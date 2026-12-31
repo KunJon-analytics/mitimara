@@ -20,22 +20,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogPosts = getBlogPosts();
   const blogs: MetadataRoute.Sitemap = blogPosts.map((post) => ({
     url: `${origin}/blog/${post.slug}`,
-    lastModified: post.metadata.publishedAt,
+    lastModified: post.metadata.updatedAt ?? post.metadata.publishedAt,
   }));
 
   const legalPosts: MetadataRoute.Sitemap = getLegalPosts().map((post) => ({
     url: `${origin}/legal/${post.slug}`,
-    lastModified: post.metadata.publishedAt,
+    lastModified: post.metadata.updatedAt ?? post.metadata.publishedAt,
   }));
 
   const contentPosts: MetadataRoute.Sitemap = getContentPosts().map((post) => ({
     url: `${origin}/${post.slug}`,
-    lastModified: post.metadata.publishedAt,
+    lastModified: post.metadata.updatedAt ?? post.metadata.publishedAt,
   }));
 
   const docPosts: MetadataRoute.Sitemap = getDocPosts().map((doc) => ({
     url: `${origin}/docs/${doc.slug}`,
-    lastModified: doc.metadata.publishedAt,
+    lastModified: doc.metadata.updatedAt ?? doc.metadata.publishedAt,
   }));
 
   const publicTrees = await getPublicTreeSitemapItems(200);

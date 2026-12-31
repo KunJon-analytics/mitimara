@@ -8,7 +8,7 @@ import {
   treeLogicConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
 import { Background } from "./_components/background";
 import { SIZE, loadOgImageSrc } from "./utils";
 
@@ -29,6 +29,14 @@ function truncateAtWord(value: string, maxLength: number): string {
   return `${trimmed}...`;
 }
 
+function parsePositiveInteger(value: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const explicitImage = searchParams.get("image")?.trim();
@@ -43,6 +51,7 @@ export async function GET(req: Request) {
   const description = truncateAtWord(rawDescription, MAX_DESCRIPTION_LENGTH);
 
   const footer = searchParams.get("footer")?.trim() || FOOTER;
+  const activeCountries = parsePositiveInteger(searchParams.get("countries"));
 
   const telemetryRows = [
     {
@@ -57,7 +66,9 @@ export async function GET(req: Request) {
       label: "Reward epochs",
       value: `${epochEconomyConfig.epochDurationDays} days`,
     },
-    { label: "Active countries", value: `${ACTIVE_COUNTRIES}` },
+    activeCountries
+      ? { label: "Active countries", value: `${activeCountries}` }
+      : { label: "Network", value: "Pi Mainnet" },
   ];
 
   return new ImageResponse(

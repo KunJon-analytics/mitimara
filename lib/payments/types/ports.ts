@@ -111,6 +111,10 @@ export type GeocoderPort = {
     latitude: number;
     longitude: number;
   }): Promise<string | null>;
+  reverseCountryCode?(coords: {
+    latitude: number;
+    longitude: number;
+  }): Promise<string | null>;
 };
 
 export type ReserveU2AInput = Readonly<{

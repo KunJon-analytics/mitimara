@@ -33,9 +33,17 @@ const waysToTakePart = [
   },
 ] as const;
 
+function formatReservedClaimsPi(value: number): string {
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  });
+}
+
 export async function Stats() {
   const siteStats = await getSiteStats();
-  const potTotal = siteStats.totalBalance ?? 0;
+  const potTotal = siteStats.openPoolBalancePi;
+  const reservedClaimsPi = siteStats.reservedClaimsPi;
   const sortedPots = [...(siteStats.pots ?? [])].sort(
     (a, b) => b.revenueFraction - a.revenueFraction || a.name.localeCompare(b.name)
   );
@@ -69,21 +77,31 @@ export async function Stats() {
             <dl className="grid grid-cols-2 gap-4 border-t border-canopy-foreground/15 pt-5">
               <div className="flex flex-col gap-1">
                 <dt className="text-xs font-medium text-canopy-muted">
-                  Trees Planted
+                  Trees Logged
                 </dt>
                 <dd className="font-serif text-3xl font-semibold tabular-nums text-canopy-accent">
-                  {numberFormatter(siteStats.trees)}
+                  {numberFormatter(siteStats.treesSubmitted)}
                 </dd>
+                <p className="text-xs leading-relaxed text-canopy-muted tabular-nums">
+                  {numberFormatter(siteStats.treesConfirmedPlanting)} confirmed ·{" "}
+                  {numberFormatter(siteStats.treesPublicListed)} listed
+                </p>
               </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-xs font-medium text-canopy-muted">
-                  Active Users
+                  Registered Users
                 </dt>
                 <dd className="font-serif text-3xl font-semibold tabular-nums text-canopy-foreground">
-                  {numberFormatter(siteStats.users)}
+                  {numberFormatter(siteStats.registeredUsers)}
                 </dd>
               </div>
             </dl>
+            {siteStats.activeCountries > 0 ? (
+              <p className="text-xs leading-relaxed text-canopy-muted tabular-nums">
+                Trees logged across {siteStats.activeCountries}{" "}
+                {siteStats.activeCountries === 1 ? "country" : "countries"}.
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-4 lg:col-span-4">
@@ -110,6 +128,12 @@ export async function Stats() {
                     ? `${sortedPots.length} open pools live`
                     : "Balances updating live"}
                 </p>
+                {reservedClaimsPi > 0 ? (
+                  <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                    Plus π {formatReservedClaimsPi(reservedClaimsPi)} reserved
+                    for open cycle claims
+                  </p>
+                ) : null}
               </div>
 
               {potRows.length > 0 ? (
@@ -174,10 +198,10 @@ export async function Stats() {
             <Card className="flex flex-col gap-3 rounded-xl p-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">
-                  2-of-3 Neighbor Quorum
+                  Tree Verifications
                 </h2>
                 <Badge variant="neutral" className="tabular-nums">
-                  {numberFormatter(siteStats.treeVerifications)} checks
+                  {numberFormatter(siteStats.totalVerifications)} recorded
                 </Badge>
               </div>
 
@@ -210,7 +234,7 @@ export async function Stats() {
               </div>
 
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Two fresh-photo checks within{" "}
+                2-of-3 neighbor quorum: two fresh-photo checks within{" "}
                 {verificationV2Config.maxPhysicalVerifyMeters} m confirm each
                 planting.
               </p>

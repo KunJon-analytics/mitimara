@@ -1,8 +1,18 @@
 import type { MetadataRoute } from "next";
 
 import { env } from "@/env.mjs";
+import { isStagingRuntime } from "@/lib/seo/environment";
 
 export default function robots(): MetadataRoute.Robots {
+  if (isStagingRuntime()) {
+    return {
+      rules: {
+        userAgent: "*",
+        disallow: "/",
+      },
+    };
+  }
+
   return {
     rules: {
       userAgent: "*",

@@ -13,6 +13,7 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import ChatSupportLauncher from "@/components/chat/chat-support-launcher";
+import { StagingBanner } from "@/components/layout/staging-banner";
 
 import "./globals.css";
 
@@ -66,6 +67,7 @@ export default function RootLayout({
             <SessionProvider>
               <NuqsAdapter>
                 <div vaul-drawer-wrapper="" className="bg-background">
+                  <StagingBanner />
                   {children}
                   <ChatSupportLauncher />
                 </div>

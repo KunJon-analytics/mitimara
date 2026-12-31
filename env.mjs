@@ -9,6 +9,9 @@ export const env = createEnv({
     // MISC
     NODE_ENV: z.enum(["development", "production", "test"]),
 
+    // SEO
+    INDEXNOW_API_KEY: z.string().min(8).optional(),
+
     // PI NETWORK
     PI_PLATFORM_API_URL: z.string().url(),
     PI_EXPLORER_LINK: z.string().url(),
@@ -58,6 +61,7 @@ export const env = createEnv({
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.string().url(),
+    NEXT_PUBLIC_SITE_ENV: z.enum(["production", "staging"]).optional(),
 
     //PINETWORK
     NEXT_PUBLIC_PINET_URL: z.string().url(),
@@ -82,6 +86,10 @@ export const env = createEnv({
     NEXT_PUBLIC_TELEGRAM_GROUP: process.env.NEXT_PUBLIC_TELEGRAM_GROUP,
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_SITE_ENV: process.env.NEXT_PUBLIC_SITE_ENV,
+
+    // SEO
+    INDEXNOW_API_KEY: process.env.INDEXNOW_API_KEY,
 
     // PI NETWORK
     PI_PLATFORM_API_URL: process.env.PI_PLATFORM_API_URL,

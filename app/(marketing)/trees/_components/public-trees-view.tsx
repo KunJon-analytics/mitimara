@@ -28,6 +28,7 @@ import {
 
 type PublicTreesViewProps = {
   trees: TreeMapItemWithDistance[]; totalCounts: PublicTreesStatusCounts;
+  activeCountries: number; treesSubmitted: number;
   counts?: PublicTreesStatusCounts; activeStatus?: PublicTreeStatusFilter | null;
   hasLocation?: boolean; radius?: number;
   onTelemetryFilter?: (status: PublicTreeStatusFilter | null) => void;
@@ -62,7 +63,8 @@ function EmptyTreesState({
 
 export function PublicTreesView(props: PublicTreesViewProps) {
   const {
-    trees, totalCounts, counts, activeStatus = null, hasLocation = false,
+    trees, totalCounts, activeCountries, treesSubmitted, counts,
+    activeStatus = null, hasLocation = false,
     radius = defaultRadius, onTelemetryFilter, onShowAllTrees, breadcrumbs, hero,
     interactive = true, shallow = false,
   } = props;
@@ -159,7 +161,9 @@ export function PublicTreesView(props: PublicTreesViewProps) {
           {breadcrumbs}
           <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
             {hero}
-            <PublicTreesTelemetry totalCounts={totalCounts} activeStatus={activeStatus}
+            <PublicTreesTelemetry totalCounts={totalCounts}
+              activeCountries={activeCountries} treesSubmitted={treesSubmitted}
+              activeStatus={activeStatus}
               onTelemetryFilter={onTelemetryFilter} interactive={interactive} />
           </div>
         </div>

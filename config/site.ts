@@ -1,10 +1,9 @@
 import type { SiteConfig } from "@/types/config";
 
-export const ACTIVE_COUNTRIES = 29;
-
 export const siteConfig: Readonly<SiteConfig> = Object.freeze({
   name: "MitiMara",
-  description: `MitiMara is a community-verified tree planting app live on Pi Mainnet across ${ACTIVE_COUNTRIES} countries. Plant a tree on your phone, check nearby trees with a fresh photo, or fund real growth with Pi through open pools.`,
+  description:
+    "MitiMara is a community-verified tree planting app live on Pi Mainnet. Plant trees where you live, check nearby trees with a photo, or fund local tree growth with Pi.",
   admin: { email: "kunjonng@gmail.com", name: "KunJon" },
   links: {
     twitter: "https://x.com/MitimaraPi",

@@ -199,10 +199,16 @@ describe("stats queries", () => {
     db.pot.findMany.mockResolvedValue(pots);
 
     await expect(querySiteStats(db)).resolves.toEqual({
-      users: 5,
-      trees: 10,
-      treeVerifications: 20,
-      totalBalance: 5,
+      treesSubmitted: 10,
+      treesPublicListed: 10,
+      treesConfirmedPlanting: 10,
+      treesSurvived90d: 0,
+      treesSurvived365d: 0,
+      totalVerifications: 20,
+      registeredUsers: 5,
+      openPoolBalancePi: 5,
+      reservedClaimsPi: 0,
+      activeCountries: 0,
       pots,
     });
     expect(lastArgs(db.pot.findMany)).toEqual({
@@ -217,10 +223,16 @@ describe("stats queries", () => {
     db.user.count.mockRejectedValue(new Error("db down"));
 
     await expect(querySiteStats(db)).resolves.toEqual({
-      users: 0,
-      trees: 0,
-      treeVerifications: 0,
-      totalBalance: 0,
+      treesSubmitted: 0,
+      treesPublicListed: 0,
+      treesConfirmedPlanting: 0,
+      treesSurvived90d: 0,
+      treesSurvived365d: 0,
+      totalVerifications: 0,
+      registeredUsers: 0,
+      openPoolBalancePi: 0,
+      reservedClaimsPi: 0,
+      activeCountries: 0,
       pots: [],
     });
     expect(lastArgs(db.pot.findMany)).toEqual({

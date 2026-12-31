@@ -21,6 +21,7 @@ export type BlogPostingJsonLdInput = {
   readonly title: string;
   readonly summary: string;
   readonly publishedAt: string;
+  readonly updatedAt?: string;
   readonly image?: string;
 };
 
@@ -29,6 +30,7 @@ export type DocArticleJsonLdInput = {
   readonly title: string;
   readonly summary: string;
   readonly publishedAt: string;
+  readonly updatedAt?: string;
   readonly image?: string;
   readonly category?: string;
 };
@@ -200,6 +202,7 @@ export function buildBlogPostingJsonLd(
         headline: post.title,
         description: post.summary,
         datePublished: post.publishedAt,
+        dateModified: post.updatedAt ?? post.publishedAt,
         url,
         image: imagePath,
         author: {
@@ -268,6 +271,7 @@ export function buildDocArticleJsonLd(
         headline: doc.title,
         description: doc.summary,
         datePublished: doc.publishedAt,
+        dateModified: doc.updatedAt ?? doc.publishedAt,
         url,
         image: imagePath,
         ...(doc.category ? { articleSection: doc.category } : {}),

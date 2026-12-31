@@ -43,6 +43,30 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     expect(treeCreate.select).toEqual({ id: true });
   });
 
+  it("createTree persists the provided countryCode on the tree row", async () => {
+    const mock = createPrismaMock();
+    mock.on("user.findUnique", () => ({ points: 10 }));
+    mock.on("tree.count", () => 0);
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("tree.create", () => ({ id: "tree-created" }));
+    mock.on("treeMilestone.create", () => ({ id: "milestone-created" }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    const result = await stores.lifecycle.createTree(
+      {
+        callerId: "user-1",
+        latitude: 1.5,
+        longitude: 2.5,
+        countryCode: "KE",
+      },
+      NOW,
+    );
+
+    expect(result).toEqual({ ok: true, treeId: "tree-created" });
+    const treeCreate = argsAt(mock, "tree.create");
+    expect(treeCreate.data).toMatchObject({ countryCode: "KE" });
+  });
+
   it("editTreeInfo guards planterId, archivedAt: null, and editable statuses", async () => {
     const mock = createPrismaMock();
     mock.on("tree.findUnique", () => ({

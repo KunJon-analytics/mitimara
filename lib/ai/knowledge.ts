@@ -18,7 +18,7 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
 import { pots } from "@/lib/pots/constants";
 
 import type { KnowledgeDocument, KnowledgeLayer } from "./types";
@@ -27,7 +27,17 @@ function percent(fraction: number): string {
   return `${Math.round(fraction * 100)}%`;
 }
 
-export function buildLiveRulesFactSheet(): KnowledgeDocument {
+export function buildLiveRulesFactSheet(
+  activeCountries?: number,
+): KnowledgeDocument {
+  const resolvedCountries =
+    typeof activeCountries === "number" && Number.isFinite(activeCountries)
+      ? Math.trunc(activeCountries)
+      : 0;
+  const countryPhrase =
+    resolvedCountries > 0
+      ? ` across ${resolvedCountries} ${resolvedCountries === 1 ? "country" : "countries"}`
+      : "";
   const potSplit = pots
     .map((pot) => {
       const fraction = Number(pot.revenueFraction ?? 0);
@@ -59,7 +69,7 @@ export function buildLiveRulesFactSheet(): KnowledgeDocument {
 
   const content = `# MitiMara Live Rules Reference
 
-${siteConfig.name} is live on Pi Mainnet across ${ACTIVE_COUNTRIES} countries. Release 1 (Verification) and Release 2 (28-day Reward Epochs, Survival Escrow Local Bounties, operational-only Ecosystem Points, and the read-only legacy Points Exchange archive) are live.
+${siteConfig.name} is live on Pi Mainnet${countryPhrase}. Release 1 (Verification) and Release 2 (28-day Reward Epochs, Survival Escrow Local Bounties, operational-only Ecosystem Points, and the read-only legacy Points Exchange archive) are live.
 
 ## Operational Ecosystem Points
 

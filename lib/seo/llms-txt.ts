@@ -16,7 +16,7 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
 
 export type LlmsPostEntry = {
   readonly slug: string;
@@ -28,8 +28,18 @@ export function buildLlmsTxt(input: {
   readonly baseUrl: string;
   readonly posts: readonly LlmsPostEntry[];
   readonly docs?: readonly LlmsPostEntry[];
+  readonly activeCountries?: number;
 }): string {
   const origin = input.baseUrl.replace(/\/+$/, "");
+  const activeCountries =
+    typeof input.activeCountries === "number" &&
+    Number.isFinite(input.activeCountries)
+      ? Math.trunc(input.activeCountries)
+      : 0;
+  const countryLine =
+    activeCountries > 0
+      ? `Live on Pi Mainnet across ${activeCountries} ${activeCountries === 1 ? "country" : "countries"}.`
+      : "Live on Pi Mainnet.";
 
   const postLines = input.posts.map(
     (post) => `- [${post.title}](${origin}/blog/${post.slug}): ${post.summary}`,
@@ -77,7 +87,7 @@ export function buildLlmsTxt(input: {
     "",
     `> ${siteConfig.description}`,
     "",
-    `Live on Pi Mainnet across ${ACTIVE_COUNTRIES} countries.`,
+    countryLine,
     "",
     "## Core Rules",
     "",

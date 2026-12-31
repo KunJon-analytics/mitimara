@@ -1,5 +1,5 @@
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { buildTreeEventId } from "@/lib/trees/rules";
 import { createTestTreeHarness } from "@/lib/trees/testing";
@@ -64,6 +64,53 @@ describe("TreeLifecycle.createTree", () => {
       },
     ]);
     expect(harness.revalidatedPaths).toEqual(["/app"]);
+  });
+
+  it("persists the countryCode resolved by the geocoder", async () => {
+    const reverseCountryCode = vi.fn(async () => "KE");
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: { users: [makeUser({ points: 10 })] },
+      geocoder: { reverse: async () => null, reverseCountryCode },
+    });
+
+    const result = await harness.lifecycle.createTree(PLANTER, {
+      latitude: -1.2921,
+      longitude: 36.8219,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const created = harness.stores.trees.get(result.treeId);
+    expect(created?.countryCode).toBe("KE");
+    expect(reverseCountryCode).toHaveBeenCalledWith({
+      latitude: -1.2921,
+      longitude: 36.8219,
+    });
+  });
+
+  it("still creates the tree with countryCode null when reverseCountryCode rejects", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: { users: [makeUser({ points: 10 })] },
+      geocoder: {
+        reverse: async () => null,
+        reverseCountryCode: async () => {
+          throw new Error("locationiq timeout");
+        },
+      },
+    });
+
+    const result = await harness.lifecycle.createTree(PLANTER, {
+      latitude: 1,
+      longitude: 2,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const created = harness.stores.trees.get(result.treeId);
+    expect(created?.countryCode).toBeNull();
+    expect(harness.stores.users.get(PLANTER.id)?.points).toBe(5);
   });
 
   it("emits a deduplicated tree/tree.planted event ID through the recording event port", async () => {

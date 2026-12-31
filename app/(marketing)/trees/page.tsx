@@ -8,7 +8,7 @@ import {
 import { JsonLd } from "@/components/seo/json-ld";
 import { treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
-import { getTrees } from "@/lib/queries";
+import { getSiteStats, getTrees } from "@/lib/queries";
 import { buildTreesDirectoryJsonLd } from "@/lib/seo/json-ld";
 import { PublicTreesContent } from "./_components/public-trees-content";
 
@@ -47,12 +47,18 @@ export default async function PublicTreesPage() {
     console.error("PUBLIC_TREES_LOAD_ERROR", error);
   }
 
+  const { activeCountries, treesSubmitted } = await getSiteStats();
+
   return (
     <>
       <JsonLd
         data={buildTreesDirectoryJsonLd(env.NEXT_PUBLIC_APP_URL, trees.length)}
       />
-      <PublicTreesContent trees={trees} />
+      <PublicTreesContent
+        trees={trees}
+        activeCountries={activeCountries}
+        treesSubmitted={treesSubmitted}
+      />
     </>
   );
 }

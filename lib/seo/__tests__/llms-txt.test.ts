@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { ACTIVE_COUNTRIES } from "@/config/site";
 import {
   STARTER_POINTS,
   epochEconomyConfig,
@@ -20,6 +19,7 @@ describe("buildLlmsTxt", () => {
   it("builds structured markdown from site config, domain rules, and blog posts", () => {
     const text = buildLlmsTxt({
       baseUrl: "https://mitimara.com/",
+      activeCountries: 12,
       posts: [
         {
           slug: "how-to-plant-a-tree",
@@ -35,7 +35,7 @@ describe("buildLlmsTxt", () => {
     });
 
     expect(text).toContain("# MitiMara");
-    expect(text).toContain(`${ACTIVE_COUNTRIES} countries`);
+    expect(text).toContain("Live on Pi Mainnet across 12 countries.");
     expect(text).toContain(
       `${epochShareWeights.planting} / ${epochShareWeights.survival90d} / ${epochShareWeights.survival365d}`,
     );
@@ -129,5 +129,23 @@ describe("buildLlmsTxt", () => {
     });
 
     expect(text).not.toContain("## Technical Reference Docs");
+  });
+
+  it("omits the country count when activeCountries is missing or zero", () => {
+    const missing = buildLlmsTxt({
+      baseUrl: "https://mitimara.com/",
+      posts: [],
+    });
+    const zero = buildLlmsTxt({
+      baseUrl: "https://mitimara.com/",
+      posts: [],
+      activeCountries: 0,
+    });
+
+    for (const text of [missing, zero]) {
+      expect(text).toContain("Live on Pi Mainnet.");
+      expect(text).not.toContain("countries");
+      expect(text).not.toContain("undefined");
+    }
   });
 });

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import path from "node:path";
 import createMDX from "@next/mdx";
 import { withBotId } from "botid/next/config";
+import { isStagingEnvironment } from "./lib/seo/environment";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -21,7 +22,7 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
-    return [
+    const headers = [
       {
         source: "/_next/static/media/:file(.*\\.mjs)",
         headers: [
@@ -30,6 +31,29 @@ const nextConfig: NextConfig = {
             value: "text/javascript; charset=utf-8",
           },
         ],
+      },
+    ];
+
+    if (isStagingEnvironment()) {
+      headers.push({
+        source: "/:path*",
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
+          },
+        ],
+      });
+    }
+
+    return headers;
+  },
+  async redirects() {
+    return [
+      {
+        source: "/guides",
+        destination: "/blog",
+        permanent: true,
       },
     ];
   },

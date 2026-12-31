@@ -92,6 +92,7 @@ export default async function DocPage({ params }: DocPageProps) {
           title: doc.metadata.title,
           summary: doc.metadata.summary,
           publishedAt: doc.metadata.publishedAt,
+          updatedAt: doc.metadata.updatedAt,
           image: doc.metadata.image,
           category: doc.metadata.category,
         })}

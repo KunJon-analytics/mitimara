@@ -70,6 +70,7 @@ export function createInMemoryLifecycleStore(
       longitude: number;
       speciesName?: string;
       localBountyId?: string;
+      countryCode?: string | null;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>> {
@@ -170,6 +171,7 @@ export function createInMemoryLifecycleStore(
           code: state.nextTreeCode(),
           latitude: input.latitude,
           longitude: input.longitude,
+          countryCode: input.countryCode ?? null,
           status: "PLANTED",
           additionalInfo: null,
           speciesName: input.speciesName ?? null,

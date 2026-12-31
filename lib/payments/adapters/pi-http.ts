@@ -435,43 +435,78 @@ export type CreateLocationIqGeocoderOptions = {
   timeoutMs?: number;
 };
 
+export function normalizeIsoCountryCode(raw: unknown): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  return /^[a-z]{2}$/i.test(raw) ? raw.toUpperCase() : null;
+}
+
+function buildLocationIqReverseUrl(
+  token: string,
+  coords: { latitude: number; longitude: number },
+): string {
+  const url = new URL("https://eu1.locationiq.com/v1/reverse");
+  url.searchParams.set("key", token);
+  url.searchParams.set("lat", String(coords.latitude));
+  url.searchParams.set("lon", String(coords.longitude));
+  url.searchParams.set("format", "json");
+  url.searchParams.set("addressdetails", "1");
+  return url.toString();
+}
+
 export function createLocationIqGeocoder(
   opts: CreateLocationIqGeocoderOptions,
 ): GeocoderPort {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
+  async function requestReverse(
+    coords: { latitude: number; longitude: number },
+  ): Promise<Record<string, unknown> | null> {
+    try {
+      const response = await fetchWithTimeout(
+        fetchImpl,
+        buildLocationIqReverseUrl(opts.token, coords),
+        { method: "GET", redirect: "error" },
+        timeoutMs,
+      );
+      if (!response.ok) {
+        return null;
+      }
+      const payload: unknown = await response.json();
+      return isRecord(payload) ? payload : null;
+    } catch {
+      return null;
+    }
+  }
+
   return {
     async reverse(coords: {
       latitude: number;
       longitude: number;
     }): Promise<string | null> {
-      const url = new URL("https://eu1.locationiq.com/v1/reverse");
-      url.searchParams.set("key", opts.token);
-      url.searchParams.set("lat", String(coords.latitude));
-      url.searchParams.set("lon", String(coords.longitude));
-      url.searchParams.set("format", "json");
-
-      try {
-        const response = await fetchWithTimeout(
-          fetchImpl,
-          url.toString(),
-          { method: "GET", redirect: "error" },
-          timeoutMs,
-        );
-        if (!response.ok) {
-          return null;
-        }
-        const payload: unknown = await response.json();
-        if (!isRecord(payload)) {
-          return null;
-        }
-        return typeof payload.display_name === "string"
-          ? payload.display_name
-          : null;
-      } catch {
+      const payload = await requestReverse(coords);
+      if (!payload) {
         return null;
       }
+      return typeof payload.display_name === "string"
+        ? payload.display_name
+        : null;
+    },
+    async reverseCountryCode(coords: {
+      latitude: number;
+      longitude: number;
+    }): Promise<string | null> {
+      const payload = await requestReverse(coords);
+      if (!payload) {
+        return null;
+      }
+      const address = payload.address;
+      if (!isRecord(address)) {
+        return null;
+      }
+      return normalizeIsoCountryCode(address.country_code);
     },
   };
 }

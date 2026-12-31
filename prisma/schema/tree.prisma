@@ -5,6 +5,7 @@ model Tree {
   additionalInfo String?
   latitude       Float
   longitude      Float
+  countryCode    String?    @db.VarChar(2)
   status         TreeStatus @default(PLANTED)
 
   isAuthentic   Boolean   @default(false)
@@ -29,6 +30,7 @@ model Tree {
   @@index([planterId, createdAt])
   @@index([status, isAuthentic, archivedAt])
   @@index([latitude, longitude])
+  @@index([countryCode])
 }
 
 model TreeMilestone {

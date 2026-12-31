@@ -5,6 +5,7 @@ import { env } from "@/env.mjs";
 import { inngest } from "@/inngest/client";
 import { treeVisionScreener } from "@/lib/ai";
 import { mediaStorage } from "@/lib/media";
+import { createLocationIqGeocoder } from "@/lib/payments/adapters";
 import { prisma } from "@/lib/prisma";
 
 import {
@@ -28,6 +29,7 @@ let cachedWorkers: TreeWorkers | undefined;
 
 function getTreeDeps(): TreeDeps {
   if (!cachedDeps) {
+    const locationIqToken = env.LOCATIONIQ_ACCESS_TOKEN;
     cachedDeps = {
       stores: createPrismaTreeStores(prisma),
       events: createInngestTreeEvents((event) => inngest.send(event)),
@@ -37,6 +39,12 @@ function getTreeDeps(): TreeDeps {
       },
       media: mediaStorage,
       visionScreener: treeVisionScreener,
+      geocoder: locationIqToken
+        ? createLocationIqGeocoder({
+            token: locationIqToken,
+            timeoutMs: 2000,
+          })
+        : undefined,
       revalidateApp: () => {
         revalidatePath("/app");
       },

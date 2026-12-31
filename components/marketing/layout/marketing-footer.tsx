@@ -2,7 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { socialsConfig } from "@/config/socials";
-import { ACTIVE_COUNTRIES, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { ModeToggle } from "@/components/common/mode-toggle";
 import PaymentButton from "@/components/payments/payment-button";
@@ -27,9 +27,8 @@ export function MarketingFooter({ className }: Props) {
             <BrandName />
             <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
               Plant trees where you live, check nearby trees with a fresh photo,
-              or fund local tree growth with Pi. Live on Pi Mainnet across{" "}
-              {ACTIVE_COUNTRIES} countries, with every tree and open pool
-              visible.
+              or fund local tree growth with Pi. Live on Pi Mainnet, with every
+              tree and open pool visible.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {socialsConfig.map(({ title, href, icon }) => (

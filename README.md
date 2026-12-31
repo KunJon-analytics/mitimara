@@ -1,74 +1,66 @@
-# MitiMara 🌿
+# MitiMara
 
-**MitiMara** is a decentralized platform that incentivizes tree planting and verification using Pi tokens. Our mission is to leverage blockchain technology and community participation to promote environmental sustainability and foster a greener future.
+MitiMara is a community-verified tree-planting app live on Pi Mainnet. Everyday planters log real trees on their phones, neighbors confirm nearby trees with fresh photos, and Pi donors fund open pools and local planting drives. Every tree pin, photo, verification, and payout balance is public.
 
-## Table of Contents
+Release 1 (three-stage verification and survival check-ins) and Release 2 (28-day Reward Epochs, open Revenue Pots, and Survival Escrow Local Bounties) are live on Pi Mainnet.
 
-- [Introduction](#introduction)
-- [Features](#features)
-- [Getting Started](#getting-started)
-- [Usage](#usage)
-- [Contributing](#contributing)
-- [License](#license)
-- [Contact](#contact)
+## What Is Live
 
-## Introduction
+- **Plant Trees:** Log a geolocated tree with a live photo and tree code, then confirm it through planting, 90-day, and one-year check-ins.
+- **Verify Nearby:** Neighbors within 2 km walk to a tree, take a fresh photo from within 150 m, and help confirm it. Rural and stalled cases escalate to a blind Steward Jury.
+- **Fund Real Growth:** Inbound Pi splits 70/5/5/20 across the Planter / Verifier Rewards, Community Policing, Referral, and Platform Development Revenue Pots.
+- **28-Day Reward Epochs:** Up to 25% of each active Revenue Pot funds verified work, policing, and referral shares each epoch, with caps, minimum claims, and rollover published in `/docs`.
+- **Local Bounties & Survival Escrow:** Organizers fund geographically bounded tree drives. Deposits of 10 Pi or more split net escrow 30% / 35% / 35% across planting, 90-day, and 1-year survival tranches.
+- **Open Books:** `/trees` and `/revenue-pots` expose live public telemetry without signing in.
 
-MitiMara aims to drive global tree-planting efforts by rewarding users for planting and verifying trees. By integrating with the Pi Network, users can earn Pi tokens as they contribute to environmental conservation.
+## Stack
 
-## Features
-
-- **User Registration and Authentication**: Secure sign-up and login using Pi Browser Wallet.
-- **Tree Planting Submission**: Users can submit photos and geolocation data of their planted trees.
-- **Community Verification**: Users verify tree planting submissions and earn Pi tokens for their efforts.
-- **Rewards System**: Smart contracts distribute Pi tokens to users for planting and verifying trees.
-- **User Profiles**: Track tree planting activities, earned rewards, and verification contributions.
+- Next.js 16 (App Router), TypeScript, Tailwind CSS
+- Prisma with PostgreSQL (Neon)
+- Inngest for background workflows
+- AI SDK for Tree Recommendations and the Mara Assistant
+- Vitest for tests
+- Botanical Monograph design system (semantic HSL tokens documented in [DESIGN.md](DESIGN.md))
 
 ## Getting Started
 
-### Prerequisites
+Requirements: Node.js 22 LTS or newer, `pnpm` 10+, and a PostgreSQL database.
 
-- Node.js (v22 LTS recommended)
-- pnpm (v10+)
-- Pi Browser Wallet
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev
+```
 
-### Installation
+Fill in `.env` from `.env.example` before starting the app. Never commit `.env*` files. The dev server runs at `http://localhost:3000`.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/KunJon-analytics/mitimara
-   ```
-2. Navigate to the project directory:
-   ```bash
-   cd mitimara
-   ```
-3. Install dependencies:
-   ```bash
-   pnpm install
-   ```
-4. Copy `.env.example` to `.env` and fill in the required values.
+For Pi Browser sandbox testing, run locally with your Pi Developer app's development URL (typically `http://localhost:3000`). Public staging and production deployments use HTTPS.
 
-## Usage
+## Scripts
 
-1. Start the development server:
-   ```bash
-   pnpm dev
-   ```
-2. Open your browser and navigate to `http://localhost:3000`.
+| Command | Purpose |
+| --- | --- |
+| `pnpm dev` | Start the Next.js development server |
+| `pnpm build` | Create a production build |
+| `pnpm lint` | Run ESLint |
+| `pnpm test` | Run the Vitest suite |
+| `pnpm exec tsc --noEmit` | Type-check the project |
 
-## Contributing
+## Branches and Releases
 
-Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTING.md) for more information.
+- `develop` tracks testnet and staging work.
+- `main` tracks Pi Mainnet releases.
+- Branch features off `develop` (`git checkout -b <type>/<name>`) and never commit directly to `main`.
+- Dependency changes, database migrations, and production deployments require explicit founder approval.
+
+## Documentation
+
+- [AGENTS.md](AGENTS.md) — contributor workflow, hard rules, and verification commands
+- [DESIGN.md](DESIGN.md) — Botanical Monograph design system
+- [GLOSSARY.md](GLOSSARY.md) — canonical domain terminology
+- `/docs` — exact verification, economy, bounty, policing, and payment rules (source in `content/docs`)
+- `/blog` — plain-English guides and updates
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
-## Contact
-
-For questions or feedback, please reach out to us at:
-
-- Email: kunjonng@gmail.com
-- Telegram: [MitiMara Community](https://t.me/mitimara_pi)
-
-Join us in making the world greener, one tree at a time! 🌍💚
+MIT. See [LICENSE](LICENSE).

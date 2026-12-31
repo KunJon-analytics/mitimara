@@ -16,7 +16,6 @@ import type {
 export const subscriptionConfig: Readonly<SubscriptionConfig> = Object.freeze({
   userPointsPerPi: 100,
   fee: 1,
-  treesPlantedPerPi: 9,
 });
 
 export const treeLogicConfig: Readonly<TreeLogicConfig> = Object.freeze({

@@ -135,7 +135,8 @@ export default function HowItWorks() {
               <TabsContent
                 key={stage.value}
                 value={stage.value}
-                className="mt-3"
+                forceMount
+                className="mt-3 data-[state=inactive]:hidden"
               >
                 <Card className="flex flex-col gap-5 p-5 sm:p-7">
                   <div className="flex flex-wrap items-start justify-between gap-4">

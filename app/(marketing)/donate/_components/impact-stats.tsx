@@ -1,28 +1,47 @@
 import { Card } from "@/components/ui/card";
-import { ACTIVE_COUNTRIES } from "@/config/site";
 import { getSiteStats } from "@/lib/queries";
 import { numberFormatter } from "@/lib/utils";
 
+function formatReservedClaimsPi(value: number): string {
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  });
+}
+
 export async function ImpactStats() {
-  const { trees, treeVerifications, users, totalBalance } =
-    await getSiteStats();
+  const {
+    treesSubmitted,
+    totalVerifications,
+    registeredUsers,
+    openPoolBalancePi,
+    reservedClaimsPi,
+    activeCountries,
+  } = await getSiteStats();
 
   const impactData = [
     {
-      value: numberFormatter(trees),
-      label: "Trees Planted",
+      value: numberFormatter(treesSubmitted),
+      label: "Trees Logged",
+      note: undefined as string | undefined,
     },
     {
-      value: numberFormatter(treeVerifications),
-      label: "Nearby Checks",
+      value: numberFormatter(totalVerifications),
+      label: "Tree Verifications",
+      note: undefined as string | undefined,
     },
     {
-      value: numberFormatter(users),
-      label: "Active Users",
+      value: numberFormatter(registeredUsers),
+      label: "Registered Users",
+      note: undefined as string | undefined,
     },
     {
-      value: `π ${(totalBalance ?? 0).toFixed(2)}`,
-      label: "Open Pi Pool",
+      value: `π ${openPoolBalancePi.toFixed(2)}`,
+      label: "Open Pi Pools",
+      note:
+        reservedClaimsPi > 0
+          ? `Plus π ${formatReservedClaimsPi(reservedClaimsPi)} reserved for open cycle claims`
+          : undefined,
     },
   ];
 
@@ -34,7 +53,9 @@ export async function ImpactStats() {
             Live on Pi Mainnet
           </h2>
           <span className="text-xs font-medium text-muted-foreground tabular-nums">
-            {ACTIVE_COUNTRIES} active countries · live counts from real work
+            {activeCountries > 0
+              ? `${activeCountries} active ${activeCountries === 1 ? "country" : "countries"} · live counts from real work`
+              : "Live counts from real work"}
           </span>
         </div>
 
@@ -47,6 +68,11 @@ export async function ImpactStats() {
               <dd className="order-1 font-serif text-3xl font-semibold tabular-nums text-foreground sm:text-4xl">
                 {stat.value}
               </dd>
+              {stat.note ? (
+                <dd className="order-3 text-xs leading-relaxed text-muted-foreground tabular-nums">
+                  {stat.note}
+                </dd>
+              ) : null}
             </Card>
           ))}
         </dl>

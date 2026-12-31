@@ -44,6 +44,7 @@ export function createLifecycleStore(
       longitude: number;
       speciesName?: string;
       localBountyId?: string;
+      countryCode?: string | null;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>> {
@@ -153,6 +154,7 @@ export function createLifecycleStore(
           planterId: input.callerId,
           latitude: input.latitude,
           longitude: input.longitude,
+          countryCode: input.countryCode ?? null,
           speciesName: input.speciesName ?? null,
           status: "PLANTED",
           localBountyId: bountyId ?? null,

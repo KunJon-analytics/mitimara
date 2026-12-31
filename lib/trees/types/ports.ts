@@ -1,5 +1,6 @@
 import type { MediaStorage } from "@/lib/media/types";
 import type { TreeVisionScreener } from "@/lib/ai/types";
+import type { GeocoderPort } from "@/lib/payments/types";
 
 import type {
   AiScreenVerdict,
@@ -68,6 +69,7 @@ export type TreeLifecycleStorePort = Readonly<{
       longitude: number;
       speciesName?: string;
       localBountyId?: string;
+      countryCode?: string | null;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>>;
@@ -566,6 +568,7 @@ export type TreeDeps = Readonly<{
     | "inspectAndValidateUpload"
   >;
   visionScreener?: TreeVisionScreener;
+  geocoder?: GeocoderPort;
   now?: () => Date;
   random?: () => number;
   revalidateApp?: () => void | Promise<void>;

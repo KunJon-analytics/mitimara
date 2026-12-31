@@ -1,5 +1,6 @@
 import { env } from "@/env.mjs";
 import { getBlogPosts, getDocPosts } from "@/lib/content/utils";
+import { getSiteStats } from "@/lib/queries";
 import { buildLlmsTxt } from "@/lib/seo/llms-txt";
 
 export async function GET() {
@@ -21,10 +22,13 @@ export async function GET() {
     summary: doc.metadata.summary,
   }));
 
+  const { activeCountries } = await getSiteStats();
+
   const body = buildLlmsTxt({
     baseUrl: env.NEXT_PUBLIC_APP_URL,
     posts,
     docs,
+    activeCountries,
   });
 
   return new Response(body, {
