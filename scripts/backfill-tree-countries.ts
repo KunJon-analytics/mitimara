@@ -6,7 +6,8 @@ import {
 import { prisma } from "@/lib/prisma";
 
 const RATE_LIMIT_MS = 1000;
-const REQUEST_TIMEOUT_MS = 2000;
+const REQUEST_TIMEOUT_MS = 8000;
+const MAX_ATTEMPTS = 2;
 
 type CliOptions = Readonly<{
   apply: boolean;
@@ -60,28 +61,40 @@ async function main(): Promise<number> {
     });
     scanned = trees.length;
 
+    const coordCache = new Map<string, string | null>();
     let requestsMade = 0;
     for (const tree of trees) {
-      if (requestsMade > 0) {
-        await sleep(RATE_LIMIT_MS);
-      }
-      requestsMade += 1;
-
+      const cacheKey = `${tree.latitude.toFixed(5)},${tree.longitude.toFixed(5)}`;
       let countryCode: string | null = null;
-      try {
-        const raw =
-          (await geocoder.reverseCountryCode?.({
-            latitude: tree.latitude,
-            longitude: tree.longitude,
-          })) ?? null;
-        countryCode = normalizeIsoCountryCode(raw);
-      } catch (error) {
-        failed += 1;
-        console.error(
-          `[failed] ${tree.id} (${tree.latitude}, ${tree.longitude}): reverse geocode failed`,
-          error,
-        );
-        continue;
+      if (coordCache.has(cacheKey)) {
+        countryCode = coordCache.get(cacheKey) ?? null;
+      } else {
+        try {
+          for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+            if (requestsMade > 0) {
+              await sleep(RATE_LIMIT_MS);
+            }
+            requestsMade += 1;
+
+            const raw =
+              (await geocoder.reverseCountryCode?.({
+                latitude: tree.latitude,
+                longitude: tree.longitude,
+              })) ?? null;
+            countryCode = normalizeIsoCountryCode(raw);
+            if (countryCode !== null) {
+              break;
+            }
+          }
+          coordCache.set(cacheKey, countryCode);
+        } catch (error) {
+          failed += 1;
+          console.error(
+            `[failed] ${tree.id} (${tree.latitude}, ${tree.longitude}): reverse geocode failed`,
+            error,
+          );
+          continue;
+        }
       }
 
       if (countryCode === null) {
