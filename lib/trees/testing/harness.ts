@@ -156,6 +156,7 @@ export type TestTreeHarnessOverrides = {
   config?: Partial<TreeConfig>;
   media?: TreeDeps["media"];
   visionScreener?: TreeDeps["visionScreener"];
+  geocoder?: TreeDeps["geocoder"];
   random?: TreeDeps["random"];
   now?: Date;
   revalidateApp?: () => void | Promise<void>;
@@ -207,6 +208,7 @@ export function createTestTreeHarness(
     config,
     media,
     visionScreener: overrides.visionScreener,
+    geocoder: overrides.geocoder,
     random: overrides.random,
     now,
     revalidateApp,

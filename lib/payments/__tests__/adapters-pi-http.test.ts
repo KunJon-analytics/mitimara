@@ -5,6 +5,7 @@ import {
   createLocationIqGeocoder,
   createPiPlatformAdapter,
 } from "@/lib/payments/adapters";
+import { normalizeIsoCountryCode } from "@/lib/payments/adapters/pi-http";
 import { PaymentPortError } from "@/lib/payments/types";
 import { makePaymentDto } from "./fixtures";
 
@@ -297,6 +298,102 @@ describe("createLocationIqGeocoder", () => {
     expect(url.searchParams.get("lat")).toBe("-1.2921");
     expect(url.searchParams.get("lon")).toBe("36.8219");
     expect(url.searchParams.get("format")).toBe("json");
+    expect(url.searchParams.get("addressdetails")).toBe("1");
+  });
+
+  it("reverseCountryCode requests addressdetails=1 and normalizes lowercase ISO-2", async () => {
+    const { fetchImpl, calls } = createFetchMock(() =>
+      jsonResponse({
+        display_name: "Lagos, Nigeria",
+        address: { country_code: "ng" },
+      }),
+    );
+    const geocoder = createLocationIqGeocoder({
+      token: "test-token",
+      fetchImpl,
+    });
+
+    await expect(
+      geocoder.reverseCountryCode!({ latitude: 6.5244, longitude: 3.3792 }),
+    ).resolves.toBe("NG");
+
+    const url = new URL(calls[0]!.url);
+    expect(url.origin).toBe("https://eu1.locationiq.com");
+    expect(url.pathname).toBe("/v1/reverse");
+    expect(url.searchParams.get("addressdetails")).toBe("1");
+    expect(url.searchParams.get("format")).toBe("json");
+  });
+
+  it("reverseCountryCode returns null for missing or malformed country_code", async () => {
+    for (const payload of [
+      { display_name: "No address" },
+      { address: {} },
+      { address: { country_code: null } },
+      { address: { country_code: "Nigeria" } },
+      { address: { country_code: "12" } },
+      { address: { country_code: "nga" } },
+    ]) {
+      const { fetchImpl } = createFetchMock(() => jsonResponse(payload));
+      const geocoder = createLocationIqGeocoder({
+        token: "test-token",
+        fetchImpl,
+      });
+      await expect(
+        geocoder.reverseCountryCode!({ latitude: 1, longitude: 2 }),
+      ).resolves.toBeNull();
+    }
+  });
+
+  it("reverseCountryCode returns null on HTTP non-OK, network errors, and timeouts", async () => {
+    const serverError = createFetchMock(() => statusResponse(500));
+    await expect(
+      createLocationIqGeocoder({
+        token: "t",
+        fetchImpl: serverError.fetchImpl,
+      }).reverseCountryCode!({ latitude: 1, longitude: 2 }),
+    ).resolves.toBeNull();
+
+    const networkError = createFetchMock(() => {
+      throw new Error("network down");
+    });
+    await expect(
+      createLocationIqGeocoder({
+        token: "t",
+        fetchImpl: networkError.fetchImpl,
+      }).reverseCountryCode!({ latitude: 1, longitude: 2 }),
+    ).resolves.toBeNull();
+
+    const hanging = createFetchMock(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new Error("aborted"));
+          });
+        }),
+    );
+    await expect(
+      createLocationIqGeocoder({
+        token: "t",
+        fetchImpl: hanging.fetchImpl,
+        timeoutMs: 5,
+      }).reverseCountryCode!({ latitude: 1, longitude: 2 }),
+    ).resolves.toBeNull();
+  });
+
+  it("reverse() still returns display_name unchanged", async () => {
+    const { fetchImpl } = createFetchMock(() =>
+      jsonResponse({
+        display_name: "Nairobi, Kenya",
+        address: { country_code: "ke" },
+      }),
+    );
+    const geocoder = createLocationIqGeocoder({
+      token: "test-token",
+      fetchImpl,
+    });
+    await expect(
+      geocoder.reverse({ latitude: -1.2921, longitude: 36.8219 }),
+    ).resolves.toBe("Nairobi, Kenya");
   });
 
   it("returns null on non-2xx, network errors, malformed bodies, and timeouts", async () => {
@@ -341,5 +438,19 @@ describe("createLocationIqGeocoder", () => {
         timeoutMs: 5,
       }).reverse({ latitude: 1, longitude: 2 }),
     ).resolves.toBeNull();
+  });
+});
+
+describe("normalizeIsoCountryCode", () => {
+  it("normalizes strict two-letter codes and rejects everything else", () => {
+    expect(normalizeIsoCountryCode("ng")).toBe("NG");
+    expect(normalizeIsoCountryCode("KE")).toBe("KE");
+    expect(normalizeIsoCountryCode(" k e ")).toBeNull();
+    expect(normalizeIsoCountryCode("Nigeria")).toBeNull();
+    expect(normalizeIsoCountryCode("12")).toBeNull();
+    expect(normalizeIsoCountryCode("nga")).toBeNull();
+    expect(normalizeIsoCountryCode(null)).toBeNull();
+    expect(normalizeIsoCountryCode(undefined)).toBeNull();
+    expect(normalizeIsoCountryCode(42)).toBeNull();
   });
 });

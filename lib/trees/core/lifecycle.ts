@@ -41,6 +41,19 @@ export function createTreeLifecycleOperations(
     },
   ): Promise<TreeResult<{ treeId: string }>> {
     try {
+      let countryCode: string | null = null;
+      if (deps.geocoder?.reverseCountryCode) {
+        try {
+          const resolved = await deps.geocoder.reverseCountryCode({
+            latitude: input.latitude,
+            longitude: input.longitude,
+          });
+          countryCode = typeof resolved === "string" ? resolved : null;
+        } catch {
+          countryCode = null;
+        }
+      }
+
       const result = await stores.lifecycle.createTree(
         {
           callerId: caller.id,
@@ -48,6 +61,7 @@ export function createTreeLifecycleOperations(
           longitude: input.longitude,
           speciesName: input.speciesName,
           localBountyId: input.localBountyId,
+          countryCode,
         },
         now(),
       );

@@ -73,6 +73,7 @@ export function makeTree(overrides: Partial<InMemoryTree> = {}): InMemoryTree {
     code: CODE,
     latitude: 1.5,
     longitude: 2.5,
+    countryCode: null,
     status: "PLANTED",
     additionalInfo: null,
     isAuthentic: false,
