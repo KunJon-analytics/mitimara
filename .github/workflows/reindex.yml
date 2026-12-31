@@ -1,0 +1,63 @@
+name: Reindex search engines
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reindex-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  reindex:
+    name: Notify IndexNow and optional GSC sitemap
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "10.1.0"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Notify search engines about changed URLs
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          INDEXNOW_API_KEY: ${{ secrets.INDEXNOW_API_KEY }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+        run: |
+          ZERO_SHA="0000000000000000000000000000000000000000"
+
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "$ZERO_SHA" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            mapfile -t CHANGED_FILES < <(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            mapfile -t CHANGED_FILES < <(git diff --name-only HEAD~1 HEAD)
+          else
+            CHANGED_FILES=(
+              "app/(marketing)/page.tsx"
+              "lib/seo/llms-txt.ts"
+              "app/llms.txt/route.ts"
+            )
+          fi
+
+          echo "Changed files considered for reindexing (${#CHANGED_FILES[@]}):"
+          printf '%s\n' "${CHANGED_FILES[@]}"
+
+          pnpm exec tsx scripts/notify-indexnow.ts "${CHANGED_FILES[@]}"
