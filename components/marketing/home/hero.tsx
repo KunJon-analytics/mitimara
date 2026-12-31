@@ -3,11 +3,17 @@ import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ACTIVE_COUNTRIES } from "@/config/site";
+import { getSiteStats } from "@/lib/queries";
 import NearestTreesButton from "@/app/app/(geo-needed)/verify-tree/_components/nearest-trees-button";
 import { LoginButton } from "../layout/login-button";
 
-export function Hero() {
+export async function Hero() {
+  const { activeCountries } = await getSiteStats();
+  const countryLabel =
+    activeCountries > 0
+      ? `${activeCountries} ${activeCountries === 1 ? "country" : "countries"}`
+      : null;
+
   return (
     <section className="border-b border-border bg-background">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
@@ -19,9 +25,10 @@ export function Hero() {
 
         <p className="max-w-[56ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
           Log a real tree on your phone, check a nearby tree with a fresh photo,
-          or fund local growth with Pi. MitiMara is live on Pi Mainnet across{" "}
-          {ACTIVE_COUNTRIES} countries, with every tree and open pool visible to
-          anyone.
+          or fund local growth with Pi. MitiMara is live on Pi Mainnet{" "}
+          {countryLabel
+            ? `across ${countryLabel}, with every tree and open pool visible to anyone.`
+            : "across communities worldwide, with every tree and open pool visible to anyone."}
         </p>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -65,8 +72,8 @@ export function Hero() {
             className="size-2 shrink-0 rounded-full bg-success"
           />
           <span>
-            Live on Pi Mainnet · {ACTIVE_COUNTRIES} countries · Public map &amp;
-            open pools
+            Live on Pi Mainnet{countryLabel ? ` · ${countryLabel}` : ""} · Public
+            map &amp; open pools
           </span>
         </p>
       </div>

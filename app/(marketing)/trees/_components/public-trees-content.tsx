@@ -6,16 +6,25 @@ import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import { LoginButton } from "@/components/marketing/layout/login-button";
 import { Button } from "@/components/ui/button";
 import { treeLogicConfig } from "@/config/rules";
-import { ACTIVE_COUNTRIES } from "@/config/site";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import { PublicTreesExplorer } from "./public-trees-explorer";
 import { PublicTreesView } from "./public-trees-view";
 
 type PublicTreesContentProps = {
   trees: TreeMapItemWithDistance[];
+  activeCountries: number;
+  treesSubmitted: number;
 };
 
-export function PublicTreesContent({ trees }: PublicTreesContentProps) {
+export function PublicTreesContent({
+  trees,
+  activeCountries,
+  treesSubmitted,
+}: PublicTreesContentProps) {
+  const countryLabel =
+    activeCountries > 0
+      ? `across ${activeCountries} ${activeCountries === 1 ? "country" : "countries"}`
+      : "around the world";
   const verifiedCount = trees.filter(
     (tree) =>
       (tree.status === "ESTABLISHED" || tree.status === "MATURED") &&
@@ -42,10 +51,10 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
         Live Trees Map
       </h1>
       <p className="max-w-[56ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
-        Real trees planted across {ACTIVE_COUNTRIES} countries, checked with
-        fresh photos by neighbors nearby. Open any tree to see its photos and
-        pinned location, or find one within{" "}
-        {treeLogicConfig.maxVerifierDistance} km to check yourself.
+        Real trees planted {countryLabel}, checked with fresh photos by
+        neighbors nearby. Open any tree to see its photos and pinned location,
+        or find one within {treeLogicConfig.maxVerifierDistance} km to check
+        yourself.
       </p>
       <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
         <Suspense
@@ -83,6 +92,8 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
         <PublicTreesView
           trees={trees}
           totalCounts={totalCounts}
+          activeCountries={activeCountries}
+          treesSubmitted={treesSubmitted}
           breadcrumbs={breadcrumbs}
           hero={hero}
           interactive={false}
@@ -92,6 +103,8 @@ export function PublicTreesContent({ trees }: PublicTreesContentProps) {
       <PublicTreesExplorer
         trees={trees}
         totalCounts={totalCounts}
+        activeCountries={activeCountries}
+        treesSubmitted={treesSubmitted}
         breadcrumbs={breadcrumbs}
         hero={hero}
       />

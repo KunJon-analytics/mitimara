@@ -21,6 +21,8 @@ import { PublicTreesView } from "./public-trees-view";
 type PublicTreesExplorerProps = {
   trees: TreeMapItemWithDistance[];
   totalCounts: { all: number; verifying: number; verified: number };
+  activeCountries: number;
+  treesSubmitted: number;
   breadcrumbs: ReactNode;
   hero: ReactNode;
 };
@@ -90,6 +92,8 @@ function applyPublicTreeFilters(
 export function PublicTreesExplorer({
   trees,
   totalCounts,
+  activeCountries,
+  treesSubmitted,
   breadcrumbs,
   hero,
 }: PublicTreesExplorerProps) {
@@ -175,6 +179,8 @@ export function PublicTreesExplorer({
     <PublicTreesView
       trees={visibleTrees}
       totalCounts={totalCounts}
+      activeCountries={activeCountries}
+      treesSubmitted={treesSubmitted}
       counts={counts}
       activeStatus={status}
       hasLocation={isValidCoordinate(latitude, longitude)}

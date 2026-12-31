@@ -19,11 +19,7 @@ import {
   referralRewardPot,
   treeRewardPot,
 } from "@/lib/pots/constants";
-import {
-  getActiveRewardEpoch,
-  getPublicOpenPots,
-  getReservedEpochClaimsPi,
-} from "@/lib/queries";
+import { getActiveRewardEpoch, getSiteStats } from "@/lib/queries";
 import { computePotProgressPercent } from "@/lib/queries/rules";
 
 function formatBudget(value: number): string {
@@ -37,15 +33,15 @@ function formatBudget(value: number): string {
 }
 
 export default async function Pots() {
-  const [pots, activeEpoch, reservedClaimsPi] = await Promise.all([
-    getPublicOpenPots(),
+  const [siteStats, activeEpoch] = await Promise.all([
+    getSiteStats(),
     getActiveRewardEpoch(),
-    getReservedEpochClaimsPi(),
   ]);
-  const sortedPots = [...pots].sort(
+  const sortedPots = [...siteStats.pots].sort(
     (a, b) => b.revenueFraction - a.revenueFraction
   );
-  const totalBalance = sortedPots.reduce((sum, pot) => sum + pot.balance, 0);
+  const totalBalance = siteStats.openPoolBalancePi;
+  const reservedClaimsPi = siteStats.reservedClaimsPi;
   const releasePct = Math.round(
     epochEconomyConfig.potReleaseFraction * 100
   );

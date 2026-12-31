@@ -355,10 +355,16 @@ export type EpochRewardsSummaryQueryData = {
 };
 
 export type SiteStats = {
-  users: number;
-  trees: number;
-  treeVerifications: number;
-  totalBalance: number;
+  treesSubmitted: number;
+  treesPublicListed: number;
+  treesConfirmedPlanting: number;
+  treesSurvived90d: number;
+  treesSurvived365d: number;
+  totalVerifications: number;
+  registeredUsers: number;
+  openPoolBalancePi: number;
+  reservedClaimsPi: number;
+  activeCountries: number;
   pots: PublicPot[];
 };
 

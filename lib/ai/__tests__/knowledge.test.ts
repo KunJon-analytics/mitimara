@@ -18,7 +18,7 @@ describe("buildLiveRulesFactSheet", () => {
     expect(doc.layer).toBe("technical");
 
     expect(doc.content).toContain("live on Pi Mainnet");
-    expect(doc.content).toContain("29 countries");
+    expect(doc.content).not.toContain("29 countries");
     expect(doc.content).toContain("Trust-tier-adjusted stakes");
     expect(doc.content).toContain("Flat operational fees");
     expect(doc.content).toContain("5 base points");
@@ -39,6 +39,19 @@ describe("buildLiveRulesFactSheet", () => {
     expect(doc.content).toContain("5% Referral Rewards Pot");
     expect(doc.content).toContain("20% Platform Development Pot");
     expect(doc.content).toContain("28 days");
+  });
+
+  it("renders a live country count only when positive and never prints zero countries", () => {
+    expect(buildLiveRulesFactSheet(7).content).toContain(
+      "live on Pi Mainnet across 7 countries.",
+    );
+    expect(buildLiveRulesFactSheet(0).content).toContain(
+      "live on Pi Mainnet.",
+    );
+    expect(buildLiveRulesFactSheet(0).content).not.toContain("0 countries");
+    expect(buildLiveRulesFactSheet(0).content).not.toContain(
+      "undefined countries",
+    );
   });
 });
 
