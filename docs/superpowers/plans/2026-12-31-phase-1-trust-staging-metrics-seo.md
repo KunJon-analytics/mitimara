@@ -17,7 +17,7 @@
 - **Env-free config modules:** Keep `config/site.ts`, `config/rules.ts`, and `inngest/client.ts` 100% env-free per `config/__tests__/env-isolation.test.ts`.
 - **Design & copy guardrails:** Follow `DESIGN.md` Botanical Monograph rules (semantic HSL tokens only, flat `1px` hairlines, zero drop shadows/backdrop-blur/eyebrows/hardcoded hexes/Unicode emoji icons, `tabular-nums`, `text-xs` `12px` floor), `GLOSSARY.md` canonical terms, and `.agents/product-marketing.md` Layer 1 plain English.
 - **Secrets & DB safety:** Never read, modify, or commit `.env*` files (`.env.example` and `env.mjs` only). Never connect Neon MCP to production without explicit founder approval. Ask first before running Prisma migrations or DB backfills.
-- **Model split & privacy:** Branch `feat/phase-1-trust-staging-seo` off `develop`. Delegate implementation to OpenCode Go `opencode-go/deepseek-v4.1-flash` (`variant: "high"`), per-task cross-review to `opencode-go/muse-ember-1.1` (`variant: "medium"`), visual UI review to `opencode-go/muse-ember-1.1` (`variant: "high"`), and whole-branch review to `opencode-go/glm-5.3-flash` (`variant: "high"`). Never use `*-free`, `*-contributor*`, or `opencode-go/glm-5.4`.
+- **Model split & privacy:** Branch `feat/phase-1-trust-staging-seo` off `develop`. Delegate implementation to OpenCode Go `opencode-go/deepseek-v4.1-flash` (`variant: "high"`), per-task cross-review to `opencode-go/muse-ember-1.1` (`variant: "medium"`), visual UI review to `opencode-go/muse-ember-1.1` (`variant: "high"`), and whole-branch review to `opencode-go/subq-savant-1.5` (`variant: "high"`). Never use `*-free`, `*-contributor*`, or `opencode-go/glm-5.4`.
 - **Legal jurisdiction wording (`content/legal/terms.mdx:99`):** Remove `"EU laws ... courts in that location"` and replace with a clean Good-Faith Informal Resolution & Applicable Law clause with zero dangling placeholder jurisdiction.
 
 ## Review Focus
@@ -462,7 +462,7 @@ Expected: empty output.
 
 Inspect Light (Herbarium Warmth) + Dark (Deep Canopy Night) at mobile (`375px`) and desktop (`1280px`) for: staging banner spacing over sticky header, unified metric tiles on `/` & `/donate` & `/trees` & `/revenue-pots`, `HowItWorks` tabs (zero hidden spacing artifact), and native `<details>` FAQs.
 
-- [ ] **Step 4: Delegate whole-branch cross-family review (`opencode-go/glm-5.3-flash`, `variant: "high"`)**
+- [ ] **Step 4: Delegate whole-branch cross-family review (`opencode-go/subq-savant-1.5`, `variant: "high"`)**
 
 Pass full `git diff develop...HEAD`, this plan, and all Review Focus items. Escalate the Prisma migration (`Tree.countryCode`) to **Antigravity `gemini-helium` (`high`)** before merging if any schema question arises.
 

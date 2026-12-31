@@ -34,13 +34,13 @@ Operational guide for running **Antigravity (planning + high-stakes merges)** wi
 | **Build, Small Edits, Frontend & Debug** | `opencode`: `opencode-go/deepseek-v4.1-flash` | `variant: "high"` (`"max"` for subtle bugs) | — | Never `"low"` (`<bos>` glitches). Pair UI work with `impeccable`. |
 | **Explore / Research** *(read-only)* | `opencode`: `opencode-go/muse-ember-1.1` | `variant: "medium"` | — | Require exact `file:line` citations. |
 | **Fast / Per-Task Cross-Review** | `opencode`: `opencode-go/muse-ember-1.1` | `variant: "medium"` | — | Cross-family from DeepSeek builder. |
-| **Heavy Code Review** *(whole-branch)* | `opencode`: `opencode-go/glm-5.3-flash` | `variant: "high"` | — | Standard/complex merges. |
+| **Heavy Code Review** *(whole-branch)* | `opencode`: `opencode-go/subq-savant-1.5` | `variant: "high"` | `opencode`: `opencode-go/glm-5.3-flash` (`variant: "high"`) | Standard/complex merges. |
 | **UI / Visual / Screenshot Review** | `opencode`: `opencode-go/muse-ember-1.1` | `variant: "high"` | `opencode`: `opencode-go/glm-5.3-flash` (`variant: "high"`) | Inspect rendered screenshots directly. Never text-only `glm-5.3`. |
 | **High-Stakes Merge Review** | `antigravity`: `gemini-helium` | `thought_level: "high"` | `opencode`: `opencode-go/glm-5.3` (`variant: "high"`, code-only — only if Antigravity is unavailable) | Pi money/settlement (`lib/payments/`), Pi UIDs, auth/session, access control, Inngest idempotency, Prisma schema/migrations. |
 
 - **Design-It-Twice** *(genuine interface ambiguity only)*: 3 OpenCode Go families — `deepseek-v4.1-flash` (`high`) + `glm-5.3-flash` (`high`) + `muse-ember-1.1` (`high`). Never spend Antigravity quota here.
 - **Blocked:** `opencode-go/glm-5.4` (too expensive), plus all `*-free` / `*-contributor*` models (`opencode/muse-ember-1.1-free`, `opencode-go/beam-contributor`, etc.).
-- **Option bounds:** `deepseek-v4.1-flash` / `glm-5.3` / `glm-5.3-flash` → `variant`: `low` | `high` | `max`; `muse-ember-1.1` → `variant`: `minimal` | `low` | `medium` | `high` | `xhigh` | `max`; `claude-opus-5-5` → `thought_level`: `low` | `medium` | `high`; `gemini-4-neon` / `gemini-helium` → `thought_level`: `low` | `medium` | `high` | `xhigh`.
+- **Option bounds:** `deepseek-v4.1-flash` / `glm-5.3` / `glm-5.3-flash` / `subq-savant-1.5` → `variant`: `low` | `high` | `max`; `muse-ember-1.1` → `variant`: `minimal` | `low` | `medium` | `high` | `xhigh` | `max`; `claude-opus-5-5` → `thought_level`: `low` | `medium` | `high`; `gemini-4-neon` / `gemini-helium` → `thought_level`: `low` | `medium` | `high` | `xhigh`.
 
 ### Step 3 — Dispatch via `delegate_task` (vs `invoke_subagent`)
 - Call `orchestrator_capabilities` once per thread before the first `delegate_task`.
