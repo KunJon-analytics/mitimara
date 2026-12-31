@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { siteConfig } from "@/config/site";
 import { env } from "@/env.mjs";
+import { isStagingRuntime } from "@/lib/seo/environment";
 
 export const TITLE = siteConfig.name;
 export const DEFAULT_HOME_TITLE =
@@ -15,6 +16,9 @@ export const defaultMetadata: Metadata = {
   },
   description: DESCRIPTION,
   metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
+  robots: isStagingRuntime()
+    ? { index: false, follow: false }
+    : { index: true, follow: true },
 };
 
 export const twitterMetadata: Metadata["twitter"] = {
