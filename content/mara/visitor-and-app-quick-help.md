@@ -8,7 +8,7 @@ audience: "app"
 
 ## What is MitiMara?
 
-MitiMara is a Pi Mainnet app where people plant trees, neighbors check nearby trees with a fresh photo, and Pi donors fund real growth, all visible on a public map. Plant, Verify Nearby, Fund Real Growth: the app is live on Pi Mainnet across 29 countries, and every planted tree, photo, and payout can be inspected by anyone.
+MitiMara is a Pi Mainnet app where people plant trees, neighbors check nearby trees with a fresh photo, and Pi donors fund real growth, all visible on a public map. Plant, Verify Nearby, Fund Real Growth: the app is live on Pi Mainnet across communities worldwide, and every planted tree, photo, and payout can be inspected by anyone.
 
 ## How do I plant my first tree?
 

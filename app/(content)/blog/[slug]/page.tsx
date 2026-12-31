@@ -90,6 +90,7 @@ export default async function ContentPage({ params }: ContentPageProps) {
           title: blogPosts.metadata.title,
           summary: blogPosts.metadata.summary,
           publishedAt: blogPosts.metadata.publishedAt,
+          updatedAt: blogPosts.metadata.updatedAt,
           image: blogPosts.metadata.image,
         })}
       />

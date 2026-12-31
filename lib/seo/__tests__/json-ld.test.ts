@@ -178,6 +178,36 @@ describe("buildBlogPostingJsonLd", () => {
       "@type": "BreadcrumbList",
     });
   });
+
+  it("emits dateModified from updatedAt while preserving datePublished", () => {
+    const doc = buildBlogPostingJsonLd(BASE, {
+      slug: "how-to-plant-a-tree",
+      title: "How to Plant a Tree",
+      summary: "Step-by-step guide.",
+      publishedAt: "2025-01-14",
+      updatedAt: "2026-12-31",
+    });
+
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "BlogPosting",
+      datePublished: "2025-01-14",
+      dateModified: "2026-12-31",
+    });
+  });
+
+  it("falls back to publishedAt for dateModified when updatedAt is omitted", () => {
+    const doc = buildBlogPostingJsonLd(BASE, {
+      slug: "how-to-plant-a-tree",
+      title: "How to Plant a Tree",
+      summary: "Step-by-step guide.",
+      publishedAt: "2025-01-14",
+    });
+
+    expect(doc["@graph"][0]).toMatchObject({
+      datePublished: "2025-01-14",
+      dateModified: "2025-01-14",
+    });
+  });
 });
 
 describe("buildDocsDirectoryJsonLd", () => {
@@ -248,5 +278,35 @@ describe("buildDocArticleJsonLd", () => {
     });
 
     expect(doc["@graph"][0]).not.toHaveProperty("articleSection");
+  });
+
+  it("emits dateModified from updatedAt while preserving datePublished", () => {
+    const doc = buildDocArticleJsonLd(BASE, {
+      slug: "verification-and-survival",
+      title: "Verification and Survival Rules",
+      summary: "Exact verification rules.",
+      publishedAt: "2025-01-14",
+      updatedAt: "2026-12-31",
+    });
+
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "TechArticle",
+      datePublished: "2025-01-14",
+      dateModified: "2026-12-31",
+    });
+  });
+
+  it("falls back to publishedAt for dateModified when updatedAt is omitted", () => {
+    const doc = buildDocArticleJsonLd(BASE, {
+      slug: "points-and-rewards",
+      title: "Points and Rewards",
+      summary: "Exact economy rules.",
+      publishedAt: "2026-12-28",
+    });
+
+    expect(doc["@graph"][0]).toMatchObject({
+      datePublished: "2026-12-28",
+      dateModified: "2026-12-28",
+    });
   });
 });
