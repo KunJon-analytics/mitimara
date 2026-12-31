@@ -1,12 +1,6 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import {
   STARTER_POINTS,
   epochEconomyConfig,
@@ -124,21 +118,20 @@ export function FAQs() {
           </div>
 
           <div className="lg:col-span-8">
-            <Accordion
-              type="single"
-              collapsible
-              className="w-full rounded-xl border border-border bg-card px-4 text-card-foreground sm:px-6"
-            >
-              {content.map((faq, i) => (
-                <AccordionItem
+            <div className="w-full rounded-xl border border-border bg-card px-4 text-card-foreground sm:px-6">
+              {content.map((faq) => (
+                <details
                   key={faq.question}
-                  value={`item-${i}`}
-                  className="border-b border-border last:border-b-0"
+                  className="group border-b border-border last:border-b-0"
                 >
-                  <AccordionTrigger className="py-4 text-left text-base font-medium text-foreground hover:no-underline">
-                    {faq.question}
-                  </AccordionTrigger>
-                  <AccordionContent className="pb-5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
+                    <span>{faq.question}</span>
+                    <ChevronDown
+                      className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className="pb-5 text-sm leading-relaxed text-muted-foreground">
                     <p className="max-w-[65ch]">{faq.answer}</p>
                     {faq.link ? (
                       <Link
@@ -149,10 +142,10 @@ export function FAQs() {
                         <ArrowUpRight className="size-4" aria-hidden="true" />
                       </Link>
                     ) : null}
-                  </AccordionContent>
-                </AccordionItem>
+                  </div>
+                </details>
               ))}
-            </Accordion>
+            </div>
           </div>
         </div>
       </div>
