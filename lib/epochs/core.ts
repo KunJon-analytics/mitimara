@@ -1,6 +1,5 @@
 import { addDays } from "date-fns";
 
-import { epochEconomyConfig } from "@/config/rules";
 import { floorToStroops, STROOP_SCALE } from "@/lib/payments/rules";
 import { formatEpochPayoutMemo } from "@/lib/payments/rules/memos";
 import type { PaymentCaller, Settled } from "@/lib/payments/types";
@@ -14,6 +13,7 @@ import {
   buildEpochEventId,
   computePoolBudgetPi,
   planEpochPoolSettlement,
+  resolveEpochRuleSnapshot,
 } from "./rules";
 import {
   EPOCH_POOLS,
@@ -90,7 +90,8 @@ export type PlanDueEpochCloseInput = Readonly<{
 export function planDueEpochClose(
   input: PlanDueEpochCloseInput,
 ): EpochClosePlan {
-  const expiresAt = addDays(input.now, epochEconomyConfig.claimExpiryDays);
+  const ruleSnapshot = resolveEpochRuleSnapshot(input.epoch);
+  const expiresAt = addDays(input.now, ruleSnapshot.claimExpiryDays);
   const sharesByPool: Record<EpochPool, EpochUserShare[]> = {
     WORK: [],
     POLICING: [],
@@ -128,6 +129,7 @@ export function planDueEpochClose(
       budgetPi,
       userShares: sharesByPool[pool],
       expiresAt,
+      ruleSnapshot,
     });
 
     const afterStroops = Math.max(
@@ -171,13 +173,19 @@ export function planDueEpochClose(
     nextEpoch: {
       epochNumber: input.epoch.epochNumber + 1,
       startsAt: nextStartsAt,
-      endsAt: addDays(
-        nextStartsAt,
-        epochEconomyConfig.epochDurationDays,
+      endsAt: addDays(nextStartsAt, ruleSnapshot.epochDurationDays),
+      workBudgetPi: computePoolBudgetPi(
+        pools.WORK.potBalanceAfterPi,
+        ruleSnapshot,
       ),
-      workBudgetPi: computePoolBudgetPi(pools.WORK.potBalanceAfterPi),
-      policingBudgetPi: computePoolBudgetPi(pools.POLICING.potBalanceAfterPi),
-      referralBudgetPi: computePoolBudgetPi(pools.REFERRAL.potBalanceAfterPi),
+      policingBudgetPi: computePoolBudgetPi(
+        pools.POLICING.potBalanceAfterPi,
+        ruleSnapshot,
+      ),
+      referralBudgetPi: computePoolBudgetPi(
+        pools.REFERRAL.potBalanceAfterPi,
+        ruleSnapshot,
+      ),
     },
   };
 }
@@ -274,6 +282,7 @@ export function buildActiveEpochSummary(
   }
 
   const budgets = epochBudgets(epoch);
+  const ruleSnapshot = resolveEpochRuleSnapshot(epoch);
   const totalShares: Record<EpochPool, number> = emptyPoolTotals();
   const effectiveRatePi: Record<EpochPool, number> = emptyPoolTotals();
   const poolPlans: Record<
@@ -293,6 +302,7 @@ export function buildActiveEpochSummary(
         shares: share.shares,
       })),
       expiresAt: epoch.endsAt,
+      ruleSnapshot,
     });
     poolPlans[pool] = plan;
     effectiveRatePi[pool] = plan.effectiveRate;

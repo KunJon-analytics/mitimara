@@ -119,7 +119,8 @@ export default function QuickLinks() {
               </span>
               , and{" "}
               <span className="font-semibold tabular-nums text-foreground">
-                {epochShareWeights.localVerify} check shares
+                {epochShareWeights.localVerifyPlanting} check shares (
+                {epochShareWeights.localVerifySurvival} on survival checks)
               </span>{" "}
               for the {epochEconomyConfig.epochDurationDays}-day payout cycle.
             </p>

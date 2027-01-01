@@ -8,6 +8,7 @@ import {
   planDueEpochClose,
   stroopIntegerToPi,
 } from "./core";
+import { buildCurrentEpochRuleSnapshot } from "./rules";
 import {
   EPOCH_POOLS,
   type EpochClaimDecision,
@@ -33,6 +34,16 @@ function cloneDate(value: Date): Date {
   return new Date(value.getTime());
 }
 
+function cloneSnapshotJson(value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === "object") {
+    return JSON.parse(JSON.stringify(value)) as unknown;
+  }
+  return value;
+}
+
 export type InMemoryEpoch = {
   id: string;
   epochNumber: number;
@@ -42,6 +53,17 @@ export type InMemoryEpoch = {
   workBudgetPi: number;
   policingBudgetPi: number;
   referralBudgetPi: number;
+  workCapPerSharePi: number | null;
+  policingCapPerSharePi: number | null;
+  referralCapPerSharePi: number | null;
+  minPotPi: number | null;
+  potReleaseFraction: number | null;
+  concentrationCap: number | null;
+  concentrationMinEarners: number | null;
+  minClaimPi: number | null;
+  claimExpiryDays: number | null;
+  epochDurationDays: number | null;
+  workWeightsJson: unknown;
   settledAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -155,6 +177,17 @@ export type InMemoryEpochSeed = {
   workBudgetPi?: number;
   policingBudgetPi?: number;
   referralBudgetPi?: number;
+  workCapPerSharePi?: number | null;
+  policingCapPerSharePi?: number | null;
+  referralCapPerSharePi?: number | null;
+  minPotPi?: number | null;
+  potReleaseFraction?: number | null;
+  concentrationCap?: number | null;
+  concentrationMinEarners?: number | null;
+  minClaimPi?: number | null;
+  claimExpiryDays?: number | null;
+  epochDurationDays?: number | null;
+  workWeightsJson?: unknown;
   settledAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
@@ -241,6 +274,7 @@ function cloneEpoch(epoch: InMemoryEpoch): InMemoryEpoch {
     ...epoch,
     startsAt: cloneDate(epoch.startsAt),
     endsAt: cloneDate(epoch.endsAt),
+    workWeightsJson: cloneSnapshotJson(epoch.workWeightsJson),
     settledAt: epoch.settledAt ? cloneDate(epoch.settledAt) : null,
     createdAt: cloneDate(epoch.createdAt),
     updatedAt: cloneDate(epoch.updatedAt),
@@ -507,6 +541,17 @@ export function createInMemoryEpochStore(
       workBudgetPi: epochSeed.workBudgetPi ?? 0,
       policingBudgetPi: epochSeed.policingBudgetPi ?? 0,
       referralBudgetPi: epochSeed.referralBudgetPi ?? 0,
+      workCapPerSharePi: epochSeed.workCapPerSharePi ?? null,
+      policingCapPerSharePi: epochSeed.policingCapPerSharePi ?? null,
+      referralCapPerSharePi: epochSeed.referralCapPerSharePi ?? null,
+      minPotPi: epochSeed.minPotPi ?? null,
+      potReleaseFraction: epochSeed.potReleaseFraction ?? null,
+      concentrationCap: epochSeed.concentrationCap ?? null,
+      concentrationMinEarners: epochSeed.concentrationMinEarners ?? null,
+      minClaimPi: epochSeed.minClaimPi ?? null,
+      claimExpiryDays: epochSeed.claimExpiryDays ?? null,
+      epochDurationDays: epochSeed.epochDurationDays ?? null,
+      workWeightsJson: cloneSnapshotJson(epochSeed.workWeightsJson),
       settledAt: epochSeed.settledAt ? cloneDate(epochSeed.settledAt) : null,
       createdAt,
       updatedAt: epochSeed.updatedAt
@@ -798,6 +843,17 @@ export function createInMemoryEpochStore(
           workBudgetPi: active.workBudgetPi,
           policingBudgetPi: active.policingBudgetPi,
           referralBudgetPi: active.referralBudgetPi,
+          workCapPerSharePi: active.workCapPerSharePi,
+          policingCapPerSharePi: active.policingCapPerSharePi,
+          referralCapPerSharePi: active.referralCapPerSharePi,
+          minPotPi: active.minPotPi,
+          potReleaseFraction: active.potReleaseFraction,
+          concentrationCap: active.concentrationCap,
+          concentrationMinEarners: active.concentrationMinEarners,
+          minClaimPi: active.minClaimPi,
+          claimExpiryDays: active.claimExpiryDays,
+          epochDurationDays: active.epochDurationDays,
+          workWeightsJson: cloneSnapshotJson(active.workWeightsJson),
         },
         shares,
         userClaims,
@@ -932,6 +988,17 @@ export function createInMemoryEpochStore(
             workBudgetPi: epoch.workBudgetPi,
             policingBudgetPi: epoch.policingBudgetPi,
             referralBudgetPi: epoch.referralBudgetPi,
+            workCapPerSharePi: epoch.workCapPerSharePi,
+            policingCapPerSharePi: epoch.policingCapPerSharePi,
+            referralCapPerSharePi: epoch.referralCapPerSharePi,
+            minPotPi: epoch.minPotPi,
+            potReleaseFraction: epoch.potReleaseFraction,
+            concentrationCap: epoch.concentrationCap,
+            concentrationMinEarners: epoch.concentrationMinEarners,
+            minClaimPi: epoch.minClaimPi,
+            claimExpiryDays: epoch.claimExpiryDays,
+            epochDurationDays: epoch.epochDurationDays,
+            workWeightsJson: cloneSnapshotJson(epoch.workWeightsJson),
           },
           shares: activeShares,
           potBalances: readPotBalances(draft),
@@ -1009,6 +1076,7 @@ export function createInMemoryEpochStore(
             nextEpochId = `${nextBaseId}-${nextSuffix}`;
             nextSuffix += 1;
           }
+          const nextSnapshot = buildCurrentEpochRuleSnapshot();
           draft.epochs.set(nextEpochId, {
             id: nextEpochId,
             epochNumber: plan.nextEpoch.epochNumber,
@@ -1018,6 +1086,17 @@ export function createInMemoryEpochStore(
             workBudgetPi: plan.nextEpoch.workBudgetPi,
             policingBudgetPi: plan.nextEpoch.policingBudgetPi,
             referralBudgetPi: plan.nextEpoch.referralBudgetPi,
+            workCapPerSharePi: nextSnapshot.workCapPerSharePi,
+            policingCapPerSharePi: nextSnapshot.policingCapPerSharePi,
+            referralCapPerSharePi: nextSnapshot.referralCapPerSharePi,
+            minPotPi: nextSnapshot.minPotPi,
+            potReleaseFraction: nextSnapshot.potReleaseFraction,
+            concentrationCap: nextSnapshot.concentrationCap,
+            concentrationMinEarners: nextSnapshot.concentrationMinEarners,
+            minClaimPi: nextSnapshot.minClaimPi,
+            claimExpiryDays: nextSnapshot.claimExpiryDays,
+            epochDurationDays: nextSnapshot.epochDurationDays,
+            workWeightsJson: cloneSnapshotJson(nextSnapshot.workWeightsJson),
             settledAt: null,
             createdAt: cloneDate(nowDate),
             updatedAt: cloneDate(nowDate),

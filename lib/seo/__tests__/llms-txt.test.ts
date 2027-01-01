@@ -40,6 +40,14 @@ describe("buildLlmsTxt", () => {
       `${epochShareWeights.planting} / ${epochShareWeights.survival90d} / ${epochShareWeights.survival365d}`,
     );
     expect(text).toContain(
+      `${epochShareWeights.localVerifyPlanting} local verify on \`PLANTING\``,
+    );
+    expect(text).toContain(
+      `${epochShareWeights.localVerifySurvival} on \`SURVIVAL_90D\` / \`SURVIVAL_365D\``,
+    );
+    expect(text).toContain(`${epochShareWeights.juryVerify} jury verify`);
+    expect(text).toContain(`${epochShareWeights.honeypotPass} honeypot pass`);
+    expect(text).toContain(
       `Days ${survivalWindowConfig.day90OpenDays}–${survivalWindowConfig.day90CloseDays}`,
     );
     expect(text).toContain(

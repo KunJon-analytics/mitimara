@@ -18,6 +18,7 @@ import type {
   CaptureWarningCode,
   MediaDeleteEvent,
 } from "@/lib/media/types";
+import type { EpochShareWeights } from "@/types/config";
 
 export type {
   AiScreenVerdict,
@@ -532,6 +533,7 @@ export type AdditionalTrancheReversalSnapshot = Readonly<{
 
 export type ReportResolutionSnapshot = Readonly<{
   openEpochId?: string | null;
+  openEpochWeights?: Partial<EpochShareWeights> | null;
   report: Readonly<{
     id: string;
     status: TreeReportStatus;
@@ -621,6 +623,7 @@ export type SurvivalMilestoneStage = "SURVIVAL_90D" | "SURVIVAL_365D";
 
 export type MilestoneSettlementSnapshot = Readonly<{
   openEpochId?: string | null;
+  openEpochWeights?: Partial<EpochShareWeights> | null;
   milestone: Readonly<{
     id: string;
     treeId: string;

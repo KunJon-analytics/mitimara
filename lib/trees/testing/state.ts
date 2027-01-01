@@ -71,6 +71,17 @@ export type InMemoryRewardEpoch = {
   workBudgetPi: number;
   policingBudgetPi: number;
   referralBudgetPi: number;
+  workCapPerSharePi?: number | null;
+  policingCapPerSharePi?: number | null;
+  referralCapPerSharePi?: number | null;
+  minPotPi?: number | null;
+  potReleaseFraction?: number | null;
+  concentrationCap?: number | null;
+  concentrationMinEarners?: number | null;
+  minClaimPi?: number | null;
+  claimExpiryDays?: number | null;
+  epochDurationDays?: number | null;
+  workWeightsJson?: unknown;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -398,11 +409,22 @@ function cloneBounty(bounty: InMemoryLocalBounty): InMemoryLocalBounty {
   };
 }
 
+function cloneSnapshotJson(value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === "object") {
+    return JSON.parse(JSON.stringify(value)) as unknown;
+  }
+  return value;
+}
+
 function cloneRewardEpoch(epoch: InMemoryRewardEpoch): InMemoryRewardEpoch {
   return {
     ...epoch,
     startsAt: cloneDate(epoch.startsAt),
     endsAt: cloneDate(epoch.endsAt),
+    workWeightsJson: cloneSnapshotJson(epoch.workWeightsJson),
     createdAt: epoch.createdAt ? cloneDate(epoch.createdAt) : cloneDate(epoch.startsAt),
     updatedAt: epoch.updatedAt ? cloneDate(epoch.updatedAt) : cloneDate(epoch.startsAt),
   };

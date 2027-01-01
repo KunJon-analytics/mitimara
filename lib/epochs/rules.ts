@@ -1,5 +1,6 @@
-import { epochEconomyConfig } from "@/config/rules";
+import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import { floorToStroops, STROOP_SCALE } from "@/lib/payments/rules";
+import type { EpochShareWeights } from "@/types/config";
 
 import type {
   EpochEventIds,
@@ -7,6 +8,8 @@ import type {
   EpochPoolSettlementPlan,
   EpochPayoutClaimPlan,
   EpochRolloverPlan,
+  EpochRuleSnapshot,
+  RewardEpochSnapshotColumns,
 } from "./types";
 
 const STROOP_EPSILON = 1e-7;
@@ -15,15 +18,128 @@ function toStroops(amountPi: number): number {
   return Math.round(floorToStroops(amountPi) * STROOP_SCALE);
 }
 
-export function computePoolBudgetPi(potBalance: number): number {
-  if (
-    !Number.isFinite(potBalance) ||
-    potBalance < epochEconomyConfig.minActivePotPi
-  ) {
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readFiniteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function readNonNegativeNumber(value: unknown): number | null {
+  const parsed = readFiniteNumber(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
+}
+
+function readNonNegativeFraction(value: unknown): number | null {
+  const parsed = readFiniteNumber(value);
+  return parsed !== null && parsed >= 0 && parsed <= 1 ? parsed : null;
+}
+
+function readPositiveFraction(value: unknown): number | null {
+  const parsed = readFiniteNumber(value);
+  return parsed !== null && parsed > 0 && parsed <= 1 ? parsed : null;
+}
+
+function readPositiveInteger(value: unknown): number | null {
+  const parsed = readFiniteNumber(value);
+  return parsed !== null && Number.isInteger(parsed) && parsed >= 1
+    ? parsed
+    : null;
+}
+
+export function resolveEpochWorkWeights(raw: unknown): EpochShareWeights {
+  const source = isPlainRecord(raw) ? raw : {};
+  const legacyLocalVerify = readNonNegativeNumber(source.localVerify);
+  const pick = (key: keyof EpochShareWeights): number =>
+    readNonNegativeNumber(source[key]) ?? epochShareWeights[key];
+
+  return {
+    planting: pick("planting"),
+    survival90d: pick("survival90d"),
+    survival365d: pick("survival365d"),
+    localVerifyPlanting:
+      readNonNegativeNumber(source.localVerifyPlanting) ??
+      legacyLocalVerify ??
+      epochShareWeights.localVerifyPlanting,
+    localVerifySurvival:
+      readNonNegativeNumber(source.localVerifySurvival) ??
+      legacyLocalVerify ??
+      epochShareWeights.localVerifySurvival,
+    localVerify: legacyLocalVerify ?? epochShareWeights.localVerify,
+    juryVerify: pick("juryVerify"),
+    honeypotPass: pick("honeypotPass"),
+    policingReport: pick("policingReport"),
+    disputePanel: pick("disputePanel"),
+    referralActivate: pick("referralActivate"),
+    referral90d: pick("referral90d"),
+  };
+}
+
+export function buildCurrentEpochRuleSnapshot(): EpochRuleSnapshot {
+  return {
+    workCapPerSharePi: epochEconomyConfig.maxPiPerShare.WORK,
+    policingCapPerSharePi: epochEconomyConfig.maxPiPerShare.POLICING,
+    referralCapPerSharePi: epochEconomyConfig.maxPiPerShare.REFERRAL,
+    minPotPi: epochEconomyConfig.minActivePotPi,
+    potReleaseFraction: epochEconomyConfig.potReleaseFraction,
+    concentrationCap: epochEconomyConfig.workConcentrationCap,
+    concentrationMinEarners: epochEconomyConfig.workConcentrationMinEarners,
+    minClaimPi: epochEconomyConfig.minClaimPi,
+    claimExpiryDays: epochEconomyConfig.claimExpiryDays,
+    epochDurationDays: epochEconomyConfig.epochDurationDays,
+    workWeightsJson: { ...epochShareWeights },
+  };
+}
+
+export function resolveEpochRuleSnapshot(
+  record?: Partial<RewardEpochSnapshotColumns> | null,
+): EpochRuleSnapshot {
+  const live = buildCurrentEpochRuleSnapshot();
+  if (!record) {
+    return live;
+  }
+
+  return {
+    workCapPerSharePi:
+      readNonNegativeNumber(record.workCapPerSharePi) ??
+      live.workCapPerSharePi,
+    policingCapPerSharePi:
+      readNonNegativeNumber(record.policingCapPerSharePi) ??
+      live.policingCapPerSharePi,
+    referralCapPerSharePi:
+      readNonNegativeNumber(record.referralCapPerSharePi) ??
+      live.referralCapPerSharePi,
+    minPotPi: readNonNegativeNumber(record.minPotPi) ?? live.minPotPi,
+    potReleaseFraction:
+      readPositiveFraction(record.potReleaseFraction) ??
+      live.potReleaseFraction,
+    concentrationCap:
+      readNonNegativeFraction(record.concentrationCap) ??
+      live.concentrationCap,
+    concentrationMinEarners:
+      readPositiveInteger(record.concentrationMinEarners) ??
+      live.concentrationMinEarners,
+    minClaimPi: readNonNegativeNumber(record.minClaimPi) ?? live.minClaimPi,
+    claimExpiryDays:
+      readPositiveInteger(record.claimExpiryDays) ?? live.claimExpiryDays,
+    epochDurationDays:
+      readPositiveInteger(record.epochDurationDays) ??
+      live.epochDurationDays,
+    workWeightsJson: resolveEpochWorkWeights(record.workWeightsJson),
+  };
+}
+
+export function computePoolBudgetPi(
+  potBalance: number,
+  ruleSnapshot?: EpochRuleSnapshot,
+): number {
+  const rules = ruleSnapshot ?? buildCurrentEpochRuleSnapshot();
+  if (!Number.isFinite(potBalance) || potBalance < rules.minPotPi) {
     return 0;
   }
 
-  return floorToStroops(potBalance * epochEconomyConfig.potReleaseFraction);
+  return floorToStroops(potBalance * rules.potReleaseFraction);
 }
 
 type AggregatedShare = {
@@ -85,6 +201,7 @@ function emptyPlan(budgetStroops: number): EpochPoolSettlementPlan {
 export function planEpochPoolSettlement(
   input: EpochPoolSettlementInput,
 ): EpochPoolSettlementPlan {
+  const rules = input.ruleSnapshot ?? buildCurrentEpochRuleSnapshot();
   const earners = aggregateShares(input.userShares);
   const budgetStroops = toStroops(input.budgetPi);
   const totalShares = earners.reduce((sum, earner) => sum + earner.shares, 0);
@@ -99,18 +216,21 @@ export function planEpochPoolSettlement(
   }
 
   const budgetPi = budgetStroops / STROOP_SCALE;
-  const maxRate = epochEconomyConfig.maxPiPerShare[input.pool];
+  const maxRate =
+    input.pool === "WORK"
+      ? rules.workCapPerSharePi
+      : input.pool === "POLICING"
+        ? rules.policingCapPerSharePi
+        : rules.referralCapPerSharePi;
   const rawInitialRate = budgetPi / totalShares;
   const effectiveRate = Math.min(rawInitialRate, maxRate);
-  const minClaimStroops = Math.round(
-    epochEconomyConfig.minClaimPi * STROOP_SCALE,
-  );
+  const minClaimStroops = Math.round(rules.minClaimPi * STROOP_SCALE);
 
   const applyConcentrationCap =
     input.pool === "WORK" &&
-    earners.length >= epochEconomyConfig.workConcentrationMinEarners;
+    earners.length >= rules.concentrationMinEarners;
   const concentrationCapStroops = applyConcentrationCap
-    ? toStroops(input.budgetPi * epochEconomyConfig.workConcentrationCap)
+    ? toStroops(input.budgetPi * rules.concentrationCap)
     : Number.POSITIVE_INFINITY;
 
   const capsStroops = new Map<string, number>();

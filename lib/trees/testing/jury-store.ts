@@ -1,9 +1,9 @@
 import {
-  epochShareWeights,
   operationalPointsConfig,
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 
 import {
   checkMilestoneQuorum,
@@ -535,6 +535,9 @@ export function createInMemoryJuryStore(
           if (passed) {
             const openEpoch = findOpenEpoch(state);
             if (openEpoch) {
+              const openEpochWeights = resolveEpochWorkWeights(
+                openEpoch.workWeightsJson,
+              );
               applyEpochShares(
                 state,
                 [
@@ -544,7 +547,7 @@ export function createInMemoryJuryStore(
                     pool: "WORK",
                     sourceType: "HONEYPOT_PASS",
                     sourceId: assignment.id,
-                    shares: epochShareWeights.honeypotPass,
+                    shares: openEpochWeights.honeypotPass,
                   },
                 ],
                 now,

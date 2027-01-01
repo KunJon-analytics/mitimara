@@ -24,7 +24,7 @@ import type {
 } from "../types";
 import { applyMilestoneSettlementPlan } from "./milestone-settlement";
 import {
-  getOpenEpochId,
+  getOpenEpochContext,
   loadBountyRewards,
   loadBountyTrancheRewards,
   type SerializableRunner,
@@ -579,7 +579,7 @@ export function createWorkersV2Store(
           tree.localBountyId,
           milestone.stage,
         );
-        const openEpochId = await getOpenEpochId(tx);
+        const openEpoch = await getOpenEpochContext(tx);
         const planterReward =
           tree.localBountyId !== null
             ? rewards.get(tree.planterId)
@@ -589,7 +589,8 @@ export function createWorkersV2Store(
             ? trancheRewards.get(tree.planterId)
             : undefined;
         const snapshot: MilestoneSettlementSnapshot = {
-          openEpochId,
+          openEpochId: openEpoch?.id ?? null,
+          openEpochWeights: openEpoch?.workWeights ?? null,
           milestone: {
             id: milestone.id,
             treeId: milestone.treeId,

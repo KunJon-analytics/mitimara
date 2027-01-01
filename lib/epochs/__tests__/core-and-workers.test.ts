@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { addDays } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
 
-import { epochEconomyConfig } from "@/config/rules";
+import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import { planDueEpochClose } from "@/lib/epochs/core";
 import { buildEpochEventId, planEpochPoolSettlement } from "@/lib/epochs/rules";
 import {
@@ -1595,6 +1595,214 @@ describe("getActiveEpochSummary", () => {
     expect(updated?.totalShares.POLICING).toBe(30);
     expect(updated?.user?.shares.POLICING).toBe(20);
     expect(updated?.user?.estimatedPayoutPi.POLICING).toBe(0.4);
+  });
+});
+
+describe("epoch rule snapshot immutability", () => {
+  const frozenSnapshot = {
+    workCapPerSharePi: 0.002,
+    policingCapPerSharePi: 0.01,
+    referralCapPerSharePi: 0.005,
+    minPotPi: 1,
+    potReleaseFraction: 0.5,
+    concentrationCap: 0.5,
+    concentrationMinEarners: 2,
+    minClaimPi: 0.05,
+    claimExpiryDays: 30,
+    epochDurationDays: 14,
+    workWeightsJson: null,
+  };
+
+  const baseEpoch = {
+    id: "epoch-1",
+    epochNumber: 1,
+    status: "OPEN" as const,
+    startsAt: EPOCH_START,
+    endsAt: EPOCH_END,
+    workBudgetPi: 100,
+    policingBudgetPi: 0,
+    referralBudgetPi: 0,
+  };
+
+  it("planDueEpochClose uses the closing epoch's frozen snapshot even when live config differs", () => {
+    const plan = planDueEpochClose({
+      epoch: { ...baseEpoch, ...frozenSnapshot },
+      shares: [
+        { userId: "solid", pool: "WORK", shares: 100 },
+        { userId: "dusty", pool: "WORK", shares: 20 },
+      ],
+      potBalances: { WORK: 100, POLICING: 0, REFERRAL: 0 },
+      now: NOW,
+    });
+
+    expect(plan.expiresAt.getTime()).toBe(addDays(NOW, 30).getTime());
+    expect(plan.pools.WORK.claims).toEqual([
+      {
+        userId: "solid",
+        shares: 100,
+        amountPi: 0.2,
+        expiresAt: addDays(NOW, 30),
+      },
+    ]);
+    expect(plan.pools.WORK.rollovers).toEqual([
+      { userId: "dusty", shares: 20 },
+    ]);
+    expect(plan.pools.WORK.totalAllocatedPi).toBe(0.2);
+    expect(plan.pools.WORK.potBalanceAfterPi).toBe(99.8);
+    expect(plan.nextEpoch.endsAt.getTime()).toBe(
+      addDays(EPOCH_END, 14).getTime(),
+    );
+    expect(plan.nextEpoch.workBudgetPi).toBe(49.9);
+    expect(plan.nextEpoch.policingBudgetPi).toBe(0);
+    expect(plan.nextEpoch.referralBudgetPi).toBe(0);
+  });
+
+  it("planDueEpochClose applies the frozen concentration cap and min earners", () => {
+    const plan = planDueEpochClose({
+      epoch: {
+        ...baseEpoch,
+        ...frozenSnapshot,
+        workCapPerSharePi: 1,
+        concentrationCap: 0.05,
+        concentrationMinEarners: 2,
+        minClaimPi: 0.01,
+      },
+      shares: [
+        { userId: "whale", pool: "WORK", shares: 900 },
+        { userId: "small", pool: "WORK", shares: 100 },
+      ],
+      potBalances: { WORK: 100, POLICING: 0, REFERRAL: 0 },
+      now: NOW,
+    });
+
+    const claimsByUser = Object.fromEntries(
+      plan.pools.WORK.claims.map((claim) => [claim.userId, claim.amountPi]),
+    );
+    expect(claimsByUser).toEqual({ whale: 5, small: 5 });
+    expect(plan.pools.WORK.totalAllocatedPi).toBe(10);
+    expect(plan.pools.WORK.potBalanceAfterPi).toBe(90);
+  });
+
+  it("falls back cleanly to live epochEconomyConfig for legacy all-null snapshot epochs", () => {
+    const allNull = {
+      workCapPerSharePi: null,
+      policingCapPerSharePi: null,
+      referralCapPerSharePi: null,
+      minPotPi: null,
+      potReleaseFraction: null,
+      concentrationCap: null,
+      concentrationMinEarners: null,
+      minClaimPi: null,
+      claimExpiryDays: null,
+      epochDurationDays: null,
+      workWeightsJson: null,
+    };
+    const shares = [{ userId: "solo", pool: "WORK" as const, shares: 100 }];
+    const potBalances = { WORK: 100, POLICING: 0, REFERRAL: 0 };
+
+    const legacyPlan = planDueEpochClose({
+      epoch: { ...baseEpoch, ...allNull },
+      shares,
+      potBalances,
+      now: NOW,
+    });
+    const livePlan = planDueEpochClose({
+      epoch: baseEpoch,
+      shares,
+      potBalances,
+      now: NOW,
+    });
+
+    expect(legacyPlan).toEqual(livePlan);
+    expect(legacyPlan.expiresAt.getTime()).toBe(
+      addDays(NOW, epochEconomyConfig.claimExpiryDays).getTime(),
+    );
+    expect(legacyPlan.nextEpoch.endsAt.getTime()).toBe(
+      addDays(EPOCH_END, epochEconomyConfig.epochDurationDays).getTime(),
+    );
+    expect(legacyPlan.nextEpoch.workBudgetPi).toBe(24.875);
+  });
+
+  it("in-memory settleDueEpoch honors a seeded frozen snapshot", async () => {
+    const harness = createEpochTestHarness({
+      seed: {
+        epochs: [{ ...baseEpoch, ...frozenSnapshot }],
+        shares: [
+          {
+            epochId: "epoch-1",
+            userId: "solid",
+            pool: "WORK",
+            shares: 100,
+            sourceId: "solid-work",
+          },
+          {
+            epochId: "epoch-1",
+            userId: "dusty",
+            pool: "WORK",
+            shares: 20,
+            sourceId: "dusty-work",
+          },
+        ],
+        pots: { WORK: 100, POLICING: 0, REFERRAL: 0 },
+      },
+      now: NOW,
+    });
+
+    const result = await harness.workers.closeDueEpoch(
+      createSimulatedEpochStepPort(),
+    );
+
+    expect(result).toMatchObject({
+      outcome: "settled",
+      claimsCreated: 1,
+      rolloversCreated: 1,
+      totalAllocatedPi: { WORK: 0.2, POLICING: 0, REFERRAL: 0 },
+    });
+    const claims = harness.store.listClaims();
+    expect(claims).toHaveLength(1);
+    expect(claims[0]).toMatchObject({
+      userId: "solid",
+      amountPi: 0.2,
+      expiresAt: addDays(NOW, 30),
+    });
+    expect(harness.store.getEpochByNumber(2)?.workBudgetPi).toBe(49.9);
+  });
+
+  it("persists a fresh live rule snapshot on newly created nextEpoch rows", async () => {
+    const harness = createEpochTestHarness({
+      seed: {
+        epochs: [{ ...baseEpoch, ...frozenSnapshot }],
+        shares: [
+          {
+            epochId: "epoch-1",
+            userId: "solid",
+            pool: "WORK",
+            shares: 100,
+            sourceId: "solid-work",
+          },
+        ],
+        pots: { WORK: 100, POLICING: 0, REFERRAL: 0 },
+      },
+      now: NOW,
+    });
+
+    await harness.workers.closeDueEpoch(createSimulatedEpochStepPort());
+
+    const nextEpoch = harness.store.getEpochByNumber(2);
+    expect(nextEpoch).toMatchObject({
+      workCapPerSharePi: epochEconomyConfig.maxPiPerShare.WORK,
+      policingCapPerSharePi: epochEconomyConfig.maxPiPerShare.POLICING,
+      referralCapPerSharePi: epochEconomyConfig.maxPiPerShare.REFERRAL,
+      minPotPi: epochEconomyConfig.minActivePotPi,
+      potReleaseFraction: epochEconomyConfig.potReleaseFraction,
+      concentrationCap: epochEconomyConfig.workConcentrationCap,
+      concentrationMinEarners:
+        epochEconomyConfig.workConcentrationMinEarners,
+      minClaimPi: epochEconomyConfig.minClaimPi,
+      claimExpiryDays: epochEconomyConfig.claimExpiryDays,
+      epochDurationDays: epochEconomyConfig.epochDurationDays,
+    });
+    expect(nextEpoch?.workWeightsJson).toEqual({ ...epochShareWeights });
   });
 });
 

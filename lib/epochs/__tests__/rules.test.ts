@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { epochEconomyConfig } from "@/config/rules";
+import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import {
+  buildCurrentEpochRuleSnapshot,
   buildEpochEventId,
   computePoolBudgetPi,
   planEpochPoolSettlement,
+  resolveEpochRuleSnapshot,
 } from "@/lib/epochs/rules";
 import type {
   EpochPool,
   EpochPoolSettlementInput,
   EpochPoolSettlementPlan,
+  EpochRuleSnapshot,
 } from "@/lib/epochs/types";
 
 const EXPIRES_AT = new Date("2027-04-01T00:00:00.000Z");
@@ -405,6 +408,218 @@ describe("planEpochPoolSettlement — invariants", () => {
         ),
       ).toBe(true);
     }
+  });
+});
+
+describe("epoch rule snapshots", () => {
+  it("builds the current snapshot from live epochEconomyConfig and epochShareWeights", () => {
+    expect(buildCurrentEpochRuleSnapshot()).toEqual({
+      workCapPerSharePi: epochEconomyConfig.maxPiPerShare.WORK,
+      policingCapPerSharePi: epochEconomyConfig.maxPiPerShare.POLICING,
+      referralCapPerSharePi: epochEconomyConfig.maxPiPerShare.REFERRAL,
+      minPotPi: epochEconomyConfig.minActivePotPi,
+      potReleaseFraction: epochEconomyConfig.potReleaseFraction,
+      concentrationCap: epochEconomyConfig.workConcentrationCap,
+      concentrationMinEarners:
+        epochEconomyConfig.workConcentrationMinEarners,
+      minClaimPi: epochEconomyConfig.minClaimPi,
+      claimExpiryDays: epochEconomyConfig.claimExpiryDays,
+      epochDurationDays: epochEconomyConfig.epochDurationDays,
+      workWeightsJson: { ...epochShareWeights },
+    });
+  });
+
+  it("resolves missing or all-null legacy snapshot records to the live config", () => {
+    const live = buildCurrentEpochRuleSnapshot();
+
+    expect(resolveEpochRuleSnapshot()).toEqual(live);
+    expect(resolveEpochRuleSnapshot(null)).toEqual(live);
+    expect(
+      resolveEpochRuleSnapshot({
+        workCapPerSharePi: null,
+        policingCapPerSharePi: null,
+        referralCapPerSharePi: null,
+        minPotPi: null,
+        potReleaseFraction: null,
+        concentrationCap: null,
+        concentrationMinEarners: null,
+        minClaimPi: null,
+        claimExpiryDays: null,
+        epochDurationDays: null,
+        workWeightsJson: null,
+      }),
+    ).toEqual(live);
+  });
+
+  it("honors valid frozen DB snapshot columns over live config", () => {
+    const resolved = resolveEpochRuleSnapshot({
+      workCapPerSharePi: 0.002,
+      policingCapPerSharePi: 0.01,
+      referralCapPerSharePi: 0.005,
+      minPotPi: 1,
+      potReleaseFraction: 0.5,
+      concentrationCap: 0.2,
+      concentrationMinEarners: 4,
+      minClaimPi: 0.05,
+      claimExpiryDays: 30,
+      epochDurationDays: 14,
+      workWeightsJson: {
+        planting: 20,
+        localVerify: 8,
+        juryVerify: 3,
+      },
+    });
+
+    expect(resolved).toMatchObject({
+      workCapPerSharePi: 0.002,
+      policingCapPerSharePi: 0.01,
+      referralCapPerSharePi: 0.005,
+      minPotPi: 1,
+      potReleaseFraction: 0.5,
+      concentrationCap: 0.2,
+      concentrationMinEarners: 4,
+      minClaimPi: 0.05,
+      claimExpiryDays: 30,
+      epochDurationDays: 14,
+      workWeightsJson: {
+        planting: 20,
+        survival90d: epochShareWeights.survival90d,
+        survival365d: epochShareWeights.survival365d,
+        localVerifyPlanting: 8,
+        localVerifySurvival: 8,
+        localVerify: 8,
+        juryVerify: 3,
+        honeypotPass: epochShareWeights.honeypotPass,
+        policingReport: epochShareWeights.policingReport,
+        disputePanel: epochShareWeights.disputePanel,
+        referralActivate: epochShareWeights.referralActivate,
+        referral90d: epochShareWeights.referral90d,
+      },
+    });
+  });
+
+  it("falls back per field when snapshot values are non-finite or malformed", () => {
+    const live = buildCurrentEpochRuleSnapshot();
+    const resolved = resolveEpochRuleSnapshot({
+      workCapPerSharePi: Number.NaN,
+      minClaimPi: Number.POSITIVE_INFINITY,
+      potReleaseFraction: -1,
+      concentrationMinEarners: 0,
+      claimExpiryDays: 2.5,
+      epochDurationDays: Number.NaN,
+      workWeightsJson: "not-an-object",
+    });
+
+    expect(resolved.workCapPerSharePi).toBe(live.workCapPerSharePi);
+    expect(resolved.minClaimPi).toBe(live.minClaimPi);
+    expect(resolved.potReleaseFraction).toBe(live.potReleaseFraction);
+    expect(resolved.concentrationMinEarners).toBe(
+      live.concentrationMinEarners,
+    );
+    expect(resolved.claimExpiryDays).toBe(live.claimExpiryDays);
+    expect(resolved.epochDurationDays).toBe(live.epochDurationDays);
+    expect(resolved.workWeightsJson).toEqual({ ...epochShareWeights });
+  });
+});
+
+describe("epoch snapshot rules — settlement and budget overrides", () => {
+  function snapshotWith(
+    overrides: Partial<EpochRuleSnapshot>,
+  ): EpochRuleSnapshot {
+    return { ...buildCurrentEpochRuleSnapshot(), ...overrides };
+  }
+
+  it("uses frozen per-share caps and min claim instead of live config", () => {
+    const result = planEpochPoolSettlement({
+      pool: "WORK",
+      budgetPi: 100,
+      userShares: [{ userId: "solo", shares: 100 }],
+      expiresAt: EXPIRES_AT,
+      ruleSnapshot: snapshotWith({
+        workCapPerSharePi: 0.002,
+        minClaimPi: 0.05,
+      }),
+    });
+
+    expect(result.claims).toEqual([
+      {
+        userId: "solo",
+        shares: 100,
+        amountPi: 0.2,
+        expiresAt: EXPIRES_AT,
+      },
+    ]);
+    expect(result.effectiveRate).toBe(0.002);
+    expect(result.unspentBudgetPi).toBe(99.8);
+
+    const dust = planEpochPoolSettlement({
+      pool: "WORK",
+      budgetPi: 100,
+      userShares: [{ userId: "dusty", shares: 20 }],
+      expiresAt: EXPIRES_AT,
+      ruleSnapshot: snapshotWith({
+        workCapPerSharePi: 0.002,
+        minClaimPi: 0.05,
+      }),
+    });
+    expect(dust.claims).toEqual([]);
+    expect(dust.rollovers).toEqual([{ userId: "dusty", shares: 20 }]);
+  });
+
+  it("uses frozen concentration cap and min earners instead of live config", () => {
+    const result = planEpochPoolSettlement({
+      pool: "WORK",
+      budgetPi: 100,
+      userShares: [
+        { userId: "whale", shares: 900 },
+        { userId: "small", shares: 100 },
+      ],
+      expiresAt: EXPIRES_AT,
+      ruleSnapshot: snapshotWith({
+        workCapPerSharePi: 1,
+        concentrationCap: 0.05,
+        concentrationMinEarners: 2,
+        minClaimPi: 0.01,
+      }),
+    });
+
+    expect(claimFor(result, "whale")?.amountPi).toBe(5);
+    expect(claimFor(result, "small")?.amountPi).toBe(5);
+    expect(result.totalAllocatedPi).toBe(10);
+    expect(result.unspentBudgetPi).toBe(90);
+  });
+
+  it("uses frozen POLICING and REFERRAL caps from the snapshot", () => {
+    const policing = planEpochPoolSettlement({
+      pool: "POLICING",
+      budgetPi: 100,
+      userShares: [{ userId: "cop", shares: 10 }],
+      expiresAt: EXPIRES_AT,
+      ruleSnapshot: snapshotWith({ policingCapPerSharePi: 0.001 }),
+    });
+    expect(claimFor(policing, "cop")?.amountPi).toBe(0.01);
+    expect(policing.effectiveRate).toBe(0.001);
+
+    const referral = planEpochPoolSettlement({
+      pool: "REFERRAL",
+      budgetPi: 100,
+      userShares: [{ userId: "referrer", shares: 10 }],
+      expiresAt: EXPIRES_AT,
+      ruleSnapshot: snapshotWith({ referralCapPerSharePi: 0.001 }),
+    });
+    expect(claimFor(referral, "referrer")?.amountPi).toBe(0.01);
+    expect(referral.effectiveRate).toBe(0.001);
+  });
+
+  it("computePoolBudgetPi honors frozen minPotPi and potReleaseFraction", () => {
+    const snapshot = snapshotWith({
+      minPotPi: 1,
+      potReleaseFraction: 0.5,
+    });
+
+    expect(computePoolBudgetPi(0.99, snapshot)).toBe(0);
+    expect(computePoolBudgetPi(2, snapshot)).toBe(1);
+    expect(computePoolBudgetPi(1, snapshot)).toBe(0.5);
   });
 });
 

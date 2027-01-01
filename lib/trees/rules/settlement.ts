@@ -3,9 +3,10 @@ import {
   PLANTER_ECOSYSTEM_REWARD,
   POLICING_REWARDS,
   VERIFIER_ECOSYSTEM_REWARD,
-  epochShareWeights,
+  getLocalVerifyShareWeight,
   trustTierConfig,
 } from "@/config/rules";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 
 import type {
   AdminLogEntry,
@@ -238,6 +239,7 @@ export function planReportResolution(
   now: Date,
 ): ReportResolutionPlan {
   const { report, tree } = snapshot;
+  const shareWeights = resolveEpochWorkWeights(snapshot.openEpochWeights);
   const treeWasAuthentic = tree.isAuthentic;
 
   const adminLog: AdminLogEntry = {
@@ -325,10 +327,10 @@ export function planReportResolution(
             : "MILESTONE_365D";
       const shares =
         milestoneStage === "PLANTING"
-          ? epochShareWeights.planting
+          ? shareWeights.planting
           : milestoneStage === "SURVIVAL_90D"
-            ? epochShareWeights.survival90d
-            : epochShareWeights.survival365d;
+            ? shareWeights.survival90d
+            : shareWeights.survival365d;
       epochShares.push({
         epochId: openEpochId,
         userId: tree.planterId,
@@ -349,8 +351,8 @@ export function planReportResolution(
           sourceType: isJury ? "JURY_VERIFY" : "LOCAL_VERIFY",
           sourceId: report.milestoneId,
           shares: isJury
-            ? epochShareWeights.juryVerify
-            : epochShareWeights.localVerify,
+            ? shareWeights.juryVerify
+            : getLocalVerifyShareWeight(milestoneStage, shareWeights),
         });
       }
     }
@@ -508,7 +510,7 @@ export function planReportResolution(
         pool: "POLICING",
         sourceType: "POLICING_REPORT",
         sourceId: report.id,
-        shares: epochShareWeights.policingReport,
+        shares: shareWeights.policingReport,
       });
     }
 

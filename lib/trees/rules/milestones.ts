@@ -1,5 +1,5 @@
 import {
-  epochShareWeights,
+  getLocalVerifyShareWeight,
   getVerificationQuorum,
   operationalPointsConfig,
   survivalWindowConfig,
@@ -7,6 +7,7 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 import { calculateDistance } from "@/lib/utils";
 
 import type {
@@ -286,6 +287,11 @@ export function planMilestoneSettlement(
   const authentic = milestone.status === "VERIFIED_AUTHENTIC";
   const { deltas } = trustTierConfig;
   const openEpochId = snapshot.openEpochId ?? null;
+  const shareWeights = resolveEpochWorkWeights(snapshot.openEpochWeights);
+  const localVerifyShares = getLocalVerifyShareWeight(
+    milestone.stage,
+    shareWeights,
+  );
   const isOpenWorld = tree.localBountyId === null;
   const bountyMode = tree.bountyMode ?? "QUICK_PLANTING";
 
@@ -347,10 +353,10 @@ export function planMilestoneSettlement(
             : "MILESTONE_365D";
       const shares =
         milestone.stage === "PLANTING"
-          ? epochShareWeights.planting
+          ? shareWeights.planting
           : milestone.stage === "SURVIVAL_90D"
-            ? epochShareWeights.survival90d
-            : epochShareWeights.survival365d;
+            ? shareWeights.survival90d
+            : shareWeights.survival365d;
       epochShares.push({
         epochId: openEpochId,
         userId: tree.planterId,
@@ -384,8 +390,8 @@ export function planMilestoneSettlement(
           sourceType: isPlanting ? "REFERRAL_ACTIVATE" : "REFERRAL_90D",
           sourceId: tree.planterId,
           shares: isPlanting
-            ? epochShareWeights.referralActivate
-            : epochShareWeights.referral90d,
+            ? shareWeights.referralActivate
+            : shareWeights.referral90d,
         };
       }
     }
@@ -466,9 +472,7 @@ export function planMilestoneSettlement(
         pool: "WORK",
         sourceType: isLocal ? "LOCAL_VERIFY" : "JURY_VERIFY",
         sourceId: milestone.id,
-        shares: isLocal
-          ? epochShareWeights.localVerify
-          : epochShareWeights.juryVerify,
+        shares: isLocal ? localVerifyShares : shareWeights.juryVerify,
       });
     }
 

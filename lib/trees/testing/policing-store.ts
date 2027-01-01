@@ -3,6 +3,7 @@ import {
   epochShareWeights,
   verificationV2Config,
 } from "@/config/rules";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 
 import {
   evaluateDisputePanelVote,
@@ -638,8 +639,12 @@ export function createInMemoryPolicingStore(
           tree.localBountyId !== null
             ? state.localBounties.get(tree.localBountyId)
             : undefined;
+        const openEpochWeights = openEpoch
+          ? resolveEpochWorkWeights(openEpoch.workWeightsJson)
+          : null;
         const snapshot: ReportResolutionSnapshot = {
           openEpochId: openEpoch?.id ?? null,
+          openEpochWeights,
           report: {
             id: report.id,
             status: report.status,
@@ -771,7 +776,9 @@ export function createInMemoryPolicingStore(
               pool: "POLICING" as const,
               sourceType: "DISPUTE_PANEL" as const,
               sourceId: report.id,
-              shares: epochShareWeights.disputePanel,
+              shares:
+                openEpochWeights?.disputePanel ??
+                epochShareWeights.disputePanel,
             }),
           );
           applyEpochShares(state, alignedShares, now);
@@ -1257,8 +1264,12 @@ export function createInMemoryPolicingStore(
           tree.localBountyId !== null
             ? state.localBounties.get(tree.localBountyId)
             : undefined;
+        const openEpochWeights = openEpoch
+          ? resolveEpochWorkWeights(openEpoch.workWeightsJson)
+          : null;
         const snapshot: ReportResolutionSnapshot = {
           openEpochId: openEpoch?.id ?? null,
+          openEpochWeights,
           report: {
             id: report.id,
             status: report.status,
@@ -1393,7 +1404,9 @@ export function createInMemoryPolicingStore(
               pool: "POLICING" as const,
               sourceType: "DISPUTE_PANEL" as const,
               sourceId: report.id,
-              shares: epochShareWeights.disputePanel,
+              shares:
+                openEpochWeights?.disputePanel ??
+                epochShareWeights.disputePanel,
             })),
             now,
           );

@@ -247,7 +247,7 @@ const VerifyTreeForm = ({
             <span className="font-semibold tabular-nums text-foreground">
               {isLocalBounty
                 ? "a share of the Local Bounty pool"
-                : `${epochShareWeights.localVerify} check shares`}
+                : `${epochShareWeights.localVerifyPlanting} check shares (${epochShareWeights.localVerifySurvival} on survival checks)`}
             </span>
             {isLocalBounty
               ? "."
