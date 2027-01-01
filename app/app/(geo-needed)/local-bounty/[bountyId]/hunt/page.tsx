@@ -26,6 +26,7 @@ export default async function PlantBountyTree({
     ...activeBounty,
     boundaryGeoJson: activeBounty.boundaryGeoJson ?? null,
   };
+  const hasHexBoundary = Boolean(activeBountyWithBoundary.boundaryGeoJson);
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,12 +61,23 @@ export default async function PlantBountyTree({
             π {activeBounty.totalBounty}
           </strong>
         </span>
-        <span className="text-muted-foreground">
-          Radius{" "}
-          <strong className="font-semibold tabular-nums text-foreground">
-            {activeBounty.radius} km
-          </strong>
-        </span>
+        {hasHexBoundary ? (
+          <span className="text-muted-foreground">
+            Hex territory{" "}
+            <strong className="font-semibold tabular-nums text-foreground">
+              {activeBountyWithBoundary.h3Resolution
+                ? `H3 Res-${activeBountyWithBoundary.h3Resolution}`
+                : "Selected hexes"}
+            </strong>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">
+            Radius{" "}
+            <strong className="font-semibold tabular-nums text-foreground">
+              {activeBounty.radius} km
+            </strong>
+          </span>
+        )}
         <span className="text-muted-foreground">
           Ends{" "}
           <strong className="font-semibold tabular-nums text-foreground">

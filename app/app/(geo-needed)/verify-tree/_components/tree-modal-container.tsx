@@ -192,7 +192,7 @@ const TreeModalContainer = ({
               <span className="tabular-nums">{distanceLabel}</span>
               <span aria-hidden="true">·</span>
               <span>
-                Within {treeLogicConfig.maxVerifierDistance} km discovery
+                Within {treeLogicConfig.maxVerifierDistance} km range
               </span>
             </StatusBadge>
           ) : null}
@@ -310,7 +310,7 @@ const TreeModalContainer = ({
                   id="skip-tree-reason-label"
                   className="text-xs font-bold text-muted-foreground"
                 >
-                  Why are you skipping? (Optional)
+                  Why are you skipping?
                 </p>
                 <RadioGroup
                   aria-labelledby="skip-tree-reason-label"

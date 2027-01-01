@@ -76,8 +76,9 @@ export function PublicTreesLedgerCard({ tree }: PublicTreesLedgerCardProps) {
               {speciesName ?? `Tree #${shortId}`}
             </h3>
             {speciesName ? (
-              <p className="mt-1 font-mono text-xs leading-none tabular-nums text-muted-foreground">
-                Tree #{shortId}
+              <p className="mt-1 text-xs leading-none text-muted-foreground">
+                Tree{" "}
+                <span className="font-mono tabular-nums">#{shortId}</span>
               </p>
             ) : null}
           </div>
@@ -121,10 +122,19 @@ export function PublicTreesLedgerCard({ tree }: PublicTreesLedgerCardProps) {
               <MapPin className="size-3" aria-hidden="true" />
               Pinned
             </dt>
-            <dd className="font-mono tabular-nums text-foreground">
-              {tree.isPublicExactPin
-                ? `${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}`
-                : `Zone · ${tree.zoneCode}`}
+            <dd className="text-right text-foreground">
+              {tree.isPublicExactPin ? (
+                <span className="font-mono tabular-nums">
+                  {tree.latitude.toFixed(4)}, {tree.longitude.toFixed(4)}
+                </span>
+              ) : (
+                <>
+                  Zone ·{" "}
+                  <span className="font-mono tabular-nums">
+                    {tree.zoneCode}
+                  </span>
+                </>
+              )}
             </dd>
           </div>
           {tree.localBounty ? (
@@ -143,7 +153,7 @@ export function PublicTreesLedgerCard({ tree }: PublicTreesLedgerCardProps) {
         <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
           <Link
             href={`/trees/${tree.id}`}
-            className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <span>See Photos and Pin</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -151,7 +161,7 @@ export function PublicTreesLedgerCard({ tree }: PublicTreesLedgerCardProps) {
           {canVerifyTree(tree) ? (
             <Link
               href="/app/verify-tree"
-              className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <CheckCircle2 className="size-4" aria-hidden="true" />
               <span>Verify Nearby</span>

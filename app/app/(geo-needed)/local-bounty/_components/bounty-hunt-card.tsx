@@ -9,6 +9,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { formatDate } from "@/lib/app/format";
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 import {
   getLocalBountyCountdown,
@@ -27,6 +28,7 @@ export type BountyHunt = {
   totalBounty: number;
   paymentId?: string | null;
   mode?: LocalBountyMode;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
 };
 
 export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
@@ -69,8 +71,14 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
             />
             <div className="flex flex-col min-w-0 gap-0.5">
               <p className="font-medium text-foreground">
-                Radius{" "}
-                <span className="tabular-nums">{bounty.radius} km</span>
+                {bounty.boundaryGeoJson ? (
+                  "Hex territory"
+                ) : (
+                  <>
+                    Radius{" "}
+                    <span className="tabular-nums">{bounty.radius} km</span>
+                  </>
+                )}
               </p>
               <p className="font-mono text-xs tabular-nums text-muted-foreground">
                 {bounty.centerLatitude.toFixed(6)},{" "}

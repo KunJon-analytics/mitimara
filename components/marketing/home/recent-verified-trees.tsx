@@ -43,7 +43,10 @@ export async function RecentVerifiedTrees() {
             return (
               <li key={tree.id} className="min-w-0">
                 <Card className="flex h-full flex-col overflow-hidden">
-                  <Link href={`/trees/${tree.id}`} className="block">
+                  <Link
+                    href={`/trees/${tree.id}`}
+                    className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
                     {imageUrl ? (
                       <div className="border-b border-border bg-muted">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -70,14 +73,24 @@ export async function RecentVerifiedTrees() {
                           {new Date(tree.createdAt).toLocaleDateString()}
                         </span>
                       </p>
-                      <p className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-muted-foreground">
+                      <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                         <MapPin
                           className="size-3.5 shrink-0"
                           aria-hidden="true"
                         />
-                        {tree.isPublicExactPin
-                          ? `${tree.latitude.toFixed(3)}, ${tree.longitude.toFixed(3)}`
-                          : `Zone · ${tree.zoneCode}`}
+                        {tree.isPublicExactPin ? (
+                          <span className="font-mono tabular-nums">
+                            {tree.latitude.toFixed(3)},{" "}
+                            {tree.longitude.toFixed(3)}
+                          </span>
+                        ) : (
+                          <>
+                            Zone ·{" "}
+                            <span className="font-mono tabular-nums">
+                              {tree.zoneCode}
+                            </span>
+                          </>
+                        )}
                       </p>
                     </div>
                   </Link>
@@ -85,7 +98,7 @@ export async function RecentVerifiedTrees() {
                   <div className="border-t border-border px-4 py-3">
                     <Link
                       href={`/trees/${tree.id}`}
-                      className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     >
                       See photos
                       <ArrowRight className="size-4" aria-hidden="true" />

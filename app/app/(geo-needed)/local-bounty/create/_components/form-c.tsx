@@ -320,7 +320,7 @@ export function FormC() {
                       π {formatPiAmount(row.budgetPi)} ·{" "}
                       {row.unlockDate
                         ? `opens ${format(row.unlockDate, "PPP")}`
-                        : "opens after the drive ends"}
+                        : "opens after the Local Bounty ends"}
                     </span>
                   </li>
                 ))}
@@ -332,7 +332,8 @@ export function FormC() {
                 {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100)}
                 % for trees alive at 90 days, and{" "}
                 {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}
-                % for trees alive at 1 year. Stages open when the drive ends,{" "}
+                % for trees alive at 1 year. Stages open when the Local Bounty
+                ends,{" "}
                 {survivalEscrowConfig.day90UnlockOffsetDays} days later, and{" "}
                 {survivalEscrowConfig.day365UnlockOffsetDays} days later.{" "}
                 {sweepEmptyTranchesToGlobal
@@ -344,7 +345,7 @@ export function FormC() {
 
           <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
             <Coins className="size-3.5 shrink-0" aria-hidden="true" />
-            After you create this drive, deposit π{" "}
+            After you create this Local Bounty, deposit π{" "}
             {Number.isFinite(totalBounty) ? totalBounty : 0} to make it live.
           </p>
         </div>
@@ -364,7 +365,14 @@ export function FormC() {
             disabled={isPending}
             className="min-h-11 w-full sm:w-auto"
           >
-            {isPending ? <LoadingAnimation /> : "Create Local Bounty"}
+            {isPending ? (
+              <>
+                <LoadingAnimation />
+                <span className="sr-only">Creating Local Bounty...</span>
+              </>
+            ) : (
+              "Create Local Bounty"
+            )}
           </Button>
         </div>
       </form>

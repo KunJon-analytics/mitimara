@@ -239,6 +239,7 @@ export function FormA() {
                     type="number"
                     min={0.1}
                     step="0.1"
+                    className="min-h-11"
                     {...field}
                     onChange={(e) => {
                       const parsedValue = Number.parseFloat(e.target.value);

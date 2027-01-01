@@ -424,7 +424,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
             <Link
               href="/trees"
-              className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               <span>Back to Trees Map</span>

@@ -55,7 +55,19 @@ export default function TreeMap({
 
     if (!userLocation) return;
 
-    const bounds = getPointsBounds([{ latitude, longitude }, userLocation]);
+    const points: MapCoordinate[] = [
+      { latitude, longitude },
+      userLocation,
+    ];
+    if (showPrivacyHex && hexBoundary) {
+      for (const [lng, lat] of hexBoundary) {
+        if (Number.isFinite(lng) && Number.isFinite(lat)) {
+          points.push({ latitude: lat, longitude: lng });
+        }
+      }
+    }
+
+    const bounds = getPointsBounds(points);
     if (!bounds) return;
 
     mapRef.current?.fitBounds(bounds, {
@@ -63,7 +75,7 @@ export default function TreeMap({
       maxZoom: 15,
       duration: 0,
     });
-  }, [latitude, longitude, userLocation]);
+  }, [hexBoundary, latitude, longitude, showPrivacyHex, userLocation]);
 
   useEffect(() => {
     if (!isMapLoaded) return;

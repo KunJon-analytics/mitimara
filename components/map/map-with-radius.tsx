@@ -187,7 +187,7 @@ export function MapWithRadius({
   return (
     <div
       className={cn(
-        "relative h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80",
+        "relative h-72 w-full overflow-hidden rounded-xl border border-border sm:h-80",
         className,
       )}
       {...props}

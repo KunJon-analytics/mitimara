@@ -55,7 +55,9 @@ export function TreeLocationCard({
   const [exactState, setExactState] = useState<{
     treeId: string;
     data: ExactLocationData | null;
-  }>({ treeId: "", data: null });
+    failed: boolean;
+  }>({ treeId: "", data: null, failed: false });
+  const [exactRetryKey, setExactRetryKey] = useState(0);
 
   const isOwnerOrAdmin = Boolean(
     session.isLoggedIn && (session.id === planterId || session.isAdmin),
@@ -63,6 +65,8 @@ export function TreeLocationCard({
   const exactLocation =
     isOwnerOrAdmin && exactState.treeId === treeId ? exactState.data : null;
   const isExactLoading = isOwnerOrAdmin && exactState.treeId !== treeId;
+  const isExactError =
+    isOwnerOrAdmin && exactState.treeId === treeId && exactState.failed;
 
   useEffect(() => {
     if (!isOwnerOrAdmin || !accessToken) return;
@@ -85,15 +89,14 @@ export function TreeLocationCard({
           !Number.isFinite(data.latitude) ||
           !Number.isFinite(data.longitude)
         ) {
-          setExactState({ treeId, data: null });
+          setExactState({ treeId, data: null, failed: true });
           return;
         }
-        setExactState({ treeId, data });
+        setExactState({ treeId, data, failed: false });
       })
       .catch(() => {
         if (!cancelled) {
-          // The public zone view remains usable if exact-location lookup fails.
-          setExactState({ treeId, data: null });
+          setExactState({ treeId, data: null, failed: true });
         }
       });
 
@@ -101,7 +104,7 @@ export function TreeLocationCard({
       cancelled = true;
       controller.abort();
     };
-  }, [accessToken, isOwnerOrAdmin, treeId]);
+  }, [accessToken, exactRetryKey, isOwnerOrAdmin, treeId]);
 
   async function handleToggle() {
     const previous = isPublicExactPin;
@@ -165,7 +168,7 @@ export function TreeLocationCard({
           {!isPublicExactPin ? (
             <span
               className="font-mono text-xs tabular-nums text-muted-foreground"
-              title={h3Res9}
+              aria-label={`Full H3 zone code: ${h3Res9}`}
             >
               {zoneCode}
             </span>
@@ -237,9 +240,31 @@ export function TreeLocationCard({
                 : "Private planting locations stay shielded to an approximate ~200 m zone on public pages. Nearby verifiers still confirm the exact planting spot."}
             </p>
             {!isPublicExactPin && isExactLoading ? (
-              <p className="text-xs text-muted-foreground">
+              <p role="status" className="text-xs text-muted-foreground">
                 Loading exact planting spot...
               </p>
+            ) : null}
+            {!isPublicExactPin && isExactError ? (
+              <div
+                role="alert"
+                className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3"
+              >
+                <p className="text-xs leading-relaxed text-foreground">
+                  Could not load your exact planting spot — showing the
+                  approximate zone.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full sm:w-auto"
+                  onClick={() => {
+                    setExactState({ treeId: "", data: null, failed: false });
+                    setExactRetryKey((key) => key + 1);
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
             ) : null}
           </div>
         ) : null}

@@ -53,10 +53,19 @@ export async function TreeReportContent({ treeId }: { treeId: string }) {
               <dt className="font-sans text-xs font-bold text-muted-foreground">
                 Location
               </dt>
-              <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
-                {tree.isPublicExactPin
-                  ? `${tree.latitude.toFixed(6)}, ${tree.longitude.toFixed(6)}`
-                  : `Approximate zone · ${tree.zoneCode}`}
+              <dd className="mt-1 text-sm text-foreground">
+                {tree.isPublicExactPin ? (
+                  <span className="font-mono tabular-nums">
+                    {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
+                  </span>
+                ) : (
+                  <>
+                    Approximate zone ·{" "}
+                    <span className="font-mono tabular-nums">
+                      {tree.zoneCode}
+                    </span>
+                  </>
+                )}
               </dd>
             </div>
             <div className="rounded-lg border border-border bg-background p-3">

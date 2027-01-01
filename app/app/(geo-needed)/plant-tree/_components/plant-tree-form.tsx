@@ -305,25 +305,6 @@ const PlantTreeForm = ({
       className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4"
     >
       <div className="flex flex-col gap-1.5">
-        {recommendedSpecies ? (
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 py-1 pl-2.5 pr-1 text-xs font-semibold text-foreground">
-            <Leaf className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span className="min-w-0 truncate">
-              Recommended species: {recommendedSpecies}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setRecommendedSpecies(undefined);
-                setRecommendedSite(undefined);
-              }}
-              aria-label={`Dismiss recommended species ${recommendedSpecies}`}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
         <h2
           id="plant-tree-confirm-heading"
           className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground"
@@ -350,6 +331,25 @@ const PlantTreeForm = ({
           {epochShareWeights.survival365d}). Inside a Local Bounty, this tree
           earns staged Pi payouts instead.
         </p>
+        {recommendedSpecies ? (
+          <div className="inline-flex max-w-full items-center gap-1.5 self-start rounded-lg border border-primary/40 bg-primary/10 py-1 pl-2.5 pr-1 text-xs font-semibold text-foreground">
+            <Leaf className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 truncate">
+              Recommended species: {recommendedSpecies}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setRecommendedSpecies(undefined);
+                setRecommendedSite(undefined);
+              }}
+              aria-label={`Dismiss recommended species ${recommendedSpecies}`}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {siteMismatch?.isMismatch ? (
@@ -497,7 +497,7 @@ const PlantTreeForm = ({
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   Move inside this Local Bounty&apos;s boundary to plant for
-                  this drive.
+                  this Local Bounty.
                 </p>
               </div>
             </div>
@@ -518,9 +518,17 @@ const PlantTreeForm = ({
                 Local Bounty
               </legend>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {pickerOptions.length > 1
-                  ? `${pickerOptions.length} Local Bounties cover this spot. Choose which one this Tree counts toward.`
-                  : "This spot is inside a Local Bounty. Choose whether this Tree counts toward it."}
+                {pickerOptions.length > 1 ? (
+                  <>
+                    <span className="tabular-nums">
+                      {pickerOptions.length}
+                    </span>{" "}
+                    Local Bounties cover this spot. Choose which one this Tree
+                    counts toward.
+                  </>
+                ) : (
+                  "This spot is inside a Local Bounty. Choose whether this Tree counts toward it."
+                )}
               </p>
               <RadioGroup
                 aria-label="Choose a Local Bounty or open-world planting"
@@ -614,8 +622,17 @@ const PlantTreeForm = ({
                 </label>
               </RadioGroup>
               {requiresBountyChoice ? (
-                <p role="alert" className="text-xs text-warning">
-                  Choose a Local Bounty or open-world planting to continue.
+                <p
+                  role="alert"
+                  className="flex items-start gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 size-3.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Choose a Local Bounty or open-world planting to continue.
+                  </span>
                 </p>
               ) : null}
             </fieldset>

@@ -41,11 +41,17 @@ function CoordinateBar({
       <span className="font-sans font-bold">
         Your GPS Coordinates
       </span>
-      <span className="tabular-nums text-foreground">
-        Lat {latitude.toFixed(6)}
+      <span className="inline-flex items-baseline gap-1 text-foreground">
+        <span>Lat</span>
+        <span className="font-mono tabular-nums">
+          {latitude.toFixed(6)}
+        </span>
       </span>
-      <span className="tabular-nums text-foreground">
-        Lng {longitude.toFixed(6)}
+      <span className="inline-flex items-baseline gap-1 text-foreground">
+        <span>Lng</span>
+        <span className="font-mono tabular-nums">
+          {longitude.toFixed(6)}
+        </span>
       </span>
       {isRefining ? (
         <span role="status" className="text-muted-foreground">
@@ -60,7 +66,7 @@ function CoordinateBar({
         type="button"
         variant="outline"
         size="sm"
-        className="ml-auto min-h-9 shrink-0"
+        className="ml-auto min-h-11 shrink-0"
         onClick={onRefresh}
         disabled={isRefining}
       >
@@ -155,25 +161,35 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
               <div className="flex flex-col rounded-xl border border-border bg-card p-3 text-sm text-card-foreground gap-2">
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {withinBounty.withinBoundary
-                    ? "You are inside this Local Bounty area. Trees planted here count toward this drive."
-                    : `You are ${distanceLabel ?? "—"} from the drive center. Move inside this Local Bounty's boundary to join this drive.`}
+                    ? "You are inside this Local Bounty. Trees planted here count toward this Local Bounty."
+                    : `You are ${distanceLabel ?? "—"} from the Local Bounty center. Move inside this Local Bounty's boundary to count toward this Local Bounty.`}
                 </p>
                 <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                   <div className="rounded-lg border border-border bg-muted/40 p-2">
                     <dt className="font-sans font-bold text-muted-foreground">
-                      Drive Center
+                      Local Bounty Center
                     </dt>
-                    <dd className="mt-1 tabular-nums text-foreground">
+                    <dd className="mt-1 font-mono tabular-nums text-foreground">
                       {localBounty.centerLatitude.toFixed(6)},{" "}
                       {localBounty.centerLongitude.toFixed(6)}
                     </dd>
                   </div>
                   <div className="rounded-lg border border-border bg-muted/40 p-2">
                     <dt className="font-sans font-bold text-muted-foreground">
-                      Radius
+                      {localBounty.boundaryGeoJson ? "Hex territory" : "Radius"}
                     </dt>
                     <dd className="mt-1 tabular-nums text-foreground">
-                      {localBounty.radius} km
+                      {localBounty.boundaryGeoJson
+                        ? localBounty.h3CoverageCount
+                          ? `${localBounty.h3CoverageCount} ${
+                              localBounty.h3CoverageCount === 1
+                                ? "hex"
+                                : "hexes"
+                            }`
+                          : localBounty.h3Resolution
+                            ? `H3 Res-${localBounty.h3Resolution}`
+                            : "Hex boundary"
+                        : `${localBounty.radius} km`}
                     </dd>
                   </div>
                 </dl>

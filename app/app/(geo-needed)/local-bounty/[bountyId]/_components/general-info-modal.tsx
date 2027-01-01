@@ -40,7 +40,7 @@ const GeneralInfoModal = ({
           type="button"
           variant="outline"
           size="sm"
-          className={cn("min-h-9", className)}
+          className={cn("min-h-11", className)}
           {...props}
         >
           <Target className="size-4 text-primary" aria-hidden="true" />
@@ -80,7 +80,15 @@ const GeneralInfoModal = ({
                   {localHunt.centerLongitude.toFixed(6)}
                 </p>
                 <p className="text-xs text-muted-foreground tabular-nums">
-                  Radius: {localHunt.radius} km
+                  {localHunt.boundaryGeoJson
+                    ? `Hex territory${
+                        localHunt.h3CoverageCount
+                          ? ` · ${localHunt.h3CoverageCount} ${
+                              localHunt.h3CoverageCount === 1 ? "hex" : "hexes"
+                            }`
+                          : ""
+                      }`
+                    : `Radius: ${localHunt.radius} km`}
                 </p>
                 {localHunt.location ? (
                   <p className="text-xs text-muted-foreground">

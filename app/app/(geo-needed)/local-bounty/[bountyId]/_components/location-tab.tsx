@@ -45,6 +45,8 @@ export function LocationTab({
     return null;
   }
 
+  const resolvedBoundary = boundaryGeoJson ?? bountyHunt.boundaryGeoJson ?? null;
+
   return (
     <Card>
       <CardHeader>
@@ -52,7 +54,7 @@ export function LocationTab({
           Local Bounty Location
         </CardTitle>
         <CardDescription>
-          The center and radius for Tree planting and Tree Verification.
+          The center and territory for Tree planting and Tree Verification.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -63,7 +65,7 @@ export function LocationTab({
             lng: bountyHunt.centerLongitude,
           }}
           radius={bountyHunt.radius}
-          boundaryGeoJson={boundaryGeoJson ?? bountyHunt.boundaryGeoJson}
+          boundaryGeoJson={resolvedBoundary}
           user={user}
         />
 
@@ -77,12 +79,13 @@ export function LocationTab({
                 userLat: user.lat,
                 userLng: user.lng,
               }}
+              boundaryGeoJson={resolvedBoundary}
             />
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-9 shrink-0"
+              className="min-h-11 shrink-0"
               onClick={() => refresh("balanced")}
               disabled={isRefining}
             >
@@ -108,7 +111,7 @@ export function LocationTab({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-9 shrink-0"
+                className="min-h-11 shrink-0"
                 onClick={retry}
               >
                 <LocateFixed className="size-4" aria-hidden="true" />
@@ -135,10 +138,18 @@ export function LocationTab({
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
             <dt className="font-sans text-xs font-bold text-muted-foreground">
-              Radius
+              {resolvedBoundary ? "Hex territory" : "Radius"}
             </dt>
             <dd className="mt-1 text-sm font-medium tabular-nums text-foreground">
-              {bountyHunt.radius} km
+              {resolvedBoundary
+                ? bountyHunt.h3CoverageCount
+                  ? `${bountyHunt.h3CoverageCount} ${
+                      bountyHunt.h3CoverageCount === 1 ? "hex" : "hexes"
+                    }`
+                  : bountyHunt.h3Resolution
+                    ? `H3 Res-${bountyHunt.h3Resolution}`
+                    : "Hex boundary"
+                : `${bountyHunt.radius} km`}
             </dd>
           </div>
         </dl>

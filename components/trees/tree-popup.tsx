@@ -123,10 +123,17 @@ export function TreePopup({
                 <MapPin className="size-3" aria-hidden="true" />
                 Location
               </dt>
-              <dd className="font-mono text-xs tabular-nums text-foreground">
-                {isPublicExactPin
-                  ? `${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}`
-                  : `Approximate zone · ${zoneCode}`}
+              <dd className="text-xs text-foreground">
+                {isPublicExactPin ? (
+                  <span className="font-mono tabular-nums">
+                    {tree.latitude.toFixed(4)}, {tree.longitude.toFixed(4)}
+                  </span>
+                ) : (
+                  <>
+                    Approximate zone ·{" "}
+                    <span className="font-mono tabular-nums">{zoneCode}</span>
+                  </>
+                )}
               </dd>
             </div>
             {distanceLabel ? (

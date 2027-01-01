@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, RotateCcw } from "lucide-react";
 import {
   Layer,
   Source,
@@ -19,6 +19,7 @@ import {
   cellsToGeoJsonBoundary,
   cellsToSelectableFeatureCollection,
   computeGeoJsonBoundsSummary,
+  formatH3ZoneCode,
   getCellsTotalAreaKm2,
   getZoneGridCells,
 } from "@/lib/geo/h3";
@@ -55,6 +56,7 @@ export function BountyTerritorySelector({
 }: BountyTerritorySelectorProps) {
   const mapRef = useRef<MapRef>(null);
   const seededCenterRef = useRef<string | null>(null);
+  const [capAnnouncement, setCapAnnouncement] = useState("");
   const { overlayColors } = useMapTheme();
 
   const centerLat = center.lat;
@@ -69,6 +71,8 @@ export function BountyTerritorySelector({
     () => getZoneGridCells(centerLat, centerLng, GRID_RING_K),
     [centerLat, centerLng],
   );
+
+  const maxCells = Math.min(MAX_BOUNTY_H3_CELLS, gridCells.length);
 
   const selectedSet = useMemo(() => new Set(selectedCells), [selectedCells]);
 
@@ -95,7 +99,7 @@ export function BountyTerritorySelector({
         });
         return;
       }
-      const cappedCells = uniqueCells.slice(0, MAX_BOUNTY_H3_CELLS);
+      const cappedCells = uniqueCells.slice(0, maxCells);
       const boundaryGeoJson = cellsToGeoJsonBoundary(cappedCells);
       const bounds = computeGeoJsonBoundsSummary(boundaryGeoJson);
       onSelectionChange({
@@ -106,7 +110,7 @@ export function BountyTerritorySelector({
         radius: bounds.radiusKm,
       });
     },
-    [centerLat, centerLng, onSelectionChange],
+    [centerLat, centerLng, maxCells, onSelectionChange],
   );
 
   useEffect(() => {
@@ -132,15 +136,18 @@ export function BountyTerritorySelector({
       const next = new Set(selectedCells);
       if (next.has(h3Index)) {
         next.delete(h3Index);
+        setCapAnnouncement("");
       } else {
-        if (next.size >= MAX_BOUNTY_H3_CELLS) {
+        if (next.size >= maxCells) {
+          setCapAnnouncement(`Maximum ${maxCells} hexes selected`);
           return;
         }
         next.add(h3Index);
+        setCapAnnouncement("");
       }
       commitCells(Array.from(next));
     },
-    [commitCells, selectedCells],
+    [commitCells, maxCells, selectedCells],
   );
 
   const handleMapClick = useCallback(
@@ -215,7 +222,12 @@ export function BountyTerritorySelector({
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <div className="relative h-72 w-full overflow-hidden rounded-sm border border-border sm:h-80">
+      <div
+        role="region"
+        aria-label="Interactive H3 territory map"
+        aria-describedby="bounty-territory-help"
+        className="relative h-72 w-full overflow-hidden rounded-xl border border-border sm:h-80"
+      >
         <BaseMap
           ref={mapRef}
           initialViewState={{
@@ -241,8 +253,49 @@ export function BountyTerritorySelector({
           />
         </BaseMap>
       </div>
+      <details className="group rounded-lg border border-border bg-card px-3 py-2">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
+          <span>Select hexes by keyboard</span>
+          <ChevronDown
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <ul className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3">
+          {gridCells.map((h3Index) => {
+            const isSelected = selectedSet.has(h3Index);
+            const code = formatH3ZoneCode(h3Index);
+            return (
+              <li key={h3Index}>
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={
+                    h3Index === centerCell
+                      ? `${code} (your location)`
+                      : code
+                  }
+                  onClick={() => toggleCell(h3Index)}
+                  className={cn(
+                    "flex min-h-11 w-full items-center justify-between gap-2 rounded-md border px-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    isSelected
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-foreground hover:bg-accent",
+                  )}
+                >
+                  <span className="font-mono tabular-nums">{code}</span>
+                  {isSelected ? (
+                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
+          role="status"
           aria-live="polite"
           className="text-xs tabular-nums text-muted-foreground"
         >
@@ -253,15 +306,32 @@ export function BountyTerritorySelector({
           variant="outline"
           size="sm"
           className="min-h-11 shrink-0 gap-1.5"
-          onClick={() => centerCell && commitCells([centerCell])}
+          onClick={() => {
+            if (centerCell) {
+              setCapAnnouncement("");
+              commitCells([centerCell]);
+            }
+          }}
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           Reset to my zone
         </Button>
       </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p
+        role="status"
+        aria-live="polite"
+        className="sr-only"
+      >
+        {capAnnouncement}
+      </p>
+      <p
+        id="bounty-territory-help"
+        className="text-xs leading-relaxed text-muted-foreground"
+      >
         Tap hexes around your current location to build this Local Bounty
-        territory, up to {MAX_BOUNTY_H3_CELLS} hexes. The exact hex area is{" "}
+        territory, up to{" "}
+        <span className="tabular-nums">{maxCells}</span> hexes. The exact hex
+        area is{" "}
         <span className="tabular-nums text-foreground">{areaLabel}</span>.
       </p>
     </div>
