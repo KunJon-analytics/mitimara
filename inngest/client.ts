@@ -127,6 +127,14 @@ type TreeMilestoneScreen = {
     mediaId: string;
   };
 };
+
+type H3CellStatsRefresh = {
+  data: {
+    treeId?: string;
+    localBountyId?: string;
+    cells?: { h3Index: string; resolution: 6 | 7 | 8 | 9 }[];
+  };
+};
 // type TreeRecommendationCompleted = {
 //   data: {
 //     requestId: string;
@@ -161,6 +169,7 @@ export type Events = {
   "tree/report.resolved": ReportResolved;
   "tree.recommendation.requested": TreeRecommendationRequested;
   "tree/milestone.screen": TreeMilestoneScreen;
+  "h3/cell-stats.refresh": H3CellStatsRefresh;
   // "tree.recommendation.completed": TreeRecommendationCompleted;
   // "tree.recommendation.failed": TreeRecommendationFailed;
 };

@@ -390,6 +390,7 @@ export function createJuryVoteStore(
               outcome: "submitted" as const,
               settled: false,
               milestoneStatus: "OPEN_JURY" as const,
+              treeId: tree.id,
             };
           }
 
@@ -497,6 +498,7 @@ export function createJuryVoteStore(
             outcome: "submitted" as const,
             settled: true,
             milestoneStatus: outcome,
+            treeId: tree.id,
           };
         },
       );

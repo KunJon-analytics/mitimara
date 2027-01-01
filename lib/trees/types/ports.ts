@@ -594,6 +594,10 @@ export type TreeWorkers = Readonly<{
     payload: ReportResolvedEventData,
     steps: TreeStepPort,
   ): Promise<{ sent: boolean }>;
+  resolveReportTreeId(
+    reportId: string,
+    steps: TreeStepPort,
+  ): Promise<{ treeId: string | null }>;
   screenMilestone(
     milestoneId: string,
     steps: TreeStepPort,

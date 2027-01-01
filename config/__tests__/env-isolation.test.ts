@@ -366,10 +366,14 @@ describe("zero-env runtime imports in Vitest", () => {
     expect(inngestModule.inngest.id).toBe("MitiMara");
   }, 15_000);
 
-  it("imports lib/geo/h3 and lib/geo/boundary directly without .env", async () => {
+  it("imports lib/geo/h3, lib/geo/boundary, and lib/geo/stats directly without .env", async () => {
     const h3Module = await import("@/lib/geo/h3");
     const boundaryModule = await import("@/lib/geo/boundary");
+    const statsModule = await import("@/lib/geo/stats");
 
+    expect(typeof statsModule.reconcileAllH3CellStats).toBe("function");
+    expect(typeof statsModule.recomputeH3CellStats).toBe("function");
+    expect(typeof statsModule.classifyTreeForH3Stats).toBe("function");
     expect(h3Module.RES_PRIVACY).toBe(9);
     expect(typeof h3Module.getDiscoveryCells).toBe("function");
     expect(typeof h3Module.indexTreeLocation).toBe("function");

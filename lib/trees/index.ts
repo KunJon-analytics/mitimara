@@ -141,6 +141,8 @@ export const treeWorkers: TreeWorkers = {
     getTreeWorkers().notifyTreeReported(payload, steps),
   notifyReportResolved: (payload, steps) =>
     getTreeWorkers().notifyReportResolved(payload, steps),
+  resolveReportTreeId: (reportId, steps) =>
+    getTreeWorkers().resolveReportTreeId(reportId, steps),
   screenMilestone: (milestoneId, steps, mediaId, attempt) =>
     getTreeWorkers().screenMilestone(milestoneId, steps, mediaId, attempt),
   retryAiScreening: (steps) =>
