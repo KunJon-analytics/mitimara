@@ -4,6 +4,7 @@ import type {
   LocalBountyMode,
   SurvivalTrancheStage,
 } from "@/lib/local-bounty/utils";
+import type { UserNotifyEventData } from "@/lib/notifications/triggers";
 
 export type U2APaymentType = "DONATE" | "SUBSCRIBE" | "LOCAL_BOUNTY";
 
@@ -88,6 +89,8 @@ export type DepositBountyRecord = Readonly<{
   radius: number;
   location: string | null;
   paymentId: string | null;
+  creatorId?: string;
+  endDate?: Date;
   taxRateApplied?: number;
 }>;
 
@@ -277,6 +280,11 @@ export type PaymentEvent =
       id: string;
       name: "points/exchange.added";
       data: Readonly<{ id: string }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "notifications/user.notify";
+      data: UserNotifyEventData;
     }>
   | Readonly<{
       id: string;

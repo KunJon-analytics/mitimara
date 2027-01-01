@@ -3,6 +3,7 @@ import { Inngest } from "inngest";
 import type { TreeRecommendationDebitKind } from "@/lib/ai/types";
 import type { MediaDeleteEventData } from "@/lib/media/types";
 import type { TelegramEventType } from "@/lib/notifications/telegram";
+import type { UserNotifyEventData } from "@/lib/notifications/triggers";
 import { siteConfig } from "@/config/site";
 import * as $Enums from "@/generated/prisma/enums";
 
@@ -68,6 +69,10 @@ type TelegramEvent = {
     message: string;
     type: TelegramEventType;
   };
+};
+
+type UserNotify = {
+  data: UserNotifyEventData;
 };
 
 type HuntBountyDeposited = {
@@ -150,6 +155,7 @@ type H3CellStatsRefresh = {
 
 export type Events = {
   "notifications/telegram.post": TelegramEvent;
+  "notifications/user.notify": UserNotify;
   "auth/user.created": UserCreated;
   "tree/evidence.added": EvidenceAdded;
   "tree/tree.planted": TreePlanted;

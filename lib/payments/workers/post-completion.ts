@@ -1,4 +1,9 @@
 import {
+  buildBountyFundedNotice,
+  buildUserNotifyEventId,
+} from "@/lib/notifications/triggers";
+
+import {
   buildEventId,
   floorToStroops,
   formatBountyDepositNotice,
@@ -119,6 +124,26 @@ export function createPostCompletionWorkers(
         type: "BROADCAST",
       },
     });
+
+    if (bounty.creatorId) {
+      const notifications = [
+        buildBountyFundedNotice({
+          userId: bounty.creatorId,
+          localBountyId: bounty.id,
+          title: bounty.title,
+          totalBounty: bounty.totalBounty,
+          ...(bounty.endDate ? { endDate: bounty.endDate } : {}),
+        }),
+      ];
+      await steps.emit(paymentStepId.finishDeposit.notify(paymentId), {
+        id: buildUserNotifyEventId(
+          `bounty-funded:${bounty.id}`,
+          notifications,
+        ),
+        name: "notifications/user.notify",
+        data: { notifications },
+      });
+    }
 
     return { handled: true, location };
   }

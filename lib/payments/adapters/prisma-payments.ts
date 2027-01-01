@@ -603,6 +603,8 @@ export function createPrismaPaymentPorts(
           radius: true,
           location: true,
           paymentId: true,
+          creatorId: true,
+          endDate: true,
           taxRateApplied: true,
         },
       });

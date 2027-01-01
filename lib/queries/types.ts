@@ -262,6 +262,7 @@ export type UserProfile = {
   stewardSuspendedUntil: Date | null;
   supporterUntil: Date | null;
   freeAiRecsRemaining: number;
+  piNotificationsEnabled: boolean;
   _count: { plantedTrees: number; treeVerifications: number };
   bountyRewards: {
     id: string;

@@ -17,6 +17,10 @@ import {
   queryEpochRewardsSummaryData,
 } from "./epochs";
 import {
+  queryNotificationsPage,
+  type NotificationsPageQuery,
+} from "./notifications";
+import {
   queryReferralLeaderboard,
   queryReferrer,
   queryUserProfile,
@@ -116,6 +120,15 @@ export const getEligibleBountiesAtLocation = (
 
 export const getUserProfile = (userId: string) =>
   queryUserProfile(prisma, userId);
+
+export const getNotificationsPage = (
+  userId: string,
+  input: Omit<NotificationsPageQuery, "userId"> = {},
+) =>
+  queryNotificationsPage(prisma, {
+    ...input,
+    userId,
+  });
 
 export const getUserRewardsSummary = (userId: string) =>
   queryUserRewardsSummary(prisma, userId);

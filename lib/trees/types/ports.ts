@@ -287,6 +287,8 @@ export type TreePolicingStorePort = Readonly<{
       resolution: "AGREED" | "DECLINED";
       resolver: string;
       treeWasAuthentic: boolean;
+      reporterId?: string;
+      planterId?: string;
     }>
   >;
   claimNextDisputePanelAssignment(
@@ -366,6 +368,8 @@ export type TreeWorkerStorePort = Readonly<{
     resolver: string;
     notes: string;
     treeId: string;
+    reporterId?: string;
+    planterId?: string;
     treeIsAuthentic: boolean;
     treeArchivedAt: Date | null;
     milestoneStage?: MilestoneStage | null;
@@ -381,6 +385,8 @@ export type TreeWorkerStorePort = Readonly<{
     resolver: string;
     notes: string;
     treeId: string;
+    reporterId?: string;
+    planterId?: string;
     treeWasAuthentic: boolean;
   }> | null>;
   loadMilestoneForScreening(

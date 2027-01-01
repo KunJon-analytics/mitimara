@@ -5,6 +5,7 @@ import type {
   EpochShareStatus,
   EpochStatus,
 } from "@/generated/prisma/enums";
+import type { UserNotifyEventData } from "@/lib/notifications/triggers";
 import type {
   PaymentCaller,
   PaymentFailure,
@@ -133,6 +134,11 @@ export type EpochEvent =
         uid: string;
         type: "EPOCH_PAYOUT";
       }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "notifications/user.notify";
+      data: UserNotifyEventData;
     }>
   | Readonly<{
       id: string;
@@ -283,6 +289,14 @@ export type EpochClosePlan = Readonly<{
   nextEpoch: EpochNextEpochPlan;
 }>;
 
+export type EpochClaimNotice = Readonly<{
+  id: string;
+  userId: string;
+  pool: EpochPool;
+  amountPi: number;
+  expiresAt: Date;
+}>;
+
 export type EpochCloseDueResult =
   | Readonly<{ outcome: "noop" }>
   | Readonly<{
@@ -293,6 +307,7 @@ export type EpochCloseDueResult =
       nextEpochNumber: number;
       claimsCreated: number;
       rolloversCreated: number;
+      claims?: readonly EpochClaimNotice[];
       totalAllocatedPi: EpochPoolTotals;
       nextBudgets: Readonly<{
         workBudgetPi: number;

@@ -19,6 +19,8 @@ export const reportResolvedEvent = inngest.createFunction(
       resolution,
       resolver,
       treeWasAuthentic,
+      reporterId,
+      planterId,
     } = event.data;
     const stepPort = createInngestTreeStepPort(
       step as unknown as Parameters<typeof createInngestTreeStepPort>[0],
@@ -31,6 +33,8 @@ export const reportResolvedEvent = inngest.createFunction(
         resolution,
         resolver,
         treeWasAuthentic,
+        reporterId,
+        planterId,
       },
       stepPort,
     );

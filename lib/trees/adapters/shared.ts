@@ -17,6 +17,7 @@ import type {
   BountyRewardAdjustment,
   BountyTrancheRewardAdjustment,
   EpochShareMint,
+  ReferralActivationGrant,
   ReferralActivationPlan,
   ReportResolutionPlan,
   TreeFailure,
@@ -244,16 +245,16 @@ export async function applyReferralActivation(
   tx: Prisma.TransactionClient,
   activation: ReferralActivationPlan | null,
   now: Date,
-): Promise<void> {
+): Promise<ReferralActivationGrant | null> {
   if (activation === null) {
-    return;
+    return null;
   }
   const referrer = await tx.user.findFirst({
     where: { username: activation.referrerUsername },
     select: { id: true },
   });
   if (!referrer || referrer.id === activation.planterId) {
-    return;
+    return null;
   }
   const claimed =
     activation.field === "referralActivatedAt"
@@ -269,7 +270,7 @@ export async function applyReferralActivation(
           data: { referralSurvivalBonusAt: now },
         });
   if (claimed.count !== 1) {
-    return;
+    return null;
   }
   await applyEpochShares(
     tx,
@@ -285,6 +286,12 @@ export async function applyReferralActivation(
     ],
     now,
   );
+  return {
+    referrerUserId: referrer.id,
+    referredUserId: activation.planterId,
+    sourceType: activation.sourceType,
+    shares: activation.shares,
+  };
 }
 
 export type ReferralRevocationScope = Readonly<{

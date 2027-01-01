@@ -491,7 +491,12 @@ export function createJuryVoteStore(
             }),
           };
           const plan = planMilestoneSettlement(snapshot, now);
-          await applyMilestoneSettlementPlan(tx, plan, snapshot, now);
+          const referralActivation = await applyMilestoneSettlementPlan(
+            tx,
+            plan,
+            snapshot,
+            now,
+          );
           return {
             ok: true as const,
             assignmentId: assignment.id,
@@ -499,6 +504,9 @@ export function createJuryVoteStore(
             settled: true,
             milestoneStatus: outcome,
             treeId: tree.id,
+            milestoneId: milestone.id,
+            planterId: tree.planterId,
+            referralActivation,
           };
         },
       );

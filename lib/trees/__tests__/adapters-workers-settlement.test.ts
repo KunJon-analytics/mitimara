@@ -113,6 +113,8 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       resolver: "admin",
       notes: "Legacy note",
       treeId: "tree-1",
+      reporterId: "reporter-1",
+      planterId: "planter-1",
       treeWasAuthentic: true,
     });
     expect(mock.transactionOptions).toEqual([
@@ -204,6 +206,8 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       resolver: "admin",
       notes: "Legacy note",
       treeId: "tree-1",
+      reporterId: "reporter-1",
+      planterId: "planter-1",
       treeWasAuthentic: true,
     });
     expect(mock.callsFor("tree.update")).toHaveLength(
@@ -297,6 +301,8 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       resolver: "admin",
       notes: "Stored legacy notes",
       treeId: "tree-1",
+      reporterId: "reporter-1",
+      planterId: "planter-1",
       treeWasAuthentic: true,
     });
     expect(argsAt(mock, "treeReport.findUnique").select).toMatchObject({
@@ -342,6 +348,8 @@ describe("createPrismaTreeStores — TreeWorkers", () => {
       resolver: "admin",
       notes: "Stored legacy notes",
       treeId: "tree-1",
+      reporterId: "reporter-1",
+      planterId: "planter-1",
       treeWasAuthentic: true,
     });
     expect(mock.callsFor("adminLogAction.create")).toHaveLength(0);

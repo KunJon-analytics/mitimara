@@ -56,6 +56,7 @@ export const paymentStepId = {
       `finish-deposit.set-location:${localBountyId}`,
     pots: (paymentId: string) => `finish-deposit.emit-pots:${paymentId}`,
     notice: (paymentId: string) => `finish-deposit.emit-notice:${paymentId}`,
+    notify: (paymentId: string) => `finish-deposit.emit-user-notify:${paymentId}`,
   },
 } as const;
 

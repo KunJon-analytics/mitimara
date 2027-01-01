@@ -14,6 +14,7 @@ export const profileSchema = z
     stewardSuspendedUntil: z.coerce.date().nullable(),
     supporterUntil: z.coerce.date().nullable().default(null),
     freeAiRecsRemaining: z.number().default(0),
+    piNotificationsEnabled: z.boolean().default(false),
     _count: z.object({
       plantedTrees: z.number(),
       treeVerifications: z.number(),

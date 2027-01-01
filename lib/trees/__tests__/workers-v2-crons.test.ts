@@ -660,7 +660,20 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     const result = await harness.workers.openSurvivalWindows(
       createSimulatedTreeStepPort(),
     );
-    expect(result).toEqual({ openedCount: 1, expiredDeadCount: 1 });
+    expect(result).toMatchObject({
+      openedCount: 1,
+      expiredDeadCount: 1,
+      reminders: [],
+    });
+    expect(result.openedMilestones).toEqual([
+      {
+        milestoneId: "milestone-1",
+        treeId: "tree-v2",
+        planterId: PLANTER.id,
+        stage: "SURVIVAL_90D",
+        windowClosesAt: new Date(NOW.getTime() + 45 * DAY_MS),
+      },
+    ]);
     const snapshot = harness.stores.snapshot();
     const created = snapshot.milestones.find(
       (milestone) =>
@@ -691,7 +704,89 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     const replay = await harness.workers.openSurvivalWindows(
       createSimulatedTreeStepPort(),
     );
-    expect(replay).toEqual({ openedCount: 0, expiredDeadCount: 0 });
+    expect(replay).toEqual({
+      openedCount: 0,
+      expiredDeadCount: 0,
+      openedMilestones: [],
+      reminders: [],
+    });
+  });
+
+  it("scans open survival windows and emits 14d and 3d reminders with bucket dedupe keys", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({
+          id: "tree-14d",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: new Date(NOW.getTime() - 80 * DAY_MS),
+        }),
+        makeTree({
+          id: "tree-3d",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: new Date(NOW.getTime() - 80 * DAY_MS),
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "m-14d",
+          treeId: "tree-14d",
+          stage: "SURVIVAL_90D",
+          status: "AWAITING_EVIDENCE",
+          windowOpensAt: new Date(NOW.getTime() - 10 * DAY_MS),
+          windowClosesAt: new Date(NOW.getTime() + 10 * DAY_MS),
+        }),
+        makeMilestone({
+          id: "m-3d",
+          treeId: "tree-3d",
+          stage: "SURVIVAL_90D",
+          status: "AWAITING_EVIDENCE",
+          windowOpensAt: new Date(NOW.getTime() - 17 * DAY_MS),
+          windowClosesAt: new Date(NOW.getTime() + 2 * DAY_MS),
+        }),
+      ],
+    });
+    const steps = createSimulatedTreeStepPort();
+
+    const result = await harness.workers.openSurvivalWindows(steps);
+
+    expect(result.openedCount).toBe(0);
+    expect(result.expiredDeadCount).toBe(0);
+    expect(result.reminders).toEqual([
+      expect.objectContaining({
+        milestoneId: "m-14d",
+        treeId: "tree-14d",
+        planterId: PLANTER.id,
+        bucket: "14d",
+      }),
+      expect.objectContaining({
+        milestoneId: "m-3d",
+        treeId: "tree-3d",
+        planterId: PLANTER.id,
+        bucket: "3d",
+      }),
+    ]);
+    expect(steps.emitted).toEqual([
+      expect.objectContaining({
+        name: "notifications/user.notify",
+        data: {
+          notifications: expect.arrayContaining([
+            expect.objectContaining({
+              type: "SURVIVAL_WINDOW_REMINDER",
+              dedupeKey: "survival-reminder:m-14d:14d",
+              subroute: "/app/tree/tree-14d",
+            }),
+            expect.objectContaining({
+              type: "SURVIVAL_WINDOW_REMINDER",
+              dedupeKey: "survival-reminder:m-3d:3d",
+              subroute: "/app/tree/tree-3d",
+            }),
+          ]),
+        },
+      }),
+    ]);
   });
 
   it("escalates OPEN_LOCAL > 7d to OPEN_JURY preserving prior local votes and expires OPEN_JURY at 90d refunding planter stake", async () => {

@@ -321,6 +321,7 @@ export function createLocalVerificationStore(
             verificationId: verification.id,
             milestoneId: milestone.id,
             treeId: tree.id,
+            planterId: tree.planterId,
             settled: false,
             milestoneStatus: "OPEN_JURY" as const,
           };
@@ -346,6 +347,7 @@ export function createLocalVerificationStore(
             verificationId: verification.id,
             milestoneId: milestone.id,
             treeId: tree.id,
+            planterId: tree.planterId,
             settled: false,
             milestoneStatus: "OPEN_LOCAL" as const,
           };
@@ -362,21 +364,22 @@ export function createLocalVerificationStore(
           throw new Error("Milestone status changed during settlement");
         }
 
-        await settleMilestone(tx, {
+        const referralActivation = await settleMilestone(tx, {
           tree,
           milestone,
           outcome,
           now,
         });
 
-
         return {
           ok: true as const,
           verificationId: verification.id,
           milestoneId: milestone.id,
           treeId: tree.id,
+          planterId: tree.planterId,
           settled: true,
           milestoneStatus: outcome,
+          referralActivation,
         };
       });
     } catch (error) {

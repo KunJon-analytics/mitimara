@@ -5,6 +5,10 @@ import {
   POLICING_REWARDS,
   VERIFIER_ECOSYSTEM_REWARD,
 } from "@/config/rules";
+import {
+  buildDisputeResolvedNotice,
+  buildUserNotifyEventId,
+} from "@/lib/notifications/triggers";
 import { buildTreeEventId, formatReportResolvedNotice } from "@/lib/trees/rules";
 import {
   createSimulatedTreeStepPort,
@@ -44,7 +48,23 @@ describe("TreeWorkers.notifyReportResolved", () => {
       resolution: "AGREED" as const,
       resolver: "admin",
       treeWasAuthentic: true,
+      reporterId: OUTSIDER_ID,
+      planterId: PLANTER_ID,
     };
+    const notifications = [
+      buildDisputeResolvedNotice({
+        userId: OUTSIDER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+      buildDisputeResolvedNotice({
+        userId: PLANTER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+    ];
 
     const result = await harness.workers.notifyReportResolved(payload, steps);
 
@@ -60,6 +80,11 @@ describe("TreeWorkers.notifyReportResolved", () => {
           message: formatReportResolvedNotice(payload, harness.config),
           type: "BUG_REPORT",
         },
+      },
+      {
+        id: buildUserNotifyEventId("report-resolved:report-1", notifications),
+        name: "notifications/user.notify",
+        data: { notifications },
       },
     ]);
   });
@@ -112,6 +137,20 @@ describe("TreeWorkers.notifyReportResolved", () => {
     expect(
       steps.runCounts[treeStepId.reportResolved.load("report-1")],
     ).toBe(1);
+    const notifications = [
+      buildDisputeResolvedNotice({
+        userId: OUTSIDER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+      buildDisputeResolvedNotice({
+        userId: PLANTER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+    ];
     expect(harness.events.sent).toEqual([
       {
         id: buildTreeEventId.tgReportResolved("report-1"),
@@ -130,6 +169,11 @@ describe("TreeWorkers.notifyReportResolved", () => {
           ),
           type: "BUG_REPORT",
         },
+      },
+      {
+        id: buildUserNotifyEventId("report-resolved:report-1", notifications),
+        name: "notifications/user.notify",
+        data: { notifications },
       },
     ]);
   });
@@ -173,6 +217,20 @@ describe("TreeWorkers.notifyReportResolved", () => {
       steps,
     );
 
+    const notifications = [
+      buildDisputeResolvedNotice({
+        userId: OUTSIDER_ID,
+        reportId: "report-2",
+        resolution: "DECLINED",
+        treeWasAuthentic: false,
+      }),
+      buildDisputeResolvedNotice({
+        userId: PLANTER_ID,
+        reportId: "report-2",
+        resolution: "DECLINED",
+        treeWasAuthentic: false,
+      }),
+    ];
     expect(result).toEqual({ sent: true });
     expect(harness.events.sent).toEqual([
       {
@@ -192,6 +250,11 @@ describe("TreeWorkers.notifyReportResolved", () => {
           ),
           type: "BUG_REPORT",
         },
+      },
+      {
+        id: buildUserNotifyEventId("report-resolved:report-2", notifications),
+        name: "notifications/user.notify",
+        data: { notifications },
       },
     ]);
   });
@@ -297,6 +360,20 @@ describe("TreeWorkers.notifyReportResolved", () => {
         admin: "admin",
       }),
     ]);
+    const notifications = [
+      buildDisputeResolvedNotice({
+        userId: OUTSIDER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+      buildDisputeResolvedNotice({
+        userId: PLANTER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+    ];
     expect(harness.events.sent).toEqual([
       {
         id: buildTreeEventId.tgReportResolved("report-1"),
@@ -315,6 +392,11 @@ describe("TreeWorkers.notifyReportResolved", () => {
           ),
           type: "BUG_REPORT",
         },
+      },
+      {
+        id: buildUserNotifyEventId("report-resolved:report-1", notifications),
+        name: "notifications/user.notify",
+        data: { notifications },
       },
     ]);
 
@@ -344,7 +426,7 @@ describe("TreeWorkers.notifyReportResolved", () => {
         (reward) => reward.id === "reward-planter",
       )?.treesPlanted,
     ).toBe(1);
-    expect(harness.events.sent).toHaveLength(1);
+    expect(harness.events.sent).toHaveLength(2);
   });
 
   it("uses an existing AdminLogAction without double settlement and inverts post-flip tree.isAuthentic for AGREED", async () => {
@@ -422,6 +504,20 @@ describe("TreeWorkers.notifyReportResolved", () => {
       snapshot.users.find((user) => user.id === PLANTER_ID)?.points,
     ).toBe(0);
     expect(snapshot.participantRewards[0]?.treesPlanted).toBe(1);
+    const notifications = [
+      buildDisputeResolvedNotice({
+        userId: OUTSIDER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+      buildDisputeResolvedNotice({
+        userId: PLANTER_ID,
+        reportId: "report-1",
+        resolution: "AGREED",
+        treeWasAuthentic: true,
+      }),
+    ];
     expect(harness.events.sent).toEqual([
       {
         id: buildTreeEventId.tgReportResolved("report-1"),
@@ -440,6 +536,11 @@ describe("TreeWorkers.notifyReportResolved", () => {
           ),
           type: "BUG_REPORT",
         },
+      },
+      {
+        id: buildUserNotifyEventId("report-resolved:report-1", notifications),
+        name: "notifications/user.notify",
+        data: { notifications },
       },
     ]);
   });

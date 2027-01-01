@@ -2,6 +2,8 @@ import { serve } from "inngest/next";
 
 import { inngest } from "@/inngest/client";
 import { telegramMessage } from "@/inngest/functions/notifications/telegram-message";
+import { userNotification } from "@/inngest/functions/notifications/user-notification";
+import { notifyExpiringPayouts } from "@/inngest/functions/epochs/notify-expiring-payouts";
 import { userCreatedEvent } from "@/inngest/functions/auth/user";
 import { newEvidenceEvent } from "@/inngest/functions/trees/new-evidence";
 import { treePlantedEvent } from "@/inngest/functions/trees/tree-planted";
@@ -46,6 +48,7 @@ export const { GET, POST, PUT } = serve({
   functions: [
     /* your functions will be passed here later! */
     telegramMessage,
+    userNotification,
     userCreatedEvent,
     newEvidenceEvent,
     treePlantedEvent,
@@ -76,6 +79,7 @@ export const { GET, POST, PUT } = serve({
     deleteCloudinaryFile,
     closeRewardEpoch,
     expireUnclaimedPayouts,
+    notifyExpiringPayouts,
     reconcileStrandedClaims,
     sweepEmptyBountyTranches,
     detectCollusionRingsCron,

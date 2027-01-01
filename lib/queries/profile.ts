@@ -58,6 +58,7 @@ export async function queryUserProfile(
       stewardSuspendedUntil: true,
       supporterUntil: true,
       freeAiRecsRemaining: true,
+      piNotificationsEnabled: true,
       bountyRewards: {
         where: { isClaimed: false },
         select: {

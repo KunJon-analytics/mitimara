@@ -1,4 +1,5 @@
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
+import { evaluateReminderBucket } from "@/lib/notifications/triggers";
 
 import {
   computeEffectiveStake,
@@ -15,6 +16,9 @@ import type {
   MilestoneScreenApplyResult,
   MilestoneScreeningContext,
   OpenSurvivalWindowsResult,
+  SurvivalMilestoneStage,
+  SurvivalWindowNoticeMilestone,
+  SurvivalWindowReminderMilestone,
   TreeWorkerStorePort,
 } from "../types";
 import {
@@ -330,8 +334,11 @@ export function createInMemoryWorkersV2Store(
     return state.runSerializable<OpenSurvivalWindowsResult>(() => {
       let openedCount = 0;
       let expiredDeadCount = 0;
+      const openedMilestones: SurvivalWindowNoticeMilestone[] = [];
+      const reminders: SurvivalWindowReminderMilestone[] = [];
       const createMilestone = (
         treeId: string,
+        planterId: string,
         stage: "SURVIVAL_90D" | "SURVIVAL_365D",
         status: "AWAITING_EVIDENCE" | "EXPIRED_DEAD",
         window: { opensAt: Date; closesAt: Date },
@@ -365,6 +372,15 @@ export function createInMemoryWorkersV2Store(
           createdAt: cloneDate(now),
           updatedAt: cloneDate(now),
         });
+        if (status === "AWAITING_EVIDENCE") {
+          openedMilestones.push({
+            milestoneId: id,
+            treeId,
+            planterId,
+            stage,
+            windowClosesAt: cloneDate(window.closesAt),
+          });
+        }
       };
 
       for (const tree of [...state.trees.values()]) {
@@ -399,6 +415,7 @@ export function createInMemoryWorkersV2Store(
               now.getTime() > window90.closesAt.getTime();
             createMilestone(
               tree.id,
+              tree.planterId,
               "SURVIVAL_90D",
               expired ? "EXPIRED_DEAD" : "AWAITING_EVIDENCE",
               window90,
@@ -436,6 +453,7 @@ export function createInMemoryWorkersV2Store(
               now.getTime() > window365.closesAt.getTime();
             createMilestone(
               tree.id,
+              tree.planterId,
               "SURVIVAL_365D",
               expired ? "EXPIRED_DEAD" : "AWAITING_EVIDENCE",
               window365,
@@ -461,7 +479,37 @@ export function createInMemoryWorkersV2Store(
         }
       }
 
-      return { openedCount, expiredDeadCount };
+      for (const milestone of state.milestones.values()) {
+        if (
+          milestone.status !== "AWAITING_EVIDENCE" ||
+          (milestone.stage !== "SURVIVAL_90D" &&
+            milestone.stage !== "SURVIVAL_365D") ||
+          milestone.windowClosesAt === null
+        ) {
+          continue;
+        }
+        const tree = state.trees.get(milestone.treeId);
+        if (!tree || tree.archivedAt !== null || tree.status === "FLAGGED") {
+          continue;
+        }
+        const bucket = evaluateReminderBucket(
+          milestone.windowClosesAt,
+          now,
+        );
+        if (!bucket) {
+          continue;
+        }
+        reminders.push({
+          milestoneId: milestone.id,
+          treeId: milestone.treeId,
+          planterId: tree.planterId,
+          stage: milestone.stage as SurvivalMilestoneStage,
+          windowClosesAt: cloneDate(milestone.windowClosesAt),
+          bucket,
+        });
+      }
+
+      return { openedCount, expiredDeadCount, openedMilestones, reminders };
     });
   }
 

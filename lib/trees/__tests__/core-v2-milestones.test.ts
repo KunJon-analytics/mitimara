@@ -782,6 +782,24 @@ describe("TreeLifecycle v2 local verification", () => {
       stakeDebited: 3,
       rewardSettled: true,
     });
+    const notifyEvents = eventsNamed(
+      harness.events.sent,
+      "notifications/user.notify",
+    );
+    expect(notifyEvents).toHaveLength(1);
+    expect(notifyEvents[0]).toMatchObject({
+      name: "notifications/user.notify",
+      data: {
+        notifications: expect.arrayContaining([
+          expect.objectContaining({
+            userId: PLANTER.id,
+            type: "VERIFICATION_VERDICT",
+            dedupeKey: "milestone-verdict:milestone-1:VERIFIED_AUTHENTIC",
+            subroute: "/app/tree/tree-1",
+          }),
+        ]),
+      },
+    });
   });
 
   it("validates verification media canonical URL and folder and persists secureUrl", async () => {

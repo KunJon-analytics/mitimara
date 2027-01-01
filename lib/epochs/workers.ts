@@ -1,4 +1,8 @@
 import { epochEconomyConfig } from "@/config/rules";
+import {
+  buildEpochClaimableNotice,
+  buildUserNotifyEventId,
+} from "@/lib/notifications/triggers";
 
 import { piToStroopInteger, stroopIntegerToPi } from "./core";
 import { buildEpochEventId } from "./rules";
@@ -23,6 +27,8 @@ export const epochStepId = {
     settle: (epochNumber: number) => `settle-epoch-${epochNumber}`,
     emitTelegram: (epochNumber: number) =>
       `emit-epoch-settled-${epochNumber}`,
+    notifyClaims: (epochNumber: number) =>
+      `notify-epoch-claims-${epochNumber}`,
   },
   expireUnclaimedPayouts: "epochs.expire-unclaimed-payouts.sweep",
   reconcileStrandedClaims: "epochs.stranded-claims.reconcile",
@@ -81,6 +87,30 @@ export function createEpochWorkers(deps: EpochWorkersDeps): EpochWorkers {
           },
         },
       );
+
+      const claims = result.claims ?? [];
+      if (claims.length > 0) {
+        const notifications = claims.map((claim) =>
+          buildEpochClaimableNotice({
+            userId: claim.userId,
+            claimId: claim.id,
+            amountPi: claim.amountPi,
+            expiresAt: claim.expiresAt,
+            pool: claim.pool,
+          }),
+        );
+        await steps.emit(
+          epochStepId.closeDueEpoch.notifyClaims(result.epochNumber),
+          {
+            id: buildUserNotifyEventId(
+              `epoch-claimable:${result.epochNumber}`,
+              notifications,
+            ),
+            name: "notifications/user.notify",
+            data: { notifications },
+          },
+        );
+      }
 
       lastResult = result;
     }

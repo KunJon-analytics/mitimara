@@ -6,6 +6,7 @@ import type {
   MilestoneSettlementSnapshot,
   MilestoneSettlementTrustUpdate,
   MilestoneVerifierSettlement,
+  ReferralActivationGrant,
   UserPointAdjustment,
 } from "../types";
 import {
@@ -157,7 +158,7 @@ export async function applyMilestoneSettlementPlan(
   plan: MilestoneSettlementPlan,
   snapshot: MilestoneSettlementSnapshot,
   now: Date,
-): Promise<void> {
+): Promise<ReferralActivationGrant | null> {
   await applyMilestoneTreePatch(tx, plan.treeId, plan.treePatch, now);
 
   const userPoints: readonly UserPointAdjustment[] = plan.userPoints;
@@ -166,9 +167,14 @@ export async function applyMilestoneSettlementPlan(
   await applyBountyRewards(tx, plan.bountyRewards, now);
   await applyTrancheRewards(tx, plan.trancheRewards, now);
   await applyEpochShares(tx, plan.epochShares, now);
-  await applyReferralActivation(tx, plan.referralActivation, now);
+  const referralActivation = await applyReferralActivation(
+    tx,
+    plan.referralActivation,
+    now,
+  );
 
   const authentic = snapshot.milestone.status === "VERIFIED_AUTHENTIC";
   const increments = buildVerificationCountIncrements(snapshot, authentic);
   await applyUserTrustUpdates(tx, plan.trustUpdates, increments, now);
+  return referralActivation;
 }

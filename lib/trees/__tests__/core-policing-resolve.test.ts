@@ -192,6 +192,8 @@ describe("TreePolicing.resolveReport", () => {
           resolution: "DECLINED",
           resolver: ADMIN.username,
           treeWasAuthentic: true,
+          reporterId: "outsider-1",
+          planterId: "planter-1",
         },
       },
     ]);

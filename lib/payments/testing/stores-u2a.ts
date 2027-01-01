@@ -336,6 +336,8 @@ export function createInMemoryU2APorts(
         radius: bounty.radius,
         location: bounty.location,
         paymentId: depositPaymentId,
+        creatorId: bounty.creatorId,
+        endDate: new Date(bounty.endDate.getTime()),
         ...(typeof bounty.taxRateApplied === "number"
           ? { taxRateApplied: bounty.taxRateApplied }
           : {}),

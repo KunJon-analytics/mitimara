@@ -27,6 +27,14 @@ export type SweepEmptyBountyTranchesOptions = Readonly<{
   batchSize?: number;
 }>;
 
+export type BountySweepNotificationEvent = Readonly<{
+  parentBountyId: string;
+  creatorId: string;
+  stage: "PLANTING" | "SURVIVAL_90D" | "SURVIVAL_365D" | "QUICK_PLANTING";
+  childBountyId: string | null;
+  amountPi: number;
+}>;
+
 export type SweepEmptyBountyTranchesResult = Readonly<{
   sweptPlantingCount: number;
   swept90Count: number;
@@ -36,6 +44,7 @@ export type SweepEmptyBountyTranchesResult = Readonly<{
   rolledOver365Count: number;
   totalSweptPi: number;
   totalRolledOverPi: number;
+  sweepEvents: readonly BountySweepNotificationEvent[];
 }>;
 
 type SurvivalCandidate = {
@@ -62,6 +71,7 @@ type SurvivalSweepOutcome = {
   rolledOver365Count: number;
   sweptPi: number;
   rolledPi: number;
+  sweepEvents: BountySweepNotificationEvent[];
 };
 
 function clampRolloverWindowDays(parentStart: Date, parentEnd: Date): number {
@@ -332,6 +342,7 @@ async function sweepSurvivalBounty(
           deltaStroops: number;
           childPi: number;
         }[] = [];
+        const sweepEvents: BountySweepNotificationEvent[] = [];
 
         for (const info of infos) {
           if (!isNewlySweepable(info)) continue;
@@ -348,6 +359,13 @@ async function sweepSurvivalBounty(
             if (delta > 0) {
               sweptPlantingCount += 1;
               globalSweptStroops += delta;
+              sweepEvents.push({
+                parentBountyId: bounty.id,
+                creatorId: bounty.creatorId,
+                stage: "PLANTING",
+                childBountyId: null,
+                amountPi: floorToStroops(delta / STROOP_SCALE),
+              });
             }
             continue;
           }
@@ -377,6 +395,15 @@ async function sweepSurvivalBounty(
             childPi >= survivalEscrowConfig.minRolloverPi;
           if (!canRollover) {
             globalSweptStroops += delta;
+            if (delta > 0) {
+              sweepEvents.push({
+                parentBountyId: bounty.id,
+                creatorId: bounty.creatorId,
+                stage: info.stage,
+                childBountyId: null,
+                amountPi: childPi,
+              });
+            }
             continue;
           }
 
@@ -430,7 +457,7 @@ async function sweepSurvivalBounty(
             now.getTime() + windowDays * DAY_MS,
           );
           for (const rolled of rolledStages) {
-            await tx.localBounty.create({
+            const child = await tx.localBounty.create({
               data: {
                 title: buildReplantTitle(
                   bounty.title,
@@ -461,6 +488,14 @@ async function sweepSurvivalBounty(
                 taxRateApplied: 0,
                 creatorId: bounty.creatorId,
               },
+              select: { id: true },
+            });
+            sweepEvents.push({
+              parentBountyId: bounty.id,
+              creatorId: bounty.creatorId,
+              stage: rolled.stage,
+              childBountyId: child.id,
+              amountPi: rolled.childPi,
             });
           }
         }
@@ -485,6 +520,7 @@ async function sweepSurvivalBounty(
           rolledOver365Count,
           sweptPi: globalSweptPi,
           rolledPi,
+          sweepEvents,
         };
       },
       { isolationLevel: "Serializable" },
@@ -497,10 +533,12 @@ async function sweepQuickBounty(
   bountyId: string,
   options: SweepEmptyBountyTranchesOptions,
   now: Date,
-): Promise<number | null> {
+): Promise<{ sweptPi: number; creatorId: string } | null> {
   return withSerializableRetry(() =>
     prisma.$transaction(
-      async (tx): Promise<number | null> => {
+      async (
+        tx,
+      ): Promise<{ sweptPi: number; creatorId: string } | null> => {
         const bounty = await tx.localBounty.findUnique({
           where: { id: bountyId },
           select: {
@@ -510,6 +548,7 @@ async function sweepQuickBounty(
             paymentId: true,
             mode: true,
             endDate: true,
+            creatorId: true,
           },
         });
 
@@ -578,7 +617,7 @@ async function sweepQuickBounty(
           );
         }
 
-        return sweptPi;
+        return { sweptPi, creatorId: bounty.creatorId };
       },
       { isolationLevel: "Serializable" },
     ),
@@ -617,6 +656,7 @@ export async function sweepExpiredBountyTranches(
   let rolledOver365Count = 0;
   let totalSweptStroops = 0;
   let totalRolledStroops = 0;
+  const sweepEvents: BountySweepNotificationEvent[] = [];
 
   let cursor: string | undefined;
   for (;;) {
@@ -663,6 +703,7 @@ export async function sweepExpiredBountyTranches(
       rolledOver365Count += outcome.rolledOver365Count;
       totalSweptStroops += toStroopInteger(outcome.sweptPi);
       totalRolledStroops += toStroopInteger(outcome.rolledPi);
+      sweepEvents.push(...outcome.sweepEvents);
     }
 
     cursor = candidates[candidates.length - 1]?.id;
@@ -700,17 +741,24 @@ export async function sweepExpiredBountyTranches(
       ) {
         continue;
       }
-      const sweptPi = await sweepQuickBounty(
+      const quickOutcome = await sweepQuickBounty(
         prisma,
         candidate.id,
         options,
         now,
       );
-      if (sweptPi === null) {
+      if (quickOutcome === null) {
         continue;
       }
       sweptQuickCount += 1;
-      totalSweptStroops += toStroopInteger(sweptPi);
+      totalSweptStroops += toStroopInteger(quickOutcome.sweptPi);
+      sweepEvents.push({
+        parentBountyId: candidate.id,
+        creatorId: quickOutcome.creatorId,
+        stage: "QUICK_PLANTING",
+        childBountyId: null,
+        amountPi: quickOutcome.sweptPi,
+      });
     }
 
     cursor = candidates[candidates.length - 1]?.id;
@@ -728,5 +776,6 @@ export async function sweepExpiredBountyTranches(
     rolledOver365Count,
     totalSweptPi: floorToStroops(totalSweptStroops / STROOP_SCALE),
     totalRolledOverPi: floorToStroops(totalRolledStroops / STROOP_SCALE),
+    sweepEvents,
   };
 }

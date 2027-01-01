@@ -64,7 +64,14 @@ export function createPrismaEpochLifecycleStore(
     const [claims, rolloversCreated] = await Promise.all([
       tx.epochPayoutClaim.findMany({
         where: { epochId: epoch.id },
-        select: { pool: true, amountPi: true },
+        select: {
+          id: true,
+          userId: true,
+          pool: true,
+          amountPi: true,
+          expiresAt: true,
+          status: true,
+        },
       }),
       tx.epochShare.count({
         where: { sourceType: "ROLLOVER", sourceId: epoch.id },
@@ -88,6 +95,15 @@ export function createPrismaEpochLifecycleStore(
       nextEpochNumber: epoch.epochNumber + 1,
       claimsCreated: claims.length,
       rolloversCreated,
+      claims: claims
+        .filter((claim) => claim.status === "CLAIMABLE")
+        .map((claim) => ({
+          id: claim.id,
+          userId: claim.userId,
+          pool: claim.pool,
+          amountPi: claim.amountPi,
+          expiresAt: claim.expiresAt,
+        })),
       totalAllocatedPi: {
         WORK: stroopIntegerToPi(poolStroops.WORK),
         POLICING: stroopIntegerToPi(poolStroops.POLICING),
@@ -279,6 +295,20 @@ export function createPrismaEpochLifecycleStore(
               });
             }
 
+            const claimNotices =
+              plan.claims.length > 0
+                ? await tx.epochPayoutClaim.findMany({
+                    where: { epochId: plan.epochId, status: "CLAIMABLE" },
+                    select: {
+                      id: true,
+                      userId: true,
+                      pool: true,
+                      amountPi: true,
+                      expiresAt: true,
+                    },
+                  })
+                : [];
+
             for (const pool of EPOCH_POOLS) {
               const poolPlan = plan.pools[pool];
               if (poolPlan.totalAllocatedPi <= 0) {
@@ -369,6 +399,13 @@ export function createPrismaEpochLifecycleStore(
               nextEpochNumber: plan.nextEpoch.epochNumber,
               claimsCreated: plan.claims.length,
               rolloversCreated: plan.rollovers.length,
+              claims: claimNotices.map((claim) => ({
+                id: claim.id,
+                userId: claim.userId,
+                pool: claim.pool,
+                amountPi: claim.amountPi,
+                expiresAt: claim.expiresAt,
+              })),
               totalAllocatedPi: {
                 WORK: plan.pools.WORK.totalAllocatedPi,
                 POLICING: plan.pools.POLICING.totalAllocatedPi,

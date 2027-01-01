@@ -4,6 +4,12 @@ import {
   HIGH_RISK_JURY_WARNINGS,
   type CaptureWarningCode,
 } from "@/lib/media/types";
+import {
+  buildDisputeResolvedNotice,
+  buildSurvivalReminderNotice,
+  buildSurvivalWindowOpenNotice,
+  buildUserNotifyEventId,
+} from "@/lib/notifications/triggers";
 
 import {
   buildTreeEventId,
@@ -71,6 +77,7 @@ export const treeStepId = {
   reportResolved: {
     load: (reportId: string) => `report-resolved.load:${reportId}`,
     notice: (reportId: string) => `report-resolved.emit-notice:${reportId}`,
+    notify: (reportId: string) => `report-resolved.emit-user-notify:${reportId}`,
   },
   screenMilestone: {
     load: (milestoneId: string, mediaId?: string, attempt = 0) =>
@@ -89,6 +96,8 @@ export const treeStepId = {
   escalateUnverifiedRefreshH3Stats:
     "escalate-unverified-milestones.refresh-h3-stats",
   openSurvivalWindows: "open-survival-windows.run",
+  openSurvivalWindowsNotifyOpen: "open-survival-windows.notify-open",
+  openSurvivalWindowsNotifyReminders: "open-survival-windows.notify-reminders",
   openSurvivalWindowsRefreshH3Stats: "open-survival-windows.refresh-h3-stats",
   expireStaleJuryAssignments: "expire-stale-jury-assignments.run",
   expireAiRejected: "expire-ai-rejected.run",
@@ -433,6 +442,34 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
       },
     });
 
+    const reporterId = payload.reporterId ?? context?.reporterId;
+    const planterId = payload.planterId ?? context?.planterId;
+    const recipients = [
+      ...new Set(
+        [reporterId, planterId].filter(
+          (id): id is string => typeof id === "string" && id.length > 0,
+        ),
+      ),
+    ];
+    if (recipients.length > 0) {
+      const notifications = recipients.map((userId) =>
+        buildDisputeResolvedNotice({
+          userId,
+          reportId: payload.reportId,
+          resolution,
+          treeWasAuthentic,
+        }),
+      );
+      await steps.emit(treeStepId.reportResolved.notify(payload.reportId), {
+        id: buildUserNotifyEventId(
+          `report-resolved:${payload.reportId}`,
+          notifications,
+        ),
+        name: "notifications/user.notify",
+        data: { notifications },
+      });
+    }
+
     return { sent: true };
   }
 
@@ -625,6 +662,44 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     const result = await steps.run(treeStepId.openSurvivalWindows, () =>
       stores.workers.openSurvivalWindows(now()),
     );
+
+    const openedMilestones = result.openedMilestones ?? [];
+    if (openedMilestones.length > 0) {
+      const notifications = openedMilestones.map((milestone) =>
+        buildSurvivalWindowOpenNotice({
+          userId: milestone.planterId,
+          milestoneId: milestone.milestoneId,
+          treeId: milestone.treeId,
+          stage: milestone.stage,
+          windowClosesAt: milestone.windowClosesAt,
+        }),
+      );
+      await steps.emit(treeStepId.openSurvivalWindowsNotifyOpen, {
+        id: buildUserNotifyEventId("survival-open", notifications),
+        name: "notifications/user.notify",
+        data: { notifications },
+      });
+    }
+
+    const reminders = result.reminders ?? [];
+    if (reminders.length > 0) {
+      const notifications = reminders.map((milestone) =>
+        buildSurvivalReminderNotice({
+          userId: milestone.planterId,
+          milestoneId: milestone.milestoneId,
+          treeId: milestone.treeId,
+          stage: milestone.stage,
+          bucket: milestone.bucket,
+          windowClosesAt: milestone.windowClosesAt,
+        }),
+      );
+      await steps.emit(treeStepId.openSurvivalWindowsNotifyReminders, {
+        id: buildUserNotifyEventId("survival-reminder", notifications),
+        name: "notifications/user.notify",
+        data: { notifications },
+      });
+    }
+
     if (result.openedCount > 0 || result.expiredDeadCount > 0) {
       await steps.emit(treeStepId.openSurvivalWindowsRefreshH3Stats, {
         id: buildTreeEventId.h3CellStatsRefreshAll(
