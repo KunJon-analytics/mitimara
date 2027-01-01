@@ -255,11 +255,13 @@ export function createPrismaEpochLifecycleStore(
                 balanceByName.get(EPOCH_POOL_POT_NAME.REFERRAL) ?? 0,
             };
 
+            const nextEpochRules = buildCurrentEpochRuleSnapshot();
             const plan = planDueEpochClose({
               epoch,
               shares,
               potBalances,
               now,
+              nextEpochRules,
             });
 
             if (plan.claims.length > 0) {
@@ -306,7 +308,6 @@ export function createPrismaEpochLifecycleStore(
             if (existingNext) {
               nextEpochId = existingNext.id;
             } else {
-              const snapshotColumns = buildCurrentEpochRuleSnapshot();
               const nextEpoch = await tx.rewardEpoch.create({
                 data: {
                   epochNumber: plan.nextEpoch.epochNumber,
@@ -316,21 +317,21 @@ export function createPrismaEpochLifecycleStore(
                   workBudgetPi: plan.nextEpoch.workBudgetPi,
                   policingBudgetPi: plan.nextEpoch.policingBudgetPi,
                   referralBudgetPi: plan.nextEpoch.referralBudgetPi,
-                  workCapPerSharePi: snapshotColumns.workCapPerSharePi,
+                  workCapPerSharePi: nextEpochRules.workCapPerSharePi,
                   policingCapPerSharePi:
-                    snapshotColumns.policingCapPerSharePi,
+                    nextEpochRules.policingCapPerSharePi,
                   referralCapPerSharePi:
-                    snapshotColumns.referralCapPerSharePi,
-                  minPotPi: snapshotColumns.minPotPi,
-                  potReleaseFraction: snapshotColumns.potReleaseFraction,
-                  concentrationCap: snapshotColumns.concentrationCap,
+                    nextEpochRules.referralCapPerSharePi,
+                  minPotPi: nextEpochRules.minPotPi,
+                  potReleaseFraction: nextEpochRules.potReleaseFraction,
+                  concentrationCap: nextEpochRules.concentrationCap,
                   concentrationMinEarners:
-                    snapshotColumns.concentrationMinEarners,
-                  minClaimPi: snapshotColumns.minClaimPi,
-                  claimExpiryDays: snapshotColumns.claimExpiryDays,
-                  epochDurationDays: snapshotColumns.epochDurationDays,
+                    nextEpochRules.concentrationMinEarners,
+                  minClaimPi: nextEpochRules.minClaimPi,
+                  claimExpiryDays: nextEpochRules.claimExpiryDays,
+                  epochDurationDays: nextEpochRules.epochDurationDays,
                   workWeightsJson:
-                    snapshotColumns.workWeightsJson as Prisma.InputJsonValue,
+                    nextEpochRules.workWeightsJson as Prisma.InputJsonValue,
                 },
                 select: { id: true },
               });

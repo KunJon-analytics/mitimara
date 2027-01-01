@@ -978,6 +978,7 @@ export function createInMemoryEpochStore(
             shares: share.shares,
           }));
 
+        const nextEpochRules = buildCurrentEpochRuleSnapshot();
         const plan = planDueEpochClose({
           epoch: {
             id: epoch.id,
@@ -1003,6 +1004,7 @@ export function createInMemoryEpochStore(
           shares: activeShares,
           potBalances: readPotBalances(draft),
           now: nowDate,
+          nextEpochRules,
         });
 
         const existingClaims = new Set(
@@ -1076,7 +1078,7 @@ export function createInMemoryEpochStore(
             nextEpochId = `${nextBaseId}-${nextSuffix}`;
             nextSuffix += 1;
           }
-          const nextSnapshot = buildCurrentEpochRuleSnapshot();
+          const nextSnapshot = nextEpochRules;
           draft.epochs.set(nextEpochId, {
             id: nextEpochId,
             epochNumber: plan.nextEpoch.epochNumber,

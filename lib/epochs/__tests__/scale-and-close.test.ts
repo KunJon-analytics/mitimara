@@ -253,6 +253,11 @@ describe("Prisma epoch adapter uses groupBy aggregation", () => {
     };
     expect(createArgs.data).toMatchObject({
       epochNumber: 2,
+      startsAt: NOW,
+      endsAt: addDays(NOW, epochEconomyConfig.epochDurationDays),
+      workBudgetPi: 24.95,
+      policingBudgetPi: 0,
+      referralBudgetPi: 0,
       workCapPerSharePi: epochEconomyConfig.maxPiPerShare.WORK,
       policingCapPerSharePi: epochEconomyConfig.maxPiPerShare.POLICING,
       referralCapPerSharePi: epochEconomyConfig.maxPiPerShare.REFERRAL,

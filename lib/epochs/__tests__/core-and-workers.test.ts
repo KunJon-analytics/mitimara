@@ -6,7 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import { planDueEpochClose } from "@/lib/epochs/core";
-import { buildEpochEventId, planEpochPoolSettlement } from "@/lib/epochs/rules";
+import {
+  buildCurrentEpochRuleSnapshot,
+  buildEpochEventId,
+  planEpochPoolSettlement,
+} from "@/lib/epochs/rules";
 import {
   SimulatedEpochStepCrash,
   createEpochTestHarness,
@@ -1649,8 +1653,36 @@ describe("epoch rule snapshot immutability", () => {
     ]);
     expect(plan.pools.WORK.totalAllocatedPi).toBe(0.2);
     expect(plan.pools.WORK.potBalanceAfterPi).toBe(99.8);
+    // The new epoch derives duration and budgets from the live rules, not the
+    // closing epoch's frozen 14-day / 0.5-release snapshot.
     expect(plan.nextEpoch.endsAt.getTime()).toBe(
-      addDays(EPOCH_END, 14).getTime(),
+      addDays(EPOCH_END, epochEconomyConfig.epochDurationDays).getTime(),
+    );
+    expect(plan.nextEpoch.workBudgetPi).toBe(24.95);
+    expect(plan.nextEpoch.policingBudgetPi).toBe(0);
+    expect(plan.nextEpoch.referralBudgetPi).toBe(0);
+  });
+
+  it("planDueEpochClose derives nextEpoch from explicit nextEpochRules while closing uses the frozen snapshot", () => {
+    const nextEpochRules = {
+      ...buildCurrentEpochRuleSnapshot(),
+      epochDurationDays: 7,
+      potReleaseFraction: 0.5,
+      minPotPi: 1,
+    };
+    const plan = planDueEpochClose({
+      epoch: { ...baseEpoch, ...frozenSnapshot },
+      shares: [{ userId: "solid", pool: "WORK", shares: 100 }],
+      potBalances: { WORK: 100, POLICING: 0, REFERRAL: 0 },
+      now: NOW,
+      nextEpochRules,
+    });
+
+    expect(plan.expiresAt.getTime()).toBe(addDays(NOW, 30).getTime());
+    expect(plan.pools.WORK.totalAllocatedPi).toBe(0.2);
+    expect(plan.pools.WORK.potBalanceAfterPi).toBe(99.8);
+    expect(plan.nextEpoch.endsAt.getTime()).toBe(
+      addDays(EPOCH_END, 7).getTime(),
     );
     expect(plan.nextEpoch.workBudgetPi).toBe(49.9);
     expect(plan.nextEpoch.policingBudgetPi).toBe(0);
@@ -1765,7 +1797,11 @@ describe("epoch rule snapshot immutability", () => {
       amountPi: 0.2,
       expiresAt: addDays(NOW, 30),
     });
-    expect(harness.store.getEpochByNumber(2)?.workBudgetPi).toBe(49.9);
+    const nextEpoch = harness.store.getEpochByNumber(2);
+    expect(nextEpoch?.workBudgetPi).toBe(24.95);
+    expect(nextEpoch?.endsAt.getTime()).toBe(
+      addDays(EPOCH_END, epochEconomyConfig.epochDurationDays).getTime(),
+    );
   });
 
   it("persists a fresh live rule snapshot on newly created nextEpoch rows", async () => {
@@ -1790,6 +1826,9 @@ describe("epoch rule snapshot immutability", () => {
 
     const nextEpoch = harness.store.getEpochByNumber(2);
     expect(nextEpoch).toMatchObject({
+      workBudgetPi: 24.95,
+      policingBudgetPi: 0,
+      referralBudgetPi: 0,
       workCapPerSharePi: epochEconomyConfig.maxPiPerShare.WORK,
       policingCapPerSharePi: epochEconomyConfig.maxPiPerShare.POLICING,
       referralCapPerSharePi: epochEconomyConfig.maxPiPerShare.REFERRAL,
@@ -1802,6 +1841,9 @@ describe("epoch rule snapshot immutability", () => {
       claimExpiryDays: epochEconomyConfig.claimExpiryDays,
       epochDurationDays: epochEconomyConfig.epochDurationDays,
     });
+    expect(nextEpoch?.endsAt.getTime()).toBe(
+      addDays(EPOCH_END, epochEconomyConfig.epochDurationDays).getTime(),
+    );
     expect(nextEpoch?.workWeightsJson).toEqual({ ...epochShareWeights });
   });
 });
