@@ -8,6 +8,13 @@ model Tree {
   countryCode    String?    @db.VarChar(2)
   status         TreeStatus @default(PLANTED)
 
+  h3Res6           String? @db.VarChar(15)
+  h3Res7           String? @db.VarChar(15)
+  h3Res8           String? @db.VarChar(15)
+  h3Res9           String? @db.VarChar(15)
+  h3Res10          String? @db.VarChar(15)
+  isPublicExactPin Boolean @default(false)
+
   isAuthentic   Boolean   @default(false)
   rewardClaimed Boolean   @default(false)
   dateVerified  DateTime?
@@ -21,6 +28,7 @@ model Tree {
   localBounty   LocalBounty?       @relation(fields: [localBountyId], references: [id])
   localBountyId String?
   reports       TreeReport[]
+  verifierSkips VerifierTreeSkip[]
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -31,6 +39,12 @@ model Tree {
   @@index([status, isAuthentic, archivedAt])
   @@index([latitude, longitude])
   @@index([countryCode])
+  @@index([h3Res6])
+  @@index([h3Res7])
+  @@index([h3Res8])
+  @@index([h3Res9])
+  @@index([h3Res10])
+  @@index([h3Res7, archivedAt, status])
 }
 
 model TreeMilestone {
@@ -103,6 +117,7 @@ model MilestoneVerification {
   treeIsAuthentic   Boolean
   verifierLatitude  Float?
   verifierLongitude Float?
+  verifierH3Res7    String? @db.VarChar(15)
   distanceMeters    Float?
   stakeDebited      Int
   additionalInfo    String?
@@ -124,6 +139,21 @@ model MilestoneVerification {
   updatedAt DateTime @updatedAt
 
   @@unique([milestoneId, verifierId])
+  @@index([verifierId, createdAt])
+  @@index([verifierH3Res7, createdAt])
+}
+
+model VerifierTreeSkip {
+  id         String   @id @default(cuid())
+  treeId     String
+  verifierId String
+  reason     String?  @db.VarChar(120)
+  createdAt  DateTime @default(now())
+
+  tree     Tree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  verifier User @relation(fields: [verifierId], references: [id], onDelete: Cascade)
+
+  @@unique([treeId, verifierId])
   @@index([verifierId, createdAt])
 }
 

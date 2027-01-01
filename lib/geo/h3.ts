@@ -1,0 +1,486 @@
+import {
+  cellArea,
+  cellToBoundary,
+  cellToLatLng,
+  cellToParent,
+  cellsToMultiPolygon,
+  getHexagonAreaAvg,
+  getResolution,
+  greatCircleDistance,
+  gridDisk,
+  isValidCell,
+  latLngToCell,
+  polygonToCells,
+} from "h3-js";
+
+import {
+  bountyBoundaryGeoJsonSchema,
+  type BountyBoundaryGeoJson,
+} from "./boundary";
+
+export const RES_REGION = 6;
+export const RES_DISCOVERY = 7;
+export const RES_ZONE = 8;
+export const RES_PRIVACY = 9;
+export const RES_DENSITY = 10;
+export const H3_STATS_RESOLUTIONS = [6, 7, 8, 9] as const;
+export const MAX_BOUNTY_H3_CELLS = 500;
+
+const CIRCLE_VERTEX_COUNT = 64;
+const CIRCLE_BUFFER_FACTOR = 1.02;
+const EARTH_RADIUS_KM = 6371.007180918475;
+const MAX_INITIAL_CELL_ESTIMATE = MAX_BOUNTY_H3_CELLS * 50;
+
+export type { BountyBoundaryGeoJson } from "./boundary";
+
+export class H3CoverageLimitError extends Error {
+  readonly limit: number;
+
+  constructor(
+    message = `H3 coverage exceeds the ${MAX_BOUNTY_H3_CELLS}-cell limit`,
+    limit = MAX_BOUNTY_H3_CELLS,
+  ) {
+    super(message);
+    this.name = "H3CoverageLimitError";
+    this.limit = limit;
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+export type TreeH3Indexes = {
+  h3Res6: string;
+  h3Res7: string;
+  h3Res8: string;
+  h3Res9: string;
+  h3Res10: string;
+};
+
+export type PublicTreeLocationInput = {
+  latitude: number;
+  longitude: number;
+  h3Res9?: string | null;
+  isPublicExactPin?: boolean | null;
+};
+
+export type PublicTreeLocation = {
+  latitude: number;
+  longitude: number;
+  h3Res9: string;
+  isPublicExactPin: boolean;
+  zoneCode: string;
+  hexBoundary: [number, number][];
+};
+
+export type CircleCoverageResult = {
+  resolution: number | null;
+  cells: string[];
+};
+
+export type GeoJsonBoundsSummary = {
+  centerLatitude: number;
+  centerLongitude: number;
+  radiusKm: number;
+};
+
+function assertValidCoordinates(lat: number, lng: number): void {
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    throw new RangeError(`Invalid latitude: ${lat}`);
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw new RangeError(`Invalid longitude: ${lng}`);
+  }
+}
+
+function assertValidResolution(resolution: number): void {
+  if (
+    !Number.isInteger(resolution) ||
+    resolution < 0 ||
+    resolution > 15
+  ) {
+    throw new RangeError(`Invalid H3 resolution: ${resolution}`);
+  }
+}
+
+export function indexTreeLocation(lat: number, lng: number): TreeH3Indexes {
+  assertValidCoordinates(lat, lng);
+  const h3Res10 = latLngToCell(lat, lng, RES_DENSITY);
+  return {
+    h3Res6: cellToParent(h3Res10, RES_REGION),
+    h3Res7: cellToParent(h3Res10, RES_DISCOVERY),
+    h3Res8: cellToParent(h3Res10, RES_ZONE),
+    h3Res9: cellToParent(h3Res10, RES_PRIVACY),
+    h3Res10,
+  };
+}
+
+export function getDiscoveryCells(lat: number, lng: number): string[] {
+  assertValidCoordinates(lat, lng);
+  const cell = latLngToCell(lat, lng, RES_DISCOVERY);
+  return gridDisk(cell, 1);
+}
+
+export function getDistanceMeters(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): number {
+  return greatCircleDistance([a.lat, a.lng], [b.lat, b.lng], "m");
+}
+
+export function formatH3ZoneCode(h3Res9: string): string {
+  return `H3-${h3Res9.slice(0, 9).toUpperCase()}`;
+}
+
+export function getCellBoundaryRingGeoJson(
+  h3Index: string,
+): [number, number][] {
+  const ring = cellToBoundary(h3Index, true).map(
+    ([lng, lat]) => [lng, lat] as [number, number],
+  );
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (first && last && (first[0] !== last[0] || first[1] !== last[1])) {
+    ring.push([first[0], first[1]]);
+  }
+  return ring;
+}
+
+export function getPublicLocation(
+  tree: PublicTreeLocationInput,
+): PublicTreeLocation {
+  assertValidCoordinates(tree.latitude, tree.longitude);
+  const existingRes9 =
+    typeof tree.h3Res9 === "string" &&
+    isValidCell(tree.h3Res9) &&
+    getResolution(tree.h3Res9) === RES_PRIVACY
+      ? tree.h3Res9
+      : null;
+  const h3Res9 =
+    existingRes9 ?? latLngToCell(tree.latitude, tree.longitude, RES_PRIVACY);
+  const isPublicExactPin = tree.isPublicExactPin === true;
+
+  let latitude = tree.latitude;
+  let longitude = tree.longitude;
+  if (!isPublicExactPin) {
+    const [centerLat, centerLng] = cellToLatLng(h3Res9);
+    latitude = centerLat;
+    longitude = centerLng;
+  }
+
+  return {
+    latitude,
+    longitude,
+    h3Res9,
+    isPublicExactPin,
+    zoneCode: formatH3ZoneCode(h3Res9),
+    hexBoundary: getCellBoundaryRingGeoJson(h3Res9),
+  };
+}
+
+function expandCoverageCells(
+  interior: ReadonlySet<string>,
+  seedCells: Iterable<string>,
+): Set<string> {
+  const seeds = new Set<string>(seedCells);
+  for (const cell of interior) {
+    const disk = gridDisk(cell, 1);
+    if (disk.some((neighbor) => !interior.has(neighbor))) {
+      seeds.add(cell);
+    }
+  }
+  const coverage = new Set<string>(interior);
+  for (const seed of seeds) {
+    for (const neighbor of gridDisk(seed, 1)) {
+      coverage.add(neighbor);
+    }
+  }
+  return coverage;
+}
+
+function estimatePolygonBboxAreaKm2(
+  rings: readonly (readonly [number, number][])[],
+): number {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  for (const ring of rings) {
+    for (const [lng, lat] of ring) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
+  }
+  if (
+    !Number.isFinite(minLat) ||
+    !Number.isFinite(maxLat) ||
+    !Number.isFinite(minLng) ||
+    !Number.isFinite(maxLng)
+  ) {
+    return 0;
+  }
+  let lngSpan = maxLng - minLng;
+  if (lngSpan > 180) {
+    lngSpan = 360 - lngSpan;
+  }
+  const latSpan = maxLat - minLat;
+  const midLat = ((minLat + maxLat) / 2) * (Math.PI / 180);
+  const widthKm = lngSpan * 111.32 * Math.max(0, Math.cos(midLat));
+  const heightKm = latSpan * 110.57;
+  return widthKm * heightKm;
+}
+
+function guardPolygonSize(
+  rings: readonly (readonly [number, number][])[],
+  resolution: number,
+): void {
+  const avgCellAreaKm2 = getHexagonAreaAvg(resolution, "km2");
+  if (!Number.isFinite(avgCellAreaKm2) || avgCellAreaKm2 <= 0) return;
+  const bboxAreaKm2 = estimatePolygonBboxAreaKm2(rings);
+  const estimatedCells = bboxAreaKm2 / (avgCellAreaKm2 * 0.5);
+  if (estimatedCells > MAX_INITIAL_CELL_ESTIMATE) {
+    throw new H3CoverageLimitError(
+      `Polygon bbox is too large for H3 coverage at resolution ${resolution}`,
+    );
+  }
+}
+
+function polygonToCellsSafe(
+  rings: [number, number][][],
+  resolution: number,
+): string[] {
+  try {
+    return polygonToCells(rings, resolution, true);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new H3CoverageLimitError(
+      `Failed to convert polygon to H3 coverage at resolution ${resolution}: ${reason}`,
+    );
+  }
+}
+
+export function polygonToCoverageCells(
+  geoJson: BountyBoundaryGeoJson,
+  resolution: number = RES_ZONE,
+): string[] {
+  assertValidResolution(resolution);
+  const boundary = bountyBoundaryGeoJsonSchema.parse(geoJson);
+  const polygons =
+    boundary.type === "Polygon" ? [boundary.coordinates] : boundary.coordinates;
+
+  const interior = new Set<string>();
+  const vertexCells = new Set<string>();
+
+  for (const polygon of polygons) {
+    guardPolygonSize(polygon, resolution);
+    for (const ring of polygon) {
+      for (const [lng, lat] of ring) {
+        vertexCells.add(latLngToCell(lat, lng, resolution));
+      }
+    }
+    const cells = polygonToCellsSafe(polygon, resolution);
+    for (const cell of cells) {
+      interior.add(cell);
+    }
+    if (interior.size > MAX_BOUNTY_H3_CELLS) {
+      throw new H3CoverageLimitError(
+        `Polygon coverage exceeds ${MAX_BOUNTY_H3_CELLS} cells at resolution ${resolution}`,
+      );
+    }
+  }
+
+  const coverage = expandCoverageCells(interior, vertexCells);
+  if (coverage.size > MAX_BOUNTY_H3_CELLS) {
+    throw new H3CoverageLimitError(
+      `Expanded polygon coverage exceeds ${MAX_BOUNTY_H3_CELLS} cells at resolution ${resolution}`,
+    );
+  }
+  return Array.from(coverage).sort();
+}
+
+function destinationPoint(
+  lat: number,
+  lng: number,
+  distanceKm: number,
+  bearingRad: number,
+): [number, number] {
+  const angularDistance = distanceKm / EARTH_RADIUS_KM;
+  const latRad = (lat * Math.PI) / 180;
+  const lngRad = (lng * Math.PI) / 180;
+  const sinLat2 =
+    Math.sin(latRad) * Math.cos(angularDistance) +
+    Math.cos(latRad) * Math.sin(angularDistance) * Math.cos(bearingRad);
+  const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat2)));
+  const lng2 =
+    lngRad +
+    Math.atan2(
+      Math.sin(bearingRad) *
+        Math.sin(angularDistance) *
+        Math.cos(latRad),
+      Math.cos(angularDistance) - Math.sin(latRad) * Math.sin(lat2),
+    );
+  const lngDeg = ((((lng2 * 180) / Math.PI) + 540) % 360) - 180;
+  return [(lat2 * 180) / Math.PI, lngDeg];
+}
+
+function buildCircleCoverageCells(
+  lat: number,
+  lng: number,
+  radiusKm: number,
+  resolution: number,
+): string[] | null {
+  const bufferedRadiusKm = radiusKm * CIRCLE_BUFFER_FACTOR;
+  const ring: [number, number][] = [];
+  const vertexCells = new Set<string>();
+  for (let i = 0; i < CIRCLE_VERTEX_COUNT; i += 1) {
+    const bearing = (2 * Math.PI * i) / CIRCLE_VERTEX_COUNT;
+    const [vertexLat, vertexLng] = destinationPoint(
+      lat,
+      lng,
+      bufferedRadiusKm,
+      bearing,
+    );
+    ring.push([vertexLng, vertexLat]);
+    vertexCells.add(latLngToCell(vertexLat, vertexLng, resolution));
+  }
+  ring.push([ring[0][0], ring[0][1]]);
+
+  let cells: string[];
+  try {
+    cells = polygonToCells([ring], resolution, true);
+  } catch {
+    return null;
+  }
+
+  const interior = new Set<string>(cells);
+  interior.add(latLngToCell(lat, lng, resolution));
+  const coverage = expandCoverageCells(interior, vertexCells);
+  return Array.from(coverage).sort();
+}
+
+export function circleToCoverageCells(
+  lat: number,
+  lng: number,
+  radiusKm: number,
+): CircleCoverageResult {
+  assertValidCoordinates(lat, lng);
+  if (!Number.isFinite(radiusKm) || radiusKm <= 0) {
+    throw new RangeError(`Invalid circle radius: ${radiusKm}`);
+  }
+  if (radiusKm > 75) {
+    return { resolution: null, cells: [] };
+  }
+
+  let resolution =
+    radiusKm <= 8 ? RES_ZONE : radiusKm <= 25 ? RES_DISCOVERY : RES_REGION;
+  while (resolution >= RES_REGION) {
+    const cells = buildCircleCoverageCells(lat, lng, radiusKm, resolution);
+    if (cells !== null && cells.length <= MAX_BOUNTY_H3_CELLS) {
+      return { resolution, cells };
+    }
+    resolution -= 1;
+  }
+  return { resolution: null, cells: [] };
+}
+
+export function cellsToGeoJsonBoundary(cells: string[]): BountyBoundaryGeoJson {
+  if (!Array.isArray(cells) || cells.length === 0) {
+    throw new Error("cellsToGeoJsonBoundary requires at least one H3 cell");
+  }
+  const unique = new Set<string>();
+  for (const cell of cells) {
+    if (typeof cell !== "string" || !isValidCell(cell)) {
+      throw new Error(`Invalid H3 cell: ${String(cell)}`);
+    }
+    if (getResolution(cell) !== RES_ZONE) {
+      throw new Error(`H3 cell must be resolution ${RES_ZONE}: ${cell}`);
+    }
+    unique.add(cell);
+  }
+  if (unique.size > MAX_BOUNTY_H3_CELLS) {
+    throw new H3CoverageLimitError(
+      `Boundary exceeds ${MAX_BOUNTY_H3_CELLS} H3 cells`,
+    );
+  }
+  const coordinates = cellsToMultiPolygon(
+    Array.from(unique),
+    true,
+  ) as unknown as [number, number][][][];
+  return { type: "MultiPolygon", coordinates };
+}
+
+function normalizeLongitude(lng: number): number {
+  const normalized = ((((lng + 180) % 360) + 360) % 360) - 180;
+  return normalized === -180 && lng > 0 ? 180 : normalized;
+}
+
+export function computeGeoJsonBoundsSummary(
+  geoJson: BountyBoundaryGeoJson,
+): GeoJsonBoundsSummary {
+  const boundary = bountyBoundaryGeoJsonSchema.parse(geoJson);
+  const polygons =
+    boundary.type === "Polygon" ? [boundary.coordinates] : boundary.coordinates;
+
+  const vertices: [number, number][] = [];
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      for (let i = 0; i < ring.length - 1; i += 1) {
+        vertices.push(ring[i]);
+      }
+    }
+  }
+  if (vertices.length === 0) {
+    throw new Error("Boundary contains no vertices");
+  }
+
+  const referenceLng = vertices[0][0];
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minAdjustedLng = Infinity;
+  let maxAdjustedLng = -Infinity;
+  for (const [lng, lat] of vertices) {
+    const delta = (((lng - referenceLng + 540) % 360) - 180);
+    const adjustedLng = referenceLng + delta;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (adjustedLng < minAdjustedLng) minAdjustedLng = adjustedLng;
+    if (adjustedLng > maxAdjustedLng) maxAdjustedLng = adjustedLng;
+  }
+
+  const centerLatitude = (minLat + maxLat) / 2;
+  const centerLongitude = normalizeLongitude(
+    (minAdjustedLng + maxAdjustedLng) / 2,
+  );
+
+  let maxDistanceKm = 0;
+  for (const [lng, lat] of vertices) {
+    const distance = greatCircleDistance(
+      [centerLatitude, centerLongitude],
+      [lat, lng],
+      "km",
+    );
+    if (distance > maxDistanceKm) {
+      maxDistanceKm = distance;
+    }
+  }
+
+  return {
+    centerLatitude,
+    centerLongitude,
+    radiusKm: Math.max(0.1, maxDistanceKm),
+  };
+}
+
+export function getCellDensityPerKm2(count: number, cell: string): number {
+  if (!isValidCell(cell)) {
+    throw new RangeError(`Invalid H3 cell: ${cell}`);
+  }
+  if (!Number.isFinite(count) || count < 0) {
+    throw new RangeError(`Invalid count: ${count}`);
+  }
+  const areaKm2 = cellArea(cell, "km2");
+  if (!Number.isFinite(areaKm2) || areaKm2 <= 0) {
+    throw new RangeError(`Invalid cell area for ${cell}`);
+  }
+  return count / areaKm2;
+}

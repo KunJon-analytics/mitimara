@@ -1,0 +1,16 @@
+model H3CellStats {
+  h3Index            String   @db.VarChar(15)
+  resolution         Int
+  totalTrees         Int      @default(0)
+  pendingVerification Int     @default(0)
+  verifiedPlantings  Int      @default(0)
+  survived90Days     Int      @default(0)
+  survived365Days    Int      @default(0)
+  activeBounties     Int      @default(0)
+  activeParticipants Int      @default(0)
+  updatedAt          DateTime @updatedAt
+
+  @@id([h3Index, resolution])
+  @@index([resolution, totalTrees])
+  @@index([resolution, activeBounties])
+}

@@ -45,6 +45,7 @@ model User {
   epochShares            EpochShare[]
   epochPayoutClaims      EpochPayoutClaim[]
   bountyTrancheRewards   BountyTrancheReward[]
+  skippedTrees           VerifierTreeSkip[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
