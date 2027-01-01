@@ -10,6 +10,7 @@ import {
   VERIFIER_ECOSYSTEM_REWARD,
   epochEconomyConfig,
   epochShareWeights,
+  getLocalVerifyShareWeight,
   getVerificationQuorum,
   localBountyLogicConfig,
   milestoneWeights,
@@ -71,7 +72,7 @@ describe("Release 1 v2 rules config", () => {
   });
 
   it("pins spec constants for GPS, pHash, survival windows, bridge points, and trust tiers", () => {
-    expect(verificationV2Config.maxPhysicalVerifyMeters).toBe(150);
+    expect(verificationV2Config.maxPhysicalVerifyMeters).toBe(50);
     expect(verificationV2Config.phashDuplicateMaxDistance).toBe(6);
     expect(verificationV2Config.phashVerifierMinDistance).toBe(10);
     expect(verificationV2Config.maxPairwiseVerifications30d).toBe(3);
@@ -116,8 +117,10 @@ describe("Release 2 epoch economy and survival escrow rules config", () => {
     expect(epochShareWeights.planting).toBe(30);
     expect(epochShareWeights.survival90d).toBe(35);
     expect(epochShareWeights.survival365d).toBe(35);
-    expect(epochShareWeights.localVerify).toBe(8);
-    expect(epochShareWeights.juryVerify).toBe(3);
+    expect(epochShareWeights.localVerifyPlanting).toBe(10);
+    expect(epochShareWeights.localVerifySurvival).toBe(12);
+    expect(epochShareWeights.localVerify).toBe(10);
+    expect(epochShareWeights.juryVerify).toBe(1);
     expect(epochShareWeights.honeypotPass).toBe(3);
     expect(epochShareWeights.policingReport).toBe(10);
     expect(epochShareWeights.disputePanel).toBe(3);
@@ -129,6 +132,34 @@ describe("Release 2 epoch economy and survival escrow rules config", () => {
         epochShareWeights.survival365d,
     ).toBe(100);
     expect(Object.isFrozen(epochShareWeights)).toBe(true);
+  });
+
+  it("resolves stage-specific local verify share weights with snapshot override support", () => {
+    expect(getLocalVerifyShareWeight("PLANTING")).toBe(10);
+    expect(getLocalVerifyShareWeight("SURVIVAL_90D")).toBe(12);
+    expect(getLocalVerifyShareWeight("SURVIVAL_365D")).toBe(12);
+
+    const legacySnapshotWeights = {
+      localVerifyPlanting: 8,
+      localVerifySurvival: 9,
+      localVerify: 8,
+    };
+    expect(
+      getLocalVerifyShareWeight("PLANTING", legacySnapshotWeights),
+    ).toBe(8);
+    expect(
+      getLocalVerifyShareWeight("SURVIVAL_90D", legacySnapshotWeights),
+    ).toBe(9);
+    expect(
+      getLocalVerifyShareWeight("SURVIVAL_365D", legacySnapshotWeights),
+    ).toBe(9);
+    expect(
+      getLocalVerifyShareWeight("SURVIVAL_365D", {
+        localVerifyPlanting: 8,
+        localVerifySurvival: 12,
+        localVerify: 8,
+      }),
+    ).toBe(12);
   });
 
   it("pins operational refill and supporter constants", () => {
@@ -165,5 +196,42 @@ describe("Release 2 epoch economy and survival escrow rules config", () => {
     expect(survivalEscrowConfig.day365UnlockOffsetDays).toBe(410);
     expect(Object.isFrozen(survivalEscrowConfig)).toBe(true);
     expect(Object.isFrozen(survivalEscrowConfig.trancheFractions)).toBe(true);
+  });
+});
+
+describe("Phase 2 dMRV, bounty, and rollover rules config", () => {
+  it("pins Phase 2 dMRV verification constants", () => {
+    expect(verificationV2Config.maxPhysicalVerifyMeters).toBe(50);
+    expect(verificationV2Config.adaptiveMaxPhysicalVerifyMeters).toBe(100);
+    expect(verificationV2Config.adaptiveGpsAccuracyThresholdMeters).toBe(25);
+    expect(verificationV2Config.minTreeSpacingMeters).toBe(2.5);
+    expect(verificationV2Config.sparseAreaVerifierRadiusMeters).toBe(2000);
+    expect(verificationV2Config.maxTravelSpeedKmh).toBe(200);
+    expect(verificationV2Config.aiScreenMaxAttempts).toBe(3);
+    expect(verificationV2Config.aiScreenTimeoutMs).toBe(25_000);
+    expect(verificationV2Config.collusionClusterMinSize).toBe(3);
+    expect(verificationV2Config.collusionClusterMaxSize).toBe(10);
+    expect(verificationV2Config.collusionClusterInternalRatio).toBe(0.7);
+    expect(verificationV2Config.collusionClusterFlagDays).toBe(30);
+    expect(verificationV2Config.collusionFlaggedHoneypotRate).toBe(0.2);
+    expect(verificationV2Config.collusionFlaggedJuryRouteRate).toBe(0.5);
+    expect(Object.isFrozen(verificationV2Config)).toBe(true);
+  });
+
+  it("pins local bounty trust gate and QUICK_PLANTING cap constants", () => {
+    expect(localBountyLogicConfig.minCreatorPoints).toBe(5);
+    expect(localBountyLogicConfig.minCreatorTrustScore).toBe(40);
+    expect(localBountyLogicConfig.tax).toBe(0.1);
+    expect(localBountyLogicConfig.maxActiveQuickPlantingPer30d).toBe(1);
+    expect(localBountyLogicConfig.quickPlantingWindowDays).toBe(30);
+    expect(Object.isFrozen(localBountyLogicConfig)).toBe(true);
+  });
+
+  it("pins survival escrow rollover bounds", () => {
+    expect(survivalEscrowConfig.maxRolloverCycles).toBe(2);
+    expect(survivalEscrowConfig.minRolloverPi).toBe(1);
+    expect(survivalEscrowConfig.minRolloverWindowDays).toBe(14);
+    expect(survivalEscrowConfig.maxRolloverWindowDays).toBe(90);
+    expect(Object.isFrozen(survivalEscrowConfig)).toBe(true);
   });
 });

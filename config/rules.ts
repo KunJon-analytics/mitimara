@@ -2,6 +2,7 @@ import type {
   EpochEconomyConfig,
   EpochShareWeights,
   LocalBountyLogicConfig,
+  MilestoneStageName,
   MilestoneWeights,
   OperationalPointsConfig,
   R1BridgePoints,
@@ -31,7 +32,10 @@ export const treeLogicConfig: Readonly<TreeLogicConfig> = Object.freeze({
 export const localBountyLogicConfig: Readonly<LocalBountyLogicConfig> =
   Object.freeze({
     minCreatorPoints: 5,
-    tax: 10 / 100,
+    minCreatorTrustScore: 40,
+    tax: 0.1,
+    maxActiveQuickPlantingPer30d: 1,
+    quickPlantingWindowDays: 30,
   });
 
 export const MAX_LOCAL_BOUNTY_PI = 100_000;
@@ -77,7 +81,12 @@ export const VERIFIER_ECOSYSTEM_REWARD =
 
 export const verificationV2Config: Readonly<VerificationV2Config> =
   Object.freeze({
-    maxPhysicalVerifyMeters: 150,
+    maxPhysicalVerifyMeters: 50,
+    adaptiveMaxPhysicalVerifyMeters: 100,
+    adaptiveGpsAccuracyThresholdMeters: 25,
+    minTreeSpacingMeters: 2.5,
+    sparseAreaVerifierRadiusMeters: 2000,
+    maxTravelSpeedKmh: 200,
     maxExifDistanceMeters: 250,
     maxExifAgeHours: 24,
     maxCaptureSkewMinutes: 15,
@@ -92,10 +101,18 @@ export const verificationV2Config: Readonly<VerificationV2Config> =
     maxPairwiseVerifications30d: 3,
     aiRejectConfidenceThreshold: 0.85,
     aiRejectGraceHours: 48,
+    aiScreenMaxAttempts: 3,
+    aiScreenTimeoutMs: 25_000,
     unresolvedJuryExpiryDays: 90,
     disputePanelSize: 3,
     disputePanelTimeoutHours: 72,
     highValueBountyAdminThresholdPi: 5,
+    collusionClusterMinSize: 3,
+    collusionClusterMaxSize: 10,
+    collusionClusterInternalRatio: 0.7,
+    collusionClusterFlagDays: 30,
+    collusionFlaggedHoneypotRate: 0.2,
+    collusionFlaggedJuryRouteRate: 0.5,
   });
 
 export const survivalWindowConfig: Readonly<SurvivalWindowConfig> =
@@ -140,14 +157,38 @@ export const epochShareWeights: Readonly<EpochShareWeights> = Object.freeze({
   planting: 30,
   survival90d: 35,
   survival365d: 35,
-  localVerify: 8,
-  juryVerify: 3,
+  localVerifyPlanting: 10,
+  localVerifySurvival: 12,
+  localVerify: 10,
+  juryVerify: 1,
   honeypotPass: 3,
   policingReport: 10,
   disputePanel: 3,
   referralActivate: 10,
   referral90d: 5,
 });
+
+export function getLocalVerifyShareWeight(
+  stage: MilestoneStageName,
+  weights?: Pick<
+    EpochShareWeights,
+    "localVerifyPlanting" | "localVerifySurvival" | "localVerify"
+  >,
+): number {
+  if (stage === "PLANTING") {
+    return (
+      weights?.localVerifyPlanting ??
+      weights?.localVerify ??
+      epochShareWeights.localVerifyPlanting
+    );
+  }
+
+  return (
+    weights?.localVerifySurvival ??
+    weights?.localVerify ??
+    epochShareWeights.localVerifySurvival
+  );
+}
 
 export const operationalPointsConfig: Readonly<OperationalPointsConfig> =
   Object.freeze({
@@ -170,6 +211,10 @@ export const survivalEscrowConfig: Readonly<SurvivalEscrowConfig> =
     }),
     day90UnlockOffsetDays: 120,
     day365UnlockOffsetDays: 410,
+    maxRolloverCycles: 2,
+    minRolloverPi: 1,
+    minRolloverWindowDays: 14,
+    maxRolloverWindowDays: 90,
   });
 
 export const trustTierConfig: Readonly<TrustTierConfig> = Object.freeze({
