@@ -84,6 +84,7 @@ export async function queryTrees(
     sortBy = "newest",
     radius = DEFAULT_TREES_RADIUS_KM,
     limit,
+    offset,
     query,
   } = params;
 
@@ -143,11 +144,16 @@ export async function queryTrees(
   const orderBy =
     sortBy === "oldest" ? { createdAt: "asc" } : { createdAt: "desc" };
 
+  const safeOffset =
+    typeof offset === "number" && Number.isFinite(offset)
+      ? Math.max(0, Math.trunc(offset))
+      : 0;
   const trees = (await db.tree.findMany({
     where,
     select: TREE_MAP_SELECT,
     orderBy,
     take: clampTreesLimit(limit),
+    ...(safeOffset > 0 ? { skip: safeOffset } : {}),
   })) as TreeMapQueryRow[];
 
   const treesWithBadge: TreeMapItem[] = [];

@@ -19,11 +19,13 @@ const LEDGER_PAGE_SIZE = 18;
 type PublicTreesLedgerProps = {
   trees: TreeMapItemWithDistance[];
   interactive: boolean;
+  totalCount?: number;
 };
 
 export function PublicTreesLedger({
   trees,
   interactive,
+  totalCount,
 }: PublicTreesLedgerProps) {
   const [ledgerPage, setLedgerPage] = useState<{
     trees: TreeMapItemWithDistance[];
@@ -44,7 +46,7 @@ export function PublicTreesLedger({
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
               {ledgerTrees.length > 0
-                ? `Showing ${ledgerTrees.length} of ${trees.length} matching trees.`
+                ? `Showing ${ledgerTrees.length} of ${totalCount ?? trees.length} recorded public trees.`
                 : "No trees match the active filters."}
             </p>
           </div>

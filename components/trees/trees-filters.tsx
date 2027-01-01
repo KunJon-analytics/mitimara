@@ -51,9 +51,11 @@ function TreesFiltersView({
     hasLocation,
     currentSort,
     currentRadiusValue,
-    normalizedStatus,
+    currentStage,
+    stageOptions,
+    activeBountiesOnly,
+    currentTimeRange,
     mutedTextClass,
-    statusOptions,
     isLocating,
     activeFilters,
     activeFiltersCount,
@@ -63,7 +65,9 @@ function TreesFiltersView({
     radiusLoading,
     clearSearch,
     clearAllFilters,
-    handleStatusChange,
+    handleStageChange,
+    handleBountiesToggle,
+    handleRangeChange,
     handleSortChange,
     handleRadiusChange,
     clearLocation,
@@ -74,16 +78,20 @@ function TreesFiltersView({
   return (
     <div className={cn("flex flex-col gap-3 text-sm", getToolbarContainerClass(variant))}>
       <div className="flex flex-wrap items-start gap-2">
-        <div role="group" aria-label="Filter Trees by status" className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          {statusOptions.map((option) => {
-            const selected = normalizedStatus === option.value;
+        <div
+          role="group"
+          aria-label="Filter Trees by stage"
+          className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center"
+        >
+          {stageOptions.map((option) => {
+            const selected = currentStage === option.value;
             return (
               <button
-                key={option.label}
+                key={option.value}
                 type="button"
                 aria-pressed={selected}
                 disabled={isLoading}
-                onClick={() => handleStatusChange(option.value)}
+                onClick={() => handleStageChange(option.value)}
                 className={getButtonClass(
                   selected,
                   variant,
@@ -172,8 +180,10 @@ function TreesFiltersView({
             onOpenChange={setIsOpen}
             isLoading={isLoading}
             isLocating={isLocating}
-            normalizedStatus={normalizedStatus}
-            statusOptions={statusOptions}
+            currentStage={currentStage}
+            stageOptions={stageOptions}
+            activeBountiesOnly={activeBountiesOnly}
+            currentTimeRange={currentTimeRange}
             currentSort={currentSort}
             currentRadiusValue={currentRadiusValue}
             hasLocation={hasLocation}
@@ -182,7 +192,9 @@ function TreesFiltersView({
             location={location}
             activeFilters={activeFilters}
             activeFiltersCount={activeFiltersCount}
-            onStatusChange={handleStatusChange}
+            onStageChange={handleStageChange}
+            onBountiesToggle={handleBountiesToggle}
+            onTimeRangeChange={handleRangeChange}
             onSortChange={handleSortChange}
             onRadiusChange={handleRadiusChange}
             onNearMe={handleNearMe}
@@ -198,6 +210,8 @@ function TreesFiltersView({
         hasLocation={hasLocation}
         currentSort={currentSort}
         currentRadiusValue={currentRadiusValue}
+        currentTimeRange={currentTimeRange}
+        activeBountiesOnly={activeBountiesOnly}
         isLoading={isLoading}
         radiusLoading={radiusLoading}
         activeFilters={activeFilters}
@@ -206,6 +220,8 @@ function TreesFiltersView({
         onViewModeChange={onViewModeChange}
         onSortChange={handleSortChange}
         onRadiusChange={handleRadiusChange}
+        onTimeRangeChange={handleRangeChange}
+        onBountiesToggle={handleBountiesToggle}
         onClearAllFilters={clearAllFilters}
       />
     </div>

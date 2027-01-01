@@ -67,6 +67,7 @@ export type TreeMapQueryParams = {
   sortBy?: "distance" | "newest" | "oldest";
   radius?: number;
   limit?: number;
+  offset?: number;
   query?: string | null;
 };
 

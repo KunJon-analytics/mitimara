@@ -8,7 +8,9 @@ import {
 import { JsonLd } from "@/components/seo/json-ld";
 import { treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
-import { getSiteStats, getTrees } from "@/lib/queries";
+import type { LivingGridCellItem } from "@/lib/geo/living-grid";
+import { getLivingGridCells, getSiteStats, getTrees } from "@/lib/queries";
+import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import { buildTreesDirectoryJsonLd } from "@/lib/seo/json-ld";
 import { PublicTreesContent } from "./_components/public-trees-content";
 
@@ -40,24 +42,42 @@ export const metadata: Metadata = {
 };
 
 export default async function PublicTreesPage() {
-  let trees: Awaited<ReturnType<typeof getTrees>> = [];
-  try {
-    trees = await getTrees({ limit: 500 });
-  } catch (error) {
-    console.error("PUBLIC_TREES_LOAD_ERROR", error);
-  }
+  const [trees, initialGridCells, siteStats] = await Promise.all([
+    getTrees({ limit: 24 }).catch((error: unknown) => {
+      console.error("PUBLIC_TREES_LOAD_ERROR", error);
+      return [] as TreeMapItemWithDistance[];
+    }),
+    getLivingGridCells({ resolution: 6, limit: 200 })
+      .then((result) => result.cells)
+      .catch((error: unknown) => {
+        console.error("PUBLIC_TREES_GRID_LOAD_ERROR", error);
+        return [] as LivingGridCellItem[];
+      }),
+    getSiteStats(),
+  ]);
 
-  const { activeCountries, treesSubmitted } = await getSiteStats();
+  const {
+    activeCountries,
+    treesSubmitted,
+    treesPublicListed,
+    treesConfirmedPlanting,
+  } = siteStats;
 
   return (
     <>
       <JsonLd
-        data={buildTreesDirectoryJsonLd(env.NEXT_PUBLIC_APP_URL, trees.length)}
+        data={buildTreesDirectoryJsonLd(
+          env.NEXT_PUBLIC_APP_URL,
+          treesPublicListed,
+        )}
       />
       <PublicTreesContent
         trees={trees}
+        initialGridCells={initialGridCells}
         activeCountries={activeCountries}
         treesSubmitted={treesSubmitted}
+        treesPublicListed={treesPublicListed}
+        treesConfirmedPlanting={treesConfirmedPlanting}
       />
     </>
   );

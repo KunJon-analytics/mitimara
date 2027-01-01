@@ -1,6 +1,10 @@
 import { Columns2, LayoutList, Map as MapIcon } from "lucide-react";
 
 import { treeLogicConfig } from "@/config/rules";
+import type {
+  LivingGridStageFilter,
+  LivingGridTimeRange,
+} from "@/lib/geo/living-grid";
 import {
   defaultRadius,
   type PublicTreeStatusFilter,
@@ -58,6 +62,47 @@ export type StatusFilterLabels = {
   all: string;
   verifying: string;
   verified: string;
+};
+
+export type StageFilterOption = {
+  value: LivingGridStageFilter;
+  label: string;
+  count?: number;
+};
+
+export type TimeRangeFilterOption = {
+  value: LivingGridTimeRange;
+  label: string;
+};
+
+export const STAGE_FILTER_OPTIONS: readonly StageFilterOption[] = [
+  { value: "all", label: "All" },
+  { value: "needs_check", label: "Needs Check" },
+  { value: "confirmed_planting", label: "Confirmed Planting" },
+  { value: "survived_90d", label: "90d Survived" },
+  { value: "survived_365d", label: "1yr Survived" },
+] as const;
+
+export const TIME_RANGE_OPTIONS: readonly TimeRangeFilterOption[] = [
+  { value: "30d", label: "30d" },
+  { value: "90d", label: "90d" },
+  { value: "1y", label: "1y" },
+  { value: "all", label: "All time" },
+] as const;
+
+export const STAGE_FILTER_LABELS: Record<LivingGridStageFilter, string> = {
+  all: "All",
+  needs_check: "Needs Check",
+  confirmed_planting: "Confirmed Planting",
+  survived_90d: "90d Survived",
+  survived_365d: "1yr Survived",
+};
+
+export const TIME_RANGE_LABELS: Record<LivingGridTimeRange, string> = {
+  "30d": "30d",
+  "90d": "90d",
+  "1y": "1y",
+  all: "All time",
 };
 
 export const VERIFY_RADIUS = treeLogicConfig.maxVerifierDistance;

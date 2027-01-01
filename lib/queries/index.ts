@@ -17,6 +17,12 @@ import {
   queryEpochRewardsSummaryData,
 } from "./epochs";
 import {
+  queryLivingGridCellDetail,
+  queryLivingGridCells,
+  type LivingGridCellDetailParams,
+  type LivingGridCellsQueryParams,
+} from "./geo";
+import {
   queryNotificationsPage,
   type NotificationsPageQuery,
 } from "./notifications";
@@ -84,6 +90,14 @@ export const getRecentVerifiedTrees = (limit?: number) =>
 
 export const getPublicTreeSitemapItems = (limit?: number) =>
   queryPublicTreeSitemapItems(prisma, limit);
+
+export const getLivingGridCells = (
+  params: LivingGridCellsQueryParams,
+) => queryLivingGridCells(prisma, params);
+
+export const getLivingGridCellDetail = (
+  params: LivingGridCellDetailParams,
+) => queryLivingGridCellDetail(prisma, params);
 
 export const getBountyHuntById = cache((id: string) =>
   queryBountyHuntById(prisma, id),

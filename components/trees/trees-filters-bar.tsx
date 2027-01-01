@@ -2,11 +2,13 @@
 
 import { LayoutList, Map as MapIcon, X } from "lucide-react";
 
+import type { LivingGridTimeRange } from "@/lib/geo/living-grid";
 import { defaultRadius, type SortBy } from "@/lib/trees/map-search-params";
 import { cn } from "@/lib/utils";
 import {
   RADIUS_OPTIONS,
   SORT_OPTIONS,
+  TIME_RANGE_OPTIONS,
   VIEW_MODE_OPTIONS,
   getChipClass,
   getCompactButtonClass,
@@ -22,6 +24,8 @@ type TreesFiltersBarProps = {
   hasLocation: boolean;
   currentSort: SortBy;
   currentRadiusValue: number;
+  currentTimeRange: LivingGridTimeRange;
+  activeBountiesOnly: boolean;
   isLoading: boolean;
   radiusLoading: boolean;
   activeFilters: ActiveFilterChip[];
@@ -30,6 +34,8 @@ type TreesFiltersBarProps = {
   onViewModeChange?: (mode: TreesViewMode) => void;
   onSortChange: (value: SortBy) => void;
   onRadiusChange: (value: number) => void;
+  onTimeRangeChange: (value: LivingGridTimeRange) => void;
+  onBountiesToggle: (next: boolean) => void;
   onClearAllFilters: () => void;
 };
 
@@ -39,6 +45,8 @@ export function TreesFiltersBar({
   hasLocation,
   currentSort,
   currentRadiusValue,
+  currentTimeRange,
+  activeBountiesOnly,
   isLoading,
   radiusLoading,
   activeFilters,
@@ -47,6 +55,8 @@ export function TreesFiltersBar({
   onViewModeChange,
   onSortChange,
   onRadiusChange,
+  onTimeRangeChange,
+  onBountiesToggle,
   onClearAllFilters,
 }: TreesFiltersBarProps) {
   const mutedTextClass = getMutedTextClass(variant);
@@ -83,6 +93,43 @@ export function TreesFiltersBar({
             })}
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn("text-xs font-medium", mutedTextClass)}>
+            Time
+          </span>
+          <div
+            role="group"
+            aria-label="Filter by time range"
+            className="flex flex-wrap items-center gap-1"
+          >
+            {TIME_RANGE_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={currentTimeRange === option.value}
+                disabled={isLoading}
+                onClick={() => onTimeRangeChange(option.value)}
+                className={getCompactButtonClass(
+                  currentTimeRange === option.value,
+                  variant,
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={activeBountiesOnly}
+          disabled={isLoading}
+          onClick={() => onBountiesToggle(!activeBountiesOnly)}
+          className={getCompactButtonClass(activeBountiesOnly, variant)}
+        >
+          Active Local Bounties
+        </button>
 
         {hasLocation ? (
           <div className="flex flex-wrap items-center gap-2">
