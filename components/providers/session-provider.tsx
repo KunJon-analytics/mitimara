@@ -62,6 +62,7 @@ export const USER_SCOPED_QUERY_KEYS = [
   ["bounty-reward-detail"],
   ["recommended-tree-detail"],
   ["notifications"],
+  ["verification-missions"],
 ] as const;
 
 export function clearUserScopedQueries(

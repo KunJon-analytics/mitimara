@@ -16,6 +16,7 @@ import LocationErrorCard from "../../_components/location-error-card";
 import DisputePanelTab from "./dispute-panel-tab";
 import JuryTab from "./jury-tab";
 import { LoadingSkeleton } from "./loading";
+import MissionsStrip from "./missions-strip";
 import NoNearbyTree from "./no-nearby-tree";
 import VerifyTreeForm from "./verify-tree-form";
 
@@ -155,11 +156,13 @@ export default function VerifyTreeClient({ nowIso }: { nowIso: string }) {
         }
 
         return (
-          <Tabs
-            defaultValue="local"
-            className="flex flex-col mx-auto w-full max-w-3xl gap-4"
-          >
-            <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg p-1">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+            <MissionsStrip trustTier={profile.trustTier} />
+            <Tabs
+              defaultValue="local"
+              className="flex w-full flex-col gap-4"
+            >
+              <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg p-1">
               <TabsTrigger
                 value="local"
                 className="min-h-11 gap-1.5 whitespace-normal rounded-lg px-2 py-2 text-xs leading-tight sm:text-sm"
@@ -208,7 +211,8 @@ export default function VerifyTreeClient({ nowIso }: { nowIso: string }) {
                 nowIso={nowIso}
               />
             </TabsContent>
-          </Tabs>
+            </Tabs>
+          </div>
         );
       }}
     </AuthGate>

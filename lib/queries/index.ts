@@ -46,6 +46,7 @@ import {
 import type { TreeMapQueryParams } from "./types";
 import {
   queryNearbyTree,
+  queryNearbyVerificationMissions,
   queryPublicTreeSitemapItems,
   queryRecentVerifiedTrees,
   queryTreeById,
@@ -67,6 +68,20 @@ export const findNearbyTree = (
   latitude: number,
   longitude: number,
 ) => queryNearbyTree(prisma, userId, latitude, longitude);
+
+export const getNearbyVerificationMissions = (
+  userId: string,
+  latitude: number,
+  longitude: number,
+  now?: Date,
+) =>
+  queryNearbyVerificationMissions(
+    prisma,
+    userId,
+    latitude,
+    longitude,
+    now,
+  );
 
 export const getTree = cache((id: string) => queryTreeById(prisma, id));
 

@@ -1,6 +1,7 @@
 import type * as $Enums from "@/generated/prisma/enums";
 import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import type { LocalBountyMode } from "@/lib/local-bounty/utils";
+import type { UserOnboardingState } from "@/lib/onboarding/state";
 
 export type GeoBoundingBox = {
   minLat: number;
@@ -155,6 +156,28 @@ export type NearbyTree = {
   milestones: { id: string; stage: $Enums.MilestoneStage }[];
 };
 
+export type VerificationMissionStageLabel =
+  | "1-Year Survival"
+  | "90-Day Survival"
+  | "Day-0 Planting";
+
+export type VerificationMission = {
+  h3Res7: string;
+  zoneCode: string;
+  pendingPlantingCount: number;
+  pendingSurvivalCount: number;
+  totalPending: number;
+  nearestDistanceMeters: number;
+  nextStageLabel: VerificationMissionStageLabel;
+};
+
+export type VerificationMissionsResult = {
+  eligible: boolean;
+  restrictionReason?: "restricted_tier";
+  missions: VerificationMission[];
+  totalPendingTrees: number;
+};
+
 export type TreeMilestoneVerificationSummary = {
   id: string;
   createdAt: Date;
@@ -264,6 +287,12 @@ export type UserProfile = {
   supporterUntil: Date | null;
   freeAiRecsRemaining: number;
   piNotificationsEnabled: boolean;
+  onboardingState: UserOnboardingState;
+  starterChecklistDismissedAt: string | null;
+  unreadNotificationCount: number;
+  milestoneVerificationsCount: number;
+  createdBountiesCount: number;
+  claimedPayoutsCount: number;
   _count: { plantedTrees: number; treeVerifications: number };
   bountyRewards: {
     id: string;

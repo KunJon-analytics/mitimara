@@ -23,3 +23,5 @@ export {
   queryRecentVerifiedTrees,
   queryTrees,
 } from "./map";
+export { queryNearbyVerificationMissions } from "./missions";
+export type { VerificationMissionsDb } from "./missions";
