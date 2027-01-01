@@ -718,7 +718,12 @@ export function createInMemoryJuryStore(
           verifiedAt: cloneDate(plan.milestonePatch.verifiedAt),
           updatedAt: cloneDate(now),
         });
-        applyMilestoneSettlementPlan(state, plan, snapshot, now);
+        const referralActivation = applyMilestoneSettlementPlan(
+          state,
+          plan,
+          snapshot,
+          now,
+        );
 
         return {
           ok: true,
@@ -727,6 +732,9 @@ export function createInMemoryJuryStore(
           settled: true,
           milestoneStatus: outcomeStatus,
           treeId: tree.id,
+          milestoneId: milestone.id,
+          planterId: tree.planterId,
+          referralActivation,
         };
       },
       (result) => result.ok,

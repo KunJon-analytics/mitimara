@@ -10,6 +10,7 @@ import { planMilestoneSettlement } from "../../rules";
 import type {
   MilestoneSettlementOutcome,
   MilestoneSettlementSnapshot,
+  ReferralActivationGrant,
 } from "../../types";
 import { applyMilestoneSettlementPlan } from "../milestone-settlement";
 import {
@@ -50,7 +51,7 @@ export async function settleMilestone(
     outcome: MilestoneSettlementOutcome;
     now: Date;
   }>,
-): Promise<void> {
+): Promise<ReferralActivationGrant | null> {
   const { tree, milestone, outcome, now } = input;
   const allVerifications = await tx.milestoneVerification.findMany({
     where: { milestoneId: milestone.id },
@@ -139,5 +140,5 @@ export async function settleMilestone(
     }),
   };
   const plan = planMilestoneSettlement(snapshot, now);
-  await applyMilestoneSettlementPlan(tx, plan, snapshot, now);
+  return await applyMilestoneSettlementPlan(tx, plan, snapshot, now);
 }

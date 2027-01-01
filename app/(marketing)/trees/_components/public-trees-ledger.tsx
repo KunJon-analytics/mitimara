@@ -12,6 +12,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
+import { formatPublicTreesLedgerCopy } from "@/lib/trees/public-trees-query";
 import { PublicTreesLedgerCard } from "./public-trees-ledger-card";
 
 const LEDGER_PAGE_SIZE = 18;
@@ -19,11 +20,17 @@ const LEDGER_PAGE_SIZE = 18;
 type PublicTreesLedgerProps = {
   trees: TreeMapItemWithDistance[];
   interactive: boolean;
+  totalCount?: number;
+  hasActiveFilters?: boolean;
+  totalMatching?: number | null;
 };
 
 export function PublicTreesLedger({
   trees,
   interactive,
+  totalCount,
+  hasActiveFilters = false,
+  totalMatching = null,
 }: PublicTreesLedgerProps) {
   const [ledgerPage, setLedgerPage] = useState<{
     trees: TreeMapItemWithDistance[];
@@ -44,7 +51,13 @@ export function PublicTreesLedger({
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
               {ledgerTrees.length > 0
-                ? `Showing ${ledgerTrees.length} of ${trees.length} matching trees.`
+                ? formatPublicTreesLedgerCopy({
+                    shownCount: ledgerTrees.length,
+                    loadedCount: trees.length,
+                    totalMatching,
+                    totalCount: totalCount ?? null,
+                    hasActiveFilters,
+                  })
                 : "No trees match the active filters."}
             </p>
           </div>

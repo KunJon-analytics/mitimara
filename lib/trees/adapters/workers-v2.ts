@@ -3,6 +3,7 @@ import {
   type PrismaClient,
 } from "@/generated/prisma/client";
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
+import { evaluateReminderBucket } from "@/lib/notifications/triggers";
 
 import {
   computeEffectiveStake,
@@ -21,6 +22,9 @@ import type {
   MilestoneSettlementSnapshot,
   MilestoneStage,
   OpenSurvivalWindowsResult,
+  SurvivalMilestoneStage,
+  SurvivalWindowNoticeMilestone,
+  SurvivalWindowReminderMilestone,
   TreeWorkerStorePort,
 } from "../types";
 import { applyMilestoneSettlementPlan } from "./milestone-settlement";
@@ -360,6 +364,8 @@ export function createWorkersV2Store(
     return runSerializable<OpenSurvivalWindowsResult>(async (tx) => {
       let openedCount = 0;
       let expiredDeadCount = 0;
+      const openedMilestones: SurvivalWindowNoticeMilestone[] = [];
+      const reminders: SurvivalWindowReminderMilestone[] = [];
       const trees = await tx.tree.findMany({
         where: {
           status: "ESTABLISHED",
@@ -373,6 +379,7 @@ export function createWorkersV2Store(
         },
         select: {
           id: true,
+          planterId: true,
           dateVerified: true,
           milestones: {
             select: {
@@ -427,6 +434,13 @@ export function createWorkersV2Store(
             expiredDeadCount += 1;
           } else {
             openedCount += 1;
+            openedMilestones.push({
+              milestoneId: created.id,
+              treeId: tree.id,
+              planterId: tree.planterId,
+              stage,
+              windowClosesAt: window.closesAt,
+            });
           }
         };
         const expireIfOverdue = async (milestone: {
@@ -483,7 +497,47 @@ export function createWorkersV2Store(
           await expireIfOverdue(survival365);
         }
       }
-      return { openedCount, expiredDeadCount };
+
+      const reminderCandidates = await tx.treeMilestone.findMany({
+        where: {
+          status: "AWAITING_EVIDENCE",
+          stage: { in: ["SURVIVAL_90D", "SURVIVAL_365D"] },
+          windowClosesAt: {
+            gt: now,
+            lte: new Date(now.getTime() + 14 * DAY_MS),
+          },
+          tree: { archivedAt: null, status: { not: "FLAGGED" } },
+        },
+        select: {
+          id: true,
+          treeId: true,
+          stage: true,
+          windowClosesAt: true,
+          tree: { select: { planterId: true } },
+        },
+      });
+      for (const milestone of reminderCandidates) {
+        if (!milestone.windowClosesAt) {
+          continue;
+        }
+        const bucket = evaluateReminderBucket(
+          milestone.windowClosesAt,
+          now,
+        );
+        if (!bucket) {
+          continue;
+        }
+        reminders.push({
+          milestoneId: milestone.id,
+          treeId: milestone.treeId,
+          planterId: milestone.tree.planterId,
+          stage: milestone.stage as SurvivalMilestoneStage,
+          windowClosesAt: milestone.windowClosesAt,
+          bucket,
+        });
+      }
+
+      return { openedCount, expiredDeadCount, openedMilestones, reminders };
     });
   }
 

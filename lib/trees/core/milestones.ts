@@ -4,6 +4,12 @@ import {
   buildTreeEvidenceAssetFolder,
   buildTreeVerificationAssetFolder,
 } from "@/lib/media/rules";
+import {
+  buildReferralActivatedNotice,
+  buildUserNotifyEventId,
+  buildVerificationVerdictNotice,
+  type NotificationTriggerPayload,
+} from "@/lib/notifications/triggers";
 
 import {
   buildTreeEventId,
@@ -676,6 +682,44 @@ export function createTreeMilestoneOperations(
         data: { treeId: submitted.treeId },
       });
 
+      const notifications: NotificationTriggerPayload[] = [];
+      if (
+        submitted.settled &&
+        submitted.planterId &&
+        (submitted.milestoneStatus === "VERIFIED_AUTHENTIC" ||
+          submitted.milestoneStatus === "VERIFIED_FAKE")
+      ) {
+        notifications.push(
+          buildVerificationVerdictNotice({
+            userId: submitted.planterId,
+            milestoneId: submitted.milestoneId,
+            treeId: submitted.treeId,
+            status: submitted.milestoneStatus,
+          }),
+        );
+      }
+      const referral = submitted.referralActivation;
+      if (referral) {
+        notifications.push(
+          buildReferralActivatedNotice({
+            userId: referral.referrerUserId,
+            referredUserId: referral.referredUserId,
+            sourceType: referral.sourceType,
+            shares: referral.shares,
+          }),
+        );
+      }
+      if (notifications.length > 0) {
+        await emitSafely(deps, {
+          id: buildUserNotifyEventId(
+            `local-verification:${submitted.milestoneId}:${submitted.verificationId}`,
+            notifications,
+          ),
+          name: "notifications/user.notify",
+          data: { notifications },
+        });
+      }
+
       return {
         ok: true,
         verificationId: submitted.verificationId,
@@ -730,6 +774,46 @@ export function createTreeMilestoneOperations(
           ),
           name: "h3/cell-stats.refresh",
           data: { treeId: result.treeId },
+        });
+      }
+
+      const notifications: NotificationTriggerPayload[] = [];
+      if (
+        result.settled &&
+        result.treeId &&
+        result.milestoneId &&
+        result.planterId &&
+        (result.milestoneStatus === "VERIFIED_AUTHENTIC" ||
+          result.milestoneStatus === "VERIFIED_FAKE")
+      ) {
+        notifications.push(
+          buildVerificationVerdictNotice({
+            userId: result.planterId,
+            milestoneId: result.milestoneId,
+            treeId: result.treeId,
+            status: result.milestoneStatus,
+          }),
+        );
+      }
+      const referral = result.referralActivation;
+      if (referral) {
+        notifications.push(
+          buildReferralActivatedNotice({
+            userId: referral.referrerUserId,
+            referredUserId: referral.referredUserId,
+            sourceType: referral.sourceType,
+            shares: referral.shares,
+          }),
+        );
+      }
+      if (notifications.length > 0) {
+        await emitSafely(deps, {
+          id: buildUserNotifyEventId(
+            `jury-vote:${result.assignmentId}:${result.milestoneId ?? "unknown"}`,
+            notifications,
+          ),
+          name: "notifications/user.notify",
+          data: { notifications },
         });
       }
       return result;

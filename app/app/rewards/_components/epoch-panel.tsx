@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
+import { ProofCardShareButton } from "@/components/share/proof-card-share-button";
 import { Button } from "@/components/ui/button";
 import { epochEconomyConfig } from "@/config/rules";
 import type {
@@ -431,6 +432,22 @@ function EpochClaimsSection({
                         aria-hidden="true"
                       />
                     </a>
+                  ) : null}
+                  {claim.status === "CLAIMED" &&
+                  claim.paymentStatus === "COMPLETED" ? (
+                    <ProofCardShareButton
+                      kind="payout"
+                      payoutKind="epoch"
+                      label={`${EPOCH_POOL_META[claim.pool].label} payout${
+                        claim.epochNumber > 0
+                          ? ` · Cycle #${claim.epochNumber}`
+                          : ""
+                      }`}
+                      amountPi={claim.amountPi}
+                      claimedAt={claim.claimedAt}
+                      txUrl={claim.piTransactionLink ?? null}
+                      className="w-full sm:w-auto"
+                    />
                   ) : null}
                 </div>
               </li>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   BookOpen,
   CheckSquare,
   Coins,
@@ -40,6 +41,7 @@ const NAV_ICONS: Record<AppNavIcon, LucideIcon> = {
   recommendations: Sparkles,
   referrals: Users,
   appearance: Palette,
+  bell: Bell,
 };
 
 const QUIET_LINKS = [

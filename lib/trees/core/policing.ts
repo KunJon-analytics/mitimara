@@ -93,6 +93,8 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
           resolution: result.resolution,
           resolver: result.resolver,
           treeWasAuthentic: result.treeWasAuthentic,
+          reporterId: result.reporterId,
+          planterId: result.planterId,
         },
       });
       await revalidateSafely(deps, "tree/report.resolved");
@@ -174,6 +176,8 @@ export function createTreePolicing(deps: TreeDeps): TreePolicing {
             resolution: context.resolution,
             resolver: context.resolver,
             treeWasAuthentic,
+            ...(context.reporterId ? { reporterId: context.reporterId } : {}),
+            ...(context.planterId ? { planterId: context.planterId } : {}),
           };
           await emitSafely(deps, {
             id: buildTreeEventId.reportResolved(result.reportId),

@@ -66,6 +66,7 @@ export type TreeQueryDb = {
     findMany(args: unknown): Promise<unknown>;
     findUnique(args: unknown): Promise<unknown>;
     findFirst(args: unknown): Promise<unknown>;
+    count?(args: unknown): Promise<unknown>;
   };
 };
 
@@ -73,6 +74,13 @@ export const BADGE_MILESTONE_STATUSES = [
   "VERIFIED_AUTHENTIC",
   "VERIFIED_FAKE",
   "EXPIRED_DEAD",
+] as const;
+
+export const OPEN_MILESTONE_STATUSES = [
+  "OPEN_LOCAL",
+  "OPEN_JURY",
+  "AI_SCREENING",
+  "AI_PENDING_RETRY",
 ] as const;
 
 export type MilestoneBadgeInput = Readonly<{

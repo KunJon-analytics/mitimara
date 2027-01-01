@@ -17,6 +17,16 @@ import {
   queryEpochRewardsSummaryData,
 } from "./epochs";
 import {
+  queryLivingGridCellDetail,
+  queryLivingGridCells,
+  type LivingGridCellDetailParams,
+  type LivingGridCellsQueryParams,
+} from "./geo";
+import {
+  queryNotificationsPage,
+  type NotificationsPageQuery,
+} from "./notifications";
+import {
   queryReferralLeaderboard,
   queryReferrer,
   queryUserProfile,
@@ -36,6 +46,7 @@ import {
 import type { TreeMapQueryParams } from "./types";
 import {
   queryNearbyTree,
+  queryNearbyVerificationMissions,
   queryPublicTreeSitemapItems,
   queryRecentVerifiedTrees,
   queryTreeById,
@@ -44,6 +55,7 @@ import {
   queryTreeForReport,
   queryTrees,
   queryTreesAwaitingVerification,
+  queryTreesPage,
 } from "./trees";
 
 export type * from "./types";
@@ -52,11 +64,28 @@ export { isMissingTableError } from "./epochs";
 export const getTrees = (params?: TreeMapQueryParams) =>
   queryTrees(prisma, params);
 
+export const getTreesPage = (params?: TreeMapQueryParams) =>
+  queryTreesPage(prisma, params);
+
 export const findNearbyTree = (
   userId: string,
   latitude: number,
   longitude: number,
 ) => queryNearbyTree(prisma, userId, latitude, longitude);
+
+export const getNearbyVerificationMissions = (
+  userId: string,
+  latitude: number,
+  longitude: number,
+  now?: Date,
+) =>
+  queryNearbyVerificationMissions(
+    prisma,
+    userId,
+    latitude,
+    longitude,
+    now,
+  );
 
 export const getTree = cache((id: string) => queryTreeById(prisma, id));
 
@@ -80,6 +109,14 @@ export const getRecentVerifiedTrees = (limit?: number) =>
 
 export const getPublicTreeSitemapItems = (limit?: number) =>
   queryPublicTreeSitemapItems(prisma, limit);
+
+export const getLivingGridCells = (
+  params: LivingGridCellsQueryParams,
+) => queryLivingGridCells(prisma, params);
+
+export const getLivingGridCellDetail = (
+  params: LivingGridCellDetailParams,
+) => queryLivingGridCellDetail(prisma, params);
 
 export const getBountyHuntById = cache((id: string) =>
   queryBountyHuntById(prisma, id),
@@ -116,6 +153,15 @@ export const getEligibleBountiesAtLocation = (
 
 export const getUserProfile = (userId: string) =>
   queryUserProfile(prisma, userId);
+
+export const getNotificationsPage = (
+  userId: string,
+  input: Omit<NotificationsPageQuery, "userId"> = {},
+) =>
+  queryNotificationsPage(prisma, {
+    ...input,
+    userId,
+  });
 
 export const getUserRewardsSummary = (userId: string) =>
   queryUserRewardsSummary(prisma, userId);

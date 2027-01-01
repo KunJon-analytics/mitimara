@@ -177,7 +177,7 @@ describe("closeDueEpoch — no-op and full settlement", () => {
         .sort((a, b) => a.userId.localeCompare(b.userId)),
     );
 
-    expect(steps.emitted).toHaveLength(1);
+    expect(steps.emitted).toHaveLength(2);
     expect(steps.emitted[0]).toMatchObject({
       id: buildEpochEventId.tgEpochSettled(1),
       name: "notifications/telegram.post",
@@ -185,6 +185,10 @@ describe("closeDueEpoch — no-op and full settlement", () => {
     });
     expect(steps.emitted[0]?.data).toMatchObject({
       message: expect.stringContaining("Epoch #1"),
+    });
+    expect(steps.emitted[1]).toMatchObject({
+      name: "notifications/user.notify",
+      data: { notifications: expect.arrayContaining([]) },
     });
   });
 
@@ -498,7 +502,8 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
     const replayed = await harness.workers.closeDueEpoch(steps);
     expect(replayed).toMatchObject({ outcome: "settled", epochNumber: 1 });
     expect(steps.runCounts[settleStepId]).toBe(1);
-    expect(steps.emitted).toHaveLength(1);
+    expect(steps.emitted).toHaveLength(2);
+    expect(steps.emitted[1]?.name).toBe("notifications/user.notify");
     expect(harness.store.listClaims()).toHaveLength(4);
     expect(harness.store.getPotBalance("WORK")).toBe(99.3);
   });
@@ -521,7 +526,7 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
     expect(replayed).toMatchObject({ outcome: "settled", epochNumber: 1 });
     expect(steps.runCounts[settleStepId]).toBe(1);
     expect(steps.runAttempts[settleStepId]).toBe(2);
-    expect(steps.emitted).toHaveLength(1);
+    expect(steps.emitted).toHaveLength(2);
     expect(harness.store.listClaims()).toHaveLength(4);
     expect(harness.store.getPotBalance("WORK")).toBe(99.3);
     expect(
@@ -577,12 +582,13 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
     });
     expect(harness.store.snapshot()).toEqual(snapshotAfterCrash);
     expect(steps.runCounts[settleStepId]).toBe(2);
-    expect(steps.emitted).toHaveLength(1);
+    expect(steps.emitted).toHaveLength(2);
     expect(steps.emitted[0]).toMatchObject({
       id: buildEpochEventId.tgEpochSettled(1),
       name: "notifications/telegram.post",
       data: { type: "BROADCAST" },
     });
+    expect(steps.emitted[1]?.name).toBe("notifications/user.notify");
   });
 
   it("is idempotent when crashing before the telegram emit", async () => {
@@ -598,7 +604,7 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
 
     const replayed = await harness.workers.closeDueEpoch(steps);
     expect(replayed).toMatchObject({ outcome: "settled", epochNumber: 1 });
-    expect(steps.emitted).toHaveLength(1);
+    expect(steps.emitted).toHaveLength(2);
     expect(steps.emitCounts[emitStepId]).toBe(1);
     expect(harness.store.getPotBalance("WORK")).toBe(99.3);
   });
@@ -616,7 +622,7 @@ describe("closeDueEpoch — idempotency and crash replay", () => {
 
     const replayed = await harness.workers.closeDueEpoch(steps);
     expect(replayed).toMatchObject({ outcome: "settled", epochNumber: 1 });
-    expect(steps.emitted).toHaveLength(1);
+    expect(steps.emitted).toHaveLength(2);
     expect(steps.emitCounts[emitStepId]).toBe(1);
     expect(harness.store.getPotBalance("WORK")).toBe(99.3);
   });

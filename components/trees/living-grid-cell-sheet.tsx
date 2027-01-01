@@ -1,0 +1,326 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { StatusBadge } from "@/components/app/operate-primitives";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import type { TreeStatus } from "@/generated/prisma/enums";
+import { formatDate, formatPi } from "@/lib/app/format";
+import { getTreeStageMeta, type StatusTone } from "@/lib/app/status-mappers";
+import type {
+  LivingGridCellItem,
+  LivingGridCellState,
+  LivingGridTimeRange,
+} from "@/lib/geo/living-grid";
+import type { H3StatsResolution } from "@/lib/geo/stats";
+import type { LivingGridCellDetail } from "@/lib/queries/geo/living-grid";
+import type { TreeDetailHrefBase } from "./tree-popup";
+
+const RESOLUTION_LABELS: Record<H3StatsResolution, string> = {
+  6: "Region",
+  7: "City",
+  8: "Neighborhood",
+  9: "Privacy Zone",
+};
+
+type StateMeta = { label: string; tone: StatusTone };
+
+const STATE_META: Record<LivingGridCellState, StateMeta> = {
+  uncovered: { label: "Uncovered", tone: "neutral" },
+  needs_check: { label: "Needs Check", tone: "warning" },
+  active: { label: "Active", tone: "info" },
+  growing: { label: "Growing", tone: "success" },
+  mature: { label: "Mature", tone: "success" },
+  sponsored: { label: "Sponsored", tone: "warning" },
+};
+
+type LivingGridCellSheetProps = {
+  cell: (Pick<LivingGridCellItem, "h3Index" | "resolution"> & {
+    zoneCode?: string;
+    state?: LivingGridCellState;
+  }) | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  timeRange?: LivingGridTimeRange;
+  treeDetailHrefBase?: TreeDetailHrefBase;
+};
+
+export function LivingGridCellSheet({
+  cell,
+  open,
+  onOpenChange,
+  timeRange = "all",
+  treeDetailHrefBase = "/trees",
+}: LivingGridCellSheetProps) {
+  const [detail, setDetail] = useState<LivingGridCellDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    if (!open || !cell) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({
+      cell: cell.h3Index,
+      resolution: String(cell.resolution),
+      timeRange,
+    });
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsLoading(true);
+    setHasError(false);
+
+    fetch(`/api/trees/grid?${query.toString()}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Living Grid detail request failed: ${response.status}`);
+        }
+        return (await response.json()) as LivingGridCellDetail;
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setDetail(data);
+        setIsLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setHasError(true);
+        setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [cell, open, timeRange]);
+
+  const resolvedState = detail?.state ?? cell?.state ?? "uncovered";
+  const stateMeta = STATE_META[resolvedState];
+  const resolution = detail?.resolution ?? cell?.resolution ?? 6;
+  const zoneCode = detail?.zoneCode ?? cell?.zoneCode ?? cell?.h3Index ?? "";
+  const counts = detail?.counts;
+
+  const metrics = counts
+    ? [
+        { label: "Total Trees", value: counts.totalTrees },
+        { label: "Needs Check", value: counts.pendingVerification },
+        { label: "Confirmed Plantings", value: counts.verifiedPlantings },
+        { label: "90d Survived", value: counts.survived90Days },
+        { label: "1yr Survived", value: counts.survived365Days },
+        { label: "Active Participants", value: counts.activeParticipants },
+        { label: "Active Bounties", value: counts.activeBounties },
+      ]
+    : [];
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="flex w-full max-w-[calc(100vw-1rem)] flex-col gap-4 sm:max-w-md"
+      >
+        <SheetHeader className="gap-3 pr-10">
+          <div className="flex flex-wrap items-center gap-2">
+            <SheetTitle className="font-serif text-2xl font-semibold tracking-tight">
+              {RESOLUTION_LABELS[resolution]}
+            </SheetTitle>
+            <StatusBadge tone={stateMeta.tone}>
+              {stateMeta.label}
+            </StatusBadge>
+          </div>
+          <SheetDescription className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <span>H3 zone code</span>
+            <span
+              className="font-mono text-xs tabular-nums text-foreground"
+              title={cell?.h3Index ?? zoneCode}
+            >
+              {zoneCode}
+            </span>
+            <span>· Resolution {resolution}</span>
+          </SheetDescription>
+        </SheetHeader>
+
+        {isLoading ? (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+            className="flex min-h-40 items-center justify-center gap-2 border border-border bg-card text-sm text-muted-foreground"
+          >
+            <Loader2
+              className="size-4 motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+            <span>Loading cell activity…</span>
+          </div>
+        ) : hasError ? (
+          <div
+            role="alert"
+            className="border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            Could not load this cell. Try closing the panel and selecting it
+            again.
+          </div>
+        ) : detail ? (
+          <div className="flex flex-col gap-5">
+            <section aria-label="Recorded cell activity" className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                Recorded activity
+              </h3>
+              <dl className="grid grid-cols-2 gap-2">
+                {metrics.map((metric) => (
+                  <div
+                    key={metric.label}
+                    className="flex flex-col gap-1 border border-border bg-card p-2.5"
+                  >
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      {metric.label}
+                    </dt>
+                    <dd className="font-sans text-lg font-semibold leading-none tabular-nums text-foreground">
+                      {metric.value.toLocaleString("en-US")}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {"Cell shades reflect recorded MitiMara activity, not independent ecological certification."}
+              </p>
+            </section>
+
+            {detail.counts.totalTrees === 0 ? (
+              <Empty className="border border-dashed border-border bg-card p-4">
+                <EmptyHeader>
+                  <EmptyTitle as="h3" className="text-sm">
+                    No Trees recorded in this cell yet
+                  </EmptyTitle>
+                  <EmptyDescription className="text-xs leading-relaxed">
+                    A sparse cell means low MitiMara activity, not an absence of
+                    trees on the ground. Plant here or check a nearby Tree to
+                    start the record.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : null}
+
+            {detail.activeBounties.length > 0 ? (
+              <section aria-label="Active Local Bounties" className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Active Local Bounties
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {detail.activeBounties.map((bounty) => (
+                    <li
+                      key={bounty.id}
+                      className="flex flex-col gap-2 border border-border bg-card p-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 text-sm font-semibold leading-snug text-foreground">
+                          {bounty.title}
+                        </p>
+                        <span className="shrink-0 text-xs font-semibold tabular-nums text-pi">
+                          {formatPi(bounty.totalBounty)} Pi
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {bounty.mode === "SURVIVAL_ESCROW"
+                          ? "Survival escrow"
+                          : "Quick planting"}{" "}
+                        · Ends{" "}
+                        <span className="tabular-nums">
+                          {formatDate(bounty.endDate, { fallback: "—" })}
+                        </span>
+                      </p>
+                      <Link
+                        href={`/app/local-bounty/${bounty.id}`}
+                        className="inline-flex items-center gap-1.5 self-start rounded-md text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      >
+                        <span>View Local Bounty</span>
+                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            <section aria-label="Public Trees in this cell" className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                Public Trees in this cell
+              </h3>
+              {detail.trees.length > 0 ? (
+                <ul className="flex flex-col divide-y divide-border border border-border bg-card">
+                  {detail.trees.map((tree) => {
+                    const stage = getTreeStageMeta(
+                      tree.status as TreeStatus,
+                      tree.isAuthentic,
+                    );
+                    const speciesName = tree.speciesName?.trim();
+                    const shortId = tree.id.slice(-6);
+                    return (
+                      <li key={tree.id}>
+                        <Link
+                          href={`${treeDetailHrefBase}/${tree.id}`}
+                          className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        >
+                          <span className="flex min-w-0 flex-col gap-1">
+                            <span className="truncate text-sm font-semibold text-foreground">
+                              {speciesName ?? `Tree #${shortId}`}
+                            </span>
+                            <span className="truncate text-xs text-muted-foreground">
+                              @{tree.planter.username} ·{" "}
+                              <span className="font-mono tabular-nums">
+                                {tree.zoneCode}
+                              </span>
+                            </span>
+                          </span>
+                          <StatusBadge tone={stage.tone} className="shrink-0">
+                            {tree.verificationBadge ?? stage.shortLabel}
+                          </StatusBadge>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="border border-dashed border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
+                  {detail.counts.totalTrees > 0
+                    ? "Recorded activity in this cell is currently awaiting public listing or review."
+                    : "No public Trees listed in this cell yet."}
+                </p>
+              )}
+            </section>
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button asChild size="sm" className="min-h-11 flex-1">
+                <Link href="/app/verify-tree">Verify nearby</Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="min-h-11 flex-1"
+              >
+                <Link href="/app/plant-tree">Plant here</Link>
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </SheetContent>
+    </Sheet>
+  );
+}

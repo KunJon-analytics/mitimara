@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { parseOnboardingState } from "@/lib/onboarding/state";
 import { summarizeUserRewards } from "./rules";
 import type {
   ReferralLeaderboardEntry,
@@ -22,6 +23,10 @@ type ProfileQueryDb = {
   treeVerification: {
     findFirst(args: unknown): Promise<unknown>;
   };
+  notification?: unknown;
+  epochPayoutClaim?: unknown;
+  bountyTrancheReward?: unknown;
+  participantReward?: unknown;
 };
 
 type RewardsUserRecord = {
@@ -32,7 +37,49 @@ type RewardsUserRecord = {
 
 export const MAX_PROFILE_TREE_RECOMMENDATIONS = 50;
 
-type ProfileUserRecord = UserProfile & { username?: string | null };
+type ProfileUserRecord = Omit<
+  UserProfile,
+  | "verifiedReferrals"
+  | "onboardingState"
+  | "starterChecklistDismissedAt"
+  | "unreadNotificationCount"
+  | "milestoneVerificationsCount"
+  | "createdBountiesCount"
+  | "claimedPayoutsCount"
+  | "_count"
+> & {
+  username?: string | null;
+  onboardingState?: unknown;
+  starterChecklistDismissedAt?: Date | string | null;
+  _count?: {
+    plantedTrees?: number | null;
+    treeVerifications?: number | null;
+    milestoneVerifications?: number | null;
+    createdBounties?: number | null;
+  } | null;
+};
+
+function toCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : 0;
+}
+
+async function countOptional(
+  delegate: unknown,
+  args: unknown,
+): Promise<number> {
+  if (!delegate || typeof delegate !== "object") {
+    return 0;
+  }
+  const candidate = delegate as {
+    count?: (countArgs: unknown) => Promise<unknown>;
+  };
+  if (typeof candidate.count !== "function") {
+    return 0;
+  }
+  return toCount(await candidate.count(args));
+}
 
 type ReferralGroupRow = {
   referrer: string | null;
@@ -46,7 +93,14 @@ export async function queryUserProfile(
   const user = (await db.user.findUnique({
     where: { id: userId },
     select: {
-      _count: { select: { plantedTrees: true, treeVerifications: true } },
+      _count: {
+        select: {
+          plantedTrees: true,
+          treeVerifications: true,
+          milestoneVerifications: true,
+          createdBounties: true,
+        },
+      },
       username: true,
       noOfReferrals: true,
       points: true,
@@ -58,6 +112,9 @@ export async function queryUserProfile(
       stewardSuspendedUntil: true,
       supporterUntil: true,
       freeAiRecsRemaining: true,
+      piNotificationsEnabled: true,
+      onboardingState: true,
+      starterChecklistDismissedAt: true,
       bountyRewards: {
         where: { isClaimed: false },
         select: {
@@ -93,17 +150,72 @@ export async function queryUserProfile(
     return null;
   }
 
-  const { username, ...profile } = user;
-  let verifiedReferrals = 0;
-  if (username && typeof db.user.count === "function") {
-    const count = await db.user.count({
-      where: { referrer: username, referralActivatedAt: { not: null } },
-    });
-    verifiedReferrals =
-      typeof count === "number" && Number.isFinite(count) ? count : 0;
-  }
+  const {
+    username,
+    onboardingState: rawOnboardingState,
+    starterChecklistDismissedAt: rawStarterChecklistDismissedAt,
+    _count: rawCount,
+    ...profile
+  } = user;
 
-  return { ...profile, verifiedReferrals };
+  const verifiedReferralsPromise =
+    username && typeof db.user.count === "function"
+      ? db.user.count({
+          where: { referrer: username, referralActivatedAt: { not: null } },
+        })
+      : Promise.resolve(0);
+
+  const [
+    verifiedReferralCount,
+    unreadNotificationCount,
+    claimedEpochPayouts,
+    claimedBountyTrancheRewards,
+    claimedLegacyRewards,
+  ] = await Promise.all([
+    verifiedReferralsPromise,
+    countOptional(db.notification, {
+      where: { userId, readAt: null },
+    }),
+    countOptional(db.epochPayoutClaim, {
+      where: { userId, status: "CLAIMED" },
+    }),
+    countOptional(db.bountyTrancheReward, {
+      where: { userId, isClaimed: true },
+    }),
+    countOptional(db.participantReward, {
+      where: { userId, isClaimed: true },
+    }),
+  ]);
+
+  const verifiedReferrals = toCount(verifiedReferralCount);
+  const dismissedAt =
+    rawStarterChecklistDismissedAt instanceof Date
+      ? rawStarterChecklistDismissedAt.toISOString()
+      : typeof rawStarterChecklistDismissedAt === "string"
+        ? rawStarterChecklistDismissedAt
+        : null;
+
+  const normalizedCount = rawCount ?? {};
+
+  return {
+    ...profile,
+    _count: {
+      plantedTrees: toCount(normalizedCount.plantedTrees),
+      treeVerifications: toCount(normalizedCount.treeVerifications),
+    },
+    onboardingState: parseOnboardingState(rawOnboardingState),
+    starterChecklistDismissedAt: dismissedAt,
+    unreadNotificationCount,
+    milestoneVerificationsCount: toCount(
+      normalizedCount.milestoneVerifications,
+    ),
+    createdBountiesCount: toCount(normalizedCount.createdBounties),
+    claimedPayoutsCount:
+      claimedEpochPayouts +
+      claimedBountyTrancheRewards +
+      claimedLegacyRewards,
+    verifiedReferrals,
+  };
 }
 
 export async function queryUserRewardsSummary(

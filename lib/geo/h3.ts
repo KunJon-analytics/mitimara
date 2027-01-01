@@ -232,6 +232,44 @@ export function getCellBoundaryRingGeoJson(
   return ring;
 }
 
+function wrapLongitudeDelta(delta: number): number {
+  return ((((delta + 540) % 360) + 360) % 360) - 180;
+}
+
+export function unwrapRingLongitudes(
+  ring: readonly [number, number][],
+): [number, number][] {
+  if (ring.length === 0) return [];
+  const unwrapped: [number, number][] = [
+    [ring[0][0], ring[0][1]],
+  ];
+  for (let index = 1; index < ring.length; index += 1) {
+    const [rawLng, lat] = ring[index];
+    const previousLng = unwrapped[index - 1][0];
+    const rawDelta = rawLng - previousLng;
+    unwrapped.push([
+      Math.abs(rawDelta) <= 180
+        ? rawLng
+        : previousLng + wrapLongitudeDelta(rawDelta),
+      lat,
+    ]);
+  }
+  const first = unwrapped[0];
+  const last = unwrapped[unwrapped.length - 1];
+  const rawFirst = ring[0];
+  const rawLast = ring[ring.length - 1];
+  if (
+    ring.length > 1 &&
+    rawFirst[0] === rawLast[0] &&
+    rawFirst[1] === rawLast[1]
+  ) {
+    unwrapped[unwrapped.length - 1] = [first[0], first[1]];
+  } else if (last[0] !== first[0] || last[1] !== first[1]) {
+    unwrapped.push([first[0], first[1]]);
+  }
+  return unwrapped;
+}
+
 export function tryGetPublicLocation(
   tree: PublicTreeLocationInput,
 ): PublicTreeLocation | null {

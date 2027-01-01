@@ -8,6 +8,7 @@ import type {
   EvidenceAuthSnapshot,
   MilestoneSettlementPlan,
   MilestoneSettlementSnapshot,
+  ReferralActivationGrant,
   ReferralActivationPlan,
   ReportResolutionPlan,
   TrustTier,
@@ -309,20 +310,20 @@ export function applyReferralActivation(
   state: InMemoryTreeState,
   activation: ReferralActivationPlan | null,
   now: Date,
-): void {
+): ReferralActivationGrant | null {
   if (activation === null) {
-    return;
+    return null;
   }
   const planter = state.users.get(activation.planterId);
   if (!planter) {
-    return;
+    return null;
   }
   const existingFlag =
     activation.field === "referralActivatedAt"
       ? planter.referralActivatedAt
       : planter.referralSurvivalBonusAt;
   if (existingFlag !== null && existingFlag !== undefined) {
-    return;
+    return null;
   }
   let referrer: InMemoryTreeUser | undefined;
   for (const user of state.users.values()) {
@@ -332,7 +333,7 @@ export function applyReferralActivation(
     }
   }
   if (!referrer || referrer.id === planter.id) {
-    return;
+    return null;
   }
   state.users.set(planter.id, {
     ...planter,
@@ -352,6 +353,12 @@ export function applyReferralActivation(
     ],
     now,
   );
+  return {
+    referrerUserId: referrer.id,
+    referredUserId: planter.id,
+    sourceType: activation.sourceType,
+    shares: activation.shares,
+  };
 }
 
 export function applyEpochShareRevocations(
@@ -544,7 +551,7 @@ export function applyMilestoneSettlementPlan(
   plan: MilestoneSettlementPlan,
   snapshot: MilestoneSettlementSnapshot,
   now: Date,
-): void {
+): ReferralActivationGrant | null {
   const milestone = state.milestones.get(plan.milestoneId);
   if (milestone) {
     state.milestones.set(milestone.id, {
@@ -597,7 +604,11 @@ export function applyMilestoneSettlementPlan(
   applyBountyRewards(state, plan.bountyRewards, now);
   applyTrancheRewards(state, plan.trancheRewards, now);
   applyEpochShares(state, plan.epochShares, now);
-  applyReferralActivation(state, plan.referralActivation, now);
+  const referralActivation = applyReferralActivation(
+    state,
+    plan.referralActivation,
+    now,
+  );
 
   const authentic = snapshot.milestone.status === "VERIFIED_AUTHENTIC";
   const increments = new Map<string, { accurate: number; total: number }>();
@@ -616,6 +627,7 @@ export function applyMilestoneSettlementPlan(
     increments.set(verification.verifierId, current);
   }
   applyUserTrustUpdates(state, plan.trustUpdates, increments, now);
+  return referralActivation;
 }
 
 export function buildMilestoneSettlementSnapshot(

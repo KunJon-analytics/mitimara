@@ -259,7 +259,7 @@ All primitives live in `components/ui/*` and use semantic tokens only. Shared co
 
 ### Do
 - **Do** use semantic tokens (`bg-background`, `text-foreground`, `bg-card`, `border-border`, `bg-canopy`, `text-canopy-foreground`, `bg-pi`, `text-pi-foreground`, `bg-pi-soft`, status tokens) exclusively in components.
-- **Do** keep literal hex values strictly to the four exemptions where CSS variables cannot apply: MapLibre WebGL paint definitions (`config/map.ts`, `lib/trees/map-utils.ts`, `components/trees/trees-map-layers.ts`), Satori OG templates (`app/api/og/*`), standalone error fallback (`app/global-error.tsx`), and viewport `themeColor` metadata (`app/layout.tsx`).
+- **Do** keep literal hex values strictly to the four exemptions where CSS variables cannot apply: MapLibre WebGL paint definitions (`config/map.ts`, `lib/trees/map-utils.ts`, `components/trees/trees-map-layers.ts`, `components/trees/living-grid-layers.ts`), Satori OG templates (`app/api/og/*`), standalone error fallback (`app/global-error.tsx`), and viewport `themeColor` metadata (`app/layout.tsx`).
 - **Do** keep long-form copy aligned to `GLOSSARY.md` terms and use Layer 1 plain English on public pages, blogs, and default Mara answers.
 - **Do** use `tabular-nums` for live counts, Pi balances, dates, and percentages.
 - **Do** compose shadcn primitives (`Empty`, `Field`, `SegmentedControl`, `Alert`, `Badge`, `Tabs`, `Dialog`, `Sheet`, `Drawer`) instead of hand-rolled divs.

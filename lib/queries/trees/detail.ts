@@ -147,6 +147,7 @@ export async function queryTreeById(
       isAuthentic: true,
       rewardClaimed: true,
       additionalInfo: true,
+      speciesName: true,
       mediaEvidence: {
         select: { id: true, type: true, url: true, milestoneId: true },
       },
@@ -223,6 +224,7 @@ export async function queryTreeById(
     h3Res9: rawH3Res9,
     isPublicExactPin: rawIsPublicExactPin,
     countryCode: rawCountryCode,
+    speciesName: rawSpeciesName,
     ...rest
   } = tree;
   const publicLocation = tryGetPublicLocation({
@@ -269,6 +271,7 @@ export async function queryTreeById(
     isPublicExactPin: publicLocation.isPublicExactPin,
     publicHexBoundary: publicLocation.hexBoundary,
     countryCode: rawCountryCode ?? null,
+    ...(rawSpeciesName !== undefined ? { speciesName: rawSpeciesName } : {}),
     ...(milestones !== undefined ? { milestones } : {}),
     ...(hasVerificationData ? { verifications: mergedVerifications } : {}),
     report: reports[0] ?? null,

@@ -1,6 +1,11 @@
 import type * as $Enums from "@/generated/prisma/enums";
 import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
+import type {
+  LivingGridStageFilter,
+  LivingGridTimeRange,
+} from "@/lib/geo/living-grid";
 import type { LocalBountyMode } from "@/lib/local-bounty/utils";
+import type { UserOnboardingState } from "@/lib/onboarding/state";
 
 export type GeoBoundingBox = {
   minLat: number;
@@ -27,6 +32,8 @@ export type TreeMapItem = {
   thumbnailUrl?: string | null;
   verificationCount?: number;
   localBounty?: { id: string; title: string } | null;
+  hasOpenMilestone?: boolean;
+  verifiedMilestoneStages?: string[];
 };
 
 export type TreeData = TreeMapItem;
@@ -64,10 +71,22 @@ export type TreeMapQueryParams = {
   latitude?: number | null;
   longitude?: number | null;
   status?: $Enums.TreeStatus | null;
+  stage?: LivingGridStageFilter | null;
+  activeBountiesOnly?: boolean;
+  timeRange?: LivingGridTimeRange | null;
   sortBy?: "distance" | "newest" | "oldest";
   radius?: number;
   limit?: number;
+  offset?: number;
   query?: string | null;
+  now?: Date;
+};
+
+export type TreeMapPageResult = {
+  trees: TreeMapItemWithDistance[];
+  hasMore: boolean;
+  nextOffset: number;
+  totalMatching: number;
 };
 
 export type LocalBountySummary = {
@@ -154,6 +173,28 @@ export type NearbyTree = {
   milestones: { id: string; stage: $Enums.MilestoneStage }[];
 };
 
+export type VerificationMissionStageLabel =
+  | "1-Year Survival"
+  | "90-Day Survival"
+  | "Day-0 Planting";
+
+export type VerificationMission = {
+  h3Res7: string;
+  zoneCode: string;
+  pendingPlantingCount: number;
+  pendingSurvivalCount: number;
+  totalPending: number;
+  nearestDistanceMeters: number;
+  nextStageLabel: VerificationMissionStageLabel;
+};
+
+export type VerificationMissionsResult = {
+  eligible: boolean;
+  restrictionReason?: "restricted_tier";
+  missions: VerificationMission[];
+  totalPendingTrees: number;
+};
+
 export type TreeMilestoneVerificationSummary = {
   id: string;
   createdAt: Date;
@@ -187,6 +228,7 @@ export type TreeDetail = {
   isAuthentic: boolean;
   rewardClaimed: boolean;
   additionalInfo: string | null;
+  speciesName?: string | null;
   latitude: number;
   longitude: number;
   h3Res9: string;
@@ -262,6 +304,13 @@ export type UserProfile = {
   stewardSuspendedUntil: Date | null;
   supporterUntil: Date | null;
   freeAiRecsRemaining: number;
+  piNotificationsEnabled: boolean;
+  onboardingState: UserOnboardingState;
+  starterChecklistDismissedAt: string | null;
+  unreadNotificationCount: number;
+  milestoneVerificationsCount: number;
+  createdBountiesCount: number;
+  claimedPayoutsCount: number;
   _count: { plantedTrees: number; treeVerifications: number };
   bountyRewards: {
     id: string;

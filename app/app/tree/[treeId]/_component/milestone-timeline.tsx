@@ -21,6 +21,7 @@ import { submitMilestoneEvidence } from "@/actions/tree/submit-milestone-evidenc
 import CameraCaptureButton from "@/components/app/camera-capture-button";
 import { StatusBadge } from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
+import { ProofCardShareButton } from "@/components/share/proof-card-share-button";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { treeLogicConfig, verificationV2Config } from "@/config/rules";
@@ -52,6 +53,13 @@ type MilestoneTimelineProps = {
   treeStatus: TreeStatus;
   milestones: TreeMilestoneSummary[];
   nowIso: string;
+  isPublicExactPin: boolean;
+  h3Res9: string;
+  countryCode?: string | null;
+  speciesName?: string | null;
+  publicLatitude?: number | null;
+  publicLongitude?: number | null;
+  imageUrl?: string | null;
 };
 
 function StageIcon({ status }: { status: string }) {
@@ -87,6 +95,14 @@ type MilestoneCardProps = {
   sessionId: string;
   policingPoints: number;
   nowIso: string;
+  isPublicExactPin: boolean;
+  h3Res9: string;
+  countryCode?: string | null;
+  speciesName?: string | null;
+  publicLatitude?: number | null;
+  publicLongitude?: number | null;
+  imageUrl?: string | null;
+  referrerUsername: string | null;
 };
 
 function MilestoneCard({
@@ -99,6 +115,14 @@ function MilestoneCard({
   sessionId,
   policingPoints,
   nowIso,
+  isPublicExactPin,
+  h3Res9,
+  countryCode,
+  speciesName,
+  publicLatitude,
+  publicLongitude,
+  imageUrl,
+  referrerUsername,
 }: MilestoneCardProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -278,6 +302,25 @@ function MilestoneCard({
         <p className="text-xs tabular-nums text-muted-foreground">
           Verified {verifiedLabel}
         </p>
+      ) : null}
+
+      {milestone.status === "VERIFIED_AUTHENTIC" ? (
+        <ProofCardShareButton
+          kind="milestone"
+          treeId={treeId}
+          shortId={treeId.slice(-6)}
+          speciesName={speciesName}
+          stage={stage}
+          verifiedAt={milestone.verifiedAt}
+          isPublicExactPin={isPublicExactPin}
+          latitude={publicLatitude}
+          longitude={publicLongitude}
+          h3Res9={h3Res9}
+          countryCode={countryCode}
+          imageUrl={imageUrl}
+          referrerUsername={referrerUsername}
+          className="w-full sm:w-auto"
+        />
       ) : null}
 
       {milestone.status === "AWAITING_EVIDENCE" &&
@@ -485,10 +528,18 @@ export default function MilestoneTimeline({
   treeStatus,
   milestones,
   nowIso,
+  isPublicExactPin,
+  h3Res9,
+  countryCode,
+  speciesName,
+  publicLatitude,
+  publicLongitude,
+  imageUrl,
 }: MilestoneTimelineProps) {
   const { session, accessToken } = useCurrentSession();
   const { data: profile } = useProfile();
   const isPlanter = session.isLoggedIn && session.id === planterId;
+  const referrerUsername = session.isLoggedIn ? session.username : null;
   const legacyMilestone = milestones.find(
     (milestone) => milestone.legacyGrandfathered,
   );
@@ -551,6 +602,14 @@ export default function MilestoneTimeline({
               sessionId={session.id}
               policingPoints={profile?.policingPoints ?? 0}
               nowIso={nowIso}
+              isPublicExactPin={isPublicExactPin}
+              h3Res9={h3Res9}
+              countryCode={countryCode}
+              speciesName={speciesName}
+              publicLatitude={publicLatitude}
+              publicLongitude={publicLongitude}
+              imageUrl={imageUrl}
+              referrerUsername={referrerUsername}
             />
           ))}
         </div>

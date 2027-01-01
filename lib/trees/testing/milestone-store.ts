@@ -979,6 +979,7 @@ export function createInMemoryMilestoneStore(
             verificationId,
             milestoneId: milestone.id,
             treeId: tree.id,
+            planterId: tree.planterId,
             settled: false,
             milestoneStatus: "OPEN_JURY",
           };
@@ -1006,6 +1007,7 @@ export function createInMemoryMilestoneStore(
             verificationId,
             milestoneId: milestone.id,
             treeId: tree.id,
+            planterId: tree.planterId,
             settled: false,
             milestoneStatus: "OPEN_LOCAL",
           };
@@ -1035,15 +1037,22 @@ export function createInMemoryMilestoneStore(
           verifiedAt: cloneDate(plan.milestonePatch.verifiedAt),
           updatedAt: cloneDate(now),
         });
-        applyMilestoneSettlementPlan(state, plan, snapshot, now);
+        const referralActivation = applyMilestoneSettlementPlan(
+          state,
+          plan,
+          snapshot,
+          now,
+        );
 
         return {
           ok: true,
           verificationId,
           milestoneId: milestone.id,
           treeId: tree.id,
+          planterId: tree.planterId,
           settled: true,
           milestoneStatus: outcome,
+          referralActivation,
         };
       },
       (result) => result.ok,

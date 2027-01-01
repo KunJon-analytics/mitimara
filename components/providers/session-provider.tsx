@@ -14,7 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import useLocalStorage from "@/hooks/use-local-storage";
 import {
@@ -26,6 +26,12 @@ import {
   isPiBrowserEnvironment,
   sanitizePostLoginRedirect,
 } from "@/lib/auth/pi-sign-in";
+import {
+  normalizeReferralCode,
+  resolveEffectiveReferral,
+  resolveReferralToPersist,
+} from "@/lib/auth/referral-capture";
+import { getPiAuthScopes } from "@/lib/pi/auth-scopes";
 import { onIncompletePaymentFound } from "@/lib/pi/callbacks";
 import {
   formatPiSdkErrorMessage,
@@ -40,12 +46,35 @@ import {
   SessionData,
 } from "@/lib/validations/session";
 import useSession from "@/hooks/use-session";
-import { Scope } from "@/types/pi";
 
-const scopes: Scope[] = ["payments", "username", "wallet_address"];
+const scopes = getPiAuthScopes(
+  process.env.NEXT_PUBLIC_PI_NOTIFICATIONS_ENABLED === "true",
+);
 
 const PI_SIGN_IN_CLIENT_ID =
   process.env.NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID?.trim() || "";
+
+function readRawReferralFromUrl(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    return new URLSearchParams(window.location.search).get("ref") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readReferralFromUrl(): string | undefined {
+  return normalizeReferralCode(readRawReferralFromUrl());
+}
+
+function readStoredReferral(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    return normalizeReferralCode(sessionStorage.getItem(PI_OAUTH_REFERRAL_KEY));
+  } catch {
+    return undefined;
+  }
+}
 
 export const USER_SCOPED_QUERY_KEYS = [
   ["session"],
@@ -59,6 +88,8 @@ export const USER_SCOPED_QUERY_KEYS = [
   ["bounty-draft"],
   ["bounty-reward-detail"],
   ["recommended-tree-detail"],
+  ["notifications"],
+  ["verification-missions"],
 ] as const;
 
 export function clearUserScopedQueries(
@@ -184,6 +215,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     getServerIsPiBrowser,
   );
   const router = useRouter();
+  const pathname = usePathname();
 
   const { data, status, mutate, mutateAsync, mutateStatus, isLoading } =
     useSession(accessToken);
@@ -201,6 +233,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAccessToken("");
     }
   }, [accessToken, setAccessToken]);
+
+  const lastReferralCapturePathRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (status === "pending") return;
+    if (lastReferralCapturePathRef.current === pathname) return;
+    lastReferralCapturePathRef.current = pathname;
+    const referral = resolveReferralToPersist({
+      isLoggedIn: Boolean(data?.isLoggedIn),
+      rawUrlReferral: readRawReferralFromUrl(),
+    });
+    if (!referral) return;
+    try {
+      sessionStorage.setItem(PI_OAUTH_REFERRAL_KEY, referral);
+    } catch {
+      // Ignore storage failures; the URL fallback still works during login.
+    }
+  }, [data?.isLoggedIn, pathname, status]);
 
   useEffect(() => {
     if (
@@ -246,6 +296,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAccessToken("");
     setHasNativePaymentsAuth(false);
     lastKnownUserIdRef.current = null;
+    try {
+      sessionStorage.removeItem(PI_OAUTH_REFERRAL_KEY);
+    } catch {
+      // Ignore storage cleanup failures.
+    }
     clearUserScopedQueries(queryClient, "remove");
   }, [queryClient, setAccessToken]);
 
@@ -271,12 +326,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const state = createOAuthState();
         const redirectUri = `${window.location.origin}/signin/callback`;
         const targetRedirect = sanitizePostLoginRedirect(params?.redirect);
+        const effectiveReferral = resolveEffectiveReferral({
+          explicitReferral: params?.referral,
+          urlReferral: readReferralFromUrl(),
+          storedReferral: readStoredReferral(),
+        });
 
         try {
           sessionStorage.setItem(PI_OAUTH_STATE_KEY, state);
           sessionStorage.setItem(PI_OAUTH_REDIRECT_KEY, targetRedirect);
-          if (params?.referral?.trim()) {
-            sessionStorage.setItem(PI_OAUTH_REFERRAL_KEY, params.referral.trim());
+          if (effectiveReferral) {
+            sessionStorage.setItem(PI_OAUTH_REFERRAL_KEY, effectiveReferral);
           } else {
             sessionStorage.removeItem(PI_OAUTH_REFERRAL_KEY);
           }
@@ -317,10 +377,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           scopes,
           onIncompletePaymentFound,
         );
+        const effectiveReferral = resolveEffectiveReferral({
+          explicitReferral: params?.referral,
+          urlReferral: readReferralFromUrl(),
+          storedReferral: readStoredReferral(),
+        });
         mutate(
-          { accessToken: authResult.accessToken, referral: params?.referral },
+          {
+            accessToken: authResult.accessToken,
+            ...(effectiveReferral ? { referral: effectiveReferral } : {}),
+          },
           {
             onSuccess: (response) => {
+              try {
+                sessionStorage.removeItem(PI_OAUTH_REFERRAL_KEY);
+              } catch {
+                // Ignore storage cleanup failures.
+              }
               const sessionData = toSessionData(response);
               const previousUserId =
                 (data?.isLoggedIn && data.id) || lastKnownUserIdRef.current;

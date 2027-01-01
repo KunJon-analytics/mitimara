@@ -51,8 +51,35 @@ export const MAP_OVERLAY_COLORS = Object.freeze({
 
 export const DEFAULT_MAP_ZOOM = 14;
 
+export const LIVING_GRID_CELL_COLORS = Object.freeze({
+  light: Object.freeze({
+    uncovered: "#E6E1D3",
+    needs_check: "#E19509",
+    active: "#1A6070",
+    growing: "#1B6B49",
+    mature: "#174B36",
+    sponsored: "#9A5B13",
+    sponsoredOutline: "#9A5B13",
+    selectedOutline: "#174B36",
+  }),
+  dark: Object.freeze({
+    uncovered: "#27302B",
+    needs_check: "#F2B84B",
+    active: "#5CC3D6",
+    growing: "#52D18A",
+    mature: "#2E9B6B",
+    sponsored: "#F2B84B",
+    sponsoredOutline: "#F2B84B",
+    selectedOutline: "#52D18A",
+  }),
+} as const);
+
 export function resolveMapTheme(resolvedTheme?: string | null): MapTheme {
   return resolvedTheme === "dark" ? "dark" : "light";
+}
+
+export function getLivingGridCellColors(theme?: string | null) {
+  return LIVING_GRID_CELL_COLORS[resolveMapTheme(theme)];
 }
 
 export function getMapStyleUrl(

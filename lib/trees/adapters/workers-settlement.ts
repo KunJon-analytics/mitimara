@@ -33,6 +33,8 @@ export function createWorkersSettlementStore(
     resolver: string;
     notes: string;
     treeId: string;
+    reporterId: string;
+    planterId: string;
     treeIsAuthentic: boolean;
     treeArchivedAt: Date | null;
     milestoneStage: MilestoneStage | null;
@@ -44,9 +46,15 @@ export function createWorkersSettlementStore(
         id: true,
         status: true,
         resolver: true,
+        reporterId: true,
         milestone: { select: { stage: true, status: true } },
         tree: {
-          select: { id: true, isAuthentic: true, archivedAt: true },
+          select: {
+            id: true,
+            planterId: true,
+            isAuthentic: true,
+            archivedAt: true,
+          },
         },
       },
     });
@@ -76,6 +84,8 @@ export function createWorkersSettlementStore(
       resolver,
       notes: adminLog?.reason ?? "",
       treeId: tree.id,
+      reporterId: report.reporterId,
+      planterId: tree.planterId,
       treeIsAuthentic: tree.isAuthentic,
       treeArchivedAt: tree.archivedAt,
       milestoneStage: report.milestone?.stage ?? null,
@@ -93,6 +103,8 @@ export function createWorkersSettlementStore(
     resolver: string;
     notes: string;
     treeId: string;
+    reporterId: string;
+    planterId: string;
     treeWasAuthentic: boolean;
   }> | null> {
     return runSerializable<Readonly<{
@@ -101,6 +113,8 @@ export function createWorkersSettlementStore(
       resolver: string;
       notes: string;
       treeId: string;
+      reporterId: string;
+      planterId: string;
       treeWasAuthentic: boolean;
     }> | null>(async (tx) => {
       const report = await tx.treeReport.findUnique({
@@ -172,6 +186,8 @@ export function createWorkersSettlementStore(
           resolver: report.resolver,
           notes: notes || existingLog.reason,
           treeId: tree.id,
+          reporterId: report.reporterId,
+          planterId: tree.planterId,
           treeWasAuthentic:
             report.status === "AGREED"
               ? !currentTargetAuthentic
@@ -248,6 +264,8 @@ export function createWorkersSettlementStore(
         resolver: report.resolver,
         notes,
         treeId: tree.id,
+        reporterId: report.reporterId,
+        planterId: tree.planterId,
         treeWasAuthentic:
           report.milestone?.status != null
             ? report.milestone.status === "VERIFIED_AUTHENTIC"

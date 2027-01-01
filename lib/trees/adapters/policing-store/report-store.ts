@@ -296,6 +296,8 @@ export function createReportStore(
       resolution: "AGREED" | "DECLINED";
       resolver: string;
       treeWasAuthentic: boolean;
+      reporterId: string;
+      planterId: string;
     }>
   > {
     return runSerializable<
@@ -305,6 +307,8 @@ export function createReportStore(
         resolution: "AGREED" | "DECLINED";
         resolver: string;
         treeWasAuthentic: boolean;
+        reporterId: string;
+        planterId: string;
       }>
     >(async (tx) => {
       const report = await tx.treeReport.findUnique({
@@ -559,6 +563,8 @@ export function createReportStore(
         resolution: plan.resolution,
         resolver: plan.reportPatch.resolver,
         treeWasAuthentic: targetWasAuthentic,
+        reporterId: report.reporterId,
+        planterId: tree.planterId,
       };
     });
   }

@@ -13,6 +13,7 @@ import {
   EPOCH_POOLS,
   type EpochClaimDecision,
   type EpochClaimSnapshot,
+  type EpochClaimNotice,
   type EpochCloseDueResult,
   type EpochEvent,
   type EpochEventPort,
@@ -484,6 +485,15 @@ function buildSettledSummary(
     nextEpochNumber: epoch.epochNumber + 1,
     claimsCreated: claims.length,
     rolloversCreated,
+    claims: claims
+      .filter((claim) => claim.status === "CLAIMABLE")
+      .map((claim) => ({
+        id: claim.id,
+        userId: claim.userId,
+        pool: claim.pool,
+        amountPi: claim.amountPi,
+        expiresAt: cloneDate(claim.expiresAt),
+      })),
     totalAllocatedPi: {
       WORK: stroopIntegerToPi(poolStroops.WORK),
       POLICING: stroopIntegerToPi(poolStroops.POLICING),
@@ -1016,6 +1026,7 @@ export function createInMemoryEpochStore(
           Array.from(draft.claims.values(), claimUniqueKey),
         );
         let claimsCreated = 0;
+        const claimNotices: EpochClaimNotice[] = [];
         for (const claim of plan.claims) {
           const key = `${epoch.id}|${claim.userId}|${claim.pool}`;
           if (existingClaims.has(key)) {
@@ -1029,6 +1040,7 @@ export function createInMemoryEpochStore(
             id = `${baseId}-${suffix}`;
             suffix += 1;
           }
+          const expiresAt = cloneDate(claim.expiresAt);
           draft.claims.set(id, {
             id,
             epochId: epoch.id,
@@ -1037,10 +1049,17 @@ export function createInMemoryEpochStore(
             shares: claim.shares,
             amountPi: claim.amountPi,
             status: "CLAIMABLE",
-            expiresAt: cloneDate(claim.expiresAt),
+            expiresAt,
             claimedAt: null,
             createdAt: cloneDate(nowDate),
             updatedAt: cloneDate(nowDate),
+          });
+          claimNotices.push({
+            id,
+            userId: claim.userId,
+            pool: claim.pool,
+            amountPi: claim.amountPi,
+            expiresAt: cloneDate(claim.expiresAt),
           });
           claimsCreated += 1;
         }
@@ -1157,6 +1176,7 @@ export function createInMemoryEpochStore(
           nextEpochNumber: plan.nextEpoch.epochNumber,
           claimsCreated,
           rolloversCreated,
+          claims: claimNotices,
           totalAllocatedPi: {
             WORK: plan.pools.WORK.totalAllocatedPi,
             POLICING: plan.pools.POLICING.totalAllocatedPi,

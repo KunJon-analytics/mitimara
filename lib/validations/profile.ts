@@ -1,5 +1,6 @@
 import * as z from "zod";
 import * as $Enums from "@/generated/prisma/enums";
+import { userOnboardingStateSchema } from "@/lib/onboarding/state";
 
 export const profileSchema = z
   .object({
@@ -14,6 +15,13 @@ export const profileSchema = z
     stewardSuspendedUntil: z.coerce.date().nullable(),
     supporterUntil: z.coerce.date().nullable().default(null),
     freeAiRecsRemaining: z.number().default(0),
+    piNotificationsEnabled: z.boolean().default(false),
+    onboardingState: userOnboardingStateSchema.default({}),
+    starterChecklistDismissedAt: z.string().nullable().default(null),
+    unreadNotificationCount: z.number().int().nonnegative().default(0),
+    milestoneVerificationsCount: z.number().int().nonnegative().default(0),
+    createdBountiesCount: z.number().int().nonnegative().default(0),
+    claimedPayoutsCount: z.number().int().nonnegative().default(0),
     _count: z.object({
       plantedTrees: z.number(),
       treeVerifications: z.number(),

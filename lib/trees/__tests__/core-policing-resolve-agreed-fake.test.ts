@@ -234,6 +234,8 @@ describe("TreePolicing.resolveReport", () => {
           resolution: "AGREED",
           resolver: ADMIN.username,
           treeWasAuthentic: false,
+          reporterId: "planter-1",
+          planterId: "planter-1",
         },
       },
     ]);

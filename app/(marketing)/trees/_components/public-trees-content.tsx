@@ -6,38 +6,55 @@ import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import { LoginButton } from "@/components/marketing/layout/login-button";
 import { Button } from "@/components/ui/button";
 import { treeLogicConfig } from "@/config/rules";
+import type { LivingGridCellItem } from "@/lib/geo/living-grid";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import { PublicTreesExplorer } from "./public-trees-explorer";
 import { PublicTreesView } from "./public-trees-view";
 
 type PublicTreesContentProps = {
   trees: TreeMapItemWithDistance[];
+  initialGridCells?: LivingGridCellItem[];
   activeCountries: number;
   treesSubmitted: number;
+  treesPublicListed: number;
+  treesConfirmedPlanting: number;
 };
 
 export function PublicTreesContent({
   trees,
+  initialGridCells,
   activeCountries,
   treesSubmitted,
+  treesPublicListed,
+  treesConfirmedPlanting,
 }: PublicTreesContentProps) {
   const countryLabel =
     activeCountries > 0
       ? `across ${activeCountries} ${activeCountries === 1 ? "country" : "countries"}`
       : "around the world";
-  const verifiedCount = trees.filter(
+  const fallbackVerifiedCount = trees.filter(
     (tree) =>
       (tree.status === "ESTABLISHED" || tree.status === "MATURED") &&
       tree.isAuthentic === true,
   ).length;
-  const verifyingCount = trees.filter(
+  const fallbackVerifyingCount = trees.filter(
     (tree) => tree.status === "LISTED" || tree.status === "VERIFYING",
   ).length;
-  const totalCounts = {
-    all: trees.length,
-    verifying: verifyingCount,
-    verified: verifiedCount,
-  };
+  const hasStatTotals = treesPublicListed > 0 || treesConfirmedPlanting > 0;
+  const totalCounts = hasStatTotals
+    ? {
+        all: treesPublicListed,
+        verifying: Math.max(
+          0,
+          treesPublicListed - treesConfirmedPlanting,
+        ),
+        verified: treesConfirmedPlanting,
+      }
+    : {
+        all: trees.length,
+        verifying: fallbackVerifyingCount,
+        verified: fallbackVerifiedCount,
+      };
 
   const breadcrumbs = (
     <Breadcrumbs
@@ -91,6 +108,7 @@ export function PublicTreesContent({
       fallback={
         <PublicTreesView
           trees={trees}
+          initialGridCells={initialGridCells}
           totalCounts={totalCounts}
           activeCountries={activeCountries}
           treesSubmitted={treesSubmitted}
@@ -102,6 +120,7 @@ export function PublicTreesContent({
     >
       <PublicTreesExplorer
         trees={trees}
+        initialGridCells={initialGridCells}
         totalCounts={totalCounts}
         activeCountries={activeCountries}
         treesSubmitted={treesSubmitted}

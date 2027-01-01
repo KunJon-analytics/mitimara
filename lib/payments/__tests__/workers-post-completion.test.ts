@@ -4,6 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  buildBountyFundedNotice,
+  buildUserNotifyEventId,
+} from "@/lib/notifications/triggers";
+import {
   buildEventId,
   floorToStroops,
   formatBountyDepositNotice,
@@ -131,6 +135,23 @@ describe("PaymentWorkers.finishDeposit", () => {
     return { harness, workers, steps, bounty };
   }
 
+  function expectedFundedNotify(bounty: InMemoryBounty) {
+    const notifications = [
+      buildBountyFundedNotice({
+        userId: bounty.creatorId,
+        localBountyId: bounty.id,
+        title: bounty.title,
+        totalBounty: bounty.totalBounty,
+        endDate: bounty.endDate,
+      }),
+    ];
+    return {
+      id: buildUserNotifyEventId(`bounty-funded:${bounty.id}`, notifications),
+      name: "notifications/user.notify",
+      data: { notifications },
+    };
+  }
+
   it("never increments bountyClaimed, updates location, and emits deduplicated tax pot + broadcast", async () => {
     const { harness, workers, steps, bounty } = setup();
     const tax = floorToStroops(bounty!.totalBounty * harness.config.localBountyTax);
@@ -163,11 +184,12 @@ describe("PaymentWorkers.finishDeposit", () => {
           type: "BROADCAST",
         },
       },
+      expectedFundedNotify(bounty!),
     ]);
     expect(tax).toBeGreaterThan(0);
 
     await workers.finishDeposit({ paymentId: "pay-1", localBountyId: "bounty-1" }, steps);
-    expect(steps.emitted).toHaveLength(2);
+    expect(steps.emitted).toHaveLength(3);
     expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(10);
   });
 
@@ -196,6 +218,7 @@ describe("PaymentWorkers.finishDeposit", () => {
           name: "notifications/telegram.post",
           data: { message: expect.stringContaining("Unknown"), type: "BROADCAST" },
         },
+        expectedFundedNotify(bounty!),
       ]);
     },
   );

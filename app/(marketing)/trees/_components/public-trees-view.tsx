@@ -2,11 +2,13 @@
 
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
 
 import { DynamicTreesMap } from "@/components/trees/dynamic-trees-map";
 import { TreeExplorerCard } from "@/components/trees/tree-explorer-card";
 import { TreesFilters, type TreesViewMode } from "@/components/trees/trees-filters";
 import { TreesMapLegend } from "@/components/trees/trees-map-legend";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -14,6 +16,11 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
+import type {
+  LivingGridCellItem,
+  LivingGridStageFilter,
+  LivingGridTimeRange,
+} from "@/lib/geo/living-grid";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import type { PublicTreeStatusFilter } from "@/lib/trees/map-search-params";
 import { defaultRadius } from "@/lib/trees/map-search-params";
@@ -28,11 +35,21 @@ import {
 
 type PublicTreesViewProps = {
   trees: TreeMapItemWithDistance[]; totalCounts: PublicTreesStatusCounts;
+  initialGridCells?: LivingGridCellItem[];
   activeCountries: number; treesSubmitted: number;
   counts?: PublicTreesStatusCounts; activeStatus?: PublicTreeStatusFilter | null;
+  activeStage?: LivingGridStageFilter;
+  activeBountiesOnly?: boolean;
+  timeRange?: LivingGridTimeRange;
   hasLocation?: boolean; radius?: number;
   onTelemetryFilter?: (status: PublicTreeStatusFilter | null) => void;
-  onShowAllTrees?: () => void; breadcrumbs: ReactNode; hero: ReactNode;
+  onShowAllTrees?: () => void;
+  onLoadMore?: () => void;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  hasActiveFilters?: boolean;
+  totalMatching?: number | null;
+  breadcrumbs: ReactNode; hero: ReactNode;
   interactive?: boolean; shallow?: boolean;
 };
 
@@ -63,9 +80,16 @@ function EmptyTreesState({
 
 export function PublicTreesView(props: PublicTreesViewProps) {
   const {
-    trees, totalCounts, activeCountries, treesSubmitted, counts,
-    activeStatus = null, hasLocation = false,
-    radius = defaultRadius, onTelemetryFilter, onShowAllTrees, breadcrumbs, hero,
+    trees, totalCounts, initialGridCells, activeCountries, treesSubmitted, counts,
+    activeStatus = null,
+    activeStage = "all",
+    activeBountiesOnly = false,
+    timeRange = "all",
+    hasLocation = false,
+    radius = defaultRadius, onTelemetryFilter, onShowAllTrees,
+    onLoadMore, hasMore = false, isLoadingMore = false,
+    hasActiveFilters = false, totalMatching = null,
+    breadcrumbs, hero,
     interactive = true, shallow = false,
   } = props;
   const [viewMode, setViewMode] = useState<TreesViewMode>("split");
@@ -105,6 +129,27 @@ export function PublicTreesView(props: PublicTreesViewProps) {
     return formatDistanceKm(closest ?? undefined);
   }, [trees]);
 
+  const loadMoreButton =
+    hasMore && onLoadMore ? (
+      <div className="flex justify-center pt-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={onLoadMore}
+          disabled={isLoadingMore}
+        >
+          {isLoadingMore ? (
+            <Loader2
+              className="size-4 motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+          ) : null}
+          {isLoadingMore ? "Loading more Trees…" : "Load more Trees"}
+        </Button>
+      </div>
+    ) : null;
+
   const renderCard = (
     tree: TreeMapItemWithDistance,
     onFocusMap: ((treeId: string) => void) | undefined,
@@ -130,6 +175,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
           className="flex-1 justify-start pt-8"
         />
       )}
+      {loadMoreButton}
     </div>
   );
 
@@ -141,8 +187,17 @@ export function PublicTreesView(props: PublicTreesViewProps) {
       <div className="relative min-h-0 flex-1">
         {interactive ? (
           <DynamicTreesMap
-            trees={trees} treeDetailHrefBase="/trees" emptyPlantHref="/app/plant-tree"
-            shallow={shallow} selectedTreeId={selectedTreeId} onSelectTreeId={setSelectedTreeId}
+            trees={trees}
+            treeDetailHrefBase="/trees"
+            emptyPlantHref="/app/plant-tree"
+            shallow={shallow}
+            selectedTreeId={selectedTreeId}
+            onSelectTreeId={setSelectedTreeId}
+            initialGridCells={initialGridCells}
+            livingGridEnabled
+            stageFilter={activeStage}
+            activeBountiesOnly={activeBountiesOnly}
+            timeRange={timeRange}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-card text-sm text-muted-foreground">
@@ -192,16 +247,19 @@ export function PublicTreesView(props: PublicTreesViewProps) {
           />
 
           {viewMode === "list" ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {trees.length > 0 ? (
-                trees.map((tree) => renderCard(tree, focusTreeOnMap))
-              ) : (
-                <EmptyTreesState
-                  hasAnyTrees={totalCounts.all > 0}
-                  className="sm:col-span-2 lg:col-span-3"
-                />
-              )}
-            </div>
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {trees.length > 0 ? (
+                  trees.map((tree) => renderCard(tree, focusTreeOnMap))
+                ) : (
+                  <EmptyTreesState
+                    hasAnyTrees={totalCounts.all > 0}
+                    className="sm:col-span-2 lg:col-span-3"
+                  />
+                )}
+              </div>
+              {loadMoreButton}
+            </>
           ) : viewMode === "map" ? (
             <div className="h-[500px] sm:h-[580px] lg:h-[640px]">{mapPane}</div>
           ) : (
@@ -217,7 +275,13 @@ export function PublicTreesView(props: PublicTreesViewProps) {
         </div>
       </section>
 
-      <PublicTreesLedger trees={trees} interactive={interactive} />
+      <PublicTreesLedger
+        trees={trees}
+        interactive={interactive}
+        totalCount={totalCounts.all}
+        hasActiveFilters={hasActiveFilters}
+        totalMatching={totalMatching}
+      />
       <PublicTreesCtaCourse />
     </div>
   );

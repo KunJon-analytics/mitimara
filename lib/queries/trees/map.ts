@@ -13,15 +13,22 @@ import {
   pickFirstTreeWithinDistance,
 } from "../rules";
 import type {
+  LivingGridStageFilter,
+  LivingGridTimeRange,
+} from "@/lib/geo/living-grid";
+import type {
   NearbyTree,
   PublicTreeSitemapItem,
   RecentVerifiedTree,
   TreeMapItem,
   TreeMapItemWithDistance,
+  TreeMapPageResult,
   TreeMapQueryParams,
 } from "../types";
 import {
   BADGE_MILESTONE_STATUSES,
+  MAX_TREES_LIMIT,
+  OPEN_MILESTONE_STATUSES,
   buildPublicListingOrFilter,
   clampTreesLimit,
   deriveTreeVerificationBadge,
@@ -30,6 +37,85 @@ import {
 } from "./shared";
 
 const PRIVACY_BBOX_PAD_KM = 0.5;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const TREE_MILESTONE_QUERY_STATUSES = [
+  ...BADGE_MILESTONE_STATUSES,
+  ...OPEN_MILESTONE_STATUSES,
+] as const;
+
+function resolveEffectiveStage(
+  stage: LivingGridStageFilter | null | undefined,
+  status: TreeMapQueryParams["status"],
+): LivingGridStageFilter {
+  if (stage) return stage;
+  if (status === "VERIFYING") return "needs_check";
+  if (status === "MATURED") return "confirmed_planting";
+  return "all";
+}
+
+function getTreeTimeRangeCutoff(
+  timeRange: LivingGridTimeRange | null | undefined,
+  now: Date,
+): Date | null {
+  switch (timeRange) {
+    case "30d":
+      return new Date(now.getTime() - 30 * MS_PER_DAY);
+    case "90d":
+      return new Date(now.getTime() - 90 * MS_PER_DAY);
+    case "1y":
+      return new Date(now.getTime() - 365 * MS_PER_DAY);
+    case "all":
+    default:
+      return null;
+  }
+}
+
+function buildStageClause(
+  stage: Exclude<LivingGridStageFilter, "all">,
+): Record<string, unknown> {
+  switch (stage) {
+    case "needs_check":
+      return {
+        OR: [
+          { status: { in: ["LISTED", "VERIFYING"] } },
+          {
+            milestones: {
+              some: {
+                status: { in: [...OPEN_MILESTONE_STATUSES] },
+              },
+            },
+          },
+        ],
+      };
+    case "confirmed_planting":
+      return {
+        OR: [
+          {
+            milestones: {
+              some: { stage: "PLANTING", status: "VERIFIED_AUTHENTIC" },
+            },
+          },
+          {
+            status: { in: ["ESTABLISHED", "MATURED"] },
+            isAuthentic: true,
+          },
+        ],
+      };
+    case "survived_90d":
+      return {
+        milestones: {
+          some: { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" },
+        },
+      };
+    case "survived_365d":
+      return {
+        milestones: {
+          some: { stage: "SURVIVAL_365D", status: "VERIFIED_AUTHENTIC" },
+        },
+      };
+  }
+}
 
 const TREE_MAP_SELECT = {
   id: true,
@@ -50,7 +136,7 @@ const TREE_MAP_SELECT = {
   localBounty: { select: { id: true, title: true } },
   _count: { select: { verifications: true } },
   milestones: {
-    where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
+    where: { status: { in: [...TREE_MILESTONE_QUERY_STATUSES] } },
     orderBy: { createdAt: "asc" },
     select: { stage: true, status: true, legacyGrandfathered: true },
   },
@@ -73,31 +159,100 @@ type TreeMapQueryRow = {
   milestones?: MilestoneBadgeInput[] | null;
 };
 
-export async function queryTrees(
+function mapTreeMapRow(tree: TreeMapQueryRow): TreeMapItem | null {
+  const location = tryGetPublicLocation(tree);
+  if (!location) return null;
+  const milestones = tree.milestones ?? [];
+  const hasOpenMilestone = milestones.some((milestone) =>
+    (OPEN_MILESTONE_STATUSES as readonly string[]).includes(
+      milestone.status ?? "",
+    ),
+  );
+  const verifiedMilestoneStages = Array.from(
+    new Set(
+      milestones
+        .filter((milestone) => milestone.status === "VERIFIED_AUTHENTIC")
+        .map((milestone) => milestone.stage),
+    ),
+  );
+  return {
+    id: tree.id,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    h3Res9: location.h3Res9,
+    zoneCode: location.zoneCode,
+    isPublicExactPin: location.isPublicExactPin,
+    status: tree.status,
+    isAuthentic: tree.isAuthentic,
+    createdAt: tree.createdAt,
+    planter: tree.planter,
+    verificationBadge: deriveTreeVerificationBadge(
+      tree.status,
+      milestones,
+      tree.isAuthentic,
+    ),
+    speciesName: tree.speciesName ?? null,
+    thumbnailUrl: tree.mediaEvidence?.[0]?.url ?? null,
+    verificationCount: tree._count?.verifications ?? 0,
+    localBounty: tree.localBounty
+      ? { id: tree.localBounty.id, title: tree.localBounty.title }
+      : null,
+    hasOpenMilestone,
+    verifiedMilestoneStages,
+  };
+}
+
+export async function queryTreesPage(
   db: TreeQueryDb,
   params: TreeMapQueryParams = {},
-): Promise<TreeMapItemWithDistance[]> {
+): Promise<TreeMapPageResult> {
   const {
     latitude,
     longitude,
     status,
+    stage,
+    activeBountiesOnly = false,
+    timeRange = "all",
     sortBy = "newest",
     radius = DEFAULT_TREES_RADIUS_KM,
     limit,
+    offset,
     query,
+    now = new Date(),
   } = params;
 
-  const where: Record<string, unknown> = { archivedAt: null };
+  const safeLimit = clampTreesLimit(limit);
+  const safeOffset =
+    typeof offset === "number" && Number.isFinite(offset)
+      ? Math.max(0, Math.trunc(offset))
+      : 0;
 
-  if (status) {
-    if (status === "VERIFYING") {
-      where.status = { in: ["LISTED", "VERIFYING"] };
-    } else if (status === "MATURED") {
-      where.status = { in: ["ESTABLISHED", "MATURED"] };
-      where.isAuthentic = true;
-    }
-  } else {
-    where.OR = buildPublicListingOrFilter();
+  const where: Record<string, unknown> = {
+    archivedAt: null,
+    OR: buildPublicListingOrFilter(),
+  };
+  const andClauses: Record<string, unknown>[] = [];
+
+  const effectiveStage = resolveEffectiveStage(stage, status);
+  if (effectiveStage !== "all") {
+    andClauses.push(buildStageClause(effectiveStage));
+  }
+
+  if (activeBountiesOnly) {
+    andClauses.push({
+      localBounty: {
+        is: {
+          paymentId: { not: null },
+          startDate: { lte: now },
+          endDate: { gte: now },
+        },
+      },
+    });
+  }
+
+  const cutoff = getTreeTimeRangeCutoff(timeRange, now);
+  if (cutoff) {
+    andClauses.push({ createdAt: { gte: cutoff } });
   }
 
   const trimmedQuery = query?.trim();
@@ -105,31 +260,39 @@ export async function queryTrees(
     const normalizedQuery = trimmedQuery.replace(/^[@#]+/, "");
     const identifierQuery = normalizedQuery || trimmedQuery;
 
-    where.AND = [
-      {
-        OR: [
-          { speciesName: { contains: trimmedQuery, mode: "insensitive" } },
-          {
-            planter: {
-              username: { contains: identifierQuery, mode: "insensitive" },
+    andClauses.push({
+      OR: [
+        { speciesName: { contains: trimmedQuery, mode: "insensitive" } },
+        {
+          planter: {
+            username: { contains: identifierQuery, mode: "insensitive" },
+          },
+        },
+        { id: { contains: identifierQuery, mode: "insensitive" } },
+        {
+          localBounty: {
+            is: {
+              title: { contains: trimmedQuery, mode: "insensitive" },
             },
           },
-          { id: { contains: identifierQuery, mode: "insensitive" } },
-          {
-            localBounty: {
-              is: {
-                title: { contains: trimmedQuery, mode: "insensitive" },
-              },
-            },
-          },
-        ],
-      },
-    ];
+        },
+      ],
+    });
   }
 
-  if (isValidCoordinate(latitude, longitude)) {
+  if (andClauses.length > 0) {
+    where.AND = andClauses;
+  }
+
+  const locationActive = isValidCoordinate(latitude, longitude);
+  if (locationActive) {
     if (!Number.isFinite(radius) || radius < 0) {
-      return [];
+      return {
+        trees: [],
+        hasMore: false,
+        nextOffset: safeOffset,
+        totalMatching: 0,
+      };
     }
 
     const box = computeGeoBoundingBox(
@@ -143,48 +306,77 @@ export async function queryTrees(
   const orderBy =
     sortBy === "oldest" ? { createdAt: "asc" } : { createdAt: "desc" };
 
-  const trees = (await db.tree.findMany({
+  if (locationActive) {
+    const candidates = (await db.tree.findMany({
+      where,
+      select: TREE_MAP_SELECT,
+      orderBy,
+      take: MAX_TREES_LIMIT,
+    })) as TreeMapQueryRow[];
+
+    const mapped: TreeMapItem[] = [];
+    for (const row of candidates) {
+      const item = mapTreeMapRow(row);
+      if (item) mapped.push(item);
+    }
+
+    const filtered = filterAndSortTreesByDistance(mapped, {
+      latitude,
+      longitude,
+      radius,
+      sortBy,
+    });
+    const totalMatching = filtered.length;
+    const trees = filtered.slice(safeOffset, safeOffset + safeLimit);
+    return {
+      trees,
+      hasMore: safeOffset + safeLimit < totalMatching,
+      nextOffset: safeOffset + trees.length,
+      totalMatching,
+    };
+  }
+
+  const rows = (await db.tree.findMany({
     where,
     select: TREE_MAP_SELECT,
     orderBy,
-    take: clampTreesLimit(limit),
+    take: safeLimit + 1,
+    ...(safeOffset > 0 ? { skip: safeOffset } : {}),
   })) as TreeMapQueryRow[];
 
-  const treesWithBadge: TreeMapItem[] = [];
-  for (const tree of trees) {
-    const location = tryGetPublicLocation(tree);
-    if (!location) continue;
-    treesWithBadge.push({
-      id: tree.id,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      h3Res9: location.h3Res9,
-      zoneCode: location.zoneCode,
-      isPublicExactPin: location.isPublicExactPin,
-      status: tree.status,
-      isAuthentic: tree.isAuthentic,
-      createdAt: tree.createdAt,
-      planter: tree.planter,
-      verificationBadge: deriveTreeVerificationBadge(
-        tree.status,
-        tree.milestones ?? [],
-        tree.isAuthentic,
-      ),
-      speciesName: tree.speciesName ?? null,
-      thumbnailUrl: tree.mediaEvidence?.[0]?.url ?? null,
-      verificationCount: tree._count?.verifications ?? 0,
-      localBounty: tree.localBounty
-        ? { id: tree.localBounty.id, title: tree.localBounty.title }
-        : null,
-    });
+  const hasMore = rows.length > safeLimit;
+  const pageRows = hasMore ? rows.slice(0, safeLimit) : rows;
+  const trees: TreeMapItem[] = [];
+  for (const row of pageRows) {
+    const item = mapTreeMapRow(row);
+    if (item) trees.push(item);
   }
 
-  return filterAndSortTreesByDistance(treesWithBadge, {
-    latitude,
-    longitude,
-    radius,
-    sortBy,
-  });
+  let totalMatching: number | undefined;
+  if (typeof db.tree.count === "function") {
+    const counted = await db.tree.count({ where });
+    if (typeof counted === "number" && Number.isFinite(counted)) {
+      totalMatching = counted;
+    }
+  }
+  if (totalMatching === undefined) {
+    totalMatching = safeOffset + trees.length + (hasMore ? 1 : 0);
+  }
+
+  return {
+    trees,
+    hasMore,
+    nextOffset: safeOffset + trees.length,
+    totalMatching,
+  };
+}
+
+export async function queryTrees(
+  db: TreeQueryDb,
+  params: TreeMapQueryParams = {},
+): Promise<TreeMapItemWithDistance[]> {
+  const page = await queryTreesPage(db, params);
+  return page.trees;
 }
 
 export async function queryNearbyTree(

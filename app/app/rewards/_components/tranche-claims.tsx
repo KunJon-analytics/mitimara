@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
+import { ProofCardShareButton } from "@/components/share/proof-card-share-button";
 import { Button } from "@/components/ui/button";
 import {
   survivalEscrowConfig,
@@ -222,6 +223,17 @@ export function TrancheClaims({
                         "Claim Payout"
                       )}
                     </Button>
+                  ) : null}
+                  {reward.status === "CLAIMED" ? (
+                    <ProofCardShareButton
+                      kind="payout"
+                      payoutKind="bounty"
+                      label={`${reward.bountyTitle} · ${stageMeta.label}`}
+                      amountPi={
+                        reward.claimedAmount ?? reward.estimatedAmountPi
+                      }
+                      className="w-full shrink-0 sm:w-auto"
+                    />
                   ) : null}
                 </div>
               </li>

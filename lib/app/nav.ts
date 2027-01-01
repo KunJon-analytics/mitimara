@@ -8,7 +8,8 @@ export type AppNavIcon =
   | "rewards"
   | "recommendations"
   | "referrals"
-  | "appearance";
+  | "appearance"
+  | "bell";
 
 export type AppNavItem = {
   href: string;
@@ -41,6 +42,7 @@ export const SIDEBAR_ACTIVITY_ITEMS: readonly AppNavItem[] = [
     icon: "recommendations",
   },
   { href: "/app/referrals", label: "Referrals", icon: "referrals" },
+  { href: "/app/notifications", label: "Notifications", icon: "bell" },
   {
     href: "/app/settings/appearance",
     label: "Appearance",

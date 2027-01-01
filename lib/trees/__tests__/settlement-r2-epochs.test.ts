@@ -473,7 +473,17 @@ describe("R2 milestone settlement — operational points + epoch shares", () => 
       trustTier: "SEEDLING",
     });
 
-    expect((await submitLocal(harness)).ok).toBe(true);
+    const submitted = await submitLocal(harness);
+    expect(submitted).toMatchObject({
+      ok: true,
+      settled: true,
+      referralActivation: {
+        referrerUserId: REFERRER_ID,
+        referredUserId: PLANTER.id,
+        sourceType: "REFERRAL_ACTIVATE",
+        shares: epochShareWeights.referralActivate,
+      },
+    });
 
     let snapshot = harness.stores.snapshot();
     expect(

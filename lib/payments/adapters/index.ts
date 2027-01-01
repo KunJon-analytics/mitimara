@@ -32,6 +32,7 @@ import {
 } from "./prisma-pot-reconcile";
 import {
   sweepExpiredBountyTranches,
+  type BountySweepNotificationEvent,
   type SweepEmptyBountyTranchesOptions,
   type SweepEmptyBountyTranchesResult,
 } from "./prisma-tranche-sweep";
@@ -39,6 +40,7 @@ import {
 export { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
 export type {
+  BountySweepNotificationEvent,
   CreateHorizonAdapterOptions,
   CreateLocationIqGeocoderOptions,
   CreatePiPayoutAdapterOptions,

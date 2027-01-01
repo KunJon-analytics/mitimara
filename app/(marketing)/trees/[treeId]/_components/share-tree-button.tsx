@@ -4,6 +4,7 @@ import { Share2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import useCurrentSession from "@/components/providers/session-provider";
 import { isPiBrowserEnvironment } from "@/lib/auth/pi-sign-in";
 import { cn } from "@/lib/utils";
 
@@ -18,8 +19,17 @@ export function ShareTreeButton({
   shortId,
   className,
 }: ShareTreeButtonProps) {
+  const { session } = useCurrentSession();
+
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/trees/${treeId}`;
+    const origin = window.location.origin;
+    const referrer = session.isLoggedIn
+      ? session.username.trim().replace(/^@+/, "")
+      : "";
+    const baseUrl = `${origin}/trees/${encodeURIComponent(treeId)}`;
+    const shareUrl = referrer
+      ? `${baseUrl}?ref=${encodeURIComponent(referrer)}`
+      : baseUrl;
     const title = `MitiMara Tree #${shortId} Proof`;
     const inPiBrowser = isPiBrowserEnvironment({
       userAgent: navigator.userAgent,

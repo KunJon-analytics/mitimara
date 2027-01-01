@@ -293,6 +293,8 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       resolution: "AGREED",
       resolver: "admin",
       treeWasAuthentic: true,
+      reporterId: "reporter-1",
+      planterId: "planter-1",
     });
     expect(mock.transactionOptions).toEqual([
       { isolationLevel: "Serializable" },
@@ -479,6 +481,8 @@ describe("createPrismaTreeStores — TreePolicing", () => {
       resolution: "AGREED",
       resolver: "admin",
       treeWasAuthentic: true,
+      reporterId: "reporter-1",
+      planterId: "planter-1",
     });
 
     const updatesByReward = new Map(

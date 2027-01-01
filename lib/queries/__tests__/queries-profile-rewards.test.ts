@@ -146,6 +146,73 @@ describe("profile queries", () => {
     expect(result?.verifiedReferrals).toBe(0);
   });
 
+  it("queryUserProfile normalizes onboarding state and engagement counts", async () => {
+    const db = createFakeDb();
+    db.user.findUnique.mockResolvedValue({
+      username: "alice",
+      points: 12,
+      policingPoints: 1,
+      noOfReferrals: 0,
+      trustScore: 40,
+      trustTier: "SEEDLING",
+      accurateVerifications: 0,
+      totalVerifications: 0,
+      stewardSuspendedUntil: null,
+      supporterUntil: null,
+      freeAiRecsRemaining: 0,
+      piNotificationsEnabled: true,
+      onboardingState: {
+        role: "PLANTER",
+        exploredAt: "2027-01-01T00:00:00.000Z",
+      },
+      starterChecklistDismissedAt: new Date("2027-01-02T00:00:00.000Z"),
+      _count: {
+        plantedTrees: 2,
+        treeVerifications: 1,
+        milestoneVerifications: 3,
+        createdBounties: 1,
+      },
+      bountyRewards: [],
+      treeRecommendations: [],
+    });
+    db.user.count.mockResolvedValue(0);
+    const scopedDb = {
+      ...db,
+      notification: { count: vi.fn().mockResolvedValue(4) },
+      epochPayoutClaim: { count: vi.fn().mockResolvedValue(1) },
+      bountyTrancheReward: { count: vi.fn().mockResolvedValue(2) },
+      participantReward: { count: vi.fn().mockResolvedValue(3) },
+    };
+
+    const result = await queryUserProfile(scopedDb, "u1");
+
+    expect(result).toMatchObject({
+      piNotificationsEnabled: true,
+      onboardingState: {
+        role: "PLANTER",
+        exploredAt: "2027-01-01T00:00:00.000Z",
+      },
+      starterChecklistDismissedAt: "2027-01-02T00:00:00.000Z",
+      _count: { plantedTrees: 2, treeVerifications: 1 },
+      unreadNotificationCount: 4,
+      milestoneVerificationsCount: 3,
+      createdBountiesCount: 1,
+      claimedPayoutsCount: 6,
+    });
+    expect(lastArgs(db.user.findUnique).select).toMatchObject({
+      onboardingState: true,
+      starterChecklistDismissedAt: true,
+      _count: {
+        select: {
+          plantedTrees: true,
+          treeVerifications: true,
+          milestoneVerifications: true,
+          createdBounties: true,
+        },
+      },
+    });
+  });
+
   it("queryUserProfile returns null when missing and queryReferrer uses minimal projections", async () => {
     const db = createFakeDb();
     db.user.findUnique.mockResolvedValue(null);

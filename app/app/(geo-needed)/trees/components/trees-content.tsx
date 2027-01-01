@@ -3,12 +3,30 @@ import { searchParamsCache } from "@/lib/trees/map-search-params";
 
 import { AppTreesExplorer } from "./app-trees-explorer";
 
-async function TreesContent() {
-  const searchParams = searchParamsCache.all();
+type TreesContentProps = {
+  searchParams: Awaited<ReturnType<typeof searchParamsCache.parse>>;
+};
 
-  const trees = await getTrees(searchParams);
+async function TreesContent({ searchParams }: TreesContentProps) {
+  const trees = await getTrees({
+    latitude: searchParams.latitude,
+    longitude: searchParams.longitude,
+    status: searchParams.status,
+    stage: searchParams.stage,
+    activeBountiesOnly: searchParams.bounties === true,
+    timeRange: searchParams.range,
+    sortBy: searchParams.sortBy,
+    radius: searchParams.radius,
+    query: searchParams.query,
+  });
 
-  const counts = searchParams.status
+  const hasActiveFilters = Boolean(
+    searchParams.status ||
+      (searchParams.stage && searchParams.stage !== "all") ||
+      searchParams.bounties ||
+      (searchParams.range && searchParams.range !== "all"),
+  );
+  const counts = hasActiveFilters
     ? undefined
     : {
         all: trees.length,

@@ -15,7 +15,7 @@ type PageProps = {
 };
 
 export default async function TreesPage({ searchParams }: PageProps) {
-  await searchParamsCache.parse(searchParams);
+  const parsedSearchParams = await searchParamsCache.parse(searchParams);
 
   return (
     <div className="flex flex-col gap-6">
@@ -40,7 +40,7 @@ export default async function TreesPage({ searchParams }: PageProps) {
         }
       />
       <Suspense fallback={<TreesPageSkeleton includeHeader={false} />}>
-        <TreesContent />
+        <TreesContent searchParams={parsedSearchParams} />
       </Suspense>
     </div>
   );

@@ -13,7 +13,11 @@ import { treeLogicConfig } from "@/config/rules";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
-import { defaultRadius } from "@/lib/trees/map-search-params";
+import {
+  defaultRadius,
+  resolveStageFilter,
+  resolveTimeRange,
+} from "@/lib/trees/map-search-params";
 import { canVerifyTree } from "@/lib/trees/map-utils";
 
 type AppTreesExplorerProps = {
@@ -30,11 +34,14 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
   const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
 
   const {
-    searchParams: { latitude, longitude, radius },
+    searchParams: { latitude, longitude, radius, status, stage, bounties, range },
   } = useMapSearchParams();
 
   const hasLocation = latitude !== null && longitude !== null;
   const radiusLabel = (radius ?? defaultRadius).toLocaleString("en-US");
+  const activeStage = resolveStageFilter(stage, status);
+  const activeBountiesOnly = Boolean(bounties);
+  const activeTimeRange = resolveTimeRange(range);
 
   const nearbyVerifiableCount = useMemo(
     () => trees.filter((tree) => canVerifyTree(tree)).length,
@@ -105,6 +112,9 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
           emptyPlantHref="/app/plant-tree"
           selectedTreeId={selectedTreeId}
           onSelectTreeId={setSelectedTreeId}
+          stageFilter={activeStage}
+          activeBountiesOnly={activeBountiesOnly}
+          timeRange={activeTimeRange}
         />
       </div>
       <TreesMapLegend variant="operate" showUserLegend />

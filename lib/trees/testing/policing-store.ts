@@ -576,6 +576,8 @@ export function createInMemoryPolicingStore(
       resolution: "AGREED" | "DECLINED";
       resolver: string;
       treeWasAuthentic: boolean;
+      reporterId: string;
+      planterId: string;
     }>
   > {
     return state.runSerializable<
@@ -585,6 +587,8 @@ export function createInMemoryPolicingStore(
         resolution: "AGREED" | "DECLINED";
         resolver: string;
         treeWasAuthentic: boolean;
+        reporterId: string;
+        planterId: string;
       }>
     >(
       () => {
@@ -810,6 +814,8 @@ export function createInMemoryPolicingStore(
           resolution: plan.resolution,
           resolver: plan.reportPatch.resolver,
           treeWasAuthentic: targetWasAuthentic,
+          reporterId: report.reporterId,
+          planterId: tree.planterId,
         };
       },
       (result) => result.ok,

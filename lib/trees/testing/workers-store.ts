@@ -315,6 +315,8 @@ export function createInMemoryWorkersStore(
     resolver: string;
     notes: string;
     treeId: string;
+    reporterId: string;
+    planterId: string;
     treeIsAuthentic: boolean;
     treeArchivedAt: Date | null;
     milestoneStage: MilestoneStage | null;
@@ -340,6 +342,8 @@ export function createInMemoryWorkersStore(
       resolver: report.resolver,
       notes: adminLog?.reason ?? "",
       treeId: tree.id,
+      reporterId: report.reporterId,
+      planterId: tree.planterId,
       treeIsAuthentic: tree.isAuthentic,
       treeArchivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
       milestoneStage: milestone?.stage ?? null,
@@ -357,6 +361,8 @@ export function createInMemoryWorkersStore(
     resolver: string;
     notes: string;
     treeId: string;
+    reporterId: string;
+    planterId: string;
     treeWasAuthentic: boolean;
   }> | null> {
     return state.runSerializable<Readonly<{
@@ -365,6 +371,8 @@ export function createInMemoryWorkersStore(
       resolver: string;
       notes: string;
       treeId: string;
+      reporterId: string;
+      planterId: string;
       treeWasAuthentic: boolean;
     }> | null>(() => {
       const report = state.reports.get(reportId);
@@ -396,6 +404,8 @@ export function createInMemoryWorkersStore(
           resolver: report.resolver,
           notes: notes || existingLog.reason,
           treeId: tree.id,
+          reporterId: report.reporterId,
+          planterId: tree.planterId,
           treeWasAuthentic:
             report.status === "AGREED"
               ? !currentTargetAuthentic
@@ -468,6 +478,8 @@ export function createInMemoryWorkersStore(
         resolver: report.resolver,
         notes,
         treeId: tree.id,
+        reporterId: report.reporterId,
+        planterId: tree.planterId,
         treeWasAuthentic:
           milestone?.status != null
             ? milestone.status === "VERIFIED_AUTHENTIC"

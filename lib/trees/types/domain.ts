@@ -18,6 +18,7 @@ import type {
   CaptureWarningCode,
   MediaDeleteEvent,
 } from "@/lib/media/types";
+import type { UserNotifyEventData } from "@/lib/notifications/triggers";
 import type { EpochShareWeights } from "@/types/config";
 
 export type {
@@ -154,6 +155,8 @@ export type ReportResolvedEventData = Readonly<{
   resolution?: "AGREED" | "DECLINED";
   resolver?: string;
   treeWasAuthentic?: boolean;
+  reporterId?: string;
+  planterId?: string;
 }>;
 
 export type TreeMilestoneScreenEventData = Readonly<{
@@ -220,6 +223,11 @@ export type TreeEvent =
       data: TreeH3CellStatsRefreshEventData;
     }>
   | MediaDeleteEvent
+  | Readonly<{
+      id: string;
+      name: "notifications/user.notify";
+      data: UserNotifyEventData;
+    }>
   | Readonly<{
       id: string;
       name: "notifications/telegram.post";
@@ -333,12 +341,21 @@ export type MilestoneEvidenceSubmissionResult = Readonly<{
   mediaId: string;
 }>;
 
+export type ReferralActivationGrant = Readonly<{
+  referrerUserId: string;
+  referredUserId: string;
+  sourceType: "REFERRAL_ACTIVATE" | "REFERRAL_90D";
+  shares: number;
+}>;
+
 export type LocalVerificationSubmissionResult = Readonly<{
   verificationId: string;
   milestoneId: string;
   treeId: string;
   settled: boolean;
   milestoneStatus: MilestoneStatus;
+  planterId?: string;
+  referralActivation?: ReferralActivationGrant | null;
 }>;
 
 export type JuryAssignmentDto = Readonly<{
@@ -366,6 +383,9 @@ export type JuryVoteResult = Readonly<{
   settled?: boolean;
   milestoneStatus?: MilestoneStatus;
   treeId?: string;
+  milestoneId?: string;
+  planterId?: string;
+  referralActivation?: ReferralActivationGrant | null;
 }>;
 
 export type DisputePanelAssignmentDto = Readonly<{
@@ -408,6 +428,8 @@ export type EscalateUnverifiedResult = Readonly<{ escalatedCount: number }>;
 export type OpenSurvivalWindowsResult = Readonly<{
   openedCount: number;
   expiredDeadCount: number;
+  openedMilestones?: readonly SurvivalWindowNoticeMilestone[];
+  reminders?: readonly SurvivalWindowReminderMilestone[];
 }>;
 
 export type ExpireStaleJuryResult = Readonly<{ expiredCount: number }>;
@@ -647,6 +669,17 @@ export type MilestoneSettlementOutcome =
   | "VERIFIED_FAKE";
 
 export type SurvivalMilestoneStage = "SURVIVAL_90D" | "SURVIVAL_365D";
+
+export type SurvivalWindowNoticeMilestone = Readonly<{
+  milestoneId: string;
+  treeId: string;
+  planterId: string;
+  stage: SurvivalMilestoneStage;
+  windowClosesAt: Date;
+}>;
+
+export type SurvivalWindowReminderMilestone = SurvivalWindowNoticeMilestone &
+  Readonly<{ bucket: "14d" | "3d" }>;
 
 export type MilestoneSettlementSnapshot = Readonly<{
   openEpochId?: string | null;

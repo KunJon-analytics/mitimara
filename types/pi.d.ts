@@ -12,7 +12,11 @@ type Direction = "user_to_app" | "app_to_user";
 
 type AppNetwork = "Pi Network" | "Pi Testnet";
 
-export type Scope = "username" | "payments" | "wallet_address";
+export type Scope =
+  | "username"
+  | "payments"
+  | "wallet_address"
+  | "in_app_notifications";
 
 export type PiSignInScope = "username" | "wallet_address";
 
