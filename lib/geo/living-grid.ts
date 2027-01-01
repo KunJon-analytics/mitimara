@@ -1,5 +1,4 @@
 import { getResolution, isValidCell } from "h3-js";
-import type { FeatureCollection, Polygon } from "geojson";
 
 import { getCellBoundaryRingGeoJson, unwrapRingLongitudes } from "./h3";
 import type { H3StatsCounts, H3StatsResolution } from "./stats";
@@ -52,17 +51,20 @@ export type LivingGridFeatureProperties = {
   activeParticipants: number;
 };
 
+export type LivingGridPolygonGeometry = {
+  type: "Polygon";
+  coordinates: [number, number][][];
+};
+
 export type LivingGridPolygonFeature = {
   type: "Feature";
   id: string;
-  geometry: Polygon;
+  geometry: LivingGridPolygonGeometry;
   properties: LivingGridFeatureProperties;
 };
 
-export type LivingGridFeatureCollection = FeatureCollection<
-  Polygon,
-  LivingGridFeatureProperties
-> & {
+export type LivingGridFeatureCollection = {
+  type: "FeatureCollection";
   features: LivingGridPolygonFeature[];
 };
 
