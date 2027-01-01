@@ -26,7 +26,7 @@ export function BountyModeBadge({ mode, className }: BountyModeBadgeProps) {
       ) : (
         <Sprout className="size-3.5 shrink-0" aria-hidden="true" />
       )}
-      {isSurvivalEscrow ? "Survival Escrow" : "Quick Planting"}
+      {isSurvivalEscrow ? "Living Forest · Survival Escrow" : "Quick Planting"}
     </Badge>
   );
 }
