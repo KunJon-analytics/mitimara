@@ -114,7 +114,7 @@ export default function OnboardingRoleRouter() {
                   <span className="font-sans text-lg font-semibold leading-snug tracking-[-0.015em] text-foreground">
                     {option.title}
                   </span>
-                  <span className="text-sm leading-relaxed text-muted-foreground">
+                  <span className="text-sm leading-relaxed text-muted-foreground tabular-nums">
                     {option.description}
                   </span>
                 </div>

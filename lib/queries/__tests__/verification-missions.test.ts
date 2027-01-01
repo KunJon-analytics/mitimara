@@ -4,6 +4,7 @@ import {
   DISCOVERY_RADIUS_2KM_RING_K,
   getDiscoveryCells,
   getDistanceMeters,
+  getPublicLocation,
 } from "@/lib/geo/h3";
 import { buildGeoWhereFilter, computeGeoBoundingBox } from "@/lib/queries/rules";
 import { queryNearbyVerificationMissions } from "@/lib/queries/trees/missions";
@@ -44,6 +45,8 @@ type FakeTree = {
   latitude: number;
   longitude: number;
   h3Res7: string | null;
+  h3Res9: string | null;
+  isPublicExactPin: boolean | null;
   status: string;
   archivedAt: Date | null;
   planter: { username: string; referrer: string | null };
@@ -61,6 +64,8 @@ function makeTree(overrides: Partial<FakeTree> = {}): FakeTree {
     latitude: at.latitude,
     longitude: at.longitude,
     h3Res7: CELLS[1],
+    h3Res9: null,
+    isPublicExactPin: true,
     status: "ESTABLISHED",
     archivedAt: null,
     planter: { username: "planter1", referrer: null },
@@ -464,6 +469,67 @@ describe("queryNearbyVerificationMissions", () => {
     expect(db.tree.findMany).not.toHaveBeenCalled();
     expect(db.milestoneVerification.findMany).not.toHaveBeenCalled();
     expect(db.treeVerification.findMany).not.toHaveBeenCalled();
+  });
+
+  it("computes nearestDistanceMeters from the Res-9 public centroid instead of raw private coordinates", async () => {
+    const rawAt = offsetMeters(150, 0);
+    const privateLocation = getPublicLocation({
+      latitude: rawAt.latitude,
+      longitude: rawAt.longitude,
+      isPublicExactPin: false,
+    });
+    const rawToCentroidMeters = getDistanceMeters(
+      { lat: rawAt.latitude, lng: rawAt.longitude },
+      { lat: privateLocation.latitude, lng: privateLocation.longitude },
+    );
+    expect(rawToCentroidMeters).toBeGreaterThan(100);
+    expect(rawToCentroidMeters).toBeLessThan(150);
+
+    const rawDistance = getDistanceMeters(
+      { lat: BASE.latitude, lng: BASE.longitude },
+      { lat: rawAt.latitude, lng: rawAt.longitude },
+    );
+    const centroidDistance = getDistanceMeters(
+      { lat: BASE.latitude, lng: BASE.longitude },
+      { lat: privateLocation.latitude, lng: privateLocation.longitude },
+    );
+    expect(Math.round(rawDistance)).not.toBe(Math.round(centroidDistance));
+
+    const db = createMissionsDb({
+      trees: [
+        makeTree({
+          id: "private-tree",
+          latitude: rawAt.latitude,
+          longitude: rawAt.longitude,
+          h3Res7: CELLS[2],
+          h3Res9: privateLocation.h3Res9,
+          isPublicExactPin: false,
+          planterId: "planter-private",
+          planter: { username: "privateplanter", referrer: null },
+        }),
+      ],
+    });
+
+    const result = await queryNearbyVerificationMissions(
+      db,
+      USER_ID,
+      BASE.latitude,
+      BASE.longitude,
+    );
+
+    expect(result.missions).toHaveLength(1);
+    expect(result.missions[0].nearestDistanceMeters).toBe(
+      Math.round(centroidDistance),
+    );
+    expect(result.missions[0].nearestDistanceMeters).not.toBe(
+      Math.round(rawDistance),
+    );
+
+    const args = lastArgs(db.tree.findMany);
+    expect(args.select).toMatchObject({
+      h3Res9: true,
+      isPublicExactPin: true,
+    });
   });
 
   it("never exposes raw tree latitude or longitude in mission DTOs", async () => {

@@ -24,7 +24,9 @@ import {
   queryTreeForReport,
   queryTrees,
   queryTreesAwaitingVerification,
+  queryTreesPage,
 } from "@/lib/queries/trees";
+import { buildPublicListingOrFilter, MAX_TREES_LIMIT } from "@/lib/queries/trees/shared";
 import { createFakeDb, lastArgs } from "./fixtures";
 
 describe("deriveTreeVerificationBadge", () => {
@@ -258,7 +260,28 @@ describe("queryTrees", () => {
     let args = lastArgs(db.tree.findMany);
     expect(args.where).toEqual({
       archivedAt: null,
-      status: { in: ["LISTED", "VERIFYING"] },
+      OR: buildPublicListingOrFilter(),
+      AND: [
+        {
+          OR: [
+            { status: { in: ["LISTED", "VERIFYING"] } },
+            {
+              milestones: {
+                some: {
+                  status: {
+                    in: [
+                      "OPEN_LOCAL",
+                      "OPEN_JURY",
+                      "AI_SCREENING",
+                      "AI_PENDING_RETRY",
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
     });
     expect(args.select).toMatchObject({
       id: true,
@@ -273,7 +296,15 @@ describe("queryTrees", () => {
       milestones: {
         where: {
           status: {
-            in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE", "EXPIRED_DEAD"],
+            in: [
+              "VERIFIED_AUTHENTIC",
+              "VERIFIED_FAKE",
+              "EXPIRED_DEAD",
+              "OPEN_LOCAL",
+              "OPEN_JURY",
+              "AI_SCREENING",
+              "AI_PENDING_RETRY",
+            ],
           },
         },
         select: {
@@ -290,8 +321,22 @@ describe("queryTrees", () => {
     args = lastArgs(db.tree.findMany);
     expect(args.where).toEqual({
       archivedAt: null,
-      status: { in: ["ESTABLISHED", "MATURED"] },
-      isAuthentic: true,
+      OR: buildPublicListingOrFilter(),
+      AND: [
+        {
+          OR: [
+            {
+              milestones: {
+                some: { stage: "PLANTING", status: "VERIFIED_AUTHENTIC" },
+              },
+            },
+            {
+              status: { in: ["ESTABLISHED", "MATURED"] },
+              isAuthentic: true,
+            },
+          ],
+        },
+      ],
     });
 
     await queryTrees(db, {});
@@ -496,6 +541,215 @@ describe("queryTrees", () => {
       ],
     });
     expect(args.where).not.toHaveProperty("AND");
+  });
+
+  it("maps Living Grid stage filters to public-listing Prisma clauses", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([]);
+
+    await queryTrees(db, { stage: "needs_check" });
+    let where = lastArgs(db.tree.findMany).where as Record<string, unknown>;
+    expect(where.OR).toEqual(buildPublicListingOrFilter());
+    expect(where.AND).toEqual([
+      {
+        OR: [
+          { status: { in: ["LISTED", "VERIFYING"] } },
+          {
+            milestones: {
+              some: {
+                status: {
+                  in: [
+                    "OPEN_LOCAL",
+                    "OPEN_JURY",
+                    "AI_SCREENING",
+                    "AI_PENDING_RETRY",
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+    ]);
+
+    await queryTrees(db, { stage: "confirmed_planting" });
+    where = lastArgs(db.tree.findMany).where as Record<string, unknown>;
+    expect(where.OR).toEqual(buildPublicListingOrFilter());
+    expect(where.AND).toEqual([
+      {
+        OR: [
+          {
+            milestones: {
+              some: { stage: "PLANTING", status: "VERIFIED_AUTHENTIC" },
+            },
+          },
+          {
+            status: { in: ["ESTABLISHED", "MATURED"] },
+            isAuthentic: true,
+          },
+        ],
+      },
+    ]);
+
+    await queryTrees(db, { stage: "survived_90d" });
+    where = lastArgs(db.tree.findMany).where as Record<string, unknown>;
+    expect(where.OR).toEqual(buildPublicListingOrFilter());
+    expect(where.AND).toEqual([
+      {
+        milestones: {
+          some: { stage: "SURVIVAL_90D", status: "VERIFIED_AUTHENTIC" },
+        },
+      },
+    ]);
+
+    await queryTrees(db, { stage: "survived_365d" });
+    where = lastArgs(db.tree.findMany).where as Record<string, unknown>;
+    expect(where.OR).toEqual(buildPublicListingOrFilter());
+    expect(where.AND).toEqual([
+      {
+        milestones: {
+          some: { stage: "SURVIVAL_365D", status: "VERIFIED_AUTHENTIC" },
+        },
+      },
+    ]);
+  });
+
+  it("filters active funded bounties and time ranges with the supplied now", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([]);
+    const now = new Date("2027-01-15T12:00:00.000Z");
+
+    await queryTrees(db, {
+      activeBountiesOnly: true,
+      timeRange: "30d",
+      now,
+    });
+    const where = lastArgs(db.tree.findMany).where as {
+      AND: unknown[];
+    };
+    expect(where.AND).toEqual(
+      expect.arrayContaining([
+        {
+          localBounty: {
+            is: {
+              paymentId: { not: null },
+              startDate: { lte: now },
+              endDate: { gte: now },
+            },
+          },
+        },
+        {
+          createdAt: {
+            gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000),
+          },
+        },
+      ]),
+    );
+
+    await queryTrees(db, { timeRange: "90d", now });
+    expect(
+      (lastArgs(db.tree.findMany).where as { AND: unknown[] }).AND,
+    ).toContainEqual({
+      createdAt: {
+        gte: new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    await queryTrees(db, { timeRange: "1y", now });
+    expect(
+      (lastArgs(db.tree.findMany).where as { AND: unknown[] }).AND,
+    ).toContainEqual({
+      createdAt: {
+        gte: new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    await queryTrees(db, { timeRange: "all", now });
+    const allWhere = lastArgs(db.tree.findMany).where as Record<
+      string,
+      unknown
+    >;
+    expect(allWhere).not.toHaveProperty("AND");
+    expect(allWhere).not.toHaveProperty("createdAt");
+  });
+
+  it("paginates non-location queries with DB skip/take and exact hasMore", async () => {
+    const db = createFakeDb();
+    const makeRow = (id: string) => ({
+      id,
+      latitude: 6.5244,
+      longitude: 3.3792,
+      h3Res9: null,
+      isPublicExactPin: false,
+      status: "LISTED" as const,
+      isAuthentic: false,
+      createdAt: new Date("2026-12-20T00:00:00.000Z"),
+      planter: { username: "alice" },
+      milestones: [],
+    });
+    db.tree.count.mockResolvedValue(3);
+
+    db.tree.findMany.mockResolvedValue([
+      makeRow("t1"),
+      makeRow("t2"),
+      makeRow("t3"),
+    ]);
+    const first = await queryTreesPage(db, { limit: 2, offset: 0 });
+    expect(first.trees.map((tree) => tree.id)).toEqual(["t1", "t2"]);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextOffset).toBe(2);
+    expect(first.totalMatching).toBe(3);
+    let args = lastArgs(db.tree.findMany);
+    expect(args.take).toBe(3);
+    expect(args).not.toHaveProperty("skip");
+
+    db.tree.findMany.mockResolvedValue([makeRow("t3")]);
+    const second = await queryTreesPage(db, { limit: 2, offset: 2 });
+    expect(second.trees.map((tree) => tree.id)).toEqual(["t3"]);
+    expect(second.hasMore).toBe(false);
+    expect(second.nextOffset).toBe(3);
+    args = lastArgs(db.tree.findMany);
+    expect(args.take).toBe(3);
+    expect(args.skip).toBe(2);
+  });
+
+  it("filters, sorts by distance, then slices paginated location queries without DB skip", async () => {
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([
+      { id: "far", latitude: 0.5, longitude: 0 },
+      { id: "near", latitude: 0.001, longitude: 0 },
+      { id: "mid", latitude: 0.01, longitude: 0 },
+      { id: "too-far", latitude: 1, longitude: 0 },
+    ]);
+
+    const page = await queryTreesPage(db, {
+      latitude: 0,
+      longitude: 0,
+      radius: 100,
+      sortBy: "distance",
+      limit: 1,
+      offset: 1,
+    });
+
+    expect(page.trees.map((tree) => tree.id)).toEqual(["mid"]);
+    expect(page.totalMatching).toBe(3);
+    expect(page.hasMore).toBe(true);
+    expect(page.nextOffset).toBe(2);
+    const args = lastArgs(db.tree.findMany);
+    expect(args).not.toHaveProperty("skip");
+    expect(args.take).toBe(MAX_TREES_LIMIT);
+
+    const lastPage = await queryTreesPage(db, {
+      latitude: 0,
+      longitude: 0,
+      radius: 100,
+      sortBy: "distance",
+      limit: 1,
+      offset: 2,
+    });
+    expect(lastPage.trees.map((tree) => tree.id)).toEqual(["far"]);
+    expect(lastPage.hasMore).toBe(false);
+    expect(lastPage.nextOffset).toBe(3);
   });
 });
 

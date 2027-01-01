@@ -56,6 +56,21 @@ function formatTriggerDate(value: Date | string): string {
   return new Date(timestamp).toISOString().slice(0, 10);
 }
 
+function computeReminderDaysRemaining(
+  expiresAt: Date | string | number,
+  now: Date | string | number,
+): number {
+  const expiresTimestamp = toTimestamp(expiresAt);
+  const nowTimestamp = toTimestamp(now);
+  if (expiresTimestamp === null || nowTimestamp === null) {
+    return 1;
+  }
+  return Math.max(
+    1,
+    Math.ceil((expiresTimestamp - nowTimestamp) / NOTIFICATION_REMINDER_DAY_MS),
+  );
+}
+
 function survivalStageLabel(stage: SurvivalNoticeStage): string {
   return stage === "SURVIVAL_90D" ? "90-day" : "1-year";
 }
@@ -134,7 +149,7 @@ export function buildSurvivalWindowOpenNotice(input: {
     dedupeKey: `survival-open:${input.milestoneId}`,
     title: `Your ${label} tree check is open`,
     body: `Add a fresh photo of your tree before ${closes} to record that it is still growing.`,
-    subroute: `/app/tree/${input.treeId}`,
+    subroute: `/app/tree/${encodeURIComponent(input.treeId)}`,
     metadata: {
       milestoneId: input.milestoneId,
       treeId: input.treeId,
@@ -151,20 +166,23 @@ export function buildSurvivalReminderNotice(input: {
   stage: SurvivalNoticeStage;
   bucket: NotificationReminderBucket;
   windowClosesAt: Date | string;
+  now?: Date | string | number;
 }): NotificationTriggerPayload {
   const label = survivalStageLabel(input.stage);
   const closes = formatTriggerDate(input.windowClosesAt);
-  const title =
-    input.bucket === "3d"
-      ? `3 days left for your ${label} tree check`
-      : `14 days left for your ${label} tree check`;
+  const daysRemaining = computeReminderDaysRemaining(
+    input.windowClosesAt,
+    input.now ?? new Date(),
+  );
+  const dayLabel = daysRemaining === 1 ? "day" : "days";
+  const title = `${daysRemaining} ${dayLabel} left for your ${label} tree check`;
   return {
     userId: input.userId,
     type: "SURVIVAL_WINDOW_REMINDER",
     dedupeKey: `survival-reminder:${input.milestoneId}:${input.bucket}`,
     title,
     body: `Add a fresh photo before the window closes on ${closes} so this tree check is not missed.`,
-    subroute: `/app/tree/${input.treeId}`,
+    subroute: `/app/tree/${encodeURIComponent(input.treeId)}`,
     metadata: {
       milestoneId: input.milestoneId,
       treeId: input.treeId,
@@ -190,7 +208,7 @@ export function buildVerificationVerdictNotice(input: {
     body: authentic
       ? "Tree Verification confirmed this tree milestone as authentic."
       : "This tree milestone was marked fake after Tree Verification. Open the tree to review the details.",
-    subroute: `/app/tree/${input.treeId}`,
+    subroute: `/app/tree/${encodeURIComponent(input.treeId)}`,
     metadata: {
       milestoneId: input.milestoneId,
       treeId: input.treeId,
@@ -214,7 +232,7 @@ export function buildDisputeResolvedNotice(input: {
     body: agreed
       ? "The Dispute Panel agreed with the Tree Report and the tree record was updated."
       : "The Dispute Panel declined the Tree Report and the tree record stays as verified.",
-    subroute: `/app/reports/${input.reportId}`,
+    subroute: `/app/reports/${encodeURIComponent(input.reportId)}`,
     metadata: {
       reportId: input.reportId,
       resolution: input.resolution,
@@ -257,17 +275,20 @@ export function buildEpochExpiryNotice(input: {
   expiresAt: Date | string;
   bucket: NotificationReminderBucket;
   pool?: string;
+  now?: Date | string | number;
 }): NotificationTriggerPayload {
   const amount = input.amountPi.toFixed(2);
   const expires = formatTriggerDate(input.expiresAt);
+  const daysRemaining = computeReminderDaysRemaining(
+    input.expiresAt,
+    input.now ?? new Date(),
+  );
+  const dayLabel = daysRemaining === 1 ? "day" : "days";
   return {
     userId: input.userId,
     type: "EPOCH_CLAIM_EXPIRY",
     dedupeKey: `epoch-expiry:${input.claimId}:${input.bucket}`,
-    title:
-      input.bucket === "3d"
-        ? "3 days left to claim your Pi payout"
-        : "14 days left to claim your Pi payout",
+    title: `${daysRemaining} ${dayLabel} left to claim your Pi payout`,
     body: `Your ${amount} Pi payout expires on ${expires}. Claim it from Rewards to keep it.`,
     subroute: "/app/rewards",
     metadata: {
@@ -294,7 +315,7 @@ export function buildBountyFundedNotice(input: {
     dedupeKey: `bounty-funded:${input.localBountyId}`,
     title: "Your Local Bounty is live",
     body: `"${input.title}" is now live with ${amount} Pi available for nearby tree planting and Tree Verification.`,
-    subroute: `/app/local-bounty/${input.localBountyId}`,
+    subroute: `/app/local-bounty/${encodeURIComponent(input.localBountyId)}`,
     metadata: {
       localBountyId: input.localBountyId,
       totalBounty: input.totalBounty,
@@ -320,7 +341,7 @@ export function buildBountyExpiringNotice(input: {
     dedupeKey: `bounty-expiring:${input.localBountyId}:${bucket}`,
     title: "Your Local Bounty ends in 3 days",
     body: `"${input.title}" closes on ${ends}. Plant or verify nearby trees before it ends.`,
-    subroute: `/app/local-bounty/${input.localBountyId}`,
+    subroute: `/app/local-bounty/${encodeURIComponent(input.localBountyId)}`,
     metadata: {
       localBountyId: input.localBountyId,
       endDate: ends,
@@ -352,7 +373,7 @@ export function buildBountyRolloverNotice(input: {
     body: childBountyId
       ? `The unused ${label} tranche from your Local Bounty was moved into a new replant Local Bounty${amount}.`
       : `The unused ${label} tranche from your Local Bounty was swept to the Planter / Verifier Rewards Pot${amount}.`,
-    subroute: `/app/local-bounty/${childBountyId ?? input.parentBountyId}`,
+    subroute: `/app/local-bounty/${encodeURIComponent(childBountyId ?? input.parentBountyId)}`,
     metadata: {
       parentBountyId: input.parentBountyId,
       childBountyId,

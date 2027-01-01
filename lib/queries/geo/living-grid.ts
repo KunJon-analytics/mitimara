@@ -27,6 +27,11 @@ import {
 } from "../trees/shared";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const TIME_RANGE_TREE_SCAN_LIMIT = 2500;
+const CELL_DETAIL_TREE_SCAN_LIMIT = 500;
+const ACTIVE_BOUNTY_SCAN_LIMIT = 500;
+const BBOX_TREE_PAD_DEGREES = 0.05;
+const BBOX_CELL_PAD_DEGREES = 0.1;
 
 export const LIVING_GRID_DEFAULT_LIMIT = 200;
 export const LIVING_GRID_MAX_LIMIT = 500;
@@ -229,15 +234,58 @@ function isValidBoundingBox(
 function cellCenterInBoundingBox(
   h3Index: string,
   bbox: LivingGridBoundingBox,
+  padDegrees = 0,
 ): boolean {
   const [lat, lng] = cellToLatLng(h3Index);
   const [west, south, east, north] = bbox;
-  if (lat < south || lat > north) return false;
+  const paddedSouth = Math.max(-90, south - padDegrees);
+  const paddedNorth = Math.min(90, north + padDegrees);
+  if (lat < paddedSouth || lat > paddedNorth) return false;
   if (west <= east) {
-    return lng >= west && lng <= east;
+    const paddedWest = Math.max(-180, west - padDegrees);
+    const paddedEast = Math.min(180, east + padDegrees);
+    return lng >= paddedWest && lng <= paddedEast;
   }
   // Antimeridian-wrapping viewport (e.g. west=170, east=-170).
+  if (padDegrees > 0) {
+    return (
+      lng >= Math.max(-180, west - padDegrees) ||
+      lng <= Math.min(180, east + padDegrees)
+    );
+  }
   return lng >= west || lng <= east;
+}
+
+function buildBboxTreeWhereClauses(
+  bbox: LivingGridBoundingBox | undefined,
+  padDegrees: number,
+): Record<string, unknown>[] {
+  if (!bbox) return [];
+  const [west, south, east, north] = bbox;
+  const clauses: Record<string, unknown>[] = [
+    {
+      latitude: {
+        gte: Math.max(-90, south - padDegrees),
+        lte: Math.min(90, north + padDegrees),
+      },
+    },
+  ];
+  if (west <= east) {
+    clauses.push({
+      longitude: {
+        gte: Math.max(-180, west - padDegrees),
+        lte: Math.min(180, east + padDegrees),
+      },
+    });
+  } else {
+    clauses.push({
+      OR: [
+        { longitude: { gte: Math.max(-180, west - padDegrees) } },
+        { longitude: { lte: Math.min(180, east + padDegrees) } },
+      ],
+    });
+  }
+  return clauses;
 }
 
 function buildStatsWhere(
@@ -358,6 +406,7 @@ async function loadActiveBounties(
       radius: true,
       boundaryGeoJson: true,
     },
+    take: ACTIVE_BOUNTY_SCAN_LIMIT,
   })) as LivingGridBountyRow[];
   return rows.map((row) => ({
     ...row,
@@ -391,13 +440,27 @@ async function aggregateTimeRangeCells(
   resolution: H3StatsResolution,
   cutoff: Date,
   now: Date,
+  options: { bbox?: LivingGridBoundingBox } = {},
 ): Promise<{
   cells: Map<string, AggregatedCell>;
   bounties: LivingGridBountyRow[];
 }> {
+  const bbox = options.bbox;
+  const treeWhere: Record<string, unknown> = {
+    archivedAt: null,
+    createdAt: { gte: cutoff },
+    OR: buildPublicListingOrFilter(),
+  };
+  const bboxClauses = buildBboxTreeWhereClauses(bbox, BBOX_TREE_PAD_DEGREES);
+  if (bboxClauses.length > 0) {
+    treeWhere.AND = bboxClauses;
+  }
+
   const [treeRowsRaw, bountyRows] = await Promise.all([
     db.tree.findMany({
-      where: { archivedAt: null, createdAt: { gte: cutoff } },
+      where: treeWhere,
+      orderBy: { createdAt: "desc" },
+      take: TIME_RANGE_TREE_SCAN_LIMIT,
       select: {
         planterId: true,
         status: true,
@@ -458,18 +521,49 @@ async function aggregateTimeRangeCells(
       bounty,
       resolution === 9 ? knownCellKeys : [],
     )) {
-      if (target.resolution === resolution) {
-        candidateCells.add(target.h3Index);
+      if (target.resolution !== resolution) continue;
+      if (
+        bbox &&
+        !cellCenterInBoundingBox(
+          target.h3Index,
+          bbox,
+          BBOX_CELL_PAD_DEGREES,
+        )
+      ) {
+        continue;
       }
+      candidateCells.add(target.h3Index);
     }
     for (const h3Index of knownCellKeys) {
+      if (
+        bbox &&
+        !cellCenterInBoundingBox(h3Index, bbox, BBOX_CELL_PAD_DEGREES)
+      ) {
+        continue;
+      }
       candidateCells.add(h3Index);
     }
     if (resolution === 9) {
       // Res-9 privacy cells below a coarser coverage bounty cannot be
       // enumerated by resolveCellsForBounty alone; expand coverage children.
       for (const coverageCell of getCoverageCells(bounty)) {
+        if (
+          bbox &&
+          !cellCenterInBoundingBox(
+            coverageCell,
+            bbox,
+            BBOX_CELL_PAD_DEGREES,
+          )
+        ) {
+          continue;
+        }
         for (const child of cellToChildren(coverageCell, 9)) {
+          if (
+            bbox &&
+            !cellCenterInBoundingBox(child, bbox, BBOX_CELL_PAD_DEGREES)
+          ) {
+            continue;
+          }
           candidateCells.add(child);
         }
       }
@@ -531,9 +625,11 @@ export async function queryLivingGridCells(
   const items: LivingGridCellItem[] = [];
 
   if (timeRange === "all") {
+    const take = bbox ? Math.min(2000, limit * 8) : limit + 1;
     const rows = (await db.h3CellStats.findMany({
       where: buildStatsWhere(resolution, stage, activeBountiesOnly),
       orderBy: { totalTrees: "desc" },
+      take,
     })) as LivingGridStatsRow[];
 
     for (const row of rows) {
@@ -568,6 +664,7 @@ export async function queryLivingGridCells(
         resolution,
         cutoff,
         now,
+        { bbox },
       );
       for (const [h3Index, entry] of cells) {
         if (!isValidCell(h3Index) || getResolution(h3Index) !== resolution) {
@@ -605,6 +702,46 @@ export async function queryLivingGridCells(
   };
 }
 
+const DETAIL_TREE_BASE_SELECT = {
+  id: true,
+  latitude: true,
+  longitude: true,
+  h3Res9: true,
+  isPublicExactPin: true,
+  status: true,
+  isAuthentic: true,
+  createdAt: true,
+  speciesName: true,
+  planter: { select: { username: true } },
+  mediaEvidence: {
+    where: { type: "IMAGE" },
+    select: { url: true },
+    take: 1,
+  },
+  localBounty: { select: { id: true, title: true } },
+  _count: { select: { verifications: true } },
+  milestones: {
+    where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
+    orderBy: { createdAt: "asc" },
+    select: { stage: true, status: true, legacyGrandfathered: true },
+  },
+} as const;
+
+const DETAIL_TREE_TIME_RANGE_SELECT = {
+  ...DETAIL_TREE_BASE_SELECT,
+  planterId: true,
+  verifications: { select: { verifierId: true } },
+  milestones: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      stage: true,
+      status: true,
+      legacyGrandfathered: true,
+      verifications: { select: { verifierId: true } },
+    },
+  },
+} as const;
+
 export async function queryLivingGridCellDetail(
   db: LivingGridQueryDb,
   params: LivingGridCellDetailParams,
@@ -620,12 +757,21 @@ export async function queryLivingGridCellDetail(
   const now = params.now ?? new Date();
   const timeRange = params.timeRange ?? "all";
   const limit = clampLivingGridDetailLimit(params.limit);
+  const cutoff = cutoffForTimeRange(timeRange, now);
 
   let counts: H3StatsCounts = zeroCounts();
   let updatedAt = now.toISOString();
   let activeBountyRows: LivingGridBountyRow[] = [];
+  let treeRows: LivingGridTreeRow[] = [];
 
-  if (timeRange === "all") {
+  const bounties = await loadActiveBounties(db, now);
+  activeBountyRows = bounties.filter((bounty) =>
+    doesBountyCoverCell(normalizeBounty(bounty), { h3Index, resolution }),
+  );
+
+  const h3Field = `h3Res${resolution}` as const;
+
+  if (timeRange === "all" || !cutoff) {
     const rows = (await db.h3CellStats.findMany({
       where: { h3Index, resolution },
       take: 1,
@@ -638,24 +784,61 @@ export async function queryLivingGridCellDetail(
       counts = countsFromRow(row);
       updatedAt = toIsoString(row.updatedAt, updatedAt);
     }
-    const bounties = await loadActiveBounties(db, now);
-    activeBountyRows = bounties.filter((bounty) =>
-      doesBountyCoverCell(normalizeBounty(bounty), { h3Index, resolution }),
-    );
+    treeRows = (await db.tree.findMany({
+      where: {
+        archivedAt: null,
+        [h3Field]: h3Index,
+        OR: buildPublicListingOrFilter(),
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: DETAIL_TREE_BASE_SELECT,
+    })) as LivingGridTreeRow[];
   } else {
-    const cutoff = cutoffForTimeRange(timeRange, now);
-    if (cutoff) {
-      const { cells, bounties } = await aggregateTimeRangeCells(
-        db,
-        resolution,
-        cutoff,
-        now,
-      );
-      counts = cells.get(h3Index)?.counts ?? zeroCounts();
-      activeBountyRows = bounties.filter((bounty) =>
-        doesBountyCoverCell(normalizeBounty(bounty), { h3Index, resolution }),
-      );
+    const cellRows = (await db.tree.findMany({
+      where: {
+        archivedAt: null,
+        [h3Field]: h3Index,
+        createdAt: { gte: cutoff },
+        OR: buildPublicListingOrFilter(),
+      },
+      orderBy: { createdAt: "desc" },
+      take: Math.max(limit, CELL_DETAIL_TREE_SCAN_LIMIT),
+      select: DETAIL_TREE_TIME_RANGE_SELECT,
+    })) as LivingGridTreeRow[];
+
+    const cellCounts = zeroCounts();
+    const participants = new Set<string>();
+    for (const tree of cellRows) {
+      cellCounts.totalTrees += 1;
+      const status = typeof tree.status === "string" ? tree.status : "PLANTED";
+      const isAuthentic = tree.isAuthentic === true;
+      const classification = classifyTreeForH3Stats({
+        status,
+        isAuthentic,
+        milestones: tree.milestones ?? [],
+      });
+      if (classification.isPendingVerification) {
+        cellCounts.pendingVerification += 1;
+      }
+      if (classification.isVerifiedPlanting) {
+        cellCounts.verifiedPlantings += 1;
+      }
+      if (classification.isSurvived90Days) {
+        cellCounts.survived90Days += 1;
+      }
+      if (classification.isSurvived365Days) {
+        cellCounts.survived365Days += 1;
+      }
+      for (const participantId of collectTreeParticipants(tree)) {
+        participants.add(participantId);
+      }
     }
+    cellCounts.activeParticipants = participants.size;
+    cellCounts.activeBounties = activeBountyRows.length;
+    counts = cellCounts;
+    updatedAt = now.toISOString();
+    treeRows = cellRows.slice(0, limit);
   }
 
   // If stats have not been materialized yet for a bounty-covered cell, keep
@@ -664,47 +847,12 @@ export async function queryLivingGridCellDetail(
     counts = { ...counts, activeBounties: activeBountyRows.length };
   }
 
-  const h3Field = `h3Res${resolution}` as const;
-  const treeRows = (await db.tree.findMany({
-    where: {
-      archivedAt: null,
-      [h3Field]: h3Index,
-      OR: buildPublicListingOrFilter(),
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: {
-      id: true,
-      latitude: true,
-      longitude: true,
-      h3Res9: true,
-      isPublicExactPin: true,
-      status: true,
-      isAuthentic: true,
-      createdAt: true,
-      speciesName: true,
-      planter: { select: { username: true } },
-      mediaEvidence: {
-        where: { type: "IMAGE" },
-        select: { url: true },
-        take: 1,
-      },
-      localBounty: { select: { id: true, title: true } },
-      _count: { select: { verifications: true } },
-      milestones: {
-        where: { status: { in: [...BADGE_MILESTONE_STATUSES] } },
-        orderBy: { createdAt: "asc" },
-        select: { stage: true, status: true, legacyGrandfathered: true },
-      },
-    },
-  })) as LivingGridTreeRow[];
-
   const trees: LivingGridCellTreeItem[] = [];
   for (const row of treeRows) {
     if (typeof row.id !== "string") continue;
     const location = tryGetPublicLocation({
-      latitude: toNumber(row.latitude),
-      longitude: toNumber(row.longitude),
+      latitude: row.latitude as number,
+      longitude: row.longitude as number,
       h3Res9: row.h3Res9,
       isPublicExactPin: row.isPublicExactPin,
     });

@@ -26,6 +26,11 @@ import {
   isPiBrowserEnvironment,
   sanitizePostLoginRedirect,
 } from "@/lib/auth/pi-sign-in";
+import {
+  normalizeReferralCode,
+  resolveEffectiveReferral,
+  resolveReferralToPersist,
+} from "@/lib/auth/referral-capture";
 import { getPiAuthScopes } from "@/lib/pi/auth-scopes";
 import { onIncompletePaymentFound } from "@/lib/pi/callbacks";
 import {
@@ -49,22 +54,23 @@ const scopes = getPiAuthScopes(
 const PI_SIGN_IN_CLIENT_ID =
   process.env.NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID?.trim() || "";
 
-function readReferralFromUrl(): string | undefined {
+function readRawReferralFromUrl(): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    const raw = new URLSearchParams(window.location.search).get("ref");
-    const trimmed = raw?.trim();
-    return trimmed ? trimmed.slice(0, 64) : undefined;
+    return new URLSearchParams(window.location.search).get("ref") ?? undefined;
   } catch {
     return undefined;
   }
 }
 
+function readReferralFromUrl(): string | undefined {
+  return normalizeReferralCode(readRawReferralFromUrl());
+}
+
 function readStoredReferral(): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    const stored = sessionStorage.getItem(PI_OAUTH_REFERRAL_KEY)?.trim();
-    return stored ? stored.slice(0, 64) : undefined;
+    return normalizeReferralCode(sessionStorage.getItem(PI_OAUTH_REFERRAL_KEY));
   } catch {
     return undefined;
   }
@@ -228,15 +234,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [accessToken, setAccessToken]);
 
+  const lastReferralCapturePathRef = useRef<string | null>(null);
+
   useEffect(() => {
-    const referral = readReferralFromUrl();
+    if (status === "pending") return;
+    if (lastReferralCapturePathRef.current === pathname) return;
+    lastReferralCapturePathRef.current = pathname;
+    const referral = resolveReferralToPersist({
+      isLoggedIn: Boolean(data?.isLoggedIn),
+      rawUrlReferral: readRawReferralFromUrl(),
+    });
     if (!referral) return;
     try {
       sessionStorage.setItem(PI_OAUTH_REFERRAL_KEY, referral);
     } catch {
       // Ignore storage failures; the URL fallback still works during login.
     }
-  }, [pathname]);
+  }, [data?.isLoggedIn, pathname, status]);
 
   useEffect(() => {
     if (
@@ -282,6 +296,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAccessToken("");
     setHasNativePaymentsAuth(false);
     lastKnownUserIdRef.current = null;
+    try {
+      sessionStorage.removeItem(PI_OAUTH_REFERRAL_KEY);
+    } catch {
+      // Ignore storage cleanup failures.
+    }
     clearUserScopedQueries(queryClient, "remove");
   }, [queryClient, setAccessToken]);
 
@@ -307,10 +326,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const state = createOAuthState();
         const redirectUri = `${window.location.origin}/signin/callback`;
         const targetRedirect = sanitizePostLoginRedirect(params?.redirect);
-        const effectiveReferral =
-          params?.referral?.trim() ||
-          readReferralFromUrl() ||
-          readStoredReferral();
+        const effectiveReferral = resolveEffectiveReferral({
+          explicitReferral: params?.referral,
+          urlReferral: readReferralFromUrl(),
+          storedReferral: readStoredReferral(),
+        });
 
         try {
           sessionStorage.setItem(PI_OAUTH_STATE_KEY, state);
@@ -357,10 +377,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           scopes,
           onIncompletePaymentFound,
         );
-        const effectiveReferral =
-          params?.referral?.trim() ||
-          readReferralFromUrl() ||
-          readStoredReferral();
+        const effectiveReferral = resolveEffectiveReferral({
+          explicitReferral: params?.referral,
+          urlReferral: readReferralFromUrl(),
+          storedReferral: readStoredReferral(),
+        });
         mutate(
           {
             accessToken: authResult.accessToken,

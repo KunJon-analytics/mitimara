@@ -22,6 +22,7 @@ export {
   queryPublicTreeSitemapItems,
   queryRecentVerifiedTrees,
   queryTrees,
+  queryTreesPage,
 } from "./map";
 export { queryNearbyVerificationMissions } from "./missions";
 export type { VerificationMissionsDb } from "./missions";

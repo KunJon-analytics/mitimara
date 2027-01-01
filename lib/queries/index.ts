@@ -55,6 +55,7 @@ import {
   queryTreeForReport,
   queryTrees,
   queryTreesAwaitingVerification,
+  queryTreesPage,
 } from "./trees";
 
 export type * from "./types";
@@ -62,6 +63,9 @@ export { isMissingTableError } from "./epochs";
 
 export const getTrees = (params?: TreeMapQueryParams) =>
   queryTrees(prisma, params);
+
+export const getTreesPage = (params?: TreeMapQueryParams) =>
+  queryTreesPage(prisma, params);
 
 export const findNearbyTree = (
   userId: string,

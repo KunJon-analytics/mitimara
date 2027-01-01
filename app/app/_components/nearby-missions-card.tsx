@@ -187,8 +187,10 @@ export default function NearbyMissionsCard() {
                   <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                     {mission.totalPending} open{" "}
                     {mission.totalPending === 1 ? "check" : "checks"} · nearest{" "}
-                    {mission.nearestDistanceMeters} m ·{" "}
-                    {mission.nextStageLabel}
+                    <span className="tabular-nums">
+                      {mission.nearestDistanceMeters} m
+                    </span>{" "}
+                    · {mission.nextStageLabel}
                   </p>
                 </div>
                 <Button

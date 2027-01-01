@@ -171,7 +171,7 @@ describe("livingGridCellsToGeoJson", () => {
     });
   });
 
-  it("preserves antimeridian-safe boundaries for cells near +/-180 longitude", () => {
+  it("unwraps ring longitudes so antimeridian-crossing cells never draw world-spanning edges", () => {
     const eastCell = latLngToCell(0, 179.99, 7);
     const westCell = latLngToCell(0, -179.99, 7);
     const [eastLat, eastLng] = cellToLatLng(eastCell);
@@ -188,13 +188,15 @@ describe("livingGridCellsToGeoJson", () => {
     expect(eastLat).toBeCloseTo(0, 1);
     expect(westLat).toBeCloseTo(0, 1);
 
-    for (const [index, cell] of [eastCell, westCell].entries()) {
+    for (const index of [0, 1]) {
       const ring = collection.features[index].geometry.coordinates[0];
-      expect(ring).toEqual(getCellBoundaryRingGeoJson(cell));
       expect(ring[0]).toEqual(ring[ring.length - 1]);
-      for (const [lng, lat] of ring) {
-        expect(lng).toBeGreaterThanOrEqual(-180);
-        expect(lng).toBeLessThanOrEqual(180);
+      expect(ring[0][0]).toBe(ring[ring.length - 1][0]);
+      expect(ring.length).toBeGreaterThanOrEqual(4);
+      for (let i = 1; i < ring.length; i += 1) {
+        expect(Math.abs(ring[i][0] - ring[i - 1][0])).toBeLessThan(180);
+      }
+      for (const [, lat] of ring) {
         expect(lat).toBeGreaterThanOrEqual(-90);
         expect(lat).toBeLessThanOrEqual(90);
       }

@@ -26,17 +26,27 @@ import {
   resolveTimeRange,
 } from "@/lib/trees/map-search-params";
 import { matchesTreeSearchQuery } from "@/lib/trees/map-utils";
+import {
+  buildPublicTreesFilterSignature,
+  buildPublicTreesQueryString,
+  getDefaultPublicTreesFilterParams,
+  hasActivePublicTreesFilters,
+} from "@/lib/trees/public-trees-query";
 
 import { PublicTreesView } from "./public-trees-view";
 
 const LOAD_MORE_PAGE_SIZE = 24;
 const FILTER_PAGE_SIZE = 48;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_FILTER_SIGNATURE = buildPublicTreesFilterSignature(
+  getDefaultPublicTreesFilterParams(),
+);
 
 type PublicTreesPageResponse = {
   trees: TreeMapItemWithDistance[];
   hasMore: boolean;
   nextOffset: number;
+  totalMatching?: number;
 };
 
 type PublicTreesExplorerProps = {
@@ -80,14 +90,30 @@ function matchesPublicStageFilter(
     case "all":
       return matchesPublicStatusFilter(tree, null);
     case "needs_check":
-      return matchesPublicStatusFilter(tree, "VERIFYING");
-    case "confirmed_planting":
-      return matchesPublicVerified(tree);
+      return (
+        matchesPublicStatusFilter(tree, "VERIFYING") ||
+        tree.hasOpenMilestone === true
+      );
+    case "confirmed_planting": {
+      if (matchesPublicVerified(tree)) return true;
+      if (tree.verifiedMilestoneStages?.includes("PLANTING")) return true;
+      return (
+        tree.verificationBadge === "Planted" ||
+        tree.verificationBadge === "90-Day Proven" ||
+        tree.verificationBadge === "1-Year Proven"
+      );
+    }
     case "survived_90d": {
+      if (tree.verifiedMilestoneStages) {
+        return tree.verifiedMilestoneStages.includes("SURVIVAL_90D");
+      }
       const badge = tree.verificationBadge;
       return badge === "90-Day Proven" || badge === "1-Year Proven";
     }
     case "survived_365d":
+      if (tree.verifiedMilestoneStages) {
+        return tree.verifiedMilestoneStages.includes("SURVIVAL_365D");
+      }
       return tree.verificationBadge === "1-Year Proven";
     default:
       return true;
@@ -154,40 +180,6 @@ function applyPublicTreeFilters(
   });
 }
 
-function statusForServerStage(
-  stage: LivingGridStageFilter,
-): PublicTreeStatusFilter | null {
-  if (stage === "needs_check") return "VERIFYING";
-  if (stage === "confirmed_planting") return "MATURED";
-  return null;
-}
-
-function buildPublicTreesQueryString(params: {
-  limit: number;
-  offset: number;
-  query: string;
-  status: PublicTreeStatusFilter | null;
-  sortBy: SortBy;
-  latitude: number | null;
-  longitude: number | null;
-  radius: number | null;
-}): string {
-  const search = new URLSearchParams({
-    limit: String(params.limit),
-    offset: String(params.offset),
-  });
-  const trimmedQuery = params.query.trim();
-  if (trimmedQuery) search.set("query", trimmedQuery);
-  if (params.status) search.set("status", params.status);
-  if (params.sortBy !== "newest") search.set("sort", params.sortBy);
-  if (isValidCoordinate(params.latitude, params.longitude)) {
-    search.set("lat", String(params.latitude));
-    search.set("lng", String(params.longitude));
-    if (params.radius !== null) search.set("radius", String(params.radius));
-  }
-  return search.toString();
-}
-
 export function PublicTreesExplorer({
   trees,
   initialGridCells,
@@ -218,9 +210,11 @@ export function PublicTreesExplorer({
   const [loadedTrees, setLoadedTrees] =
     useState<TreeMapItemWithDistance[]>(trees);
   const [hasMore, setHasMore] = useState(totalCounts.all > trees.length);
+  const [nextOffset, setNextOffset] = useState(trees.length);
+  const [totalMatching, setTotalMatching] = useState<number | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  const filterSignature = JSON.stringify({
+  const filterParams = {
     latitude,
     longitude,
     status,
@@ -230,17 +224,22 @@ export function PublicTreesExplorer({
     sortBy,
     radius,
     query,
-  });
-  const initialFilterSignatureRef = useRef(filterSignature);
-  const lastFilterSignatureRef = useRef(filterSignature);
+  };
+  const filterSignature = buildPublicTreesFilterSignature(filterParams);
+  const hasActiveFilters = hasActivePublicTreesFilters(filterParams);
+  const lastFilterSignatureRef = useRef(DEFAULT_FILTER_SIGNATURE);
 
   useEffect(() => {
     if (lastFilterSignatureRef.current === filterSignature) return;
     lastFilterSignatureRef.current = filterSignature;
-    if (filterSignature === initialFilterSignatureRef.current) {
-      setLoadedTrees(trees);
-      setHasMore(totalCounts.all > trees.length);
-      return;
+    if (filterSignature === DEFAULT_FILTER_SIGNATURE) {
+      const resetTimer = setTimeout(() => {
+        setLoadedTrees(trees);
+        setHasMore(totalCounts.all > trees.length);
+        setNextOffset(trees.length);
+        setTotalMatching(null);
+      }, 0);
+      return () => clearTimeout(resetTimer);
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -248,7 +247,9 @@ export function PublicTreesExplorer({
         limit: FILTER_PAGE_SIZE,
         offset: 0,
         query,
-        status: statusForServerStage(activeStage),
+        stage: activeStage,
+        activeBountiesOnly: activeBountiesOnly,
+        timeRange: activeTimeRange,
         sortBy,
         latitude,
         longitude,
@@ -268,6 +269,16 @@ export function PublicTreesExplorer({
           if (Array.isArray(data.trees)) {
             setLoadedTrees(data.trees);
             setHasMore(Boolean(data.hasMore));
+            setNextOffset(
+              typeof data.nextOffset === "number"
+                ? data.nextOffset
+                : data.trees.length,
+            );
+            setTotalMatching(
+              typeof data.totalMatching === "number"
+                ? data.totalMatching
+                : null,
+            );
           }
         })
         .catch((error: unknown) => {
@@ -282,14 +293,15 @@ export function PublicTreesExplorer({
       controller.abort();
     };
   }, [
+    activeBountiesOnly,
     activeStage,
+    activeTimeRange,
     filterSignature,
     latitude,
     longitude,
     query,
     radius,
     sortBy,
-    status,
     totalCounts.all,
     trees,
   ]);
@@ -370,9 +382,11 @@ export function PublicTreesExplorer({
     try {
       const queryString = buildPublicTreesQueryString({
         limit: LOAD_MORE_PAGE_SIZE,
-        offset: loadedTrees.length,
+        offset: nextOffset,
         query,
-        status: statusForServerStage(activeStage),
+        stage: activeStage,
+        activeBountiesOnly: activeBountiesOnly,
+        timeRange: activeTimeRange,
         sortBy,
         latitude,
         longitude,
@@ -389,6 +403,14 @@ export function PublicTreesExplorer({
         const fresh = additions.filter((tree) => !seen.has(tree.id));
         return [...previous, ...fresh];
       });
+      setNextOffset(
+        typeof data.nextOffset === "number"
+          ? data.nextOffset
+          : nextOffset + additions.length,
+      );
+      if (typeof data.totalMatching === "number") {
+        setTotalMatching(data.totalMatching);
+      }
       setHasMore(Boolean(data.hasMore));
     } catch {
       toast.error("Could not load more Trees", {
@@ -398,12 +420,14 @@ export function PublicTreesExplorer({
       setIsLoadingMore(false);
     }
   }, [
+    activeBountiesOnly,
     activeStage,
+    activeTimeRange,
     hasMore,
     isLoadingMore,
     latitude,
-    loadedTrees.length,
     longitude,
+    nextOffset,
     query,
     radius,
     sortBy,
@@ -434,6 +458,8 @@ export function PublicTreesExplorer({
       onLoadMore={handleLoadMore}
       hasMore={hasMore}
       isLoadingMore={isLoadingMore}
+      hasActiveFilters={hasActiveFilters}
+      totalMatching={totalMatching}
       breadcrumbs={breadcrumbs}
       hero={hero}
       interactive

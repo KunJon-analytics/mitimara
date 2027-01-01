@@ -1,16 +1,32 @@
 import * as z from "zod";
 
-import { getTrees } from "@/lib/queries";
+import { getTreesPage } from "@/lib/queries";
 
 const CACHE_HEADERS = {
   "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
 } as const;
+
+const booleanQueryParam = z
+  .enum(["1", "true", "0", "false"])
+  .transform((value) => value === "1" || value === "true")
+  .optional();
 
 const publicTreesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(24),
   offset: z.coerce.number().int().min(0).max(10000).default(0),
   query: z.string().trim().max(120).optional(),
   status: z.enum(["VERIFYING", "MATURED"]).optional(),
+  stage: z
+    .enum([
+      "all",
+      "needs_check",
+      "confirmed_planting",
+      "survived_90d",
+      "survived_365d",
+    ])
+    .optional(),
+  bounties: booleanQueryParam,
+  range: z.enum(["30d", "90d", "1y", "all"]).optional(),
   sort: z.enum(["newest", "oldest", "distance"]).optional(),
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),
@@ -25,6 +41,9 @@ export async function GET(request: Request) {
     offset: params.get("offset") ?? undefined,
     query: params.get("query") ?? undefined,
     status: params.get("status") ?? undefined,
+    stage: params.get("stage") ?? undefined,
+    bounties: params.get("bounties") ?? undefined,
+    range: params.get("range") ?? undefined,
     sort: params.get("sort") ?? undefined,
     lat: params.get("lat") ?? undefined,
     lng: params.get("lng") ?? undefined,
@@ -43,6 +62,9 @@ export async function GET(request: Request) {
     offset,
     query,
     status,
+    stage,
+    bounties,
+    range,
     sort,
     lat,
     lng,
@@ -50,23 +72,25 @@ export async function GET(request: Request) {
   } = parsed.data;
 
   try {
-    const trees = await getTrees({
-      limit: limit + 1,
+    const page = await getTreesPage({
+      limit,
       offset,
       query: query && query.length > 0 ? query : null,
       status: status ?? null,
+      stage,
+      activeBountiesOnly: bounties === true,
+      timeRange: range,
       sortBy: sort,
       latitude: lat ?? null,
       longitude: lng ?? null,
       radius,
     });
-    const hasMore = trees.length > limit;
-    const page = hasMore ? trees.slice(0, limit) : trees;
     return Response.json(
       {
-        trees: page,
-        hasMore,
-        nextOffset: offset + page.length,
+        trees: page.trees,
+        hasMore: page.hasMore,
+        nextOffset: page.nextOffset,
+        totalMatching: page.totalMatching,
       },
       { headers: CACHE_HEADERS },
     );

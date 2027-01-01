@@ -235,13 +235,15 @@ export function TreesMap({
     viewport.resolution,
   ]);
 
-  const visibleGridCells = useMemo(
-    () =>
-      gridCells.filter(
-        (cell) => cell.resolution === viewport.resolution,
-      ),
-    [gridCells, viewport.resolution],
-  );
+  const visibleGridCells = useMemo(() => {
+    const exactCells = gridCells.filter(
+      (cell) => cell.resolution === viewport.resolution,
+    );
+    if (exactCells.length > 0) return exactCells;
+    // While a resolution-switch fetch is in flight, keep showing the
+    // previously loaded resolution instead of flashing an empty grid.
+    return gridCells;
+  }, [gridCells, viewport.resolution]);
   const gridGeojson = useMemo(
     () =>
       livingGridEnabled

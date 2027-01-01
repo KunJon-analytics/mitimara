@@ -6,9 +6,13 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { JsonLd } from "@/components/seo/json-ld";
+import { getTreesInitialView } from "@/config/map";
 import { treeLogicConfig } from "@/config/rules";
 import { env } from "@/env.mjs";
-import type { LivingGridCellItem } from "@/lib/geo/living-grid";
+import {
+  getLivingGridResolutionForZoom,
+  type LivingGridCellItem,
+} from "@/lib/geo/living-grid";
 import { getLivingGridCells, getSiteStats, getTrees } from "@/lib/queries";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import { buildTreesDirectoryJsonLd } from "@/lib/seo/json-ld";
@@ -42,19 +46,26 @@ export const metadata: Metadata = {
 };
 
 export default async function PublicTreesPage() {
-  const [trees, initialGridCells, siteStats] = await Promise.all([
+  const [trees, siteStats] = await Promise.all([
     getTrees({ limit: 24 }).catch((error: unknown) => {
       console.error("PUBLIC_TREES_LOAD_ERROR", error);
       return [] as TreeMapItemWithDistance[];
     }),
-    getLivingGridCells({ resolution: 6, limit: 200 })
-      .then((result) => result.cells)
-      .catch((error: unknown) => {
-        console.error("PUBLIC_TREES_GRID_LOAD_ERROR", error);
-        return [] as LivingGridCellItem[];
-      }),
     getSiteStats(),
   ]);
+  const initialView = getTreesInitialView({ trees });
+  const initialGridResolution = getLivingGridResolutionForZoom(
+    initialView.zoom,
+  );
+  const initialGridCells = await getLivingGridCells({
+    resolution: initialGridResolution,
+    limit: 200,
+  })
+    .then((result) => result.cells)
+    .catch((error: unknown) => {
+      console.error("PUBLIC_TREES_GRID_LOAD_ERROR", error);
+      return [] as LivingGridCellItem[];
+    });
 
   const {
     activeCountries,

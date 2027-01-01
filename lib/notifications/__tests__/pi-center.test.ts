@@ -91,6 +91,8 @@ describe("validateNotificationSubroute", () => {
   it.each([
     ["missing leading slash", "app/trees"],
     ["protocol-relative prefix", "//app/trees"],
+    ["backslash protocol-relative", "/\\evil.com"],
+    ["embedded backslash", "/app\\evil"],
     ["whitespace", "/app/my trees"],
     ["CRLF injection", "/app/trees\r\nX-Injected: 1"],
     ["newline", "/app/trees\nnext"],
@@ -239,6 +241,8 @@ describe("createPiNotificationCenterAdapter", () => {
   it.each([
     ["missing leading slash", "app/trees"],
     ["double slash prefix", "//app/trees"],
+    ["backslash open redirect", "/\\evil.com"],
+    ["embedded backslash", "/app\\evil"],
     ["whitespace", "/app/my trees"],
     ["over 255 chars", `/${"a".repeat(255)}`],
   ])(

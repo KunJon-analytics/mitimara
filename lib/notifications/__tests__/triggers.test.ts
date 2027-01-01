@@ -82,6 +82,7 @@ describe("notification trigger payload builders", () => {
       stage: "SURVIVAL_365D",
       bucket: "3d",
       windowClosesAt: inDays(3),
+      now: NOW,
     });
     expect(payload).toMatchObject({
       type: "SURVIVAL_WINDOW_REMINDER",
@@ -89,6 +90,22 @@ describe("notification trigger payload builders", () => {
       subroute: "/app/tree/tree-1",
     });
     expect(payload.title).toContain("3 days");
+    expectValidPayload(payload);
+  });
+
+  it("uses the actual remaining days inside the 14d survival reminder bucket", () => {
+    const payload = buildSurvivalReminderNotice({
+      userId: "user-1",
+      milestoneId: "milestone-1",
+      treeId: "tree-1",
+      stage: "SURVIVAL_90D",
+      bucket: "14d",
+      windowClosesAt: inDays(5),
+      now: NOW,
+    });
+    expect(payload.dedupeKey).toBe("survival-reminder:milestone-1:14d");
+    expect(payload.title).toContain("5 days left");
+    expect(payload.title).not.toContain("14 days");
     expectValidPayload(payload);
   });
 
@@ -147,6 +164,7 @@ describe("notification trigger payload builders", () => {
       expiresAt: inDays(3),
       bucket: "3d",
       pool: "WORK",
+      now: NOW,
     });
     expect(claimable).toMatchObject({
       type: "EPOCH_CLAIMABLE",
@@ -162,6 +180,19 @@ describe("notification trigger payload builders", () => {
     expect(expiry.title).toContain("3 days");
     expectValidPayload(claimable);
     expectValidPayload(expiry);
+
+    const fiveDayExpiry = buildEpochExpiryNotice({
+      userId: "user-1",
+      claimId: "claim-2",
+      amountPi: 2,
+      expiresAt: inDays(5),
+      bucket: "14d",
+      now: NOW,
+    });
+    expect(fiveDayExpiry.dedupeKey).toBe("epoch-expiry:claim-2:14d");
+    expect(fiveDayExpiry.title).toContain("5 days left");
+    expect(fiveDayExpiry.title).not.toContain("14 days");
+    expectValidPayload(fiveDayExpiry);
   });
 
   it("builds Local Bounty funded, expiring, and rollover/sweep notices", () => {

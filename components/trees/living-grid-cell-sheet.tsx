@@ -298,7 +298,9 @@ export function LivingGridCellSheet({
                 </ul>
               ) : (
                 <p className="border border-dashed border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
-                  No public Trees listed in this cell yet.
+                  {detail.counts.totalTrees > 0
+                    ? "Recorded activity in this cell is currently awaiting public listing or review."
+                    : "No public Trees listed in this cell yet."}
                 </p>
               )}
             </section>

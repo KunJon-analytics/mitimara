@@ -388,7 +388,31 @@ describe("queryLivingGridCells (pre-aggregated H3CellStats)", () => {
       OR: [{ totalTrees: { gt: 0 } }, { activeBounties: { gt: 0 } }],
     });
     expect(args.orderBy).toEqual({ totalTrees: "desc" });
+    expect(args.take).toBe(LIVING_GRID_DEFAULT_LIMIT + 1);
     expect(db.tree.findMany).not.toHaveBeenCalled();
+  });
+
+  it("bounds H3CellStats reads with limit + 1 without bbox and min(2000, limit * 8) with bbox", async () => {
+    const db = createLivingGridDb({ stats: [] });
+
+    await queryLivingGridCells(db, { resolution: 8, limit: 10, now: NOW });
+    expect(lastArgs(db.h3CellStats.findMany).take).toBe(11);
+
+    await queryLivingGridCells(db, {
+      resolution: 8,
+      limit: 10,
+      bbox: [2.5, 5.5, 5.5, 7.5],
+      now: NOW,
+    });
+    expect(lastArgs(db.h3CellStats.findMany).take).toBe(80);
+
+    await queryLivingGridCells(db, {
+      resolution: 8,
+      limit: 500,
+      bbox: [2.5, 5.5, 5.5, 7.5],
+      now: NOW,
+    });
+    expect(lastArgs(db.h3CellStats.findMany).take).toBe(2000);
   });
 
   it("applies activeBountiesOnly, stage, and limit clamping with truncation", async () => {
@@ -582,10 +606,14 @@ describe("queryLivingGridCells (time-range recomputation)", () => {
     });
 
     const args = lastArgs(db.tree.findMany);
-    expect(args.where).toMatchObject({ archivedAt: null });
+    expect(args.where).toMatchObject({
+      archivedAt: null,
+      OR: buildPublicListingOrFilter(),
+    });
     expect(
       (args.where as { createdAt: { gte: Date } }).createdAt.gte.toISOString(),
     ).toBe(new Date(NOW.getTime() - 30 * DAY_MS).toISOString());
+    expect(args.take).toBe(2500);
     expect(lastArgs(db.localBounty.findMany).where).toMatchObject({
       paymentId: { not: null },
       startDate: { lte: NOW },
@@ -661,31 +689,46 @@ describe("queryLivingGridCells (time-range recomputation)", () => {
   it("uses 90d and 1y cutoffs for older time ranges", async () => {
     const db = seedTimeRangeDb();
 
-    await queryLivingGridCells(db, {
-      resolution: 8,
-      timeRange: "90d",
-      now: NOW,
-    });
-    expect(
-      (
-        (lastArgs(db.tree.findMany).where as {
-          createdAt: { gte: Date };
-        }).createdAt.gte as Date
-      ).toISOString(),
-    ).toBe(new Date(NOW.getTime() - 90 * DAY_MS).toISOString());
+    for (const [timeRange, days] of [
+      ["30d", 30],
+      ["90d", 90],
+      ["1y", 365],
+    ] as const) {
+      await queryLivingGridCells(db, {
+        resolution: 8,
+        timeRange,
+        now: NOW,
+      });
+      const where = lastArgs(db.tree.findMany).where as {
+        createdAt: { gte: Date };
+        OR: unknown;
+      };
+      expect(where.createdAt.gte.toISOString()).toBe(
+        new Date(NOW.getTime() - days * DAY_MS).toISOString(),
+      );
+      expect(where.OR).toEqual(buildPublicListingOrFilter());
+    }
+  });
+
+  it("bounds bbox tree scans with latitude/longitude filters and listing visibility", async () => {
+    const db = seedTimeRangeDb();
 
     await queryLivingGridCells(db, {
       resolution: 8,
-      timeRange: "1y",
+      timeRange: "30d",
+      bbox: [2.5, 5.5, 5.5, 7.5],
       now: NOW,
     });
-    expect(
-      (
-        (lastArgs(db.tree.findMany).where as {
-          createdAt: { gte: Date };
-        }).createdAt.gte as Date
-      ).toISOString(),
-    ).toBe(new Date(NOW.getTime() - 365 * DAY_MS).toISOString());
+
+    const args = lastArgs(db.tree.findMany);
+    const where = args.where as {
+      OR: unknown;
+      AND: Array<Record<string, unknown>>;
+    };
+    expect(args.take).toBe(2500);
+    expect(where.OR).toEqual(buildPublicListingOrFilter());
+    expect(JSON.stringify(where.AND)).toContain("latitude");
+    expect(JSON.stringify(where.AND)).toContain("longitude");
   });
 });
 
@@ -978,10 +1021,98 @@ describe("queryLivingGridCellDetail", () => {
       totalBounty: 40,
     });
     expect(detail.updatedAt).toBe(NOW.toISOString());
-    expect(detail.trees.map((tree) => tree.id).sort()).toEqual([
-      "old",
-      "recent",
-    ]);
+    expect(detail.trees.map((tree) => tree.id)).toEqual(["recent"]);
+    const treeArgs = lastArgs(db.tree.findMany);
+    expect(treeArgs.where).toMatchObject({
+      archivedAt: null,
+      h3Res8: LAGOS.h3Res8,
+      createdAt: { gte: new Date(NOW.getTime() - 30 * DAY_MS) },
+      OR: buildPublicListingOrFilter(),
+    });
+    expect(db.tree.findMany).toHaveBeenCalledTimes(1);
+    expect(db.h3CellStats.findMany).not.toHaveBeenCalled();
+  });
+
+  it("queries only the target cell for time-range detail with the same cutoff for counts and trees", async () => {
+    const recentPublic = makeTree("recent-public", LAGOS, {
+      status: "VERIFYING",
+      isAuthentic: false,
+      planterId: "planter-1",
+      createdAt: new Date(NOW.getTime() - 5 * DAY_MS),
+    });
+    const oldPublic = makeTree("old-public", LAGOS, {
+      status: "ESTABLISHED",
+      isAuthentic: true,
+      planterId: "planter-2",
+      createdAt: new Date(NOW.getTime() - 45 * DAY_MS),
+      milestones: [{ stage: "PLANTING", status: "VERIFIED_AUTHENTIC" }],
+    });
+    const recentDraft = makeTree("recent-draft", LAGOS, {
+      status: "PLANTED",
+      isAuthentic: false,
+      planterId: "planter-3",
+      createdAt: new Date(NOW.getTime() - 2 * DAY_MS),
+    });
+    const otherCell = makeTree("other-cell", NAIROBI, {
+      status: "VERIFYING",
+      isAuthentic: false,
+      planterId: "planter-4",
+      createdAt: new Date(NOW.getTime() - 2 * DAY_MS),
+    });
+    const db = createLivingGridDb({
+      trees: [recentPublic, oldPublic, recentDraft, otherCell],
+    });
+
+    const detail = await queryLivingGridCellDetail(db, {
+      h3Index: LAGOS.h3Res8,
+      resolution: 8,
+      timeRange: "30d",
+      now: NOW,
+    });
+
+    expect(detail).not.toBeNull();
+    if (!detail) throw new Error("expected detail");
+    expect(detail.counts).toMatchObject({
+      totalTrees: 1,
+      pendingVerification: 1,
+      verifiedPlantings: 0,
+      activeParticipants: 1,
+    });
+    expect(detail.trees.map((tree) => tree.id)).toEqual(["recent-public"]);
+
+    expect(db.tree.findMany).toHaveBeenCalledTimes(1);
+    const treeWhere = lastArgs(db.tree.findMany).where as {
+      archivedAt: null;
+      h3Res8: string;
+      createdAt: { gte: Date };
+      OR: unknown;
+    };
+    expect(treeWhere).toMatchObject({
+      archivedAt: null,
+      h3Res8: LAGOS.h3Res8,
+      createdAt: { gte: new Date(NOW.getTime() - 30 * DAY_MS) },
+      OR: buildPublicListingOrFilter(),
+    });
+    expect(db.h3CellStats.findMany).not.toHaveBeenCalled();
+  });
+
+  it("skips rows with nullish coordinates instead of coercing them to (0, 0)", async () => {
+    const malformed = makeTree("malformed", LAGOS, {
+      status: "VERIFYING",
+      latitude: null as unknown as number,
+      longitude: undefined as unknown as number,
+    });
+    const db = createLivingGridDb({ trees: [malformed] });
+
+    const detail = await queryLivingGridCellDetail(db, {
+      h3Index: LAGOS.h3Res8,
+      resolution: 8,
+      now: NOW,
+    });
+
+    expect(detail).not.toBeNull();
+    if (!detail) throw new Error("expected detail");
+    expect(detail.trees).toEqual([]);
   });
 
   it("keeps updatedAt and state sponsored when only a bounty covers a stats-less cell", async () => {

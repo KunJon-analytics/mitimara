@@ -1,7 +1,7 @@
 import { getResolution, isValidCell } from "h3-js";
 import type { FeatureCollection, Polygon } from "geojson";
 
-import { getCellBoundaryRingGeoJson } from "./h3";
+import { getCellBoundaryRingGeoJson, unwrapRingLongitudes } from "./h3";
 import type { H3StatsCounts, H3StatsResolution } from "./stats";
 
 export type LivingGridCellState =
@@ -132,7 +132,9 @@ export function livingGridCellsToGeoJson(
     ) {
       continue;
     }
-    const ring = getCellBoundaryRingGeoJson(cell.h3Index);
+    const ring = unwrapRingLongitudes(
+      getCellBoundaryRingGeoJson(cell.h3Index),
+    );
     if (ring.length < 4) continue;
     features.push({
       type: "Feature",

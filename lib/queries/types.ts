@@ -1,5 +1,9 @@
 import type * as $Enums from "@/generated/prisma/enums";
 import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
+import type {
+  LivingGridStageFilter,
+  LivingGridTimeRange,
+} from "@/lib/geo/living-grid";
 import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 import type { UserOnboardingState } from "@/lib/onboarding/state";
 
@@ -28,6 +32,8 @@ export type TreeMapItem = {
   thumbnailUrl?: string | null;
   verificationCount?: number;
   localBounty?: { id: string; title: string } | null;
+  hasOpenMilestone?: boolean;
+  verifiedMilestoneStages?: string[];
 };
 
 export type TreeData = TreeMapItem;
@@ -65,11 +71,22 @@ export type TreeMapQueryParams = {
   latitude?: number | null;
   longitude?: number | null;
   status?: $Enums.TreeStatus | null;
+  stage?: LivingGridStageFilter | null;
+  activeBountiesOnly?: boolean;
+  timeRange?: LivingGridTimeRange | null;
   sortBy?: "distance" | "newest" | "oldest";
   radius?: number;
   limit?: number;
   offset?: number;
   query?: string | null;
+  now?: Date;
+};
+
+export type TreeMapPageResult = {
+  trees: TreeMapItemWithDistance[];
+  hasMore: boolean;
+  nextOffset: number;
+  totalMatching: number;
 };
 
 export type LocalBountySummary = {

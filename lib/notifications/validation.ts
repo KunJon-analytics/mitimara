@@ -46,6 +46,12 @@ export function validateNotificationSubrouteResult(
       error: "Notification subroute must not contain whitespace",
     };
   }
+  if (subroute.includes("\\")) {
+    return {
+      ok: false,
+      error: "Notification subroute must not contain backslashes",
+    };
+  }
   if (!subroute.startsWith("/")) {
     return {
       ok: false,

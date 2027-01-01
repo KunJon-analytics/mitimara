@@ -47,6 +47,8 @@ type PublicTreesViewProps = {
   onLoadMore?: () => void;
   hasMore?: boolean;
   isLoadingMore?: boolean;
+  hasActiveFilters?: boolean;
+  totalMatching?: number | null;
   breadcrumbs: ReactNode; hero: ReactNode;
   interactive?: boolean; shallow?: boolean;
 };
@@ -86,6 +88,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
     hasLocation = false,
     radius = defaultRadius, onTelemetryFilter, onShowAllTrees,
     onLoadMore, hasMore = false, isLoadingMore = false,
+    hasActiveFilters = false, totalMatching = null,
     breadcrumbs, hero,
     interactive = true, shallow = false,
   } = props;
@@ -172,7 +175,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
           className="flex-1 justify-start pt-8"
         />
       )}
-      {trees.length > 0 ? loadMoreButton : null}
+      {loadMoreButton}
     </div>
   );
 
@@ -255,7 +258,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
                   />
                 )}
               </div>
-              {trees.length > 0 ? loadMoreButton : null}
+              {loadMoreButton}
             </>
           ) : viewMode === "map" ? (
             <div className="h-[500px] sm:h-[580px] lg:h-[640px]">{mapPane}</div>
@@ -276,6 +279,8 @@ export function PublicTreesView(props: PublicTreesViewProps) {
         trees={trees}
         interactive={interactive}
         totalCount={totalCounts.all}
+        hasActiveFilters={hasActiveFilters}
+        totalMatching={totalMatching}
       />
       <PublicTreesCtaCourse />
     </div>

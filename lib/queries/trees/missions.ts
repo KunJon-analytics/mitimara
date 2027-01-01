@@ -5,6 +5,7 @@ import {
   getDiscoveryCells,
   getDistanceMeters,
   indexTreeLocation,
+  tryGetPublicLocation,
 } from "@/lib/geo/h3";
 import { evaluateCollusionGuards } from "@/lib/trees/rules/milestones";
 
@@ -43,6 +44,8 @@ type MissionTreeRow = {
   latitude: number;
   longitude: number;
   h3Res7?: string | null;
+  h3Res9?: string | null;
+  isPublicExactPin?: boolean | null;
   status: string;
   archivedAt?: Date | null;
   planter?: { username?: string | null; referrer?: string | null } | null;
@@ -196,6 +199,8 @@ export async function queryNearbyVerificationMissions(
             latitude: true,
             longitude: true,
             h3Res7: true,
+            h3Res9: true,
+            isPublicExactPin: true,
             status: true,
             archivedAt: true,
             planter: {
@@ -273,11 +278,18 @@ export async function queryNearbyVerificationMissions(
       if (tree.localBounty?.creatorId === userId) continue;
       if ((tree.verifications?.length ?? 0) > 0) continue;
       if ((tree.verifierSkips?.length ?? 0) > 0) continue;
-      if (!isValidCoordinate(tree.latitude, tree.longitude)) continue;
+
+      const publicLocation = tryGetPublicLocation({
+        latitude: tree.latitude,
+        longitude: tree.longitude,
+        h3Res9: tree.h3Res9 ?? null,
+        isPublicExactPin: tree.isPublicExactPin ?? null,
+      });
+      if (!publicLocation) continue;
 
       const distanceMeters = getDistanceMeters(
         { lat: latitude, lng: longitude },
-        { lat: tree.latitude, lng: tree.longitude },
+        { lat: publicLocation.latitude, lng: publicLocation.longitude },
       );
       if (
         !Number.isFinite(distanceMeters) ||
@@ -342,7 +354,8 @@ export async function queryNearbyVerificationMissions(
           : null;
       const h3Res7 =
         existingRes7 ??
-        indexTreeLocation(tree.latitude, tree.longitude).h3Res7;
+        indexTreeLocation(publicLocation.latitude, publicLocation.longitude)
+          .h3Res7;
 
       let cell = cells.get(h3Res7);
       if (!cell) {
