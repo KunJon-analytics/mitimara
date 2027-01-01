@@ -24,6 +24,7 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/app/operate-primitives";
+import { ProofCardShareButton } from "@/components/share/proof-card-share-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -123,9 +124,20 @@ export function BountyRewardDetailShell({ rewardId }: { rewardId: string }) {
         backHref="/app/rewards/bounty-contest"
         backLabel="Local Bounty Payouts"
         actions={
-          <StatusBadge tone={bountyEnded ? "neutral" : "success"}>
-            {bountyEnded ? "Ended" : "Live"}
-          </StatusBadge>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone={bountyEnded ? "neutral" : "success"}>
+              {bountyEnded ? "Ended" : "Live"}
+            </StatusBadge>
+            {data.isClaimed ? (
+              <ProofCardShareButton
+                kind="payout"
+                payoutKind="bounty"
+                label={data.bounty.title}
+                amountPi={data.claimedAmount ?? data.estimatedAmountPi}
+                referrerUsername={session.username}
+              />
+            ) : null}
+          </div>
         }
       />
 

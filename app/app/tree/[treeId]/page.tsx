@@ -62,6 +62,8 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
     verificationV2Config.juryQuorumMaxVerifications,
   );
   const juryQuorumLabel = `${juryQuorum}-of-${verificationV2Config.juryQuorumMaxVerifications}`;
+  const photoUrl =
+    tree.mediaEvidence.find((item) => item.type === "IMAGE")?.url ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -115,6 +117,13 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
         treeStatus={tree.status}
         milestones={milestones}
         nowIso={new Date().toISOString()}
+        isPublicExactPin={tree.isPublicExactPin}
+        h3Res9={tree.h3Res9}
+        countryCode={tree.countryCode ?? null}
+        speciesName={tree.speciesName ?? null}
+        publicLatitude={tree.isPublicExactPin ? tree.latitude : null}
+        publicLongitude={tree.isPublicExactPin ? tree.longitude : null}
+        imageUrl={photoUrl}
       />
 
       <TreeEvidenceSection

@@ -211,6 +211,7 @@ export type TreeDetail = {
   isAuthentic: boolean;
   rewardClaimed: boolean;
   additionalInfo: string | null;
+  speciesName?: string | null;
   latitude: number;
   longitude: number;
   h3Res9: string;
