@@ -232,8 +232,8 @@ describe("getPublicLocation", () => {
     }
   });
 
-  it("reuses a valid existing Res-9 cell and ignores invalid ones", () => {
-    const existing = latLngToCell(6.6, 3.4, RES_PRIVACY);
+  it("reuses a valid matching Res-9 cell and ignores invalid ones", () => {
+    const existing = latLngToCell(CENTER.lat, CENTER.lng, RES_PRIVACY);
     const withExisting = getPublicLocation({
       latitude: CENTER.lat,
       longitude: CENTER.lng,
@@ -264,6 +264,26 @@ describe("getPublicLocation", () => {
     expect(withGarbage.h3Res9).toBe(
       latLngToCell(CENTER.lat, CENTER.lng, RES_PRIVACY),
     );
+  });
+
+  it("corrects a stale Res-9 cell that does not match the tree coordinates", () => {
+    const expectedRes9 = latLngToCell(CENTER.lat, CENTER.lng, RES_PRIVACY);
+    const staleRes9 = latLngToCell(6.6, 3.4, RES_PRIVACY);
+    expect(staleRes9).not.toBe(expectedRes9);
+
+    for (const isPublicExactPin of [false, true]) {
+      const location = getPublicLocation({
+        latitude: CENTER.lat,
+        longitude: CENTER.lng,
+        h3Res9: staleRes9,
+        isPublicExactPin,
+      });
+      expect(location.h3Res9).toBe(expectedRes9);
+      expect(location.zoneCode).toBe(formatH3ZoneCode(expectedRes9));
+      expect(location.hexBoundary).toEqual(
+        getCellBoundaryRingGeoJson(expectedRes9),
+      );
+    }
   });
 
   it("returns exact coordinates when isPublicExactPin is true", () => {
@@ -335,6 +355,56 @@ describe("polygonToCoverageCells", () => {
         latLngToCell(CENTER.lat + 0.01, CENTER.lng, RES_DISCOVERY),
       ),
     ).toBe(true);
+  });
+
+  it("covers the interior midpoint of a 10 km x ~11 m thin polygon", () => {
+    const boundary: BountyBoundaryGeoJson = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0, -0.00005],
+          [0.09, -0.00005],
+          [0.09, 0.00005],
+          [0, 0.00005],
+          [0, -0.00005],
+        ],
+      ],
+    };
+    const cells = polygonToCoverageCells(boundary, RES_ZONE);
+    expect(cells.length).toBeLessThanOrEqual(MAX_BOUNTY_H3_CELLS);
+
+    const covered = new Set(cells);
+    expect(covered.has(latLngToCell(0, 0.045, RES_ZONE))).toBe(true);
+  });
+
+  it("covers a dense interior grid of a polar sliver with zero misses", () => {
+    const boundary: BountyBoundaryGeoJson = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0, 89],
+          [0.1, 89],
+          [0.1, 89.1],
+          [0, 89.1],
+          [0, 89],
+        ],
+      ],
+    };
+    const cells = polygonToCoverageCells(boundary, RES_ZONE);
+    expect(cells.length).toBeLessThanOrEqual(MAX_BOUNTY_H3_CELLS);
+
+    const covered = new Set(cells);
+    const misses: [number, number][] = [];
+    for (let i = 0; i < 11; i += 1) {
+      const lat = 89 + (0.1 * (i + 0.5)) / 11;
+      for (let j = 0; j < 11; j += 1) {
+        const lng = (0.1 * (j + 0.5)) / 11;
+        if (!covered.has(latLngToCell(lat, lng, RES_ZONE))) {
+          misses.push([lat, lng]);
+        }
+      }
+    }
+    expect(misses).toEqual([]);
   });
 
   it("throws H3CoverageLimitError when coverage exceeds 500 cells", () => {

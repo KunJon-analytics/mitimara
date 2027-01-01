@@ -203,6 +203,98 @@ export function isPointInGeoJsonBoundary(
   return false;
 }
 
+type Vec3 = [number, number, number];
+
+function latLngToUnitVector(lat: number, lng: number): Vec3 {
+  const latRad = (lat * Math.PI) / 180;
+  const lngRad = (lng * Math.PI) / 180;
+  const cosLat = Math.cos(latRad);
+  return [
+    cosLat * Math.cos(lngRad),
+    cosLat * Math.sin(lngRad),
+    Math.sin(latRad),
+  ];
+}
+
+function dot3(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function cross3(a: Vec3, b: Vec3): Vec3 {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function length3(a: Vec3): number {
+  return Math.hypot(a[0], a[1], a[2]);
+}
+
+function scale3(a: Vec3, factor: number): Vec3 {
+  return [a[0] * factor, a[1] * factor, a[2] * factor];
+}
+
+function angularDistanceKm(a: Vec3, b: Vec3): number {
+  return Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))) * EARTH_RADIUS_KM;
+}
+
+function distancePointToArcKm(p: Vec3, a: Vec3, b: Vec3): number {
+  const normal = cross3(a, b);
+  const normalLength = length3(normal);
+  if (normalLength < 1e-15) {
+    return Math.min(angularDistanceKm(p, a), angularDistanceKm(p, b));
+  }
+  const unitNormal = scale3(normal, 1 / normalLength);
+  const pDotNormal = dot3(p, unitNormal);
+  const projected = scale3(unitNormal, -pDotNormal);
+  const projectedPoint: Vec3 = [
+    p[0] + projected[0],
+    p[1] + projected[1],
+    p[2] + projected[2],
+  ];
+  const projectedLength = length3(projectedPoint);
+  if (projectedLength > 1e-12) {
+    const q = scale3(projectedPoint, 1 / projectedLength);
+    const arcAngle = Math.acos(Math.max(-1, Math.min(1, dot3(a, b))));
+    const qaAngle = Math.acos(Math.max(-1, Math.min(1, dot3(a, q))));
+    const qbAngle = Math.acos(Math.max(-1, Math.min(1, dot3(b, q))));
+    if (qaAngle <= arcAngle + 1e-9 && qbAngle <= arcAngle + 1e-9) {
+      return angularDistanceKm(p, q);
+    }
+  }
+  return Math.min(angularDistanceKm(p, a), angularDistanceKm(p, b));
+}
+
+function distanceToBoundaryKm(
+  lat: number,
+  lng: number,
+  boundary: BountyBoundaryGeoJson,
+): number {
+  const point = latLngToUnitVector(lat, lng);
+  const polygons =
+    boundary.type === "Polygon" ? [boundary.coordinates] : boundary.coordinates;
+  let minDistance = Number.POSITIVE_INFINITY;
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      for (let i = 0; i < ring.length - 1; i += 1) {
+        const [lngA, latA] = ring[i];
+        const [lngB, latB] = ring[i + 1];
+        const distance = distancePointToArcKm(
+          point,
+          latLngToUnitVector(latA, lngA),
+          latLngToUnitVector(latB, lngB),
+        );
+        if (distance < minDistance) {
+          minDistance = distance;
+        }
+      }
+    }
+  }
+  return minDistance;
+}
+
 export type BountyBoundaryCheckParams = {
   lat: number;
   lng: number;
@@ -247,10 +339,20 @@ export function isPointWithinBountyBoundary(
       };
     }
     const withinBoundary = isPointInGeoJsonBoundary(lat, lng, parsed.data);
+    if (withinBoundary) {
+      return {
+        withinBoundary,
+        distanceFromCenterKm,
+        distanceOutsideKm: 0,
+      };
+    }
+    const boundaryDistanceKm = distanceToBoundaryKm(lat, lng, parsed.data);
     return {
       withinBoundary,
       distanceFromCenterKm,
-      distanceOutsideKm: withinBoundary ? 0 : circleOutsideKm,
+      distanceOutsideKm: Number.isFinite(boundaryDistanceKm)
+        ? Math.max(0, boundaryDistanceKm)
+        : circleOutsideKm,
     };
   }
 

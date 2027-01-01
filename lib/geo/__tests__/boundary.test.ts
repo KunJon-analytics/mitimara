@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bountyBoundaryGeoJsonSchema,
+  haversineDistanceKm,
   isPointInGeoJsonBoundary,
   isPointWithinBountyBoundary,
   type BountyBoundaryGeoJson,
@@ -336,6 +337,35 @@ describe("isPointWithinBountyBoundary", () => {
       boundaryGeoJson: boundary,
     });
     expect(insideCircleOutsidePolygon.withinBoundary).toBe(false);
+  });
+
+  it("computes a positive distance to the nearest polygon edge when inside the circle but outside the polygon", () => {
+    const boundary: BountyBoundaryGeoJson = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [0.005, 0],
+          [0.02, 0],
+          [0.02, 0.02],
+          [0.005, 0.02],
+          [0.005, 0],
+        ],
+      ],
+    };
+    const result = isPointWithinBountyBoundary({
+      lat: 0,
+      lng: 0,
+      centerLatitude: 0,
+      centerLongitude: 0,
+      radius: 100,
+      boundaryGeoJson: boundary,
+    });
+    expect(result.withinBoundary).toBe(false);
+    expect(result.distanceOutsideKm).toBeGreaterThan(0);
+    expect(result.distanceOutsideKm).toBeCloseTo(
+      haversineDistanceKm(0, 0, 0, 0.005),
+      3,
+    );
   });
 
   it("fails closed when boundaryGeoJson is malformed", () => {

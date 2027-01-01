@@ -5,6 +5,7 @@ import {
   cellToParent,
   cellsToMultiPolygon,
   getHexagonAreaAvg,
+  getHexagonEdgeLengthAvg,
   getResolution,
   greatCircleDistance,
   gridDisk,
@@ -30,6 +31,7 @@ const CIRCLE_VERTEX_COUNT = 64;
 const CIRCLE_BUFFER_FACTOR = 1.02;
 const EARTH_RADIUS_KM = 6371.007180918475;
 const MAX_INITIAL_CELL_ESTIMATE = MAX_BOUNTY_H3_CELLS * 50;
+const MAX_EDGE_SAMPLE_STEPS = 2000;
 
 export type { BountyBoundaryGeoJson } from "./boundary";
 
@@ -148,14 +150,19 @@ export function getPublicLocation(
   tree: PublicTreeLocationInput,
 ): PublicTreeLocation {
   assertValidCoordinates(tree.latitude, tree.longitude);
+  const computedRes9 = latLngToCell(
+    tree.latitude,
+    tree.longitude,
+    RES_PRIVACY,
+  );
   const existingRes9 =
     typeof tree.h3Res9 === "string" &&
     isValidCell(tree.h3Res9) &&
-    getResolution(tree.h3Res9) === RES_PRIVACY
+    getResolution(tree.h3Res9) === RES_PRIVACY &&
+    tree.h3Res9 === computedRes9
       ? tree.h3Res9
       : null;
-  const h3Res9 =
-    existingRes9 ?? latLngToCell(tree.latitude, tree.longitude, RES_PRIVACY);
+  const h3Res9 = existingRes9 ?? computedRes9;
   const isPublicExactPin = tree.isPublicExactPin === true;
 
   let latitude = tree.latitude;
@@ -245,6 +252,107 @@ function guardPolygonSize(
   }
 }
 
+function interpolateGreatCircle(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+  fraction: number,
+): [number, number] {
+  if (fraction <= 0) return [lat1, lng1];
+  if (fraction >= 1) return [lat2, lng2];
+
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const toDeg = (value: number) => (value * 180) / Math.PI;
+  const phi1 = toRad(lat1);
+  const lam1 = toRad(lng1);
+  const phi2 = toRad(lat2);
+  const lam2 = toRad(lng2);
+
+  const cosPhi1 = Math.cos(phi1);
+  const cosPhi2 = Math.cos(phi2);
+  const x1 = cosPhi1 * Math.cos(lam1);
+  const y1 = cosPhi1 * Math.sin(lam1);
+  const z1 = Math.sin(phi1);
+  const x2 = cosPhi2 * Math.cos(lam2);
+  const y2 = cosPhi2 * Math.sin(lam2);
+  const z2 = Math.sin(phi2);
+
+  const dot = Math.max(-1, Math.min(1, x1 * x2 + y1 * y2 + z1 * z2));
+  const omega = Math.acos(dot);
+  if (omega < 1e-9 || Math.PI - omega < 1e-9) {
+    return [
+      lat1 + (lat2 - lat1) * fraction,
+      lng1 + (lng2 - lng1) * fraction,
+    ];
+  }
+
+  const sinOmega = Math.sin(omega);
+  if (Math.abs(sinOmega) < 1e-12) {
+    return [
+      lat1 + (lat2 - lat1) * fraction,
+      lng1 + (lng2 - lng1) * fraction,
+    ];
+  }
+  const weight1 = Math.sin((1 - fraction) * omega) / sinOmega;
+  const weight2 = Math.sin(fraction * omega) / sinOmega;
+  const x = weight1 * x1 + weight2 * x2;
+  const y = weight1 * y1 + weight2 * y2;
+  const z = weight1 * z1 + weight2 * z2;
+  const norm = Math.hypot(x, y, z);
+  if (!Number.isFinite(norm) || norm <= 0) {
+    return [
+      lat1 + (lat2 - lat1) * fraction,
+      lng1 + (lng2 - lng1) * fraction,
+    ];
+  }
+  const nx = x / norm;
+  const ny = y / norm;
+  const nz = z / norm;
+  return [
+    toDeg(Math.atan2(nz, Math.hypot(nx, ny))),
+    toDeg(Math.atan2(ny, nx)),
+  ];
+}
+
+function addEdgeSeedCells(
+  ring: readonly [number, number][],
+  resolution: number,
+  spacingKm: number,
+  seedCells: Set<string>,
+): void {
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const [lng1, lat1] = ring[i];
+    const [lng2, lat2] = ring[i + 1];
+    const edgeKm = greatCircleDistance([lat1, lng1], [lat2, lng2], "km");
+    if (!Number.isFinite(edgeKm) || edgeKm <= 0) {
+      continue;
+    }
+    const steps = Math.max(1, Math.ceil(edgeKm / spacingKm));
+    if (steps > MAX_EDGE_SAMPLE_STEPS) {
+      throw new H3CoverageLimitError(
+        `Polygon edge is too long to sample safely at resolution ${resolution}`,
+      );
+    }
+    for (let step = 0; step <= steps; step += 1) {
+      const fraction = step / steps;
+      const [sampleLat, sampleLng] = interpolateGreatCircle(
+        lat1,
+        lng1,
+        lat2,
+        lng2,
+        fraction,
+      );
+      seedCells.add(latLngToCell(sampleLat, sampleLng, resolution));
+      if (seedCells.size > MAX_BOUNTY_H3_CELLS) {
+        throw new H3CoverageLimitError(
+          `Polygon edge sampling exceeds ${MAX_BOUNTY_H3_CELLS} cells at resolution ${resolution}`,
+        );
+      }
+    }
+  }
+}
+
 function polygonToCellsSafe(
   rings: [number, number][][],
   resolution: number,
@@ -270,6 +378,9 @@ export function polygonToCoverageCells(
 
   const interior = new Set<string>();
   const vertexCells = new Set<string>();
+  const rawSpacingKm = getHexagonEdgeLengthAvg(resolution, "km") / 2;
+  const spacingKm =
+    Number.isFinite(rawSpacingKm) && rawSpacingKm > 0 ? rawSpacingKm : 0.5;
 
   for (const polygon of polygons) {
     guardPolygonSize(polygon, resolution);
@@ -277,6 +388,7 @@ export function polygonToCoverageCells(
       for (const [lng, lat] of ring) {
         vertexCells.add(latLngToCell(lat, lng, resolution));
       }
+      addEdgeSeedCells(ring, resolution, spacingKm, vertexCells);
     }
     const cells = polygonToCellsSafe(polygon, resolution);
     for (const cell of cells) {
