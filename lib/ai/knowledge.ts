@@ -9,6 +9,7 @@ import {
   TREE_RECOMMENDATION_COST,
   epochEconomyConfig,
   epochShareWeights,
+  getVerificationQuorum,
   localBountyLogicConfig,
   operationalPointsConfig,
   subscriptionConfig,
@@ -80,7 +81,7 @@ ${siteConfig.name} is live on Pi Mainnet${countryPhrase}. Release 1 (Verificatio
   - Serve on a Steward Jury: ${trustTierConfig.baseStakes.JURY_VERIFY} base points.
 - Flat operational fees are not scaled by Trust Tier:
   - Request an AI Tree Recommendation: ${TREE_RECOMMENDATION_COST} points, non-refundable on completion and free while Supporter recommendation credits remain.
-  - Create a Local Bounty: ${localBountyLogicConfig.minCreatorPoints} points (refunded on completed deposit).
+  - Create a Local Bounty: ${localBountyLogicConfig.minCreatorPoints} points (refunded on completed deposit; requires Trust Score >= ${localBountyLogicConfig.minCreatorTrustScore} and a non-RESTRICTED tier; Supporter points cannot bypass this gate).
 - Refills: an authentic planting adds +${operationalPointsConfig.plantingRefill} points, and a completed local verification adds +${operationalPointsConfig.verifyRefill} point. Refills and activity earnings are soft-capped at a ${operationalPointsConfig.activitySoftCap}-point balance: top-ups pause at ${operationalPointsConfig.activitySoftCap} points and resume when the balance drops below ${operationalPointsConfig.activitySoftCap}.
 - Rescue refill: if your balance drops below ${operationalPointsConfig.rescueRefillAmount} points, you have 0 pending Trees, and you are not RESTRICTED, you can claim a +${operationalPointsConfig.rescueRefillAmount} rescue refill once every ${operationalPointsConfig.rescueRefillCooldownDays} days.
 
@@ -109,19 +110,30 @@ Operational points are earned for operating and do not convert to Pi. The legacy
 Epoch Share weights:
 ${shareWeightLines}
 
+Per-epoch rule snapshots: each Reward Epoch stores a database snapshot of its active caps, thresholds, and share weights when it opens. Rule changes are announced in a 7-day changelog and take effect at the next Epoch; an open Epoch is never recalculated retroactively.
+
 ## Local Bounties and Survival Escrow
 
-- Creating a Local Bounty costs ${localBountyLogicConfig.minCreatorPoints} operational points (refunded on completed deposit).
+- Creating a Local Bounty costs ${localBountyLogicConfig.minCreatorPoints} operational points (refunded on completed deposit) and requires Trust Score >= ${localBountyLogicConfig.minCreatorTrustScore} and a non-RESTRICTED tier; Supporter points cannot bypass this gate.
 - Every deposit pays a ${percent(localBountyLogicConfig.tax)} deposit tax into the Revenue Pots; ${percent(1 - localBountyLogicConfig.tax)} net enters the bounty escrow.
 - Survival Escrow is the default for bounties of ${survivalEscrowConfig.defaultMinPi} Pi or more and unlocks in three tranches: ${percent(survivalEscrowConfig.trancheFractions.PLANTING)} at the bounty end date, ${percent(survivalEscrowConfig.trancheFractions.SURVIVAL_90D)} ${survivalEscrowConfig.day90UnlockOffsetDays} days after the end date, and ${percent(survivalEscrowConfig.trancheFractions.SURVIVAL_365D)} ${survivalEscrowConfig.day365UnlockOffsetDays} days after the end date.
-- Bounties under ${survivalEscrowConfig.defaultMinPi} Pi may use QUICK_PLANTING. Trees planted inside a Local Bounty mint 0 WORK or REFERRAL Epoch Shares.
+- Bounties under ${survivalEscrowConfig.defaultMinPi} Pi may use QUICK_PLANTING, capped at ${localBountyLogicConfig.maxActiveQuickPlantingPer30d} active or recent QUICK_PLANTING bounty per creator per ${localBountyLogicConfig.quickPlantingWindowDays} days. Trees planted inside a Local Bounty mint 0 WORK or REFERRAL Epoch Shares.
+- Auto-Replant Rollover is the default for empty SURVIVAL_90D and SURVIVAL_365D tranches of at least ${survivalEscrowConfig.minRolloverPi} Pi: up to ${survivalEscrowConfig.maxRolloverCycles} tax-exempt (0% deposit tax) linked child SURVIVAL_ESCROW bounties in the same area, with a fresh ${survivalEscrowConfig.minRolloverWindowDays}-${survivalEscrowConfig.maxRolloverWindowDays} day window; parent unlock dates never shift, and final-cycle empty tranches sweep to the Planter / Verifier Rewards Pot.
+- Opt-in global sweep: creators can set sweepEmptyTranchesToGlobal at creation to skip rollover and sweep empty survival tranches directly to the Planter / Verifier Rewards Pot. PLANTING tranche empties, dust under ${survivalEscrowConfig.minRolloverPi} Pi, all-claimed dust, and QUICK_PLANTING remainders always sweep to the Planter / Verifier Rewards Pot.
 
 ## Verification, Trust Tiers, and Policing
 
 - A Tree has up to ${treeLogicConfig.maxNoOfTreeEvidences} evidence items and up to ${treeLogicConfig.maxNoOfTreeVerifications} verifications. The authentic quorum is ${CUTOFF_VERIFICATIONS}-of-${treeLogicConfig.maxNoOfTreeVerifications}.
-- Unverified Trees are discoverable within ${treeLogicConfig.maxVerifierDistance} km. Local verification must happen within ${verificationV2Config.maxPhysicalVerifyMeters} m of the Tree, with a fresh photo.
+- New Trees must be more than ${verificationV2Config.minTreeSpacingMeters} m from any existing active Tree.
+- Unverified Trees are discoverable within ${treeLogicConfig.maxVerifierDistance} km. Local verification must happen within ${verificationV2Config.maxPhysicalVerifyMeters} m of the Tree (adaptive up to ${verificationV2Config.adaptiveMaxPhysicalVerifyMeters} m only when device-reported GPS accuracy is worse than ${verificationV2Config.adaptiveGpsAccuracyThresholdMeters} m), with a fresh photo and server-checked GPS telemetry (accuracy, altitude, speed) plus spoof flags (exact integer coordinates, zero GPS accuracy, impossible travel over ${verificationV2Config.maxTravelSpeedKmh} km/h, IP-country mismatch) that route to Steward Jury.
+- pHash checks: duplicate photos within pHash distance ${verificationV2Config.phashDuplicateMaxDistance} or less are rejected, verifier photos must be more than ${verificationV2Config.phashVerifierMinDistance} away, and a missing perceptual hash (PHASH_MISSING) routes the milestone to Steward Jury instead of skipping dedup.
+- AI vision pre-screen is PII-free and uses a secondary fallback vision model. Outages fail closed: up to ${verificationV2Config.aiScreenMaxAttempts} attempts with retry backoff, then the milestone routes to Steward Jury with the AI_UNVERIFIED flag (a stalled screen over 1 hour routes the same way). A rejection at confidence ${verificationV2Config.aiRejectConfidenceThreshold} or higher gets 1 free re-upload within ${verificationV2Config.aiRejectGraceHours} hours or 1 Policing Point contest to Steward Jury.
+- Verifier fresh photos are checked for Day-0 visual continuity against the planter's prior verified images; a mismatch or unavailable continuity check escalates to Steward Jury.
+- Rural wide-angle landmark: when no other verifier has verified within ${verificationV2Config.sparseAreaVerifierRadiusMeters / 1000} km in the last 90 days, PLANTING requests a wide-angle landmark photo; rural planter Epoch Share weights remain full ${epochShareWeights.planting} / ${epochShareWeights.survival90d} / ${epochShareWeights.survival365d}.
 - Verification windows: SURVIVAL_90D opens on day ${survivalWindowConfig.day90OpenDays} and closes on day ${survivalWindowConfig.day90CloseDays}; SURVIVAL_365D opens on day ${survivalWindowConfig.day365OpenDays} and closes on day ${survivalWindowConfig.day365CloseDays}.
-- Trust Score range is ${trustTierConfig.minScore}-${trustTierConfig.maxScore}; new Users start at ${trustTierConfig.defaultScore}.
+- Steward Jury: STEWARD and GUARDIAN tiers, ${getVerificationQuorum(verificationV2Config.juryQuorumMaxVerifications)}-of-${verificationV2Config.juryQuorumMaxVerifications} blind quorum, ${verificationV2Config.juryAssignmentTtlMinutes}-minute assignment TTL, ${percent(verificationV2Config.honeypotRate)} Honeypot Audits (${percent(verificationV2Config.collusionFlaggedHoneypotRate)} for collusion-flagged Stewards).
+- Nightly collusion-ring detection flags clusters of ${verificationV2Config.collusionClusterMinSize}-${verificationV2Config.collusionClusterMaxSize} users with more than ${percent(verificationV2Config.collusionClusterInternalRatio)} internal verification edges over 30 days: ${percent(verificationV2Config.collusionFlaggedJuryRouteRate)} of flagged planter milestones route to an out-of-cluster Steward Jury, flagged jurors receive ${percent(verificationV2Config.collusionFlaggedHoneypotRate)} Honeypot Audits (doubled from ${percent(verificationV2Config.honeypotRate)}), and flags expire after ${verificationV2Config.collusionClusterFlagDays} days.
+- Trust Score range is ${trustTierConfig.minScore}-${trustTierConfig.maxScore}; new Users start at ${trustTierConfig.defaultScore}. Creating a Local Bounty requires Trust Score >= ${localBountyLogicConfig.minCreatorTrustScore} and a non-RESTRICTED tier; Supporter points cannot bypass this gate.
 ${tierLines}
 - Policing requires at least ${MIN_POLICING_POINTS} Policing Point and rewards ${POLICING_REWARDS} Policing Points.`;
 

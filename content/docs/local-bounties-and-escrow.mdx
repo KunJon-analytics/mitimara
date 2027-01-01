@@ -1,7 +1,8 @@
 ---
 title: "Local Bounties and Survival Escrow"
 publishedAt: "2026-12-28"
-summary: "How geographically bounded Local Bounties are funded, taxed 10% into Revenue Pots, and settled through Survival Escrow tranches unlocking at the bounty end date, +120 days, and +410 days."
+updatedAt: "2027-01-01"
+summary: "How geographically bounded Local Bounties are gated by Trust Score 40, funded, taxed 10% into Revenue Pots, settled through Survival Escrow tranches unlocking at the bounty end date, +120 days, and +410 days, and rolled into tax-exempt Auto-Replant child bounties by default."
 order: "3"
 category: "Bounties"
 ---
@@ -13,8 +14,10 @@ A Local Bounty is a geographically bounded, time-limited Pi reward pool funded b
 ## Creating a Local Bounty
 
 - **Cost to create:** a **5-point** operational Ecosystem Points creation stake is debited when the bounty is created and refunded when the Pi deposit completes, for a net cost of **0 points**.
+- **Trust Score gate:** the creator must have a Trust Score of **40 or higher** and must not be in the `RESTRICTED` tier. Supporter points from the 1 Pi subscription cannot bypass this gate.
 - **Bounded by place and time:** every bounty covers a defined geographic area and a defined end date. Trees outside the boundary or planted after the end date do not claim from that bounty.
 - **Funded in Pi:** the creator deposits Pi into the bounty. The deposit settles as a Pi Payment before the bounty can accept claims.
+- **Quick Planting frequency cap:** each creator may hold at most **1 active or recent** `QUICK_PLANTING` bounty per **30 days**.
 - **Creators cannot participate:** a Local Bounty creator cannot plant Trees inside their own bounty, submit verification photos or local/legacy verifications, sit on a Steward Jury for its Trees, or receive its Trees through nearby checks. Creators can track progress, while other participants plant and check Trees.
 
 ## The 10% Deposit Tax
@@ -37,9 +40,18 @@ So a 100 Pi deposit pays 10 Pi in deposit tax, then escrows 90 Pi: 27 Pi unlocks
 
 A tranche does not open for claims or sweeping while any unarchived Tree in that stage — or an upstream stage it depends on — is still waiting on AI screening, local checks, or Steward Jury review, or has an open survival evidence window. This keeps payouts and sweeps from running while a Tree's outcome is still in question. Abandoned `AWAITING_EVIDENCE` planting submissions with no open survival window do not freeze a bounty.
 
-### Empty tranches sweep cleanly
+### Auto-Replant Rollover for empty survival tranches (default)
 
-If a survival tranche has no eligible verified Trees — for example, nobody's Tree survived to 90 days — that tranche does not sit locked forever. Empty survival tranches **sweep to the Planter / Verifier Rewards Pot**, where they fund future Reward Epochs for open-world planters and verifiers. Empty `PLANTING` tranches sweep the same way, and once every active participant in a tranche (or in a `QUICK_PLANTING` bounty) has claimed, any `QUICK_PLANTING` remainder and rounding dust left after those claims also sweep to the Planter / Verifier Rewards Pot. Active participant shares stay reserved for their participants until claimed.
+If an unlocked survival tranche (`SURVIVAL_90D` or `SURVIVAL_365D`) has no eligible verified Trees — for example, nobody's Tree survived to 90 days — that tranche does not sit locked forever and does not automatically leave the sponsor's area. By default, **Auto-Replant Rollover** creates a linked tax-exempt child `SURVIVAL_ESCROW` bounty in the same area for the same creator:
+
+- The rolled amount must be at least **1 Pi**. The child bounty carries a **0% deposit tax** (no double taxation) and a fresh end date derived from the parent's duration, clamped to **14–90 days**.
+- Rollover is bounded to **2 rollover cycles**. When the second-cycle child still has an empty survival tranche, that tranche sweeps to the Planter / Verifier Rewards Pot.
+- The parent bounty's original unlock dates and already-swept accounting never shift; the rolled amount is recorded against the parent and the child is labeled as a Replant bounty in the same neighborhood.
+- A creator can opt into global sweeping at creation by checking **"sweep empty tranches to global pot"** (`sweepEmptyTranchesToGlobal`). With that option enabled, empty survival tranches skip rollover and sweep directly to the Planter / Verifier Rewards Pot.
+
+### What still sweeps to the global pot
+
+Empty `PLANTING` tranches, amounts below the **1 Pi** rollover floor, rounding dust left after all active participants claim, and `QUICK_PLANTING` remainders sweep to the Planter / Verifier Rewards Pot. Active participant shares stay reserved for their participants until claimed. `QUICK_PLANTING` remainder sweeps only after every active participant has claimed and the end date has passed.
 
 ### No Track 2 shares on bounty Trees
 
@@ -49,7 +61,7 @@ Local Bounty Trees mint **0 Track 2 `WORK` or `REFERRAL` Epoch Shares**; referra
 
 Bounties **under 10 Pi** may optionally use `QUICK_PLANTING` instead of Survival Escrow. Quick Planting settles against the verified `PLANTING` milestone without the 120-day and 410-day survival tranches. It exists for small, fast, neighborhood drives where staging payouts over a year would cost more attention than the bounty is worth.
 
-Survival Escrow remains the default and required mode at 10 Pi and above.
+Quick Planting is capped at **1 active or recent** `QUICK_PLANTING` bounty per creator per **30 days**. Survival Escrow remains the default and required mode at 10 Pi and above.
 
 ## High-Value Bounty Escalation
 

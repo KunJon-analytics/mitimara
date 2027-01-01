@@ -1,7 +1,8 @@
 ---
 title: "Policing and Disputes"
 publishedAt: "2026-12-28"
-summary: "Policing Points, Tree Reports, the 3-member Dispute Panel, and 10% Honeypot Audits for Steward Jurors — what each outcome pays, refunds, and costs in Trust Score."
+updatedAt: "2027-01-01"
+summary: "Policing Points, Tree Reports, the 3-member Dispute Panel, 10% Honeypot Audits (20% for collusion-flagged Stewards), and nightly collusion-ring detection with out-of-cluster Steward Jury routing."
 order: "4"
 category: "Integrity"
 ---
@@ -47,7 +48,7 @@ Each Tree Report targets one settled Tree Milestone — `PLANTING`, `SURVIVAL_90
 
 Honeypot Audits are anonymized, known-outcome calibration cases injected into the Steward Jury queue.
 
-- **Injection rate:** **10%** of jury cases.
+- **Injection rate:** **10%** of jury cases. For Stewards flagged in a collusion ring, the Honeypot rate doubles to **20%**.
 - **Pass:** **+3 Trust Score** and **3 `WORK` Epoch Shares** for careful inspection.
 - **Fail:** **−15 Trust Score**.
 - **Suspension:** **2 failed audits within 30 days** suspends the juror from Steward Jury duty for **30 days**.
@@ -60,6 +61,15 @@ Two standing limits protect local verification and jury votes from quiet collusi
 
 - **Pairwise cap:** any single verifier–planter pair is limited to **3 pairwise verifications per 30 days**.
 - **Referral exclusion:** a User cannot verify a Tree planted by someone they referred, and panelists and jurors are excluded from cases involving their own referrals and plantings.
+
+### Nightly Collusion-Ring Detection
+
+Every night, the verification graph from the last **30 days** is scanned for closed rings:
+
+- **Ring threshold:** a cluster of **3–10 users** whose internal verification edges make up more than **70%** of all edges touching that cluster is flagged as a collusion ring.
+- **Flag duration:** flags last **30 days** and clear automatically on expiry. A flag never changes Trust Score, tier, or suspension state by itself.
+- **Out-of-cluster Steward Jury:** **50%** of milestones from a flagged planter that would otherwise open for local verification are routed to the blind Steward Jury instead. Jury assignment excludes Stewards in the same flagged cluster, keeping the panel out-of-cluster.
+- **Doubled Honeypot Audits:** flagged jurors receive **20%** Honeypot Audits (double the standard **10%** rate) while their flag is active.
 
 These rules apply everywhere — open-world Trees, Local Bounty Trees, and jury cases alike.
 
