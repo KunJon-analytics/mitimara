@@ -27,9 +27,11 @@ const OPTIONAL_AI_ENV_VARS = [
   "AI_CHAT_MODEL",
   "AI_RECOMMENDATION_MODEL",
   "AI_VISION_MODEL",
+  "AI_VISION_FALLBACK_MODEL",
   "OPENROUTER_CHAT_MODEL",
   "OPENROUTER_RECOMMENDATION_MODEL",
   "OPENROUTER_VISION_MODEL",
+  "OPENROUTER_VISION_FALLBACK_MODEL",
   "PINECONE_NAMESPACE",
 ] as const;
 
@@ -168,5 +170,28 @@ describe("CLI re-indexer script wiring", () => {
 
     expect(imports).toEqual(["@/lib/ai"]);
     expect(source).toContain("knowledgeIndexer");
+  });
+});
+
+describe("AI vision retry queue wiring", () => {
+  it("registers the retry cron and uses attempt-scoped screening idempotency", () => {
+    const retryFunction = readSource(
+      "inngest/functions/trees/retry-ai-screening.ts",
+    );
+    expect(retryFunction).toContain('cron: "*/5 * * * *"');
+    expect(retryFunction).toContain("treeWorkers.retryAiScreening(");
+
+    const routeSource = readSource("app/api/inngest/route.ts");
+    expect(routeSource).toContain("retryAiScreening");
+    expect(routeSource).toContain(
+      "inngest/functions/trees/retry-ai-screening",
+    );
+
+    const screenSource = readSource(
+      "inngest/functions/trees/screen-milestone.ts",
+    );
+    expect(screenSource).toMatch(
+      /idempotency:\s*'event\.data\.milestoneId \+ ":" \+ event\.data\.mediaId \+ ":" \+ \(event\.data\.attempt \?\? 0\)'/,
+    );
   });
 });

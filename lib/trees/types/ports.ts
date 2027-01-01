@@ -1,4 +1,4 @@
-import type { MediaStorage } from "@/lib/media/types";
+import type { CaptureWarningCode, MediaStorage } from "@/lib/media/types";
 import type { TreeVisionScreener } from "@/lib/ai/types";
 import type { GeocoderPort } from "@/lib/payments/types";
 
@@ -6,6 +6,7 @@ import type {
   AiScreenVerdict,
   DisputePanelAssignmentDto,
   DisputePanelVoteResult,
+  DueAiScreening,
   EscalateUnverifiedResult,
   EvidenceAuthSnapshot,
   ExifStatus,
@@ -153,6 +154,7 @@ export type TreeLifecycleStorePort = Readonly<{
       exifTakenAt: Date | null;
       exifLat: number | null;
       exifLng: number | null;
+      captureWarnings?: readonly CaptureWarningCode[];
     },
     now: Date,
   ): Promise<
@@ -196,6 +198,9 @@ export type TreeLifecycleStorePort = Readonly<{
       exifLat: number | null;
       exifLng: number | null;
       distanceMeters: number;
+      captureWarnings?: readonly CaptureWarningCode[];
+      aiContinuityMatched?: boolean | null;
+      aiContinuityCheckedAt?: Date | null;
     },
     now: Date,
   ): Promise<TreeResult<LocalVerificationSubmissionResult>>;
@@ -356,7 +361,7 @@ export type TreeWorkerStorePort = Readonly<{
   applyMilestoneScreen(
     milestoneId: string,
     result: Readonly<{
-      route: "AI_REJECTED" | "OPEN_LOCAL";
+      route: "AI_REJECTED" | "OPEN_LOCAL" | "OPEN_JURY" | "AI_PENDING_RETRY";
       verdict: AiScreenVerdict;
       confidence: number | null;
       summary: string;
@@ -365,6 +370,10 @@ export type TreeWorkerStorePort = Readonly<{
     now: Date,
     mediaId?: string,
   ): Promise<MilestoneScreenApplyResult>;
+  listDueAiScreenings(
+    now: Date,
+    limit?: number,
+  ): Promise<readonly DueAiScreening[]>;
   escalateUnverifiedMilestones(now: Date): Promise<EscalateUnverifiedResult>;
   openSurvivalWindows(now: Date): Promise<OpenSurvivalWindowsResult>;
   expireStaleJuryAssignments(now: Date): Promise<ExpireStaleJuryResult>;
@@ -541,7 +550,11 @@ export type TreeWorkers = Readonly<{
     milestoneId: string,
     steps: TreeStepPort,
     mediaId?: string,
+    attempt?: number,
   ): Promise<MilestoneScreenApplyResult>;
+  retryAiScreening(
+    steps: TreeStepPort,
+  ): Promise<{ requeuedCount: number }>;
   escalateUnverifiedMilestones(
     steps: TreeStepPort,
   ): Promise<EscalateUnverifiedResult>;

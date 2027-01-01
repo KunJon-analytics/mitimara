@@ -1,33 +1,40 @@
 import { z } from "zod";
 import { verificationV2Config } from "@/config/rules";
+import type { MilestoneStage } from "@/generated/prisma/enums";
 
 import type {
+  AiModelRole,
   AiProviderId,
-  AiTaskRole,
   AiVisionScreenOutput,
   ResolvedAiConfig,
+  VisionScreenRoute,
 } from "../types";
 
 export const DEFAULT_CHAT_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 export const DEFAULT_RECOMMENDATION_MODEL = "z-ai/glm-5.3:free";
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_VISION_FALLBACK_MODEL_OPENROUTER =
+  "google/gemma-4-26b-a4b-it:free";
+export const DEFAULT_VISION_FALLBACK_MODEL_NANOGPT = "qwen/qwen3.8-flash";
 export const DEFAULT_PINECONE_NAMESPACE = "mitimura-testnet";
 export const DEFAULT_AI_PROVIDER: AiProviderId = "openrouter";
 export const DEFAULT_NANOGPT_BASE_URL = "https://api.nano-gpt.com/api/v1";
 export const CLOUDINARY_VISION_TRANSFORM = "c_limit,w_1024,h_1024,q_auto:good";
 
 export const AI_PROVIDER_DEFAULT_MODELS: Readonly<
-  Record<AiProviderId, Readonly<Record<AiTaskRole, string>>>
+  Record<AiProviderId, Readonly<Record<AiModelRole, string>>>
 > = Object.freeze({
   openrouter: Object.freeze({
     chat: DEFAULT_CHAT_MODEL,
     recommendation: DEFAULT_RECOMMENDATION_MODEL,
     vision: DEFAULT_VISION_MODEL,
+    visionFallback: DEFAULT_VISION_FALLBACK_MODEL_OPENROUTER,
   }),
   nanogpt: Object.freeze({
     chat: "deepseek/deepseek-v4.1-flash-1214",
     recommendation: "openai/gpt-6-luna",
     vision: "google/gemini-3.5-flash-lite",
+    visionFallback: DEFAULT_VISION_FALLBACK_MODEL_NANOGPT,
   }),
 });
 
@@ -36,9 +43,11 @@ export type ResolveAiConfigInput = Readonly<{
   AI_CHAT_MODEL?: string;
   AI_RECOMMENDATION_MODEL?: string;
   AI_VISION_MODEL?: string;
+  AI_VISION_FALLBACK_MODEL?: string;
   OPENROUTER_CHAT_MODEL?: string;
   OPENROUTER_RECOMMENDATION_MODEL?: string;
   OPENROUTER_VISION_MODEL?: string;
+  OPENROUTER_VISION_FALLBACK_MODEL?: string;
   NANOGPT_BASE_URL?: string;
 }>;
 
@@ -72,7 +81,7 @@ export function resolveAiConfig(
     rawProvider === "nanogpt" ? "nanogpt" : DEFAULT_AI_PROVIDER;
 
   const roleOverrides: Record<
-    AiTaskRole,
+    AiModelRole,
     Readonly<{ ai?: string; openrouter?: string }>
   > = {
     chat: {
@@ -87,9 +96,13 @@ export function resolveAiConfig(
       ai: input.AI_VISION_MODEL,
       openrouter: input.OPENROUTER_VISION_MODEL,
     },
+    visionFallback: {
+      ai: input.AI_VISION_FALLBACK_MODEL,
+      openrouter: input.OPENROUTER_VISION_FALLBACK_MODEL,
+    },
   };
 
-  const resolveRoleModel = (role: AiTaskRole): string => {
+  const resolveRoleModel = (role: AiModelRole): string => {
     const overrides = roleOverrides[role];
     const aiOverride = trimmedNonEmpty(overrides.ai);
     if (aiOverride !== undefined) return aiOverride;
@@ -100,10 +113,11 @@ export function resolveAiConfig(
     return AI_PROVIDER_DEFAULT_MODELS[provider][role];
   };
 
-  const models: Record<AiTaskRole, string> = {
+  const models: Record<AiModelRole, string> = {
     chat: resolveRoleModel("chat"),
     recommendation: resolveRoleModel("recommendation"),
     vision: resolveRoleModel("vision"),
+    visionFallback: resolveRoleModel("visionFallback"),
   };
 
   const rawBaseUrl = trimmedNonEmpty(input.NANOGPT_BASE_URL);
@@ -194,12 +208,48 @@ export const aiVisionScreenSchema: z.ZodType<AiVisionScreenOutput> = z.object({
     .describe("Short explanation of the verdict, at most 240 characters"),
 });
 
+export const verifierContinuitySchema = z.object({
+  sameTree: z
+    .boolean()
+    .describe(
+      "Whether both photos depict the same tree/sapling and surrounding ground landmarks",
+    ),
+  summary: z
+    .string()
+    .max(240)
+    .optional()
+    .describe("Short explanation of the comparison, at most 240 characters"),
+});
+
+export type AiScreenRoutingOptions = Readonly<{
+  threshold?: number;
+  stage?: MilestoneStage;
+}>;
+
 export function decideAiScreenRouting(
   result: AiVisionScreenOutput | null,
-  threshold: number = verificationV2Config.aiRejectConfidenceThreshold,
-): "OPEN_LOCAL" | "AI_REJECTED" {
+  options?: number | AiScreenRoutingOptions,
+): VisionScreenRoute {
+  const resolved: AiScreenRoutingOptions =
+    typeof options === "number" ? { threshold: options } : (options ?? {});
+  const threshold =
+    resolved.threshold ?? verificationV2Config.aiRejectConfidenceThreshold;
+
+  if (result === null || typeof result !== "object") {
+    return "AI_PENDING_RETRY";
+  }
+
   if (
-    result?.verdict === "REJECT" &&
+    result.matchesPriorLandmark === false &&
+    (resolved.stage === undefined ||
+      resolved.stage === "SURVIVAL_90D" ||
+      resolved.stage === "SURVIVAL_365D")
+  ) {
+    return "OPEN_JURY";
+  }
+
+  if (
+    result.verdict === "REJECT" &&
     typeof result.confidence === "number" &&
     Number.isFinite(result.confidence) &&
     result.confidence >= threshold

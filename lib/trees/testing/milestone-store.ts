@@ -1,5 +1,9 @@
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import { isDuplicatePhash } from "@/lib/media/rules";
+import {
+  HIGH_RISK_JURY_WARNINGS,
+  type CaptureWarningCode,
+} from "@/lib/media/types";
 
 import {
   checkMilestoneQuorum,
@@ -192,6 +196,15 @@ export function createInMemoryMilestoneStore(
       )
       .sort((a, b) => a.id.localeCompare(b.id));
     const exifStatus: ExifStatus = images[0]?.exifStatus ?? "UNKNOWN";
+    const captureWarnings = new Set<string>();
+    for (const item of images) {
+      for (const warning of item.captureWarnings ?? []) {
+        captureWarnings.add(warning);
+      }
+      if (item.phash == null) {
+        captureWarnings.add("PHASH_MISSING");
+      }
+    }
     return {
       milestoneId: milestone.id,
       treeId: tree.id,
@@ -203,6 +216,7 @@ export function createInMemoryMilestoneStore(
       exifStatus,
       imageUrls: images.map((item) => item.url),
       priorImageUrls: priorImageUrlsFor(state, tree.id, milestone.stage),
+      captureWarnings: [...captureWarnings] as MilestoneScreeningContext["captureWarnings"],
       aiSummary: milestone.aiSummary,
     };
   }
@@ -222,6 +236,7 @@ export function createInMemoryMilestoneStore(
       exifTakenAt: Date | null;
       exifLat: number | null;
       exifLng: number | null;
+      captureWarnings?: readonly CaptureWarningCode[];
     },
     now: Date,
   ): Promise<TreeResult<AttachMilestoneEvidenceResult>> {
@@ -368,6 +383,9 @@ export function createInMemoryMilestoneStore(
           capturedLatitude: input.capturedLat,
           capturedLongitude: input.capturedLng,
           capturedAt: cloneDate(input.capturedAt),
+          captureWarnings: input.captureWarnings
+            ? [...input.captureWarnings]
+            : [],
         };
         state.media.set(newMediaId, mediaRecord);
 
@@ -381,6 +399,9 @@ export function createInMemoryMilestoneStore(
           rejectedAt: null,
           aiRawSignals: null,
           aiReuploadUsed,
+          aiAttempts: 0,
+          aiUnverifiedFlag: false,
+          aiNextRetryAt: null,
           updatedAt: cloneDate(now),
         });
 
@@ -539,13 +560,18 @@ export function createInMemoryMilestoneStore(
       }
     }
     const planterPhashes: string[] = [];
-    for (const item of state.media.values()) {
-      if (
-        item.treeId === tree.id &&
-        typeof item.phash === "string" &&
-        item.phash.length > 0
-      ) {
+    const planterImageUrls: string[] = [];
+    for (const item of [...state.media.values()].sort((a, b) =>
+      a.id.localeCompare(b.id),
+    )) {
+      if (item.treeId !== tree.id) {
+        continue;
+      }
+      if (typeof item.phash === "string" && item.phash.length > 0) {
         planterPhashes.push(item.phash);
+      }
+      if (item.type === "IMAGE" && item.url.length > 0) {
+        planterImageUrls.push(item.url);
       }
     }
     const bounty = tree.localBountyId
@@ -569,6 +595,7 @@ export function createInMemoryMilestoneStore(
       alreadyVerified,
       pairwiseCount30d,
       planterPhashes,
+      planterImageUrls,
       bountyCreatorId: bounty?.creatorId ?? null,
     };
   }
@@ -593,6 +620,9 @@ export function createInMemoryMilestoneStore(
       exifLat: number | null;
       exifLng: number | null;
       distanceMeters: number;
+      captureWarnings?: readonly CaptureWarningCode[];
+      aiContinuityMatched?: boolean | null;
+      aiContinuityCheckedAt?: Date | null;
     },
     now: Date,
   ): Promise<TreeResult<LocalVerificationSubmissionResult>> {
@@ -727,6 +757,21 @@ export function createInMemoryMilestoneStore(
           }
         }
 
+        const warningSet = new Set<string>(input.captureWarnings ?? []);
+        if (input.aiContinuityMatched === false) {
+          warningSet.add("AI_CONTINUITY_MISMATCH");
+        }
+        if (input.aiContinuityMatched === null) {
+          warningSet.add("AI_CONTINUITY_UNVERIFIED");
+        }
+        const captureWarnings = [...warningSet];
+        const requiresJuryEscalation = captureWarnings.some((warning) =>
+          HIGH_RISK_JURY_WARNINGS.has(warning as CaptureWarningCode),
+        );
+        const continuityUnverified =
+          input.aiContinuityMatched === false ||
+          input.aiContinuityMatched === null;
+
         const verificationId = state.nextId("mver", (candidate) =>
           state.milestoneVerifications.has(candidate),
         );
@@ -742,6 +787,11 @@ export function createInMemoryMilestoneStore(
           stakeDebited: stake,
           additionalInfo: input.additionalInfo ?? null,
           rewardSettled: false,
+          captureWarnings: captureWarnings as CaptureWarningCode[],
+          aiContinuityMatched: input.aiContinuityMatched ?? null,
+          aiContinuityCheckedAt: input.aiContinuityCheckedAt
+            ? cloneDate(input.aiContinuityCheckedAt)
+            : null,
           createdAt: cloneDate(now),
           updatedAt: cloneDate(now),
         };
@@ -769,6 +819,7 @@ export function createInMemoryMilestoneStore(
           capturedLatitude: input.capturedLat,
           capturedLongitude: input.capturedLng,
           capturedAt: cloneDate(input.capturedAt),
+          captureWarnings: captureWarnings as CaptureWarningCode[],
         });
         if (input.videoUrl && input.videoUrl.length > 0) {
           const videoId = state.nextId("media", (candidate) =>
@@ -784,6 +835,34 @@ export function createInMemoryMilestoneStore(
             milestoneId: null,
             milestoneVerificationId: verificationId,
           });
+        }
+
+        if (requiresJuryEscalation) {
+          state.milestones.set(milestone.id, {
+            ...milestone,
+            status: "OPEN_JURY",
+            escalatedJuryAt: cloneDate(now),
+            aiUnverifiedFlag: continuityUnverified,
+            updatedAt: cloneDate(now),
+          });
+          if (
+            milestone.stage === "PLANTING" &&
+            (tree.status === "PLANTED" || tree.status === "LISTED")
+          ) {
+            state.trees.set(tree.id, {
+              ...tree,
+              status: "VERIFYING",
+              updatedAt: cloneDate(now),
+            });
+          }
+          return {
+            ok: true,
+            verificationId,
+            milestoneId: milestone.id,
+            treeId: tree.id,
+            settled: false,
+            milestoneStatus: "OPEN_JURY",
+          };
         }
 
         const quorum = checkMilestoneQuorum(

@@ -101,11 +101,13 @@ describe("multi-provider AI configuration", () => {
         chat: "nvidia/nemotron-3.5-super-vl:free",
         recommendation: "z-ai/glm-5.3:free",
         vision: "google/gemini-2.5-flash",
+        visionFallback: "google/gemma-4-26b-a4b-it:free",
       },
       nanogpt: {
         chat: "deepseek/deepseek-v4.1-flash-1214",
         recommendation: "openai/gpt-6-luna",
         vision: "google/gemini-3.5-flash-lite",
+        visionFallback: "qwen/qwen3.8-flash",
       },
     });
     expect(AI_PROVIDER_DEFAULT_MODELS.openrouter.chat).toBe(DEFAULT_CHAT_MODEL);
@@ -124,6 +126,7 @@ describe("multi-provider AI configuration", () => {
         chat: "nvidia/nemotron-3.5-super-vl:free",
         recommendation: "z-ai/glm-5.3:free",
         vision: "google/gemini-2.5-flash",
+        visionFallback: "google/gemma-4-26b-a4b-it:free",
       },
       nanoGptBaseUrl: "https://api.nano-gpt.com/api/v1",
     });
@@ -136,9 +139,47 @@ describe("multi-provider AI configuration", () => {
         chat: "deepseek/deepseek-v4.1-flash-1214",
         recommendation: "openai/gpt-6-luna",
         vision: "google/gemini-3.5-flash-lite",
+        visionFallback: "qwen/qwen3.8-flash",
       },
       nanoGptBaseUrl: "https://api.nano-gpt.com/api/v1",
     });
+  });
+
+  it("resolves provider vision fallbacks with AI_VISION_FALLBACK_MODEL override and OpenRouter isolation", () => {
+    expect(AI_PROVIDER_DEFAULT_MODELS.nanogpt.visionFallback).toBe(
+      "qwen/qwen3.8-flash",
+    );
+    expect(AI_PROVIDER_DEFAULT_MODELS.openrouter.visionFallback).toBe(
+      "google/gemma-4-26b-a4b-it:free",
+    );
+    expect(
+      resolveAiConfig({ AI_PROVIDER: "nanogpt" }).models.visionFallback,
+    ).toBe("qwen/qwen3.8-flash");
+    expect(
+      resolveAiConfig({ AI_PROVIDER: "openrouter" }).models.visionFallback,
+    ).toBe("google/gemma-4-26b-a4b-it:free");
+
+    for (const provider of ["nanogpt", "openrouter"] as const) {
+      expect(
+        resolveAiConfig({
+          AI_PROVIDER: provider,
+          AI_VISION_FALLBACK_MODEL: "  override/fallback  ",
+        }).models.visionFallback,
+      ).toBe("override/fallback");
+    }
+
+    expect(
+      resolveAiConfig({
+        AI_PROVIDER: "nanogpt",
+        OPENROUTER_VISION_FALLBACK_MODEL: "openrouter/leak",
+      }).models.visionFallback,
+    ).toBe("qwen/qwen3.8-flash");
+    expect(
+      resolveAiConfig({
+        AI_PROVIDER: "openrouter",
+        OPENROUTER_VISION_FALLBACK_MODEL: "  openrouter/fallback  ",
+      }).models.visionFallback,
+    ).toBe("openrouter/fallback");
   });
 
   it("prefers AI_<ROLE>_MODEL over provider-specific overrides", () => {
@@ -150,12 +191,15 @@ describe("multi-provider AI configuration", () => {
       OPENROUTER_RECOMMENDATION_MODEL: "openrouter/recommendation",
       AI_VISION_MODEL: "override/vision",
       OPENROUTER_VISION_MODEL: "openrouter/vision",
+      AI_VISION_FALLBACK_MODEL: "override/fallback",
+      OPENROUTER_VISION_FALLBACK_MODEL: "openrouter/fallback",
     });
 
     expect(resolved.models).toEqual({
       chat: "override/chat",
       recommendation: "override/recommendation",
       vision: "override/vision",
+      visionFallback: "override/fallback",
     });
   });
 
@@ -165,11 +209,13 @@ describe("multi-provider AI configuration", () => {
       OPENROUTER_CHAT_MODEL: " custom/chat ",
       OPENROUTER_RECOMMENDATION_MODEL: "custom/recommendation",
       OPENROUTER_VISION_MODEL: "custom/vision",
+      OPENROUTER_VISION_FALLBACK_MODEL: "custom/fallback",
     });
     expect(openrouter.models).toEqual({
       chat: "custom/chat",
       recommendation: "custom/recommendation",
       vision: "custom/vision",
+      visionFallback: "custom/fallback",
     });
 
     const nanogpt = resolveAiConfig({
@@ -177,11 +223,13 @@ describe("multi-provider AI configuration", () => {
       OPENROUTER_CHAT_MODEL: "custom/chat",
       OPENROUTER_RECOMMENDATION_MODEL: "custom/recommendation",
       OPENROUTER_VISION_MODEL: "custom/vision",
+      OPENROUTER_VISION_FALLBACK_MODEL: "custom/fallback",
     });
     expect(nanogpt.models).toEqual({
       chat: "deepseek/deepseek-v4.1-flash-1214",
       recommendation: "openai/gpt-6-luna",
       vision: "google/gemini-3.5-flash-lite",
+      visionFallback: "qwen/qwen3.8-flash",
     });
   });
 

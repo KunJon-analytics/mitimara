@@ -30,6 +30,23 @@ import type { VerificationResult } from "./lifecycle";
 import { computeEffectiveStake } from "./trust";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+export const AI_SCREEN_RETRY_BACKOFF_MINUTES = [2, 5, 8] as const;
+
+export function getAiScreenRetryDelayMs(
+  nextAttempt: number,
+  maxAttempts: number = verificationV2Config.aiScreenMaxAttempts,
+): number | null {
+  if (nextAttempt >= maxAttempts) {
+    return null;
+  }
+  const index = Math.min(
+    Math.max(nextAttempt - 1, 0),
+    AI_SCREEN_RETRY_BACKOFF_MINUTES.length - 1,
+  );
+  return (AI_SCREEN_RETRY_BACKOFF_MINUTES[index] ?? 2) * MINUTE_MS;
+}
 
 export type PhysicalProximityResult =
   | Readonly<{ ok: true; distanceMeters: number }>

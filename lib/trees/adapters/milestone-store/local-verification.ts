@@ -1,4 +1,8 @@
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
+import {
+  HIGH_RISK_JURY_WARNINGS,
+  type CaptureWarningCode,
+} from "@/lib/media/types";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
 import {
@@ -40,6 +44,9 @@ export function createLocalVerificationStore(
       exifLat: number | null;
       exifLng: number | null;
       distanceMeters: number;
+      captureWarnings?: readonly CaptureWarningCode[];
+      aiContinuityMatched?: boolean | null;
+      aiContinuityCheckedAt?: Date | null;
     },
     now: Date,
   ): Promise<TreeResult<LocalVerificationSubmissionResult>> {
@@ -195,6 +202,21 @@ export function createLocalVerificationStore(
           return failure("insufficient_points", 400, "Insufficient points");
         }
 
+        const warningSet = new Set<string>(input.captureWarnings ?? []);
+        if (input.aiContinuityMatched === false) {
+          warningSet.add("AI_CONTINUITY_MISMATCH");
+        }
+        if (input.aiContinuityMatched === null) {
+          warningSet.add("AI_CONTINUITY_UNVERIFIED");
+        }
+        const captureWarnings = [...warningSet];
+        const requiresJuryEscalation = captureWarnings.some((warning) =>
+          HIGH_RISK_JURY_WARNINGS.has(warning as CaptureWarningCode),
+        );
+        const continuityUnverified =
+          input.aiContinuityMatched === false ||
+          input.aiContinuityMatched === null;
+
         const mediaCreates: Array<{
           url: string;
           type: MediaType;
@@ -207,6 +229,7 @@ export function createLocalVerificationStore(
           capturedLatitude?: number | null;
           capturedLongitude?: number | null;
           capturedAt?: Date | null;
+          captureWarnings?: string[];
         }> = [
           {
             url: input.mediaUrl,
@@ -220,6 +243,7 @@ export function createLocalVerificationStore(
             capturedLatitude: input.capturedLat,
             capturedLongitude: input.capturedLng,
             capturedAt: input.capturedAt,
+            captureWarnings,
           },
         ];
         if (input.videoUrl && input.videoUrl.length > 0) {
@@ -238,12 +262,49 @@ export function createLocalVerificationStore(
             stakeDebited: stake,
             additionalInfo: input.additionalInfo ?? null,
             rewardSettled: false,
+            captureWarnings,
+            aiContinuityMatched: input.aiContinuityMatched ?? null,
+            aiContinuityCheckedAt: input.aiContinuityCheckedAt ?? null,
             createdAt: now,
             updatedAt: now,
             media: { create: mediaCreates },
           },
           select: { id: true },
         });
+
+        if (requiresJuryEscalation) {
+          const escalated = await tx.treeMilestone.updateMany({
+            where: { id: milestone.id, status: "OPEN_LOCAL" },
+            data: {
+              status: "OPEN_JURY",
+              escalatedJuryAt: now,
+              aiUnverifiedFlag: continuityUnverified,
+              updatedAt: now,
+            },
+          });
+          if (escalated.count !== 1) {
+            throw new Error(
+              "Milestone status changed during local verification escalation",
+            );
+          }
+          if (milestone.stage === "PLANTING") {
+            await tx.tree.updateMany({
+              where: {
+                id: tree.id,
+                status: { in: ["PLANTED", "LISTED"] },
+              },
+              data: { status: "VERIFYING", updatedAt: now },
+            });
+          }
+          return {
+            ok: true as const,
+            verificationId: verification.id,
+            milestoneId: milestone.id,
+            treeId: tree.id,
+            settled: false,
+            milestoneStatus: "OPEN_JURY" as const,
+          };
+        }
 
         const quorum = checkMilestoneQuorum(
           existing.map((item) => item.treeIsAuthentic),

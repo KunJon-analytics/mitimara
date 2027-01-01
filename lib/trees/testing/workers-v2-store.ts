@@ -3,9 +3,11 @@ import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import {
   computeEffectiveStake,
   computeSurvivalWindow,
+  getAiScreenRetryDelayMs,
   planMilestoneSettlement,
 } from "../rules";
 import type {
+  DueAiScreening,
   EscalateUnverifiedResult,
   ExpireAiRejectedResult,
   ExpireStaleJuryResult,
@@ -36,6 +38,7 @@ export function createInMemoryWorkersV2Store(
   TreeWorkerStorePort,
   | "loadMilestoneForScreening"
   | "applyMilestoneScreen"
+  | "listDueAiScreenings"
   | "escalateUnverifiedMilestones"
   | "openSurvivalWindows"
   | "expireStaleJuryAssignments"
@@ -88,6 +91,15 @@ export function createInMemoryWorkersV2Store(
         }
       }
     }
+    const captureWarnings = new Set<string>();
+    for (const item of images) {
+      for (const warning of item.captureWarnings ?? []) {
+        captureWarnings.add(warning);
+      }
+      if (item.phash == null) {
+        captureWarnings.add("PHASH_MISSING");
+      }
+    }
     return {
       milestoneId: milestone.id,
       treeId: tree.id,
@@ -99,6 +111,7 @@ export function createInMemoryWorkersV2Store(
       exifStatus: images[0]?.exifStatus ?? "UNKNOWN",
       imageUrls: images.map((item) => item.url),
       priorImageUrls,
+      captureWarnings: [...captureWarnings] as MilestoneScreeningContext["captureWarnings"],
       aiSummary: milestone.aiSummary,
     };
   }
@@ -106,7 +119,7 @@ export function createInMemoryWorkersV2Store(
   async function applyMilestoneScreen(
     milestoneId: string,
     result: {
-      route: "AI_REJECTED" | "OPEN_LOCAL";
+      route: "AI_REJECTED" | "OPEN_LOCAL" | "OPEN_JURY" | "AI_PENDING_RETRY";
       verdict:
         | "PASS"
         | "NEEDS_REVIEW"
@@ -122,7 +135,11 @@ export function createInMemoryWorkersV2Store(
     return state.runSerializable<MilestoneScreenApplyResult>(
       () => {
         const milestone = state.milestones.get(milestoneId);
-        if (!milestone || milestone.status !== "AI_SCREENING") {
+        if (
+          !milestone ||
+          (milestone.status !== "AI_SCREENING" &&
+            milestone.status !== "AI_PENDING_RETRY")
+        ) {
           return { outcome: "ignored" };
         }
         const tree = state.trees.get(milestone.treeId);
@@ -138,23 +155,80 @@ export function createInMemoryWorkersV2Store(
         if (!matchingImage) {
           return { outcome: "ignored" };
         }
-        const rejected = result.route === "AI_REJECTED";
-        state.milestones.set(milestone.id, {
+
+        let outcome: MilestoneScreenApplyResult["outcome"];
+        let nextMilestone: InMemoryTreeMilestone = {
           ...milestone,
-          status: rejected ? "AI_REJECTED" : "OPEN_LOCAL",
-          openedLocalAt: rejected
-            ? milestone.openedLocalAt
-            : cloneDate(now),
           aiVerdict: result.verdict,
           aiConfidence: result.confidence,
           aiSummary: result.summary,
-          rejectedAt: rejected ? cloneDate(now) : null,
           aiRawSignals: result.rawSignals ?? null,
           updatedAt: cloneDate(now),
-        });
+        };
+
+        if (result.route === "AI_PENDING_RETRY") {
+          const nextAttempts = (milestone.aiAttempts ?? 0) + 1;
+          const retryDelayMs = getAiScreenRetryDelayMs(nextAttempts);
+          if (retryDelayMs === null) {
+            outcome = "open_jury";
+            nextMilestone = {
+              ...nextMilestone,
+              status: "OPEN_JURY",
+              aiAttempts: nextAttempts,
+              aiUnverifiedFlag: true,
+              aiVerdict: "ERROR",
+              aiConfidence: null,
+              aiNextRetryAt: null,
+              escalatedJuryAt: cloneDate(now),
+              rejectedAt: null,
+            };
+          } else {
+            outcome = "ai_pending_retry";
+            nextMilestone = {
+              ...nextMilestone,
+              status: "AI_PENDING_RETRY",
+              aiAttempts: nextAttempts,
+              aiVerdict: "ERROR",
+              aiNextRetryAt: new Date(now.getTime() + retryDelayMs),
+              rejectedAt: null,
+            };
+          }
+        } else if (result.route === "OPEN_JURY") {
+          outcome = "open_jury";
+          nextMilestone = {
+            ...nextMilestone,
+            status: "OPEN_JURY",
+            escalatedJuryAt: cloneDate(now),
+            aiNextRetryAt: null,
+            aiUnverifiedFlag: result.verdict === "ERROR",
+            rejectedAt: null,
+          };
+        } else if (result.route === "AI_REJECTED") {
+          outcome = "ai_rejected";
+          nextMilestone = {
+            ...nextMilestone,
+            status: "AI_REJECTED",
+            rejectedAt: cloneDate(now),
+            openedLocalAt: milestone.openedLocalAt,
+            aiUnverifiedFlag: false,
+            aiNextRetryAt: null,
+          };
+        } else {
+          outcome = "open_local";
+          nextMilestone = {
+            ...nextMilestone,
+            status: "OPEN_LOCAL",
+            openedLocalAt: cloneDate(now),
+            rejectedAt: null,
+            aiUnverifiedFlag: false,
+            aiNextRetryAt: null,
+          };
+        }
+        state.milestones.set(milestone.id, nextMilestone);
+
         let nextTreeStatus = tree.status;
         if (milestone.stage === "PLANTING") {
-          if (rejected) {
+          if (outcome === "ai_rejected") {
             nextTreeStatus = "PLANTED";
           } else if (tree.status === "PLANTED" || tree.status === "LISTED") {
             nextTreeStatus = "LISTED";
@@ -165,10 +239,51 @@ export function createInMemoryWorkersV2Store(
           status: nextTreeStatus,
           updatedAt: cloneDate(now),
         });
-        return { outcome: rejected ? "ai_rejected" : "open_local" };
+        return { outcome };
       },
       () => true,
     );
+  }
+
+  async function listDueAiScreenings(
+    now: Date,
+    limit = 100,
+  ): Promise<readonly DueAiScreening[]> {
+    const due: Array<{ screening: DueAiScreening; dueAt: number }> = [];
+    for (const milestone of state.milestones.values()) {
+      if (
+        milestone.status !== "AI_PENDING_RETRY" ||
+        !milestone.aiNextRetryAt ||
+        milestone.aiNextRetryAt.getTime() > now.getTime()
+      ) {
+        continue;
+      }
+      const tree = state.trees.get(milestone.treeId);
+      if (!tree || tree.status === "FLAGGED") {
+        continue;
+      }
+      const media = [...state.media.values()]
+        .filter(
+          (item) =>
+            item.milestoneId === milestone.id &&
+            item.type === "IMAGE" &&
+            item.url.length > 0,
+        )
+        .sort((a, b) => a.id.localeCompare(b.id))[0];
+      if (!media) {
+        continue;
+      }
+      due.push({
+        dueAt: milestone.aiNextRetryAt.getTime(),
+        screening: {
+          milestoneId: milestone.id,
+          mediaId: media.id,
+          attempt: Math.max(1, milestone.aiAttempts ?? 1),
+        },
+      });
+    }
+    due.sort((a, b) => a.dueAt - b.dueAt);
+    return due.slice(0, Math.max(0, limit)).map((entry) => entry.screening);
   }
 
   async function escalateUnverifiedMilestones(
@@ -233,6 +348,10 @@ export function createInMemoryWorkersV2Store(
           aiReuploadUsed: false,
           legacyGrandfathered: false,
           stakeDebited: null,
+          aiAttempts: 0,
+          aiUnverifiedFlag: false,
+          aiNextRetryAt: null,
+          requiresLandmarkPhoto: false,
           createdAt: cloneDate(now),
           updatedAt: cloneDate(now),
         });
@@ -398,9 +517,10 @@ export function createInMemoryWorkersV2Store(
           }
           state.milestones.set(milestone.id, {
             ...milestone,
-            status: "OPEN_LOCAL",
-            openedLocalAt: cloneDate(now),
+            status: "OPEN_JURY",
+            escalatedJuryAt: cloneDate(now),
             aiVerdict: "ERROR",
+            aiUnverifiedFlag: true,
             updatedAt: cloneDate(now),
           });
         }
@@ -563,6 +683,7 @@ export function createInMemoryWorkersV2Store(
   return {
     loadMilestoneForScreening,
     applyMilestoneScreen,
+    listDueAiScreenings,
     escalateUnverifiedMilestones,
     openSurvivalWindows,
     expireStaleJuryAssignments,

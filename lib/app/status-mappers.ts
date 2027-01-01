@@ -170,6 +170,13 @@ export function getMilestoneStatusMeta(
         tone: "info",
         description: "We are checking the photo to make sure it shows a real tree.",
       };
+    case "AI_PENDING_RETRY":
+      return {
+        label: "AI Check Retrying",
+        tone: "warning",
+        description:
+          "The automatic photo check is temporarily unavailable and will retry automatically.",
+      };
     case "AI_REJECTED":
       return {
         label: "AI Rejected",

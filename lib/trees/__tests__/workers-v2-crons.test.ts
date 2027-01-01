@@ -6,6 +6,8 @@ import {
   createTestTreeHarness,
 } from "@/lib/trees/testing";
 import { climateZoneFallback } from "@/lib/ai/rules";
+import { buildTreeEventId } from "@/lib/trees/rules";
+import { treeStepId } from "@/lib/trees/workers";
 
 import {
   NOW,
@@ -29,11 +31,13 @@ type Seed = NonNullable<
   Parameters<typeof createTestTreeHarness>[0]
 >["seed"];
 type VisionScreener = NonNullable<
-  Parameters<typeof createTestTreeHarness>[0]
->["visionScreener"];
+  NonNullable<Parameters<typeof createTestTreeHarness>[0]>["visionScreener"]
+>;
+type PartialVisionScreener = Pick<VisionScreener, "screenMilestone"> &
+  Partial<Omit<VisionScreener, "screenMilestone">>;
 
 function setup(seed: Seed = {}, options: {
-  visionScreener?: VisionScreener;
+  visionScreener?: PartialVisionScreener;
 } = {}) {
   const mediaHarness = createTestMediaHarness({
     now: NOW,
@@ -48,7 +52,12 @@ function setup(seed: Seed = {}, options: {
     now: NOW,
     seed,
     media: mediaHarness.storage,
-    visionScreener: options.visionScreener,
+    visionScreener: options.visionScreener
+      ? {
+          checkVerifierContinuity: async () => ({ ok: true, matched: true }),
+          ...options.visionScreener,
+        }
+      : undefined,
   });
   return { harness, mediaHarness };
 }
@@ -208,7 +217,7 @@ describe("TreeWorkers v2 screenMilestone", () => {
     });
   });
 
-  it("fails open to OPEN_LOCAL when the AI provider errors or returns uncertainty", async () => {
+  it("fails closed to AI_PENDING_RETRY on AI error while low-confidence verdicts still open local", async () => {
     const failing = setup(
       {
         users: [makeUser({ points: 10 })],
@@ -246,12 +255,14 @@ describe("TreeWorkers v2 screenMilestone", () => {
       "milestone-1",
       createSimulatedTreeStepPort(),
     );
-    expect(outcome).toEqual({ outcome: "open_local" });
+    expect(outcome).toEqual({ outcome: "ai_pending_retry" });
     expect(failing.harness.stores.milestones.get("milestone-1")).toMatchObject({
-      status: "OPEN_LOCAL",
-      openedLocalAt: NOW,
+      status: "AI_PENDING_RETRY",
+      aiAttempts: 1,
+      aiNextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
       aiVerdict: "ERROR",
     });
+    expect(failing.harness.stores.milestones.get("milestone-1")?.openedLocalAt).toBeNull();
     expect(failing.harness.stores.trees.get("tree-1")?.status).toBe("LISTED");
 
     const lowConfidence = setup(
@@ -940,7 +951,7 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     ).toBe("ASSIGNED");
   });
 
-  it("rescues stale AI_SCREENING milestones (> 1h) fail-open to OPEN_LOCAL while leaving fresh ones alone", async () => {
+  it("routes stale AI_SCREENING milestones (> 1h) fail-closed to OPEN_JURY with aiUnverifiedFlag while leaving fresh ones alone", async () => {
     const { harness } = setup({
       users: [makeUser({ points: 10 })],
       trees: [
@@ -967,10 +978,12 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     );
     expect(result).toEqual({ expiredFakeCount: 0, expiredUnresolvedCount: 0 });
     expect(harness.stores.milestones.get("milestone-stale")).toMatchObject({
-      status: "OPEN_LOCAL",
-      openedLocalAt: NOW,
+      status: "OPEN_JURY",
+      escalatedJuryAt: NOW,
+      aiUnverifiedFlag: true,
       aiVerdict: "ERROR",
     });
+    expect(harness.stores.milestones.get("milestone-stale")?.openedLocalAt).toBeNull();
     expect(harness.stores.milestones.get("milestone-fresh")?.status).toBe(
       "AI_SCREENING",
     );
@@ -1038,14 +1051,218 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     expect(
       harness.stores.milestones.get("flagged-unresolved")?.status,
     ).toBe("OPEN_JURY");
-    expect(harness.stores.milestones.get("open-screening")?.status).toBe(
-      "OPEN_LOCAL",
-    );
+    expect(harness.stores.milestones.get("open-screening")).toMatchObject({
+      status: "OPEN_JURY",
+      aiUnverifiedFlag: true,
+    });
     expect(harness.stores.milestones.get("open-rejected")?.status).toBe(
       "VERIFIED_FAKE",
     );
     expect(harness.stores.milestones.get("open-unresolved")?.status).toBe(
       "EXPIRED_UNRESOLVED",
+    );
+  });
+
+  it("increments aiAttempts with +2m/+5m backoff on attempts 1 and 2, then escalates to OPEN_JURY on attempt 3", async () => {
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-1",
+            url: "https://cdn.example.com/photo.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_A,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            throw new Error("OpenRouter 429 timeout");
+          },
+        },
+      },
+    );
+    const steps = createSimulatedTreeStepPort();
+
+    expect(
+      await harness.workers.screenMilestone("milestone-1", steps, undefined, 0),
+    ).toEqual({ outcome: "ai_pending_retry" });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "AI_PENDING_RETRY",
+      aiAttempts: 1,
+      aiNextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      aiVerdict: "ERROR",
+    });
+
+    expect(
+      await harness.workers.screenMilestone("milestone-1", steps, undefined, 1),
+    ).toEqual({ outcome: "ai_pending_retry" });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "AI_PENDING_RETRY",
+      aiAttempts: 2,
+      aiNextRetryAt: new Date(NOW.getTime() + 5 * 60 * 1000),
+      aiVerdict: "ERROR",
+    });
+
+    expect(
+      await harness.workers.screenMilestone("milestone-1", steps, undefined, 2),
+    ).toEqual({ outcome: "open_jury" });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_JURY",
+      aiAttempts: 3,
+      aiUnverifiedFlag: true,
+      aiVerdict: "ERROR",
+      escalatedJuryAt: NOW,
+      aiNextRetryAt: null,
+    });
+    expect(harness.stores.milestones.get("milestone-1")?.status).not.toBe(
+      "OPEN_LOCAL",
+    );
+  });
+
+  it("forces OPEN_JURY for PHASH_MISSING media even when the AI verdict is PASS", async () => {
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-1",
+            url: "https://cdn.example.com/photo.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: null,
+            exifStatus: "VERIFIED",
+            captureWarnings: ["PHASH_MISSING"],
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            return {
+              verdict: "PASS",
+              routeTo: "OPEN_LOCAL",
+              confidence: 0.95,
+              summary: "Looks healthy",
+            };
+          },
+        },
+      },
+    );
+
+    expect(
+      await harness.workers.screenMilestone(
+        "milestone-1",
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "open_jury" });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_JURY",
+      escalatedJuryAt: NOW,
+      aiVerdict: "PASS",
+    });
+  });
+
+  it("retryAiScreening requeues due AI_PENDING_RETRY milestones with an attempt-scoped event", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({ id: "tree-1", status: "LISTED" }),
+        makeTree({ id: "tree-2", status: "LISTED" }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          treeId: "tree-1",
+          status: "AI_PENDING_RETRY",
+          aiAttempts: 1,
+          aiNextRetryAt: new Date(NOW.getTime() - 1000),
+        }),
+        makeMilestone({
+          id: "milestone-2",
+          treeId: "tree-2",
+          status: "AI_PENDING_RETRY",
+          aiAttempts: 1,
+          aiNextRetryAt: new Date(NOW.getTime() + 60_000),
+        }),
+      ],
+      media: [
+        {
+          id: "media-1",
+          url: "https://cdn.example.com/photo.jpg",
+          type: "IMAGE",
+          handle: "handle-1",
+          treeId: "tree-1",
+          treeVerificationId: null,
+          milestoneId: "milestone-1",
+          phash: PHASH_A,
+          exifStatus: "STRIPPED",
+        },
+        {
+          id: "media-2",
+          url: "https://cdn.example.com/photo-2.jpg",
+          type: "IMAGE",
+          handle: "handle-2",
+          treeId: "tree-2",
+          treeVerificationId: null,
+          milestoneId: "milestone-2",
+          phash: PHASH_B,
+          exifStatus: "STRIPPED",
+        },
+      ],
+    });
+    const steps = createSimulatedTreeStepPort();
+
+    await expect(harness.workers.retryAiScreening(steps)).resolves.toEqual({
+      requeuedCount: 1,
+    });
+    const emitted = steps.emitted.filter(
+      (event) => event.name === "tree/milestone.screen",
+    );
+    expect(emitted).toEqual([
+      {
+        id: buildTreeEventId.milestoneScreen("milestone-1", "media-1", 1),
+        name: "tree/milestone.screen",
+        data: { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
+      },
+    ]);
+  });
+
+  it("uses attempt-scoped screen milestone step ids", () => {
+    expect(treeStepId.screenMilestone.load("m-1", "media-1", 0)).not.toBe(
+      treeStepId.screenMilestone.load("m-1", "media-1", 1),
+    );
+    expect(treeStepId.screenMilestone.screen("m-1", "media-1", 0)).not.toBe(
+      treeStepId.screenMilestone.screen("m-1", "media-1", 1),
+    );
+    expect(treeStepId.screenMilestone.apply("m-1", "media-1", 0)).not.toBe(
+      treeStepId.screenMilestone.apply("m-1", "media-1", 1),
     );
   });
 

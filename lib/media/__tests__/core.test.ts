@@ -385,9 +385,31 @@ describe("createMediaStorage.inspectAndValidateUpload", () => {
       exifLat: null,
       exifLng: null,
       exifTimestampPrecision: "none",
+      captureWarnings: ["EXIF_STRIPPED"],
       secureUrl: null,
     });
     expect(inspector.calls).toEqual([HANDLE]);
+  });
+
+  it("persists PHASH_MISSING captureWarnings when Cloudinary returns no pHash", async () => {
+    const inspector = createFakeCloudinaryInspector({
+      publicId: HANDLE,
+      phash: null,
+      imageMetadata: { Format: "JPEG", Width: 1200 },
+    });
+    const harness = createHarness({ cloudinaryInspector: inspector });
+
+    const result = await harness.storage.inspectAndValidateUpload(
+      captureInput(harness.now()),
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      phash: null,
+      exifStatus: "STRIPPED",
+      captureWarnings: expect.arrayContaining(["PHASH_MISSING", "EXIF_STRIPPED"]),
+      secureUrl: null,
+    });
   });
 
   it("rejects duplicate evidence from existing phashes", async () => {

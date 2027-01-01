@@ -1,3 +1,4 @@
+import type { CaptureWarningCode } from "@/lib/media/types";
 import {
   createPrismaCodeError,
   isP2034Error,
@@ -148,6 +149,7 @@ export type InMemoryMedia = {
   capturedLatitude?: number | null;
   capturedLongitude?: number | null;
   capturedAt?: Date | null;
+  captureWarnings?: readonly CaptureWarningCode[];
 };
 
 export type InMemoryTreeMilestone = {
@@ -169,6 +171,10 @@ export type InMemoryTreeMilestone = {
   aiReuploadUsed: boolean;
   legacyGrandfathered: boolean;
   stakeDebited?: number | null;
+  aiAttempts?: number;
+  aiUnverifiedFlag?: boolean;
+  aiNextRetryAt?: Date | null;
+  requiresLandmarkPhoto?: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -185,6 +191,9 @@ export type InMemoryMilestoneVerification = {
   stakeDebited: number;
   additionalInfo: string | null;
   rewardSettled: boolean;
+  captureWarnings?: readonly CaptureWarningCode[];
+  aiContinuityMatched?: boolean | null;
+  aiContinuityCheckedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -434,6 +443,7 @@ function cloneMedia(media: InMemoryMedia): InMemoryMedia {
     capturedLatitude: media.capturedLatitude ?? null,
     capturedLongitude: media.capturedLongitude ?? null,
     capturedAt: media.capturedAt ? cloneDate(media.capturedAt) : null,
+    captureWarnings: media.captureWarnings ? [...media.captureWarnings] : [],
   };
 }
 
@@ -456,6 +466,12 @@ function cloneMilestone(
       : null,
     verifiedAt: milestone.verifiedAt ? cloneDate(milestone.verifiedAt) : null,
     rejectedAt: milestone.rejectedAt ? cloneDate(milestone.rejectedAt) : null,
+    aiAttempts: milestone.aiAttempts ?? 0,
+    aiUnverifiedFlag: milestone.aiUnverifiedFlag ?? false,
+    aiNextRetryAt: milestone.aiNextRetryAt
+      ? cloneDate(milestone.aiNextRetryAt)
+      : null,
+    requiresLandmarkPhoto: milestone.requiresLandmarkPhoto ?? false,
     createdAt: cloneDate(milestone.createdAt),
     updatedAt: cloneDate(milestone.updatedAt),
   };
@@ -466,6 +482,13 @@ function cloneMilestoneVerification(
 ): InMemoryMilestoneVerification {
   return {
     ...verification,
+    captureWarnings: verification.captureWarnings
+      ? [...verification.captureWarnings]
+      : [],
+    aiContinuityMatched: verification.aiContinuityMatched ?? null,
+    aiContinuityCheckedAt: verification.aiContinuityCheckedAt
+      ? cloneDate(verification.aiContinuityCheckedAt)
+      : null,
     createdAt: cloneDate(verification.createdAt),
     updatedAt: cloneDate(verification.updatedAt),
   };

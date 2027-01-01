@@ -1,14 +1,19 @@
 import { generateText, Output } from "ai";
+import { verificationV2Config } from "@/config/rules";
 
 import {
   aiVisionScreenSchema,
   decideAiScreenRouting,
   httpsUrlOrNull,
   optimizeCloudinaryVisionUrl,
+  verifierContinuitySchema,
 } from "./rules";
 import type {
+  AiVisionScreenOutput,
   TreeVisionScreener,
   TreeVisionScreenerDeps,
+  VerifierContinuityInput,
+  VerifierContinuityResult,
   VisionScreenInput,
   VisionScreenResult,
 } from "./types";
@@ -18,7 +23,7 @@ export const VISION_SCREEN_EMPTY_IMAGES_SUMMARY =
 export const VISION_SCREEN_NO_OUTPUT_SUMMARY =
   "AI vision screening returned no structured output.";
 export const VISION_SCREEN_ERROR_SUMMARY =
-  "AI vision screening is unavailable; routing to local verification.";
+  "AI vision screening is temporarily unavailable; queued for retry.";
 
 const VISION_SYSTEM_INSTRUCTIONS = `You pre-screen tree milestone evidence for MitiMara using only anonymous visual signals.
 
@@ -36,6 +41,13 @@ Choose a verdict:
 Return confidence from 0 to 1, the requested boolean signals, and a summary of at most 240 characters.
 Prior verified images, when provided, come before the current evidence images.`;
 
+const VERIFIER_CONTINUITY_SYSTEM_INSTRUCTIONS = `You compare anonymous tree evidence photos for MitiMara using only anonymous visual signals.
+
+You receive the planter's prior tree image links and the verifier's fresh photo link. You never receive personal account details, and you must not ask for or infer them.
+
+Decide whether the photos depict the same tree/sapling and surrounding ground landmarks.
+Return sameTree true when they match, false when they do not match, and a short summary of at most 240 characters.`;
+
 const ALLOWED_PAYLOAD_KEYS = new Set<string>([
   "imageUrls",
   "stage",
@@ -43,6 +55,11 @@ const ALLOWED_PAYLOAD_KEYS = new Set<string>([
   "expectedTreeCode",
   "exifStatus",
   "coarseClimateZone",
+]);
+
+const ALLOWED_CONTINUITY_KEYS = new Set<string>([
+  "planterImageUrls",
+  "verifierImageUrl",
 ]);
 
 const IDENTITY_FIELD_PATTERN =
@@ -55,6 +72,11 @@ type SanitizedVisionScreenInput = Readonly<{
   expectedTreeCode: string | null;
   exifStatus: VisionScreenInput["exifStatus"];
   coarseClimateZone: string;
+}>;
+
+type SanitizedContinuityInput = Readonly<{
+  planterImageUrls: readonly string[];
+  verifierImageUrl: string;
 }>;
 
 function filterHttpsUrls(urls: readonly string[] | undefined): string[] {
@@ -71,10 +93,11 @@ function filterHttpsUrls(urls: readonly string[] | undefined): string[] {
 }
 
 function assertAnonymousPayloadKeys(
-  payload: SanitizedVisionScreenInput,
+  payload: object,
+  allowedKeys: ReadonlySet<string>,
 ): void {
   for (const key of Object.keys(payload)) {
-    if (!ALLOWED_PAYLOAD_KEYS.has(key) || IDENTITY_FIELD_PATTERN.test(key)) {
+    if (!allowedKeys.has(key) || IDENTITY_FIELD_PATTERN.test(key)) {
       throw new Error(
         "Vision screening payload must contain only anonymous fields",
       );
@@ -114,7 +137,29 @@ function sanitizeVisionScreenInput(
     coarseClimateZone,
   });
 
-  assertAnonymousPayloadKeys(sanitized);
+  assertAnonymousPayloadKeys(sanitized, ALLOWED_PAYLOAD_KEYS);
+  return sanitized;
+}
+
+function sanitizeContinuityInput(
+  input: VerifierContinuityInput,
+): SanitizedContinuityInput | null {
+  if (!input || typeof input !== "object") {
+    return null;
+  }
+  const planterImageUrls = filterHttpsUrls(input.planterImageUrls);
+  const rawVerifier =
+    typeof input.verifierImageUrl === "string"
+      ? httpsUrlOrNull(input.verifierImageUrl)
+      : null;
+  if (planterImageUrls.length === 0 || rawVerifier === null) {
+    return null;
+  }
+  const sanitized: SanitizedContinuityInput = Object.freeze({
+    planterImageUrls: Object.freeze(planterImageUrls),
+    verifierImageUrl: optimizeCloudinaryVisionUrl(rawVerifier),
+  });
+  assertAnonymousPayloadKeys(sanitized, ALLOWED_CONTINUITY_KEYS);
   return sanitized;
 }
 
@@ -142,6 +187,22 @@ function buildVisionMetadataText(input: SanitizedVisionScreenInput): string {
     lines.push(`- ${url}`);
   }
 
+  return lines.join("\n");
+}
+
+function buildContinuityMetadataText(
+  input: SanitizedContinuityInput,
+): string {
+  const lines = [
+    "Compare the planter's prior tree photo with the verifier's fresh photo.",
+    "Decide whether these depict the same tree/sapling and surrounding ground landmarks.",
+    "Planter prior image URLs:",
+  ];
+  for (const url of input.planterImageUrls) {
+    lines.push(`- ${url}`);
+  }
+  lines.push("Verifier image URL:");
+  lines.push(`- ${input.verifierImageUrl}`);
   return lines.join("\n");
 }
 
@@ -173,33 +234,101 @@ function inferImageMediaType(url: string): string {
   }
 }
 
+function imageContentPart(url: string): VisionUserContentPart {
+  return {
+    type: "file",
+    mediaType: inferImageMediaType(url),
+    data: { type: "url", url: new URL(url) },
+  };
+}
+
 function buildVisionMessages(input: SanitizedVisionScreenInput) {
   const content: VisionUserContentPart[] = [
     { type: "text", text: buildVisionMetadataText(input) },
   ];
 
   for (const url of input.priorImageUrls) {
-    content.push({
-      type: "file",
-      mediaType: inferImageMediaType(url),
-      data: { type: "url", url: new URL(url) },
-    });
+    content.push(imageContentPart(url));
   }
   for (const url of input.imageUrls) {
-    content.push({
-      type: "file",
-      mediaType: inferImageMediaType(url),
-      data: { type: "url", url: new URL(url) },
-    });
+    content.push(imageContentPart(url));
   }
 
   return [{ role: "user" as const, content }];
 }
 
+function buildContinuityMessages(input: SanitizedContinuityInput) {
+  const content: VisionUserContentPart[] = [
+    { type: "text", text: buildContinuityMetadataText(input) },
+  ];
+  for (const url of input.planterImageUrls) {
+    content.push(imageContentPart(url));
+  }
+  content.push(imageContentPart(input.verifierImageUrl));
+  return [{ role: "user" as const, content }];
+}
+
+function resolveTimeoutMs(deps: TreeVisionScreenerDeps): number {
+  const candidate = deps.timeoutMs;
+  return typeof candidate === "number" &&
+    Number.isFinite(candidate) &&
+    candidate > 0
+    ? candidate
+    : verificationV2Config.aiScreenTimeoutMs;
+}
+
+// OpenRouter and NanoGPT both accept HTTPS image_url values directly;
+// keep the payload limited to anonymous URLs instead of downloading bytes.
+async function attemptVisionScreen(
+  model: TreeVisionScreenerDeps["model"],
+  messages: ReturnType<typeof buildVisionMessages>,
+  timeoutMs: number,
+): Promise<AiVisionScreenOutput | null> {
+  try {
+    const result = await generateText({
+      model,
+      instructions: VISION_SYSTEM_INSTRUCTIONS,
+      messages,
+      output: Output.object({ schema: aiVisionScreenSchema }),
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(timeoutMs),
+      experimental_download: async (downloads) => downloads.map(() => null),
+    });
+    return result.output ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function attemptContinuityCheck(
+  model: TreeVisionScreenerDeps["model"],
+  messages: ReturnType<typeof buildContinuityMessages>,
+  timeoutMs: number,
+): Promise<{ sameTree: boolean } | null> {
+  try {
+    const result = await generateText({
+      model,
+      instructions: VERIFIER_CONTINUITY_SYSTEM_INSTRUCTIONS,
+      messages,
+      output: Output.object({ schema: verifierContinuitySchema }),
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(timeoutMs),
+      experimental_download: async (downloads) => downloads.map(() => null),
+    });
+    const output = result.output;
+    if (!output) {
+      return null;
+    }
+    return { sameTree: output.sameTree };
+  } catch {
+    return null;
+  }
+}
+
 function errorResult(summary: string): VisionScreenResult {
   return {
     verdict: "ERROR",
-    routeTo: "OPEN_LOCAL",
+    routeTo: "AI_PENDING_RETRY",
     summary,
   };
 }
@@ -207,6 +336,8 @@ function errorResult(summary: string): VisionScreenResult {
 export function createTreeVisionScreener(
   deps: TreeVisionScreenerDeps,
 ): TreeVisionScreener {
+  const timeoutMs = resolveTimeoutMs(deps);
+
   return {
     async screenMilestone(
       input: VisionScreenInput,
@@ -222,36 +353,63 @@ export function createTreeVisionScreener(
         return errorResult(VISION_SCREEN_EMPTY_IMAGES_SUMMARY);
       }
 
-      try {
-        const result = await generateText({
-          model: deps.model,
-          instructions: VISION_SYSTEM_INSTRUCTIONS,
-          messages: buildVisionMessages(sanitized),
-          output: Output.object({ schema: aiVisionScreenSchema }),
-          // OpenRouter and NanoGPT both accept HTTPS image_url values directly;
-          // keep the payload limited to anonymous URLs instead of downloading bytes.
-          experimental_download: async (downloads) =>
-            downloads.map(() => null),
-        });
-
-        const output = result.output;
-        if (!output) {
-          return errorResult(VISION_SCREEN_NO_OUTPUT_SUMMARY);
-        }
-
-        return {
-          verdict: output.verdict,
-          routeTo: decideAiScreenRouting(output),
-          confidence: output.confidence,
-          summary: output.summary,
-          hasSaplingInSoil: output.hasSaplingInSoil,
-          visibleCodeMatches: output.visibleCodeMatches,
-          matchesPriorLandmark: output.matchesPriorLandmark,
-          suspectedScreenOrStock: output.suspectedScreenOrStock,
-        };
-      } catch {
+      const messages = buildVisionMessages(sanitized);
+      let output = await attemptVisionScreen(deps.model, messages, timeoutMs);
+      if (
+        output === null &&
+        deps.fallbackModel !== undefined &&
+        deps.fallbackModel !== deps.model
+      ) {
+        output = await attemptVisionScreen(
+          deps.fallbackModel,
+          messages,
+          timeoutMs,
+        );
+      }
+      if (output === null) {
         return errorResult(VISION_SCREEN_ERROR_SUMMARY);
       }
+
+      return {
+        verdict: output.verdict,
+        routeTo: decideAiScreenRouting(output, { stage: sanitized.stage }),
+        confidence: output.confidence,
+        summary: output.summary,
+        hasSaplingInSoil: output.hasSaplingInSoil,
+        visibleCodeMatches: output.visibleCodeMatches,
+        matchesPriorLandmark: output.matchesPriorLandmark,
+        suspectedScreenOrStock: output.suspectedScreenOrStock,
+      };
+    },
+
+    async checkVerifierContinuity(
+      input: VerifierContinuityInput,
+    ): Promise<VerifierContinuityResult> {
+      const sanitized = sanitizeContinuityInput(input);
+      if (sanitized === null) {
+        return { ok: false, matched: null };
+      }
+      const messages = buildContinuityMessages(sanitized);
+      let output = await attemptContinuityCheck(
+        deps.model,
+        messages,
+        timeoutMs,
+      );
+      if (
+        output === null &&
+        deps.fallbackModel !== undefined &&
+        deps.fallbackModel !== deps.model
+      ) {
+        output = await attemptContinuityCheck(
+          deps.fallbackModel,
+          messages,
+          timeoutMs,
+        );
+      }
+      if (output === null) {
+        return { ok: false, matched: null };
+      }
+      return { ok: true, matched: output.sameTree === true };
     },
   };
 }

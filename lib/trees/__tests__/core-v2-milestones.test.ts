@@ -38,8 +38,25 @@ function latOffsetMeters(meters: number): number {
 type Seed = NonNullable<
   Parameters<typeof createTestTreeHarness>[0]
 >["seed"];
+type VisionScreener = NonNullable<
+  NonNullable<Parameters<typeof createTestTreeHarness>[0]>["visionScreener"]
+>;
 
-function setup(seed: Seed = {}) {
+function continuityScreener(
+  checkVerifierContinuity: VisionScreener["checkVerifierContinuity"],
+): VisionScreener {
+  return {
+    async screenMilestone() {
+      throw new Error("screenMilestone should not be called in local verification");
+    },
+    checkVerifierContinuity,
+  };
+}
+
+function setup(
+  seed: Seed = {},
+  options: { visionScreener?: VisionScreener } = {},
+) {
   const mediaHarness = createTestMediaHarness({
     now: NOW,
     config: { cloudinaryCloudName: "demo" },
@@ -53,6 +70,7 @@ function setup(seed: Seed = {}) {
     now: NOW,
     seed,
     media: mediaHarness.storage,
+    visionScreener: options.visionScreener,
   });
   return { harness, mediaHarness };
 }
@@ -708,6 +726,12 @@ describe("TreeLifecycle v2 local verification", () => {
           }),
         ],
       }),
+      {
+        visionScreener: continuityScreener(async () => ({
+          ok: true,
+          matched: true,
+        })),
+      },
     );
     harness.stores.users.set("verifier-prior", {
       id: "verifier-prior",
@@ -887,6 +911,139 @@ describe("TreeLifecycle v2 local verification", () => {
       status: 409,
     });
     expect(duplicate.harness.stores.users.get(VERIFIER.id)?.points).toBe(20);
+  });
+
+  it("escalates to OPEN_JURY instead of settling when verifier pHash is null (PHASH_MISSING)", async () => {
+    const { harness, mediaHarness } = setup(
+      localSeed({
+        milestoneVerifications: [
+          makeMilestoneVerification({
+            id: "mver-prior",
+            verifierId: "verifier-prior",
+            treeIsAuthentic: true,
+          }),
+        ],
+      }),
+      {
+        visionScreener: continuityScreener(async () => ({
+          ok: true,
+          matched: true,
+        })),
+      },
+    );
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-1",
+      phash: null,
+      imageMetadata: { Format: "JPEG" },
+    });
+
+    const result = await submit(harness);
+
+    expect(result).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_JURY",
+      escalatedJuryAt: NOW,
+    });
+    const verification = [...harness.stores.milestoneVerifications.values()].find(
+      (item) => item.verifierId === VERIFIER.id,
+    );
+    expect(verification).toMatchObject({
+      captureWarnings: expect.arrayContaining(["PHASH_MISSING"]),
+    });
+    const verifierMedia = [...harness.stores.media.values()].find(
+      (item) => item.milestoneVerificationId === verification?.id,
+    );
+    expect(verifierMedia?.captureWarnings).toEqual(
+      expect.arrayContaining(["PHASH_MISSING"]),
+    );
+  });
+
+  it("escalates to OPEN_JURY on continuity mismatch or null instead of settling local quorum", async () => {
+    const cases = [
+      {
+        label: "mismatch",
+        continuity: async () => ({ ok: true as const, matched: false }),
+        expectedMatched: false,
+        expectedWarning: "AI_CONTINUITY_MISMATCH",
+      },
+      {
+        label: "unverified",
+        continuity: async () => ({ ok: false as const, matched: null }),
+        expectedMatched: null,
+        expectedWarning: "AI_CONTINUITY_UNVERIFIED",
+      },
+    ];
+
+    for (const testCase of cases) {
+      const { harness } = setup(
+        localSeed({
+          milestoneVerifications: [
+            makeMilestoneVerification({
+              id: "mver-prior",
+              verifierId: "verifier-prior",
+              treeIsAuthentic: true,
+            }),
+          ],
+        }),
+        { visionScreener: continuityScreener(testCase.continuity) },
+      );
+
+      const result = await submit(harness);
+      expect(result, testCase.label).toMatchObject({
+        ok: true,
+        settled: false,
+        milestoneStatus: "OPEN_JURY",
+      });
+      expect(harness.stores.milestones.get("milestone-1"), testCase.label).toMatchObject({
+        status: "OPEN_JURY",
+        escalatedJuryAt: NOW,
+        aiUnverifiedFlag: true,
+      });
+      const verification = [...harness.stores.milestoneVerifications.values()].find(
+        (item) => item.verifierId === VERIFIER.id,
+      );
+      expect(verification, testCase.label).toMatchObject({
+        aiContinuityMatched: testCase.expectedMatched,
+        aiContinuityCheckedAt: NOW,
+        captureWarnings: expect.arrayContaining([testCase.expectedWarning]),
+      });
+      expect(harness.stores.milestones.get("milestone-1")?.status, testCase.label).not.toBe(
+        "VERIFIED_AUTHENTIC",
+      );
+    }
+  });
+
+  it("fails closed to OPEN_JURY when no vision screener is available for continuity", async () => {
+    const { harness } = setup(
+      localSeed({
+        milestoneVerifications: [
+          makeMilestoneVerification({
+            id: "mver-prior",
+            verifierId: "verifier-prior",
+            treeIsAuthentic: true,
+          }),
+        ],
+      }),
+    );
+
+    const result = await submit(harness);
+
+    expect(result).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    const verification = [...harness.stores.milestoneVerifications.values()].find(
+      (item) => item.verifierId === VERIFIER.id,
+    );
+    expect(verification).toMatchObject({
+      aiContinuityMatched: null,
+      captureWarnings: expect.arrayContaining(["AI_CONTINUITY_UNVERIFIED"]),
+    });
   });
 });
 

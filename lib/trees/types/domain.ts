@@ -14,7 +14,10 @@ import type {
   VerificationChannel,
 } from "@/generated/prisma/enums";
 import type { Caller } from "@/lib/auth/core";
-import type { MediaDeleteEvent } from "@/lib/media/types";
+import type {
+  CaptureWarningCode,
+  MediaDeleteEvent,
+} from "@/lib/media/types";
 
 export type {
   AiScreenVerdict,
@@ -148,6 +151,7 @@ export type ReportResolvedEventData = Readonly<{
 export type TreeMilestoneScreenEventData = Readonly<{
   milestoneId: string;
   mediaId: string;
+  attempt?: number;
 }>;
 
 export type TreeTelegramEventData = Readonly<{
@@ -266,6 +270,7 @@ export type MilestoneScreeningContext = Readonly<{
   exifStatus: ExifStatus;
   imageUrls: readonly string[];
   priorImageUrls: readonly string[];
+  captureWarnings: readonly CaptureWarningCode[];
   aiSummary: string | null;
 }>;
 
@@ -287,6 +292,7 @@ export type LocalVerificationContext = Readonly<{
   alreadyVerified: boolean;
   pairwiseCount30d: number;
   planterPhashes: readonly string[];
+  planterImageUrls: readonly string[];
   bountyCreatorId?: string | null;
 }>;
 
@@ -346,7 +352,18 @@ export type DisputePanelVoteResult = Readonly<{
 }>;
 
 export type MilestoneScreenApplyResult = Readonly<{
-  outcome: "ai_rejected" | "open_local" | "ignored";
+  outcome:
+    | "ai_rejected"
+    | "open_local"
+    | "open_jury"
+    | "ai_pending_retry"
+    | "ignored";
+}>;
+
+export type DueAiScreening = Readonly<{
+  milestoneId: string;
+  mediaId: string;
+  attempt: number;
 }>;
 
 export type EscalateUnverifiedResult = Readonly<{ escalatedCount: number }>;

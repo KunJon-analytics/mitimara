@@ -1,6 +1,6 @@
 import type { LanguageModel } from "ai";
 
-import { TREE_RECOMMENDATION_COST } from "@/config/rules";
+import { TREE_RECOMMENDATION_COST, verificationV2Config } from "@/config/rules";
 
 import {
   createClimateZoneResolver,
@@ -19,7 +19,7 @@ import { createTreeRecommender } from "./recommender";
 import { createKnowledgeIndexer } from "./reindex";
 import { DEFAULT_PINECONE_NAMESPACE, resolveAiConfig } from "./rules";
 import type {
-  AiTaskRole,
+  AiModelRole,
   KnowledgeIndexer,
   MaraAssistant,
   TreeRecommendationWorkers,
@@ -126,7 +126,7 @@ async function getNanoGpt(options?: { disableReasoning?: boolean }) {
   return nanoGptPromise;
 }
 
-async function getLanguageModel(role: AiTaskRole): Promise<LanguageModel> {
+async function getLanguageModel(role: AiModelRole): Promise<LanguageModel> {
   const env = await getEnv();
   const config = resolveAiConfig(env);
   const modelId = config.models[role];
@@ -302,8 +302,15 @@ let treeVisionScreenerPromise: Promise<TreeVisionScreener> | undefined;
 async function getTreeVisionScreener(): Promise<TreeVisionScreener> {
   if (!treeVisionScreenerPromise) {
     treeVisionScreenerPromise = (async () => {
-      const model = await getLanguageModel("vision");
-      return createTreeVisionScreener({ model });
+      const [model, fallbackModel] = await Promise.all([
+        getLanguageModel("vision"),
+        getLanguageModel("visionFallback"),
+      ]);
+      return createTreeVisionScreener({
+        model,
+        fallbackModel,
+        timeoutMs: verificationV2Config.aiScreenTimeoutMs,
+      });
     })().catch((error: unknown) => {
       treeVisionScreenerPromise = undefined;
       throw error;
@@ -374,6 +381,10 @@ export const treeVisionScreener: TreeVisionScreener = {
   async screenMilestone(input) {
     const screener = await getTreeVisionScreener();
     return screener.screenMilestone(input);
+  },
+  async checkVerifierContinuity(input) {
+    const screener = await getTreeVisionScreener();
+    return screener.checkVerifierContinuity(input);
   },
 };
 

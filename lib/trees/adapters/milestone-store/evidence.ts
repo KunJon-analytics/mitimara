@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { verificationV2Config } from "@/config/rules";
+import type { CaptureWarningCode } from "@/lib/media/types";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
 import type {
@@ -36,6 +37,7 @@ export function createMilestoneEvidenceStore(
       exifTakenAt: Date | null;
       exifLat: number | null;
       exifLng: number | null;
+      captureWarnings?: readonly CaptureWarningCode[];
     },
     now: Date,
   ): Promise<TreeResult<AttachMilestoneEvidenceResult>> {
@@ -184,6 +186,7 @@ export function createMilestoneEvidenceStore(
               capturedLatitude: input.capturedLat,
               capturedLongitude: input.capturedLng,
               capturedAt: input.capturedAt,
+              captureWarnings: [...(input.captureWarnings ?? [])],
             },
             select: { id: true },
           });
@@ -202,6 +205,9 @@ export function createMilestoneEvidenceStore(
               rejectedAt: null,
               aiRawSignals: Prisma.JsonNull,
               aiReuploadUsed,
+              aiAttempts: 0,
+              aiUnverifiedFlag: false,
+              aiNextRetryAt: null,
               updatedAt: now,
             },
           });

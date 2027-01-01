@@ -177,7 +177,7 @@ export function createMilestoneQueryStore(
             ...(mediaId !== undefined ? { id: mediaId } : {}),
           },
           orderBy: { id: "asc" },
-          select: { url: true, exifStatus: true },
+          select: { url: true, exifStatus: true, phash: true, captureWarnings: true },
         },
       },
     });
@@ -189,6 +189,15 @@ export function createMilestoneQueryStore(
       milestone.tree.id,
       milestone.stage,
     );
+    const captureWarnings = new Set<string>();
+    for (const item of milestone.media) {
+      for (const warning of item.captureWarnings ?? []) {
+        captureWarnings.add(warning);
+      }
+      if (item.phash == null) {
+        captureWarnings.add("PHASH_MISSING");
+      }
+    }
     return {
       milestoneId: milestone.id,
       treeId: milestone.tree.id,
@@ -200,6 +209,7 @@ export function createMilestoneQueryStore(
       exifStatus: milestone.media[0]?.exifStatus ?? "UNKNOWN",
       imageUrls: milestone.media.map((item) => item.url),
       priorImageUrls,
+      captureWarnings: [...captureWarnings] as MilestoneScreeningContext["captureWarnings"],
       aiSummary: milestone.aiSummary,
     };
   }
@@ -262,6 +272,17 @@ export function createMilestoneQueryStore(
         planterPhashes.push(item.phash);
       }
     }
+    const planterImages = await prisma.media.findMany({
+      where: { treeId: tree.id, type: "IMAGE" },
+      orderBy: { id: "asc" },
+      select: { url: true },
+    });
+    const planterImageUrls: string[] = [];
+    for (const item of planterImages) {
+      if (typeof item.url === "string" && item.url.length > 0) {
+        planterImageUrls.push(item.url);
+      }
+    }
     return {
       milestoneId: milestone.id,
       treeId: tree.id,
@@ -280,6 +301,7 @@ export function createMilestoneQueryStore(
       alreadyVerified: existing !== null,
       pairwiseCount30d,
       planterPhashes,
+      planterImageUrls,
       bountyCreatorId: tree.localBounty?.creatorId ?? null,
     };
   }

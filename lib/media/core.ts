@@ -119,6 +119,7 @@ export function createMediaStorage(deps: MediaDeps): MediaStorage {
       }
       return {
         ...validated,
+        captureWarnings: validated.captureWarnings,
         secureUrl: inspection.secureUrl ?? null,
       };
     },

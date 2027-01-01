@@ -20,6 +20,8 @@ export {
   validateCaptureIntegrity,
 } from "./capture";
 export type { ParsedExifTimestamp } from "./capture";
+export { HIGH_RISK_JURY_WARNINGS } from "../types";
+export type { CaptureWarningCode } from "../types";
 export {
   buildMediaDeleteEventId,
   detectMediaProvider,

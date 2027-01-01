@@ -4,6 +4,27 @@ export type { ExifStatus, MediaType };
 
 export type UploadSignPurpose = "evidence" | "verification";
 
+export type CaptureWarningCode =
+  | "PHASH_MISSING"
+  | "EXIF_STRIPPED"
+  | "EXACT_INTEGER_COORDS"
+  | "ZERO_GPS_ACCURACY"
+  | "IMPOSSIBLE_TRAVEL"
+  | "IP_COUNTRY_MISMATCH"
+  | "AI_CONTINUITY_MISMATCH"
+  | "AI_CONTINUITY_UNVERIFIED";
+
+export const HIGH_RISK_JURY_WARNINGS: ReadonlySet<CaptureWarningCode> =
+  new Set<CaptureWarningCode>([
+    "PHASH_MISSING",
+    "EXACT_INTEGER_COORDS",
+    "ZERO_GPS_ACCURACY",
+    "IMPOSSIBLE_TRAVEL",
+    "IP_COUNTRY_MISMATCH",
+    "AI_CONTINUITY_MISMATCH",
+    "AI_CONTINUITY_UNVERIFIED",
+  ]);
+
 export type ExifTimestampPrecision =
   | "offset_verified"
   | "gps_utc"
@@ -61,6 +82,7 @@ export type CaptureValidationResult =
       exifLat: number | null;
       exifLng: number | null;
       exifTimestampPrecision: ExifTimestampPrecision;
+      captureWarnings: readonly CaptureWarningCode[];
       secureUrl?: string | null;
     }>
   | Readonly<{

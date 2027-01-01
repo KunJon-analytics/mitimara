@@ -1,5 +1,9 @@
 import { climateZoneFallback } from "@/lib/ai/rules";
 import { verificationV2Config } from "@/config/rules";
+import {
+  HIGH_RISK_JURY_WARNINGS,
+  type CaptureWarningCode,
+} from "@/lib/media/types";
 
 import {
   buildTreeEventId,
@@ -25,7 +29,7 @@ import type {
 } from "./types";
 
 const VISION_ERROR_SUMMARY =
-  "AI vision screening is unavailable; routing to local verification.";
+  "AI vision screening is temporarily unavailable; queued for retry.";
 
 /**
  * Deterministic step ids. Every id is keyed by a stable entity id (treeId,
@@ -67,10 +71,16 @@ export const treeStepId = {
     notice: (reportId: string) => `report-resolved.emit-notice:${reportId}`,
   },
   screenMilestone: {
-    load: (milestoneId: string) => `screen-milestone.load:${milestoneId}`,
-    screen: (milestoneId: string) => `screen-milestone.screen:${milestoneId}`,
-    apply: (milestoneId: string) => `screen-milestone.apply:${milestoneId}`,
+    load: (milestoneId: string, mediaId?: string, attempt = 0) =>
+      `screen-milestone.load:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
+    screen: (milestoneId: string, mediaId?: string, attempt = 0) =>
+      `screen-milestone.screen:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
+    apply: (milestoneId: string, mediaId?: string, attempt = 0) =>
+      `screen-milestone.apply:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
   },
+  retryAiScreening: "retry-ai-screening.run",
+  retryAiScreeningItem: (milestoneId: string, attempt: number) =>
+    `retry-ai-screening.emit:${milestoneId}:${attempt}`,
   escalateUnverified: "escalate-unverified-milestones.run",
   openSurvivalWindows: "open-survival-windows.run",
   expireStaleJuryAssignments: "expire-stale-jury-assignments.run",
@@ -411,14 +421,16 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     milestoneId: string,
     steps: TreeStepPort,
     mediaId?: string,
+    attempt = 0,
   ): Promise<MilestoneScreenApplyResult> {
     const context = await steps.run(
-      treeStepId.screenMilestone.load(milestoneId),
+      treeStepId.screenMilestone.load(milestoneId, mediaId, attempt),
       () => stores.workers.loadMilestoneForScreening(milestoneId, mediaId),
     );
     if (
       !context ||
-      context.status !== "AI_SCREENING" ||
+      (context.status !== "AI_SCREENING" &&
+        context.status !== "AI_PENDING_RETRY") ||
       context.imageUrls.length === 0
     ) {
       return { outcome: "ignored" };
@@ -436,13 +448,13 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     };
 
     const screenResult = await steps.run(
-      treeStepId.screenMilestone.screen(milestoneId),
+      treeStepId.screenMilestone.screen(milestoneId, mediaId, attempt),
       async () => {
         try {
           if (!deps.visionScreener) {
             return {
               verdict: "ERROR" as const,
-              routeTo: "OPEN_LOCAL" as const,
+              routeTo: "AI_PENDING_RETRY" as const,
               summary: VISION_ERROR_SUMMARY,
             };
           }
@@ -450,7 +462,7 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
         } catch {
           return {
             verdict: "ERROR" as const,
-            routeTo: "OPEN_LOCAL" as const,
+            routeTo: "AI_PENDING_RETRY" as const,
             summary: VISION_ERROR_SUMMARY,
           };
         }
@@ -466,26 +478,79 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
       (screenResult.verdict === "REJECT" &&
         confidence !== null &&
         confidence >= verificationV2Config.aiRejectConfidenceThreshold);
+    const hasHighRiskWarning = context.captureWarnings.some((warning) =>
+      HIGH_RISK_JURY_WARNINGS.has(warning as CaptureWarningCode),
+    );
+    const landmarkMismatch =
+      screenResult.matchesPriorLandmark === false &&
+      context.stage !== "PLANTING";
 
-    return steps.run(treeStepId.screenMilestone.apply(milestoneId), () =>
-      stores.workers.applyMilestoneScreen(
-        milestoneId,
+    let route: "AI_REJECTED" | "OPEN_LOCAL" | "OPEN_JURY" | "AI_PENDING_RETRY";
+    if (
+      screenResult.verdict === "ERROR" ||
+      screenResult.routeTo === "AI_PENDING_RETRY"
+    ) {
+      route = "AI_PENDING_RETRY";
+    } else if (screenResult.routeTo === "OPEN_JURY" || landmarkMismatch) {
+      route = "OPEN_JURY";
+    } else if (rejected) {
+      route = "AI_REJECTED";
+    } else {
+      route = "OPEN_LOCAL";
+    }
+    if (hasHighRiskWarning) {
+      route = "OPEN_JURY";
+    }
+
+    return steps.run(
+      treeStepId.screenMilestone.apply(milestoneId, mediaId, attempt),
+      () =>
+        stores.workers.applyMilestoneScreen(
+          milestoneId,
+          {
+            route,
+            verdict: screenResult.verdict,
+            confidence,
+            summary: screenResult.summary,
+            rawSignals: {
+              hasSaplingInSoil: screenResult.hasSaplingInSoil ?? null,
+              visibleCodeMatches: screenResult.visibleCodeMatches ?? null,
+              matchesPriorLandmark: screenResult.matchesPriorLandmark ?? null,
+              suspectedScreenOrStock:
+                screenResult.suspectedScreenOrStock ?? null,
+            },
+          },
+          now(),
+          mediaId,
+        ),
+    );
+  }
+
+  async function retryAiScreening(
+    steps: TreeStepPort,
+  ): Promise<{ requeuedCount: number }> {
+    const due = await steps.run(treeStepId.retryAiScreening, () =>
+      stores.workers.listDueAiScreenings(now()),
+    );
+    for (const item of due) {
+      await steps.emit(
+        treeStepId.retryAiScreeningItem(item.milestoneId, item.attempt),
         {
-          route: rejected ? "AI_REJECTED" : "OPEN_LOCAL",
-          verdict: screenResult.verdict,
-          confidence,
-          summary: screenResult.summary,
-          rawSignals: {
-            hasSaplingInSoil: screenResult.hasSaplingInSoil ?? null,
-            visibleCodeMatches: screenResult.visibleCodeMatches ?? null,
-            matchesPriorLandmark: screenResult.matchesPriorLandmark ?? null,
-            suspectedScreenOrStock: screenResult.suspectedScreenOrStock ?? null,
+          id: buildTreeEventId.milestoneScreen(
+            item.milestoneId,
+            item.mediaId,
+            item.attempt,
+          ),
+          name: "tree/milestone.screen",
+          data: {
+            milestoneId: item.milestoneId,
+            mediaId: item.mediaId,
+            attempt: item.attempt,
           },
         },
-        now(),
-        mediaId,
-      ),
-    );
+      );
+    }
+    return { requeuedCount: due.length };
   }
 
   async function escalateUnverifiedMilestones(
@@ -538,6 +603,7 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     notifyTreeReported,
     notifyReportResolved,
     screenMilestone,
+    retryAiScreening,
     escalateUnverifiedMilestones,
     openSurvivalWindows,
     expireStaleJuryAssignments,

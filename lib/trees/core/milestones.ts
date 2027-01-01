@@ -262,6 +262,7 @@ export function createTreeMilestoneOperations(
           exifTakenAt: capture.exifTakenAt,
           exifLat: capture.exifLat,
           exifLng: capture.exifLng,
+          captureWarnings: capture.captureWarnings,
         },
         nowDate,
       );
@@ -492,6 +493,23 @@ export function createTreeMilestoneOperations(
         };
       }
 
+      const verifierImageUrl = capture.secureUrl ?? input.mediaUrl;
+      let aiContinuityMatched: boolean | null = null;
+      let aiContinuityCheckedAt: Date | null = null;
+      if (deps.visionScreener?.checkVerifierContinuity) {
+        aiContinuityCheckedAt = nowDate;
+        try {
+          const continuity =
+            await deps.visionScreener.checkVerifierContinuity({
+              planterImageUrls: context.planterImageUrls,
+              verifierImageUrl,
+            });
+          aiContinuityMatched = continuity.ok ? continuity.matched : null;
+        } catch {
+          aiContinuityMatched = null;
+        }
+      }
+
       const submitted =
         await stores.lifecycle.submitLocalVerification(
           {
@@ -500,7 +518,7 @@ export function createTreeMilestoneOperations(
             latitude: input.latitude,
             longitude: input.longitude,
             isAuthentic: input.isAuthentic,
-            mediaUrl: capture.secureUrl ?? input.mediaUrl,
+            mediaUrl: verifierImageUrl,
             mediaHandle: input.mediaHandle,
             capturedLat: input.capturedLat,
             capturedLng: input.capturedLng,
@@ -513,6 +531,9 @@ export function createTreeMilestoneOperations(
             exifLat: capture.exifLat,
             exifLng: capture.exifLng,
             distanceMeters: proximity.distanceMeters,
+            captureWarnings: capture.captureWarnings,
+            aiContinuityMatched,
+            aiContinuityCheckedAt,
           },
           nowDate,
         );
