@@ -353,6 +353,73 @@ describe("runTestnetA2uSmokeTest", () => {
     expect(output).not.toContain("Authorization");
   });
 
+  it("strips a trailing /v2 suffix in dry-run so the request path is never doubled", async () => {
+    const fetchImpl = vi.fn(async (input: string) => {
+      expect(input).toBe(
+        "https://api.minepi.com/v2/payments/incomplete_server_payments",
+      );
+      return new Response(
+        JSON.stringify({
+          incomplete_server_payments: [INCOMPLETE_PAYMENT_DTO],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const result = await runTestnetA2uSmokeTest(
+      {
+        env: { ...SAFE_ENV, PI_PLATFORM_API_URL: "https://api.minepi.com/v2" },
+        mode: "dry-run",
+      },
+      { fetchImpl },
+    );
+
+    expect(result).toEqual({
+      status: "dry_run_ok",
+      mode: "dry-run",
+      incompleteCount: 1,
+      incompletePaymentIds: ["pay-incomplete-1"],
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("strips a trailing /v2 suffix before passing baseUrl to createPayoutClient in --send", async () => {
+    const client: PiBackendLike = {
+      getIncompleteServerPayments: vi.fn(async () => []),
+      getPayment: vi.fn(async () => INCOMPLETE_PAYMENT_DTO),
+      createPayment: vi.fn(async () => "pay-smoke-v2"),
+      submitPayment: vi.fn(async () => "tx-submit-v2"),
+      completePayment: vi.fn(async () => ({
+        transaction: { txid: "tx-complete-v2" },
+      })),
+      cancelPayment: vi.fn(async () => ({})),
+    };
+    const createPayoutClient = vi.fn(() => client);
+
+    const result = await runTestnetA2uSmokeTest(
+      {
+        env: { ...SAFE_ENV, PI_PLATFORM_API_URL: "https://api.minepi.com/v2" },
+        mode: "send",
+        uid: "testnet-uid-42",
+      },
+      { createPayoutClient },
+    );
+
+    expect(createPayoutClient).toHaveBeenCalledWith({
+      apiKey: SAFE_ENV.PI_API_KEY,
+      walletSecret: SAFE_ENV.PI_SECRET_KEY,
+      baseUrl: "https://api.minepi.com",
+    });
+    expect(result).toEqual({
+      status: "send_ok",
+      mode: "send",
+      paymentId: "pay-smoke-v2",
+      txid: "tx-complete-v2",
+      amountPi: 0.01,
+      uid: "testnet-uid-42",
+    });
+  });
+
   it("reports a sanitized error when the Pi API rejects the dry-run request", async () => {
     const logs: string[] = [];
     const fetchImpl = vi.fn(

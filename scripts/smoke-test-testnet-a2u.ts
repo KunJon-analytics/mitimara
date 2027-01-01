@@ -7,7 +7,7 @@ import {
 } from "@/lib/payments/adapters/pi-payout";
 import type { FetchLike } from "@/lib/payments/adapters/pi-http";
 import { formatTestRewardPayoutMemo } from "@/lib/payments/rules";
-import { getErrorMessage, trimTrailingSlashes } from "@/lib/shared/guards";
+import { getErrorMessage } from "@/lib/shared/guards";
 
 export const SMOKE_TEST_AMOUNT_PI = 0.01;
 
@@ -326,6 +326,10 @@ function redactSecrets(
   return redacted;
 }
 
+function normalizePiBackendOrigin(rawPlatformUrl: string): string {
+  return new URL(rawPlatformUrl).origin;
+}
+
 function createIncompletePaymentsHttpClient(input: {
   baseUrl: string;
   apiKey: string;
@@ -389,7 +393,7 @@ export async function runTestnetA2uSmokeTest(
     return { status: "missing_env", mode, missing };
   }
 
-  const baseUrl = trimTrailingSlashes(nonEmpty(env[PLATFORM_URL_VAR])!);
+  const baseUrl = normalizePiBackendOrigin(nonEmpty(env[PLATFORM_URL_VAR])!);
   const apiKey = nonEmpty(env[API_KEY_VAR])!;
   const fetchImpl = deps.fetchImpl ?? fetch;
 
