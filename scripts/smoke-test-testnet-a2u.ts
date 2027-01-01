@@ -20,11 +20,7 @@ const API_KEY_VAR = "PI_API_KEY";
 const SECRET_KEY_VAR = "PI_SECRET_KEY";
 const UID_FLAG = "--uid";
 
-const MAINNET_HOSTS = new Set([
-  "mitimara.com",
-  "www.mitimara.com",
-  "mitimara1739.pinet.com",
-]);
+const LOCAL_APP_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
 const BASE_REQUIRED_VARS = [
   PLATFORM_URL_VAR,
@@ -98,18 +94,107 @@ function parseUrlOrThrow(name: string, raw: string): URL {
   }
 }
 
-function isMainnetHost(hostname: string): boolean {
-  const normalized = hostname.trim().toLowerCase();
-  return (
-    MAINNET_HOSTS.has(normalized) ||
-    normalized.endsWith(".mitimara.com") ||
-    normalized.includes("mitimara1739.pinet.com")
-  );
+function normalizedHostname(url: URL): string {
+  return url.hostname.toLowerCase();
+}
+
+function hasDnsLabel(hostname: string, label: string): boolean {
+  return hostname.split(".").includes(label);
+}
+
+function isMinepiHost(hostname: string): boolean {
+  return hostname === "minepi.com" || hostname.endsWith(".minepi.com");
+}
+
+function assertNoCredentials(name: string, url: URL): void {
+  if (url.username !== "" || url.password !== "") {
+    throw new Error(`Refusing to run: ${name} must not include credentials.`);
+  }
+}
+
+function assertSafeAppUrl(raw: string): void {
+  const url = parseUrlOrThrow(APP_URL_VAR, raw);
+  assertNoCredentials(APP_URL_VAR, url);
+  const hostname = normalizedHostname(url);
+  const isLocal = LOCAL_APP_HOSTS.has(hostname);
+  const isVercelPreview = hostname.endsWith(".vercel.app");
+  const hasStagingOrTestnetLabel =
+    hasDnsLabel(hostname, "staging") || hasDnsLabel(hostname, "testnet");
+
+  if (!isLocal && !isVercelPreview && !hasStagingOrTestnetLabel) {
+    throw new Error(
+      `Refusing to run against mainnet or unlisted app URL host ${hostname}: ${APP_URL_VAR} must be localhost, an allowed Vercel preview host, or contain a staging/testnet DNS label.`,
+    );
+  }
+
+  if (isLocal) {
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      throw new Error(
+        `Refusing to run: ${APP_URL_VAR} must use http or https on localhost.`,
+      );
+    }
+    return;
+  }
+
+  if (url.protocol !== "https:") {
+    throw new Error(
+      `Refusing to run: ${APP_URL_VAR} must use https on non-local hosts.`,
+    );
+  }
+}
+
+function assertSafeExplorerUrl(raw: string): void {
+  const url = parseUrlOrThrow(EXPLORER_VAR, raw);
+  assertNoCredentials(EXPLORER_VAR, url);
+  if (url.protocol !== "https:") {
+    throw new Error(`Refusing to run: ${EXPLORER_VAR} must use https.`);
+  }
+
+  const hostname = normalizedHostname(url);
+  if (!isMinepiHost(hostname)) {
+    throw new Error(
+      `Refusing to run: ${EXPLORER_VAR} must be an official Pi testnet explorer host under *.minepi.com.`,
+    );
+  }
+
+  const hasTestnetHost = hasDnsLabel(hostname, "testnet");
+  const hasTestnetPath =
+    url.pathname === "/testnet" || url.pathname.startsWith("/testnet/");
+  if (!hasTestnetHost && !hasTestnetPath) {
+    throw new Error(
+      `Refusing to run: ${EXPLORER_VAR} is not a testnet explorer URL (requires a testnet DNS label or /testnet path).`,
+    );
+  }
+}
+
+function assertSafePlatformUrl(raw: string): void {
+  const url = parseUrlOrThrow(PLATFORM_URL_VAR, raw);
+  assertNoCredentials(PLATFORM_URL_VAR, url);
+  if (url.protocol !== "https:") {
+    throw new Error(`Refusing to run: ${PLATFORM_URL_VAR} must use https.`);
+  }
+
+  const hostname = normalizedHostname(url);
+  const isApiHost = hostname === "api.minepi.com";
+  const isTestnetHost =
+    hostname === "testnet.minepi.com" ||
+    hostname.endsWith(".testnet.minepi.com");
+  if (!isApiHost && !isTestnetHost) {
+    throw new Error(
+      `Refusing to run against mainnet or non-testnet Pi Platform API host ${hostname}: ${PLATFORM_URL_VAR} must be https://api.minepi.com or a *.testnet.minepi.com host.`,
+    );
+  }
+
+  if (url.search !== "" || url.hash !== "") {
+    throw new Error(
+      `Refusing to run: ${PLATFORM_URL_VAR} must not include a query string or fragment.`,
+    );
+  }
 }
 
 /**
- * Pure mainnet guard. Aborts on production site env, mainnet app/explorer
- * hosts, or an explorer/platform URL that is not explicitly testnet.
+ * Pure mainnet guard. Aborts on production site env, unlisted/mainnet app
+ * hosts, or explorer/platform URLs that fail parsed hostname/path checks.
  */
 export function assertTestnetSafeEnv(env: SmokeTestEnv): void {
   const siteEnv = nonEmpty(env[SITE_ENV_VAR])?.toLowerCase();
@@ -121,48 +206,24 @@ export function assertTestnetSafeEnv(env: SmokeTestEnv): void {
 
   const appUrlRaw = nonEmpty(env[APP_URL_VAR]);
   if (appUrlRaw !== undefined) {
-    const appUrl = parseUrlOrThrow(APP_URL_VAR, appUrlRaw);
-    if (isMainnetHost(appUrl.hostname)) {
-      throw new Error(
-        `Refusing to run against mainnet app URL host ${appUrl.hostname}.`,
-      );
-    }
+    assertSafeAppUrl(appUrlRaw);
   }
 
   const explorerRaw = nonEmpty(env[EXPLORER_VAR]);
   if (explorerRaw !== undefined) {
-    const explorerUrl = parseUrlOrThrow(EXPLORER_VAR, explorerRaw);
-    if (
-      isMainnetHost(explorerUrl.hostname) ||
-      !explorerRaw.toLowerCase().includes("testnet")
-    ) {
-      throw new Error(
-        "Refusing to run: PI_EXPLORER_LINK is not a testnet explorer URL.",
-      );
-    }
+    assertSafeExplorerUrl(explorerRaw);
   }
 
   const platformRaw = nonEmpty(env[PLATFORM_URL_VAR]);
   if (platformRaw !== undefined) {
-    const platformUrl = parseUrlOrThrow(PLATFORM_URL_VAR, platformRaw);
-    if (
-      isMainnetHost(platformUrl.hostname) ||
-      !platformRaw.toLowerCase().includes("testnet")
-    ) {
-      throw new Error(
-        "Refusing to run against a non-testnet Pi Platform API URL.",
-      );
-    }
+    assertSafePlatformUrl(platformRaw);
   }
 }
 
 function assertVerifiedTestnetForSend(env: SmokeTestEnv): void {
-  const platformRaw = nonEmpty(env[PLATFORM_URL_VAR]) ?? "";
-  const explorerRaw = nonEmpty(env[EXPLORER_VAR]) ?? "";
-  if (
-    !platformRaw.toLowerCase().includes("testnet") ||
-    !explorerRaw.toLowerCase().includes("testnet")
-  ) {
+  const platformRaw = nonEmpty(env[PLATFORM_URL_VAR]);
+  const explorerRaw = nonEmpty(env[EXPLORER_VAR]);
+  if (platformRaw === undefined || explorerRaw === undefined) {
     throw new Error(
       "Refusing to send: both PI_PLATFORM_API_URL and PI_EXPLORER_LINK must point to testnet.",
     );

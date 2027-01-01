@@ -46,18 +46,40 @@ describe("assertTestnetSafeEnv", () => {
   });
 
   it("aborts when NEXT_PUBLIC_SITE_ENV is production", () => {
-    expect(() =>
-      assertTestnetSafeEnv({
-        ...SAFE_ENV,
-        NEXT_PUBLIC_SITE_ENV: "production",
-      }),
-    ).toThrow(/production/i);
+    for (const value of ["production", "PRODUCTION", " production "]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          NEXT_PUBLIC_SITE_ENV: value,
+        }),
+      ).toThrow(/production/i);
+    }
   });
 
-  it("aborts for mainnet app hosts", () => {
+  it("accepts local, vercel preview, and staging/testnet app hosts", () => {
+    for (const appUrl of [
+      "http://localhost:3000",
+      "https://localhost:3000",
+      "http://127.0.0.1:3000",
+      "https://staging.mitimara.app",
+      "https://testnet.mitimara.com",
+      "https://project-git-branch.vercel.app",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({ ...SAFE_ENV, NEXT_PUBLIC_APP_URL: appUrl }),
+      ).not.toThrow();
+    }
+  });
+
+  it("aborts for mainnet and unlisted app hosts", () => {
     for (const appUrl of [
       "https://www.mitimara.com",
+      "https://mitimara.com",
       "https://mitimara1739.pinet.com",
+      "https://app.mitimara.com",
+      "https://app.mitimara.com/staging",
+      "https://www.mitimara.com/?testnet=1",
+      "https://app.mitimara.com/#staging",
     ]) {
       expect(() =>
         assertTestnetSafeEnv({ ...SAFE_ENV, NEXT_PUBLIC_APP_URL: appUrl }),
@@ -65,23 +87,120 @@ describe("assertTestnetSafeEnv", () => {
     }
   });
 
-  it("aborts for an explorer or platform URL lacking testnet", () => {
-    expect(() =>
-      assertTestnetSafeEnv({
-        ...SAFE_ENV,
-        PI_EXPLORER_LINK: "https://blockexplorer.minepi.com",
-      }),
-    ).toThrow(/testnet/i);
+  it("requires https for non-local app URLs and rejects credentials", () => {
+    for (const appUrl of [
+      "http://staging.mitimara.app",
+      "http://project-git-branch.vercel.app",
+      "http://testnet.mitimara.com",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({ ...SAFE_ENV, NEXT_PUBLIC_APP_URL: appUrl }),
+      ).toThrow(/https/i);
+    }
 
     expect(() =>
       assertTestnetSafeEnv({
         ...SAFE_ENV,
-        PI_PLATFORM_API_URL: "https://api.minepi.com",
+        NEXT_PUBLIC_APP_URL: "https://user:pass@staging.mitimara.app",
       }),
-    ).toThrow(/mainnet|testnet/i);
+    ).toThrow(/credentials/i);
   });
 
-  it("aborts for malformed app or explorer URLs", () => {
+  it("accepts official Pi testnet explorer hosts and /testnet paths", () => {
+    for (const explorerUrl of [
+      "https://blockexplorer.testnet.minepi.com",
+      "https://testnet.minepi.com",
+      "https://explorer.testnet.minepi.com/tx/abc",
+      "https://blockexplorer.minepi.com/testnet",
+      "https://blockexplorer.minepi.com/testnet/tx/abc",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          PI_EXPLORER_LINK: explorerUrl,
+        }),
+      ).not.toThrow();
+    }
+  });
+
+  it("aborts for explorer URLs lacking a parsed testnet host or /testnet path", () => {
+    for (const explorerUrl of [
+      "https://blockexplorer.minepi.com",
+      "https://blockexplorer.minepi.com/mainnet/tx",
+      "https://blockexplorer.minepi.com/mainnet/tx/?testnet=1",
+      "https://blockexplorer.minepi.com/?testnet=1",
+      "https://blockexplorer.minepi.com/#testnet",
+      "https://blockexplorer.minepi.com/testnetevil",
+      "https://blockexplorer.minepi.com/foo/testnet/",
+      "https://evil.com/testnet/",
+      "https://minepi.com.evil.com/testnet/",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          PI_EXPLORER_LINK: explorerUrl,
+        }),
+      ).toThrow(/testnet/i);
+    }
+
+    expect(() =>
+      assertTestnetSafeEnv({
+        ...SAFE_ENV,
+        PI_EXPLORER_LINK: "http://blockexplorer.minepi.com/testnet/",
+      }),
+    ).toThrow(/https/i);
+  });
+
+  it("accepts official Pi Platform API hosts without query or fragment", () => {
+    for (const platformUrl of [
+      "https://api.minepi.com",
+      "https://api.testnet.minepi.com",
+      "https://testnet.minepi.com",
+      "https://foo.testnet.minepi.com",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          PI_PLATFORM_API_URL: platformUrl,
+        }),
+      ).not.toThrow();
+    }
+  });
+
+  it("aborts for non-Pi or mainnet-only platform URL hosts", () => {
+    for (const platformUrl of [
+      "https://api.mainnet.minepi.com",
+      "https://blockexplorer.minepi.com",
+      "https://api.minepi.com.evil.com",
+      "https://evil.com/api.testnet.minepi.com",
+      "http://api.testnet.minepi.com",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          PI_PLATFORM_API_URL: platformUrl,
+        }),
+      ).toThrow(/mainnet|https/i);
+    }
+  });
+
+  it("rejects platform URL query-string and fragment spoofing", () => {
+    for (const platformUrl of [
+      "https://api.minepi.com/?testnet=1",
+      "https://api.minepi.com/#testnet",
+      "https://api.testnet.minepi.com/?testnet=1",
+      "https://api.testnet.minepi.com/#testnet",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          PI_PLATFORM_API_URL: platformUrl,
+        }),
+      ).toThrow(/query|fragment/i);
+    }
+  });
+
+  it("aborts for malformed app, explorer, or platform URLs", () => {
     expect(() =>
       assertTestnetSafeEnv({ ...SAFE_ENV, NEXT_PUBLIC_APP_URL: "not-a-url" }),
     ).toThrow(/NEXT_PUBLIC_APP_URL/);
@@ -89,6 +208,10 @@ describe("assertTestnetSafeEnv", () => {
     expect(() =>
       assertTestnetSafeEnv({ ...SAFE_ENV, PI_EXPLORER_LINK: "not-a-url" }),
     ).toThrow(/PI_EXPLORER_LINK/);
+
+    expect(() =>
+      assertTestnetSafeEnv({ ...SAFE_ENV, PI_PLATFORM_API_URL: "not-a-url" }),
+    ).toThrow(/PI_PLATFORM_API_URL/);
   });
 });
 
