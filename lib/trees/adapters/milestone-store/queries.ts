@@ -5,9 +5,48 @@ import type {
   MilestoneEvidenceContext,
   MilestoneScreeningContext,
   MilestoneStage,
+  PriorSubmission,
   TreeLifecycleStorePort,
 } from "../../types";
 import { DAY_MS, priorStagesForStage } from "./shared";
+
+async function loadLatestSubmission(
+  prisma: PrismaClient,
+  userId: string,
+  now: Date,
+): Promise<PriorSubmission | null> {
+  const cutoff = new Date(now.getTime() - DAY_MS);
+  const row = await prisma.media.findFirst({
+    where: {
+      capturedAt: { gte: cutoff, lte: now },
+      capturedLatitude: { not: null },
+      capturedLongitude: { not: null },
+      OR: [
+        { tree: { planterId: userId } },
+        { milestoneVerification: { verifierId: userId } },
+      ],
+    },
+    orderBy: { capturedAt: "desc" },
+    select: {
+      capturedLatitude: true,
+      capturedLongitude: true,
+      capturedAt: true,
+    },
+  });
+  if (
+    !row ||
+    row.capturedLatitude === null ||
+    row.capturedLongitude === null ||
+    row.capturedAt === null
+  ) {
+    return null;
+  }
+  return {
+    latitude: row.capturedLatitude,
+    longitude: row.capturedLongitude,
+    capturedAt: row.capturedAt,
+  };
+}
 
 export function createMilestoneQueryStore(
   prisma: PrismaClient,
@@ -70,6 +109,7 @@ export function createMilestoneQueryStore(
 
   async function getMilestoneEvidenceContext(
     milestoneId: string,
+    now: Date = new Date(),
   ): Promise<MilestoneEvidenceContext | null> {
     const milestone = await prisma.treeMilestone.findUnique({
       where: { id: milestoneId },
@@ -91,6 +131,7 @@ export function createMilestoneQueryStore(
             longitude: true,
             archivedAt: true,
             status: true,
+            countryCode: true,
           },
         },
       },
@@ -98,6 +139,11 @@ export function createMilestoneQueryStore(
     if (!milestone || !milestone.tree) {
       return null;
     }
+    const previousSubmission = await loadLatestSubmission(
+      prisma,
+      milestone.tree.planterId,
+      now,
+    );
     return {
       milestoneId: milestone.id,
       treeId: milestone.tree.id,
@@ -108,6 +154,8 @@ export function createMilestoneQueryStore(
       treeLongitude: milestone.tree.longitude,
       treeArchivedAt: milestone.tree.archivedAt,
       treeStatus: milestone.tree.status,
+      treeCountryCode: milestone.tree.countryCode ?? null,
+      previousSubmission,
       aiReuploadUsed: milestone.aiReuploadUsed,
       rejectedAt:
         milestone.status === "AI_REJECTED"
@@ -232,6 +280,7 @@ export function createMilestoneQueryStore(
             planterId: true,
             latitude: true,
             longitude: true,
+            countryCode: true,
             status: true,
             archivedAt: true,
             localBounty: { select: { creatorId: true } },
@@ -283,6 +332,11 @@ export function createMilestoneQueryStore(
         planterImageUrls.push(item.url);
       }
     }
+    const previousSubmission = await loadLatestSubmission(
+      prisma,
+      callerId,
+      now,
+    );
     return {
       milestoneId: milestone.id,
       treeId: tree.id,
@@ -293,6 +347,8 @@ export function createMilestoneQueryStore(
       treeLongitude: tree.longitude,
       treeStatus: tree.status,
       treeArchivedAt: tree.archivedAt,
+      treeCountryCode: tree.countryCode ?? null,
+      previousSubmission,
       planterUsername: tree.planter.username,
       planterReferrer: tree.planter.referrer,
       callerUsername: caller?.username ?? "",

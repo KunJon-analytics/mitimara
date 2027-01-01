@@ -145,6 +145,7 @@ export type TreeMilestoneSummary = {
   aiSummary: string | null;
   aiReuploadUsed: boolean;
   legacyGrandfathered: boolean;
+  requiresLandmarkPhoto?: boolean;
   createdAt: Date;
   updatedAt: Date;
   verificationCount?: number;

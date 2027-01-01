@@ -447,7 +447,7 @@ describe("TreeLifecycle v2 milestone evidence", () => {
     }
   });
 
-  it("enforces 150m captured GPS on survival milestones and costs 1 policing point to contest AI rejection", async () => {
+  it("enforces the adaptive GPS gate on survival milestones and costs 1 policing point to contest AI rejection", async () => {
     const survival = setup({
       users: [makeUser({ points: 10 })],
       trees: [
@@ -742,7 +742,12 @@ describe("TreeLifecycle v2 local verification", () => {
       trustTier: "SEEDLING",
     });
 
-    const result = await submit(harness);
+    const result = await submit(harness, {
+      latitude: 0.0001,
+      longitude: 0.0001,
+      capturedLat: 0.0001,
+      capturedLng: 0.0001,
+    });
     expect(result).toMatchObject({
       ok: true,
       settled: true,
@@ -1959,6 +1964,395 @@ describe("TreePolicing v2 report eligibility hardening", () => {
       ok: false,
       failure: "invalid_milestone",
       status: 400,
+    });
+  });
+});
+
+describe("TreeLifecycle v2 Task 4 dMRV spacing, adaptive gate, GPS telemetry and spoof routing", () => {
+  it("marks PLANTING milestones for a landmark photo only in sparse areas", async () => {
+    const sparse = setup({
+      users: [
+        makeUser({ id: "planter-1", username: "planter", points: 10 }),
+      ],
+    });
+    const sparseResult = await sparse.harness.lifecycle.createTree(PLANTER, {
+      latitude: 0,
+      longitude: 0,
+    });
+    expect(sparseResult.ok).toBe(true);
+    if (!sparseResult.ok) return;
+    expect(
+      sparse.harness.stores.milestones.values().next().value,
+    ).toMatchObject({
+      stage: "PLANTING",
+      requiresLandmarkPhoto: true,
+    });
+
+    const active = setup({
+      users: [
+        makeUser({ id: "planter-1", username: "planter", points: 10 }),
+        makeUser({ id: "verifier-1", username: "verifier", points: 10 }),
+      ],
+      trees: [makeTree({ id: "tree-old", planterId: "other-planter" })],
+      milestones: [
+        makeMilestone({ id: "milestone-old", treeId: "tree-old" }),
+      ],
+      milestoneVerifications: [
+        makeMilestoneVerification({
+          id: "mver-near",
+          milestoneId: "milestone-old",
+          verifierId: "verifier-1",
+          verifierLatitude: latOffsetMeters(500),
+          verifierLongitude: 0,
+          createdAt: daysFromNow(-5),
+        }),
+      ],
+    });
+    const activeResult = await active.harness.lifecycle.createTree(PLANTER, {
+      latitude: 0,
+      longitude: 0,
+    });
+    expect(activeResult.ok).toBe(true);
+    if (!activeResult.ok) return;
+    const created = [...active.harness.stores.milestones.values()].find(
+      (milestone) => milestone.treeId === activeResult.treeId,
+    );
+    expect(created).toMatchObject({
+      stage: "PLANTING",
+      requiresLandmarkPhoto: false,
+    });
+  });
+
+  it("applies the adaptive 50 m / 100 m gate to survival evidence and persists GPS telemetry", async () => {
+    const seed = () => ({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          latitude: 0,
+          longitude: 0,
+          status: "ESTABLISHED" as const,
+          isAuthentic: true,
+          dateVerified: daysFromNow(-80),
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-90",
+          stage: "SURVIVAL_90D" as const,
+          status: "AWAITING_EVIDENCE" as const,
+          windowOpensAt: daysFromNow(-2),
+          windowClosesAt: daysFromNow(10),
+        }),
+      ],
+    });
+
+    const adaptive = setup(seed());
+    const pass = await adaptive.harness.lifecycle.submitMilestoneEvidence(
+      PLANTER,
+      {
+        milestoneId: "milestone-90",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: latOffsetMeters(75),
+        capturedLng: 0,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 35,
+        gpsAltitudeMeters: 1650,
+        gpsSpeedMps: 1.4,
+        isLandmarkPhoto: true,
+      },
+    );
+    expect(pass.ok).toBe(true);
+    if (!pass.ok) return;
+    expect(adaptive.harness.stores.media.get(pass.mediaId)).toMatchObject({
+      gpsAccuracyMeters: 35,
+      gpsAltitudeMeters: 1650,
+      gpsSpeedMps: 1.4,
+      isLandmarkPhoto: true,
+    });
+
+    const tight = setup(seed());
+    expect(
+      await tight.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-90",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: latOffsetMeters(75),
+        capturedLng: 0,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 8,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "outside_physical_radius",
+      status: 403,
+    });
+  });
+
+  it("persists spoof capture warnings and routes milestone evidence directly to OPEN_JURY", async () => {
+    const zeroAccuracy = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    const result = await zeroAccuracy.harness.lifecycle.submitMilestoneEvidence(
+      PLANTER,
+      {
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.3123,
+        capturedLng: 2.5321,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 0,
+      },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(zeroAccuracy.harness.stores.media.get(result.mediaId)).toMatchObject(
+      {
+        captureWarnings: expect.arrayContaining(["ZERO_GPS_ACCURACY"]),
+      },
+    );
+    expect(zeroAccuracy.harness.stores.milestones.get("milestone-1")).toMatchObject(
+      {
+        status: "OPEN_JURY",
+        escalatedJuryAt: NOW,
+      },
+    );
+
+    const integerCoords = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [makeMilestone()],
+    });
+    await integerCoords.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+      type: "IMAGE",
+      handle: "handle-1",
+      capturedLat: 1,
+      capturedLng: 36,
+      capturedAt: NOW.toISOString(),
+      gpsAccuracyMeters: 12,
+    });
+    expect(integerCoords.harness.stores.milestones.get("milestone-1")).toMatchObject(
+      { status: "OPEN_JURY" },
+    );
+    expect(
+      [...integerCoords.harness.stores.media.values()].some((media) =>
+        media.captureWarnings?.includes("EXACT_INTEGER_COORDS"),
+      ),
+    ).toBe(true);
+
+    const ipMismatch = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED", countryCode: "KE" })],
+      milestones: [makeMilestone()],
+    });
+    await ipMismatch.harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+      type: "IMAGE",
+      handle: "handle-1",
+      capturedLat: 1.3123,
+      capturedLng: 2.5321,
+      capturedAt: NOW.toISOString(),
+      gpsAccuracyMeters: 12,
+      ipCountryCode: "US",
+    });
+    expect(ipMismatch.harness.stores.milestones.get("milestone-1")).toMatchObject(
+      { status: "OPEN_JURY" },
+    );
+    expect(
+      [...ipMismatch.harness.stores.media.values()].some((media) =>
+        media.captureWarnings?.includes("IP_COUNTRY_MISMATCH"),
+      ),
+    ).toBe(true);
+  });
+
+  it("detects impossible travel against the planter's latest submission within 24h", async () => {
+    const travel = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({ id: "tree-old", planterId: PLANTER.id }),
+        makeTree({ id: "tree-1", status: "PLANTED" }),
+      ],
+      milestones: [
+        makeMilestone({ id: "milestone-old", treeId: "tree-old" }),
+        makeMilestone({ id: "milestone-1", treeId: "tree-1" }),
+      ],
+      media: [
+        makeMedia({
+          id: "media-prior",
+          treeId: "tree-old",
+          milestoneId: "milestone-old",
+          capturedLatitude: latOffsetMeters(11_000),
+          capturedLongitude: 0,
+          capturedAt: new Date(NOW.getTime() - 3 * 60 * 1000),
+        }),
+      ],
+    });
+    const result = await travel.harness.lifecycle.submitMilestoneEvidence(
+      PLANTER,
+      {
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.3123,
+        capturedLng: 2.5321,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 12,
+      },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(travel.harness.stores.media.get(result.mediaId)).toMatchObject({
+      captureWarnings: expect.arrayContaining(["IMPOSSIBLE_TRAVEL"]),
+    });
+    expect(travel.harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_JURY",
+    });
+  });
+
+  it("applies the adaptive gate to local verification and persists telemetry plus spoof escalation", async () => {
+    const localSeed = () => ({
+      users: [
+        makeUser({ points: 10, trustScore: 40, trustTier: "SEEDLING" as const }),
+        makeUser({
+          id: VERIFIER.id,
+          username: VERIFIER.username,
+          points: 20,
+          trustScore: 40,
+          trustTier: "SEEDLING" as const,
+        }),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          latitude: 0,
+          longitude: 0,
+          status: "LISTED",
+          countryCode: "KE",
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          status: "OPEN_LOCAL",
+          openedLocalAt: NOW,
+        }),
+      ],
+    });
+
+    const adaptive = setup(localSeed(), {
+      visionScreener: continuityScreener(async () => ({
+        ok: true,
+        matched: true,
+      })),
+    });
+    const pass = await adaptive.harness.lifecycle.submitLocalVerification(
+      VERIFIER,
+      {
+        milestoneId: "milestone-1",
+        latitude: latOffsetMeters(75),
+        longitude: 0,
+        isAuthentic: true,
+        mediaUrl:
+          "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+        mediaHandle: "handle-1",
+        capturedLat: latOffsetMeters(75),
+        capturedLng: 0,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 35,
+        gpsAltitudeMeters: 1650,
+        gpsSpeedMps: 1.2,
+      },
+    );
+    expect(pass.ok).toBe(true);
+    if (!pass.ok) return;
+    const verification = adaptive.harness.stores.milestoneVerifications.get(
+      pass.verificationId,
+    );
+    expect(verification).toMatchObject({
+      gpsAccuracyMeters: 35,
+      gpsAltitudeMeters: 1650,
+      gpsSpeedMps: 1.2,
+      appliedMaxDistanceMeters: 100,
+    });
+
+    const tight = setup(localSeed(), {
+      visionScreener: continuityScreener(async () => ({
+        ok: true,
+        matched: true,
+      })),
+    });
+    expect(
+      await tight.harness.lifecycle.submitLocalVerification(VERIFIER, {
+        milestoneId: "milestone-1",
+        latitude: latOffsetMeters(75),
+        longitude: 0,
+        isAuthentic: true,
+        mediaUrl:
+          "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+        mediaHandle: "handle-1",
+        capturedLat: latOffsetMeters(75),
+        capturedLng: 0,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 8,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "outside_physical_radius",
+      status: 403,
+    });
+
+    const spoofed = setup(localSeed(), {
+      visionScreener: continuityScreener(async () => ({
+        ok: true,
+        matched: true,
+      })),
+    });
+    const spoofResult = await spoofed.harness.lifecycle.submitLocalVerification(
+      VERIFIER,
+      {
+        milestoneId: "milestone-1",
+        latitude: 0,
+        longitude: 0,
+        isAuthentic: true,
+        mediaUrl:
+          "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+        mediaHandle: "handle-1",
+        capturedLat: 0,
+        capturedLng: 0,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 0,
+        ipCountryCode: "US",
+      },
+    );
+    expect(spoofResult).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    if (!spoofResult.ok) return;
+    const spoofVerification =
+      spoofed.harness.stores.milestoneVerifications.get(
+        spoofResult.verificationId,
+      );
+    expect(spoofVerification).toMatchObject({
+      captureWarnings: expect.arrayContaining([
+        "ZERO_GPS_ACCURACY",
+        "IP_COUNTRY_MISMATCH",
+      ]),
+    });
+    expect(spoofed.harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_JURY",
     });
   });
 });

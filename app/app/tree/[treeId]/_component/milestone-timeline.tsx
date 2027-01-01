@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   Leaf,
+  Mountain,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
@@ -172,6 +173,9 @@ function MilestoneCard({
     capturedLat: number;
     capturedLng: number;
     capturedAt: string;
+    gpsAccuracyMeters?: number | null;
+    gpsAltitudeMeters?: number | null;
+    gpsSpeedMps?: number | null;
   }) {
     const result = await submitMilestoneEvidence({
       accessToken,
@@ -182,6 +186,10 @@ function MilestoneCard({
       capturedLat: photo.capturedLat,
       capturedLng: photo.capturedLng,
       capturedAt: photo.capturedAt,
+      gpsAccuracyMeters: photo.gpsAccuracyMeters ?? null,
+      gpsAltitudeMeters: photo.gpsAltitudeMeters ?? null,
+      gpsSpeedMps: photo.gpsSpeedMps ?? null,
+      isLandmarkPhoto: activeMilestone.requiresLandmarkPhoto === true,
     });
 
     if (!result.success) {
@@ -305,6 +313,15 @@ function MilestoneCard({
             onError={setUploadError}
             onUploaded={handleEvidenceUploaded}
           />
+          {milestone.requiresLandmarkPhoto ? (
+            <div className="flex items-start gap-2 rounded-lg border border-info/40 bg-info/10 p-2.5 text-xs leading-relaxed text-info">
+              <Mountain className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                This area has few nearby checkers. Include a wide-angle photo
+                showing the tree and a nearby landmark.
+              </span>
+            </div>
+          ) : null}
           <p className="text-xs leading-relaxed text-muted-foreground">
             Use your camera on site. Survival photos must be taken within{" "}
             {verificationV2Config.maxPhysicalVerifyMeters} m of the tree.
@@ -330,6 +347,18 @@ function MilestoneCard({
                   onError={setUploadError}
                   onUploaded={handleEvidenceUploaded}
                 />
+                {milestone.requiresLandmarkPhoto ? (
+                  <div className="flex items-start gap-2 rounded-lg border border-info/40 bg-info/10 p-2.5 text-xs leading-relaxed text-info">
+                    <Mountain
+                      className="mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      This area has few nearby checkers. Include a wide-angle
+                      photo showing the tree and a nearby landmark.
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex flex-col gap-1">
                   <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                     {graceCountdown ? (

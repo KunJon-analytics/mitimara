@@ -14,6 +14,7 @@ import {
   evaluateTreeReportEligibility,
   getDailyPlantCap,
   planR1MilestoneSettlement,
+  resolveMaxPhysicalVerifyMeters,
 } from "@/lib/trees/rules";
 import type {
   Coords,
@@ -371,29 +372,73 @@ describe("evaluateHoneypotOutcome", () => {
 describe("checkPhysicalProximity", () => {
   const tree: Coords = { latitude: 0, longitude: 0 };
 
-  it("passes at 149.9 m and fails at 150.1 m with outside_physical_radius", () => {
-    const pass = checkPhysicalProximity(tree, {
-      latitude: latOffsetMeters(149.9),
-      longitude: 0,
+  it("uses the 50 m standard gate at 49.9 m / 50.1 m with 8 m GPS accuracy", () => {
+    const pass = checkPhysicalProximity(
+      tree,
+      { latitude: latOffsetMeters(49.9), longitude: 0 },
+      { gpsAccuracyMeters: 8 },
+    );
+    expect(pass).toMatchObject({
+      ok: true,
+      appliedMaxDistanceMeters: 50,
     });
-    expect(pass.ok).toBe(true);
     if (pass.ok) {
-      expect(pass.distanceMeters).toBeCloseTo(149.9, 4);
+      expect(pass.distanceMeters).toBeCloseTo(49.9, 4);
     }
 
-    const fail = checkPhysicalProximity(tree, {
-      latitude: latOffsetMeters(150.1),
-      longitude: 0,
-    });
-    expect(fail).toEqual({
+    const fail = checkPhysicalProximity(
+      tree,
+      { latitude: latOffsetMeters(50.1), longitude: 0 },
+      { gpsAccuracyMeters: 8 },
+    );
+    expect(fail).toMatchObject({
       ok: false,
-      distanceMeters: expect.closeTo(150.1, 4),
       failure: "outside_physical_radius",
+      appliedMaxDistanceMeters: 50,
     });
   });
 
-  it("respects a custom maxMeters and zero-distance matches", () => {
-    expect(checkPhysicalProximity(tree, tree).ok).toBe(true);
+  it("adapts the gate to 100 m only when finite gpsAccuracyMeters > 25", () => {
+    const pass = checkPhysicalProximity(
+      tree,
+      { latitude: latOffsetMeters(75), longitude: 0 },
+      { gpsAccuracyMeters: 35 },
+    );
+    expect(pass).toMatchObject({
+      ok: true,
+      appliedMaxDistanceMeters: 100,
+    });
+
+    for (const gpsAccuracyMeters of [8, null, undefined, 25, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const fail = checkPhysicalProximity(
+        tree,
+        { latitude: latOffsetMeters(75), longitude: 0 },
+        { gpsAccuracyMeters },
+      );
+      expect(fail).toMatchObject({
+        ok: false,
+        failure: "outside_physical_radius",
+        appliedMaxDistanceMeters: 50,
+      });
+    }
+
+    const stillOutside = checkPhysicalProximity(
+      tree,
+      { latitude: latOffsetMeters(100.1), longitude: 0 },
+      { gpsAccuracyMeters: 40 },
+    );
+    expect(stillOutside).toMatchObject({
+      ok: false,
+      failure: "outside_physical_radius",
+      appliedMaxDistanceMeters: 100,
+    });
+  });
+
+  it("respects an explicit numeric maxMeters and zero-distance matches", () => {
+    expect(checkPhysicalProximity(tree, tree)).toMatchObject({
+      ok: true,
+      appliedMaxDistanceMeters: 50,
+    });
     expect(
       checkPhysicalProximity(
         tree,
@@ -403,6 +448,17 @@ describe("checkPhysicalProximity", () => {
     ).toMatchObject({
       ok: false,
       failure: "outside_physical_radius",
+      appliedMaxDistanceMeters: 50,
+    });
+    expect(
+      checkPhysicalProximity(
+        tree,
+        { latitude: latOffsetMeters(60), longitude: 0 },
+        70,
+      ),
+    ).toMatchObject({
+      ok: true,
+      appliedMaxDistanceMeters: 70,
     });
   });
 
@@ -420,6 +476,19 @@ describe("checkPhysicalProximity", () => {
         failure: "outside_physical_radius",
       });
     }
+  });
+});
+
+describe("resolveMaxPhysicalVerifyMeters", () => {
+  it("returns 50 by default and 100 only for finite accuracy above 25 m", () => {
+    expect(resolveMaxPhysicalVerifyMeters()).toBe(50);
+    expect(resolveMaxPhysicalVerifyMeters(null)).toBe(50);
+    expect(resolveMaxPhysicalVerifyMeters(Number.NaN)).toBe(50);
+    expect(resolveMaxPhysicalVerifyMeters(8)).toBe(50);
+    expect(resolveMaxPhysicalVerifyMeters(25)).toBe(50);
+    expect(resolveMaxPhysicalVerifyMeters(25.1)).toBe(100);
+    expect(resolveMaxPhysicalVerifyMeters(35)).toBe(100);
+    expect(resolveMaxPhysicalVerifyMeters(Number.POSITIVE_INFINITY)).toBe(50);
   });
 });
 

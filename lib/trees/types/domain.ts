@@ -55,6 +55,7 @@ export type TreeFailureCode =
   | "tree_not_editable"
   | "max_evidence_reached"
   | "duplicate_evidence"
+  | "tree_too_close"
   | "insufficient_points"
   | "wrong_tree_code"
   | "self_verification"
@@ -243,6 +244,12 @@ export type VerificationUploadAuthSnapshot = Readonly<{
   treeStatus?: TreeStatus;
 }>;
 
+export type PriorSubmission = Readonly<{
+  latitude: number;
+  longitude: number;
+  capturedAt: Date;
+}>;
+
 export type MilestoneEvidenceContext = Readonly<{
   milestoneId: string;
   treeId: string;
@@ -253,6 +260,8 @@ export type MilestoneEvidenceContext = Readonly<{
   treeLongitude: number;
   treeArchivedAt: Date | null;
   treeStatus?: TreeStatus;
+  treeCountryCode?: string | null;
+  previousSubmission?: PriorSubmission | null;
   aiReuploadUsed: boolean;
   rejectedAt: Date | null;
   windowOpensAt?: Date | null;
@@ -294,6 +303,8 @@ export type LocalVerificationContext = Readonly<{
   planterPhashes: readonly string[];
   planterImageUrls: readonly string[];
   bountyCreatorId?: string | null;
+  treeCountryCode?: string | null;
+  previousSubmission?: PriorSubmission | null;
 }>;
 
 export type MilestoneEvidenceSubmissionResult = Readonly<{
@@ -320,6 +331,11 @@ export type JuryAssignmentDto = Readonly<{
   longitude: number;
   exifStatus: ExifStatus;
   contestReason: string | null;
+  aiUnverifiedFlag: boolean;
+  captureWarnings: string[];
+  gpsAccuracyMeters: number | null;
+  matchesPriorLandmark: boolean | null;
+  hasLandmarkPhoto: boolean;
 }>;
 
 export type JuryVoteResult = Readonly<{

@@ -47,6 +47,10 @@ export function createLocalVerificationStore(
       captureWarnings?: readonly CaptureWarningCode[];
       aiContinuityMatched?: boolean | null;
       aiContinuityCheckedAt?: Date | null;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      appliedMaxDistanceMeters?: number | null;
     },
     now: Date,
   ): Promise<TreeResult<LocalVerificationSubmissionResult>> {
@@ -230,6 +234,9 @@ export function createLocalVerificationStore(
           capturedLongitude?: number | null;
           capturedAt?: Date | null;
           captureWarnings?: string[];
+          gpsAccuracyMeters?: number | null;
+          gpsAltitudeMeters?: number | null;
+          gpsSpeedMps?: number | null;
         }> = [
           {
             url: input.mediaUrl,
@@ -244,6 +251,9 @@ export function createLocalVerificationStore(
             capturedLongitude: input.capturedLng,
             capturedAt: input.capturedAt,
             captureWarnings,
+            gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+            gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+            gpsSpeedMps: input.gpsSpeedMps ?? null,
           },
         ];
         if (input.videoUrl && input.videoUrl.length > 0) {
@@ -265,6 +275,10 @@ export function createLocalVerificationStore(
             captureWarnings,
             aiContinuityMatched: input.aiContinuityMatched ?? null,
             aiContinuityCheckedAt: input.aiContinuityCheckedAt ?? null,
+            gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+            gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+            gpsSpeedMps: input.gpsSpeedMps ?? null,
+            appliedMaxDistanceMeters: input.appliedMaxDistanceMeters ?? null,
             createdAt: now,
             updatedAt: now,
             media: { create: mediaCreates },

@@ -134,6 +134,7 @@ export type TreeLifecycleStorePort = Readonly<{
   ): Promise<VerificationUploadAuthSnapshot | null>;
   getMilestoneEvidenceContext(
     milestoneId: string,
+    now?: Date,
   ): Promise<MilestoneEvidenceContext | null>;
   getMilestoneScreeningContext(
     milestoneId: string,
@@ -155,6 +156,10 @@ export type TreeLifecycleStorePort = Readonly<{
       exifLat: number | null;
       exifLng: number | null;
       captureWarnings?: readonly CaptureWarningCode[];
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      isLandmarkPhoto?: boolean;
     },
     now: Date,
   ): Promise<
@@ -201,6 +206,10 @@ export type TreeLifecycleStorePort = Readonly<{
       captureWarnings?: readonly CaptureWarningCode[];
       aiContinuityMatched?: boolean | null;
       aiContinuityCheckedAt?: Date | null;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      appliedMaxDistanceMeters?: number | null;
     },
     now: Date,
   ): Promise<TreeResult<LocalVerificationSubmissionResult>>;
@@ -448,6 +457,11 @@ export type TreeLifecycle = Readonly<{
       capturedLat: number;
       capturedLng: number;
       capturedAt: Date | string;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      ipCountryCode?: string | null;
+      isLandmarkPhoto?: boolean;
     },
   ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>>;
   contestAiRejection(
@@ -468,6 +482,10 @@ export type TreeLifecycle = Readonly<{
       capturedAt: Date | string;
       additionalInfo?: string;
       videoUrl?: string;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      ipCountryCode?: string | null;
     },
   ): Promise<TreeResult<LocalVerificationSubmissionResult>>;
   claimNextJuryAssignment(

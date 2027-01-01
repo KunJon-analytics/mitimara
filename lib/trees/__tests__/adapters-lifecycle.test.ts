@@ -11,6 +11,8 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     const mock = createPrismaMock();
     mock.on("user.findUnique", () => ({ points: 10 }));
     mock.on("tree.count", () => 0);
+    mock.on("tree.findMany", () => []);
+    mock.on("milestoneVerification.findMany", () => []);
     mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("tree.create", () => ({ id: "tree-created" }));
     mock.on("treeMilestone.create", () => ({ id: "milestone-created" }));
@@ -47,6 +49,8 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     const mock = createPrismaMock();
     mock.on("user.findUnique", () => ({ points: 10 }));
     mock.on("tree.count", () => 0);
+    mock.on("tree.findMany", () => []);
+    mock.on("milestoneVerification.findMany", () => []);
     mock.on("user.updateMany", () => ({ count: 1 }));
     mock.on("tree.create", () => ({ id: "tree-created" }));
     mock.on("treeMilestone.create", () => ({ id: "milestone-created" }));
@@ -794,6 +798,157 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
       message: "Tree is not editable",
     });
     expect(voteMock.callsFor("tree.updateMany")).toHaveLength(0);
+  });
+
+  it("createTree enforces the 2.5 m active-tree spacing boundary", async () => {
+    const baseLat = 0;
+    const baseLng = 0;
+    const latDelta = (meters: number) =>
+      (meters / 1000 / 6371) * (180 / Math.PI);
+
+    const setupCreate = (
+      nearby: readonly Record<string, unknown>[],
+    ) => {
+      const mock = createPrismaMock();
+      mock.on("user.findUnique", () => ({ points: 10, trustTier: "SEEDLING" }));
+      mock.on("tree.count", () => 0);
+      mock.on("tree.findMany", () => nearby);
+      mock.on("milestoneVerification.findMany", () => []);
+      mock.on("user.updateMany", () => ({ count: 1 }));
+      mock.on("tree.create", () => ({ id: "tree-created" }));
+      mock.on("treeMilestone.create", () => ({ id: "milestone-created" }));
+      return mock;
+    };
+
+    const tooClose = setupCreate([
+      {
+        id: "tree-near",
+        latitude: baseLat + latDelta(2),
+        longitude: baseLng,
+        archivedAt: null,
+        status: "PLANTED",
+        isAuthentic: false,
+        milestones: [],
+      },
+    ]);
+    const tooCloseResult = await createPrismaTreeStores(
+      tooClose.prisma,
+    ).lifecycle.createTree(
+      { callerId: "user-1", latitude: baseLat, longitude: baseLng },
+      NOW,
+    );
+    expect(tooCloseResult).toEqual({
+      ok: false,
+      failure: "tree_too_close",
+      status: 409,
+      message: "Another tree is already registered within 2.5 m of this spot.",
+    });
+    expect(tooClose.callsFor("tree.create")).toHaveLength(0);
+    expect(tooClose.callsFor("user.updateMany")).toHaveLength(0);
+
+    const spaced = setupCreate([
+      {
+        id: "tree-far",
+        latitude: baseLat + latDelta(3),
+        longitude: baseLng,
+        archivedAt: null,
+        status: "PLANTED",
+        isAuthentic: false,
+        milestones: [],
+      },
+    ]);
+    expect(
+      await createPrismaTreeStores(spaced.prisma).lifecycle.createTree(
+        { callerId: "user-1", latitude: baseLat, longitude: baseLng },
+        NOW,
+      ),
+    ).toEqual({ ok: true, treeId: "tree-created" });
+
+    const archived = setupCreate([
+      {
+        id: "tree-archived",
+        latitude: baseLat + latDelta(1),
+        longitude: baseLng,
+        archivedAt: NOW,
+        status: "PLANTED",
+        isAuthentic: false,
+        milestones: [],
+      },
+    ]);
+    expect(
+      await createPrismaTreeStores(archived.prisma).lifecycle.createTree(
+        { callerId: "user-1", latitude: baseLat, longitude: baseLng },
+        NOW,
+      ),
+    ).toEqual({ ok: true, treeId: "tree-created" });
+
+    const verifiedFake = setupCreate([
+      {
+        id: "tree-fake",
+        latitude: baseLat + latDelta(1),
+        longitude: baseLng,
+        archivedAt: null,
+        status: "MATURED",
+        isAuthentic: false,
+        milestones: [{ status: "VERIFIED_FAKE" }],
+      },
+    ]);
+    expect(
+      await createPrismaTreeStores(verifiedFake.prisma).lifecycle.createTree(
+        { callerId: "user-1", latitude: baseLat, longitude: baseLng },
+        NOW,
+      ),
+    ).toEqual({ ok: true, treeId: "tree-created" });
+  });
+
+  it("createTree sets requiresLandmarkPhoto on sparse PLANTING milestones", async () => {
+    const baseLat = 0;
+    const baseLng = 0;
+    const latDelta = (meters: number) =>
+      (meters / 1000 / 6371) * (180 / Math.PI);
+
+    const setupCreate = (
+      verifications: readonly Record<string, unknown>[],
+    ) => {
+      const mock = createPrismaMock();
+      mock.on("user.findUnique", () => ({ points: 10, trustTier: "SEEDLING" }));
+      mock.on("tree.count", () => 0);
+      mock.on("tree.findMany", () => []);
+      mock.on("milestoneVerification.findMany", () => verifications);
+      mock.on("user.updateMany", () => ({ count: 1 }));
+      mock.on("tree.create", () => ({ id: "tree-created" }));
+      mock.on("treeMilestone.create", () => ({ id: "milestone-created" }));
+      return mock;
+    };
+
+    const sparse = setupCreate([]);
+    await createPrismaTreeStores(sparse.prisma).lifecycle.createTree(
+      { callerId: "user-1", latitude: baseLat, longitude: baseLng },
+      NOW,
+    );
+    expect(argsAt(sparse, "treeMilestone.create").data).toMatchObject({
+      stage: "PLANTING",
+      requiresLandmarkPhoto: true,
+    });
+    expect(argsAt(sparse, "milestoneVerification.findMany").where).toMatchObject({
+      verifierId: { not: "user-1" },
+      createdAt: { gte: new Date(NOW.getTime() - 90 * 24 * 60 * 60 * 1000) },
+    });
+
+    const active = setupCreate([
+      {
+        verifierLatitude: baseLat + latDelta(500),
+        verifierLongitude: baseLng,
+      },
+    ]);
+    await createPrismaTreeStores(active.prisma).lifecycle.createTree(
+      { callerId: "user-1", latitude: baseLat, longitude: baseLng },
+      NOW,
+    );
+    expect(argsAt(active, "treeMilestone.create").data).toMatchObject({
+      stage: "PLANTING",
+      requiresLandmarkPhoto: false,
+    });
   });
 
   it("deleteEvidence does not flip LISTED → PLANTED when other media remains", async () => {

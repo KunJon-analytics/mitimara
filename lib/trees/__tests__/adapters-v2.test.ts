@@ -625,6 +625,8 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
       treeId: `tree-${id}`,
       stage: "PLANTING",
       contestReason: `Contest ${id}`,
+      aiUnverifiedFlag: false,
+      aiRawSignals: null,
       tree: {
         id: `tree-${id}`,
         planterId: options.planterId ?? "planter-1",
@@ -637,6 +639,9 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
         {
           url: `https://cdn.example.com/${id}.jpg`,
           exifStatus: "STRIPPED",
+          captureWarnings: ["EXIF_STRIPPED"],
+          gpsAccuracyMeters: 18,
+          isLandmarkPhoto: true,
         },
       ],
     };
@@ -828,6 +833,7 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
           status: "PLANTED",
         },
       }));
+      mock.on("media.findFirst", () => null);
       const stores = createPrismaTreeStores(mock.prisma);
 
       const context =
@@ -1062,8 +1068,20 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
         "longitude",
         "exifStatus",
         "contestReason",
+        "aiUnverifiedFlag",
+        "captureWarnings",
+        "gpsAccuracyMeters",
+        "matchesPriorLandmark",
+        "hasLandmarkPhoto",
       ].sort(),
     );
+    expect(honeyResult).toMatchObject({
+      aiUnverifiedFlag: false,
+      captureWarnings: ["EXIF_STRIPPED"],
+      gpsAccuracyMeters: 18,
+      matchesPriorLandmark: null,
+      hasLandmarkPhoto: true,
+    });
     expect(argsAt(honeyMock, "treeMilestone.count").where).toMatchObject({
       status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
       tree: { status: { not: "FLAGGED" } },

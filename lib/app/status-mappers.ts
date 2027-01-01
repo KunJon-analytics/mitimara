@@ -189,7 +189,7 @@ export function getMilestoneStatusMeta(
         label: "Open for Local Verification",
         tone: "info",
         description:
-          "Neighbors within 150 m can check this tree in person and add a fresh photo.",
+          "Neighbors within 50 m (up to 100 m with lower GPS accuracy) can check this tree in person and add a fresh photo.",
       };
     case "OPEN_JURY":
       return {

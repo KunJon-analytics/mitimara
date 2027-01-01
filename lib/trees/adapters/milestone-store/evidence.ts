@@ -3,6 +3,7 @@ import { verificationV2Config } from "@/config/rules";
 import type { CaptureWarningCode } from "@/lib/media/types";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
+import { SPOOF_WARNING_CODES } from "../../rules";
 import type {
   ExifStatus,
   MediaType,
@@ -38,6 +39,10 @@ export function createMilestoneEvidenceStore(
       exifLat: number | null;
       exifLng: number | null;
       captureWarnings?: readonly CaptureWarningCode[];
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      isLandmarkPhoto?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<AttachMilestoneEvidenceResult>> {
@@ -171,6 +176,10 @@ export function createMilestoneEvidenceStore(
             });
           }
 
+          const captureWarnings = [...(input.captureWarnings ?? [])];
+          const hasSpoofWarning = captureWarnings.some((warning) =>
+            SPOOF_WARNING_CODES.has(warning as CaptureWarningCode),
+          );
           const media = await tx.media.create({
             data: {
               url: input.url,
@@ -186,7 +195,11 @@ export function createMilestoneEvidenceStore(
               capturedLatitude: input.capturedLat,
               capturedLongitude: input.capturedLng,
               capturedAt: input.capturedAt,
-              captureWarnings: [...(input.captureWarnings ?? [])],
+              captureWarnings,
+              gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+              gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+              gpsSpeedMps: input.gpsSpeedMps ?? null,
+              isLandmarkPhoto: input.isLandmarkPhoto === true,
             },
             select: { id: true },
           });
@@ -197,7 +210,8 @@ export function createMilestoneEvidenceStore(
               status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
             },
             data: {
-              status: "AI_SCREENING",
+              status: hasSpoofWarning ? "OPEN_JURY" : "AI_SCREENING",
+              ...(hasSpoofWarning ? { escalatedJuryAt: now } : {}),
               aiVerdict: null,
               aiConfidence: null,
               aiSummary: null,

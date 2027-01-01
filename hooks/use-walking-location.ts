@@ -26,6 +26,8 @@ export type WalkingLocationCoords = {
   latitude: number;
   longitude: number;
   accuracy: number | null;
+  altitude: number | null;
+  speed: number | null;
 };
 
 type UseWalkingLocationOptions = {
@@ -43,10 +45,13 @@ type UseWalkingLocationResult = {
   error: string | null;
 };
 
+function finiteOrNull(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 function positionToSample(position: GeolocationPosition): LocationSample {
   const { coords } = position;
-  const accuracy =
-    typeof coords.accuracy === "number" && Number.isFinite(coords.accuracy) ? coords.accuracy : null;
+  const accuracy = finiteOrNull(coords.accuracy);
   const timestamp =
     typeof position.timestamp === "number" && Number.isFinite(position.timestamp)
       ? position.timestamp
@@ -55,10 +60,10 @@ function positionToSample(position: GeolocationPosition): LocationSample {
     latitude: coords.latitude,
     longitude: coords.longitude,
     accuracy,
-    altitude: null,
-    altitudeAccuracy: null,
-    heading: null,
-    speed: null,
+    altitude: finiteOrNull(coords.altitude),
+    altitudeAccuracy: finiteOrNull(coords.altitudeAccuracy),
+    heading: finiteOrNull(coords.heading),
+    speed: finiteOrNull(coords.speed),
     timestamp,
   };
 }
@@ -181,6 +186,8 @@ export function useWalkingLocation({
           latitude: sample.latitude,
           longitude: sample.longitude,
           accuracy: sample.accuracy,
+          altitude: sample.altitude,
+          speed: sample.speed,
         };
         const target = targetRef.current;
         const distanceMeters =

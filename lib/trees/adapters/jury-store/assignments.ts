@@ -4,6 +4,7 @@ import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import {
   computeEffectiveStake,
   evaluateCollusionGuards,
+  readMatchesPriorLandmark,
 } from "../../rules";
 import type {
   ExifStatus,
@@ -149,6 +150,8 @@ export function createJuryAssignmentStore(
         treeId: string;
         stage: MilestoneStage;
         contestReason: string | null;
+        aiUnverifiedFlag?: boolean | null;
+        aiRawSignals?: Prisma.JsonValue | null;
         tree: {
           id: string;
           planterId: string;
@@ -157,7 +160,13 @@ export function createJuryAssignmentStore(
           localBounty?: { creatorId: string } | null;
           planter: { username: string; referrer: string | null };
         };
-        media: Array<{ url: string; exifStatus: ExifStatus }>;
+        media: Array<{
+          url: string;
+          exifStatus: ExifStatus;
+          captureWarnings?: string[] | null;
+          gpsAccuracyMeters?: number | null;
+          isLandmarkPhoto?: boolean | null;
+        }>;
       };
       let selected: Candidate | null = null;
       let isHoneypot = false;
@@ -190,6 +199,8 @@ export function createJuryAssignmentStore(
           treeId: true,
           stage: true,
           contestReason: true,
+          aiUnverifiedFlag: true,
+          aiRawSignals: true,
           tree: {
             select: {
               id: true,
@@ -203,7 +214,13 @@ export function createJuryAssignmentStore(
           media: {
             where: { type: "IMAGE" as const },
             orderBy: { id: "asc" as const },
-            select: { url: true, exifStatus: true },
+            select: {
+              url: true,
+              exifStatus: true,
+              captureWarnings: true,
+              gpsAccuracyMeters: true,
+              isLandmarkPhoto: true,
+            },
           },
         } satisfies Prisma.TreeMilestoneSelect;
         const honeypotTotal = await tx.treeMilestone.count({
@@ -299,6 +316,8 @@ export function createJuryAssignmentStore(
             treeId: true,
             stage: true,
             contestReason: true,
+            aiUnverifiedFlag: true,
+            aiRawSignals: true,
             tree: {
               select: {
                 id: true,
@@ -312,7 +331,13 @@ export function createJuryAssignmentStore(
             media: {
               where: { type: "IMAGE" },
               orderBy: { id: "asc" },
-              select: { url: true, exifStatus: true },
+              select: {
+                url: true,
+                exifStatus: true,
+                captureWarnings: true,
+                gpsAccuracyMeters: true,
+                isLandmarkPhoto: true,
+              },
             },
           },
         });
@@ -413,6 +438,11 @@ export function createJuryAssignmentStore(
         }
       }
 
+      const captureWarnings = Array.from(
+        new Set(
+          selected.media.flatMap((item) => item.captureWarnings ?? []),
+        ),
+      );
       return {
         ok: true as const,
         assignmentId: assignment.id,
@@ -424,6 +454,13 @@ export function createJuryAssignmentStore(
         longitude: selected.tree.longitude,
         exifStatus: selected.media[0]?.exifStatus ?? "UNKNOWN",
         contestReason: selected.contestReason ?? null,
+        aiUnverifiedFlag: selected.aiUnverifiedFlag === true,
+        captureWarnings,
+        gpsAccuracyMeters: selected.media[0]?.gpsAccuracyMeters ?? null,
+        matchesPriorLandmark: readMatchesPriorLandmark(selected.aiRawSignals),
+        hasLandmarkPhoto: selected.media.some(
+          (item) => item.isLandmarkPhoto === true,
+        ),
       };
     });
   }

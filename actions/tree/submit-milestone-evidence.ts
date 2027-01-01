@@ -1,8 +1,24 @@
 "use server";
 
+import { headers } from "next/headers";
+
 import { requireCaller } from "@/lib/auth";
 import { treeLifecycle } from "@/lib/trees";
 import { milestoneEvidenceSubmissionSchema } from "@/lib/validations/tree";
+
+async function readIpCountryCode(): Promise<string | null> {
+  try {
+    const headerStore = await headers();
+    const value = headerStore.get("x-vercel-ip-country");
+    if (!value) {
+      return null;
+    }
+    const normalized = value.trim().toUpperCase();
+    return normalized.length > 0 ? normalized : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function submitMilestoneEvidence(params: unknown) {
   const validatedFields = milestoneEvidenceSubmissionSchema.safeParse(params);
@@ -20,6 +36,10 @@ export async function submitMilestoneEvidence(params: unknown) {
     capturedLat,
     capturedLng,
     capturedAt,
+    gpsAccuracyMeters,
+    gpsAltitudeMeters,
+    gpsSpeedMps,
+    isLandmarkPhoto,
   } = validatedFields.data;
 
   const auth = await requireCaller(accessToken);
@@ -27,6 +47,7 @@ export async function submitMilestoneEvidence(params: unknown) {
     return auth.result;
   }
 
+  const ipCountryCode = await readIpCountryCode();
   const result = await treeLifecycle.submitMilestoneEvidence(auth.caller, {
     milestoneId,
     url,
@@ -35,6 +56,11 @@ export async function submitMilestoneEvidence(params: unknown) {
     capturedLat,
     capturedLng,
     capturedAt,
+    gpsAccuracyMeters,
+    gpsAltitudeMeters,
+    gpsSpeedMps,
+    ipCountryCode,
+    isLandmarkPhoto,
   });
 
   if (!result.ok) {

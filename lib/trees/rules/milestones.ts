@@ -26,6 +26,7 @@ import type {
   TreeStatus,
   UserPointAdjustment,
 } from "../types";
+import { resolveMaxPhysicalVerifyMeters } from "./gps-telemetry";
 import type { VerificationResult } from "./lifecycle";
 import { computeEffectiveStake } from "./trust";
 
@@ -49,12 +50,35 @@ export function getAiScreenRetryDelayMs(
 }
 
 export type PhysicalProximityResult =
-  | Readonly<{ ok: true; distanceMeters: number }>
+  | Readonly<{
+      ok: true;
+      distanceMeters: number;
+      appliedMaxDistanceMeters: number;
+    }>
   | Readonly<{
       ok: false;
       distanceMeters: number;
+      appliedMaxDistanceMeters: number;
       failure: "outside_physical_radius";
     }>;
+
+export type PhysicalProximityOptions = Readonly<{
+  maxMeters?: number;
+  gpsAccuracyMeters?: number | null;
+}>;
+
+export function readMatchesPriorLandmark(rawSignals: unknown): boolean | null {
+  if (
+    rawSignals === null ||
+    rawSignals === undefined ||
+    typeof rawSignals !== "object" ||
+    Array.isArray(rawSignals)
+  ) {
+    return null;
+  }
+  const value = (rawSignals as Record<string, unknown>).matchesPriorLandmark;
+  return typeof value === "boolean" ? value : null;
+}
 
 export type CollusionGuardInput = Readonly<{
   planterId: string;
@@ -76,19 +100,40 @@ function normalizeHandle(value: string | null | undefined): string {
   return (value ?? "").trim().toLowerCase();
 }
 
+function resolveProximityMaxMeters(
+  maxMetersOrOptions: number | PhysicalProximityOptions | undefined,
+): number {
+  if (typeof maxMetersOrOptions === "number") {
+    return maxMetersOrOptions;
+  }
+  if (
+    maxMetersOrOptions &&
+    typeof maxMetersOrOptions.maxMeters === "number"
+  ) {
+    return maxMetersOrOptions.maxMeters;
+  }
+  return resolveMaxPhysicalVerifyMeters(
+    maxMetersOrOptions?.gpsAccuracyMeters,
+  );
+}
+
 export function checkPhysicalProximity(
   treeCoords: Coords,
   actorCoords: Coords,
-  maxMeters: number = verificationV2Config.maxPhysicalVerifyMeters,
+  maxMetersOrOptions?: number | PhysicalProximityOptions,
 ): PhysicalProximityResult {
+  const appliedMaxDistanceMeters = resolveProximityMaxMeters(
+    maxMetersOrOptions,
+  );
   if (
     !isFiniteCoords(treeCoords) ||
     !isFiniteCoords(actorCoords) ||
-    !Number.isFinite(maxMeters)
+    !Number.isFinite(appliedMaxDistanceMeters)
   ) {
     return {
       ok: false,
       distanceMeters: Number.POSITIVE_INFINITY,
+      appliedMaxDistanceMeters,
       failure: "outside_physical_radius",
     };
   }
@@ -105,17 +150,19 @@ export function checkPhysicalProximity(
     return {
       ok: false,
       distanceMeters: Number.POSITIVE_INFINITY,
+      appliedMaxDistanceMeters,
       failure: "outside_physical_radius",
     };
   }
 
-  if (distanceMeters <= maxMeters) {
-    return { ok: true, distanceMeters };
+  if (distanceMeters <= appliedMaxDistanceMeters) {
+    return { ok: true, distanceMeters, appliedMaxDistanceMeters };
   }
 
   return {
     ok: false,
     distanceMeters,
+    appliedMaxDistanceMeters,
     failure: "outside_physical_radius",
   };
 }

@@ -42,6 +42,11 @@ export async function claimJuryAssignment(params: unknown) {
       longitude: result.longitude,
       exifStatus: result.exifStatus,
       contestReason: result.contestReason,
+      aiUnverifiedFlag: result.aiUnverifiedFlag,
+      captureWarnings: result.captureWarnings,
+      gpsAccuracyMeters: result.gpsAccuracyMeters,
+      matchesPriorLandmark: result.matchesPriorLandmark,
+      hasLandmarkPhoto: result.hasLandmarkPhoto,
     },
   };
 }

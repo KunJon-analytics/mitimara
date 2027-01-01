@@ -6,6 +6,7 @@ import {
 } from "@/lib/media/types";
 
 import {
+  SPOOF_WARNING_CODES,
   checkMilestoneQuorum,
   computeEffectiveStake,
   evaluateCollusionGuards,
@@ -20,6 +21,7 @@ import type {
   MilestoneEvidenceSubmissionResult,
   MilestoneScreeningContext,
   MilestoneStage,
+  PriorSubmission,
   TreeLifecycleStorePort,
   TreeResult,
 } from "../types";
@@ -58,6 +60,57 @@ function priorStagesFor(stage: MilestoneStage): MilestoneStage[] {
     return ["PLANTING", "SURVIVAL_90D"];
   }
   return [];
+}
+
+function latestSubmissionForUser(
+  state: InMemoryTreeState,
+  userId: string,
+  now: Date,
+): PriorSubmission | null {
+  const cutoff = now.getTime() - DAY_MS;
+  let latest: PriorSubmission | null = null;
+  for (const item of state.media.values()) {
+    if (
+      item.capturedAt == null ||
+      item.capturedLatitude == null ||
+      item.capturedLongitude == null
+    ) {
+      continue;
+    }
+    const timestamp = item.capturedAt.getTime();
+    if (timestamp < cutoff || timestamp > now.getTime()) {
+      continue;
+    }
+    let belongsToUser = false;
+    if (item.treeId) {
+      const tree = state.trees.get(item.treeId);
+      if (tree?.planterId === userId) {
+        belongsToUser = true;
+      }
+    }
+    if (!belongsToUser && item.milestoneVerificationId) {
+      const verification = state.milestoneVerifications.get(
+        item.milestoneVerificationId,
+      );
+      if (verification?.verifierId === userId) {
+        belongsToUser = true;
+      }
+    }
+    if (!belongsToUser) {
+      continue;
+    }
+    if (
+      latest === null ||
+      timestamp > latest.capturedAt.getTime()
+    ) {
+      latest = {
+        latitude: item.capturedLatitude,
+        longitude: item.capturedLongitude,
+        capturedAt: cloneDate(item.capturedAt),
+      };
+    }
+  }
+  return latest;
 }
 
 function imageUrlsForMilestone(
@@ -141,6 +194,7 @@ export function createInMemoryMilestoneStore(
 
   async function getMilestoneEvidenceContext(
     milestoneId: string,
+    now: Date = new Date(),
   ): Promise<MilestoneEvidenceContext | null> {
     const milestone = state.milestones.get(milestoneId);
     if (!milestone) {
@@ -160,6 +214,12 @@ export function createInMemoryMilestoneStore(
       treeLongitude: tree.longitude,
       treeArchivedAt: tree.archivedAt ? cloneDate(tree.archivedAt) : null,
       treeStatus: tree.status,
+      treeCountryCode: tree.countryCode ?? null,
+      previousSubmission: latestSubmissionForUser(
+        state,
+        tree.planterId,
+        now,
+      ),
       aiReuploadUsed: milestone.aiReuploadUsed,
       rejectedAt:
         milestone.status === "AI_REJECTED"
@@ -237,6 +297,10 @@ export function createInMemoryMilestoneStore(
       exifLat: number | null;
       exifLng: number | null;
       captureWarnings?: readonly CaptureWarningCode[];
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      isLandmarkPhoto?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<AttachMilestoneEvidenceResult>> {
@@ -363,6 +427,9 @@ export function createInMemoryMilestoneStore(
           }
         }
 
+        const captureWarnings = input.captureWarnings
+          ? [...input.captureWarnings]
+          : [];
         const newMediaId = state.nextId("media", (candidate) =>
           state.media.has(candidate),
         );
@@ -383,15 +450,23 @@ export function createInMemoryMilestoneStore(
           capturedLatitude: input.capturedLat,
           capturedLongitude: input.capturedLng,
           capturedAt: cloneDate(input.capturedAt),
-          captureWarnings: input.captureWarnings
-            ? [...input.captureWarnings]
-            : [],
+          captureWarnings,
+          gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+          gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+          gpsSpeedMps: input.gpsSpeedMps ?? null,
+          isLandmarkPhoto: input.isLandmarkPhoto === true,
         };
         state.media.set(newMediaId, mediaRecord);
 
+        const hasSpoofWarning = captureWarnings.some((warning) =>
+          SPOOF_WARNING_CODES.has(warning),
+        );
         state.milestones.set(milestone.id, {
           ...milestone,
-          status: "AI_SCREENING",
+          status: hasSpoofWarning ? "OPEN_JURY" : "AI_SCREENING",
+          ...(hasSpoofWarning
+            ? { escalatedJuryAt: cloneDate(now) }
+            : {}),
           aiVerdict: null,
           aiConfidence: null,
           aiSummary: null,
@@ -597,6 +672,8 @@ export function createInMemoryMilestoneStore(
       planterPhashes,
       planterImageUrls,
       bountyCreatorId: bounty?.creatorId ?? null,
+      treeCountryCode: tree.countryCode ?? null,
+      previousSubmission: latestSubmissionForUser(state, callerId, now),
     };
   }
 
@@ -623,6 +700,10 @@ export function createInMemoryMilestoneStore(
       captureWarnings?: readonly CaptureWarningCode[];
       aiContinuityMatched?: boolean | null;
       aiContinuityCheckedAt?: Date | null;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      appliedMaxDistanceMeters?: number | null;
     },
     now: Date,
   ): Promise<TreeResult<LocalVerificationSubmissionResult>> {
@@ -792,6 +873,10 @@ export function createInMemoryMilestoneStore(
           aiContinuityCheckedAt: input.aiContinuityCheckedAt
             ? cloneDate(input.aiContinuityCheckedAt)
             : null,
+          gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+          gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+          gpsSpeedMps: input.gpsSpeedMps ?? null,
+          appliedMaxDistanceMeters: input.appliedMaxDistanceMeters ?? null,
           createdAt: cloneDate(now),
           updatedAt: cloneDate(now),
         };
@@ -820,6 +905,10 @@ export function createInMemoryMilestoneStore(
           capturedLongitude: input.capturedLng,
           capturedAt: cloneDate(input.capturedAt),
           captureWarnings: captureWarnings as CaptureWarningCode[],
+          gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+          gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+          gpsSpeedMps: input.gpsSpeedMps ?? null,
+          isLandmarkPhoto: false,
         });
         if (input.videoUrl && input.videoUrl.length > 0) {
           const videoId = state.nextId("media", (candidate) =>

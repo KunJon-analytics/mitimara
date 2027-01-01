@@ -42,6 +42,7 @@ function imageMedia(
   treeId: string,
   milestoneId: string,
   url?: string,
+  overrides: Partial<ReturnType<typeof makeMedia>> = {},
 ) {
   return makeMedia({
     id,
@@ -49,6 +50,7 @@ function imageMedia(
     milestoneId,
     type: "IMAGE",
     url: url ?? `https://cdn.example.com/${id}.jpg`,
+    ...overrides,
   });
 }
 
@@ -395,6 +397,7 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
           status: "VERIFIED_FAKE",
           verifiedAt: daysFromNow(-4),
           contestReason: "Second contest",
+          aiRawSignals: { matchesPriorLandmark: false },
         }),
         makeMilestone({
           id: "milestone-open",
@@ -402,12 +405,22 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
           status: "OPEN_JURY",
           escalatedJuryAt: NOW,
           contestReason: "Open contest",
+          aiUnverifiedFlag: true,
+          aiRawSignals: { matchesPriorLandmark: true },
         }),
       ],
       media: [
         imageMedia("media-hist-a", "tree-hist-a", "milestone-hist-a"),
-        imageMedia("media-hist-b", "tree-hist-b", "milestone-hist-b"),
-        imageMedia("media-open", "tree-open", "milestone-open"),
+        imageMedia("media-hist-b", "tree-hist-b", "milestone-hist-b", undefined, {
+          captureWarnings: ["IMPOSSIBLE_TRAVEL"],
+          gpsAccuracyMeters: 8,
+          isLandmarkPhoto: false,
+        }),
+        imageMedia("media-open", "tree-open", "milestone-open", undefined, {
+          captureWarnings: ["ZERO_GPS_ACCURACY", "EXIF_STRIPPED"],
+          gpsAccuracyMeters: 35,
+          isLandmarkPhoto: true,
+        }),
       ],
     };
   }
@@ -423,9 +436,14 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
     "longitude",
     "exifStatus",
     "contestReason",
+    "aiUnverifiedFlag",
+    "captureWarnings",
+    "gpsAccuracyMeters",
+    "matchesPriorLandmark",
+    "hasLandmarkPhoto",
   ].sort();
 
-  it("omits aiSummary and returns identical contestReason keys for real and honeypot DTOs", async () => {
+  it("omits sensitive fields, exposes neutral forensic fields, and returns identical keys for real and honeypot DTOs", async () => {
     const real = createTestTreeHarness({
       now: NOW,
       seed: claimSeed(),
@@ -436,6 +454,14 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
     if (!realResult.ok) return;
     expect(Object.keys(realResult).sort()).toEqual(EXPECTED_KEYS);
     expect(realResult).not.toHaveProperty("aiSummary");
+    expect(realResult).not.toHaveProperty("aiVerdict");
+    expect(realResult).toMatchObject({
+      aiUnverifiedFlag: true,
+      captureWarnings: ["ZERO_GPS_ACCURACY", "EXIF_STRIPPED"],
+      gpsAccuracyMeters: 35,
+      matchesPriorLandmark: true,
+      hasLandmarkPhoto: true,
+    });
     expect(realResult.contestReason).toBe("Open contest");
 
     const honey = createTestTreeHarness({
@@ -448,8 +474,17 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
     if (!honeyResult.ok) return;
     expect(Object.keys(honeyResult).sort()).toEqual(EXPECTED_KEYS);
     expect(honeyResult).not.toHaveProperty("aiSummary");
+    expect(honeyResult).not.toHaveProperty("aiVerdict");
     expect(honeyResult).not.toHaveProperty("isHoneypot");
     expect(honeyResult).not.toHaveProperty("planter");
+    expect(honeyResult).not.toHaveProperty("planterId");
+    expect(honeyResult).toMatchObject({
+      aiUnverifiedFlag: false,
+      captureWarnings: ["IMPOSSIBLE_TRAVEL"],
+      gpsAccuracyMeters: 8,
+      matchesPriorLandmark: false,
+      hasLandmarkPhoto: false,
+    });
     expect(honeyResult.contestReason).toBe("Second contest");
     expect(JSON.stringify(honeyResult)).not.toContain("hidden-planter");
     expect(

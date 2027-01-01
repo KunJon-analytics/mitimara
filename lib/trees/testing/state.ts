@@ -150,6 +150,10 @@ export type InMemoryMedia = {
   capturedLongitude?: number | null;
   capturedAt?: Date | null;
   captureWarnings?: readonly CaptureWarningCode[];
+  gpsAccuracyMeters?: number | null;
+  gpsAltitudeMeters?: number | null;
+  gpsSpeedMps?: number | null;
+  isLandmarkPhoto?: boolean;
 };
 
 export type InMemoryTreeMilestone = {
@@ -194,6 +198,10 @@ export type InMemoryMilestoneVerification = {
   captureWarnings?: readonly CaptureWarningCode[];
   aiContinuityMatched?: boolean | null;
   aiContinuityCheckedAt?: Date | null;
+  gpsAccuracyMeters?: number | null;
+  gpsAltitudeMeters?: number | null;
+  gpsSpeedMps?: number | null;
+  appliedMaxDistanceMeters?: number | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -444,6 +452,10 @@ function cloneMedia(media: InMemoryMedia): InMemoryMedia {
     capturedLongitude: media.capturedLongitude ?? null,
     capturedAt: media.capturedAt ? cloneDate(media.capturedAt) : null,
     captureWarnings: media.captureWarnings ? [...media.captureWarnings] : [],
+    gpsAccuracyMeters: media.gpsAccuracyMeters ?? null,
+    gpsAltitudeMeters: media.gpsAltitudeMeters ?? null,
+    gpsSpeedMps: media.gpsSpeedMps ?? null,
+    isLandmarkPhoto: media.isLandmarkPhoto === true,
   };
 }
 
@@ -489,6 +501,10 @@ function cloneMilestoneVerification(
     aiContinuityCheckedAt: verification.aiContinuityCheckedAt
       ? cloneDate(verification.aiContinuityCheckedAt)
       : null,
+    gpsAccuracyMeters: verification.gpsAccuracyMeters ?? null,
+    gpsAltitudeMeters: verification.gpsAltitudeMeters ?? null,
+    gpsSpeedMps: verification.gpsSpeedMps ?? null,
+    appliedMaxDistanceMeters: verification.appliedMaxDistanceMeters ?? null,
     createdAt: cloneDate(verification.createdAt),
     updatedAt: cloneDate(verification.updatedAt),
   };

@@ -170,6 +170,7 @@ export async function queryTreeById(
           aiSummary: true,
           aiReuploadUsed: true,
           legacyGrandfathered: true,
+          requiresLandmarkPhoto: true,
           createdAt: true,
           updatedAt: true,
           _count: { select: { verifications: true } },

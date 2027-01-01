@@ -13,6 +13,7 @@ import {
   evaluateCollusionGuards,
   evaluateHoneypotOutcome,
   planMilestoneSettlement,
+  readMatchesPriorLandmark,
 } from "../rules";
 import type {
   ExifStatus,
@@ -98,6 +99,9 @@ function buildJuryDto(
     }
   }
   const exifStatus: ExifStatus = images[0]?.exifStatus ?? "UNKNOWN";
+  const captureWarnings = Array.from(
+    new Set(images.flatMap((item) => item.captureWarnings ?? [])),
+  );
   return {
     assignmentId,
     stage: target.stage,
@@ -108,6 +112,11 @@ function buildJuryDto(
     longitude: tree?.longitude ?? 0,
     exifStatus,
     contestReason: target.contestReason ?? null,
+    aiUnverifiedFlag: target.aiUnverifiedFlag === true,
+    captureWarnings,
+    gpsAccuracyMeters: images[0]?.gpsAccuracyMeters ?? null,
+    matchesPriorLandmark: readMatchesPriorLandmark(target.aiRawSignals),
+    hasLandmarkPhoto: images.some((item) => item.isLandmarkPhoto === true),
   };
 }
 

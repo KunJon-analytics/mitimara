@@ -2,8 +2,10 @@ import {
   operationalPointsConfig,
   treeLogicConfig,
   trustTierConfig,
+  verificationV2Config,
 } from "@/config/rules";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
+import { calculateDistance } from "@/lib/utils";
 import {
   createPrismaCodeError,
   isP2002Error,
@@ -158,6 +160,69 @@ export function createInMemoryLifecycleStore(
           }
         }
 
+        const minSpacingMeters = verificationV2Config.minTreeSpacingMeters;
+        const tooClose = [...state.trees.values()].some((candidate) => {
+          if (candidate.archivedAt !== null) {
+            return false;
+          }
+          if (candidate.status === "MATURED" && !candidate.isAuthentic) {
+            return false;
+          }
+          if (
+            treeMilestones(state, candidate.id).some(
+              (milestone) => milestone.status === "VERIFIED_FAKE",
+            )
+          ) {
+            return false;
+          }
+          const distanceMeters =
+            calculateDistance(
+              input.latitude,
+              input.longitude,
+              candidate.latitude,
+              candidate.longitude,
+            ) * 1000;
+          return distanceMeters <= minSpacingMeters;
+        });
+        if (tooClose) {
+          return failure(
+            "tree_too_close",
+            409,
+            `Another tree is already registered within ${minSpacingMeters} m of this spot.`,
+          );
+        }
+
+        const verifierCutoff =
+          now.getTime() - 90 * DAY_MS;
+        const hasActiveVerifier = [...state.milestoneVerifications.values()].some(
+          (verification) => {
+            if (verification.verifierId === input.callerId) {
+              return false;
+            }
+            if (verification.createdAt.getTime() < verifierCutoff) {
+              return false;
+            }
+            if (
+              verification.verifierLatitude == null ||
+              verification.verifierLongitude == null
+            ) {
+              return false;
+            }
+            const distanceMeters =
+              calculateDistance(
+                input.latitude,
+                input.longitude,
+                verification.verifierLatitude,
+                verification.verifierLongitude,
+              ) * 1000;
+            return (
+              distanceMeters <=
+              verificationV2Config.sparseAreaVerifierRadiusMeters
+            );
+          },
+        );
+        const requiresLandmarkPhoto = !hasActiveVerifier;
+
         state.users.set(user.id, {
           ...user,
           points: user.points - stake,
@@ -204,6 +269,7 @@ export function createInMemoryLifecycleStore(
           aiRawSignals: null,
           aiReuploadUsed: false,
           legacyGrandfathered: false,
+          requiresLandmarkPhoto,
           stakeDebited: stake,
           createdAt: cloneDate(timestamp),
           updatedAt: cloneDate(timestamp),

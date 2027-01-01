@@ -2,9 +2,14 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
+  BrainCircuit,
+  Camera,
   CheckCircle2,
   Clock,
+  Crosshair,
   Maximize2,
+  Mountain,
   Scale,
   ShieldCheck,
   XCircle,
@@ -31,6 +36,10 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { verificationV2Config } from "@/config/rules";
+import {
+  HIGH_RISK_JURY_WARNINGS,
+  type CaptureWarningCode,
+} from "@/lib/media/types";
 import { MILESTONE_STAGE_LABELS } from "@/lib/app/status-mappers";
 import type { ProfileData } from "@/lib/validations/profile";
 import { cn } from "@/lib/utils";
@@ -53,7 +62,64 @@ type JuryAssignment = {
   longitude: number;
   exifStatus: string;
   contestReason: string | null;
+  aiUnverifiedFlag?: boolean;
+  captureWarnings?: string[];
+  gpsAccuracyMeters?: number | null;
+  matchesPriorLandmark?: boolean | null;
+  hasLandmarkPhoto?: boolean;
 };
+
+type ForensicTone = "neutral" | "info" | "success" | "warning" | "destructive";
+
+const FORENSIC_TONE_CLASSES: Readonly<Record<ForensicTone, string>> = {
+  neutral: "border-border bg-muted/40 text-muted-foreground",
+  info: "border-info/40 bg-info/10 text-info",
+  success: "border-success/40 bg-success/10 text-success",
+  warning: "border-warning/40 bg-warning/10 text-warning",
+  destructive: "border-destructive/40 bg-destructive/10 text-destructive",
+};
+
+const CAPTURE_WARNING_LABELS: Readonly<Record<CaptureWarningCode, string>> = {
+  PHASH_MISSING: "Photo fingerprint missing",
+  EXIF_STRIPPED: "Photo metadata stripped",
+  EXACT_INTEGER_COORDS: "Exact integer coordinates",
+  ZERO_GPS_ACCURACY: "Zero GPS accuracy",
+  IMPOSSIBLE_TRAVEL: "Impossible travel",
+  IP_COUNTRY_MISMATCH: "IP country mismatch",
+  AI_CONTINUITY_MISMATCH: "Continuity mismatch",
+  AI_CONTINUITY_UNVERIFIED: "Continuity unverified",
+};
+
+function formatCaptureWarningLabel(code: string): string {
+  const known = CAPTURE_WARNING_LABELS[code as CaptureWarningCode];
+  if (known) {
+    return known;
+  }
+  const normalized = code.replaceAll("_", " ").toLowerCase();
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
+function ForensicBadge({
+  tone,
+  icon,
+  children,
+}: {
+  tone: ForensicTone;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs leading-none tabular-nums",
+        FORENSIC_TONE_CLASSES[tone],
+      )}
+    >
+      {icon}
+      <span>{children}</span>
+    </span>
+  );
+}
 
 function EvidencePhoto({
   url,
@@ -148,6 +214,20 @@ const JuryTab = ({
   const safePriorMediaUrls = (assignment?.priorMediaUrls ?? []).filter((url) =>
     url.startsWith("https://"),
   );
+  const captureWarnings = assignment?.captureWarnings ?? [];
+  const gpsAccuracyMeters =
+    typeof assignment?.gpsAccuracyMeters === "number" &&
+    Number.isFinite(assignment.gpsAccuracyMeters)
+      ? assignment.gpsAccuracyMeters
+      : null;
+  const hasForensicSignals =
+    assignment !== null &&
+    (assignment.aiUnverifiedFlag === true ||
+      assignment.hasLandmarkPhoto === true ||
+      assignment.matchesPriorLandmark === true ||
+      assignment.matchesPriorLandmark === false ||
+      gpsAccuracyMeters !== null ||
+      captureWarnings.length > 0);
 
   if (!canJudge) {
     return (
@@ -385,6 +465,95 @@ const JuryTab = ({
                 {assignment.contestReason}
               </p>
             </div>
+          ) : null}
+
+          {hasForensicSignals ? (
+            <section
+              aria-labelledby="jury-forensic-heading"
+              className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="jury-forensic-heading"
+                  className="font-sans text-sm font-bold text-foreground"
+                >
+                  Forensic Signals
+                </h3>
+                <span className="text-xs text-muted-foreground">
+                  Neutral capture metadata
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {assignment.aiUnverifiedFlag ? (
+                  <ForensicBadge
+                    tone="warning"
+                    icon={
+                      <BrainCircuit className="size-3.5" aria-hidden="true" />
+                    }
+                  >
+                    AI unverified
+                  </ForensicBadge>
+                ) : null}
+                {assignment.hasLandmarkPhoto ? (
+                  <ForensicBadge
+                    tone="info"
+                    icon={
+                      <Mountain className="size-3.5" aria-hidden="true" />
+                    }
+                  >
+                    Wide-angle landmark
+                  </ForensicBadge>
+                ) : null}
+                {assignment.matchesPriorLandmark === true ? (
+                  <ForensicBadge
+                    tone="success"
+                    icon={<Camera className="size-3.5" aria-hidden="true" />}
+                  >
+                    Landmark match
+                  </ForensicBadge>
+                ) : null}
+                {assignment.matchesPriorLandmark === false ? (
+                  <ForensicBadge
+                    tone="destructive"
+                    icon={<Camera className="size-3.5" aria-hidden="true" />}
+                  >
+                    Landmark mismatch
+                  </ForensicBadge>
+                ) : null}
+                {gpsAccuracyMeters !== null ? (
+                  <ForensicBadge
+                    tone={
+                      gpsAccuracyMeters >
+                      verificationV2Config.adaptiveGpsAccuracyThresholdMeters
+                        ? "warning"
+                        : "info"
+                    }
+                    icon={
+                      <Crosshair className="size-3.5" aria-hidden="true" />
+                    }
+                  >
+                    GPS accuracy ±{Math.round(gpsAccuracyMeters)} m
+                  </ForensicBadge>
+                ) : null}
+                {captureWarnings.map((warning) => (
+                  <ForensicBadge
+                    key={warning}
+                    tone={
+                      HIGH_RISK_JURY_WARNINGS.has(
+                        warning as CaptureWarningCode,
+                      )
+                        ? "warning"
+                        : "neutral"
+                    }
+                    icon={
+                      <AlertTriangle className="size-3.5" aria-hidden="true" />
+                    }
+                  >
+                    {formatCaptureWarningLabel(warning)}
+                  </ForensicBadge>
+                ))}
+              </div>
+            </section>
           ) : null}
 
           <div className="flex flex-col gap-2">
