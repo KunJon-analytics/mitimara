@@ -16,6 +16,7 @@ import {
   formatVerificationAddedNotice,
 } from "./rules";
 import type {
+  DetectCollusionRingsResult,
   ExpireAiRejectedResult,
   ExpireStaleJuryResult,
   EscalateUnverifiedResult,
@@ -86,6 +87,7 @@ export const treeStepId = {
   expireStaleJuryAssignments: "expire-stale-jury-assignments.run",
   expireAiRejected: "expire-ai-rejected.run",
   escalateTimedOutDisputes: "escalate-timed-out-disputes.run",
+  detectCollusionRings: "detect-collusion-rings.run",
 } as const;
 
 export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
@@ -593,6 +595,14 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     );
   }
 
+  async function detectCollusionRings(
+    steps: TreeStepPort,
+  ): Promise<DetectCollusionRingsResult> {
+    return steps.run(treeStepId.detectCollusionRings, () =>
+      stores.workers.detectCollusionRings(now()),
+    );
+  }
+
   return {
     completeVerification,
     archiveOutdated,
@@ -609,5 +619,6 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     expireStaleJuryAssignments,
     expireAiRejectedMilestones,
     escalateTimedOutDisputes,
+    detectCollusionRings,
   };
 }

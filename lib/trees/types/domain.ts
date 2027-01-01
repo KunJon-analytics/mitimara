@@ -397,6 +397,13 @@ export type ExpireAiRejectedResult = Readonly<{
   expiredUnresolvedCount: number;
 }>;
 
+export type DetectCollusionRingsResult = Readonly<{
+  clustersDetected: number;
+  usersFlagged: number;
+  flagsCleared: number;
+  usersCleared: number;
+}>;
+
 export type EvidenceAuthSnapshot = Readonly<{
   treeId: string;
   planterId: string;

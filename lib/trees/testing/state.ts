@@ -45,6 +45,8 @@ export type InMemoryTreeUser = {
   referralActivatedAt?: Date | null;
   referralSurvivalBonusAt?: Date | null;
   lastOperationalRefillAt?: Date | null;
+  collusionFlaggedUntil?: Date | null;
+  collusionClusterKey?: string | null;
   createdAt?: Date;
 };
 
@@ -277,6 +279,21 @@ export type InMemoryTreeReport = {
   updatedAt: Date;
 };
 
+export type InMemoryCollusionClusterFlag = {
+  id: string;
+  clusterKey: string;
+  userIds: string[];
+  internalEdgeRatio: number;
+  windowDays: number;
+  detectedAt: Date;
+  expiresAt: Date;
+  clearedAt: Date | null;
+  clearedBy: string | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type InMemoryParticipantReward = {
   id: string;
   localBountyId: string;
@@ -314,6 +331,7 @@ export type InMemoryTreeStoreSeed = {
   rewardEpochs?: readonly InMemoryRewardEpoch[];
   epochShares?: readonly InMemoryEpochShare[];
   bountyTrancheRewards?: readonly InMemoryBountyTrancheReward[];
+  collusionClusterFlags?: readonly InMemoryCollusionClusterFlag[];
 };
 
 export type InMemoryTreeStoresSnapshot = {
@@ -333,6 +351,7 @@ export type InMemoryTreeStoresSnapshot = {
   rewardEpochs: InMemoryRewardEpoch[];
   epochShares: InMemoryEpochShare[];
   bountyTrancheRewards: InMemoryBountyTrancheReward[];
+  collusionClusterFlags: InMemoryCollusionClusterFlag[];
 };
 
 export type InMemoryTreeStores = {
@@ -352,6 +371,7 @@ export type InMemoryTreeStores = {
   rewardEpochs: Map<string, InMemoryRewardEpoch>;
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
+  collusionClusterFlags: Map<string, InMemoryCollusionClusterFlag>;
   ports: TreeStores;
   stats: {
     p2034Injected: number;
@@ -395,6 +415,11 @@ function cloneUser(user: InMemoryTreeUser): InMemoryTreeUser {
       user.lastOperationalRefillAt instanceof Date
         ? cloneDate(user.lastOperationalRefillAt)
         : (user.lastOperationalRefillAt ?? null),
+    collusionFlaggedUntil:
+      user.collusionFlaggedUntil instanceof Date
+        ? cloneDate(user.collusionFlaggedUntil)
+        : (user.collusionFlaggedUntil ?? null),
+    collusionClusterKey: user.collusionClusterKey ?? null,
     createdAt:
       user.createdAt instanceof Date ? cloneDate(user.createdAt) : user.createdAt,
   };
@@ -445,6 +470,20 @@ function cloneTrancheReward(
     ...reward,
     createdAt: reward.createdAt ? cloneDate(reward.createdAt) : new Date(0),
     updatedAt: reward.updatedAt ? cloneDate(reward.updatedAt) : new Date(0),
+  };
+}
+
+function cloneCollusionClusterFlag(
+  flag: InMemoryCollusionClusterFlag,
+): InMemoryCollusionClusterFlag {
+  return {
+    ...flag,
+    userIds: [...flag.userIds],
+    detectedAt: cloneDate(flag.detectedAt),
+    expiresAt: cloneDate(flag.expiresAt),
+    clearedAt: flag.clearedAt ? cloneDate(flag.clearedAt) : null,
+    createdAt: cloneDate(flag.createdAt),
+    updatedAt: cloneDate(flag.updatedAt),
   };
 }
 
@@ -636,6 +675,7 @@ type TreeStateBackup = {
   rewardEpochs: Map<string, InMemoryRewardEpoch>;
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
+  collusionClusterFlags: Map<string, InMemoryCollusionClusterFlag>;
 };
 
 function restoreMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
@@ -662,6 +702,7 @@ export type InMemoryTreeState = {
   rewardEpochs: Map<string, InMemoryRewardEpoch>;
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
+  collusionClusterFlags: Map<string, InMemoryCollusionClusterFlag>;
   stats: {
     p2034Injected: number;
     p2034Retries: number;
@@ -701,6 +742,10 @@ export function createInMemoryState(
   const rewardEpochs = new Map<string, InMemoryRewardEpoch>();
   const epochShares = new Map<string, InMemoryEpochShare>();
   const bountyTrancheRewards = new Map<string, InMemoryBountyTrancheReward>();
+  const collusionClusterFlags = new Map<
+    string,
+    InMemoryCollusionClusterFlag
+  >();
   const stats = { p2034Injected: 0, p2034Retries: 0 };
   const counters = new Map<string, number>();
   let pendingP2034 = 0;
@@ -759,6 +804,9 @@ export function createInMemoryState(
   }
   for (const reward of seed.bountyTrancheRewards ?? []) {
     bountyTrancheRewards.set(reward.id, cloneTrancheReward(reward));
+  }
+  for (const flag of seed.collusionClusterFlags ?? []) {
+    collusionClusterFlags.set(flag.id, cloneCollusionClusterFlag(flag));
   }
 
   function nextId(prefix: string, exists: (id: string) => boolean): string {
@@ -876,6 +924,12 @@ export function createInMemoryState(
           cloneTrancheReward(reward),
         ]),
       ),
+      collusionClusterFlags: new Map(
+        [...collusionClusterFlags.entries()].map(([id, flag]) => [
+          id,
+          cloneCollusionClusterFlag(flag),
+        ]),
+      ),
     };
   }
 
@@ -896,6 +950,7 @@ export function createInMemoryState(
     restoreMap(rewardEpochs, backup.rewardEpochs);
     restoreMap(epochShares, backup.epochShares);
     restoreMap(bountyTrancheRewards, backup.bountyTrancheRewards);
+    restoreMap(collusionClusterFlags, backup.collusionClusterFlags);
   }
 
   function injectP2034IfPending(): void {
@@ -949,6 +1004,7 @@ export function createInMemoryState(
     rewardEpochs,
     epochShares,
     bountyTrancheRewards,
+    collusionClusterFlags,
     stats,
     nextId,
     nextTreeCode,
@@ -1006,6 +1062,9 @@ export function createInMemoryState(
           .sort((a, b) => a.id.localeCompare(b.id)),
         bountyTrancheRewards: [...bountyTrancheRewards.values()]
           .map(cloneTrancheReward)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        collusionClusterFlags: [...collusionClusterFlags.values()]
+          .map(cloneCollusionClusterFlag)
           .sort((a, b) => a.id.localeCompare(b.id)),
       };
     },

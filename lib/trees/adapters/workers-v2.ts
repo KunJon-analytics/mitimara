@@ -9,6 +9,7 @@ import {
   computeSurvivalWindow,
   getAiScreenRetryDelayMs,
   planMilestoneSettlement,
+  shouldRouteCollusionFlaggedToJury,
 } from "../rules";
 import type {
   DueAiScreening,
@@ -165,7 +166,13 @@ export function createWorkersV2Store(
           status: true,
           openedLocalAt: true,
           aiAttempts: true,
-          tree: { select: { id: true, status: true } },
+          tree: {
+            select: {
+              id: true,
+              status: true,
+              planter: { select: { collusionFlaggedUntil: true } },
+            },
+          },
         },
       });
       if (
@@ -194,8 +201,19 @@ export function createWorkersV2Store(
         updatedAt: now,
       };
       let outcome: MilestoneScreenApplyResult["outcome"];
+      const planterFlaggedUntil =
+        milestone.tree.planter?.collusionFlaggedUntil ?? null;
+      const planterCollusionFlagged =
+        planterFlaggedUntil !== null &&
+        planterFlaggedUntil.getTime() > now.getTime();
+      const route =
+        result.route === "OPEN_LOCAL" &&
+        planterCollusionFlagged &&
+        shouldRouteCollusionFlaggedToJury(milestone.id)
+          ? "OPEN_JURY"
+          : result.route;
 
-      if (result.route === "AI_PENDING_RETRY") {
+      if (route === "AI_PENDING_RETRY") {
         const nextAttempts = (milestone.aiAttempts ?? 0) + 1;
         const retryDelayMs = getAiScreenRetryDelayMs(nextAttempts);
         if (retryDelayMs === null) {
@@ -216,14 +234,14 @@ export function createWorkersV2Store(
           data.aiNextRetryAt = new Date(now.getTime() + retryDelayMs);
           data.rejectedAt = null;
         }
-      } else if (result.route === "OPEN_JURY") {
+      } else if (route === "OPEN_JURY") {
         outcome = "open_jury";
         data.status = "OPEN_JURY";
         data.escalatedJuryAt = now;
         data.aiNextRetryAt = null;
         data.aiUnverifiedFlag = result.verdict === "ERROR";
         data.rejectedAt = null;
-      } else if (result.route === "AI_REJECTED") {
+      } else if (route === "AI_REJECTED") {
         outcome = "ai_rejected";
         data.status = "AI_REJECTED";
         data.rejectedAt = now;

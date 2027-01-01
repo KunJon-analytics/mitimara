@@ -6,7 +6,10 @@ import {
   createTestTreeHarness,
 } from "@/lib/trees/testing";
 import { climateZoneFallback } from "@/lib/ai/rules";
-import { buildTreeEventId } from "@/lib/trees/rules";
+import {
+  buildTreeEventId,
+  shouldRouteCollusionFlaggedToJury,
+} from "@/lib/trees/rules";
 import { treeStepId } from "@/lib/trees/workers";
 
 import {
@@ -1314,5 +1317,161 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     expect(
       harness.stores.disputePanelAssignments.get("panel-active")?.status,
     ).toBe("ASSIGNED");
+  });
+});
+
+describe("TreeWorkers v2 collusion-flagged routing", () => {
+  function findMilestoneIdForRoute(target: boolean): string {
+    for (let index = 0; index < 5000; index += 1) {
+      const id = `milestone-collusion-${index}`;
+      if (shouldRouteCollusionFlaggedToJury(id) === target) {
+        return id;
+      }
+    }
+    throw new Error("Unable to find milestone id for collusion hash split");
+  }
+
+  function flaggedPlanterSeed(
+    milestoneId: string,
+    planterOverrides: Record<string, unknown> = {},
+  ): Seed {
+    return {
+      users: [
+        makeUser({
+          id: PLANTER.id,
+          username: PLANTER.username,
+          points: 20,
+          trustScore: 80,
+          trustTier: "STEWARD",
+          collusionFlaggedUntil: daysFromNow(5),
+          collusionClusterKey: "ring-1",
+          ...planterOverrides,
+        }),
+      ],
+      trees: [makeTree({ id: "tree-1", code: CODE, status: "LISTED" })],
+      milestones: [
+        makeMilestone({
+          id: milestoneId,
+          treeId: "tree-1",
+          status: "AI_SCREENING",
+        }),
+      ],
+      media: [
+        {
+          id: "media-1",
+          url: "https://cdn.example.com/photo.jpg",
+          type: "IMAGE",
+          handle: "handle-1",
+          treeId: "tree-1",
+          treeVerificationId: null,
+          milestoneId,
+          phash: PHASH_A,
+          exifStatus: "VERIFIED",
+        },
+      ],
+    };
+  }
+
+  it("routes flagged planter PASS milestones deterministically to OPEN_JURY 50% of the time without overriding AI_REJECTED or AI_PENDING_RETRY", async () => {
+    const juryId = findMilestoneIdForRoute(true);
+    const localId = findMilestoneIdForRoute(false);
+    expect(shouldRouteCollusionFlaggedToJury(juryId)).toBe(true);
+    expect(shouldRouteCollusionFlaggedToJury(localId)).toBe(false);
+
+    const passScreener: PartialVisionScreener = {
+      async screenMilestone() {
+        return {
+          verdict: "PASS",
+          routeTo: "OPEN_LOCAL",
+          confidence: 0.95,
+          summary: "Looks healthy",
+        };
+      },
+    };
+
+    const routed = setup(flaggedPlanterSeed(juryId), {
+      visionScreener: passScreener,
+    });
+    expect(
+      await routed.harness.workers.screenMilestone(
+        juryId,
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "open_jury" });
+    expect(routed.harness.stores.milestones.get(juryId)).toMatchObject({
+      status: "OPEN_JURY",
+      escalatedJuryAt: NOW,
+      openedLocalAt: null,
+      aiVerdict: "PASS",
+    });
+    expect(routed.harness.stores.trees.get("tree-1")?.status).toBe("LISTED");
+
+    const notRouted = setup(flaggedPlanterSeed(localId), {
+      visionScreener: passScreener,
+    });
+    expect(
+      await notRouted.harness.workers.screenMilestone(
+        localId,
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "open_local" });
+    expect(notRouted.harness.stores.milestones.get(localId)).toMatchObject({
+      status: "OPEN_LOCAL",
+      openedLocalAt: NOW,
+    });
+
+    const expired = setup(
+      flaggedPlanterSeed(juryId, { collusionFlaggedUntil: daysFromNow(-1) }),
+      { visionScreener: passScreener },
+    );
+    expect(
+      await expired.harness.workers.screenMilestone(
+        juryId,
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "open_local" });
+    expect(expired.harness.stores.milestones.get(juryId)?.status).toBe(
+      "OPEN_LOCAL",
+    );
+
+    const rejected = setup(flaggedPlanterSeed(juryId), {
+      visionScreener: {
+        async screenMilestone() {
+          return {
+            verdict: "REJECT",
+            routeTo: "AI_REJECTED",
+            confidence: 0.95,
+            summary: "Stock photo detected",
+          };
+        },
+      },
+    });
+    expect(
+      await rejected.harness.workers.screenMilestone(
+        juryId,
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "ai_rejected" });
+    expect(rejected.harness.stores.milestones.get(juryId)?.status).toBe(
+      "AI_REJECTED",
+    );
+
+    const pendingRetry = setup(flaggedPlanterSeed(juryId), {
+      visionScreener: {
+        async screenMilestone() {
+          throw new Error("OpenRouter timeout");
+        },
+      },
+    });
+    expect(
+      await pendingRetry.harness.workers.screenMilestone(
+        juryId,
+        createSimulatedTreeStepPort(),
+      ),
+    ).toEqual({ outcome: "ai_pending_retry" });
+    expect(pendingRetry.harness.stores.milestones.get(juryId)).toMatchObject({
+      status: "AI_PENDING_RETRY",
+      aiAttempts: 1,
+    });
   });
 });

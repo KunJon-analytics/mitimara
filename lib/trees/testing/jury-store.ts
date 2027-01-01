@@ -55,6 +55,29 @@ function isEligibleJuror(user: InMemoryTreeUser, now: Date): boolean {
   return suspendedUntil === null || suspendedUntil.getTime() <= now.getTime();
 }
 
+function isCollusionFlagActive(
+  user: InMemoryTreeUser | undefined,
+  now: Date,
+): boolean {
+  const flaggedUntil = user?.collusionFlaggedUntil ?? null;
+  return flaggedUntil !== null && flaggedUntil.getTime() > now.getTime();
+}
+
+function sharesActiveCollusionClusterKey(
+  steward: InMemoryTreeUser,
+  planter: InMemoryTreeUser | undefined,
+  now: Date,
+): boolean {
+  if (!isCollusionFlagActive(steward, now) || !isCollusionFlagActive(planter, now)) {
+    return false;
+  }
+  const stewardClusterKey = steward.collusionClusterKey ?? null;
+  return (
+    stewardClusterKey !== null &&
+    (planter?.collusionClusterKey ?? null) === stewardClusterKey
+  );
+}
+
 function imagesForMilestone(state: InMemoryTreeState, milestoneId: string) {
   return [...state.media.values()]
     .filter(
@@ -248,6 +271,9 @@ export function createInMemoryJuryStore(
               return false;
             }
             const planter = state.users.get(tree.planterId);
+            if (sharesActiveCollusionClusterKey(user, planter, now)) {
+              return false;
+            }
             const collusion = evaluateCollusionGuards({
               planterId: tree.planterId,
               planterUsername: planter?.username ?? "",
@@ -268,8 +294,11 @@ export function createInMemoryJuryStore(
 
         let selected: InMemoryTreeMilestone | null = null;
         let isHoneypot = false;
+        const honeypotRate = isCollusionFlagActive(user, now)
+          ? verificationV2Config.collusionFlaggedHoneypotRate
+          : verificationV2Config.honeypotRate;
         if (
-          input.random() < verificationV2Config.honeypotRate &&
+          input.random() < honeypotRate &&
           resolvedMilestones.length > 0
         ) {
           const index = Math.min(
@@ -332,6 +361,9 @@ export function createInMemoryJuryStore(
                 return false;
               }
               const planter = state.users.get(tree.planterId);
+              if (sharesActiveCollusionClusterKey(user, planter, now)) {
+                return false;
+              }
               const collusion = evaluateCollusionGuards({
                 planterId: tree.planterId,
                 planterUsername: planter?.username ?? "",

@@ -4,6 +4,7 @@ import type { GeocoderPort } from "@/lib/payments/types";
 
 import type {
   AiScreenVerdict,
+  DetectCollusionRingsResult,
   DisputePanelAssignmentDto,
   DisputePanelVoteResult,
   DueAiScreening,
@@ -388,6 +389,7 @@ export type TreeWorkerStorePort = Readonly<{
   expireStaleJuryAssignments(now: Date): Promise<ExpireStaleJuryResult>;
   expireAiRejectedMilestones(now: Date): Promise<ExpireAiRejectedResult>;
   escalateTimedOutDisputes(now: Date): Promise<{ escalatedCount: number }>;
+  detectCollusionRings(now: Date): Promise<DetectCollusionRingsResult>;
 }>;
 
 export type TreeStores = Readonly<{
@@ -586,6 +588,9 @@ export type TreeWorkers = Readonly<{
   escalateTimedOutDisputes(
     steps: TreeStepPort,
   ): Promise<{ escalatedCount: number }>;
+  detectCollusionRings(
+    steps: TreeStepPort,
+  ): Promise<DetectCollusionRingsResult>;
 }>;
 
 export type TreeDeps = Readonly<{

@@ -48,6 +48,8 @@ export function createJuryAssignmentStore(
           trustTier: true,
           stewardSuspendedUntil: true,
           points: true,
+          collusionFlaggedUntil: true,
+          collusionClusterKey: true,
         },
       });
       if (!user) {
@@ -119,10 +121,25 @@ export function createJuryAssignmentStore(
           (pairwiseByPlanter.get(planterId) ?? 0) + 1,
         );
       }
+      const stewardFlagged =
+        user.collusionFlaggedUntil !== null &&
+        user.collusionFlaggedUntil !== undefined &&
+        user.collusionFlaggedUntil.getTime() > now.getTime();
+      const stewardClusterKey = stewardFlagged
+        ? (user.collusionClusterKey ?? null)
+        : null;
+      const honeypotRate = stewardFlagged
+        ? verificationV2Config.collusionFlaggedHoneypotRate
+        : verificationV2Config.honeypotRate;
       const isCandidateEligible = (candidate: {
         tree: {
           planterId: string;
-          planter: { username: string; referrer: string | null };
+          planter: {
+            username: string;
+            referrer: string | null;
+            collusionFlaggedUntil?: Date | null;
+            collusionClusterKey?: string | null;
+          };
           localBounty?: { creatorId: string } | null;
         };
       }): boolean => {
@@ -130,6 +147,15 @@ export function createJuryAssignmentStore(
           return false;
         }
         if (candidate.tree.localBounty?.creatorId === user.id) {
+          return false;
+        }
+        if (
+          stewardClusterKey !== null &&
+          candidate.tree.planter.collusionFlaggedUntil != null &&
+          candidate.tree.planter.collusionFlaggedUntil.getTime() >
+            now.getTime() &&
+          candidate.tree.planter.collusionClusterKey === stewardClusterKey
+        ) {
           return false;
         }
         const guard = evaluateCollusionGuards({
@@ -158,7 +184,12 @@ export function createJuryAssignmentStore(
           latitude: number;
           longitude: number;
           localBounty?: { creatorId: string } | null;
-          planter: { username: string; referrer: string | null };
+          planter: {
+            username: string;
+            referrer: string | null;
+            collusionFlaggedUntil?: Date | null;
+            collusionClusterKey?: string | null;
+          };
         };
         media: Array<{
           url: string;
@@ -171,7 +202,7 @@ export function createJuryAssignmentStore(
       let selected: Candidate | null = null;
       let isHoneypot = false;
 
-      if (input.random() < verificationV2Config.honeypotRate) {
+      if (input.random() < honeypotRate) {
         const previousHoneypots = await tx.juryAssignment.findMany({
           where: { stewardId: user.id, isHoneypot: true },
           select: { honeypotMilestoneId: true },
@@ -208,7 +239,14 @@ export function createJuryAssignmentStore(
               latitude: true,
               longitude: true,
               localBounty: { select: { creatorId: true } },
-              planter: { select: { username: true, referrer: true } },
+              planter: {
+                select: {
+                  username: true,
+                  referrer: true,
+                  collusionFlaggedUntil: true,
+                  collusionClusterKey: true,
+                },
+              },
             },
           },
           media: {
@@ -325,7 +363,14 @@ export function createJuryAssignmentStore(
                 latitude: true,
                 longitude: true,
                 localBounty: { select: { creatorId: true } },
-                planter: { select: { username: true, referrer: true } },
+                planter: {
+                  select: {
+                    username: true,
+                    referrer: true,
+                    collusionFlaggedUntil: true,
+                    collusionClusterKey: true,
+                  },
+                },
               },
             },
             media: {

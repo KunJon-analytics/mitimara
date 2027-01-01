@@ -34,6 +34,7 @@ import { closeRewardEpoch } from "@/inngest/functions/epochs/close-reward-epoch"
 import { expireUnclaimedPayouts } from "@/inngest/functions/epochs/expire-unclaimed-payouts";
 import { reconcileStrandedClaims } from "@/inngest/functions/epochs/reconcile-stranded-claims";
 import { sweepEmptyBountyTranches } from "@/inngest/functions/bounties/sweep-empty-tranches";
+import { detectCollusionRingsCron } from "@/inngest/functions/policing/detect-collusion-rings";
 
 export const maxDuration = 60;
 
@@ -75,5 +76,6 @@ export const { GET, POST, PUT } = serve({
     expireUnclaimedPayouts,
     reconcileStrandedClaims,
     sweepEmptyBountyTranches,
+    detectCollusionRingsCron,
   ],
 });

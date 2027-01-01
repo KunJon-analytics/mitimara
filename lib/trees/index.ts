@@ -151,6 +151,8 @@ export const treeWorkers: TreeWorkers = {
     getTreeWorkers().expireAiRejectedMilestones(steps),
   escalateTimedOutDisputes: (steps) =>
     getTreeWorkers().escalateTimedOutDisputes(steps),
+  detectCollusionRings: (steps) =>
+    getTreeWorkers().detectCollusionRings(steps),
 };
 
 export { createInngestTreeStepPort };

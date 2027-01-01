@@ -5,6 +5,7 @@ import {
   computeSurvivalWindow,
   getAiScreenRetryDelayMs,
   planMilestoneSettlement,
+  shouldRouteCollusionFlaggedToJury,
 } from "../rules";
 import type {
   DueAiScreening,
@@ -165,8 +166,17 @@ export function createInMemoryWorkersV2Store(
           aiRawSignals: result.rawSignals ?? null,
           updatedAt: cloneDate(now),
         };
+        const planter = state.users.get(tree.planterId);
+        const planterFlaggedUntil = planter?.collusionFlaggedUntil ?? null;
+        const route =
+          result.route === "OPEN_LOCAL" &&
+          planterFlaggedUntil !== null &&
+          planterFlaggedUntil.getTime() > now.getTime() &&
+          shouldRouteCollusionFlaggedToJury(milestone.id)
+            ? "OPEN_JURY"
+            : result.route;
 
-        if (result.route === "AI_PENDING_RETRY") {
+        if (route === "AI_PENDING_RETRY") {
           const nextAttempts = (milestone.aiAttempts ?? 0) + 1;
           const retryDelayMs = getAiScreenRetryDelayMs(nextAttempts);
           if (retryDelayMs === null) {
@@ -193,7 +203,7 @@ export function createInMemoryWorkersV2Store(
               rejectedAt: null,
             };
           }
-        } else if (result.route === "OPEN_JURY") {
+        } else if (route === "OPEN_JURY") {
           outcome = "open_jury";
           nextMilestone = {
             ...nextMilestone,
@@ -203,7 +213,7 @@ export function createInMemoryWorkersV2Store(
             aiUnverifiedFlag: result.verdict === "ERROR",
             rejectedAt: null,
           };
-        } else if (result.route === "AI_REJECTED") {
+        } else if (route === "AI_REJECTED") {
           outcome = "ai_rejected";
           nextMilestone = {
             ...nextMilestone,
