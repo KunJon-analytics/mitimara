@@ -60,7 +60,7 @@ export function formatCaptureServerError(input: {
     case "duplicate_evidence":
       return "This photo matches evidence already submitted. Capture a new photo from a different angle.";
     case "outside_physical_radius":
-      return "You are too far from the tree. Move within 150 m and capture a new photo on site.";
+      return "You are too far from the tree. Move within 50 m (up to 100 m with lower GPS accuracy) and capture a new photo on site.";
     case "verifier_photo_not_distinct":
       return "This photo is too similar to the planter's evidence. Capture a different view of the tree.";
     default: {

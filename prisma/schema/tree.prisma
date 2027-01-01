@@ -55,6 +55,11 @@ model TreeMilestone {
   legacyGrandfathered Boolean          @default(false)
   stakeDebited        Int?
 
+  aiAttempts            Int       @default(0)
+  aiUnverifiedFlag      Boolean   @default(false)
+  aiNextRetryAt         DateTime?
+  requiresLandmarkPhoto Boolean   @default(false)
+
   tree                    Tree                    @relation(fields: [treeId], references: [id])
   verifications           MilestoneVerification[]
   juryAssignments         JuryAssignment[]        @relation("JuryAssignmentMilestone")
@@ -68,6 +73,7 @@ model TreeMilestone {
   @@unique([treeId, stage])
   @@index([status, windowClosesAt])
   @@index([status, openedLocalAt])
+  @@index([status, aiNextRetryAt])
 }
 
 model TreeVerification {
@@ -101,6 +107,14 @@ model MilestoneVerification {
   stakeDebited      Int
   additionalInfo    String?
   rewardSettled     Boolean             @default(false)
+
+  gpsAccuracyMeters        Float?
+  gpsAltitudeMeters        Float?
+  gpsSpeedMps              Float?
+  appliedMaxDistanceMeters Float?
+  captureWarnings          String[]  @default([])
+  aiContinuityMatched      Boolean?
+  aiContinuityCheckedAt    DateTime?
 
   milestone TreeMilestone @relation(fields: [milestoneId], references: [id])
   verifier  User          @relation(fields: [verifierId], references: [id])
@@ -150,6 +164,11 @@ model Media {
   capturedLatitude        Float?
   capturedLongitude       Float?
   capturedAt              DateTime?
+  gpsAccuracyMeters       Float?
+  gpsAltitudeMeters       Float?
+  gpsSpeedMps             Float?
+  captureWarnings         String[]   @default([])
+  isLandmarkPhoto         Boolean    @default(false)
   milestoneId             String?
   milestoneVerificationId String?
 
@@ -203,6 +222,7 @@ enum MilestoneStatus {
   VERIFIED_FAKE
   EXPIRED_DEAD
   EXPIRED_UNRESOLVED
+  AI_PENDING_RETRY
 }
 
 enum AiScreenVerdict {

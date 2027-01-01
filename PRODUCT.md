@@ -9,13 +9,13 @@ web
 ## Users
 Three equal primary audiences on mobile and desktop:
 1. **Everyday Planters & Farmers** opening MitiMara inside Pi Browser on mobile to log real trees, take clear check-in photos as they grow, and earn Pi rewards.
-2. **Nearby Verifiers (Pi Pioneers)** walking to check trees within 2 km with a fresh photo from within 150 m to earn Pi rewards and keep records honest.
+2. **Nearby Verifiers (Pi Pioneers)** walking to check trees within 2 km with a fresh photo from within 50 m (up to 100 m when GPS accuracy is worse than 25 m) to earn Pi rewards and keep records honest.
 3. **Pi Donors & Local Sponsors** funding open Pi pools or city/community tree drives where every tree pin, photo, and payout pool stays public.
 
 Depth-layer readers (auditors, Pi Core / Directory reviewers, Stewards, and power users) consult `/docs/*` and ask Mara AI technical questions.
 
 ## Product Purpose
-MitiMara connects real-world tree planting to nearby peer checks and Pi Network rewards — live on Pi Mainnet across 29 countries. Everyday visitors grasp the three ways to participate within five seconds (**Plant Trees**, **Verify Nearby**, **Fund Real Growth**). Behind the plain-English front door, Release 1 (three-stage verification, 2 km discovery, 150 m physical presence, 2-of-3 local quorum, 7-day blind 3-of-5 Steward Jury fallback) and Release 2 (28-day Reward Epochs, open 70/5/5/20 Revenue Pots, Survival Escrow Local Bounties, operational-only Ecosystem Points, and non-dilutive 1 Pi Supporter perks) are fully documented in `/docs/*` and indexed into the public Mara AI assistant.
+MitiMara connects real-world tree planting to nearby peer checks and Pi Network rewards — live on Pi Mainnet across 29 countries. Everyday visitors grasp the three ways to participate within five seconds (**Plant Trees**, **Verify Nearby**, **Fund Real Growth**). Behind the plain-English front door, Release 1 (three-stage verification, 2 km discovery, 50 m physical presence (100 m when GPS accuracy is worse than 25 m), 2-of-3 local quorum, 7-day blind 3-of-5 Steward Jury fallback) and Release 2 (28-day Reward Epochs, open 70/5/5/20 Revenue Pots, Survival Escrow Local Bounties, operational-only Ecosystem Points, and non-dilutive 1 Pi Supporter perks) are fully documented in `/docs/*` and indexed into the public Mara AI assistant.
 
 ## Positioning
 Real trees, nearby photo checks, and open Pi pools — explained plainly so a farmer, neighbor, or donor understands it immediately, with exact rules, math, and anti-fraud protections openly auditable in `/docs/*` and live telemetry pages.

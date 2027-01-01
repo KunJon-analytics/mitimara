@@ -38,12 +38,14 @@ export const env = createEnv({
     AI_CHAT_MODEL: z.string().optional(),
     AI_RECOMMENDATION_MODEL: z.string().optional(),
     AI_VISION_MODEL: z.string().optional(),
+    AI_VISION_FALLBACK_MODEL: z.string().optional(),
 
     // OPENROUTER
     OPENROUTER_API_KEY: z.string().optional(),
     OPENROUTER_CHAT_MODEL: z.string().optional(),
     OPENROUTER_RECOMMENDATION_MODEL: z.string().optional(),
     OPENROUTER_VISION_MODEL: z.string().optional(),
+    OPENROUTER_VISION_FALLBACK_MODEL: z.string().optional(),
 
     // PINECONE
     PINECONE_API_KEY: z.string().min(1),
@@ -116,6 +118,7 @@ export const env = createEnv({
     AI_CHAT_MODEL: process.env.AI_CHAT_MODEL,
     AI_RECOMMENDATION_MODEL: process.env.AI_RECOMMENDATION_MODEL,
     AI_VISION_MODEL: process.env.AI_VISION_MODEL,
+    AI_VISION_FALLBACK_MODEL: process.env.AI_VISION_FALLBACK_MODEL,
 
     // OPENROUTER
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
@@ -123,6 +126,8 @@ export const env = createEnv({
     OPENROUTER_RECOMMENDATION_MODEL:
       process.env.OPENROUTER_RECOMMENDATION_MODEL,
     OPENROUTER_VISION_MODEL: process.env.OPENROUTER_VISION_MODEL,
+    OPENROUTER_VISION_FALLBACK_MODEL:
+      process.env.OPENROUTER_VISION_FALLBACK_MODEL,
 
     // PINECONE
     PINECONE_API_KEY: process.env.PINECONE_API_KEY,

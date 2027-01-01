@@ -128,6 +128,11 @@ describe("TreeLifecycle v2 opaque Steward Jury & Honeypots", () => {
         "longitude",
         "exifStatus",
         "contestReason",
+        "aiUnverifiedFlag",
+        "captureWarnings",
+        "gpsAccuracyMeters",
+        "matchesPriorLandmark",
+        "hasLandmarkPhoto",
       ].sort(),
     );
     expect(realResult).not.toHaveProperty("aiSummary");

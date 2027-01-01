@@ -7,6 +7,7 @@ import { getActiveContest } from "@/lib/queries";
 import PlantTreeForm from "../../../plant-tree/_components/plant-tree-form";
 import PlantTreeInfo from "../../../plant-tree/_components/plant-tree-info";
 import TreeLocationContainer from "../../../plant-tree/_components/tree-location-container";
+import { BountyModeBadge } from "../../_components/bounty-mode-badge";
 import GeneralInfoModal from "../_components/general-info-modal";
 
 type PlantBountyTreeProps = { params: Promise<{ bountyId: string }> };
@@ -44,13 +45,9 @@ export default async function PlantBountyTree({
         <span className="min-w-0 truncate font-semibold">
           {activeBounty.title}
         </span>
-        <span className="text-muted-foreground">
-          Payout style{" "}
-          <strong className="font-semibold text-foreground">
-            {activeBounty.mode === "SURVIVAL_ESCROW"
-              ? "Staged survival payouts"
-              : "Quick payout"}
-          </strong>
+        <span className="inline-flex items-center gap-2 text-muted-foreground">
+          Payout style
+          <BountyModeBadge mode={activeBounty.mode} />
         </span>
         <span className="text-muted-foreground">
           Pool{" "}

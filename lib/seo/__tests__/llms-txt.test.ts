@@ -40,6 +40,14 @@ describe("buildLlmsTxt", () => {
       `${epochShareWeights.planting} / ${epochShareWeights.survival90d} / ${epochShareWeights.survival365d}`,
     );
     expect(text).toContain(
+      `${epochShareWeights.localVerifyPlanting} local verify on \`PLANTING\``,
+    );
+    expect(text).toContain(
+      `${epochShareWeights.localVerifySurvival} on \`SURVIVAL_90D\` / \`SURVIVAL_365D\``,
+    );
+    expect(text).toContain(`${epochShareWeights.juryVerify} jury verify`);
+    expect(text).toContain(`${epochShareWeights.honeypotPass} honeypot pass`);
+    expect(text).toContain(
       `Days ${survivalWindowConfig.day90OpenDays}–${survivalWindowConfig.day90CloseDays}`,
     );
     expect(text).toContain(
@@ -78,6 +86,48 @@ describe("buildLlmsTxt", () => {
     expect(text).toContain(`+${survivalEscrowConfig.day90UnlockOffsetDays}d`);
     expect(text).toContain(`+${survivalEscrowConfig.day365UnlockOffsetDays}d`);
     expect(text).toContain("read-only historical archive");
+    expect(text).toContain(
+      `${verificationV2Config.maxPhysicalVerifyMeters} m standard`,
+    );
+    expect(text).toContain(
+      `up to ${verificationV2Config.adaptiveMaxPhysicalVerifyMeters} m when GPS accuracy is worse than ${verificationV2Config.adaptiveGpsAccuracyThresholdMeters} m`,
+    );
+    expect(text).toContain(
+      `${verificationV2Config.minTreeSpacingMeters} m minimum tree spacing`,
+    );
+    expect(text).toContain(
+      `up to ${verificationV2Config.aiScreenMaxAttempts} attempts`,
+    );
+    expect(text).toContain("secondary fallback");
+    expect(text).toContain("AI_UNVERIFIED");
+    expect(text).toContain("PHASH_MISSING");
+    expect(text).toContain("Day-0");
+    expect(text).toContain("wide-angle landmark");
+    expect(text).toContain(
+      `Trust Score >= ${localBountyLogicConfig.minCreatorTrustScore}`,
+    );
+    expect(text).toContain(
+      `${localBountyLogicConfig.maxActiveQuickPlantingPer30d} active or recent QUICK_PLANTING per ${localBountyLogicConfig.quickPlantingWindowDays} days`,
+    );
+    expect(text).toContain("Auto-Replant Rollover");
+    expect(text).toContain(
+      `up to ${survivalEscrowConfig.maxRolloverCycles} rollover cycles`,
+    );
+    expect(text).toContain(
+      `${verificationV2Config.collusionClusterMinSize}-${verificationV2Config.collusionClusterMaxSize} users`,
+    );
+    expect(text).toContain(
+      `more than ${Math.round(verificationV2Config.collusionClusterInternalRatio * 100)}% internal verification edges`,
+    );
+    expect(text).toContain(
+      `${Math.round(verificationV2Config.collusionFlaggedJuryRouteRate * 100)}% of flagged planter milestones`,
+    );
+    expect(text).toContain("out-of-cluster Steward Jury");
+    expect(text).toContain(
+      `${Math.round(verificationV2Config.collusionFlaggedHoneypotRate * 100)}% Honeypot Audits`,
+    );
+    expect(text).toContain("7-day changelog");
+    expect(text).not.toContain("fails open");
     expect(text).toContain("https://mitimara.com/trees");
     expect(text).toContain("https://mitimara.com/revenue-pots");
     expect(text).toContain("https://mitimara.com/donate");

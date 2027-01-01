@@ -56,7 +56,8 @@ export function createInMemoryU2APorts(
     if (payment.type === "LOCAL_BOUNTY") {
       const bounty = bounties.get(payment.purposeId);
       if (bounty && bounty.paymentId === null) {
-        const tax = floorToStroops(bounty.totalBounty * localBountyTax);
+        const taxRate = bounty.taxRateApplied ?? localBountyTax;
+        const tax = floorToStroops(bounty.totalBounty * taxRate);
         bounties.set(bounty.id, {
           ...bounty,
           paymentId: payment.paymentId,
@@ -335,6 +336,9 @@ export function createInMemoryU2APorts(
         radius: bounty.radius,
         location: bounty.location,
         paymentId: depositPaymentId,
+        ...(typeof bounty.taxRateApplied === "number"
+          ? { taxRateApplied: bounty.taxRateApplied }
+          : {}),
       };
     },
     async setLocation(localBountyId, location) {

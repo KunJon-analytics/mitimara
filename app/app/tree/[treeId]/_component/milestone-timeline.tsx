@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   Leaf,
+  Mountain,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
@@ -22,7 +23,7 @@ import { StatusBadge } from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { verificationV2Config } from "@/config/rules";
+import { treeLogicConfig, verificationV2Config } from "@/config/rules";
 import type { MilestoneStage, TreeStatus } from "@/generated/prisma/enums";
 import { formatDate, formatDateTime } from "@/lib/app/format";
 import { getMilestoneStatusMeta } from "@/lib/app/status-mappers";
@@ -66,7 +67,11 @@ function StageIcon({ status }: { status: string }) {
   if (status === "OPEN_JURY") {
     return <ShieldCheck aria-hidden="true" />;
   }
-  if (status === "OPEN_LOCAL" || status === "AI_SCREENING") {
+  if (
+    status === "OPEN_LOCAL" ||
+    status === "AI_SCREENING" ||
+    status === "AI_PENDING_RETRY"
+  ) {
     return <Clock aria-hidden="true" />;
   }
   return <Leaf aria-hidden="true" />;
@@ -165,14 +170,28 @@ function MilestoneCard({
     !isFlagged &&
     milestone.status === "AWAITING_EVIDENCE" &&
     (stage === "PLANTING" || windowOpen);
+  const canUploadLandmark =
+    isPlanter &&
+    !isFlagged &&
+    milestone.requiresLandmarkPhoto === true &&
+    (milestone.status === "AI_SCREENING" ||
+      milestone.status === "AI_PENDING_RETRY" ||
+      milestone.status === "OPEN_LOCAL" ||
+      milestone.status === "OPEN_JURY");
 
-  async function handleEvidenceUploaded(photo: {
-    url: string;
-    handle: string;
-    capturedLat: number;
-    capturedLng: number;
-    capturedAt: string;
-  }) {
+  async function handleEvidenceUploaded(
+    photo: {
+      url: string;
+      handle: string;
+      capturedLat: number;
+      capturedLng: number;
+      capturedAt: string;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+    },
+    isLandmarkPhoto = false,
+  ) {
     const result = await submitMilestoneEvidence({
       accessToken,
       milestoneId: activeMilestone.id,
@@ -182,6 +201,10 @@ function MilestoneCard({
       capturedLat: photo.capturedLat,
       capturedLng: photo.capturedLng,
       capturedAt: photo.capturedAt,
+      gpsAccuracyMeters: photo.gpsAccuracyMeters ?? null,
+      gpsAltitudeMeters: photo.gpsAltitudeMeters ?? null,
+      gpsSpeedMps: photo.gpsSpeedMps ?? null,
+      isLandmarkPhoto: isLandmarkPhoto === true,
     });
 
     if (!result.success) {
@@ -197,9 +220,11 @@ function MilestoneCard({
 
     setUploadError(null);
     toast.success(
-      activeMilestone.status === "AI_REJECTED"
-        ? "Re-uploaded photo sent for screening"
-        : "Milestone evidence sent for screening",
+      isLandmarkPhoto
+        ? "Wide-angle landmark photo added"
+        : activeMilestone.status === "AI_REJECTED"
+          ? "Re-uploaded photo sent for screening"
+          : "Milestone evidence sent for screening",
     );
     queryClient.invalidateQueries({ queryKey: ["profile", sessionId] });
     router.refresh();
@@ -303,11 +328,45 @@ function MilestoneCard({
             variant="outline"
             className="w-full"
             onError={setUploadError}
-            onUploaded={handleEvidenceUploaded}
+            onUploaded={(photo) => handleEvidenceUploaded(photo, false)}
           />
+          {milestone.requiresLandmarkPhoto ? (
+            <div className="flex items-start gap-2 rounded-lg border border-info/40 bg-info/10 p-2.5 text-xs leading-relaxed text-info">
+              <Mountain className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                This area has few nearby checkers. Add up to{" "}
+                {treeLogicConfig.maxNoOfTreeEvidences} photos: a close-up
+                sapling photo and a separate wide-angle photo showing the tree
+                and a nearby landmark.
+              </span>
+            </div>
+          ) : null}
           <p className="text-xs leading-relaxed text-muted-foreground">
             Use your camera on site. Survival photos must be taken within{" "}
-            {verificationV2Config.maxPhysicalVerifyMeters} m of the tree.
+            {verificationV2Config.maxPhysicalVerifyMeters} m of the tree (up to{" "}
+            {verificationV2Config.adaptiveMaxPhysicalVerifyMeters} m when GPS
+            accuracy is &gt;{" "}
+            {verificationV2Config.adaptiveGpsAccuracyThresholdMeters} m).
+          </p>
+        </div>
+      ) : null}
+
+      {canUploadLandmark ? (
+        <div className="flex flex-col border-t border-border pt-3 gap-1.5">
+          <CameraCaptureButton
+            treeId={treeId}
+            purpose="evidence"
+            accessToken={accessToken}
+            label="Capture Wide-Angle Landmark Photo"
+            workingLabel="Uploading Landmark Photo..."
+            variant="outline"
+            className="w-full"
+            onError={setUploadError}
+            onUploaded={(photo) => handleEvidenceUploaded(photo, true)}
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Separate from the close-up sapling photo. Up to{" "}
+            {treeLogicConfig.maxNoOfTreeEvidences} evidence photos per check.
           </p>
         </div>
       ) : null}
@@ -328,8 +387,20 @@ function MilestoneCard({
                   workingLabel="Uploading Photo..."
                   className="w-full"
                   onError={setUploadError}
-                  onUploaded={handleEvidenceUploaded}
+                  onUploaded={(photo) => handleEvidenceUploaded(photo, false)}
                 />
+                {milestone.requiresLandmarkPhoto ? (
+                  <div className="flex items-start gap-2 rounded-lg border border-info/40 bg-info/10 p-2.5 text-xs leading-relaxed text-info">
+                    <Mountain
+                      className="mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      This area has few nearby checkers. Include a wide-angle
+                      photo showing the tree and a nearby landmark.
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex flex-col gap-1">
                   <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                     {graceCountdown ? (

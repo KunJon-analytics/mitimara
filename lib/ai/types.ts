@@ -10,9 +10,11 @@ export type AiProviderId = "openrouter" | "nanogpt";
 
 export type AiTaskRole = "chat" | "recommendation" | "vision";
 
+export type AiModelRole = AiTaskRole | "visionFallback";
+
 export type ResolvedAiConfig = Readonly<{
   provider: AiProviderId;
-  models: Readonly<Record<AiTaskRole, string>>;
+  models: Readonly<Record<AiModelRole, string>>;
   nanoGptBaseUrl: string;
 }>;
 
@@ -395,7 +397,11 @@ export type AiVisionScreenOutput = Readonly<{
   summary: string;
 }>;
 
-export type VisionScreenRoute = "OPEN_LOCAL" | "AI_REJECTED";
+export type VisionScreenRoute =
+  | "OPEN_LOCAL"
+  | "AI_REJECTED"
+  | "OPEN_JURY"
+  | "AI_PENDING_RETRY";
 
 export type VisionScreenInput = Readonly<{
   imageUrls: readonly string[];
@@ -417,10 +423,30 @@ export type VisionScreenResult = Readonly<{
   suspectedScreenOrStock?: boolean | null;
 }>;
 
+export type VerifierContinuityInput = Readonly<{
+  planterImageUrls: readonly string[];
+  verifierImageUrl: string;
+}>;
+
+export type VerifierContinuityResult =
+  | Readonly<{
+      ok: true;
+      matched: boolean;
+    }>
+  | Readonly<{
+      ok: false;
+      matched: null;
+    }>;
+
 export type TreeVisionScreener = Readonly<{
   screenMilestone(input: VisionScreenInput): Promise<VisionScreenResult>;
+  checkVerifierContinuity(
+    input: VerifierContinuityInput,
+  ): Promise<VerifierContinuityResult>;
 }>;
 
 export type TreeVisionScreenerDeps = Readonly<{
   model: LanguageModel;
+  fallbackModel?: LanguageModel;
+  timeoutMs?: number;
 }>;

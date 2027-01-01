@@ -170,6 +170,13 @@ export function getMilestoneStatusMeta(
         tone: "info",
         description: "We are checking the photo to make sure it shows a real tree.",
       };
+    case "AI_PENDING_RETRY":
+      return {
+        label: "AI Check Retrying",
+        tone: "warning",
+        description:
+          "The automatic photo check is temporarily unavailable and will retry automatically.",
+      };
     case "AI_REJECTED":
       return {
         label: "AI Rejected",
@@ -182,7 +189,7 @@ export function getMilestoneStatusMeta(
         label: "Open for Local Verification",
         tone: "info",
         description:
-          "Neighbors within 150 m can check this tree in person and add a fresh photo.",
+          "Neighbors within 50 m (up to 100 m with lower GPS accuracy) can check this tree in person and add a fresh photo.",
       };
     case "OPEN_JURY":
       return {

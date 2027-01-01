@@ -234,6 +234,20 @@ describe("getBountyTrancheDisplayStatus", () => {
     ).toEqual({ label: "No eligible trees", tone: "neutral" });
   });
 
+  it("uses taxRateApplied for tax-exempt rollover bounties", () => {
+    expect(
+      getBountyTrancheDisplayStatus({
+        ...baseInput,
+        stage: "PLANTING",
+        totalBounty: 31.5,
+        taxRate: 0.1,
+        taxRateApplied: 0,
+        bountyClaimed: 9.45,
+        trancheRewards: [],
+      }),
+    ).toEqual({ label: "Back to rewards pool", tone: "neutral" });
+  });
+
   it("does not misclassify unswept empty PLANTING when another stage is already claimed", () => {
     expect(
       getBountyTrancheDisplayStatus({

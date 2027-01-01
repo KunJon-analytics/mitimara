@@ -3,14 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { endOfDay, startOfDay } from "date-fns";
 
-import { localBountyLogicConfig } from "@/config/rules";
+import {
+  localBountyLogicConfig,
+  survivalEscrowConfig,
+} from "@/config/rules";
 import { requireCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 import {
-  CreateBountySchema,
+  CreateBountyInput,
   createBountySchema,
   resolveLocalBountyMode,
 } from "@/lib/validations/local-bounty/create";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const TRUST_GATE_MESSAGE =
+  "A Trust Score of at least 40 is required to create a Local Bounty.";
 
 function isPrismaNotFoundError(error: unknown): boolean {
   return (
@@ -21,7 +30,7 @@ function isPrismaNotFoundError(error: unknown): boolean {
   );
 }
 
-export async function createBounty(params: CreateBountySchema) {
+export async function createBounty(params: CreateBountyInput) {
   const validatedFields = createBountySchema.safeParse(params);
 
   if (!validatedFields.success) {
@@ -49,43 +58,152 @@ export async function createBounty(params: CreateBountySchema) {
   }
 
   const mode = resolveLocalBountyMode(rest.totalBounty, requestedMode);
+  const quickCapMessage = `You can create only ${localBountyLogicConfig.maxActiveQuickPlantingPer30d} Quick Planting Local Bounty every ${localBountyLogicConfig.quickPlantingWindowDays} days. Use Survival Escrow for larger pools.`;
 
   try {
-    const localbountyCreator = await prisma.user.update({
-      where: {
-        id: caller.id,
-        points: { gte: localBountyLogicConfig.minCreatorPoints },
-      },
-      data: {
-        points: { decrement: localBountyLogicConfig.minCreatorPoints },
-        createdBounties: {
-          create: {
-            ...rest,
-            mode,
-            startDate: startOfDay(rest.startDate),
-            endDate: endOfDay(rest.endDate),
-          },
-        },
-      },
-      select: {
-        createdBounties: {
-          orderBy: { createdAt: "desc" },
-          select: { id: true },
-          take: 1,
-        },
-      },
-    });
+    const outcome = await withSerializableRetry(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const now = new Date();
+          const user = await tx.user.findUnique({
+            where: { id: caller.id },
+            select: {
+              points: true,
+              trustScore: true,
+              trustTier: true,
+            },
+          });
 
-    const createdLocalBounty = localbountyCreator.createdBounties[0];
+          if (!user) {
+            return { success: false as const, error: "Insufficient points" };
+          }
+
+          if (
+            user.trustScore < localBountyLogicConfig.minCreatorTrustScore ||
+            user.trustTier === "RESTRICTED"
+          ) {
+            return { success: false as const, error: TRUST_GATE_MESSAGE };
+          }
+
+          if (user.points < localBountyLogicConfig.minCreatorPoints) {
+            return { success: false as const, error: "Insufficient points" };
+          }
+
+          if (mode === "QUICK_PLANTING") {
+            const cutoff = new Date(
+              now.getTime() -
+                localBountyLogicConfig.quickPlantingWindowDays * DAY_MS,
+            );
+            const existingQuickBounties = await tx.localBounty.count({
+              where: {
+                creatorId: caller.id,
+                mode: "QUICK_PLANTING",
+                OR: [
+                  {
+                    endDate: { gt: now },
+                    paymentId: { not: null },
+                  },
+                  {
+                    createdAt: { gte: cutoff },
+                  },
+                ],
+              },
+            });
+            if (
+              existingQuickBounties >=
+              localBountyLogicConfig.maxActiveQuickPlantingPer30d
+            ) {
+              return { success: false as const, error: quickCapMessage };
+            }
+          }
+
+          const localbountyCreator = await tx.user.update({
+            where: {
+              id: caller.id,
+              points: { gte: localBountyLogicConfig.minCreatorPoints },
+              trustScore: {
+                gte: localBountyLogicConfig.minCreatorTrustScore,
+              },
+              trustTier: { not: "RESTRICTED" },
+            },
+            data: {
+              points: { decrement: localBountyLogicConfig.minCreatorPoints },
+              createdBounties: {
+                create: {
+                  ...rest,
+                  mode,
+                  startDate: startOfDay(rest.startDate),
+                  endDate: endOfDay(rest.endDate),
+                  sweepEmptyTranchesToGlobal:
+                    rest.sweepEmptyTranchesToGlobal ?? false,
+                  taxRateApplied: localBountyLogicConfig.tax,
+                  maxRolloverCycles: survivalEscrowConfig.maxRolloverCycles,
+                },
+              },
+            },
+            select: {
+              createdBounties: {
+                orderBy: { createdAt: "desc" },
+                select: { id: true },
+                take: 1,
+              },
+            },
+          });
+
+          const createdLocalBounty = localbountyCreator.createdBounties[0];
+          if (!createdLocalBounty) {
+            return {
+              success: false as const,
+              error: "Failed to create local bounty",
+            };
+          }
+
+          return {
+            success: true as const,
+            localBountyId: createdLocalBounty.id,
+          };
+        },
+        { isolationLevel: "Serializable" },
+      ),
+    );
+
+    if (!outcome.success) {
+      return outcome;
+    }
 
     revalidatePath("/app");
     revalidatePath("/app/local-bounty");
     revalidatePath("/app/local-bounty/active");
     revalidatePath(`/app/local-bounty/creator/${caller.id}`);
-    return { success: true, localBountyId: createdLocalBounty.id };
+    return {
+      success: true,
+      localBountyId: outcome.localBountyId,
+    };
   } catch (error) {
     if (isPrismaNotFoundError(error)) {
-      return { success: false, error: "Insufficient points" };
+      const current = await prisma.user.findUnique({
+        where: { id: caller.id },
+        select: { points: true, trustScore: true, trustTier: true },
+      });
+      if (!current) {
+        return {
+          success: false,
+          error: "Account is not eligible to create a Local Bounty.",
+        };
+      }
+      if (
+        current.trustScore < localBountyLogicConfig.minCreatorTrustScore ||
+        current.trustTier === "RESTRICTED"
+      ) {
+        return { success: false, error: TRUST_GATE_MESSAGE };
+      }
+      if (current.points < localBountyLogicConfig.minCreatorPoints) {
+        return { success: false, error: "Insufficient points" };
+      }
+      return {
+        success: false,
+        error: "Account is not eligible to create a Local Bounty.",
+      };
     }
     console.error("Failed to create local bounty:", error);
     return { success: false, error: "Failed to create local bounty" };

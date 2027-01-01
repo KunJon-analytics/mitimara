@@ -1,4 +1,5 @@
 import { verificationV2Config } from "@/config/rules";
+import type { CaptureWarningCode } from "@/lib/media/types";
 import {
   buildTreeEvidenceAssetFolder,
   buildTreeVerificationAssetFolder,
@@ -8,6 +9,7 @@ import {
   buildTreeEventId,
   checkPhysicalProximity,
   evaluateCollusionGuards,
+  evaluateGpsSpoofFlags,
 } from "../rules";
 import type {
   JuryAssignmentDto,
@@ -41,6 +43,18 @@ function toDate(value: Date | string): Date {
   return value instanceof Date
     ? new Date(value.getTime())
     : new Date(value);
+}
+
+function mergeWarnings(
+  ...groups: readonly (readonly CaptureWarningCode[])[]
+): CaptureWarningCode[] {
+  const warnings = new Set<CaptureWarningCode>();
+  for (const group of groups) {
+    for (const warning of group) {
+      warnings.add(warning);
+    }
+  }
+  return [...warnings];
 }
 
 type TreeMilestoneOperations = Pick<
@@ -89,12 +103,18 @@ export function createTreeMilestoneOperations(
       capturedLat: number;
       capturedLng: number;
       capturedAt: Date | string;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      ipCountryCode?: string | null;
+      isLandmarkPhoto?: boolean;
     },
   ): Promise<TreeResult<MilestoneEvidenceSubmissionResult>> {
     try {
       const nowDate = now();
       const context = await stores.lifecycle.getMilestoneEvidenceContext(
         input.milestoneId,
+        nowDate,
       );
       if (!context || context.treeArchivedAt !== null) {
         return {
@@ -136,6 +156,16 @@ export function createTreeMilestoneOperations(
           message: "A media handle is required",
         };
       }
+      const imageCount = context.imageCount ?? 0;
+      const landmarkRequested =
+        context.requiresLandmarkPhoto === true && input.isLandmarkPhoto === true;
+      const landmarkAttachment =
+        landmarkRequested &&
+        imageCount === 1 &&
+        (context.status === "AI_SCREENING" ||
+          context.status === "AI_PENDING_RETRY" ||
+          context.status === "OPEN_LOCAL" ||
+          context.status === "OPEN_JURY");
       if (context.status === "AI_REJECTED") {
         if (context.aiReuploadUsed) {
           return {
@@ -169,6 +199,9 @@ export function createTreeMilestoneOperations(
             message: "Evidence re-upload window has expired",
           };
         }
+      } else if (landmarkAttachment) {
+        // Dedicated wide-angle landmark uploads may be attached while
+        // screening, local verification, or jury review is in progress.
       } else if (context.status !== "AWAITING_EVIDENCE") {
         return {
           ok: false,
@@ -202,13 +235,14 @@ export function createTreeMilestoneOperations(
             longitude: context.treeLongitude,
           },
           { latitude: input.capturedLat, longitude: input.capturedLng },
+          { gpsAccuracyMeters: input.gpsAccuracyMeters ?? null },
         );
         if (!proximity.ok) {
           return {
             ok: false,
             failure: "outside_physical_radius",
             status: 403,
-            message: "You must be within 150 m of the tree",
+            message: `You must be within ${proximity.appliedMaxDistanceMeters} m of the tree`,
           };
         }
       }
@@ -247,6 +281,22 @@ export function createTreeMilestoneOperations(
         };
       }
 
+      const spoofWarnings = evaluateGpsSpoofFlags({
+        latitude: input.capturedLat,
+        longitude: input.capturedLng,
+        gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+        gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+        gpsSpeedMps: input.gpsSpeedMps ?? null,
+        capturedAt,
+        ipCountryCode: input.ipCountryCode ?? null,
+        treeCountryCode: context.treeCountryCode ?? null,
+        previousSubmission: context.previousSubmission ?? null,
+      });
+      const captureWarnings = mergeWarnings(
+        capture.captureWarnings,
+        spoofWarnings,
+      );
+
       const attached = await stores.lifecycle.attachMilestoneEvidence(
         {
           callerId: caller.id,
@@ -262,6 +312,11 @@ export function createTreeMilestoneOperations(
           exifTakenAt: capture.exifTakenAt,
           exifLat: capture.exifLat,
           exifLng: capture.exifLng,
+          captureWarnings,
+          gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+          gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+          gpsSpeedMps: input.gpsSpeedMps ?? null,
+          isLandmarkPhoto: landmarkRequested,
         },
         nowDate,
       );
@@ -289,17 +344,19 @@ export function createTreeMilestoneOperations(
         });
       }
 
-      await emitSafely(deps, {
-        id: buildTreeEventId.milestoneScreen(
-          attached.milestoneId,
-          attached.mediaId,
-        ),
-        name: "tree/milestone.screen",
-        data: {
-          milestoneId: attached.milestoneId,
-          mediaId: attached.mediaId,
-        },
-      });
+      if (!landmarkAttachment) {
+        await emitSafely(deps, {
+          id: buildTreeEventId.milestoneScreen(
+            attached.milestoneId,
+            attached.mediaId,
+          ),
+          name: "tree/milestone.screen",
+          data: {
+            milestoneId: attached.milestoneId,
+            mediaId: attached.mediaId,
+          },
+        });
+      }
       await revalidateSafely(deps, "tree/milestone.screen");
 
       return {
@@ -350,6 +407,10 @@ export function createTreeMilestoneOperations(
       capturedAt: Date | string;
       additionalInfo?: string;
       videoUrl?: string;
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      ipCountryCode?: string | null;
     },
   ): Promise<TreeResult<LocalVerificationSubmissionResult>> {
     try {
@@ -425,13 +486,14 @@ export function createTreeMilestoneOperations(
           longitude: context.treeLongitude,
         },
         { latitude: input.latitude, longitude: input.longitude },
+        { gpsAccuracyMeters: input.gpsAccuracyMeters ?? null },
       );
       if (!proximity.ok) {
         return {
           ok: false,
           failure: "outside_physical_radius",
           status: 403,
-          message: "You must be within 150 m of the tree to verify it",
+          message: `You must be within ${proximity.appliedMaxDistanceMeters} m of the tree to verify it`,
         };
       }
 
@@ -492,6 +554,52 @@ export function createTreeMilestoneOperations(
         };
       }
 
+      const verifierImageUrl = capture.secureUrl ?? input.mediaUrl;
+      let aiContinuityMatched: boolean | null = null;
+      let aiContinuityCheckedAt: Date | null = null;
+      if (deps.visionScreener?.checkVerifierContinuity) {
+        aiContinuityCheckedAt = nowDate;
+        try {
+          const continuity =
+            await deps.visionScreener.checkVerifierContinuity({
+              planterImageUrls: context.planterImageUrls,
+              verifierImageUrl,
+            });
+          aiContinuityMatched = continuity.ok ? continuity.matched : null;
+        } catch {
+          aiContinuityMatched = null;
+        }
+      }
+
+      const spoofBase = {
+        gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+        gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+        gpsSpeedMps: input.gpsSpeedMps ?? null,
+        capturedAt,
+        ipCountryCode: input.ipCountryCode ?? null,
+        treeCountryCode: context.treeCountryCode ?? null,
+        previousSubmission: context.previousSubmission ?? null,
+      };
+      // Judge the captured photo coordinates too: the photo's telemetry belongs
+      // to capturedLat/capturedLng, while the verifier's live walking position
+      // can independently be spoofed. mergeWarnings deduplicates shared flags.
+      const spoofWarnings = mergeWarnings(
+        evaluateGpsSpoofFlags({
+          ...spoofBase,
+          latitude: input.capturedLat,
+          longitude: input.capturedLng,
+        }),
+        evaluateGpsSpoofFlags({
+          ...spoofBase,
+          latitude: input.latitude,
+          longitude: input.longitude,
+        }),
+      );
+      const captureWarnings = mergeWarnings(
+        capture.captureWarnings,
+        spoofWarnings,
+      );
+
       const submitted =
         await stores.lifecycle.submitLocalVerification(
           {
@@ -500,7 +608,7 @@ export function createTreeMilestoneOperations(
             latitude: input.latitude,
             longitude: input.longitude,
             isAuthentic: input.isAuthentic,
-            mediaUrl: capture.secureUrl ?? input.mediaUrl,
+            mediaUrl: verifierImageUrl,
             mediaHandle: input.mediaHandle,
             capturedLat: input.capturedLat,
             capturedLng: input.capturedLng,
@@ -513,6 +621,13 @@ export function createTreeMilestoneOperations(
             exifLat: capture.exifLat,
             exifLng: capture.exifLng,
             distanceMeters: proximity.distanceMeters,
+            captureWarnings,
+            aiContinuityMatched,
+            aiContinuityCheckedAt,
+            gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+            gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+            gpsSpeedMps: input.gpsSpeedMps ?? null,
+            appliedMaxDistanceMeters: proximity.appliedMaxDistanceMeters,
           },
           nowDate,
         );

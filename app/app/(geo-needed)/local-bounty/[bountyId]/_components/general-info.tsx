@@ -22,6 +22,7 @@ import {
 } from "@/lib/local-bounty/utils";
 import { floorToStroops } from "@/lib/payments/rules/u2a";
 import { GetBountyHuntDetail } from "@/lib/validations/local-bounty/service";
+import { BountyModeBadge } from "../../_components/bounty-mode-badge";
 
 type GeneralInfoProps = { localHunt: GetBountyHuntDetail };
 
@@ -34,12 +35,6 @@ const TRANCHE_STAGES: ReadonlyArray<{
   { stage: "SURVIVAL_365D", label: "1-Year Survival" },
 ];
 
-function getModeLabel(mode: string | undefined): string {
-  return mode === "SURVIVAL_ESCROW"
-    ? "Staged survival payouts"
-    : "Quick payout";
-}
-
 export function GeneralInfo({ localHunt }: GeneralInfoProps) {
   if (!localHunt) {
     return null;
@@ -48,7 +43,8 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
   const totalBounty = Number.isFinite(localHunt.totalBounty)
     ? localHunt.totalBounty
     : 0;
-  const taxRate = localBountyLogicConfig.tax;
+  const taxRate =
+    localHunt.taxRateApplied ?? localBountyLogicConfig.tax;
   const tax = floorToStroops(totalBounty * taxRate);
   const netEscrow = floorToStroops(totalBounty - tax);
   const taxPercent = Math.round(taxRate * 100);
@@ -135,8 +131,8 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
             <dt className="font-sans text-xs font-bold text-muted-foreground">
               Payout Style
             </dt>
-            <dd className="mt-1 text-sm font-medium text-foreground">
-              {getModeLabel(mode)}
+            <dd className="mt-1">
+              <BountyModeBadge mode={mode} className="w-fit" />
             </dd>
             <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               {isSurvivalEscrow
@@ -176,8 +172,9 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
             </h3>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               Each stage opens from the day the drive ends. If a planting or
-              survival stage has no eligible trees, its unused Pi goes back to
-              the Planter / Verifier Rewards pool once verification finalizes.
+              survival stage has no eligible trees, unused survival Pi rolls
+              into a tax-exempt Replant Local Bounty (up to 2 replants) before
+              any remainder returns to the Planter / Verifier Rewards pool.
               Read the{" "}
               <Link
                 href="/docs/local-bounties-and-escrow"
@@ -203,6 +200,7 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
                 endDate: localHunt.endDate,
                 totalBounty,
                 taxRate,
+                taxRateApplied: localHunt.taxRateApplied,
                 bountyClaimed: localHunt.bountyClaimed,
                 survival90SweptAt: localHunt.survival90SweptAt,
                 survival365SweptAt: localHunt.survival365SweptAt,

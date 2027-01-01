@@ -310,6 +310,7 @@ export function createPrismaEpochReconcileStore(
                     totalBounty: true,
                     bountyClaimed: true,
                     paymentId: true,
+                    taxRateApplied: true,
                   },
                 });
                 if (!bounty) {
@@ -322,6 +323,7 @@ export function createPrismaEpochReconcileStore(
                   bountyClaimed: bounty.bountyClaimed,
                   paymentId: bounty.paymentId,
                   reversedAmount: reward.claimedAmount,
+                  taxRateApplied: bounty.taxRateApplied,
                   tax: localBountyLogicConfig.tax,
                 });
                 const bountyUpdated = await tx.localBounty.updateMany({
@@ -429,6 +431,7 @@ export function createPrismaEpochReconcileStore(
                     totalBounty: true,
                     bountyClaimed: true,
                     paymentId: true,
+                    taxRateApplied: true,
                   },
                 });
                 if (!bounty) {
@@ -441,6 +444,7 @@ export function createPrismaEpochReconcileStore(
                   bountyClaimed: bounty.bountyClaimed,
                   paymentId: bounty.paymentId,
                   reversedAmount: reward.claimedAmount,
+                  taxRateApplied: bounty.taxRateApplied,
                   tax: localBountyLogicConfig.tax,
                 });
                 const bountyUpdated = await tx.localBounty.updateMany({

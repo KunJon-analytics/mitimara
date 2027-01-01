@@ -7,13 +7,16 @@ export {
   DEFAULT_PINECONE_NAMESPACE,
   DEFAULT_RECOMMENDATION_MODEL,
   DEFAULT_VISION_MODEL,
+  DEFAULT_VISION_FALLBACK_MODEL_NANOGPT,
+  DEFAULT_VISION_FALLBACK_MODEL_OPENROUTER,
   aiVisionScreenSchema,
   decideAiScreenRouting,
   httpsUrlOrNull,
   optimizeCloudinaryVisionUrl,
   resolveAiConfig,
+  verifierContinuitySchema,
 } from "./shared";
-export type { ResolveAiConfigInput } from "./shared";
+export type { AiScreenRoutingOptions, ResolveAiConfigInput } from "./shared";
 export {
   DEFAULT_MARA_POLICY,
   GUEST_MARA_POLICY,

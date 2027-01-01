@@ -13,9 +13,16 @@ import { formatCaptureServerError } from "@/lib/media/upload-errors";
 type CloudinaryButtonProps = {
   treeId: string;
   milestoneId?: string;
+  isLandmarkPhoto?: boolean;
+  label?: string;
 };
 
-const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
+const CloudinaryButton = ({
+  treeId,
+  milestoneId,
+  isLandmarkPhoto = false,
+  label = "Add Photo",
+}: CloudinaryButtonProps) => {
   const router = useRouter();
   const { accessToken, session } = useCurrentSession();
   const [savingImage, setSavingImage] = useState(false);
@@ -27,7 +34,7 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
         treeId={treeId}
         purpose="evidence"
         accessToken={accessToken}
-        label={savingImage ? "Saving Tree Evidence..." : "Add Photo"}
+        label={savingImage ? "Saving Tree Evidence..." : label}
         workingLabel="Uploading Photo..."
         variant="outline"
         className="w-full sm:w-auto"
@@ -47,6 +54,10 @@ const CloudinaryButton = ({ treeId, milestoneId }: CloudinaryButtonProps) => {
                 capturedLat: photo.capturedLat,
                 capturedLng: photo.capturedLng,
                 capturedAt: photo.capturedAt,
+                gpsAccuracyMeters: photo.gpsAccuracyMeters ?? null,
+                gpsAltitudeMeters: photo.gpsAltitudeMeters ?? null,
+                gpsSpeedMps: photo.gpsSpeedMps ?? null,
+                isLandmarkPhoto: isLandmarkPhoto === true,
               });
               if (result.success) {
                 setUploadError(null);

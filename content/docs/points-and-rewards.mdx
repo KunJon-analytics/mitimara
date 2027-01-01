@@ -1,7 +1,8 @@
 ---
 title: "Points and Rewards"
 publishedAt: "2026-12-28"
-summary: "Operational Ecosystem Points, the 70/5/5/20 Revenue Pots, 28-day Reward Epochs and Epoch Share weights, the 1 Pi Supporter subscription, and the retired Points Exchange archive."
+updatedAt: "2027-01-01"
+summary: "Operational Ecosystem Points, the 70/5/5/20 Revenue Pots, 28-day Reward Epochs with per-Epoch rule snapshots and Epoch Share weights, the 1 Pi Supporter subscription, and the retired Points Exchange archive."
 order: "2"
 category: "Economy"
 ---
@@ -21,7 +22,7 @@ Operational Ecosystem Points are **non-exchangeable** credits. They never conver
   - Serve on a Steward Jury: **2 base points**
 - **Flat operational fees** (not scaled by Trust Tier):
   - Request an AI Tree Recommendation: **2 points** (non-refundable on completion; failed or timed-out requests are marked stale after **15 minutes** and swept every **15 minutes**, automatically refunding the spent Ecosystem Points or Supporter free credit; free while Supporter recommendation credits remain)
-  - Create a Local Bounty: **5 points**
+  - Create a Local Bounty: **5 points** (requires a Trust Score of **40 or higher** and a non-`RESTRICTED` tier; Supporter points cannot bypass this gate)
 - **Refills:**
   - An authentic planting milestone refunds the plant stake and adds **+5 points**.
   - A completed local verification adds **+1 point** on top of the verify stake refund earned through the milestone flow.
@@ -55,6 +56,10 @@ Epoch Shares are non-transferable credits earned inside one Reward Epoch. At the
 - **Per-share ceilings:** **0.005 Pi** per `WORK` share, **0.02 Pi** per `POLICING` share, and **0.01 Pi** per `REFERRAL` share.
 - **Concentration cap:** a single User can earn at most **10%** of the `WORK` pool in an epoch once there are **10 or more** earners in that pool. This stops one whale from draining a small epoch.
 
+## Per-Epoch Rule Snapshots
+
+Each Reward Epoch stores a database snapshot of its active economy rules when it opens: the per-epoch pot release fraction and minimum active pot, the minimum claim and claim expiry, the per-share ceilings, the concentration cap and earner threshold, the epoch duration, and every Epoch Share weight. Rule changes are announced in a **7-day changelog** and take effect from the next Epoch; an open Epoch is never recalculated retroactively.
+
 ## Epoch Share Weights
 
 | Action | Epoch Shares |
@@ -62,13 +67,16 @@ Epoch Shares are non-transferable credits earned inside one Reward Epoch. At the
 | Authentic `PLANTING` milestone | 30 `WORK` |
 | Authentic `SURVIVAL_90D` milestone | 35 `WORK` |
 | Authentic `SURVIVAL_365D` milestone | 35 `WORK` |
-| Local verification matching the outcome | 8 `WORK` |
-| Steward Jury verification matching the outcome | 3 `WORK` |
+| Local verification matching the outcome on `PLANTING` | 10 `WORK` |
+| Local verification matching the outcome on `SURVIVAL_90D` or `SURVIVAL_365D` | 12 `WORK` |
+| Steward Jury verification matching the outcome | 1 `WORK` |
 | Honeypot Audit passed | 3 `WORK` |
 | Upheld Tree Report | 10 `POLICING` |
 | Aligned Dispute Panelist vote | 3 `POLICING` |
 | Zero-Sybil referral activation (referred User's first authentic open-world `PLANTING`) | 10 `REFERRAL` |
 | Referred User's first authentic open-world `SURVIVAL_90D` | 5 `REFERRAL` |
+
+Planter weights remain **30 / 35 / 35**. Local physical verification now earns **10** `WORK` shares on `PLANTING` and **12** on `SURVIVAL_90D` / `SURVIVAL_365D`, while a Steward Jury verification vote earns **1** `WORK` share.
 
 Referral shares pay **0 on signup**. A referral only mints shares when the invited User plants an authentic open-world Tree, which is how the referral pool stays Sybil-resistant.
 

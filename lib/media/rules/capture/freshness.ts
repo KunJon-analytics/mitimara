@@ -4,6 +4,7 @@ import { calculateDistance } from "@/lib/utils";
 import type {
   CaptureValidationInput,
   CaptureValidationResult,
+  CaptureWarningCode,
   ExifStatus,
 } from "../../types";
 import {
@@ -208,6 +209,14 @@ export function validateCaptureIntegrity(
     }
   }
 
+  const captureWarnings: CaptureWarningCode[] = [];
+  if (phash === null) {
+    captureWarnings.push("PHASH_MISSING");
+  }
+  if (exifStatus === "STRIPPED") {
+    captureWarnings.push("EXIF_STRIPPED");
+  }
+
   return {
     ok: true,
     phash,
@@ -216,5 +225,6 @@ export function validateCaptureIntegrity(
     exifLat: exifGps?.lat ?? null,
     exifLng: exifGps?.lng ?? null,
     exifTimestampPrecision: parsedTimestamp?.precision ?? "none",
+    captureWarnings,
   };
 }

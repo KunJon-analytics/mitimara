@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   epochShareWeights,
+  getLocalVerifyShareWeight,
   operationalPointsConfig,
   POLICING_REWARDS,
 } from "@/config/rules";
@@ -10,11 +11,22 @@ import {
   applyEpochShareRevocations,
   applyEpochShares,
   applyReferralActivation,
+  getOpenEpochContext,
+  getOpenEpochId,
 } from "@/lib/trees/adapters/shared";
+import {
+  planMilestoneSettlement,
+  planReportResolution,
+} from "@/lib/trees/rules";
 import {
   createSimulatedTreeStepPort,
   createTestTreeHarness,
 } from "@/lib/trees/testing";
+import type {
+  MilestoneStage,
+  VerificationChannel,
+} from "@/lib/trees/types";
+import type { EpochShareWeights } from "@/types/config";
 
 import {
   ADMIN,
@@ -22,6 +34,8 @@ import {
   NOW,
   OUTSIDER,
   PLANTER,
+  RESOLUTION_NOTES,
+  RESOLUTION_NOW,
   VERIFIER,
   argsAt,
   createPrismaMock,
@@ -33,6 +47,7 @@ import {
   makeMilestone,
   makeMilestoneVerification,
   makeReport,
+  makeReportResolutionSnapshot,
   makeReward,
   makeTree,
   makeUser,
@@ -140,6 +155,7 @@ function submitLocal(
       exifLat: null,
       exifLng: null,
       distanceMeters: 0,
+      aiContinuityMatched: true,
       ...overrides,
     },
     NOW,
@@ -632,6 +648,480 @@ describe("R2 milestone settlement — operational points + epoch shares", () => 
       userId: PLANTER.id,
       shares: epochShareWeights.survival90d,
     });
+  });
+});
+
+describe("Planter-fair WORK share weights & frozen epoch snapshots", () => {
+  function planOpenWorldMilestone(input: {
+    stage: MilestoneStage;
+    channel: VerificationChannel;
+    openEpochWeights?: Partial<EpochShareWeights> | null;
+  }) {
+    return planMilestoneSettlement(
+      {
+        openEpochId: "epoch-1",
+        ...(input.openEpochWeights !== undefined
+          ? { openEpochWeights: input.openEpochWeights }
+          : {}),
+        milestone: {
+          id: "milestone-1",
+          treeId: "tree-1",
+          stage: input.stage,
+          status: "VERIFIED_AUTHENTIC",
+          stakeDebited: null,
+        },
+        tree: {
+          id: "tree-1",
+          planterId: PLANTER.id,
+          status: "ESTABLISHED",
+          isAuthentic: true,
+          dateVerified: daysFromNow(-10),
+          localBountyId: null,
+          bountyMode: null,
+          planterPoints: 10,
+          planterTrustTier: "SEEDLING",
+          planterReferrer: null,
+          planterReferralActivatedAt: null,
+          planterReferralSurvivalBonusAt: null,
+          planterBountyReward: null,
+          planterTrancheReward: null,
+        },
+        verifications: [
+          {
+            id: "mv-1",
+            verifierId: VERIFIER.id,
+            treeIsAuthentic: true,
+            channel: input.channel,
+            rewardSettled: false,
+            stakeDebited: 0,
+            verifierPoints: 20,
+            bountyReward: null,
+            trancheReward: null,
+          },
+        ],
+      },
+      NOW,
+    );
+  }
+
+  it.each([
+    {
+      stage: "PLANTING" as const,
+      sourceType: "MILESTONE_PLANTING" as const,
+      planterShares: 30,
+      localVerifyShares: 10,
+    },
+    {
+      stage: "SURVIVAL_90D" as const,
+      sourceType: "MILESTONE_90D" as const,
+      planterShares: 35,
+      localVerifyShares: 12,
+    },
+    {
+      stage: "SURVIVAL_365D" as const,
+      sourceType: "MILESTONE_365D" as const,
+      planterShares: 35,
+      localVerifyShares: 12,
+    },
+  ])(
+    "mints $planterShares planter, $localVerifyShares local verify, and 1 jury verify on open-world $stage",
+    ({ stage, sourceType, planterShares, localVerifyShares }) => {
+      const localPlan = planOpenWorldMilestone({
+        stage,
+        channel: "LOCAL_PHYSICAL",
+      });
+      expect(localPlan.epochShares).toEqual([
+        expect.objectContaining({
+          userId: PLANTER.id,
+          sourceType,
+          shares: planterShares,
+        }),
+        expect.objectContaining({
+          userId: VERIFIER.id,
+          sourceType: "LOCAL_VERIFY",
+          shares: localVerifyShares,
+        }),
+      ]);
+
+      const juryPlan = planOpenWorldMilestone({
+        stage,
+        channel: "STEWARD_JURY",
+      });
+      expect(juryPlan.epochShares).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            userId: VERIFIER.id,
+            sourceType: "JURY_VERIFY",
+            shares: 1,
+          }),
+        ]),
+      );
+      expect(getLocalVerifyShareWeight(stage)).toBe(localVerifyShares);
+    },
+  );
+
+  it("planMilestoneSettlement honors snapshot.openEpochWeights overrides instead of live config", () => {
+    const legacyWeights = {
+      localVerifyPlanting: 8,
+      localVerifySurvival: 8,
+      juryVerify: 3,
+    };
+
+    const planting = planOpenWorldMilestone({
+      stage: "PLANTING",
+      channel: "LOCAL_PHYSICAL",
+      openEpochWeights: legacyWeights,
+    });
+    expect(planting.epochShares).toEqual([
+      expect.objectContaining({
+        userId: PLANTER.id,
+        sourceType: "MILESTONE_PLANTING",
+        shares: epochShareWeights.planting,
+      }),
+      expect.objectContaining({
+        userId: VERIFIER.id,
+        sourceType: "LOCAL_VERIFY",
+        shares: 8,
+      }),
+    ]);
+
+    const survivalJury = planOpenWorldMilestone({
+      stage: "SURVIVAL_90D",
+      channel: "STEWARD_JURY",
+      openEpochWeights: legacyWeights,
+    });
+    expect(
+      survivalJury.epochShares.find(
+        (share) => share.sourceType === "JURY_VERIFY",
+      )?.shares,
+    ).toBe(3);
+
+    const survivalLocal = planOpenWorldMilestone({
+      stage: "SURVIVAL_365D",
+      channel: "LOCAL_PHYSICAL",
+      openEpochWeights: legacyWeights,
+    });
+    expect(
+      survivalLocal.epochShares.find(
+        (share) => share.sourceType === "LOCAL_VERIFY",
+      )?.shares,
+    ).toBe(8);
+  });
+
+  it("planReportResolution honors snapshot.openEpochWeights for restored WORK and POLICING shares", () => {
+    const base = makeReportResolutionSnapshot(
+      {
+        isAuthentic: false,
+        archivedAt: null,
+        planterPoints: 10,
+        localBountyId: null,
+        planterBountyReward: null,
+        milestones: [
+          {
+            stage: "PLANTING",
+            status: "VERIFIED_FAKE",
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+      [],
+    );
+    const restored = planReportResolution(
+      {
+        ...base,
+        openEpochId: "epoch-1",
+        openEpochWeights: {
+          planting: 20,
+          localVerifyPlanting: 8,
+          localVerifySurvival: 8,
+          juryVerify: 3,
+        },
+        report: {
+          ...base.report,
+          milestoneId: "milestone-1",
+          milestoneStage: "PLANTING",
+          milestoneStatus: "VERIFIED_FAKE",
+        },
+        milestoneVerifications: [
+          {
+            verifierId: "v-local",
+            treeIsAuthentic: true,
+            channel: "LOCAL_PHYSICAL",
+          },
+          {
+            verifierId: "v-jury",
+            treeIsAuthentic: true,
+            channel: "STEWARD_JURY",
+          },
+        ],
+      },
+      "AGREED",
+      "admin-1",
+      RESOLUTION_NOTES,
+      RESOLUTION_NOW,
+    );
+    expect(restored.epochShares).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: base.tree.planterId,
+          sourceType: "MILESTONE_PLANTING",
+          shares: 20,
+        }),
+        expect.objectContaining({
+          userId: "v-local",
+          sourceType: "LOCAL_VERIFY",
+          shares: 8,
+        }),
+        expect.objectContaining({
+          userId: "v-jury",
+          sourceType: "JURY_VERIFY",
+          shares: 3,
+        }),
+      ]),
+    );
+
+    const realBase = makeReportResolutionSnapshot(
+      {
+        isAuthentic: true,
+        archivedAt: null,
+        planterPoints: 10,
+        localBountyId: null,
+        planterBountyReward: null,
+        milestones: [
+          {
+            stage: "SURVIVAL_90D",
+            status: "VERIFIED_AUTHENTIC",
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+      [],
+    );
+    const upheld = planReportResolution(
+      {
+        ...realBase,
+        openEpochId: "epoch-1",
+        openEpochWeights: { policingReport: 7 },
+        report: {
+          ...realBase.report,
+          milestoneId: "milestone-90",
+          milestoneStage: "SURVIVAL_90D",
+          milestoneStatus: "VERIFIED_AUTHENTIC",
+        },
+      },
+      "AGREED",
+      "admin-1",
+      RESOLUTION_NOTES,
+      RESOLUTION_NOW,
+    );
+    expect(
+      upheld.epochShares.find(
+        (share) => share.sourceType === "POLICING_REPORT",
+      )?.shares,
+    ).toBe(7);
+  });
+
+  it("planReportResolution uses the survival local verify weight for SURVIVAL_90D restorations", () => {
+    const base = makeReportResolutionSnapshot(
+      {
+        isAuthentic: true,
+        archivedAt: null,
+        planterPoints: 10,
+        localBountyId: null,
+        planterBountyReward: null,
+        milestones: [
+          {
+            stage: "SURVIVAL_90D",
+            status: "VERIFIED_FAKE",
+            legacyGrandfathered: false,
+          },
+        ],
+      },
+      [],
+    );
+    const plan = planReportResolution(
+      {
+        ...base,
+        openEpochId: "epoch-1",
+        report: {
+          ...base.report,
+          milestoneId: "milestone-90",
+          milestoneStage: "SURVIVAL_90D",
+          milestoneStatus: "VERIFIED_FAKE",
+        },
+        milestoneVerifications: [
+          {
+            verifierId: "v-local",
+            treeIsAuthentic: true,
+            channel: "LOCAL_PHYSICAL",
+          },
+          {
+            verifierId: "v-jury",
+            treeIsAuthentic: true,
+            channel: "STEWARD_JURY",
+          },
+        ],
+      },
+      "AGREED",
+      "admin-1",
+      RESOLUTION_NOTES,
+      RESOLUTION_NOW,
+    );
+
+    expect(plan.epochShares).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sourceType: "MILESTONE_90D",
+          shares: epochShareWeights.survival90d,
+        }),
+        expect.objectContaining({
+          sourceType: "LOCAL_VERIFY",
+          shares: epochShareWeights.localVerifySurvival,
+        }),
+        expect.objectContaining({
+          sourceType: "JURY_VERIFY",
+          shares: epochShareWeights.juryVerify,
+        }),
+      ]),
+    );
+  });
+
+  it("in-memory stores honor open epoch workWeightsJson overrides and legacy fallback", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: localSeed({
+        rewardEpochs: [
+          openEpoch({
+            workWeightsJson: {
+              localVerifyPlanting: 8,
+              localVerifySurvival: 8,
+              juryVerify: 3,
+            },
+          }),
+        ],
+      }),
+    });
+    const prior = harness.stores.users.get("verifier-prior");
+    harness.stores.users.set("verifier-prior", {
+      ...(prior ?? {
+        id: "verifier-prior",
+        username: "prior",
+        points: 10,
+        policingPoints: 0,
+      }),
+      points: 10,
+      trustTier: "SEEDLING",
+    });
+
+    expect((await submitLocal(harness)).ok).toBe(true);
+
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.epochShares.find(
+        (share) =>
+          share.userId === PLANTER.id &&
+          share.sourceType === "MILESTONE_PLANTING",
+      ),
+    ).toMatchObject({ shares: epochShareWeights.planting });
+    expect(
+      snapshot.epochShares
+        .filter(
+          (share) =>
+            share.sourceType === "LOCAL_VERIFY" &&
+            share.sourceId === "milestone-1",
+        )
+        .map((share) => share.shares),
+    ).toEqual([8, 8]);
+  });
+
+  it("in-memory stores honor fully frozen workWeightsJson on survival settlements", async () => {
+    const frozenWeights = {
+      planting: 20,
+      survival90d: 25,
+      survival365d: 25,
+      localVerifyPlanting: 8,
+      localVerifySurvival: 9,
+      localVerify: 8,
+      juryVerify: 3,
+      honeypotPass: 2,
+      policingReport: 7,
+      disputePanel: 2,
+      referralActivate: 7,
+      referral90d: 3,
+    };
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({ points: 10, trustScore: 40, trustTier: "SEEDLING" }),
+          makeUser({
+            id: VERIFIER.id,
+            username: VERIFIER.username,
+            points: 20,
+            trustScore: 40,
+            trustTier: "SEEDLING",
+          }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            latitude: 0,
+            longitude: 0,
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            dateVerified: daysFromNow(-90),
+            planterId: PLANTER.id,
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            stage: "SURVIVAL_90D",
+            status: "OPEN_LOCAL",
+            openedLocalAt: NOW,
+          }),
+        ],
+        milestoneVerifications: [
+          makeMilestoneVerification({
+            id: "mver-prior",
+            verifierId: "verifier-prior",
+            treeIsAuthentic: true,
+          }),
+        ],
+        rewardEpochs: [openEpoch({ workWeightsJson: frozenWeights })],
+      },
+    });
+    const prior = harness.stores.users.get("verifier-prior");
+    harness.stores.users.set("verifier-prior", {
+      ...(prior ?? {
+        id: "verifier-prior",
+        username: "prior",
+        points: 10,
+        policingPoints: 0,
+      }),
+      points: 10,
+      trustTier: "SEEDLING",
+    });
+
+    expect((await submitLocal(harness)).ok).toBe(true);
+
+    const snapshot = harness.stores.snapshot();
+    expect(
+      snapshot.epochShares.find(
+        (share) =>
+          share.userId === PLANTER.id &&
+          share.sourceType === "MILESTONE_90D",
+      ),
+    ).toMatchObject({ shares: 25 });
+    expect(
+      snapshot.epochShares
+        .filter(
+          (share) =>
+            share.sourceType === "LOCAL_VERIFY" &&
+            share.sourceId === "milestone-1",
+        )
+        .map((share) => share.shares),
+    ).toEqual([9, 9]);
   });
 });
 
@@ -2306,6 +2796,40 @@ describe("R2 additional settlement, referral, honeypot, and timeout guards", () 
 });
 
 describe("R2 Prisma adapter contract", () => {
+  it("getOpenEpochContext resolves frozen workWeightsJson and getOpenEpochId remains a thin wrapper", async () => {
+    const mock = createPrismaMock();
+    mock.on("rewardEpoch.findFirst", () => ({
+      id: "epoch-1",
+      workWeightsJson: {
+        localVerifyPlanting: 8,
+        localVerifySurvival: 9,
+        juryVerify: 3,
+      },
+    }));
+
+    const context = await getOpenEpochContext(
+      mock.prisma as unknown as Parameters<typeof getOpenEpochContext>[0],
+    );
+    expect(context).toEqual({
+      id: "epoch-1",
+      workWeights: {
+        ...epochShareWeights,
+        localVerifyPlanting: 8,
+        localVerifySurvival: 9,
+        juryVerify: 3,
+      },
+    });
+    expect(argsAt(mock, "rewardEpoch.findFirst").select).toEqual({
+      id: true,
+      workWeightsJson: true,
+    });
+    await expect(
+      getOpenEpochId(
+        mock.prisma as unknown as Parameters<typeof getOpenEpochId>[0],
+      ),
+    ).resolves.toBe("epoch-1");
+  });
+
   it("reactivates REVOKED shares and uses createMany skipDuplicates for remaining EpochShare mints", async () => {
     const mock = createPrismaMock();
     const updateCounts = [1, 0];

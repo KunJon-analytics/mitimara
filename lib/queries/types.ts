@@ -109,6 +109,11 @@ export type BountyHuntDetail = LocalBountySummary & {
   bountyClaimed?: number;
   survival90SweptAt?: Date | null;
   survival365SweptAt?: Date | null;
+  taxRateApplied?: number;
+  sweepEmptyTranchesToGlobal?: boolean;
+  rolloverCycle?: number;
+  rolledFromBountyId?: string | null;
+  rolledFromStage?: $Enums.MilestoneStage | null;
   trancheRewards?: BountyHuntTrancheReward[];
   pendingStageTrees?: Partial<Record<$Enums.MilestoneStage, number>>;
   hasPendingDeposit?: boolean;
@@ -145,6 +150,7 @@ export type TreeMilestoneSummary = {
   aiSummary: string | null;
   aiReuploadUsed: boolean;
   legacyGrandfathered: boolean;
+  requiresLandmarkPhoto?: boolean;
   createdAt: Date;
   updatedAt: Date;
   verificationCount?: number;
@@ -319,6 +325,7 @@ export type EpochTrancheRewardQueryRow = {
     paymentId: string | null;
     survival90SweptAt: Date | null;
     survival365SweptAt: Date | null;
+    taxRateApplied?: number;
     trancheRewards: EpochTrancheStageRewardQueryRow[];
   };
 };

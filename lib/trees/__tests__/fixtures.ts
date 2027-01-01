@@ -480,6 +480,14 @@ export function createPrismaMock(): PrismaMock {
       "create",
       "updateMany",
     ],
+    collusionClusterFlag: [
+      "findFirst",
+      "findUnique",
+      "findMany",
+      "create",
+      "update",
+      "updateMany",
+    ],
   };
 
   const tx: Record<string, Record<string, ReturnType<typeof vi.fn>>> = {};

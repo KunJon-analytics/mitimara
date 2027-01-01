@@ -17,10 +17,10 @@ import {
   epochShareWeights,
   operationalPointsConfig,
   trustTierConfig,
-  verificationV2Config,
 } from "@/config/rules";
 import { useWalkingLocation } from "@/hooks/use-walking-location";
 import { formatCaptureServerError } from "@/lib/media/upload-errors";
+import { resolveMaxPhysicalVerifyMeters } from "@/lib/trees/rules/gps-telemetry";
 import { computeEffectiveStake } from "@/lib/trees/rules/trust";
 import type { ProfileData } from "@/lib/validations/profile";
 import {
@@ -50,6 +50,8 @@ type VerifyTreeFormProps = {
     latitude: number;
     longitude: number;
     accuracy?: number | null;
+    altitude?: number | null;
+    speed?: number | null;
   }) => void;
 };
 
@@ -73,8 +75,11 @@ const VerifyTreeForm = ({
   const [fieldErrors, setFieldErrors] = useState<VerifyTreeFieldErrors>({});
   const [isSubmitting, startTransition] = useTransition();
   const [liveDistanceEnabled, setLiveDistanceEnabled] = useState(false);
+  const [liveAltitude, setLiveAltitude] = useState<number | null>(null);
+  const [liveSpeed, setLiveSpeed] = useState<number | null>(null);
 
-  const maxMeters = verificationV2Config.maxPhysicalVerifyMeters;
+  const appliedAccuracy = photo?.gpsAccuracyMeters ?? accuracy ?? null;
+  const maxMeters = resolveMaxPhysicalVerifyMeters(appliedAccuracy);
   const distanceMeters =
     calculateDistance(latitude, longitude, nearbyTree.latitude, nearbyTree.longitude) * 1000;
   const withinRadius = distanceMeters <= maxMeters;
@@ -90,7 +95,11 @@ const VerifyTreeForm = ({
     enabled: liveDistanceEnabled && !withinRadius,
     targetLatitude: nearbyTree.latitude,
     targetLongitude: nearbyTree.longitude,
-    onPosition: (coords) => onRecordPosition?.(coords),
+    onPosition: (coords) => {
+      setLiveAltitude(coords.altitude);
+      setLiveSpeed(coords.speed);
+      onRecordPosition?.(coords);
+    },
     onAutoStop: () => setLiveDistanceEnabled(false),
   });
 
@@ -115,6 +124,9 @@ const VerifyTreeForm = ({
     onRecordPosition?.({
       latitude: uploaded.capturedLat,
       longitude: uploaded.capturedLng,
+      accuracy: uploaded.gpsAccuracyMeters ?? null,
+      altitude: uploaded.gpsAltitudeMeters ?? null,
+      speed: uploaded.gpsSpeedMps ?? null,
     });
     setPhoto(uploaded);
     clearError("photo");
@@ -147,6 +159,9 @@ const VerifyTreeForm = ({
       capturedAt: photo?.capturedAt ?? "",
       additionalInfo: additionalInfo.trim() ? additionalInfo.trim() : undefined,
       videoUrl: videoUrl.trim() ? videoUrl.trim() : undefined,
+      gpsAccuracyMeters: photo?.gpsAccuracyMeters ?? accuracy ?? undefined,
+      gpsAltitudeMeters: photo?.gpsAltitudeMeters ?? liveAltitude ?? undefined,
+      gpsSpeedMps: photo?.gpsSpeedMps ?? liveSpeed ?? undefined,
     });
 
     if (!validatedFields.success) {
@@ -232,7 +247,7 @@ const VerifyTreeForm = ({
             <span className="font-semibold tabular-nums text-foreground">
               {isLocalBounty
                 ? "a share of the Local Bounty pool"
-                : `${epochShareWeights.localVerify} check shares`}
+                : `${epochShareWeights.localVerifyPlanting} check shares (${epochShareWeights.localVerifySurvival} on survival checks)`}
             </span>
             {isLocalBounty
               ? "."

@@ -2,7 +2,7 @@ import { addDays } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "@/generated/prisma/client";
-import { epochEconomyConfig } from "@/config/rules";
+import { epochEconomyConfig, epochShareWeights } from "@/config/rules";
 import { createPrismaEpochStore } from "@/lib/epochs/adapters";
 import { buildActiveEpochSummary, planDueEpochClose } from "@/lib/epochs/core";
 import { buildEpochEventId, planEpochPoolSettlement } from "@/lib/epochs/rules";
@@ -168,6 +168,110 @@ describe("Prisma epoch adapter uses groupBy aggregation", () => {
       _sum: { shares: true },
     });
   });
+
+  it("settleDueEpoch loads all snapshot columns and persists a fresh live snapshot on the next epoch", async () => {
+    const prisma = createEpochFakePrisma();
+    const epoch = {
+      id: "epoch-1",
+      epochNumber: 1,
+      status: "OPEN",
+      startsAt: EPOCH_START,
+      endsAt: new Date(NOW.getTime() - 1),
+      workBudgetPi: 100,
+      policingBudgetPi: 0,
+      referralBudgetPi: 0,
+      workCapPerSharePi: 0.002,
+      policingCapPerSharePi: 0.01,
+      referralCapPerSharePi: 0.005,
+      minPotPi: 1,
+      potReleaseFraction: 0.5,
+      concentrationCap: 0.5,
+      concentrationMinEarners: 2,
+      minClaimPi: 0.05,
+      claimExpiryDays: 30,
+      epochDurationDays: 14,
+      workWeightsJson: { planting: 20 },
+    };
+    prisma.rewardEpoch.findUnique
+      .mockResolvedValueOnce(epoch)
+      .mockResolvedValueOnce(null);
+    prisma.rewardEpoch.create.mockResolvedValueOnce({ id: "epoch-2" });
+    prisma.epochShare.groupBy.mockResolvedValueOnce([
+      { userId: "solid", pool: "WORK", _sum: { shares: 100 } },
+      { userId: "dusty", pool: "WORK", _sum: { shares: 20 } },
+    ]);
+    prisma.pot.findMany.mockResolvedValueOnce([
+      { name: "Planter / Verifier Rewards Pot", balance: 100 },
+      { name: "Policing Rewards Pot", balance: 0 },
+      { name: "Referral Rewards Pot", balance: 0 },
+    ]);
+
+    const store = createPrismaEpochStore(
+      prisma as unknown as PrismaClient,
+    );
+    const result = await store.settleDueEpoch(1, NOW);
+
+    expect(result).toMatchObject({
+      outcome: "settled",
+      epochNumber: 1,
+      claimsCreated: 1,
+      rolloversCreated: 1,
+      totalAllocatedPi: { WORK: 0.2, POLICING: 0, REFERRAL: 0 },
+    });
+    const findArgs = prisma.rewardEpoch.findUnique.mock.calls[0]?.[0] as {
+      select?: Record<string, boolean>;
+    };
+    expect(findArgs.select).toMatchObject({
+      workCapPerSharePi: true,
+      policingCapPerSharePi: true,
+      referralCapPerSharePi: true,
+      minPotPi: true,
+      potReleaseFraction: true,
+      concentrationCap: true,
+      concentrationMinEarners: true,
+      minClaimPi: true,
+      claimExpiryDays: true,
+      epochDurationDays: true,
+      workWeightsJson: true,
+    });
+
+    const claimArgs = prisma.epochPayoutClaim.createMany.mock.calls[0]?.[0] as {
+      data?: Array<Record<string, unknown>>;
+    };
+    expect(claimArgs.data).toEqual([
+      expect.objectContaining({
+        userId: "solid",
+        pool: "WORK",
+        shares: 100,
+        amountPi: 0.2,
+        expiresAt: addDays(NOW, 30),
+      }),
+    ]);
+
+    const createArgs = prisma.rewardEpoch.create.mock.calls[0]?.[0] as {
+      data?: Record<string, unknown>;
+    };
+    expect(createArgs.data).toMatchObject({
+      epochNumber: 2,
+      startsAt: NOW,
+      endsAt: addDays(NOW, epochEconomyConfig.epochDurationDays),
+      workBudgetPi: 24.95,
+      policingBudgetPi: 0,
+      referralBudgetPi: 0,
+      workCapPerSharePi: epochEconomyConfig.maxPiPerShare.WORK,
+      policingCapPerSharePi: epochEconomyConfig.maxPiPerShare.POLICING,
+      referralCapPerSharePi: epochEconomyConfig.maxPiPerShare.REFERRAL,
+      minPotPi: epochEconomyConfig.minActivePotPi,
+      potReleaseFraction: epochEconomyConfig.potReleaseFraction,
+      concentrationCap: epochEconomyConfig.workConcentrationCap,
+      concentrationMinEarners:
+        epochEconomyConfig.workConcentrationMinEarners,
+      minClaimPi: epochEconomyConfig.minClaimPi,
+      claimExpiryDays: epochEconomyConfig.claimExpiryDays,
+      epochDurationDays: epochEconomyConfig.epochDurationDays,
+      workWeightsJson: { ...epochShareWeights },
+    });
+  });
 });
 
 describe("buildActiveEpochSummary — effectiveRatePi, rolloverShares, willRollOver", () => {
@@ -311,6 +415,31 @@ describe("buildActiveEpochSummary — effectiveRatePi, rolloverShares, willRollO
       POLICING: false,
       REFERRAL: false,
     });
+  });
+
+  it("uses the open epoch's frozen snapshot for effectiveRatePi and estimated payouts", () => {
+    const summary = buildActiveEpochSummary(
+      {
+        epoch: {
+          id: "epoch-1",
+          epochNumber: 1,
+          startsAt: EPOCH_START,
+          endsAt: EPOCH_END,
+          workBudgetPi: 10,
+          policingBudgetPi: 0,
+          referralBudgetPi: 0,
+          workCapPerSharePi: 0.001,
+          minClaimPi: 0.05,
+        },
+        shares: [{ userId: "user-a", pool: "WORK", shares: 1000 }],
+        userClaims: [],
+      },
+      "user-a",
+      SUMMARY_NOW,
+    );
+
+    expect(summary?.effectiveRatePi.WORK).toBe(0.001);
+    expect(summary?.user?.estimatedPayoutPi.WORK).toBe(1);
   });
 });
 

@@ -92,7 +92,7 @@ describe("formatCaptureServerError", () => {
     expect(
       formatCaptureServerError({ failure: "outside_physical_radius" }),
     ).toBe(
-      "You are too far from the tree. Move within 150 m and capture a new photo on site.",
+      "You are too far from the tree. Move within 50 m (up to 100 m with lower GPS accuracy) and capture a new photo on site.",
     );
     expect(
       formatCaptureServerError({ failure: "verifier_photo_not_distinct" }),

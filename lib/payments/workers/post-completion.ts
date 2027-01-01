@@ -102,7 +102,8 @@ export function createPostCompletionWorkers(
 
     // The bounty tax was already booked when the deposit payment completed; it
     // is only reported to the pots here. `bountyClaimed` is never touched.
-    const tax = floorToStroops(bounty.totalBounty * config.localBountyTax);
+    const taxRate = bounty.taxRateApplied ?? config.localBountyTax;
+    const tax = floorToStroops(bounty.totalBounty * taxRate);
 
     await steps.emit(paymentStepId.finishDeposit.pots(paymentId), {
       id: buildEventId.potsUpdatedForBountyTax(paymentId),

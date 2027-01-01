@@ -54,6 +54,7 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
     centerLatitude: 0,
     centerLongitude: 0,
     accessToken,
+    sweepEmptyTranchesToGlobal: false,
   }));
 
   const hasLatchedRef = useRef(false);

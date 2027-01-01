@@ -37,7 +37,7 @@ A `STEWARD`- or `GUARDIAN`-tier **User** eligible to blindly verify rural or esc
 _Avoid_: Moderator, reviewer, arbitrator
 
 **Honeypot Audit**:
-An anonymized, known-outcome calibration case injected transparently (`10%`) into the **Steward Jury** queue to detect rubber-stamping and reward careful inspection.
+An anonymized, known-outcome calibration case injected transparently (`10%`, doubled to `20%` for Stewards flagged in a collusion ring) into the **Steward Jury** queue to detect rubber-stamping and reward careful inspection.
 _Avoid_: Trap, test case, audit task
 
 **Tree**:
@@ -49,7 +49,7 @@ A photo or YouTube video attached by a **Tree**'s planter before verification be
 _Avoid_: Media item, attachment, upload
 
 **Tree Verification**:
-An on-site authenticity assessment submitted by a non-planter **User** from within the `150 m` physical check using a fresh, distinct live photo, contributing toward **Verification Quorum**.
+An on-site authenticity assessment submitted by a non-planter **User** from within `50 m` of the **Tree** (`100 m` adaptive when device GPS accuracy is worse than `25 m`) using a fresh, distinct live photo, contributing toward **Verification Quorum**.
 _Avoid_: Review, vote, check
 
 **Tree Report**:
@@ -65,7 +65,7 @@ A separate reputation balance a **User** spends to file a **Tree Report**, refun
 _Avoid_: Moderation points, report tokens
 
 **Local Bounty**:
-A geographically bounded, time-limited Pi reward pool funded by its creator, settling through `SURVIVAL_ESCROW` staged tranches (`30% / 35% / 35%` of net escrow after a `10%` deposit tax) or `QUICK_PLANTING` for bounties under `10 Pi`.
+A geographically bounded, time-limited Pi reward pool funded by a creator with Trust Score `40` or higher (not bypassable with Supporter points), settling through `SURVIVAL_ESCROW` staged tranches (`30% / 35% / 35%` of net escrow after a `10%` deposit tax) or `QUICK_PLANTING` for bounties under `10 Pi` (at most `1` active or recent Quick Planting bounty per `30` days). By default, empty survival tranches roll into a tax-exempt replant child bounty in the same area for up to `2` cycles; creators may opt into sweeping empty tranches to the global pot instead.
 _Avoid_: Hunt, contest pool, campaign
 
 **Pi Payment**:
@@ -89,7 +89,7 @@ A named Pi accounting bucket that receives a configured share (`70 / 5 / 5 / 20`
 _Avoid_: fund, treasury bucket
 
 **Reward Epoch**:
-A fixed `28`-day accounting cycle that budgets up to `25%` of each active **Revenue Pot** (minimum `0.40 Pi` active balance) across **Work**, **Policing**, and **Referral** pools.
+A fixed `28`-day accounting cycle that budgets up to `25%` of each active **Revenue Pot** (minimum `0.40 Pi` active balance) across **Work**, **Policing**, and **Referral** pools. Each Epoch freezes the economy caps, thresholds, and share weights in effect when it opens; later rule changes are announced in a `7`-day changelog and apply from the next Epoch.
 _Avoid_: settlement round, cycle, period
 
 **Epoch Share**:

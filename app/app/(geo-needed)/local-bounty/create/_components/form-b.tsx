@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { startOfDay } from "date-fns";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { Sprout, Timer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -27,6 +26,7 @@ import {
 } from "@/config/rules";
 import { formBSchema } from "@/lib/validations/local-bounty/create";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
+import { BountyModeBadge } from "../../_components/bounty-mode-badge";
 import useBountyForm from "./bounty-form-context";
 
 const TITLE_MAX_LENGTH = 60;
@@ -50,6 +50,8 @@ export function FormB() {
       title,
       totalBounty,
       mode: initialMode,
+      sweepEmptyTranchesToGlobal:
+        formState.sweepEmptyTranchesToGlobal ?? false,
     },
   });
 
@@ -68,6 +70,8 @@ export function FormB() {
     : totalBounty;
   const requiresSurvivalEscrow =
     totalBountyValue >= survivalEscrowConfig.defaultMinPi;
+  const isSurvivalMode =
+    requiresSurvivalEscrow || watchedMode === "SURVIVAL_ESCROW";
 
   useEffect(() => {
     if (requiresSurvivalEscrow && watchedMode !== "SURVIVAL_ESCROW") {
@@ -79,7 +83,11 @@ export function FormB() {
     const mode = requiresSurvivalEscrow
       ? "SURVIVAL_ESCROW"
       : (values.mode ?? initialMode);
-    const nextValues = { ...values, mode };
+    const sweepEmptyTranchesToGlobal =
+      mode === "SURVIVAL_ESCROW"
+        ? Boolean(values.sweepEmptyTranchesToGlobal)
+        : false;
+    const nextValues = { ...values, mode, sweepEmptyTranchesToGlobal };
     setFormState((prevState) => {
       return { ...prevState, ...nextValues };
     });
@@ -238,18 +246,17 @@ export function FormB() {
                       className="mt-0.5"
                     />
                     <span className="flex flex-col min-w-0 gap-1.5">
-                      <span className="flex items-center gap-2 font-sans text-sm font-bold leading-none tracking-[-0.015em] text-foreground">
-                        <Timer className="size-4 text-primary" aria-hidden="true" />
-                        Staged survival payouts
-                      </span>
+                      <BountyModeBadge mode="SURVIVAL_ESCROW" className="w-fit" />
                       <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">
                         Pays in 3 stages: {plantingPct}% at planting,{" "}
                         {survival90Pct}% at 90 days, and {survival365Pct}% at 1
                         year. Stages open when the drive ends,{" "}
                         {survivalEscrowConfig.day90UnlockOffsetDays} days later,
                         and {survivalEscrowConfig.day365UnlockOffsetDays} days
-                        later. If no trees reach a survival stage, that stage&apos;s
-                        Pi goes back to the Planter / Verifier Rewards pool.
+                        later. If no trees reach a survival stage, that
+                        stage&apos;s Pi rolls into a tax-exempt Replant Local
+                        Bounty (up to 2 replants) unless you opt into the global
+                        rewards pot sweep.
                       </span>
                     </span>
                   </label>
@@ -270,13 +277,10 @@ export function FormB() {
                       className="mt-0.5"
                     />
                     <span className="flex flex-col min-w-0 gap-1.5">
-                      <span className="flex items-center gap-2 font-sans text-sm font-bold leading-none tracking-[-0.015em] text-foreground">
-                        <Sprout className="size-4 text-primary" aria-hidden="true" />
-                        Quick payout
-                      </span>
+                      <BountyModeBadge mode="QUICK_PLANTING" className="w-fit" />
                       <span className="block text-xs leading-relaxed text-muted-foreground tabular-nums">
                         {requiresSurvivalEscrow
-                          ? `Only for drives under ${survivalEscrowConfig.defaultMinPi} Pi. Drives of ${survivalEscrowConfig.defaultMinPi} Pi or more use staged survival payouts.`
+                          ? `Only for drives under ${survivalEscrowConfig.defaultMinPi} Pi. Drives of ${survivalEscrowConfig.defaultMinPi} Pi or more use Survival Escrow.`
                           : "Everyone who joins claims a share of what is left when the drive ends."}
                       </span>
                     </span>
@@ -292,6 +296,43 @@ export function FormB() {
             </FormItem>
           )}
         />
+
+        {isSurvivalMode ? (
+          <FormField
+            control={form.control}
+            name="sweepEmptyTranchesToGlobal"
+            render={({ field }) => (
+              <FormItem className="rounded-xl border border-border bg-background p-4">
+                <div className="flex items-start gap-3">
+                  <input
+                    id="bounty-sweep-empty-tranches"
+                    type="checkbox"
+                    name={field.name}
+                    ref={field.ref}
+                    checked={Boolean(field.value)}
+                    onChange={(event) => field.onChange(event.target.checked)}
+                    onBlur={field.onBlur}
+                    className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  />
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <FormLabel
+                      htmlFor="bounty-sweep-empty-tranches"
+                      className="cursor-pointer text-sm font-semibold leading-snug text-foreground"
+                    >
+                      Sweep unused survival funds to the global Planter / Verifier Rewards Pot
+                    </FormLabel>
+                    <FormDescription className="text-xs leading-relaxed text-muted-foreground">
+                      Leave unchecked to automatically replant empty survival
+                      tranches into a tax-exempt Replant Local Bounty (up to 2
+                      replants) before any remaining Pi returns to the global
+                      pot.
+                    </FormDescription>
+                  </div>
+                </div>
+              </FormItem>
+            )}
+          />
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
           <Button

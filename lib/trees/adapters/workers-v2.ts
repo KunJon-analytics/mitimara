@@ -7,9 +7,12 @@ import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import {
   computeEffectiveStake,
   computeSurvivalWindow,
+  getAiScreenRetryDelayMs,
   planMilestoneSettlement,
+  shouldRouteCollusionFlaggedToJury,
 } from "../rules";
 import type {
+  DueAiScreening,
   ExpireAiRejectedResult,
   ExpireStaleJuryResult,
   EscalateUnverifiedResult,
@@ -22,7 +25,7 @@ import type {
 } from "../types";
 import { applyMilestoneSettlementPlan } from "./milestone-settlement";
 import {
-  getOpenEpochId,
+  getOpenEpochContext,
   loadBountyRewards,
   loadBountyTrancheRewards,
   type SerializableRunner,
@@ -48,6 +51,7 @@ export function createWorkersV2Store(
   TreeWorkerStorePort,
   | "loadMilestoneForScreening"
   | "applyMilestoneScreen"
+  | "listDueAiScreenings"
   | "escalateUnverifiedMilestones"
   | "openSurvivalWindows"
   | "expireStaleJuryAssignments"
@@ -80,7 +84,12 @@ export function createWorkersV2Store(
             ...(mediaId !== undefined ? { id: mediaId } : {}),
           },
           orderBy: { id: "asc" },
-          select: { url: true, exifStatus: true },
+          select: {
+            url: true,
+            exifStatus: true,
+            phash: true,
+            captureWarnings: true,
+          },
         },
       },
     });
@@ -111,6 +120,15 @@ export function createWorkersV2Store(
         }
       }
     }
+    const captureWarnings = new Set<string>();
+    for (const item of milestone.media) {
+      for (const warning of item.captureWarnings ?? []) {
+        captureWarnings.add(warning);
+      }
+      if (item.phash == null) {
+        captureWarnings.add("PHASH_MISSING");
+      }
+    }
     return {
       milestoneId: milestone.id,
       treeId: milestone.tree.id,
@@ -122,6 +140,7 @@ export function createWorkersV2Store(
       exifStatus: milestone.media[0]?.exifStatus ?? "UNKNOWN",
       imageUrls: milestone.media.map((item) => item.url),
       priorImageUrls,
+      captureWarnings: [...captureWarnings] as MilestoneScreeningContext["captureWarnings"],
       aiSummary: milestone.aiSummary,
     };
   }
@@ -129,12 +148,8 @@ export function createWorkersV2Store(
   async function applyMilestoneScreen(
     milestoneId: string,
     result: {
-      route: "AI_REJECTED" | "OPEN_LOCAL";
-      verdict:
-        | "PASS"
-        | "NEEDS_REVIEW"
-        | "REJECT"
-        | "ERROR";
+      route: "AI_REJECTED" | "OPEN_LOCAL" | "OPEN_JURY" | "AI_PENDING_RETRY";
+      verdict: "PASS" | "NEEDS_REVIEW" | "REJECT" | "ERROR";
       confidence: number | null;
       summary: string;
       rawSignals?: unknown;
@@ -150,13 +165,21 @@ export function createWorkersV2Store(
           stage: true,
           status: true,
           openedLocalAt: true,
-          tree: { select: { id: true, status: true } },
+          aiAttempts: true,
+          tree: {
+            select: {
+              id: true,
+              status: true,
+              planter: { select: { collusionFlaggedUntil: true } },
+            },
+          },
         },
       });
       if (
         !milestone ||
         !milestone.tree ||
-        milestone.status !== "AI_SCREENING"
+        (milestone.status !== "AI_SCREENING" &&
+          milestone.status !== "AI_PENDING_RETRY")
       ) {
         return { outcome: "ignored" };
       }
@@ -170,20 +193,70 @@ export function createWorkersV2Store(
       if (matchingImages === 0) {
         return { outcome: "ignored" };
       }
-      const rejected = result.route === "AI_REJECTED";
+
       const data: Prisma.TreeMilestoneUpdateManyMutationInput = {
-        status: rejected ? "AI_REJECTED" : "OPEN_LOCAL",
         aiVerdict: result.verdict,
         aiConfidence: result.confidence,
         aiSummary: result.summary,
-        rejectedAt: rejected ? now : null,
         updatedAt: now,
       };
-      if (rejected) {
+      let outcome: MilestoneScreenApplyResult["outcome"];
+      const planterFlaggedUntil =
+        milestone.tree.planter?.collusionFlaggedUntil ?? null;
+      const planterCollusionFlagged =
+        planterFlaggedUntil !== null &&
+        planterFlaggedUntil.getTime() > now.getTime();
+      const route =
+        result.route === "OPEN_LOCAL" &&
+        planterCollusionFlagged &&
+        shouldRouteCollusionFlaggedToJury(milestone.id)
+          ? "OPEN_JURY"
+          : result.route;
+
+      if (route === "AI_PENDING_RETRY") {
+        const nextAttempts = (milestone.aiAttempts ?? 0) + 1;
+        const retryDelayMs = getAiScreenRetryDelayMs(nextAttempts);
+        if (retryDelayMs === null) {
+          outcome = "open_jury";
+          data.status = "OPEN_JURY";
+          data.aiAttempts = nextAttempts;
+          data.aiUnverifiedFlag = true;
+          data.aiVerdict = "ERROR";
+          data.aiConfidence = null;
+          data.aiNextRetryAt = null;
+          data.escalatedJuryAt = now;
+          data.rejectedAt = null;
+        } else {
+          outcome = "ai_pending_retry";
+          data.status = "AI_PENDING_RETRY";
+          data.aiAttempts = nextAttempts;
+          data.aiVerdict = "ERROR";
+          data.aiNextRetryAt = new Date(now.getTime() + retryDelayMs);
+          data.rejectedAt = null;
+        }
+      } else if (route === "OPEN_JURY") {
+        outcome = "open_jury";
+        data.status = "OPEN_JURY";
+        data.escalatedJuryAt = now;
+        data.aiNextRetryAt = null;
+        data.aiUnverifiedFlag = result.verdict === "ERROR";
+        data.rejectedAt = null;
+      } else if (route === "AI_REJECTED") {
+        outcome = "ai_rejected";
+        data.status = "AI_REJECTED";
+        data.rejectedAt = now;
         data.openedLocalAt = milestone.openedLocalAt;
+        data.aiUnverifiedFlag = false;
+        data.aiNextRetryAt = null;
       } else {
+        outcome = "open_local";
+        data.status = "OPEN_LOCAL";
+        data.rejectedAt = null;
         data.openedLocalAt = now;
+        data.aiUnverifiedFlag = false;
+        data.aiNextRetryAt = null;
       }
+
       if (result.rawSignals !== undefined) {
         data.aiRawSignals =
           result.rawSignals === null
@@ -191,7 +264,10 @@ export function createWorkersV2Store(
             : (result.rawSignals as Prisma.InputJsonValue);
       }
       const updated = await tx.treeMilestone.updateMany({
-        where: { id: milestone.id, status: "AI_SCREENING" },
+        where: {
+          id: milestone.id,
+          status: { in: ["AI_SCREENING", "AI_PENDING_RETRY"] },
+        },
         data,
       });
       if (updated.count !== 1) {
@@ -199,7 +275,7 @@ export function createWorkersV2Store(
       }
       let nextTreeStatus = milestone.tree.status;
       if (milestone.stage === "PLANTING") {
-        if (rejected) {
+        if (outcome === "ai_rejected") {
           nextTreeStatus = "PLANTED";
         } else if (
           milestone.tree.status === "PLANTED" ||
@@ -212,8 +288,46 @@ export function createWorkersV2Store(
         where: { id: milestone.tree.id },
         data: { status: nextTreeStatus, updatedAt: now },
       });
-      return { outcome: rejected ? "ai_rejected" : "open_local" };
+      return { outcome };
     });
+  }
+
+  async function listDueAiScreenings(
+    now: Date,
+    limit = 100,
+  ): Promise<readonly DueAiScreening[]> {
+    const milestones = await prisma.treeMilestone.findMany({
+      where: {
+        status: "AI_PENDING_RETRY",
+        aiNextRetryAt: { lte: now },
+        tree: { status: { not: "FLAGGED" } },
+      },
+      orderBy: { aiNextRetryAt: "asc" },
+      take: limit,
+      select: {
+        id: true,
+        aiAttempts: true,
+        media: {
+          where: { type: "IMAGE" },
+          orderBy: { id: "asc" },
+          take: 1,
+          select: { id: true },
+        },
+      },
+    });
+    const due: DueAiScreening[] = [];
+    for (const milestone of milestones) {
+      const media = milestone.media[0];
+      if (!media) {
+        continue;
+      }
+      due.push({
+        milestoneId: milestone.id,
+        mediaId: media.id,
+        attempt: Math.max(1, milestone.aiAttempts ?? 1),
+      });
+    }
+    return due;
   }
 
   async function escalateUnverifiedMilestones(
@@ -415,9 +529,38 @@ export function createWorkersV2Store(
         await tx.treeMilestone.updateMany({
           where: { id: milestone.id, status: "AI_SCREENING" },
           data: {
-            status: "OPEN_LOCAL",
-            openedLocalAt: now,
+            status: "OPEN_JURY",
+            escalatedJuryAt: now,
             aiVerdict: "ERROR",
+            aiUnverifiedFlag: true,
+            updatedAt: now,
+          },
+        });
+      }
+
+      const retryGraceCutoff = new Date(now.getTime() - HOUR_MS);
+      const stalledRetries = await tx.treeMilestone.findMany({
+        where: {
+          status: "AI_PENDING_RETRY",
+          OR: [
+            { aiNextRetryAt: { lte: retryGraceCutoff } },
+            { aiNextRetryAt: null, updatedAt: { lte: screeningCutoff } },
+            { media: { none: { type: "IMAGE" } } },
+          ],
+          tree: { status: { not: "FLAGGED" } },
+        },
+        select: { id: true },
+        take: 100,
+      });
+      for (const milestone of stalledRetries) {
+        await tx.treeMilestone.updateMany({
+          where: { id: milestone.id, status: "AI_PENDING_RETRY" },
+          data: {
+            status: "OPEN_JURY",
+            escalatedJuryAt: now,
+            aiVerdict: "ERROR",
+            aiUnverifiedFlag: true,
+            aiNextRetryAt: null,
             updatedAt: now,
           },
         });
@@ -482,7 +625,7 @@ export function createWorkersV2Store(
           tree.localBountyId,
           milestone.stage,
         );
-        const openEpochId = await getOpenEpochId(tx);
+        const openEpoch = await getOpenEpochContext(tx);
         const planterReward =
           tree.localBountyId !== null
             ? rewards.get(tree.planterId)
@@ -492,7 +635,8 @@ export function createWorkersV2Store(
             ? trancheRewards.get(tree.planterId)
             : undefined;
         const snapshot: MilestoneSettlementSnapshot = {
-          openEpochId,
+          openEpochId: openEpoch?.id ?? null,
+          openEpochWeights: openEpoch?.workWeights ?? null,
           milestone: {
             id: milestone.id,
             treeId: milestone.treeId,
@@ -676,6 +820,7 @@ export function createWorkersV2Store(
   return {
     loadMilestoneForScreening,
     applyMilestoneScreen,
+    listDueAiScreenings,
     escalateUnverifiedMilestones,
     openSurvivalWindows,
     expireStaleJuryAssignments,

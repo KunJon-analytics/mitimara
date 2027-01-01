@@ -625,6 +625,8 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
       treeId: `tree-${id}`,
       stage: "PLANTING",
       contestReason: `Contest ${id}`,
+      aiUnverifiedFlag: false,
+      aiRawSignals: null,
       tree: {
         id: `tree-${id}`,
         planterId: options.planterId ?? "planter-1",
@@ -637,16 +639,27 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
         {
           url: `https://cdn.example.com/${id}.jpg`,
           exifStatus: "STRIPPED",
+          captureWarnings: ["EXIF_STRIPPED"],
+          gpsAccuracyMeters: 18,
+          isLandmarkPhoto: true,
         },
       ],
     };
   }
 
   function setupAttachMock(options: {
-    status: "AI_REJECTED" | "AWAITING_EVIDENCE";
+    status:
+      | "AI_REJECTED"
+      | "AWAITING_EVIDENCE"
+      | "AI_SCREENING"
+      | "AI_PENDING_RETRY"
+      | "OPEN_LOCAL"
+      | "OPEN_JURY";
     updatedAt: Date;
     rejectedAt: Date | null;
     aiReuploadUsed?: boolean;
+    requiresLandmarkPhoto?: boolean;
+    imageCount?: number;
   }) {
     const mock = createPrismaMock();
     mock.on("treeMilestone.findUnique", () => ({
@@ -658,6 +671,10 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
       rejectedAt: options.rejectedAt,
       windowOpensAt: null,
       windowClosesAt: null,
+      requiresLandmarkPhoto: options.requiresLandmarkPhoto ?? false,
+      media: Array.from({ length: options.imageCount ?? 0 }, (_, index) => ({
+        id: `existing-image-${index}`,
+      })),
       tree: {
         id: "tree-1",
         planterId: "planter-1",
@@ -828,6 +845,7 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
           status: "PLANTED",
         },
       }));
+      mock.on("media.findFirst", () => null);
       const stores = createPrismaTreeStores(mock.prisma);
 
       const context =
@@ -881,6 +899,70 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
       status: 409,
     });
     expect(blocked.callsFor("media.create")).toHaveLength(0);
+  });
+
+  it("attachMilestoneEvidence gates isLandmarkPhoto on requiresLandmarkPhoto and allows a 2nd landmark photo on active milestones without resetting status", async () => {
+    const notRequired = setupAttachMock({
+      status: "AWAITING_EVIDENCE",
+      updatedAt: RECENT_1H,
+      rejectedAt: null,
+      requiresLandmarkPhoto: false,
+    });
+    const notRequiredResult = await createPrismaTreeStores(
+      notRequired.prisma,
+    ).lifecycle.attachMilestoneEvidence(
+      { ...attachInput(), isLandmarkPhoto: true },
+      NOW,
+    );
+    expect(notRequiredResult.ok).toBe(true);
+    expect(argsAt(notRequired, "media.create").data).toMatchObject({
+      isLandmarkPhoto: false,
+    });
+
+    const notMarked = setupAttachMock({
+      status: "AWAITING_EVIDENCE",
+      updatedAt: RECENT_1H,
+      rejectedAt: null,
+      requiresLandmarkPhoto: true,
+    });
+    const notMarkedResult = await createPrismaTreeStores(
+      notMarked.prisma,
+    ).lifecycle.attachMilestoneEvidence(
+      { ...attachInput(), isLandmarkPhoto: false },
+      NOW,
+    );
+    expect(notMarkedResult.ok).toBe(true);
+    expect(argsAt(notMarked, "media.create").data).toMatchObject({
+      isLandmarkPhoto: false,
+    });
+
+    for (const status of [
+      "AI_SCREENING",
+      "AI_PENDING_RETRY",
+      "OPEN_LOCAL",
+      "OPEN_JURY",
+    ] as const) {
+      const landmark = setupAttachMock({
+        status,
+        updatedAt: RECENT_1H,
+        rejectedAt: null,
+        requiresLandmarkPhoto: true,
+        imageCount: 1,
+      });
+      const landmarkResult = await createPrismaTreeStores(
+        landmark.prisma,
+      ).lifecycle.attachMilestoneEvidence(
+        { ...attachInput(), isLandmarkPhoto: true },
+        NOW,
+      );
+      expect(landmarkResult.ok, status).toBe(true);
+      expect(argsAt(landmark, "media.create").data, status).toMatchObject({
+        isLandmarkPhoto: true,
+      });
+      expect(landmark.callsFor("treeMilestone.updateMany"), status).toHaveLength(
+        0,
+      );
+    }
   });
 
   it("contestAiRejection anchors grace on rejectedAt and persists trimmed contestReason", async () => {
@@ -995,6 +1077,7 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
           },
       );
     expect(queries.map((query) => query.where?.status).sort()).toEqual([
+      "AI_PENDING_RETRY",
       "AI_REJECTED",
       "AI_SCREENING",
       "OPEN_JURY",
@@ -1002,6 +1085,58 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
     for (const query of queries) {
       expect(query.where?.tree).toEqual({ status: { not: "FLAGGED" } });
     }
+  });
+
+  it("expireAiRejectedMilestones sweeps stalled AI_PENDING_RETRY rows by retry grace, null retry timeout, or zero IMAGE media", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findMany", (args) => {
+      const status = (
+        args as { where?: { status?: string } }
+      ).where?.status;
+      if (status === "AI_PENDING_RETRY") {
+        return [{ id: "milestone-retry-stalled" }];
+      }
+      return [];
+    });
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await stores.workers.expireAiRejectedMilestones(NOW);
+
+    const retryQuery = mock
+      .callsFor("treeMilestone.findMany")
+      .map(
+        (call) =>
+          call.args as { where?: { status?: string; OR?: unknown } },
+      )
+      .find((args) => args.where?.status === "AI_PENDING_RETRY");
+
+    expect(retryQuery?.where?.OR).toEqual([
+      {
+        aiNextRetryAt: {
+          lte: new Date(NOW.getTime() - HOUR_MS),
+        },
+      },
+      {
+        aiNextRetryAt: null,
+        updatedAt: { lte: new Date(NOW.getTime() - HOUR_MS) },
+      },
+      { media: { none: { type: "IMAGE" } } },
+    ]);
+    expect(argsAt(mock, "treeMilestone.updateMany")).toEqual({
+      where: {
+        id: "milestone-retry-stalled",
+        status: "AI_PENDING_RETRY",
+      },
+      data: {
+        status: "OPEN_JURY",
+        escalatedJuryAt: NOW,
+        aiVerdict: "ERROR",
+        aiUnverifiedFlag: true,
+        aiNextRetryAt: null,
+        updatedAt: NOW,
+      },
+    });
   });
 
   it("claimNextJuryAssignment randomizes honeypot pages and omits aiSummary from both DTOs", async () => {
@@ -1062,8 +1197,20 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
         "longitude",
         "exifStatus",
         "contestReason",
+        "aiUnverifiedFlag",
+        "captureWarnings",
+        "gpsAccuracyMeters",
+        "matchesPriorLandmark",
+        "hasLandmarkPhoto",
       ].sort(),
     );
+    expect(honeyResult).toMatchObject({
+      aiUnverifiedFlag: false,
+      captureWarnings: ["EXIF_STRIPPED"],
+      gpsAccuracyMeters: 18,
+      matchesPriorLandmark: null,
+      hasLandmarkPhoto: true,
+    });
     expect(argsAt(honeyMock, "treeMilestone.count").where).toMatchObject({
       status: { in: ["VERIFIED_AUTHENTIC", "VERIFIED_FAKE"] },
       tree: { status: { not: "FLAGGED" } },
@@ -1349,5 +1496,285 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
       });
       expect(inactive.callsFor("juryAssignment.updateMany")).toHaveLength(0);
     }
+  });
+});
+
+describe("createPrismaTreeStores — Task 3 fail-closed AI retry and warnings", () => {
+  function setupAttachMock() {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      treeId: "tree-1",
+      status: "AWAITING_EVIDENCE",
+      aiReuploadUsed: false,
+      updatedAt: NOW,
+      rejectedAt: null,
+      windowOpensAt: null,
+      windowClosesAt: null,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "PLANTED",
+        archivedAt: null,
+      },
+    }));
+    mock.on("$queryRaw", () => [{ duplicate: false }]);
+    mock.on("media.create", () => ({ id: "media-1" }));
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("tree.updateMany", () => ({ count: 1 }));
+    return mock;
+  }
+
+  it("persists captureWarnings on media and resets AI retry fields when attaching evidence", async () => {
+    const mock = setupAttachMock();
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    const result = await stores.lifecycle.attachMilestoneEvidence(
+      {
+        callerId: "planter-1",
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/photo.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW,
+        phash: null,
+        exifStatus: "STRIPPED",
+        exifTakenAt: null,
+        exifLat: null,
+        exifLng: null,
+        captureWarnings: ["PHASH_MISSING", "EXIF_STRIPPED"],
+      },
+      NOW,
+    );
+
+    expect(result).toMatchObject({ ok: true, mediaId: "media-1" });
+    expect(argsAt(mock, "media.create").data).toMatchObject({
+      captureWarnings: ["PHASH_MISSING", "EXIF_STRIPPED"],
+    });
+    expect(argsAt(mock, "treeMilestone.updateMany").data).toMatchObject({
+      status: "AI_SCREENING",
+      aiAttempts: 0,
+      aiUnverifiedFlag: false,
+      aiNextRetryAt: null,
+    });
+  });
+
+  it("persists exponential AI_PENDING_RETRY state and escalates the third failure to OPEN_JURY", async () => {
+    const first = createPrismaMock();
+    first.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      stage: "PLANTING",
+      status: "AI_SCREENING",
+      openedLocalAt: null,
+      aiAttempts: 0,
+      tree: { id: "tree-1", status: "LISTED" },
+    }));
+    first.on("media.count", () => 1);
+    first.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    first.on("tree.updateMany", () => ({ count: 1 }));
+    const firstStores = createPrismaTreeStores(first.prisma);
+
+    await expect(
+      firstStores.workers.applyMilestoneScreen(
+        "milestone-1",
+        {
+          route: "AI_PENDING_RETRY",
+          verdict: "ERROR",
+          confidence: null,
+          summary: "Primary and fallback timed out",
+        },
+        NOW,
+      ),
+    ).resolves.toEqual({ outcome: "ai_pending_retry" });
+    expect(argsAt(first, "treeMilestone.updateMany").data).toMatchObject({
+      status: "AI_PENDING_RETRY",
+      aiAttempts: 1,
+      aiVerdict: "ERROR",
+      aiNextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      updatedAt: NOW,
+    });
+
+    const exhausted = createPrismaMock();
+    exhausted.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      stage: "PLANTING",
+      status: "AI_PENDING_RETRY",
+      openedLocalAt: null,
+      aiAttempts: 2,
+      tree: { id: "tree-1", status: "LISTED" },
+    }));
+    exhausted.on("media.count", () => 1);
+    exhausted.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    exhausted.on("tree.updateMany", () => ({ count: 1 }));
+    const exhaustedStores = createPrismaTreeStores(exhausted.prisma);
+
+    await expect(
+      exhaustedStores.workers.applyMilestoneScreen(
+        "milestone-1",
+        {
+          route: "AI_PENDING_RETRY",
+          verdict: "ERROR",
+          confidence: null,
+          summary: "Primary and fallback timed out",
+        },
+        NOW,
+      ),
+    ).resolves.toEqual({ outcome: "open_jury" });
+    expect(argsAt(exhausted, "treeMilestone.updateMany").data).toMatchObject({
+      status: "OPEN_JURY",
+      aiAttempts: 3,
+      aiUnverifiedFlag: true,
+      aiVerdict: "ERROR",
+      escalatedJuryAt: NOW,
+      aiNextRetryAt: null,
+      updatedAt: NOW,
+    });
+  });
+
+  it("routes stalled AI_SCREENING milestones to OPEN_JURY with aiUnverifiedFlag in expireAiRejectedMilestones", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findMany", (args) => {
+      const status = (args as { where?: { status?: string } }).where?.status;
+      if (status === "AI_SCREENING") {
+        return [{ id: "milestone-stale" }];
+      }
+      return [];
+    });
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(
+      stores.workers.expireAiRejectedMilestones(NOW),
+    ).resolves.toEqual({ expiredFakeCount: 0, expiredUnresolvedCount: 0 });
+    expect(argsAt(mock, "treeMilestone.updateMany")).toEqual({
+      where: { id: "milestone-stale", status: "AI_SCREENING" },
+      data: {
+        status: "OPEN_JURY",
+        escalatedJuryAt: NOW,
+        aiVerdict: "ERROR",
+        aiUnverifiedFlag: true,
+        updatedAt: NOW,
+      },
+    });
+  });
+
+  it("lists due AI_PENDING_RETRY milestones including mediaId and attempt", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findMany", () => [
+      {
+        id: "milestone-1",
+        aiAttempts: 1,
+        media: [{ id: "media-1" }],
+      },
+      {
+        id: "milestone-empty",
+        aiAttempts: 1,
+        media: [],
+      },
+    ]);
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(stores.workers.listDueAiScreenings(NOW)).resolves.toEqual([
+      { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
+    ]);
+    const args = argsAt(mock, "treeMilestone.findMany");
+    expect(args.where).toMatchObject({
+      status: "AI_PENDING_RETRY",
+      aiNextRetryAt: { lte: NOW },
+      tree: { status: { not: "FLAGGED" } },
+    });
+    expect(args.select).toMatchObject({
+      id: true,
+      aiAttempts: true,
+    });
+  });
+
+  it("persists local verification captureWarnings and continuity flags, escalating to OPEN_JURY", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      treeId: "tree-1",
+      stage: "PLANTING",
+      status: "OPEN_LOCAL",
+      stakeDebited: 5,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "LISTED",
+        isAuthentic: false,
+        dateVerified: null,
+        localBountyId: null,
+        localBounty: null,
+        archivedAt: null,
+        planter: {
+          username: "planter-1",
+          referrer: null,
+          points: 10,
+          trustTier: "SEEDLING",
+          referralActivatedAt: null,
+          referralSurvivalBonusAt: null,
+        },
+      },
+    }));
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("user.findUnique", () => ({
+      points: 20,
+      trustTier: "SEEDLING",
+      username: "verifier-1",
+      referrer: null,
+    }));
+    mock.on("milestoneVerification.count", () => 0);
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("milestoneVerification.create", () => ({ id: "mver-new" }));
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    mock.on("tree.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    const result = await stores.lifecycle.submitLocalVerification(
+      {
+        callerId: "verifier-1",
+        milestoneId: "milestone-1",
+        latitude: 1.5,
+        longitude: 2.5,
+        isAuthentic: true,
+        mediaUrl:
+          "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+        mediaHandle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW,
+        phash: null,
+        exifStatus: "STRIPPED",
+        exifTakenAt: null,
+        exifLat: null,
+        exifLng: null,
+        distanceMeters: 10,
+        captureWarnings: ["PHASH_MISSING"],
+        aiContinuityMatched: false,
+        aiContinuityCheckedAt: NOW,
+      },
+      NOW,
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    expect(argsAt(mock, "milestoneVerification.create").data).toMatchObject({
+      captureWarnings: expect.arrayContaining([
+        "PHASH_MISSING",
+        "AI_CONTINUITY_MISMATCH",
+      ]),
+      aiContinuityMatched: false,
+      aiContinuityCheckedAt: NOW,
+    });
+    expect(argsAt(mock, "treeMilestone.updateMany").data).toMatchObject({
+      status: "OPEN_JURY",
+      escalatedJuryAt: NOW,
+      aiUnverifiedFlag: true,
+    });
   });
 });

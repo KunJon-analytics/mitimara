@@ -6,6 +6,7 @@ import {
 } from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
+import { calculateDistance } from "@/lib/utils";
 
 import {
   EDITABLE_TREE_STATUSES,
@@ -23,6 +24,42 @@ import { failure, isEditableStatus, type SerializableRunner } from "./shared";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+const METERS_PER_DEGREE_LATITUDE = 111_320;
+const SPARSE_AREA_VERIFIER_WINDOW_DAYS = 90;
+
+function isActiveTreeForSpacing(candidate: {
+  archivedAt?: Date | null;
+  status: string;
+  isAuthentic: boolean;
+  milestones?: readonly Readonly<{ status: string }>[];
+}): boolean {
+  if (candidate.archivedAt !== null && candidate.archivedAt !== undefined) {
+    return false;
+  }
+  if (
+    candidate.milestones?.some(
+      (milestone) => milestone.status === "VERIFIED_FAKE",
+    )
+  ) {
+    return false;
+  }
+  return !(candidate.status === "MATURED" && !candidate.isAuthentic);
+}
+
+function boundingDeltaDegrees(
+  latitude: number,
+  radiusMeters: number,
+): { latitudeDelta: number; longitudeDelta: number } {
+  const latitudeDelta = radiusMeters / METERS_PER_DEGREE_LATITUDE;
+  const cosine = Math.max(
+    0.01,
+    Math.cos((latitude * Math.PI) / 180),
+  );
+  return {
+    latitudeDelta,
+    longitudeDelta: radiusMeters / (METERS_PER_DEGREE_LATITUDE * cosine),
+  };
+}
 
 export function createLifecycleStore(
   prisma: PrismaClient,
@@ -138,6 +175,100 @@ export function createLifecycleStore(
         }
       }
 
+      const minSpacingMeters = verificationV2Config.minTreeSpacingMeters;
+      const spacingDelta = boundingDeltaDegrees(
+        input.latitude,
+        minSpacingMeters,
+      );
+      const nearbyTrees = await tx.tree.findMany({
+        where: {
+          archivedAt: null,
+          latitude: {
+            gte: input.latitude - spacingDelta.latitudeDelta,
+            lte: input.latitude + spacingDelta.latitudeDelta,
+          },
+          longitude: {
+            gte: input.longitude - spacingDelta.longitudeDelta,
+            lte: input.longitude + spacingDelta.longitudeDelta,
+          },
+        },
+        select: {
+          id: true,
+          latitude: true,
+          longitude: true,
+          archivedAt: true,
+          status: true,
+          isAuthentic: true,
+          milestones: {
+            where: { status: "VERIFIED_FAKE" },
+            select: { status: true },
+          },
+        },
+      });
+      const tooClose = nearbyTrees.some((candidate) => {
+        if (!isActiveTreeForSpacing(candidate)) {
+          return false;
+        }
+        const distanceMeters =
+          calculateDistance(
+            input.latitude,
+            input.longitude,
+            candidate.latitude,
+            candidate.longitude,
+          ) * 1000;
+        return distanceMeters <= minSpacingMeters;
+      });
+      if (tooClose) {
+        return failure(
+          "tree_too_close",
+          409,
+          `Another tree is already registered within ${minSpacingMeters} m of this spot.`,
+        );
+      }
+
+      const sparseDelta = boundingDeltaDegrees(
+        input.latitude,
+        verificationV2Config.sparseAreaVerifierRadiusMeters,
+      );
+      const verifierWindowStart = new Date(
+        now.getTime() - SPARSE_AREA_VERIFIER_WINDOW_DAYS * DAY_MS,
+      );
+      const nearbyVerifications = await tx.milestoneVerification.findMany({
+        where: {
+          createdAt: { gte: verifierWindowStart },
+          verifierId: { not: input.callerId },
+          verifierLatitude: {
+            gte: input.latitude - sparseDelta.latitudeDelta,
+            lte: input.latitude + sparseDelta.latitudeDelta,
+          },
+          verifierLongitude: {
+            gte: input.longitude - sparseDelta.longitudeDelta,
+            lte: input.longitude + sparseDelta.longitudeDelta,
+          },
+        },
+        select: { verifierLatitude: true, verifierLongitude: true },
+      });
+      const hasActiveVerifier = nearbyVerifications.some((row) => {
+        if (
+          row.verifierLatitude === null ||
+          row.verifierLongitude === null
+        ) {
+          return false;
+        }
+        const distanceMeters =
+          calculateDistance(
+            input.latitude,
+            input.longitude,
+            row.verifierLatitude,
+            row.verifierLongitude,
+          ) * 1000;
+        return (
+          distanceMeters <=
+          verificationV2Config.sparseAreaVerifierRadiusMeters
+        );
+      });
+      const requiresLandmarkPhoto = !hasActiveVerifier;
+
       const debit = await tx.user.updateMany({
         where: {
           id: input.callerId,
@@ -170,6 +301,7 @@ export function createLifecycleStore(
           stage: "PLANTING",
           status: "AWAITING_EVIDENCE",
           stakeDebited: stake,
+          requiresLandmarkPhoto,
           createdAt: now,
           updatedAt: now,
         },

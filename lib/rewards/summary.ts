@@ -59,6 +59,7 @@ export type TrancheRewardInput = Readonly<{
     paymentId: string | null;
     survival90SweptAt: Date | null;
     survival365SweptAt: Date | null;
+    taxRateApplied?: number;
     trancheRewards: readonly TrancheStageRewardRecord[];
   }>;
   caller: Readonly<{ id: string; uid: string }>;
@@ -171,9 +172,10 @@ export function buildTrancheRewardSummary(
     (row) => row.stage === stage,
   );
   const unlockDate = getTrancheUnlockDate(bounty.endDate, stage);
+  const taxRate = bounty.taxRateApplied ?? localBountyLogicConfig.tax;
   const trancheBudgetPi = getTrancheBudgetPi(
     bounty.totalBounty,
-    localBountyLogicConfig.tax,
+    taxRate,
     stage,
   );
 
@@ -198,6 +200,7 @@ export function buildTrancheRewardSummary(
           pendingStageTrees: reward.pendingStageTrees ?? 0,
           survival90SweptAt: bounty.survival90SweptAt,
           survival365SweptAt: bounty.survival365SweptAt,
+          taxRateApplied: taxRate,
           stageRewards,
         },
       },

@@ -41,6 +41,37 @@ describe("buildLiveRulesFactSheet", () => {
     expect(doc.content).toContain("28 days");
   });
 
+  it("includes Phase 2 dMRV, bounty, collusion, and epoch snapshot rules", () => {
+    const content = buildLiveRulesFactSheet().content;
+
+    expect(content).toContain("2.5 m");
+    expect(content).toContain("within 50 m");
+    expect(content).toContain("up to 100 m");
+    expect(content).toContain("worse than 25 m");
+    expect(content).toContain("localVerifyPlanting: 10 Epoch Shares");
+    expect(content).toContain("localVerifySurvival: 12 Epoch Shares");
+    expect(content).toContain("juryVerify: 1 Epoch Shares");
+    expect(content).not.toContain("localVerify: 10 Epoch Shares");
+    expect(content).not.toContain("- localVerify: ");
+    expect(content).toContain("3 attempts");
+    expect(content).toContain("secondary fallback");
+    expect(content).toContain("AI_UNVERIFIED");
+    expect(content).toContain("PHASH_MISSING");
+    expect(content).toContain("Day-0");
+    expect(content).toContain("wide-angle landmark");
+    expect(content).toContain("Trust Score >= 40");
+    expect(content).toContain("1 active or recent QUICK_PLANTING");
+    expect(content).toContain("Auto-Replant Rollover");
+    expect(content).toContain("up to 2 tax-exempt");
+    expect(content).toContain("sweepEmptyTranchesToGlobal");
+    expect(content).toContain("3-10 users");
+    expect(content).toContain("more than 70%");
+    expect(content).toContain("50%");
+    expect(content).toContain("20% Honeypot Audits");
+    expect(content).toContain("Per-epoch rule snapshots");
+    expect(content).toContain("7-day changelog");
+  });
+
   it("renders a live country count only when positive and never prints zero countries", () => {
     expect(buildLiveRulesFactSheet(7).content).toContain(
       "live on Pi Mainnet across 7 countries.",
@@ -145,6 +176,80 @@ describe("loadRepoKnowledgeDocuments", () => {
     );
     expect(verification?.content).toContain("2-of-3");
     expect(verification?.content).toContain("2 Tree Evidence items per Tree");
+  });
+
+  it("keeps every loaded document free of stale 150 m or fails-open claims", async () => {
+    const docs = await loadRepoKnowledgeDocuments();
+    for (const doc of docs) {
+      expect(doc.content, `${doc.source} (${doc.title})`).not.toMatch(
+        /\b150\s?m\b/i,
+      );
+      expect(doc.content, `${doc.source} (${doc.title})`).not.toMatch(
+        /fails open/i,
+      );
+    }
+  });
+
+  it("keeps the four rule docs synced with Phase 2 values", async () => {
+    const docs = await loadRepoKnowledgeDocuments();
+    const verification = docs.find(
+      (doc) =>
+        doc.source === "/docs/verification-and-survival" &&
+        doc.title === "Verification and Survival Rules",
+    );
+    expect(verification).toBeDefined();
+    expect(verification?.content).toContain("50 m");
+    expect(verification?.content).toContain("100 m");
+    expect(verification?.content).toContain("25 m");
+    expect(verification?.content).toContain("2.5 m");
+    expect(verification?.content).not.toContain("150 m");
+    expect(verification?.content).not.toContain("fails open");
+    expect(verification?.content).toContain("PHASH_MISSING");
+    expect(verification?.content).toContain("AI_UNVERIFIED");
+    expect(verification?.content).toContain("3 attempts");
+    expect(verification?.content).toContain("Day-0");
+    expect(verification?.content).toContain("wide-angle landmark");
+    expect(verification?.content).toContain("Trust Score");
+
+    const points = docs.find(
+      (doc) =>
+        doc.source === "/docs/points-and-rewards" &&
+        doc.title === "Points and Rewards",
+    );
+    expect(points).toBeDefined();
+    expect(points?.content).toContain("10 `WORK`");
+    expect(points?.content).toContain("12 `WORK`");
+    expect(points?.content).toContain("1 `WORK`");
+    expect(points?.content).toContain("Per-Epoch Rule Snapshots");
+    expect(points?.content).toContain("7-day changelog");
+
+    const bounties = docs.find(
+      (doc) =>
+        doc.source === "/docs/local-bounties-and-escrow" &&
+        doc.title === "Local Bounties and Survival Escrow",
+    );
+    expect(bounties).toBeDefined();
+    expect(bounties?.content).toContain("Trust Score");
+    expect(bounties?.content).toContain("40 or higher");
+    expect(bounties?.content).toContain("Supporter points");
+    expect(bounties?.content).toContain("1 active or recent");
+    expect(bounties?.content).toContain("30 days");
+    expect(bounties?.content).toContain("Auto-Replant Rollover");
+    expect(bounties?.content).toContain("1 Pi");
+    expect(bounties?.content).toContain("2 rollover cycles");
+    expect(bounties?.content).toContain("sweepEmptyTranchesToGlobal");
+
+    const policing = docs.find(
+      (doc) =>
+        doc.source === "/docs/policing-and-disputes" &&
+        doc.title === "Policing and Disputes",
+    );
+    expect(policing).toBeDefined();
+    expect(policing?.content).toContain("3–10");
+    expect(policing?.content).toContain("70%");
+    expect(policing?.content).toContain("50%");
+    expect(policing?.content).toContain("20%");
+    expect(policing?.content).toContain("out-of-cluster");
   });
 
   it("is deterministic and sorted by layer then source", async () => {

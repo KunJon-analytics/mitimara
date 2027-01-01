@@ -4,6 +4,7 @@ import { trustTierConfig, verificationV2Config } from "@/config/rules";
 import {
   computeEffectiveStake,
   evaluateCollusionGuards,
+  readMatchesPriorLandmark,
 } from "../../rules";
 import type {
   ExifStatus,
@@ -47,6 +48,8 @@ export function createJuryAssignmentStore(
           trustTier: true,
           stewardSuspendedUntil: true,
           points: true,
+          collusionFlaggedUntil: true,
+          collusionClusterKey: true,
         },
       });
       if (!user) {
@@ -118,10 +121,25 @@ export function createJuryAssignmentStore(
           (pairwiseByPlanter.get(planterId) ?? 0) + 1,
         );
       }
+      const stewardFlagged =
+        user.collusionFlaggedUntil !== null &&
+        user.collusionFlaggedUntil !== undefined &&
+        user.collusionFlaggedUntil.getTime() > now.getTime();
+      const stewardClusterKey = stewardFlagged
+        ? (user.collusionClusterKey ?? null)
+        : null;
+      const honeypotRate = stewardFlagged
+        ? verificationV2Config.collusionFlaggedHoneypotRate
+        : verificationV2Config.honeypotRate;
       const isCandidateEligible = (candidate: {
         tree: {
           planterId: string;
-          planter: { username: string; referrer: string | null };
+          planter: {
+            username: string;
+            referrer: string | null;
+            collusionFlaggedUntil?: Date | null;
+            collusionClusterKey?: string | null;
+          };
           localBounty?: { creatorId: string } | null;
         };
       }): boolean => {
@@ -129,6 +147,15 @@ export function createJuryAssignmentStore(
           return false;
         }
         if (candidate.tree.localBounty?.creatorId === user.id) {
+          return false;
+        }
+        if (
+          stewardClusterKey !== null &&
+          candidate.tree.planter.collusionFlaggedUntil != null &&
+          candidate.tree.planter.collusionFlaggedUntil.getTime() >
+            now.getTime() &&
+          candidate.tree.planter.collusionClusterKey === stewardClusterKey
+        ) {
           return false;
         }
         const guard = evaluateCollusionGuards({
@@ -149,20 +176,33 @@ export function createJuryAssignmentStore(
         treeId: string;
         stage: MilestoneStage;
         contestReason: string | null;
+        aiUnverifiedFlag?: boolean | null;
+        aiRawSignals?: Prisma.JsonValue | null;
         tree: {
           id: string;
           planterId: string;
           latitude: number;
           longitude: number;
           localBounty?: { creatorId: string } | null;
-          planter: { username: string; referrer: string | null };
+          planter: {
+            username: string;
+            referrer: string | null;
+            collusionFlaggedUntil?: Date | null;
+            collusionClusterKey?: string | null;
+          };
         };
-        media: Array<{ url: string; exifStatus: ExifStatus }>;
+        media: Array<{
+          url: string;
+          exifStatus: ExifStatus;
+          captureWarnings?: string[] | null;
+          gpsAccuracyMeters?: number | null;
+          isLandmarkPhoto?: boolean | null;
+        }>;
       };
       let selected: Candidate | null = null;
       let isHoneypot = false;
 
-      if (input.random() < verificationV2Config.honeypotRate) {
+      if (input.random() < honeypotRate) {
         const previousHoneypots = await tx.juryAssignment.findMany({
           where: { stewardId: user.id, isHoneypot: true },
           select: { honeypotMilestoneId: true },
@@ -190,6 +230,8 @@ export function createJuryAssignmentStore(
           treeId: true,
           stage: true,
           contestReason: true,
+          aiUnverifiedFlag: true,
+          aiRawSignals: true,
           tree: {
             select: {
               id: true,
@@ -197,13 +239,26 @@ export function createJuryAssignmentStore(
               latitude: true,
               longitude: true,
               localBounty: { select: { creatorId: true } },
-              planter: { select: { username: true, referrer: true } },
+              planter: {
+                select: {
+                  username: true,
+                  referrer: true,
+                  collusionFlaggedUntil: true,
+                  collusionClusterKey: true,
+                },
+              },
             },
           },
           media: {
             where: { type: "IMAGE" as const },
             orderBy: { id: "asc" as const },
-            select: { url: true, exifStatus: true },
+            select: {
+              url: true,
+              exifStatus: true,
+              captureWarnings: true,
+              gpsAccuracyMeters: true,
+              isLandmarkPhoto: true,
+            },
           },
         } satisfies Prisma.TreeMilestoneSelect;
         const honeypotTotal = await tx.treeMilestone.count({
@@ -299,6 +354,8 @@ export function createJuryAssignmentStore(
             treeId: true,
             stage: true,
             contestReason: true,
+            aiUnverifiedFlag: true,
+            aiRawSignals: true,
             tree: {
               select: {
                 id: true,
@@ -306,13 +363,26 @@ export function createJuryAssignmentStore(
                 latitude: true,
                 longitude: true,
                 localBounty: { select: { creatorId: true } },
-                planter: { select: { username: true, referrer: true } },
+                planter: {
+                  select: {
+                    username: true,
+                    referrer: true,
+                    collusionFlaggedUntil: true,
+                    collusionClusterKey: true,
+                  },
+                },
               },
             },
             media: {
               where: { type: "IMAGE" },
               orderBy: { id: "asc" },
-              select: { url: true, exifStatus: true },
+              select: {
+                url: true,
+                exifStatus: true,
+                captureWarnings: true,
+                gpsAccuracyMeters: true,
+                isLandmarkPhoto: true,
+              },
             },
           },
         });
@@ -413,6 +483,11 @@ export function createJuryAssignmentStore(
         }
       }
 
+      const captureWarnings = Array.from(
+        new Set(
+          selected.media.flatMap((item) => item.captureWarnings ?? []),
+        ),
+      );
       return {
         ok: true as const,
         assignmentId: assignment.id,
@@ -424,6 +499,13 @@ export function createJuryAssignmentStore(
         longitude: selected.tree.longitude,
         exifStatus: selected.media[0]?.exifStatus ?? "UNKNOWN",
         contestReason: selected.contestReason ?? null,
+        aiUnverifiedFlag: selected.aiUnverifiedFlag === true,
+        captureWarnings,
+        gpsAccuracyMeters: selected.media[0]?.gpsAccuracyMeters ?? null,
+        matchesPriorLandmark: readMatchesPriorLandmark(selected.aiRawSignals),
+        hasLandmarkPhoto: selected.media.some(
+          (item) => item.isLandmarkPhoto === true,
+        ),
       };
     });
   }

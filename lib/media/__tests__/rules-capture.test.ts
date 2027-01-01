@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildTreeVerificationAssetFolder,
   computePhashHammingDistance,
+  HIGH_RISK_JURY_WARNINGS,
   isDistinctFromPlanterPhashes,
   isDuplicatePhash,
   parseCloudinaryExifDate,
@@ -344,7 +345,7 @@ describe("parseCloudinaryExifTimestamp", () => {
 });
 
 describe("validateCaptureIntegrity", () => {
-  it("passes soft-safely with STRIPPED when mobile EXIF is stripped", () => {
+  it("passes soft-safely with STRIPPED when mobile EXIF is stripped and records PHASH_MISSING / EXIF_STRIPPED warnings", () => {
     const result = validateCaptureIntegrity(
       baseCaptureInput({ imageMetadata: { Format: "JPEG", Width: 1200 } }),
     );
@@ -357,7 +358,37 @@ describe("validateCaptureIntegrity", () => {
       exifLat: null,
       exifLng: null,
       exifTimestampPrecision: "none",
+      captureWarnings: ["PHASH_MISSING", "EXIF_STRIPPED"],
     });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.captureWarnings).toEqual(
+        expect.arrayContaining(["PHASH_MISSING", "EXIF_STRIPPED"]),
+      );
+    }
+  });
+
+  it("records PHASH_MISSING for null pHash and EXIF_STRIPPED separately without escalating EXIF_STRIPPED alone", () => {
+    const result = validateCaptureIntegrity(
+      baseCaptureInput({
+        phash: "000000000000007f",
+        imageMetadata: { Format: "JPEG", Width: 1200 },
+      }),
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      phash: "000000000000007f",
+      exifStatus: "STRIPPED",
+    });
+    if (result.ok) {
+      expect(result.captureWarnings).toContain("EXIF_STRIPPED");
+      expect(result.captureWarnings).not.toContain("PHASH_MISSING");
+    }
+    expect(HIGH_RISK_JURY_WARNINGS.has("PHASH_MISSING")).toBe(true);
+    expect(HIGH_RISK_JURY_WARNINGS.has("AI_CONTINUITY_MISMATCH")).toBe(true);
+    expect(HIGH_RISK_JURY_WARNINGS.has("AI_CONTINUITY_UNVERIFIED")).toBe(true);
+    expect(HIGH_RISK_JURY_WARNINGS.has("EXIF_STRIPPED")).toBe(false);
   });
 
   it("rejects EXIF DateTimeOriginal older than 24 hours", () => {
@@ -394,6 +425,7 @@ describe("validateCaptureIntegrity", () => {
       exifLat: null,
       exifLng: null,
       exifTimestampPrecision: "naive_local",
+      captureWarnings: ["PHASH_MISSING"],
     });
   });
 
@@ -484,6 +516,7 @@ describe("validateCaptureIntegrity", () => {
       exifLat,
       exifLng: 0,
       exifTimestampPrecision: "naive_local",
+      captureWarnings: ["PHASH_MISSING"],
     });
   });
 
@@ -513,6 +546,7 @@ describe("validateCaptureIntegrity", () => {
         exifLat: null,
         exifLng: null,
         exifTimestampPrecision: "naive_local",
+        captureWarnings: ["PHASH_MISSING"],
       });
     }
   });
@@ -569,6 +603,7 @@ describe("validateCaptureIntegrity", () => {
       exifLat: null,
       exifLng: null,
       exifTimestampPrecision: "offset_verified",
+      captureWarnings: ["PHASH_MISSING"],
     });
 
     const future = validateCaptureIntegrity(
@@ -639,6 +674,7 @@ describe("validateCaptureIntegrity", () => {
         exifLat: null,
         exifLng: null,
         exifTimestampPrecision: "naive_local",
+        captureWarnings: ["PHASH_MISSING"],
       });
     }
   });
@@ -661,6 +697,7 @@ describe("validateCaptureIntegrity", () => {
       exifLat: null,
       exifLng: null,
       exifTimestampPrecision: "gps_utc",
+      captureWarnings: ["PHASH_MISSING"],
     });
 
     const future = validateCaptureIntegrity(
@@ -833,6 +870,7 @@ describe("validateCaptureIntegrity", () => {
       exifTakenAt: new Date("2026-12-21T12:00:00.000Z"),
       exifLat: null,
       exifLng: null,
+      captureWarnings: ["PHASH_MISSING"],
     });
   });
 

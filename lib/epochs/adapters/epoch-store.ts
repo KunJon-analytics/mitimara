@@ -7,6 +7,7 @@ import {
   piToStroopInteger,
   stroopIntegerToPi,
 } from "../core";
+import { buildCurrentEpochRuleSnapshot } from "../rules";
 import {
   EPOCH_POOLS,
   type EpochCloseDueResult,
@@ -14,6 +15,20 @@ import {
   type EpochStore,
 } from "../types";
 import { EPOCH_POT_NAMES } from "./store-shared";
+
+const EPOCH_SNAPSHOT_SELECT = {
+  workCapPerSharePi: true,
+  policingCapPerSharePi: true,
+  referralCapPerSharePi: true,
+  minPotPi: true,
+  potReleaseFraction: true,
+  concentrationCap: true,
+  concentrationMinEarners: true,
+  minClaimPi: true,
+  claimExpiryDays: true,
+  epochDurationDays: true,
+  workWeightsJson: true,
+} as const;
 
 const EPOCH_SELECT = {
   id: true,
@@ -24,6 +39,7 @@ const EPOCH_SELECT = {
   workBudgetPi: true,
   policingBudgetPi: true,
   referralBudgetPi: true,
+  ...EPOCH_SNAPSHOT_SELECT,
 } as const;
 
 export function createPrismaEpochLifecycleStore(
@@ -98,6 +114,7 @@ export function createPrismaEpochLifecycleStore(
           workBudgetPi: true,
           policingBudgetPi: true,
           referralBudgetPi: true,
+          ...EPOCH_SNAPSHOT_SELECT,
         },
       });
 
@@ -238,11 +255,13 @@ export function createPrismaEpochLifecycleStore(
                 balanceByName.get(EPOCH_POOL_POT_NAME.REFERRAL) ?? 0,
             };
 
+            const nextEpochRules = buildCurrentEpochRuleSnapshot();
             const plan = planDueEpochClose({
               epoch,
               shares,
               potBalances,
               now,
+              nextEpochRules,
             });
 
             if (plan.claims.length > 0) {
@@ -298,6 +317,21 @@ export function createPrismaEpochLifecycleStore(
                   workBudgetPi: plan.nextEpoch.workBudgetPi,
                   policingBudgetPi: plan.nextEpoch.policingBudgetPi,
                   referralBudgetPi: plan.nextEpoch.referralBudgetPi,
+                  workCapPerSharePi: nextEpochRules.workCapPerSharePi,
+                  policingCapPerSharePi:
+                    nextEpochRules.policingCapPerSharePi,
+                  referralCapPerSharePi:
+                    nextEpochRules.referralCapPerSharePi,
+                  minPotPi: nextEpochRules.minPotPi,
+                  potReleaseFraction: nextEpochRules.potReleaseFraction,
+                  concentrationCap: nextEpochRules.concentrationCap,
+                  concentrationMinEarners:
+                    nextEpochRules.concentrationMinEarners,
+                  minClaimPi: nextEpochRules.minClaimPi,
+                  claimExpiryDays: nextEpochRules.claimExpiryDays,
+                  epochDurationDays: nextEpochRules.epochDurationDays,
+                  workWeightsJson:
+                    nextEpochRules.workWeightsJson as Prisma.InputJsonValue,
                 },
                 select: { id: true },
               });

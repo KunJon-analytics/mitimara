@@ -1,3 +1,4 @@
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -72,11 +73,11 @@ describe("decideAiScreenRouting", () => {
     ).toBe("OPEN_LOCAL");
   });
 
-  it("fails open to OPEN_LOCAL on null, undefined, or malformed results", () => {
-    expect(decideAiScreenRouting(null)).toBe("OPEN_LOCAL");
+  it("routes null or undefined results to AI_PENDING_RETRY (fail-closed)", () => {
+    expect(decideAiScreenRouting(null)).toBe("AI_PENDING_RETRY");
     expect(
       decideAiScreenRouting(undefined as unknown as AiVisionScreenOutput | null),
-    ).toBe("OPEN_LOCAL");
+    ).toBe("AI_PENDING_RETRY");
     expect(
       decideAiScreenRouting({
         verdict: "REJECT",
@@ -85,11 +86,32 @@ describe("decideAiScreenRouting", () => {
     ).toBe("OPEN_LOCAL");
   });
 
+  it("routes survival-stage landmark mismatches to OPEN_JURY", () => {
+    const mismatch = makeOutput({ matchesPriorLandmark: false });
+
+    expect(decideAiScreenRouting(mismatch, { stage: "SURVIVAL_90D" })).toBe(
+      "OPEN_JURY",
+    );
+    expect(decideAiScreenRouting(mismatch, { stage: "SURVIVAL_365D" })).toBe(
+      "OPEN_JURY",
+    );
+    expect(decideAiScreenRouting(mismatch, { stage: "PLANTING" })).toBe(
+      "OPEN_LOCAL",
+    );
+    expect(decideAiScreenRouting(mismatch)).toBe("OPEN_JURY");
+  });
+
   it("honors an explicit threshold override", () => {
     const result = makeOutput({ verdict: "REJECT", confidence: 0.9 });
 
     expect(decideAiScreenRouting(result, 0.95)).toBe("OPEN_LOCAL");
     expect(decideAiScreenRouting(result, 0.9)).toBe("AI_REJECTED");
+    expect(decideAiScreenRouting(result, { threshold: 0.95 })).toBe(
+      "OPEN_LOCAL",
+    );
+    expect(decideAiScreenRouting(result, { threshold: 0.9 })).toBe(
+      "AI_REJECTED",
+    );
   });
 });
 
@@ -133,7 +155,7 @@ describe("aiVisionScreenSchema", () => {
 });
 
 describe("createTreeVisionScreener", () => {
-  it("fails open without calling the model when no valid HTTPS image URL remains", async () => {
+  it("returns AI_PENDING_RETRY without calling the model when no valid HTTPS image URL remains", async () => {
     const model = createMockStructuredOutputModel(makeOutput());
     const screener = createTreeVisionScreener({ model });
 
@@ -152,7 +174,7 @@ describe("createTreeVisionScreener", () => {
 
     expect(result).toMatchObject({
       verdict: "ERROR",
-      routeTo: "OPEN_LOCAL",
+      routeTo: "AI_PENDING_RETRY",
     });
     expect(typeof result.summary).toBe("string");
     expect(result.summary.length).toBeGreaterThan(0);
@@ -319,7 +341,7 @@ describe("createTreeVisionScreener", () => {
     });
   });
 
-  it("returns ERROR with OPEN_LOCAL instead of throwing when the model errors", async () => {
+  it("returns ERROR with AI_PENDING_RETRY instead of throwing when the model errors", async () => {
     const model = createMockFailingModel(new Error("network request failed"));
     const screener = createTreeVisionScreener({ model });
 
@@ -327,11 +349,107 @@ describe("createTreeVisionScreener", () => {
 
     expect(result).toMatchObject({
       verdict: "ERROR",
-      routeTo: "OPEN_LOCAL",
+      routeTo: "AI_PENDING_RETRY",
     });
     expect(typeof result.summary).toBe("string");
     expect(result.summary.length).toBeGreaterThan(0);
     expect(result.confidence).toBeUndefined();
+  });
+
+  it("falls back to fallbackModel when the primary model throws 429", async () => {
+    const primary = createMockFailingModel(new Error("429 rate limited"));
+    const fallback = createMockStructuredOutputModel(
+      makeOutput({ summary: "Fallback confirmed a real sapling." }),
+    );
+    const screener = createTreeVisionScreener({
+      model: primary,
+      fallbackModel: fallback,
+    });
+
+    const result = await screener.screenMilestone(makeInput());
+
+    expect(result).toMatchObject({
+      verdict: "PASS",
+      routeTo: "OPEN_LOCAL",
+      summary: "Fallback confirmed a real sapling.",
+    });
+    expect(primary.doGenerateCalls.length).toBeGreaterThanOrEqual(1);
+    expect(fallback.doGenerateCalls).toHaveLength(1);
+  });
+
+  it("passes an AbortSignal timeout and falls back when the primary times out", async () => {
+    let observedSignal: AbortSignal | undefined;
+    const primary = new MockLanguageModelV4({
+      doGenerate: async ({ abortSignal }) => {
+        observedSignal = abortSignal;
+        return await new Promise<never>((_, reject) => {
+          if (abortSignal?.aborted) {
+            reject(new Error("aborted"));
+            return;
+          }
+          abortSignal?.addEventListener(
+            "abort",
+            () => reject(new Error("aborted")),
+            { once: true },
+          );
+        });
+      },
+    });
+    const fallback = createMockStructuredOutputModel(
+      makeOutput({ summary: "Fallback answered after timeout." }),
+    );
+    const screener = createTreeVisionScreener({
+      model: primary,
+      fallbackModel: fallback,
+      timeoutMs: 20,
+    });
+
+    const result = await screener.screenMilestone(makeInput());
+
+    expect(observedSignal).toBeInstanceOf(AbortSignal);
+    expect(result).toMatchObject({
+      verdict: "PASS",
+      routeTo: "OPEN_LOCAL",
+      summary: "Fallback answered after timeout.",
+    });
+    expect(fallback.doGenerateCalls).toHaveLength(1);
+  });
+
+  it("returns ERROR with AI_PENDING_RETRY when both primary and fallback fail", async () => {
+    const primary = createMockFailingModel(new Error("429 rate limited"));
+    const fallback = createMockFailingModel(new Error("fallback timeout"));
+    const screener = createTreeVisionScreener({
+      model: primary,
+      fallbackModel: fallback,
+    });
+
+    const result = await screener.screenMilestone(makeInput());
+
+    expect(result).toMatchObject({
+      verdict: "ERROR",
+      routeTo: "AI_PENDING_RETRY",
+    });
+    expect(result.confidence).toBeUndefined();
+  });
+
+  it("routes survival landmark mismatch to OPEN_JURY", async () => {
+    const model = createMockStructuredOutputModel(
+      makeOutput({ matchesPriorLandmark: false }),
+    );
+    const screener = createTreeVisionScreener({ model });
+
+    const result = await screener.screenMilestone(
+      makeInput({
+        stage: "SURVIVAL_90D",
+        priorImageUrls: [PRIOR_IMAGE],
+      }),
+    );
+
+    expect(result).toMatchObject({
+      verdict: "PASS",
+      routeTo: "OPEN_JURY",
+      matchesPriorLandmark: false,
+    });
   });
 
   it("emits concrete image/* media types inferred from URL extensions", async () => {
@@ -368,7 +486,7 @@ describe("createTreeVisionScreener", () => {
     }
   });
 
-  it("fails open when the model returns schema-invalid structured output", async () => {
+  it("returns AI_PENDING_RETRY when the model returns schema-invalid structured output", async () => {
     const model = createMockStructuredOutputModel({
       verdict: "REJECT",
       confidence: 7,
@@ -380,7 +498,91 @@ describe("createTreeVisionScreener", () => {
 
     expect(result).toMatchObject({
       verdict: "ERROR",
-      routeTo: "OPEN_LOCAL",
+      routeTo: "AI_PENDING_RETRY",
     });
+  });
+
+  it("checks verifier continuity anonymously and returns matched true on match", async () => {
+    const model = createMockStructuredOutputModel({
+      sameTree: true,
+      summary: "Same sapling and fence in both photos.",
+    });
+    const screener = createTreeVisionScreener({ model });
+    const continuityInput = {
+      planterImageUrls: [PRIOR_IMAGE],
+      verifierImageUrl: CURRENT_IMAGE,
+      uid: "pi-uid-secret",
+      username: "alice-secret",
+    } as unknown as Parameters<typeof screener.checkVerifierContinuity>[0];
+
+    const result = await screener.checkVerifierContinuity(continuityInput);
+
+    expect(result).toEqual({ ok: true, matched: true });
+    expect(model.doGenerateCalls).toHaveLength(1);
+    const prompt = serializePrompt(model);
+    expect(prompt).toContain(PRIOR_IMAGE_OPTIMIZED);
+    expect(prompt).toContain(CURRENT_IMAGE_OPTIMIZED);
+    expect(prompt).not.toContain("pi-uid-secret");
+    expect(prompt).not.toContain("alice-secret");
+    expect(prompt).toMatch(/same tree/i);
+  });
+
+  it("returns matched false when continuity comparison finds a mismatch", async () => {
+    const model = createMockStructuredOutputModel({
+      sameTree: false,
+      summary: "Different ground landmarks.",
+    });
+    const screener = createTreeVisionScreener({ model });
+
+    const result = await screener.checkVerifierContinuity({
+      planterImageUrls: [PRIOR_IMAGE],
+      verifierImageUrl: CURRENT_IMAGE,
+    });
+
+    expect(result).toEqual({ ok: true, matched: false });
+  });
+
+  it("falls back for continuity and fails closed when both models fail", async () => {
+    const fallback = createMockStructuredOutputModel({
+      sameTree: true,
+      summary: "Fallback matched.",
+    });
+    const withFallback = createTreeVisionScreener({
+      model: createMockFailingModel(new Error("429")),
+      fallbackModel: fallback,
+    });
+    await expect(
+      withFallback.checkVerifierContinuity({
+        planterImageUrls: [PRIOR_IMAGE],
+        verifierImageUrl: CURRENT_IMAGE,
+      }),
+    ).resolves.toEqual({ ok: true, matched: true });
+
+    const bothFail = createTreeVisionScreener({
+      model: createMockFailingModel(new Error("429")),
+      fallbackModel: createMockFailingModel(new Error("503")),
+    });
+    await expect(
+      bothFail.checkVerifierContinuity({
+        planterImageUrls: [PRIOR_IMAGE],
+        verifierImageUrl: CURRENT_IMAGE,
+      }),
+    ).resolves.toEqual({ ok: false, matched: null });
+  });
+
+  it("fails closed for continuity without calling models when image URLs are invalid", async () => {
+    const model = createMockStructuredOutputModel({
+      sameTree: true,
+      summary: "Should not be called.",
+    });
+    const screener = createTreeVisionScreener({ model });
+
+    await expect(
+      screener.checkVerifierContinuity({
+        planterImageUrls: ["http://insecure.example/prior.jpg"],
+        verifierImageUrl: CURRENT_IMAGE,
+      }),
+    ).resolves.toEqual({ ok: false, matched: null });
+    expect(model.doGenerateCalls).toHaveLength(0);
   });
 });

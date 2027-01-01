@@ -1,4 +1,5 @@
 import { treeLogicConfig, verificationV2Config } from "@/config/rules";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 
 import type {
   BountyRewardAdjustment,
@@ -643,6 +644,9 @@ export function buildMilestoneSettlementSnapshot(
   const openEpoch = findOpenEpoch(state);
   return {
     openEpochId: openEpoch?.id ?? null,
+    openEpochWeights: openEpoch
+      ? resolveEpochWorkWeights(openEpoch.workWeightsJson)
+      : null,
     milestone: {
       id: milestone.id,
       treeId: milestone.treeId,

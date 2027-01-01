@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 
 import type { TreeStores } from "../types";
+import { createCollusionStore } from "./collusion-store";
 import { createJuryStore } from "./jury-store";
 import { createLifecycleStore } from "./lifecycle-store";
 import { createMilestoneStore } from "./milestone-store";
@@ -28,6 +29,7 @@ export function createPrismaTreeStores(prisma: PrismaClient): TreeStores {
     workers: {
       ...createWorkersStore(prisma, runSerializable),
       ...createWorkersV2Store(prisma, runSerializable),
+      ...createCollusionStore(prisma, runSerializable),
     },
   };
 }

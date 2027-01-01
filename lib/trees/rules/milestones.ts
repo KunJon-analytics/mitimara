@@ -1,5 +1,5 @@
 import {
-  epochShareWeights,
+  getLocalVerifyShareWeight,
   getVerificationQuorum,
   operationalPointsConfig,
   survivalWindowConfig,
@@ -7,6 +7,7 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 import { calculateDistance } from "@/lib/utils";
 
 import type {
@@ -26,18 +27,59 @@ import type {
   TreeStatus,
   UserPointAdjustment,
 } from "../types";
+import { resolveMaxPhysicalVerifyMeters } from "./gps-telemetry";
 import type { VerificationResult } from "./lifecycle";
 import { computeEffectiveStake } from "./trust";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+export const AI_SCREEN_RETRY_BACKOFF_MINUTES = [2, 5] as const;
+
+export function getAiScreenRetryDelayMs(
+  nextAttempt: number,
+  maxAttempts: number = verificationV2Config.aiScreenMaxAttempts,
+): number | null {
+  if (nextAttempt >= maxAttempts) {
+    return null;
+  }
+  const index = Math.min(
+    Math.max(nextAttempt - 1, 0),
+    AI_SCREEN_RETRY_BACKOFF_MINUTES.length - 1,
+  );
+  return (AI_SCREEN_RETRY_BACKOFF_MINUTES[index] ?? 2) * MINUTE_MS;
+}
 
 export type PhysicalProximityResult =
-  | Readonly<{ ok: true; distanceMeters: number }>
+  | Readonly<{
+      ok: true;
+      distanceMeters: number;
+      appliedMaxDistanceMeters: number;
+    }>
   | Readonly<{
       ok: false;
       distanceMeters: number;
+      appliedMaxDistanceMeters: number;
       failure: "outside_physical_radius";
     }>;
+
+export type PhysicalProximityOptions = Readonly<{
+  maxMeters?: number;
+  gpsAccuracyMeters?: number | null;
+}>;
+
+export function readMatchesPriorLandmark(rawSignals: unknown): boolean | null {
+  if (
+    rawSignals === null ||
+    rawSignals === undefined ||
+    typeof rawSignals !== "object" ||
+    Array.isArray(rawSignals)
+  ) {
+    return null;
+  }
+  const value = (rawSignals as Record<string, unknown>).matchesPriorLandmark;
+  return typeof value === "boolean" ? value : null;
+}
 
 export type CollusionGuardInput = Readonly<{
   planterId: string;
@@ -59,19 +101,40 @@ function normalizeHandle(value: string | null | undefined): string {
   return (value ?? "").trim().toLowerCase();
 }
 
+function resolveProximityMaxMeters(
+  maxMetersOrOptions: number | PhysicalProximityOptions | undefined,
+): number {
+  if (typeof maxMetersOrOptions === "number") {
+    return maxMetersOrOptions;
+  }
+  if (
+    maxMetersOrOptions &&
+    typeof maxMetersOrOptions.maxMeters === "number"
+  ) {
+    return maxMetersOrOptions.maxMeters;
+  }
+  return resolveMaxPhysicalVerifyMeters(
+    maxMetersOrOptions?.gpsAccuracyMeters,
+  );
+}
+
 export function checkPhysicalProximity(
   treeCoords: Coords,
   actorCoords: Coords,
-  maxMeters: number = verificationV2Config.maxPhysicalVerifyMeters,
+  maxMetersOrOptions?: number | PhysicalProximityOptions,
 ): PhysicalProximityResult {
+  const appliedMaxDistanceMeters = resolveProximityMaxMeters(
+    maxMetersOrOptions,
+  );
   if (
     !isFiniteCoords(treeCoords) ||
     !isFiniteCoords(actorCoords) ||
-    !Number.isFinite(maxMeters)
+    !Number.isFinite(appliedMaxDistanceMeters)
   ) {
     return {
       ok: false,
       distanceMeters: Number.POSITIVE_INFINITY,
+      appliedMaxDistanceMeters,
       failure: "outside_physical_radius",
     };
   }
@@ -88,17 +151,19 @@ export function checkPhysicalProximity(
     return {
       ok: false,
       distanceMeters: Number.POSITIVE_INFINITY,
+      appliedMaxDistanceMeters,
       failure: "outside_physical_radius",
     };
   }
 
-  if (distanceMeters <= maxMeters) {
-    return { ok: true, distanceMeters };
+  if (distanceMeters <= appliedMaxDistanceMeters) {
+    return { ok: true, distanceMeters, appliedMaxDistanceMeters };
   }
 
   return {
     ok: false,
     distanceMeters,
+    appliedMaxDistanceMeters,
     failure: "outside_physical_radius",
   };
 }
@@ -222,6 +287,11 @@ export function planMilestoneSettlement(
   const authentic = milestone.status === "VERIFIED_AUTHENTIC";
   const { deltas } = trustTierConfig;
   const openEpochId = snapshot.openEpochId ?? null;
+  const shareWeights = resolveEpochWorkWeights(snapshot.openEpochWeights);
+  const localVerifyShares = getLocalVerifyShareWeight(
+    milestone.stage,
+    shareWeights,
+  );
   const isOpenWorld = tree.localBountyId === null;
   const bountyMode = tree.bountyMode ?? "QUICK_PLANTING";
 
@@ -283,10 +353,10 @@ export function planMilestoneSettlement(
             : "MILESTONE_365D";
       const shares =
         milestone.stage === "PLANTING"
-          ? epochShareWeights.planting
+          ? shareWeights.planting
           : milestone.stage === "SURVIVAL_90D"
-            ? epochShareWeights.survival90d
-            : epochShareWeights.survival365d;
+            ? shareWeights.survival90d
+            : shareWeights.survival365d;
       epochShares.push({
         epochId: openEpochId,
         userId: tree.planterId,
@@ -320,8 +390,8 @@ export function planMilestoneSettlement(
           sourceType: isPlanting ? "REFERRAL_ACTIVATE" : "REFERRAL_90D",
           sourceId: tree.planterId,
           shares: isPlanting
-            ? epochShareWeights.referralActivate
-            : epochShareWeights.referral90d,
+            ? shareWeights.referralActivate
+            : shareWeights.referral90d,
         };
       }
     }
@@ -402,9 +472,7 @@ export function planMilestoneSettlement(
         pool: "WORK",
         sourceType: isLocal ? "LOCAL_VERIFY" : "JURY_VERIFY",
         sourceId: milestone.id,
-        shares: isLocal
-          ? epochShareWeights.localVerify
-          : epochShareWeights.juryVerify,
+        shares: isLocal ? localVerifyShares : shareWeights.juryVerify,
       });
     }
 

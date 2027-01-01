@@ -1,6 +1,5 @@
 import { addDays } from "date-fns";
 
-import { epochEconomyConfig } from "@/config/rules";
 import { floorToStroops, STROOP_SCALE } from "@/lib/payments/rules";
 import { formatEpochPayoutMemo } from "@/lib/payments/rules/memos";
 import type { PaymentCaller, Settled } from "@/lib/payments/types";
@@ -11,9 +10,11 @@ import {
 } from "@/lib/pots/constants";
 
 import {
+  buildCurrentEpochRuleSnapshot,
   buildEpochEventId,
   computePoolBudgetPi,
   planEpochPoolSettlement,
+  resolveEpochRuleSnapshot,
 } from "./rules";
 import {
   EPOCH_POOLS,
@@ -26,6 +27,7 @@ import {
   type EpochPool,
   type EpochPoolClosePlan,
   type EpochPoolTotals,
+  type EpochRuleSnapshot,
   type EpochService,
   type EpochServiceDeps,
   type EpochSummarySnapshot,
@@ -85,12 +87,21 @@ export type PlanDueEpochCloseInput = Readonly<{
   }>[];
   potBalances: EpochPoolTotals;
   now: Date;
+  /**
+   * Rule snapshot for the newly opening next epoch. Defaults to the live
+   * `epochEconomyConfig` + `epochShareWeights`; callers that also persist the
+   * next epoch row pass the same snapshot so `endsAt`, budgets, and stored
+   * snapshot columns stay internally consistent.
+   */
+  nextEpochRules?: EpochRuleSnapshot;
 }>;
 
 export function planDueEpochClose(
   input: PlanDueEpochCloseInput,
 ): EpochClosePlan {
-  const expiresAt = addDays(input.now, epochEconomyConfig.claimExpiryDays);
+  const closingRules = resolveEpochRuleSnapshot(input.epoch);
+  const nextRules = input.nextEpochRules ?? buildCurrentEpochRuleSnapshot();
+  const expiresAt = addDays(input.now, closingRules.claimExpiryDays);
   const sharesByPool: Record<EpochPool, EpochUserShare[]> = {
     WORK: [],
     POLICING: [],
@@ -128,6 +139,7 @@ export function planDueEpochClose(
       budgetPi,
       userShares: sharesByPool[pool],
       expiresAt,
+      ruleSnapshot: closingRules,
     });
 
     const afterStroops = Math.max(
@@ -171,13 +183,19 @@ export function planDueEpochClose(
     nextEpoch: {
       epochNumber: input.epoch.epochNumber + 1,
       startsAt: nextStartsAt,
-      endsAt: addDays(
-        nextStartsAt,
-        epochEconomyConfig.epochDurationDays,
+      endsAt: addDays(nextStartsAt, nextRules.epochDurationDays),
+      workBudgetPi: computePoolBudgetPi(
+        pools.WORK.potBalanceAfterPi,
+        nextRules,
       ),
-      workBudgetPi: computePoolBudgetPi(pools.WORK.potBalanceAfterPi),
-      policingBudgetPi: computePoolBudgetPi(pools.POLICING.potBalanceAfterPi),
-      referralBudgetPi: computePoolBudgetPi(pools.REFERRAL.potBalanceAfterPi),
+      policingBudgetPi: computePoolBudgetPi(
+        pools.POLICING.potBalanceAfterPi,
+        nextRules,
+      ),
+      referralBudgetPi: computePoolBudgetPi(
+        pools.REFERRAL.potBalanceAfterPi,
+        nextRules,
+      ),
     },
   };
 }
@@ -274,6 +292,7 @@ export function buildActiveEpochSummary(
   }
 
   const budgets = epochBudgets(epoch);
+  const ruleSnapshot = resolveEpochRuleSnapshot(epoch);
   const totalShares: Record<EpochPool, number> = emptyPoolTotals();
   const effectiveRatePi: Record<EpochPool, number> = emptyPoolTotals();
   const poolPlans: Record<
@@ -293,6 +312,7 @@ export function buildActiveEpochSummary(
         shares: share.shares,
       })),
       expiresAt: epoch.endsAt,
+      ruleSnapshot,
     });
     poolPlans[pool] = plan;
     effectiveRatePi[pool] = plan.effectiveRate;

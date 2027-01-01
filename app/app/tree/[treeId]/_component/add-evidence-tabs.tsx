@@ -7,6 +7,7 @@ type AddEvidenceTabsProps = {
   milestoneId?: string;
   showPhotoTab?: boolean;
   photoOnly?: boolean;
+  requiresLandmarkPhoto?: boolean;
 };
 
 const AddEvidenceTabs = ({
@@ -14,6 +15,7 @@ const AddEvidenceTabs = ({
   milestoneId,
   showPhotoTab = true,
   photoOnly = false,
+  requiresLandmarkPhoto = false,
 }: AddEvidenceTabsProps) => {
   if (photoOnly) {
     return (
@@ -24,7 +26,11 @@ const AddEvidenceTabs = ({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="add-image" className="mt-0">
-          <AddImageEvidenceForm treeId={treeId} milestoneId={milestoneId} />
+          <AddImageEvidenceForm
+            treeId={treeId}
+            milestoneId={milestoneId}
+            requiresLandmarkPhoto={requiresLandmarkPhoto}
+          />
         </TabsContent>
       </Tabs>
     );
@@ -56,7 +62,11 @@ const AddEvidenceTabs = ({
         </TabsTrigger>
       </TabsList>
       <TabsContent value="add-image" className="mt-0">
-        <AddImageEvidenceForm treeId={treeId} milestoneId={milestoneId} />
+        <AddImageEvidenceForm
+          treeId={treeId}
+          milestoneId={milestoneId}
+          requiresLandmarkPhoto={requiresLandmarkPhoto}
+        />
       </TabsContent>
       <TabsContent value="add-video" className="mt-0">
         <AddVideoEvidenceForm treeId={treeId} />

@@ -11,6 +11,18 @@ model RewardEpoch {
   referralBudgetPi Float
   settledAt        DateTime?
 
+  workCapPerSharePi       Float?
+  policingCapPerSharePi   Float?
+  referralCapPerSharePi   Float?
+  minPotPi                Float?
+  potReleaseFraction      Float?
+  concentrationCap        Float?
+  concentrationMinEarners Int?
+  minClaimPi              Float?
+  claimExpiryDays         Int?
+  epochDurationDays       Int?
+  workWeightsJson         Json?
+
   shares       EpochShare[]
   payoutClaims EpochPayoutClaim[]
 

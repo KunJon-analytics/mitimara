@@ -29,11 +29,11 @@ Mitimara addresses these challenges through a combination of:
 
 Every Tree passes through three milestones:
 
-- **PLANTING (Day 0, 30% weight):** Record a live camera photo with GPS coordinates, up to 8 MB, screened by a PII-free AI vision model that fails open.
+- **PLANTING (Day 0, 30% weight):** Record a live camera photo with GPS coordinates, up to 8 MB, screened by a PII-free AI vision model that fails closed (up to 3 retries, then Steward Jury review with `AI_UNVERIFIED`).
 - **SURVIVAL_90D (Days 75–120, 35% weight):** Confirm the Tree is still alive at 90 days.
 - **SURVIVAL_365D (Days 335–410, 35% weight):** Confirm the Tree has survived its first year.
 
-Nearby Users discover Trees within 2 km and verify them on site within 150 m using a fresh, distinct photo and a blind Authentic or Fraudulent vote. Local quorum is 2-of-3. If local quorum does not close within 7 days, the milestone escalates to an automatic blind Steward Jury with a 3-of-5 quorum and a 10% Honeypot audit rate.
+Nearby Users discover Trees within 2 km and verify them on site within 50 m (up to 100 m when GPS accuracy is worse than 25 m) using a fresh, distinct photo and a blind Authentic or Fraudulent vote. Local quorum is 2-of-3. If local quorum does not close within 7 days, the milestone escalates to an automatic blind Steward Jury with a 3-of-5 quorum and a 10% Honeypot audit rate.
 
 ### 2. Three Ledgers
 
@@ -62,7 +62,7 @@ Mitimara keeps three ledgers separate so every reward has a clear source:
 
 Inbound Pi splits 70/5/5/20 across Planter / Verifier Rewards, Community Policing, Referral, and Platform Development Pots. Every 28-day Reward Epoch budgets up to 25% of each active pot (0.40 Pi minimum active balance). Claims start at 0.01 Pi, dust rolls forward as `ROLLOVER` shares, and unclaimed payouts expire after 90 days and return to their originating Pot. Per-share ceilings are 0.005 Pi for `WORK`, 0.02 Pi for `POLICING`, and 0.01 Pi for `REFERRAL`. When 10 or more earners hold `WORK` shares, any single earner is capped at 10% of the `WORK` budget.
 
-Open-world Epoch Share weights: 30 at `PLANTING`, 35 at `SURVIVAL_90D`, 35 at `SURVIVAL_365D`, 8 for local verification, 3 for a Steward Jury or honeypot pass, 10 for an upheld Tree Report (plus +2 Policing Points), 3 for an aligned Dispute Panel vote, and 10 or 5 for zero-Sybil referrals.
+Open-world Epoch Share weights: 30 at `PLANTING`, 35 at `SURVIVAL_90D`, 35 at `SURVIVAL_365D`, 10 at `PLANTING` and 12 at survival for local physical verification, 1 for a Steward Jury verification vote, 3 for a honeypot pass, 10 for an upheld Tree Report (plus +2 Policing Points), 3 for an aligned Dispute Panel vote, and 10 or 5 for zero-Sybil referrals.
 
 A 1 Pi Supporter subscription is non-dilutive: it adds +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations with 0 Epoch Shares.
 
@@ -111,9 +111,9 @@ Mitimara is built on the Pi Network:
 ### 3. Verify Other Trees
 
 - Discover Trees within 2 km awaiting local verification
-- Visit the Tree and capture a fresh photo within 150 m
+- Visit the Tree and capture a fresh photo within 50 m (up to 100 m when GPS accuracy is worse than 25 m)
 - Submit a blind Authentic or Fraudulent assessment
-- Earn +1 operational point refill and 8 `WORK` Epoch Shares on open-world Trees when your assessment aligns
+- Earn +1 operational point refill and 10 or 12 `WORK` Epoch Shares (10 on planting, 12 on survival) on open-world Trees when your assessment aligns
 
 ### 4. Join the Community
 

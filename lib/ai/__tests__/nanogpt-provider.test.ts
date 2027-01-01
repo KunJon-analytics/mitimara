@@ -293,4 +293,64 @@ describe("NanoGPT OpenAI-compatible provider requests", () => {
       "https://example.com/evidence.png",
     ]);
   });
+
+  it("falls back to the configured secondary vision model when the primary returns 429", async () => {
+    const fallbackOutput = {
+      verdict: "PASS",
+      confidence: 0.91,
+      hasSaplingInSoil: true,
+      visibleCodeMatches: null,
+      matchesPriorLandmark: null,
+      suspectedScreenOrStock: false,
+      summary: "Fallback model confirmed the sapling.",
+    };
+    let primaryCalls = 0;
+    const { fetchMock, requests } = createMockFetch((request) => {
+      const body = request.body as { model?: string } | undefined;
+      if (body?.model === "google/gemini-3.5-flash-lite") {
+        primaryCalls += 1;
+        return new Response(
+          JSON.stringify({ error: { message: "rate limited", code: 429 } }),
+          {
+            status: 429,
+            headers: { "content-type": "application/json" },
+          },
+        );
+      }
+      return jsonResponse(JSON.stringify(fallbackOutput), "qwen/qwen3.8-flash");
+    });
+
+    const provider = createOpenAICompatible({
+      name: "nanogpt",
+      baseURL: BASE_URL,
+      apiKey: API_KEY,
+      supportsStructuredOutputs: true,
+      fetch: fetchMock,
+    });
+    const screener = createTreeVisionScreener({
+      model: provider.chatModel("google/gemini-3.5-flash-lite"),
+      fallbackModel: provider.chatModel("qwen/qwen3.8-flash"),
+    });
+
+    const result = await screener.screenMilestone({
+      imageUrls: [
+        "https://res.cloudinary.com/demo/image/upload/v1/evidence.jpg",
+      ],
+      stage: "PLANTING",
+      exifStatus: "VERIFIED",
+      coarseClimateZone: "Tropical",
+    });
+
+    expect(result).toMatchObject({
+      verdict: "PASS",
+      routeTo: "OPEN_LOCAL",
+      confidence: 0.91,
+      summary: "Fallback model confirmed the sapling.",
+    });
+    expect(primaryCalls).toBe(1);
+    expect(requests.map((entry) => (entry.body as { model?: string })?.model)).toEqual([
+      "google/gemini-3.5-flash-lite",
+      "qwen/qwen3.8-flash",
+    ]);
+  });
 });

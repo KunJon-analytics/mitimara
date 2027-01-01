@@ -1,5 +1,4 @@
 import {
-  epochShareWeights,
   operationalPointsConfig,
   trustTierConfig,
 } from "@/config/rules";
@@ -23,7 +22,7 @@ import { applyMilestoneSettlementPlan } from "../milestone-settlement";
 import {
   applyEpochShares,
   failure,
-  getOpenEpochId,
+  getOpenEpochContext,
   loadBountyRewards,
   loadBountyTrancheRewards,
   type SerializableRunner,
@@ -228,18 +227,18 @@ export function createJuryVoteStore(
               },
             });
             if (passed) {
-              const openEpochId = await getOpenEpochId(tx);
-              if (openEpochId !== null) {
+              const openEpoch = await getOpenEpochContext(tx);
+              if (openEpoch !== null) {
                 await applyEpochShares(
                   tx,
                   [
                     {
-                      epochId: openEpochId,
+                      epochId: openEpoch.id,
                       userId: user.id,
                       pool: "WORK",
                       sourceType: "HONEYPOT_PASS",
                       sourceId: assignment.id,
-                      shares: epochShareWeights.honeypotPass,
+                      shares: openEpoch.workWeights.honeypotPass,
                     },
                   ],
                   now,
@@ -423,7 +422,7 @@ export function createJuryVoteStore(
             tree.localBountyId,
             milestone.stage,
           );
-          const openEpochId = await getOpenEpochId(tx);
+          const openEpoch = await getOpenEpochContext(tx);
           const planterReward =
             tree.localBountyId !== null
               ? rewards.get(tree.planterId)
@@ -433,7 +432,8 @@ export function createJuryVoteStore(
               ? trancheRewards.get(tree.planterId)
               : undefined;
           const snapshot: MilestoneSettlementSnapshot = {
-            openEpochId,
+            openEpochId: openEpoch?.id ?? null,
+            openEpochWeights: openEpoch?.workWeights ?? null,
             milestone: {
               id: milestone.id,
               treeId: milestone.treeId,

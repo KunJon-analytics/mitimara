@@ -42,6 +42,7 @@ function imageMedia(
   treeId: string,
   milestoneId: string,
   url?: string,
+  overrides: Partial<ReturnType<typeof makeMedia>> = {},
 ) {
   return makeMedia({
     id,
@@ -49,6 +50,7 @@ function imageMedia(
     milestoneId,
     type: "IMAGE",
     url: url ?? `https://cdn.example.com/${id}.jpg`,
+    ...overrides,
   });
 }
 
@@ -395,6 +397,7 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
           status: "VERIFIED_FAKE",
           verifiedAt: daysFromNow(-4),
           contestReason: "Second contest",
+          aiRawSignals: { matchesPriorLandmark: false },
         }),
         makeMilestone({
           id: "milestone-open",
@@ -402,12 +405,22 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
           status: "OPEN_JURY",
           escalatedJuryAt: NOW,
           contestReason: "Open contest",
+          aiUnverifiedFlag: true,
+          aiRawSignals: { matchesPriorLandmark: true },
         }),
       ],
       media: [
         imageMedia("media-hist-a", "tree-hist-a", "milestone-hist-a"),
-        imageMedia("media-hist-b", "tree-hist-b", "milestone-hist-b"),
-        imageMedia("media-open", "tree-open", "milestone-open"),
+        imageMedia("media-hist-b", "tree-hist-b", "milestone-hist-b", undefined, {
+          captureWarnings: ["IMPOSSIBLE_TRAVEL"],
+          gpsAccuracyMeters: 8,
+          isLandmarkPhoto: false,
+        }),
+        imageMedia("media-open", "tree-open", "milestone-open", undefined, {
+          captureWarnings: ["ZERO_GPS_ACCURACY", "EXIF_STRIPPED"],
+          gpsAccuracyMeters: 35,
+          isLandmarkPhoto: true,
+        }),
       ],
     };
   }
@@ -423,9 +436,14 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
     "longitude",
     "exifStatus",
     "contestReason",
+    "aiUnverifiedFlag",
+    "captureWarnings",
+    "gpsAccuracyMeters",
+    "matchesPriorLandmark",
+    "hasLandmarkPhoto",
   ].sort();
 
-  it("omits aiSummary and returns identical contestReason keys for real and honeypot DTOs", async () => {
+  it("omits sensitive fields, exposes neutral forensic fields, and returns identical keys for real and honeypot DTOs", async () => {
     const real = createTestTreeHarness({
       now: NOW,
       seed: claimSeed(),
@@ -436,6 +454,14 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
     if (!realResult.ok) return;
     expect(Object.keys(realResult).sort()).toEqual(EXPECTED_KEYS);
     expect(realResult).not.toHaveProperty("aiSummary");
+    expect(realResult).not.toHaveProperty("aiVerdict");
+    expect(realResult).toMatchObject({
+      aiUnverifiedFlag: true,
+      captureWarnings: ["ZERO_GPS_ACCURACY", "EXIF_STRIPPED"],
+      gpsAccuracyMeters: 35,
+      matchesPriorLandmark: true,
+      hasLandmarkPhoto: true,
+    });
     expect(realResult.contestReason).toBe("Open contest");
 
     const honey = createTestTreeHarness({
@@ -448,8 +474,17 @@ describe("Steward Jury hardening — blinded DTO and randomized honeypots", () =
     if (!honeyResult.ok) return;
     expect(Object.keys(honeyResult).sort()).toEqual(EXPECTED_KEYS);
     expect(honeyResult).not.toHaveProperty("aiSummary");
+    expect(honeyResult).not.toHaveProperty("aiVerdict");
     expect(honeyResult).not.toHaveProperty("isHoneypot");
     expect(honeyResult).not.toHaveProperty("planter");
+    expect(honeyResult).not.toHaveProperty("planterId");
+    expect(honeyResult).toMatchObject({
+      aiUnverifiedFlag: false,
+      captureWarnings: ["IMPOSSIBLE_TRAVEL"],
+      gpsAccuracyMeters: 8,
+      matchesPriorLandmark: false,
+      hasLandmarkPhoto: false,
+    });
     expect(honeyResult.contestReason).toBe("Second contest");
     expect(JSON.stringify(honeyResult)).not.toContain("hidden-planter");
     expect(
@@ -680,6 +715,230 @@ describe("Steward Jury hardening — vote eligibility, stake checks, and lease r
       failure: "assignment_not_active",
       status: 409,
       message: "This jury assignment is no longer active",
+    });
+  });
+});
+
+describe("Steward Jury hardening — collusion flags double honeypot rate and enforce out-of-cluster review", () => {
+  function collusionClaimSeed(options: {
+    stewardOverrides?: Record<string, unknown>;
+    inClusterPlanterOverrides?: Record<string, unknown>;
+  } = {}) {
+    return {
+      users: [
+        makeUser({ id: PLANTER.id, username: "visible-planter", points: 10 }),
+        makeUser({
+          id: "hidden-planter",
+          username: "hidden-planter",
+          points: 10,
+        }),
+        makeUser({
+          id: "open-planter",
+          username: "open-planter",
+          points: 10,
+        }),
+        makeUser({
+          id: "in-cluster-planter",
+          username: "in-cluster-planter",
+          points: 10,
+          ...(options.inClusterPlanterOverrides ?? {}),
+        }),
+        stewardUser(options.stewardOverrides ?? {}),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-hist",
+          planterId: "hidden-planter",
+          status: "ESTABLISHED",
+          isAuthentic: true,
+        }),
+        makeTree({
+          id: "tree-open",
+          planterId: "open-planter",
+          status: "LISTED",
+          isAuthentic: false,
+        }),
+        makeTree({
+          id: "tree-in-cluster",
+          planterId: "in-cluster-planter",
+          status: "LISTED",
+          isAuthentic: false,
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-hist",
+          treeId: "tree-hist",
+          status: "VERIFIED_AUTHENTIC",
+          verifiedAt: daysFromNow(-2),
+        }),
+        makeMilestone({
+          id: "milestone-open",
+          treeId: "tree-open",
+          status: "OPEN_JURY",
+          escalatedJuryAt: NOW,
+        }),
+        makeMilestone({
+          id: "milestone-in-cluster",
+          treeId: "tree-in-cluster",
+          status: "OPEN_JURY",
+          escalatedJuryAt: NOW,
+          createdAt: new Date(NOW.getTime() - HOUR_MS),
+        }),
+      ],
+      media: [
+        imageMedia("media-hist", "tree-hist", "milestone-hist"),
+        imageMedia("media-open", "tree-open", "milestone-open"),
+        imageMedia(
+          "media-in-cluster",
+          "tree-in-cluster",
+          "milestone-in-cluster",
+        ),
+      ],
+    };
+  }
+
+  it("uses the doubled 0.20 honeypot rate only while the steward's collusion flag is active", async () => {
+    const flagged = createTestTreeHarness({
+      now: NOW,
+      seed: collusionClaimSeed({
+        stewardOverrides: {
+          collusionFlaggedUntil: daysFromNow(5),
+          collusionClusterKey: "steward-ring",
+        },
+      }),
+      random: () => 0.15,
+    });
+    const flaggedResult =
+      await flagged.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(flaggedResult.ok).toBe(true);
+    if (!flaggedResult.ok) return;
+    expect(
+      flagged.stores.juryAssignments.get(flaggedResult.assignmentId),
+    ).toMatchObject({
+      isHoneypot: true,
+      honeypotMilestoneId: "milestone-hist",
+      milestoneId: null,
+    });
+
+    const unflagged = createTestTreeHarness({
+      now: NOW,
+      seed: collusionClaimSeed(),
+      random: () => 0.15,
+    });
+    const unflaggedResult =
+      await unflagged.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(unflaggedResult.ok).toBe(true);
+    if (!unflaggedResult.ok) return;
+    expect(
+      unflagged.stores.juryAssignments.get(unflaggedResult.assignmentId),
+    ).toMatchObject({
+      isHoneypot: false,
+      milestoneId: "milestone-in-cluster",
+      honeypotMilestoneId: null,
+    });
+
+    const expired = createTestTreeHarness({
+      now: NOW,
+      seed: collusionClaimSeed({
+        stewardOverrides: {
+          collusionFlaggedUntil: daysFromNow(-1),
+          collusionClusterKey: "steward-ring",
+        },
+      }),
+      random: () => 0.15,
+    });
+    const expiredResult =
+      await expired.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(expiredResult.ok).toBe(true);
+    if (!expiredResult.ok) return;
+    expect(
+      expired.stores.juryAssignments.get(expiredResult.assignmentId),
+    ).toMatchObject({
+      isHoneypot: false,
+      milestoneId: "milestone-in-cluster",
+    });
+  });
+
+  it("skips candidates whose planter shares the steward's active collusionClusterKey", async () => {
+    const sharedSeed = () =>
+      collusionClaimSeed({
+        stewardOverrides: {
+          collusionFlaggedUntil: daysFromNow(5),
+          collusionClusterKey: "shared-ring",
+        },
+        inClusterPlanterOverrides: {
+          collusionFlaggedUntil: daysFromNow(3),
+          collusionClusterKey: "shared-ring",
+        },
+      });
+
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: sharedSeed(),
+      random: () => 0.99,
+    });
+    const result = await harness.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(
+      harness.stores.juryAssignments.get(result.assignmentId),
+    ).toMatchObject({
+      isHoneypot: false,
+      milestoneId: "milestone-open",
+    });
+
+    // Only an in-cluster candidate remains -> skipped entirely.
+    const onlyInClusterSeed = sharedSeed();
+    onlyInClusterSeed.milestones = onlyInClusterSeed.milestones.filter(
+      (milestone) => milestone.id === "milestone-in-cluster",
+    );
+    onlyInClusterSeed.trees = onlyInClusterSeed.trees.filter(
+      (tree) => tree.id === "tree-in-cluster",
+    );
+    onlyInClusterSeed.media = onlyInClusterSeed.media.filter(
+      (media) => media.milestoneId === "milestone-in-cluster",
+    );
+    const onlyInCluster = createTestTreeHarness({
+      now: NOW,
+      seed: onlyInClusterSeed,
+      random: () => 0.99,
+    });
+    expect(
+      await onlyInCluster.lifecycle.claimNextJuryAssignment(STEWARD),
+    ).toEqual({
+      ok: false,
+      failure: "not_found",
+      status: 404,
+      message: "No jury assignments available",
+    });
+
+    // An expired planter flag no longer shares an *active* cluster key.
+    const expiredPlanter = createTestTreeHarness({
+      now: NOW,
+      seed: collusionClaimSeed({
+        stewardOverrides: {
+          collusionFlaggedUntil: daysFromNow(5),
+          collusionClusterKey: "shared-ring",
+        },
+        inClusterPlanterOverrides: {
+          collusionFlaggedUntil: daysFromNow(-1),
+          collusionClusterKey: "shared-ring",
+        },
+      }),
+      random: () => 0.99,
+    });
+    const expiredPlanterResult =
+      await expiredPlanter.lifecycle.claimNextJuryAssignment(STEWARD);
+    expect(expiredPlanterResult.ok).toBe(true);
+    if (!expiredPlanterResult.ok) return;
+    expect(
+      expiredPlanter.stores.juryAssignments.get(
+        expiredPlanterResult.assignmentId,
+      ),
+    ).toMatchObject({
+      isHoneypot: false,
+      milestoneId: "milestone-in-cluster",
     });
   });
 });

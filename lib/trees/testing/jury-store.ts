@@ -1,9 +1,9 @@
 import {
-  epochShareWeights,
   operationalPointsConfig,
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 
 import {
   checkMilestoneQuorum,
@@ -13,6 +13,7 @@ import {
   evaluateCollusionGuards,
   evaluateHoneypotOutcome,
   planMilestoneSettlement,
+  readMatchesPriorLandmark,
 } from "../rules";
 import type {
   ExifStatus,
@@ -52,6 +53,29 @@ function isEligibleJuror(user: InMemoryTreeUser, now: Date): boolean {
   }
   const suspendedUntil = user.stewardSuspendedUntil ?? null;
   return suspendedUntil === null || suspendedUntil.getTime() <= now.getTime();
+}
+
+function isCollusionFlagActive(
+  user: InMemoryTreeUser | undefined,
+  now: Date,
+): boolean {
+  const flaggedUntil = user?.collusionFlaggedUntil ?? null;
+  return flaggedUntil !== null && flaggedUntil.getTime() > now.getTime();
+}
+
+function sharesActiveCollusionClusterKey(
+  steward: InMemoryTreeUser,
+  planter: InMemoryTreeUser | undefined,
+  now: Date,
+): boolean {
+  if (!isCollusionFlagActive(steward, now) || !isCollusionFlagActive(planter, now)) {
+    return false;
+  }
+  const stewardClusterKey = steward.collusionClusterKey ?? null;
+  return (
+    stewardClusterKey !== null &&
+    (planter?.collusionClusterKey ?? null) === stewardClusterKey
+  );
 }
 
 function imagesForMilestone(state: InMemoryTreeState, milestoneId: string) {
@@ -98,6 +122,9 @@ function buildJuryDto(
     }
   }
   const exifStatus: ExifStatus = images[0]?.exifStatus ?? "UNKNOWN";
+  const captureWarnings = Array.from(
+    new Set(images.flatMap((item) => item.captureWarnings ?? [])),
+  );
   return {
     assignmentId,
     stage: target.stage,
@@ -108,6 +135,11 @@ function buildJuryDto(
     longitude: tree?.longitude ?? 0,
     exifStatus,
     contestReason: target.contestReason ?? null,
+    aiUnverifiedFlag: target.aiUnverifiedFlag === true,
+    captureWarnings,
+    gpsAccuracyMeters: images[0]?.gpsAccuracyMeters ?? null,
+    matchesPriorLandmark: readMatchesPriorLandmark(target.aiRawSignals),
+    hasLandmarkPhoto: images.some((item) => item.isLandmarkPhoto === true),
   };
 }
 
@@ -239,6 +271,9 @@ export function createInMemoryJuryStore(
               return false;
             }
             const planter = state.users.get(tree.planterId);
+            if (sharesActiveCollusionClusterKey(user, planter, now)) {
+              return false;
+            }
             const collusion = evaluateCollusionGuards({
               planterId: tree.planterId,
               planterUsername: planter?.username ?? "",
@@ -259,8 +294,11 @@ export function createInMemoryJuryStore(
 
         let selected: InMemoryTreeMilestone | null = null;
         let isHoneypot = false;
+        const honeypotRate = isCollusionFlagActive(user, now)
+          ? verificationV2Config.collusionFlaggedHoneypotRate
+          : verificationV2Config.honeypotRate;
         if (
-          input.random() < verificationV2Config.honeypotRate &&
+          input.random() < honeypotRate &&
           resolvedMilestones.length > 0
         ) {
           const index = Math.min(
@@ -323,6 +361,9 @@ export function createInMemoryJuryStore(
                 return false;
               }
               const planter = state.users.get(tree.planterId);
+              if (sharesActiveCollusionClusterKey(user, planter, now)) {
+                return false;
+              }
               const collusion = evaluateCollusionGuards({
                 planterId: tree.planterId,
                 planterUsername: planter?.username ?? "",
@@ -526,6 +567,9 @@ export function createInMemoryJuryStore(
           if (passed) {
             const openEpoch = findOpenEpoch(state);
             if (openEpoch) {
+              const openEpochWeights = resolveEpochWorkWeights(
+                openEpoch.workWeightsJson,
+              );
               applyEpochShares(
                 state,
                 [
@@ -535,7 +579,7 @@ export function createInMemoryJuryStore(
                     pool: "WORK",
                     sourceType: "HONEYPOT_PASS",
                     sourceId: assignment.id,
-                    shares: epochShareWeights.honeypotPass,
+                    shares: openEpochWeights.honeypotPass,
                   },
                 ],
                 now,

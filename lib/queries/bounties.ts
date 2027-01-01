@@ -106,6 +106,11 @@ export async function queryBountyHuntById(
         bountyClaimed: true,
         survival90SweptAt: true,
         survival365SweptAt: true,
+        taxRateApplied: true,
+        sweepEmptyTranchesToGlobal: true,
+        rolloverCycle: true,
+        rolledFromBountyId: true,
+        rolledFromStage: true,
         creator: {
           select: { username: true, id: true },
         },

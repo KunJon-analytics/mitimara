@@ -7,7 +7,7 @@ Release 1 (three-stage verification and survival check-ins) and Release 2 (28-da
 ## What Is Live
 
 - **Plant Trees:** Log a geolocated tree with a live photo and tree code, then confirm it through planting, 90-day, and one-year check-ins.
-- **Verify Nearby:** Neighbors within 2 km walk to a tree, take a fresh photo from within 150 m, and help confirm it. Rural and stalled cases escalate to a blind Steward Jury.
+- **Verify Nearby:** Neighbors within 2 km walk to a tree, take a fresh photo from within 50 m (up to 100 m when GPS accuracy is worse than 25 m), and help confirm it. Rural and stalled cases escalate to a blind Steward Jury.
 - **Fund Real Growth:** Inbound Pi splits 70/5/5/20 across the Planter / Verifier Rewards, Community Policing, Referral, and Platform Development Revenue Pots.
 - **28-Day Reward Epochs:** Up to 25% of each active Revenue Pot funds verified work, policing, and referral shares each epoch, with caps, minimum claims, and rollover published in `/docs`.
 - **Local Bounties & Survival Escrow:** Organizers fund geographically bounded tree drives. Deposits of 10 Pi or more split net escrow 30% / 35% / 35% across planting, 90-day, and 1-year survival tranches.

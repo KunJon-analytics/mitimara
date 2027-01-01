@@ -23,7 +23,7 @@ import {
   applyUserPoints,
   applyVerifierRewards,
   failure,
-  getOpenEpochId,
+  getOpenEpochContext,
   loadBountyRewards,
   loadBountyTrancheRewards,
   type SerializableRunner,
@@ -365,7 +365,9 @@ export function createReportStore(
       }
 
       const rewards = await loadBountyRewards(tx, tree.localBountyId);
-      const openEpochId = await getOpenEpochId(tx);
+      const openEpoch = await getOpenEpochContext(tx);
+      const openEpochId = openEpoch?.id ?? null;
+      const openEpochWeights = openEpoch?.workWeights ?? null;
       const targetMilestone = await loadSettledTargetMilestone(
         tx,
         tree.id,
@@ -406,6 +408,7 @@ export function createReportStore(
           : [];
       const snapshot: ReportResolutionSnapshot = {
         openEpochId,
+        openEpochWeights,
         report: {
           id: report.id,
           status: report.status,
@@ -514,7 +517,9 @@ export function createReportStore(
               pool: "POLICING" as const,
               sourceType: "DISPUTE_PANEL" as const,
               sourceId: report.id,
-              shares: epochShareWeights.disputePanel,
+              shares:
+                openEpochWeights?.disputePanel ??
+                epochShareWeights.disputePanel,
             }));
       await applyEpochShares(
         tx,

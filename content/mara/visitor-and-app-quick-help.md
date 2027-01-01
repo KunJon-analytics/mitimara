@@ -25,7 +25,7 @@ You do not need land to help. Checking a nearby tree by walking to it is one of 
 
 1. Open /app/verify-tree inside Pi Browser.
 2. Find trees within 2 km of where you are standing.
-3. Walk to the tree until you are within 150 m of it, then turn on location so the app can confirm where you are.
+3. Walk to the tree until you are within 50 m (up to 100 m when GPS accuracy is worse than 25 m) of it, then turn on location so the app can confirm where you are.
 4. Take a fresh live photo of the tree and its code and submit your honest check. Verifying stakes 3 base points, adjusted by your trust level and refunded when the tree is confirmed.
 
 See the live map at /trees to understand what planters submit.
@@ -53,7 +53,7 @@ Old points history, now read-only: /app/exchange/ecosystem. Points no longer con
 
 ## Camera, GPS, and browser problems
 
-- **"Location off" or photo rejected for place:** allow location permission for MitiMara in your browser or Pi Browser settings, then retry. Checkers must be within 150 m, confirmed by the server. Phone GPS alone jumping around is the most common cause.
+- **"Location off" or photo rejected for place:** allow location permission for MitiMara in your browser or Pi Browser settings, then retry. Checkers must be within 50 m (up to 100 m when GPS accuracy is worse than 25 m), confirmed by the server. Phone GPS alone jumping around is the most common cause.
 - **Photo will not upload:** use the live camera button (capture="environment"), not your gallery. Retake the photo in good light showing the tree and its code, and keep it under 8 MB. A photo rejected by the automatic pre-screen can be retaken free within 48 hours.
 - **Gallery photo buttons:** uploads from your photo gallery are not accepted for planting or checking. Open the in-app camera shutter instead.
 - **Pi payment buttons do nothing outside Pi Browser:** Pi payments only complete inside the Pi Browser. Outside Pi Browser you can still sign in with Pi Sign-In, browse /trees, /revenue-pots, /blog and /docs, and chat here. Then open the same page in Pi Browser to pay or claim rewards.

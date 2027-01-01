@@ -537,6 +537,7 @@ describe("local bounty creator self-dealing ban — Prisma adapters", () => {
     contextMock.on("milestoneVerification.findUnique", () => null);
     contextMock.on("milestoneVerification.count", () => 0);
     contextMock.on("media.findMany", () => []);
+    contextMock.on("media.findFirst", () => null);
 
     const contextStores = createPrismaTreeStores(contextMock.prisma);
     const context = await contextStores.lifecycle.getLocalVerificationContext(

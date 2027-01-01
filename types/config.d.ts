@@ -26,7 +26,10 @@ export type TreeLogicConfig = {
 
 export type LocalBountyLogicConfig = {
   minCreatorPoints: number;
+  minCreatorTrustScore: number;
   tax: number;
+  maxActiveQuickPlantingPer30d: number;
+  quickPlantingWindowDays: number;
 };
 
 export type TrustTierName =
@@ -43,6 +46,11 @@ export type MilestoneStageName =
 
 export type VerificationV2Config = {
   maxPhysicalVerifyMeters: number;
+  adaptiveMaxPhysicalVerifyMeters: number;
+  adaptiveGpsAccuracyThresholdMeters: number;
+  minTreeSpacingMeters: number;
+  sparseAreaVerifierRadiusMeters: number;
+  maxTravelSpeedKmh: number;
   maxExifDistanceMeters: number;
   maxExifAgeHours: number;
   maxCaptureSkewMinutes: number;
@@ -57,10 +65,18 @@ export type VerificationV2Config = {
   maxPairwiseVerifications30d: number;
   aiRejectConfidenceThreshold: number;
   aiRejectGraceHours: number;
+  aiScreenMaxAttempts: number;
+  aiScreenTimeoutMs: number;
   unresolvedJuryExpiryDays: number;
   disputePanelSize: number;
   disputePanelTimeoutHours: number;
   highValueBountyAdminThresholdPi: number;
+  collusionClusterMinSize: number;
+  collusionClusterMaxSize: number;
+  collusionClusterInternalRatio: number;
+  collusionClusterFlagDays: number;
+  collusionFlaggedHoneypotRate: number;
+  collusionFlaggedJuryRouteRate: number;
 };
 
 export type SurvivalWindowConfig = {
@@ -98,6 +114,9 @@ export type EpochShareWeights = {
   planting: number;
   survival90d: number;
   survival365d: number;
+  localVerifyPlanting: number;
+  localVerifySurvival: number;
+  /** Legacy alias kept for compatibility with pre-Phase-2 snapshots/callers. */
   localVerify: number;
   juryVerify: number;
   honeypotPass: number;
@@ -122,6 +141,10 @@ export type SurvivalEscrowConfig = {
   trancheFractions: Record<MilestoneStageName, number>;
   day90UnlockOffsetDays: number;
   day365UnlockOffsetDays: number;
+  maxRolloverCycles: number;
+  minRolloverPi: number;
+  minRolloverWindowDays: number;
+  maxRolloverWindowDays: number;
 };
 
 export type TrustTierRule = {

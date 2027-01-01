@@ -169,6 +169,7 @@ export function createInMemoryWorkersStore(
           treeMilestones(state, tree.id).some(
             (milestone) =>
               milestone.status === "AI_SCREENING" ||
+              milestone.status === "AI_PENDING_RETRY" ||
               milestone.status === "OPEN_JURY",
           )
         ) {

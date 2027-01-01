@@ -5,7 +5,9 @@ import type {
   LocalBountyMode,
   MilestoneStage,
 } from "@/generated/prisma/enums";
+import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
+import type { EpochShareWeights } from "@/types/config";
 
 import {
   EDITABLE_TREE_STATUSES,
@@ -152,15 +154,33 @@ export async function loadBountyTrancheRewards(
   return rewards;
 }
 
-export async function getOpenEpochId(
+export type OpenEpochContext = Readonly<{
+  id: string;
+  workWeights: EpochShareWeights;
+}>;
+
+export async function getOpenEpochContext(
   tx: Prisma.TransactionClient,
-): Promise<string | null> {
+): Promise<OpenEpochContext | null> {
   const epoch = await tx.rewardEpoch.findFirst({
     where: { status: "OPEN" },
     orderBy: { epochNumber: "desc" },
-    select: { id: true },
+    select: { id: true, workWeightsJson: true },
   });
-  return epoch?.id ?? null;
+  if (!epoch) {
+    return null;
+  }
+  return {
+    id: epoch.id,
+    workWeights: resolveEpochWorkWeights(epoch.workWeightsJson),
+  };
+}
+
+export async function getOpenEpochId(
+  tx: Prisma.TransactionClient,
+): Promise<string | null> {
+  const context = await getOpenEpochContext(tx);
+  return context?.id ?? null;
 }
 
 export async function applyEpochShares(

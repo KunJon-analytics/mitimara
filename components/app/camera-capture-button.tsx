@@ -25,6 +25,9 @@ export type CapturedPhoto = {
   capturedLat: number;
   capturedLng: number;
   capturedAt: string;
+  gpsAccuracyMeters?: number | null;
+  gpsAltitudeMeters?: number | null;
+  gpsSpeedMps?: number | null;
 };
 
 type CameraCaptureButtonProps = {
@@ -46,9 +49,16 @@ type CloudinaryUploadResponse = {
   error?: { message?: string };
 };
 
+function finiteOrNull(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 function getShutterPosition(): Promise<{
   latitude: number;
   longitude: number;
+  gpsAccuracyMeters: number | null;
+  gpsAltitudeMeters: number | null;
+  gpsSpeedMps: number | null;
 }> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -61,6 +71,9 @@ function getShutterPosition(): Promise<{
         resolve({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
+          gpsAccuracyMeters: finiteOrNull(position.coords.accuracy),
+          gpsAltitudeMeters: finiteOrNull(position.coords.altitude),
+          gpsSpeedMps: finiteOrNull(position.coords.speed),
         });
       },
       (geoError) => {
@@ -226,6 +239,9 @@ export default function CameraCaptureButton({
         capturedLat: position.latitude,
         capturedLng: position.longitude,
         capturedAt,
+        gpsAccuracyMeters: position.gpsAccuracyMeters,
+        gpsAltitudeMeters: position.gpsAltitudeMeters,
+        gpsSpeedMps: position.gpsSpeedMps,
       });
     } catch (error) {
       reportError(

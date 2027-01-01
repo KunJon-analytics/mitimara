@@ -10,6 +10,7 @@ import type {
   PaymentFailure,
   Settled,
 } from "@/lib/payments/types";
+import type { EpochShareWeights } from "@/types/config";
 
 export type {
   EpochPayoutStatus,
@@ -57,11 +58,40 @@ export type EpochUserShare = Readonly<{
   shares: number;
 }>;
 
+export type RewardEpochSnapshotColumns = Readonly<{
+  workCapPerSharePi: number | null;
+  policingCapPerSharePi: number | null;
+  referralCapPerSharePi: number | null;
+  minPotPi: number | null;
+  potReleaseFraction: number | null;
+  concentrationCap: number | null;
+  concentrationMinEarners: number | null;
+  minClaimPi: number | null;
+  claimExpiryDays: number | null;
+  epochDurationDays: number | null;
+  workWeightsJson: unknown;
+}>;
+
+export type EpochRuleSnapshot = Readonly<{
+  workCapPerSharePi: number;
+  policingCapPerSharePi: number;
+  referralCapPerSharePi: number;
+  minPotPi: number;
+  potReleaseFraction: number;
+  concentrationCap: number;
+  concentrationMinEarners: number;
+  minClaimPi: number;
+  claimExpiryDays: number;
+  epochDurationDays: number;
+  workWeightsJson: EpochShareWeights;
+}>;
+
 export type EpochPoolSettlementInput = Readonly<{
   pool: EpochPool;
   budgetPi: number;
   userShares: readonly EpochUserShare[];
   expiresAt: Date;
+  ruleSnapshot?: EpochRuleSnapshot;
 }>;
 
 export type EpochPayoutClaimPlan = Readonly<{
@@ -130,7 +160,8 @@ export type EpochActiveEpochSnapshot = Readonly<{
   workBudgetPi: number;
   policingBudgetPi: number;
   referralBudgetPi: number;
-}>;
+}> &
+  Partial<RewardEpochSnapshotColumns>;
 
 export type EpochActiveSummaryClaim = Readonly<{
   id: string;
@@ -208,7 +239,8 @@ export type EpochDueEpochRecord = Readonly<{
   workBudgetPi: number;
   policingBudgetPi: number;
   referralBudgetPi: number;
-}>;
+}> &
+  Partial<RewardEpochSnapshotColumns>;
 
 export type EpochActiveShareRecord = Readonly<{
   userId: string;

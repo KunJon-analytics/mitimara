@@ -34,7 +34,7 @@ describe("submitJuryVote server action masking", () => {
     releaseJuryAssignmentMock.mockReset();
   });
 
-  it("claimJuryAssignment returns contestReason and omits aiSummary", async () => {
+  it("claimJuryAssignment returns contestReason, neutral forensic fields, and omits sensitive fields", async () => {
     const expiresAt = new Date("2027-01-20T12:00:00.000Z");
     claimNextJuryAssignmentMock.mockResolvedValueOnce({
       ok: true,
@@ -47,6 +47,11 @@ describe("submitJuryVote server action masking", () => {
       longitude: 2.5,
       exifStatus: "STRIPPED",
       contestReason: "Sapling visible behind fence",
+      aiUnverifiedFlag: true,
+      captureWarnings: ["EXIF_STRIPPED", "ZERO_GPS_ACCURACY"],
+      gpsAccuracyMeters: 35,
+      matchesPriorLandmark: false,
+      hasLandmarkPhoto: true,
     });
 
     const result = await claimJuryAssignment({ accessToken: "token" });
@@ -63,10 +68,23 @@ describe("submitJuryVote server action masking", () => {
         longitude: 2.5,
         exifStatus: "STRIPPED",
         contestReason: "Sapling visible behind fence",
+        aiUnverifiedFlag: true,
+        captureWarnings: ["EXIF_STRIPPED", "ZERO_GPS_ACCURACY"],
+        gpsAccuracyMeters: 35,
+        matchesPriorLandmark: false,
+        hasLandmarkPhoto: true,
       },
     });
     if (!result.success) return;
-    expect(result.assignment).not.toHaveProperty("aiSummary");
+    for (const omitted of [
+      "aiSummary",
+      "aiVerdict",
+      "isHoneypot",
+      "planter",
+      "planterId",
+    ]) {
+      expect(result.assignment).not.toHaveProperty(omitted);
+    }
   });
 
   it("releaseJuryAssignment returns inactive for stale or missing leases", async () => {

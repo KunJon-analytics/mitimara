@@ -32,6 +32,7 @@ import {
 } from "@/lib/payments/rules/memos";
 import { floorToStroops } from "@/lib/payments/rules/u2a";
 import { cn } from "@/lib/utils";
+import { BountyModeBadge } from "../../_components/bounty-mode-badge";
 
 type DepositBountyProps = ButtonProps & {
   amount: number;
@@ -72,8 +73,6 @@ const DepositBountyModal = ({
   const feePercent = Math.round(taxRate * 100);
   const tax = floorToStroops(amount * taxRate);
   const netEscrow = floorToStroops(amount - tax);
-  const modeLabel =
-    mode === "SURVIVAL_ESCROW" ? "Staged survival payouts" : "Quick payout";
 
   const onCopyPageUrl = async () => {
     try {
@@ -183,7 +182,7 @@ const DepositBountyModal = ({
                 Payout Style
               </dt>
               <dd className="mt-1 font-semibold text-foreground">
-                {modeLabel}
+                <BountyModeBadge mode={mode} className="w-fit" />
               </dd>
             </div>
             <div className="rounded-lg border border-border bg-muted/40 p-3">

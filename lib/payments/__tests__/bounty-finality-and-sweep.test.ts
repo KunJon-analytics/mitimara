@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { localBountyLogicConfig, survivalWindowConfig } from "@/config/rules";
+import {
+  localBountyLogicConfig,
+  survivalEscrowConfig,
+  survivalWindowConfig,
+} from "@/config/rules";
 import {
   buildPendingBountyStageTreesWhere,
   decideBountyClaim,
@@ -25,6 +29,7 @@ describe("bounty finality constants and rules", () => {
     );
     expect([...IN_VERIFICATION_MILESTONE_STATUSES]).toEqual([
       "AI_SCREENING",
+      "AI_PENDING_RETRY",
       "AI_REJECTED",
       "OPEN_LOCAL",
       "OPEN_JURY",
@@ -858,6 +863,43 @@ describe("buildPendingBountyStageTreesWhere", () => {
     expect(matchesStage(legacyWithMilestone, "SURVIVAL_90D")).toBe(false);
     expect(matchesStage(legacyWithMilestone, "SURVIVAL_365D")).toBe(false);
   });
+
+  it("holds PLANTING, SURVIVAL_90D, and SURVIVAL_365D sweeps while an AI_PENDING_RETRY milestone is unresolved", () => {
+    for (const stage of [
+      "PLANTING",
+      "SURVIVAL_90D",
+      "SURVIVAL_365D",
+    ] as const) {
+      const tree: TestTree = {
+        localBountyId: "bounty-1",
+        milestones: [{ stage, status: "AI_PENDING_RETRY" }],
+      };
+      expect(matchesStage(tree, stage), stage).toBe(true);
+    }
+
+    expect(
+      matchesStage(
+        {
+          localBountyId: "bounty-1",
+          milestones: [
+            { stage: "PLANTING", status: "AI_PENDING_RETRY" },
+          ],
+        },
+        "SURVIVAL_90D",
+      ),
+    ).toBe(true);
+    expect(
+      matchesStage(
+        {
+          localBountyId: "bounty-1",
+          milestones: [
+            { stage: "SURVIVAL_90D", status: "AI_PENDING_RETRY" },
+          ],
+        },
+        "SURVIVAL_365D",
+      ),
+    ).toBe(true);
+  });
 });
 
 type SweepSeedBounty = {
@@ -867,8 +909,47 @@ type SweepSeedBounty = {
   paymentId: string | null;
   mode: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
   endDate: Date;
+  startDate?: Date;
+  title?: string;
+  description?: string | null;
+  radius?: number;
+  centerLatitude?: number;
+  centerLongitude?: number;
+  location?: string | null;
+  creatorId?: string;
   survival90SweptAt?: Date | null;
   survival365SweptAt?: Date | null;
+  sweepEmptyTranchesToGlobal?: boolean;
+  rolloverCycle?: number;
+  maxRolloverCycles?: number;
+  taxRateApplied?: number;
+  rolledFromBountyId?: string | null;
+  rolledFromStage?: "PLANTING" | "SURVIVAL_90D" | "SURVIVAL_365D" | null;
+};
+
+type SweepBountyRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  totalBounty: number;
+  bountyClaimed: number;
+  paymentId: string | null;
+  creatorId: string;
+  mode: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
+  endDate: Date;
+  startDate: Date;
+  radius: number;
+  centerLatitude: number;
+  centerLongitude: number;
+  location: string | null;
+  survival90SweptAt: Date | null;
+  survival365SweptAt: Date | null;
+  sweepEmptyTranchesToGlobal: boolean;
+  rolloverCycle: number;
+  maxRolloverCycles: number;
+  taxRateApplied: number;
+  rolledFromBountyId: string | null;
+  rolledFromStage: "PLANTING" | "SURVIVAL_90D" | "SURVIVAL_365D" | null;
 };
 
 type SweepSeedTranche = {
@@ -897,9 +978,25 @@ function createSweepPrisma(seed: {
   trees?: TestTree[];
   pots: Record<string, number>;
 }) {
-  const bounties = seed.bounties.map((bounty) => ({
+  const bounties: SweepBountyRow[] = seed.bounties.map((bounty) => ({
+    title: "Bounty",
+    description: null,
+    radius: 5,
+    centerLatitude: 0,
+    centerLongitude: 0,
+    location: null,
+    creatorId: "creator-1",
+    sweepEmptyTranchesToGlobal: false,
+    rolloverCycle: 0,
+    maxRolloverCycles: 2,
+    taxRateApplied: 0.1,
+    rolledFromBountyId: null,
+    rolledFromStage: null,
     ...bounty,
     endDate: new Date(bounty.endDate.getTime()),
+    startDate: bounty.startDate
+      ? new Date(bounty.startDate.getTime())
+      : new Date(bounty.endDate.getTime() - 30 * DAY_MS),
     survival90SweptAt: bounty.survival90SweptAt
       ? new Date(bounty.survival90SweptAt.getTime())
       : null,
@@ -920,9 +1017,10 @@ function createSweepPrisma(seed: {
   const pots = new Map(Object.entries(seed.pots));
   const transactionCalls: unknown[] = [];
 
-  const cloneBounty = (bounty: (typeof bounties)[number]) => ({
+  const cloneBounty = (bounty: SweepBountyRow): SweepBountyRow => ({
     ...bounty,
     endDate: new Date(bounty.endDate.getTime()),
+    startDate: new Date(bounty.startDate.getTime()),
     survival90SweptAt: bounty.survival90SweptAt
       ? new Date(bounty.survival90SweptAt.getTime())
       : null,
@@ -932,7 +1030,7 @@ function createSweepPrisma(seed: {
   });
 
   const matchesBountyWhere = (
-    bounty: (typeof bounties)[number],
+    bounty: SweepBountyRow,
     where: Record<string, unknown>,
   ): boolean => {
     if (where.id !== undefined) {
@@ -1014,6 +1112,64 @@ function createSweepPrisma(seed: {
         const bounty = bounties.find((item) => item.id === args.where.id);
         return bounty ? cloneBounty(bounty) : null;
       }),
+      create: vi.fn(
+        async (args: {
+          data: Partial<SweepBountyRow> & { id?: string };
+        }) => {
+          const data = args.data;
+          if (
+            data.rolledFromBountyId &&
+            data.rolledFromStage &&
+            bounties.some(
+              (item) =>
+                item.rolledFromBountyId === data.rolledFromBountyId &&
+                item.rolledFromStage === data.rolledFromStage,
+            )
+          ) {
+            throw Object.assign(new Error("Unique constraint failed"), {
+              code: "P2002",
+            });
+          }
+          const row: SweepBountyRow = {
+            id:
+              typeof data.id === "string"
+                ? data.id
+                : `rollover-${bounties.length + 1}`,
+            title: data.title ?? "Bounty",
+            description: data.description ?? null,
+            totalBounty: data.totalBounty ?? 0,
+            bountyClaimed: data.bountyClaimed ?? 0,
+            paymentId: data.paymentId ?? null,
+            creatorId: data.creatorId ?? "creator-1",
+            mode: data.mode ?? "SURVIVAL_ESCROW",
+            endDate: data.endDate
+              ? new Date(data.endDate.getTime())
+              : new Date(0),
+            startDate: data.startDate
+              ? new Date(data.startDate.getTime())
+              : new Date(0),
+            radius: data.radius ?? 5,
+            centerLatitude: data.centerLatitude ?? 0,
+            centerLongitude: data.centerLongitude ?? 0,
+            location: data.location ?? null,
+            survival90SweptAt: data.survival90SweptAt
+              ? new Date(data.survival90SweptAt.getTime())
+              : null,
+            survival365SweptAt: data.survival365SweptAt
+              ? new Date(data.survival365SweptAt.getTime())
+              : null,
+            sweepEmptyTranchesToGlobal:
+              data.sweepEmptyTranchesToGlobal ?? false,
+            rolloverCycle: data.rolloverCycle ?? 0,
+            maxRolloverCycles: data.maxRolloverCycles ?? 2,
+            taxRateApplied: data.taxRateApplied ?? 0.1,
+            rolledFromBountyId: data.rolledFromBountyId ?? null,
+            rolledFromStage: data.rolledFromStage ?? null,
+          };
+          bounties.push(row);
+          return cloneBounty(row);
+        },
+      ),
       updateMany: vi.fn(
         async (args: {
           where: Record<string, unknown>;
@@ -1255,6 +1411,7 @@ describe("sweepExpiredBountyTranches finality, empty tranches, dust, and QUICK_P
           paymentId: "pay-fund",
           mode: "SURVIVAL_ESCROW",
           endDate: new Date(NOW.getTime() - 121 * DAY_MS),
+          sweepEmptyTranchesToGlobal: true,
         },
       ],
       tranches: [
@@ -1826,6 +1983,7 @@ describe("sweepExpiredBountyTranches finality, empty tranches, dust, and QUICK_P
           paymentId: "pay-fund",
           mode: "SURVIVAL_ESCROW",
           endDate: new Date(NOW.getTime() - 121 * DAY_MS),
+          sweepEmptyTranchesToGlobal: true,
         },
       ],
       tranches: [
@@ -1898,5 +2056,550 @@ describe("sweepExpiredBountyTranches finality, empty tranches, dust, and QUICK_P
     expect(fake.bounties[0]?.bountyClaimed).toBeLessThanOrEqual(100);
     expect(fake.pots.get(POT_NAME)).toBe(0);
     expect(fake.prisma.pot.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("Auto-Replant Rollover default", () => {
+  const PARENT_END_DATE = new Date(NOW.getTime() - 121 * DAY_MS);
+  const PARENT_START_DATE = new Date(
+    PARENT_END_DATE.getTime() - 30 * DAY_MS,
+  );
+
+  function rolloverSeed(
+    overrides: Partial<SweepSeedBounty> = {},
+  ): SweepSeedBounty {
+    return {
+      id: "parent-1",
+      title: "Nairobi Green Belt",
+      description: "Plant trees together",
+      radius: 12,
+      centerLatitude: -1.2921,
+      centerLongitude: 36.8219,
+      location: "Nairobi",
+      creatorId: "creator-1",
+      totalBounty: 100,
+      bountyClaimed: 37,
+      paymentId: "pay-fund",
+      mode: "SURVIVAL_ESCROW",
+      startDate: PARENT_START_DATE,
+      endDate: PARENT_END_DATE,
+      sweepEmptyTranchesToGlobal: false,
+      rolloverCycle: 0,
+      maxRolloverCycles: survivalEscrowConfig.maxRolloverCycles,
+      taxRateApplied: localBountyLogicConfig.tax,
+      ...overrides,
+    };
+  }
+
+  function plantingClaimedTranche(localBountyId = "parent-1") {
+    return {
+      id: `${localBountyId}-planting-claimed`,
+      localBountyId,
+      stage: "PLANTING" as const,
+      treesPlanted: 1,
+      treesVerified: 0,
+      isClaimed: true,
+      claimedAmount: 27,
+    };
+  }
+
+  it("rolls an empty SURVIVAL_90D tranche into a tax-exempt child without crediting treeRewardPot", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [rolloverSeed()],
+      tranches: [plantingClaimedTranche()],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 1,
+      swept365Count: 0,
+      rolledOver90Count: 1,
+      rolledOver365Count: 0,
+      totalSweptPi: 0,
+      totalRolledOverPi: 31.5,
+    });
+    const parent = fake.bounties.find((item) => item.id === "parent-1");
+    expect(parent).toMatchObject({
+      bountyClaimed: 68.5,
+      survival90SweptAt: NOW,
+      survival365SweptAt: null,
+    });
+    expect(parent?.endDate).toEqual(PARENT_END_DATE);
+    expect(fake.pots.get(POT_NAME)).toBe(5);
+    expect(fake.prisma.pot.updateMany).not.toHaveBeenCalled();
+    expect(fake.bounties).toHaveLength(2);
+
+    const child = fake.bounties.find(
+      (item) => item.rolledFromBountyId === "parent-1",
+    );
+    expect(child).toMatchObject({
+      title: "Nairobi Green Belt (Replant #1)",
+      description: "Plant trees together",
+      totalBounty: 31.5,
+      bountyClaimed: 0,
+      mode: "SURVIVAL_ESCROW",
+      paymentId: "rollover:parent-1:SURVIVAL_90D",
+      creatorId: "creator-1",
+      radius: 12,
+      centerLatitude: -1.2921,
+      centerLongitude: 36.8219,
+      location: "Nairobi",
+      sweepEmptyTranchesToGlobal: false,
+      rolloverCycle: 1,
+      maxRolloverCycles: 2,
+      rolledFromBountyId: "parent-1",
+      rolledFromStage: "SURVIVAL_90D",
+      taxRateApplied: 0,
+      survival90SweptAt: null,
+      survival365SweptAt: null,
+    });
+    expect(child?.startDate).toEqual(NOW);
+    expect(
+      (child?.endDate.getTime() ?? 0) -
+        (child?.startDate.getTime() ?? 0),
+    ).toBe(30 * DAY_MS);
+  });
+
+  it("is strictly idempotent across repeat sweep runs", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [rolloverSeed()],
+      tranches: [plantingClaimedTranche()],
+      pots: { [POT_NAME]: 5 },
+    });
+    const options = {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    };
+
+    const first = await sweepExpiredBountyTranches(
+      fake.prisma as never,
+      options,
+    );
+    expect(first.rolledOver90Count).toBe(1);
+    const bountyCountAfterFirst = fake.bounties.length;
+    expect(bountyCountAfterFirst).toBe(2);
+
+    const second = await sweepExpiredBountyTranches(
+      fake.prisma as never,
+      options,
+    );
+    expect(second).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 0,
+      swept365Count: 0,
+      rolledOver90Count: 0,
+      rolledOver365Count: 0,
+      totalSweptPi: 0,
+      totalRolledOverPi: 0,
+    });
+    expect(fake.bounties).toHaveLength(bountyCountAfterFirst);
+    expect(
+      fake.bounties.find((item) => item.id === "parent-1")?.bountyClaimed,
+    ).toBe(68.5);
+    expect(fake.pots.get(POT_NAME)).toBe(5);
+  });
+
+  it("pays 100% of a tax-exempt child totalBounty across 30/35/35 tranches (zero double-taxation)", () => {
+    const childTotalBounty = 31.5;
+    const endDate = new Date(NOW.getTime() - 411 * DAY_MS);
+    const stageCases = [
+      { stage: "PLANTING" as const, expected: 9.45 },
+      { stage: "SURVIVAL_90D" as const, expected: 11.025 },
+      { stage: "SURVIVAL_365D" as const, expected: 11.025 },
+    ];
+
+    let sum = 0;
+    for (const { stage, expected } of stageCases) {
+      const snapshot: SurvivalTrancheClaimSnapshot = {
+        reward: {
+          id: `tranche-${stage}`,
+          userId: CALLER.id,
+          uid: CALLER.uid,
+          stage,
+          isClaimed: false,
+          treesPlanted: 1,
+          treesVerified: 0,
+          claimedAmount: null,
+          bounty: {
+            id: "child-1",
+            totalBounty: childTotalBounty,
+            bountyClaimed: 0,
+            paymentId: "rollover:parent-1:SURVIVAL_90D",
+            mode: "SURVIVAL_ESCROW",
+            endDate,
+            survival90SweptAt: null,
+            survival365SweptAt: null,
+            taxRateApplied: 0,
+            stageRewards: [
+              {
+                userId: CALLER.id,
+                treesPlanted: 1,
+                treesVerified: 0,
+                isClaimed: false,
+                claimedAmount: null,
+              },
+            ],
+          },
+        },
+      };
+      const decision = decideSurvivalTrancheClaim(snapshot, CALLER.id, NOW);
+      expect(decision).toEqual({
+        action: "claim",
+        amount: expected,
+        uid: CALLER.uid,
+      });
+      if (decision.action === "claim") {
+        sum += decision.amount;
+      }
+    }
+    expect(sum).toBeCloseTo(childTotalBounty, 7);
+  });
+
+  it("sweeps a cycle-2 child survival tranche cleanly to the global treeRewardPot", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        rolloverSeed({
+          id: "child-2",
+          title: "Replanted Drive",
+          totalBounty: 31.5,
+          bountyClaimed: 0,
+          paymentId: "rollover:parent-1:SURVIVAL_90D",
+          rolloverCycle: 2,
+          rolledFromBountyId: "parent-1",
+          rolledFromStage: "SURVIVAL_90D",
+          taxRateApplied: 0,
+        }),
+      ],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 1,
+      swept90Count: 1,
+      swept365Count: 0,
+      rolledOver90Count: 0,
+      rolledOver365Count: 0,
+    });
+    expect(result.totalSweptPi).toBeCloseTo(20.475, 7);
+    expect(result.totalRolledOverPi).toBe(0);
+    expect(fake.bounties).toHaveLength(1);
+    expect(fake.bounties[0]).toMatchObject({
+      bountyClaimed: 20.475,
+      survival90SweptAt: NOW,
+      survival365SweptAt: null,
+    });
+    expect(fake.pots.get(POT_NAME)).toBeCloseTo(25.475, 7);
+  });
+
+  it("sweeps directly to treeRewardPot when sweepEmptyTranchesToGlobal is opted in", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        rolloverSeed({ sweepEmptyTranchesToGlobal: true }),
+      ],
+      tranches: [plantingClaimedTranche()],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 0,
+      swept90Count: 1,
+      rolledOver90Count: 0,
+      totalSweptPi: 31.5,
+      totalRolledOverPi: 0,
+    });
+    expect(fake.bounties).toHaveLength(1);
+    expect(fake.pots.get(POT_NAME)).toBeCloseTo(36.5, 7);
+    expect(fake.bounties[0]).toMatchObject({
+      bountyClaimed: 68.5,
+      survival90SweptAt: NOW,
+    });
+  });
+
+  it("sweeps sub-1-Pi dust directly to treeRewardPot without spawning a child", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [
+        rolloverSeed({
+          id: "dust-parent",
+          totalBounty: 2,
+          bountyClaimed: 0.2,
+          sweepEmptyTranchesToGlobal: false,
+        }),
+      ],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      sweptPlantingCount: 1,
+      swept90Count: 1,
+      rolledOver90Count: 0,
+      totalRolledOverPi: 0,
+    });
+    expect(result.totalSweptPi).toBeCloseTo(1.17, 7);
+    expect(fake.bounties).toHaveLength(1);
+    expect(fake.pots.get(POT_NAME)).toBeCloseTo(6.17, 7);
+    expect(fake.bounties[0]?.bountyClaimed).toBeCloseTo(1.37, 7);
+  });
+
+  it("does not roll over a stage with active claimed rows and sweeps its remainder to global", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [rolloverSeed({ bountyClaimed: 47 })],
+      tranches: [
+        plantingClaimedTranche(),
+        {
+          id: "survival-90-claimed",
+          localBountyId: "parent-1",
+          stage: "SURVIVAL_90D",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 10,
+        },
+      ],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      swept90Count: 1,
+      rolledOver90Count: 0,
+      totalSweptPi: 21.5,
+      totalRolledOverPi: 0,
+    });
+    expect(fake.bounties).toHaveLength(1);
+    expect(fake.pots.get(POT_NAME)).toBeCloseTo(26.5, 7);
+  });
+
+  it("sweeps all-claimed tranche dust directly to treeRewardPot", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [rolloverSeed({ bountyClaimed: 68 })],
+      tranches: [
+        plantingClaimedTranche(),
+        {
+          id: "survival-90-claimed",
+          localBountyId: "parent-1",
+          stage: "SURVIVAL_90D",
+          treesPlanted: 1,
+          treesVerified: 0,
+          isClaimed: true,
+          claimedAmount: 31,
+        },
+      ],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      swept90Count: 1,
+      rolledOver90Count: 0,
+      totalRolledOverPi: 0,
+    });
+    expect(result.totalSweptPi).toBeCloseTo(0.5, 7);
+    expect(fake.bounties).toHaveLength(1);
+    expect(fake.pots.get(POT_NAME)).toBeCloseTo(5.5, 7);
+    expect(fake.bounties[0]?.bountyClaimed).toBeCloseTo(68.5, 7);
+  });
+
+  it("clamps replant child windows to 14-90 days and safely truncates titles to 60 chars", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const longTitle = "A".repeat(60);
+    const fake = createSweepPrisma({
+      bounties: [
+        rolloverSeed({
+          id: "short-window",
+          title: longTitle,
+          startDate: new Date(PARENT_END_DATE.getTime() - 5 * DAY_MS),
+        }),
+        rolloverSeed({
+          id: "long-window",
+          title: "Long Drive",
+          startDate: new Date(PARENT_END_DATE.getTime() - 180 * DAY_MS),
+        }),
+      ],
+      tranches: [
+        plantingClaimedTranche("short-window"),
+        plantingClaimedTranche("long-window"),
+      ],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result).toMatchObject({
+      rolledOver90Count: 2,
+      totalRolledOverPi: 63,
+      totalSweptPi: 0,
+    });
+    const shortChild = fake.bounties.find(
+      (item) => item.rolledFromBountyId === "short-window",
+    );
+    expect(shortChild?.title.length).toBeLessThanOrEqual(60);
+    expect(shortChild?.title).toContain("(Replant #1)");
+    expect(
+      (shortChild?.endDate.getTime() ?? 0) -
+        (shortChild?.startDate.getTime() ?? 0),
+    ).toBe(survivalEscrowConfig.minRolloverWindowDays * DAY_MS);
+
+    const longChild = fake.bounties.find(
+      (item) => item.rolledFromBountyId === "long-window",
+    );
+    expect(
+      (longChild?.endDate.getTime() ?? 0) -
+        (longChild?.startDate.getTime() ?? 0),
+    ).toBe(survivalEscrowConfig.maxRolloverWindowDays * DAY_MS);
+  });
+
+  it("claims all 3 tranches of a tax-exempt rollover child for 100% payout with zero double-taxation", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const fake = createSweepPrisma({
+      bounties: [rolloverSeed()],
+      tranches: [plantingClaimedTranche()],
+      pots: { [POT_NAME]: 0 },
+    });
+
+    const swept = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+    const child = fake.bounties.find(
+      (item) => item.rolledFromBountyId === "parent-1",
+    );
+    expect(child).toBeDefined();
+    if (!child) return;
+    expect(child.taxRateApplied).toBe(0);
+    expect(swept.totalRolledOverPi).toBeCloseTo(child.totalBounty, 7);
+
+    const claimTime = new Date(child.endDate.getTime() + 411 * DAY_MS);
+    let bountyClaimed = 0;
+    const stageClaims: { stage: "PLANTING" | "SURVIVAL_90D" | "SURVIVAL_365D"; amount: number }[] = [];
+
+    for (const stage of [
+      "PLANTING",
+      "SURVIVAL_90D",
+      "SURVIVAL_365D",
+    ] as const) {
+      const snapshot: SurvivalTrancheClaimSnapshot = {
+        reward: {
+          id: `child-${stage}`,
+          userId: CALLER.id,
+          uid: CALLER.uid,
+          stage,
+          isClaimed: false,
+          treesPlanted: 1,
+          treesVerified: 0,
+          claimedAmount: null,
+          bounty: {
+            id: child.id,
+            totalBounty: child.totalBounty,
+            bountyClaimed,
+            paymentId: child.paymentId,
+            mode: "SURVIVAL_ESCROW",
+            endDate: child.endDate,
+            survival90SweptAt: null,
+            survival365SweptAt: null,
+            taxRateApplied: 0,
+            stageRewards: [
+              {
+                userId: CALLER.id,
+                treesPlanted: 1,
+                treesVerified: 0,
+                isClaimed: false,
+                claimedAmount: null,
+              },
+            ],
+          },
+        },
+      };
+      const decision = decideSurvivalTrancheClaim(
+        snapshot,
+        CALLER.id,
+        claimTime,
+      );
+      expect(decision, stage).toMatchObject({ action: "claim" });
+      if (decision.action === "claim") {
+        stageClaims.push({ stage, amount: decision.amount });
+        bountyClaimed += decision.amount;
+      }
+    }
+
+    expect(stageClaims.map((item) => item.stage)).toEqual([
+      "PLANTING",
+      "SURVIVAL_90D",
+      "SURVIVAL_365D",
+    ]);
+    const totalPaid = stageClaims.reduce(
+      (sum, item) => sum + item.amount,
+      0,
+    );
+    expect(totalPaid).toBeCloseTo(child.totalBounty, 7);
+    expect(bountyClaimed).toBeCloseTo(child.totalBounty, 7);
+    expect(stageClaims[0]?.amount).toBeCloseTo(child.totalBounty * 0.3, 7);
+    expect(stageClaims[1]?.amount).toBeCloseTo(child.totalBounty * 0.35, 7);
+    expect(stageClaims[2]?.amount).toBeCloseTo(child.totalBounty * 0.35, 7);
   });
 });

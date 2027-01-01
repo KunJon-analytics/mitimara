@@ -1,19 +1,34 @@
 import { endOfDay, startOfDay } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  requireCaller: vi.fn(),
-  userUpdate: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  const userFindUnique = vi.fn();
+  const localBountyCount = vi.fn();
+  const userUpdate = vi.fn();
+  const transaction = vi.fn();
+  const prisma = {
+    user: { findUnique: userFindUnique, update: userUpdate },
+    localBounty: { count: localBountyCount },
+    $transaction: transaction,
+  };
+  return {
+    requireCaller: vi.fn(),
+    userFindUnique,
+    localBountyCount,
+    userUpdate,
+    transaction,
+    prisma,
+    revalidatePath: vi.fn(),
+  };
+});
 
 vi.mock("@/lib/auth", () => ({
   requireCaller: mocks.requireCaller,
 }));
 
 vi.mock("@/lib/prisma", () => ({
-  default: { user: { update: mocks.userUpdate } },
-  prisma: { user: { update: mocks.userUpdate } },
+  default: mocks.prisma,
+  prisma: mocks.prisma,
 }));
 
 vi.mock("next/cache", () => ({
@@ -21,7 +36,11 @@ vi.mock("next/cache", () => ({
 }));
 
 import { createBounty } from "@/actions/local-bounty/create-bounty";
-import { MAX_LOCAL_BOUNTY_PI, localBountyLogicConfig } from "@/config/rules";
+import {
+  MAX_LOCAL_BOUNTY_PI,
+  localBountyLogicConfig,
+  survivalEscrowConfig,
+} from "@/config/rules";
 import {
   createBountySchema,
   formASchema,
@@ -137,6 +156,35 @@ describe("local bounty mode validation", () => {
         endDate: new Date(Date.now() + 86_400_000),
       }).success,
     ).toBe(true);
+  });
+
+  it("defaults sweepEmptyTranchesToGlobal to false and accepts explicit opt-in", () => {
+    const defaultCreate = createBountySchema.safeParse(baseParams());
+    expect(defaultCreate.success).toBe(true);
+    if (defaultCreate.success) {
+      expect(defaultCreate.data.sweepEmptyTranchesToGlobal).toBe(false);
+    }
+
+    const optedIn = createBountySchema.safeParse(
+      baseParams({ sweepEmptyTranchesToGlobal: true }),
+    );
+    expect(optedIn.success).toBe(true);
+    if (optedIn.success) {
+      expect(optedIn.data.sweepEmptyTranchesToGlobal).toBe(true);
+    }
+
+    const formBDefault = formBSchema.safeParse({
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 10,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+    });
+    expect(formBDefault.success).toBe(true);
+    if (formBDefault.success) {
+      expect(formBDefault.data.sweepEmptyTranchesToGlobal).toBe(false);
+    }
+    expect(getCreateDefaultValues().sweepEmptyTranchesToGlobal).toBe(false);
   });
 });
 
@@ -671,9 +719,36 @@ describe("createBounty action mode persistence", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
+    mocks.userFindUnique.mockResolvedValue({
+      points: CALLER.points,
+      trustScore: 40,
+      trustTier: "SEEDLING",
+    });
+    mocks.localBountyCount.mockResolvedValue(0);
     mocks.userUpdate.mockResolvedValue({
       createdBounties: [{ id: "bounty-1" }],
     });
+    mocks.transaction.mockImplementation(
+      async (
+        fn: (tx: {
+          user: {
+            findUnique: typeof mocks.userFindUnique;
+            update: typeof mocks.userUpdate;
+          };
+          localBounty: { count: typeof mocks.localBountyCount };
+        }) => Promise<unknown>,
+        options?: unknown,
+      ) => {
+        void options;
+        return fn({
+          user: {
+            findUnique: mocks.userFindUnique,
+            update: mocks.userUpdate,
+          },
+          localBounty: { count: mocks.localBountyCount },
+        });
+      },
+    );
   });
 
   it("maps local calendar dates to UTC noon without drifting across day boundaries", () => {
@@ -752,12 +827,17 @@ describe("createBounty action mode persistence", () => {
         where: {
           id: CALLER.id,
           points: { gte: localBountyLogicConfig.minCreatorPoints },
+          trustScore: { gte: localBountyLogicConfig.minCreatorTrustScore },
+          trustTier: { not: "RESTRICTED" },
         },
         data: expect.objectContaining({
           createdBounties: {
             create: expect.objectContaining({
               mode: "SURVIVAL_ESCROW",
               totalBounty: 10,
+              sweepEmptyTranchesToGlobal: false,
+              taxRateApplied: localBountyLogicConfig.tax,
+              maxRolloverCycles: survivalEscrowConfig.maxRolloverCycles,
             }),
           },
         }),
@@ -776,6 +856,9 @@ describe("createBounty action mode persistence", () => {
             create: expect.objectContaining({
               mode: "QUICK_PLANTING",
               totalBounty: 5,
+              sweepEmptyTranchesToGlobal: false,
+              taxRateApplied: localBountyLogicConfig.tax,
+              maxRolloverCycles: survivalEscrowConfig.maxRolloverCycles,
             }),
           },
         }),

@@ -13,7 +13,7 @@ import type {
 } from "../../types";
 import { applyMilestoneSettlementPlan } from "../milestone-settlement";
 import {
-  getOpenEpochId,
+  getOpenEpochContext,
   loadBountyRewards,
   loadBountyTrancheRewards,
 } from "../shared";
@@ -71,7 +71,7 @@ export async function settleMilestone(
     tree.localBountyId,
     milestone.stage,
   );
-  const openEpochId = await getOpenEpochId(tx);
+  const openEpoch = await getOpenEpochContext(tx);
   const planterReward =
     tree.localBountyId !== null
       ? rewards.get(tree.planterId)
@@ -81,7 +81,8 @@ export async function settleMilestone(
       ? trancheRewards.get(tree.planterId)
       : undefined;
   const snapshot: MilestoneSettlementSnapshot = {
-    openEpochId,
+    openEpochId: openEpoch?.id ?? null,
+    openEpochWeights: openEpoch?.workWeights ?? null,
     milestone: {
       id: milestone.id,
       treeId: milestone.treeId,

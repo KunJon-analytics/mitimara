@@ -22,6 +22,7 @@ import { expireStaleJuryAssignments } from "@/inngest/functions/trees/expire-sta
 import { openSurvivalWindows } from "@/inngest/functions/trees/open-survival-windows";
 import { escalateTimedOutDisputes } from "@/inngest/functions/trees/escalate-timed-out-disputes";
 import { screenMilestoneEvent } from "@/inngest/functions/trees/screen-milestone";
+import { retryAiScreening } from "@/inngest/functions/trees/retry-ai-screening";
 import { treeReportedEvent } from "@/inngest/functions/trees/new-report";
 import { reportResolvedEvent } from "@/inngest/functions/trees/report-resolved";
 import { treeRecommendationRequested } from "@/inngest/functions/tree-recommendations/requested";
@@ -33,6 +34,7 @@ import { closeRewardEpoch } from "@/inngest/functions/epochs/close-reward-epoch"
 import { expireUnclaimedPayouts } from "@/inngest/functions/epochs/expire-unclaimed-payouts";
 import { reconcileStrandedClaims } from "@/inngest/functions/epochs/reconcile-stranded-claims";
 import { sweepEmptyBountyTranches } from "@/inngest/functions/bounties/sweep-empty-tranches";
+import { detectCollusionRingsCron } from "@/inngest/functions/policing/detect-collusion-rings";
 
 export const maxDuration = 60;
 
@@ -59,6 +61,7 @@ export const { GET, POST, PUT } = serve({
     exchangeCreated,
     archiveOutdatedTrees,
     screenMilestoneEvent,
+    retryAiScreening,
     escalateUnverifiedMilestones,
     openSurvivalWindows,
     escalateTimedOutDisputes,
@@ -73,5 +76,6 @@ export const { GET, POST, PUT } = serve({
     expireUnclaimedPayouts,
     reconcileStrandedClaims,
     sweepEmptyBountyTranches,
+    detectCollusionRingsCron,
   ],
 });

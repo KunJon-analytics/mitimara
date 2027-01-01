@@ -1,7 +1,9 @@
 import { Prisma } from "@/generated/prisma/client";
 import { verificationV2Config } from "@/config/rules";
+import type { CaptureWarningCode } from "@/lib/media/types";
 import { isP2002Error } from "@/lib/shared/prisma-errors";
 
+import { SPOOF_WARNING_CODES } from "../../rules";
 import type {
   ExifStatus,
   MediaType,
@@ -36,6 +38,11 @@ export function createMilestoneEvidenceStore(
       exifTakenAt: Date | null;
       exifLat: number | null;
       exifLng: number | null;
+      captureWarnings?: readonly CaptureWarningCode[];
+      gpsAccuracyMeters?: number | null;
+      gpsAltitudeMeters?: number | null;
+      gpsSpeedMps?: number | null;
+      isLandmarkPhoto?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<AttachMilestoneEvidenceResult>> {
@@ -53,6 +60,11 @@ export function createMilestoneEvidenceStore(
               rejectedAt: true,
               windowOpensAt: true,
               windowClosesAt: true,
+              requiresLandmarkPhoto: true,
+              media: {
+                where: { type: "IMAGE" },
+                select: { id: true },
+              },
               tree: {
                 select: {
                   id: true,
@@ -84,6 +96,17 @@ export function createMilestoneEvidenceStore(
             );
           }
           const tree = milestone.tree;
+          const isLandmarkPhoto =
+            milestone.requiresLandmarkPhoto === true &&
+            input.isLandmarkPhoto === true;
+          const existingImageCount = (milestone.media ?? []).length;
+          const landmarkAttachment =
+            isLandmarkPhoto &&
+            existingImageCount === 1 &&
+            (milestone.status === "AI_SCREENING" ||
+              milestone.status === "AI_PENDING_RETRY" ||
+              milestone.status === "OPEN_LOCAL" ||
+              milestone.status === "OPEN_JURY");
           let aiReuploadUsed = milestone.aiReuploadUsed;
           if (milestone.status === "AI_REJECTED") {
             if (milestone.aiReuploadUsed) {
@@ -115,6 +138,9 @@ export function createMilestoneEvidenceStore(
               );
             }
             aiReuploadUsed = true;
+          } else if (landmarkAttachment) {
+            // Dedicated wide-angle landmark uploads may be attached while
+            // screening, local verification, or jury review is in progress.
           } else if (milestone.status !== "AWAITING_EVIDENCE") {
             return failure(
               "milestone_not_editable",
@@ -169,6 +195,10 @@ export function createMilestoneEvidenceStore(
             });
           }
 
+          const captureWarnings = [...(input.captureWarnings ?? [])];
+          const hasSpoofWarning = captureWarnings.some((warning) =>
+            SPOOF_WARNING_CODES.has(warning as CaptureWarningCode),
+          );
           const media = await tx.media.create({
             data: {
               url: input.url,
@@ -184,29 +214,40 @@ export function createMilestoneEvidenceStore(
               capturedLatitude: input.capturedLat,
               capturedLongitude: input.capturedLng,
               capturedAt: input.capturedAt,
+              captureWarnings,
+              gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
+              gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
+              gpsSpeedMps: input.gpsSpeedMps ?? null,
+              isLandmarkPhoto,
             },
             select: { id: true },
           });
 
-          const milestoneUpdate = await tx.treeMilestone.updateMany({
-            where: {
-              id: milestone.id,
-              status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
-            },
-            data: {
-              status: "AI_SCREENING",
-              aiVerdict: null,
-              aiConfidence: null,
-              aiSummary: null,
-              contestReason: null,
-              rejectedAt: null,
-              aiRawSignals: Prisma.JsonNull,
-              aiReuploadUsed,
-              updatedAt: now,
-            },
-          });
-          if (milestoneUpdate.count !== 1) {
-            throw new Error("Milestone status changed during evidence upload");
+          if (!landmarkAttachment) {
+            const milestoneUpdate = await tx.treeMilestone.updateMany({
+              where: {
+                id: milestone.id,
+                status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+              },
+              data: {
+                status: hasSpoofWarning ? "OPEN_JURY" : "AI_SCREENING",
+                ...(hasSpoofWarning ? { escalatedJuryAt: now } : {}),
+                aiVerdict: null,
+                aiConfidence: null,
+                aiSummary: null,
+                contestReason: null,
+                rejectedAt: null,
+                aiRawSignals: Prisma.JsonNull,
+                aiReuploadUsed,
+                aiAttempts: 0,
+                aiUnverifiedFlag: false,
+                aiNextRetryAt: null,
+                updatedAt: now,
+              },
+            });
+            if (milestoneUpdate.count !== 1) {
+              throw new Error("Milestone status changed during evidence upload");
+            }
           }
 
           const treeUpdate = await tx.tree.updateMany({

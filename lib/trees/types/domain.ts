@@ -14,7 +14,11 @@ import type {
   VerificationChannel,
 } from "@/generated/prisma/enums";
 import type { Caller } from "@/lib/auth/core";
-import type { MediaDeleteEvent } from "@/lib/media/types";
+import type {
+  CaptureWarningCode,
+  MediaDeleteEvent,
+} from "@/lib/media/types";
+import type { EpochShareWeights } from "@/types/config";
 
 export type {
   AiScreenVerdict,
@@ -52,6 +56,7 @@ export type TreeFailureCode =
   | "tree_not_editable"
   | "max_evidence_reached"
   | "duplicate_evidence"
+  | "tree_too_close"
   | "insufficient_points"
   | "wrong_tree_code"
   | "self_verification"
@@ -148,6 +153,7 @@ export type ReportResolvedEventData = Readonly<{
 export type TreeMilestoneScreenEventData = Readonly<{
   milestoneId: string;
   mediaId: string;
+  attempt?: number;
 }>;
 
 export type TreeTelegramEventData = Readonly<{
@@ -239,6 +245,12 @@ export type VerificationUploadAuthSnapshot = Readonly<{
   treeStatus?: TreeStatus;
 }>;
 
+export type PriorSubmission = Readonly<{
+  latitude: number;
+  longitude: number;
+  capturedAt: Date;
+}>;
+
 export type MilestoneEvidenceContext = Readonly<{
   milestoneId: string;
   treeId: string;
@@ -249,10 +261,14 @@ export type MilestoneEvidenceContext = Readonly<{
   treeLongitude: number;
   treeArchivedAt: Date | null;
   treeStatus?: TreeStatus;
+  treeCountryCode?: string | null;
+  previousSubmission?: PriorSubmission | null;
   aiReuploadUsed: boolean;
   rejectedAt: Date | null;
   windowOpensAt?: Date | null;
   windowClosesAt?: Date | null;
+  requiresLandmarkPhoto?: boolean;
+  imageCount?: number;
 }>;
 
 export type MilestoneScreeningContext = Readonly<{
@@ -266,6 +282,7 @@ export type MilestoneScreeningContext = Readonly<{
   exifStatus: ExifStatus;
   imageUrls: readonly string[];
   priorImageUrls: readonly string[];
+  captureWarnings: readonly CaptureWarningCode[];
   aiSummary: string | null;
 }>;
 
@@ -287,7 +304,10 @@ export type LocalVerificationContext = Readonly<{
   alreadyVerified: boolean;
   pairwiseCount30d: number;
   planterPhashes: readonly string[];
+  planterImageUrls: readonly string[];
   bountyCreatorId?: string | null;
+  treeCountryCode?: string | null;
+  previousSubmission?: PriorSubmission | null;
 }>;
 
 export type MilestoneEvidenceSubmissionResult = Readonly<{
@@ -314,6 +334,11 @@ export type JuryAssignmentDto = Readonly<{
   longitude: number;
   exifStatus: ExifStatus;
   contestReason: string | null;
+  aiUnverifiedFlag: boolean;
+  captureWarnings: string[];
+  gpsAccuracyMeters: number | null;
+  matchesPriorLandmark: boolean | null;
+  hasLandmarkPhoto: boolean;
 }>;
 
 export type JuryVoteResult = Readonly<{
@@ -346,7 +371,18 @@ export type DisputePanelVoteResult = Readonly<{
 }>;
 
 export type MilestoneScreenApplyResult = Readonly<{
-  outcome: "ai_rejected" | "open_local" | "ignored";
+  outcome:
+    | "ai_rejected"
+    | "open_local"
+    | "open_jury"
+    | "ai_pending_retry"
+    | "ignored";
+}>;
+
+export type DueAiScreening = Readonly<{
+  milestoneId: string;
+  mediaId: string;
+  attempt: number;
 }>;
 
 export type EscalateUnverifiedResult = Readonly<{ escalatedCount: number }>;
@@ -361,6 +397,13 @@ export type ExpireStaleJuryResult = Readonly<{ expiredCount: number }>;
 export type ExpireAiRejectedResult = Readonly<{
   expiredFakeCount: number;
   expiredUnresolvedCount: number;
+}>;
+
+export type DetectCollusionRingsResult = Readonly<{
+  clustersDetected: number;
+  usersFlagged: number;
+  flagsCleared: number;
+  usersCleared: number;
 }>;
 
 export type EvidenceAuthSnapshot = Readonly<{
@@ -499,6 +542,7 @@ export type AdditionalTrancheReversalSnapshot = Readonly<{
 
 export type ReportResolutionSnapshot = Readonly<{
   openEpochId?: string | null;
+  openEpochWeights?: Partial<EpochShareWeights> | null;
   report: Readonly<{
     id: string;
     status: TreeReportStatus;
@@ -588,6 +632,7 @@ export type SurvivalMilestoneStage = "SURVIVAL_90D" | "SURVIVAL_365D";
 
 export type MilestoneSettlementSnapshot = Readonly<{
   openEpochId?: string | null;
+  openEpochWeights?: Partial<EpochShareWeights> | null;
   milestone: Readonly<{
     id: string;
     treeId: string;

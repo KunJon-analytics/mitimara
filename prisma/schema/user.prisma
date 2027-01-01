@@ -27,6 +27,8 @@ model User {
   lastOperationalRefillAt DateTime?
   referralActivatedAt     DateTime?
   referralSurvivalBonusAt DateTime?
+  collusionFlaggedUntil   DateTime?
+  collusionClusterKey     String?
 
   // Relationships
   plantedTrees           Tree[]
@@ -49,6 +51,7 @@ model User {
 
   @@index([username])
   @@index([referrer, referralActivatedAt])
+  @@index([collusionFlaggedUntil])
 }
 
 model AdminLogAction {

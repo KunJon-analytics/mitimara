@@ -20,6 +20,7 @@ import { Separator } from "@/components/ui/separator";
 import { formatDate } from "@/lib/app/format";
 import { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
 import { cn } from "@/lib/utils";
+import { BountyModeBadge } from "../../_components/bounty-mode-badge";
 
 type GeneralInfoModalProps = ButtonProps & {
   localHunt: BountyHuntModalParam;
@@ -112,11 +113,9 @@ const GeneralInfoModal = ({
                 <p className="text-sm font-medium text-foreground">
                   Payout Style
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {localHunt.mode === "SURVIVAL_ESCROW"
-                    ? "Staged survival payouts"
-                    : "Quick payout"}
-                </p>
+                <div className="mt-1">
+                  <BountyModeBadge mode={localHunt.mode} className="w-fit" />
+                </div>
               </div>
             </div>
 
