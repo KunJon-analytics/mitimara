@@ -9,7 +9,9 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
   const milestones = createTreeMilestoneOperations(deps);
   return {
     createTree: lifecycle.createTree,
+    updateLocationPrivacy: lifecycle.updateLocationPrivacy,
     editTreeInfo: lifecycle.editTreeInfo,
+    skipNearbyTree: lifecycle.skipNearbyTree,
     authorizeEvidenceUpload: lifecycle.authorizeEvidenceUpload,
     authorizeVerificationUpload: lifecycle.authorizeVerificationUpload,
     addTreeEvidence: lifecycle.addTreeEvidence,

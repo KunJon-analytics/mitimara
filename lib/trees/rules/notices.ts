@@ -51,6 +51,14 @@ export const buildTreeEventId = {
     `notifications/telegram.post:milestone-rejected:${milestoneId}`,
   tgDisputePanelEscalated: (reportId: string) =>
     `notifications/telegram.post:dispute-panel-escalated:${reportId}`,
+  h3CellStatsRefreshTree: (treeId: string, discriminator?: string) =>
+    discriminator === undefined
+      ? `h3/cell-stats.refresh:tree:${treeId}`
+      : `h3/cell-stats.refresh:tree:${treeId}:${discriminator}`,
+  h3CellStatsRefreshBounty: (localBountyId: string) =>
+    `h3/cell-stats.refresh:bounty:${localBountyId}`,
+  h3CellStatsRefreshAll: (discriminator: string) =>
+    `h3/cell-stats.refresh:all:${discriminator}`,
 } as const;
 
 export function formatTreePlantedNotice(

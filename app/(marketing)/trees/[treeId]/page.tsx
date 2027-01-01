@@ -41,6 +41,7 @@ import {
   mergeTreeVerifications,
 } from "@/lib/queries/trees";
 import { buildTreeDetailJsonLd } from "@/lib/seo/json-ld";
+import { buildPublicTreeMetaSummary } from "@/lib/seo/tree-metadata";
 import { EvidenceImageLightbox } from "./_components/evidence-image-lightbox";
 import { PublicTreeActions } from "./_components/public-tree-actions";
 import { ShareTreeButton } from "./_components/share-tree-button";
@@ -97,14 +98,18 @@ export async function generateMetadata({
   );
   const title = `Tree #${shortId} — ${verificationBadge ?? stageMeta.label}`;
   const treeVerifications = mergeTreeVerifications(tree);
-  const description = `Planted by @${tree.planter.username} (${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}). ${treeVerifications.length} of ${treeLogicConfig.maxNoOfTreeVerifications} Tree Verifications recorded on MitiMara (Pi Mainnet).`;
-
   const firstImage = tree.mediaEvidence.find((item) => item.type === "IMAGE")?.url;
-  const imageQuery =
-    firstImage && firstImage.startsWith("https://res.cloudinary.com/")
-      ? `&image=${encodeURIComponent(firstImage)}`
-      : "";
-  const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}${imageQuery}`;
+  const { description, ogImage } = buildPublicTreeMetaSummary({
+    title,
+    planterUsername: tree.planter.username,
+    verificationCount: treeVerifications.length,
+    latitude: tree.latitude,
+    longitude: tree.longitude,
+    isPublicExactPin: tree.isPublicExactPin,
+    zoneCode: tree.zoneCode,
+    countryCode: tree.countryCode,
+    imageUrl: firstImage,
+  });
   const isIndexable = isPubliclyIndexableTree(tree);
   const sharedMetadata: Metadata = {
     ...defaultMetadata,
@@ -173,6 +178,8 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
             statusLabel: badgeLabel,
             verificationCount: treeVerifications.length,
             imageUrl: firstImage,
+            isPublicExactPin: tree.isPublicExactPin,
+            zoneCode: tree.zoneCode,
           })}
         />
       ) : null}
@@ -262,11 +269,26 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-3">
-                    <dt className="text-muted-foreground">
-                      Locked coordinates
-                    </dt>
-                    <dd className="font-mono text-xs tabular-nums text-foreground sm:text-sm">
-                      {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
+                    <dt className="text-muted-foreground">Location</dt>
+                    <dd className="flex flex-col items-end gap-1.5">
+                      {tree.isPublicExactPin ? (
+                        <>
+                          <Badge variant="success">Public exact pin</Badge>
+                          <span className="font-mono text-xs tabular-nums text-foreground sm:text-sm">
+                            {tree.latitude.toFixed(6)},{" "}
+                            {tree.longitude.toFixed(6)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Badge variant="neutral">
+                            Approximate zone (H3 Res-9)
+                          </Badge>
+                          <span className="font-mono text-xs tabular-nums text-foreground sm:text-sm">
+                            {tree.zoneCode}
+                          </span>
+                        </>
+                      )}
                     </dd>
                   </div>
                 </dl>
@@ -305,15 +327,23 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
             <Card className="flex flex-col gap-4 p-6">
               <div>
                 <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-                  Locked GPS site
+                  {tree.isPublicExactPin
+                    ? "Locked GPS site"
+                    : "Approximate GPS zone"}
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Coordinates lock at submission so nearby Users verify the exact
-                  planting site within {treeLogicConfig.maxVerifierDistance} km.
+                  {tree.isPublicExactPin
+                    ? `Coordinates lock at submission so nearby Users verify the exact planting site within ${treeLogicConfig.maxVerifierDistance} km.`
+                    : "Private planting locations are shielded to an approximate ~200 m zone on public pages. Authorized nearby verifiers still confirm the exact planting spot."}
                 </p>
               </div>
               <div className="h-72 w-full overflow-hidden rounded-lg border border-border sm:h-80">
-                <DynamicTreeMap latitude={tree.latitude} longitude={tree.longitude} />
+                <DynamicTreeMap
+                  latitude={tree.latitude}
+                  longitude={tree.longitude}
+                  isPublicExactPin={tree.isPublicExactPin}
+                  hexBoundary={tree.publicHexBoundary}
+                />
               </div>
             </Card>
           </div>
@@ -394,7 +424,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
             <Link
               href="/trees"
-              className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               <span>Back to Trees Map</span>

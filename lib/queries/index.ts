@@ -9,6 +9,7 @@ import {
   queryBountiesByCreator,
   queryBountyHuntById,
   queryDraftBountiesByCreator,
+  queryEligibleBountiesAtLocation,
   queryOpenBountyContests,
 } from "./bounties";
 import {
@@ -39,6 +40,7 @@ import {
   queryRecentVerifiedTrees,
   queryTreeById,
   queryTreeCode,
+  queryTreeExactLocation,
   queryTreeForReport,
   queryTrees,
   queryTreesAwaitingVerification,
@@ -67,6 +69,12 @@ export const getTreeForReport = (treeId: string) =>
 export const getTreeCode = (treeId: string, planterId: string) =>
   queryTreeCode(prisma, treeId, planterId);
 
+export const getTreeExactLocation = (
+  treeId: string,
+  callerId: string,
+  isAdmin: boolean,
+) => queryTreeExactLocation(prisma, treeId, callerId, isAdmin);
+
 export const getRecentVerifiedTrees = (limit?: number) =>
   queryRecentVerifiedTrees(prisma, limit);
 
@@ -91,6 +99,20 @@ export const getBountiesByCreator = (creatorId: string) =>
 
 export const getDraftBountiesByCreator = (creatorId: string) =>
   queryDraftBountiesByCreator(prisma, creatorId);
+
+export const getEligibleBountiesAtLocation = (
+  userId: string,
+  latitude: number,
+  longitude: number,
+  now?: Date,
+) =>
+  queryEligibleBountiesAtLocation(
+    prisma,
+    userId,
+    latitude,
+    longitude,
+    now,
+  );
 
 export const getUserProfile = (userId: string) =>
   queryUserProfile(prisma, userId);

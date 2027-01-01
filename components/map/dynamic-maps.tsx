@@ -23,3 +23,14 @@ export const DynamicMapWithRadius = dynamic(
     loading: () => <MapSkeleton />,
   },
 );
+
+export const DynamicBountyTerritorySelector = dynamic(
+  () =>
+    import("./bounty-territory-selector").then(
+      (mod) => mod.BountyTerritorySelector,
+    ),
+  {
+    ssr: false,
+    loading: () => <MapSkeleton />,
+  },
+);

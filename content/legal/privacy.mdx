@@ -1,7 +1,7 @@
 ---
 title: "Privacy Policy"
 publishedAt: "2025-01-14"
-updatedAt: "2026-12-31"
+updatedAt: "2027-01-01"
 summary: "Understand how MitiMara handles your data with our comprehensive Privacy Policy, ensuring your information is protected and used responsibly."
 ---
 
@@ -12,7 +12,7 @@ At **{siteName}**, we value your privacy and are committed to protecting your pe
 ## 1. Information We Collect
 
 - **Personal Information:** When you register on our platform using Pi Sign-In (in Pi Browser, or Pi Sign-In OAuth in external browsers), we collect your account information.
-- **Tree Planting Data:** We collect photos, geolocation data, and details of your planted trees.
+- **Tree Planting Data:** We collect photos, geolocation data, and details of your planted trees. We retain the exact coordinates of each tree for authorized nearby verification and Admin review. On public pages, maps, structured data, and shared previews, private tree locations default to an approximate H3 resolution-9 privacy zone (roughly 200 m) unless you explicitly opt in to share the exact pin for a public park, school, or community grove.
 - **Live Camera Capture Data:** Tree Evidence photos are captured through the camera shutter (`capture="environment"`), up to 8 MB per upload. When you submit a photo, we collect the captured GPS coordinates, the capture timestamp, and the device timezone offset.
 - **EXIF Metadata:** For photos that include EXIF metadata, we extract the capture date, timezone offset, and GPS coordinates to confirm the photo was taken at the claimed location and time. When EXIF metadata is stripped by a device or browser, we handle the upload softly and rely on server-attested capture data and the live camera flow rather than rejecting the photo.
 - **Media Integrity Signals:** We compute perceptual hashes (pHash) to detect duplicate photos and compare verifier photos for distinctness against planter photos and other verifier photos.
@@ -36,6 +36,8 @@ These service providers include:
 - **Cloudinary:** Media storage and delivery for Tree Evidence and verification photos. Media is cleaned up when it is removed, replaced, or archived according to platform retention rules.
 - **AI Vision Provider via OpenRouter:** PII-free image authenticity pre-screen with no usernames, Pi UIDs, or personal identifiers attached to the request.
 
+Public tree pages, map pins, structured data, and social previews show only an approximate ~200 m H3 privacy zone by default rather than a private yard's exact coordinates. Exact coordinates remain available only to the planter, Admin reviewers, and authorized nearby verification flows, and are shown publicly only when the planter opts in to a public exact pin. You can change a tree's public pin setting at any time from its tree page.
+
 ## 4. Data Security
 
 We implement a variety of security measures to protect your personal information. However, please note that no method of transmission over the internet or electronic storage is 100% secure.
@@ -58,6 +60,6 @@ We implement a variety of security measures to protect your personal information
 
 ---
 
-This Privacy Policy is effective as of 2026-12-31.
+This Privacy Policy is effective as of 2027-01-01.
 
 <ContactUs />

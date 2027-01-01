@@ -1,4 +1,6 @@
 import type * as $Enums from "@/generated/prisma/enums";
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
+import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 
 export type GeoBoundingBox = {
   minLat: number;
@@ -11,6 +13,9 @@ export type TreeMapItem = {
   id: string;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
   status: $Enums.TreeStatus;
   isAuthentic: boolean;
   createdAt: Date;
@@ -34,6 +39,9 @@ export type RecentVerifiedTree = {
   id: string;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
   createdAt: Date;
   planter: {
     username: string;
@@ -75,6 +83,9 @@ export type LocalBountySummary = {
   endDate: Date;
   mode?: $Enums.LocalBountyMode;
   creatorId?: string;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+  h3Resolution?: number | null;
+  h3CoverageCount?: number;
 };
 
 export type BountyCardItem = {
@@ -88,6 +99,19 @@ export type BountyCardItem = {
   totalBounty: number;
   paymentId?: string | null;
   mode?: $Enums.LocalBountyMode;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+};
+
+export type EligibleBountyOption = {
+  id: string;
+  title: string;
+  mode: LocalBountyMode;
+  totalBounty: number;
+  bountyClaimed: number;
+  remainingPoolPi: number;
+  endDate: Date;
+  location: string | null;
+  hasPolygonBoundary: boolean;
 };
 
 export type BountyHuntTrancheReward = {
@@ -165,6 +189,11 @@ export type TreeDetail = {
   additionalInfo: string | null;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
+  publicHexBoundary: [number, number][];
+  countryCode?: string | null;
   createdAt: Date;
   localBounty: LocalBountySummary | null;
   planter: { id: string; username: string; supporterUntil?: Date | null };
@@ -201,6 +230,10 @@ export type TreeForReportRecord = {
   createdAt: Date;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
+  publicHexBoundary: [number, number][];
   planter: { id: string; username: string };
   verifications: { verifierId: string }[];
   report: { id: string } | null;

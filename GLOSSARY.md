@@ -41,7 +41,7 @@ An anonymized, known-outcome calibration case injected transparently (`10%`, dou
 _Avoid_: Trap, test case, audit task
 
 **Tree**:
-A geolocated planting recorded by a **User** that progresses from planted through evidence listing, verification, reward settlement, and maturation (or archival).
+A geolocated planting recorded by a **User** that progresses from planted through evidence listing, verification, reward settlement, and maturation (or archival). Public maps show an approximate privacy zone unless the planter opts in as a public exact pin.
 _Avoid_: Planting, sapling, submission
 
 **Tree Evidence**:
@@ -65,7 +65,7 @@ A separate reputation balance a **User** spends to file a **Tree Report**, refun
 _Avoid_: Moderation points, report tokens
 
 **Local Bounty**:
-A geographically bounded, time-limited Pi reward pool funded by a creator with Trust Score `40` or higher (not bypassable with Supporter points), settling through `SURVIVAL_ESCROW` staged tranches (`30% / 35% / 35%` of net escrow after a `10%` deposit tax) or `QUICK_PLANTING` for bounties under `10 Pi` (at most `1` active or recent Quick Planting bounty per `30` days). By default, empty survival tranches roll into a tax-exempt replant child bounty in the same area for up to `2` cycles; creators may opt into sweeping empty tranches to the global pot instead.
+A geographically bounded, time-limited Pi reward pool—bounded by a circular radius or a hexagonal/polygon territory—funded by a creator with Trust Score `40` or higher (not bypassable with Supporter points), settling through `SURVIVAL_ESCROW` staged tranches (`30% / 35% / 35%` of net escrow after a `10%` deposit tax) or `QUICK_PLANTING` for bounties under `10 Pi` (at most `1` active or recent Quick Planting bounty per `30` days). By default, empty survival tranches roll into a tax-exempt replant child bounty in the same area for up to `2` cycles; creators may opt into sweeping empty tranches to the global pot instead.
 _Avoid_: Hunt, contest pool, campaign
 
 **Pi Payment**:

@@ -58,19 +58,19 @@ export default async function BountyHuntDetailPage({
         <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg border border-border bg-card p-1 sm:inline-grid sm:w-auto">
           <TabsTrigger
             value="overview"
-            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
+            className="min-h-11 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Overview
           </TabsTrigger>
           <TabsTrigger
             value="stats"
-            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
+            className="min-h-11 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Stats
           </TabsTrigger>
           <TabsTrigger
             value="location"
-            className="min-h-10 rounded-lg px-3 data-[state=active]:shadow-none"
+            className="min-h-11 rounded-lg px-3 data-[state=active]:shadow-none"
           >
             Location
           </TabsTrigger>
@@ -83,7 +83,10 @@ export default async function BountyHuntDetailPage({
           <StatsTab bountyHunt={bountyHunt} />
         </TabsContent>
         <TabsContent value="location" className="mt-4">
-          <LocationTab bountyHunt={bountyHunt} />
+          <LocationTab
+            bountyHunt={bountyHunt}
+            boundaryGeoJson={bountyHunt.boundaryGeoJson ?? null}
+          />
         </TabsContent>
       </Tabs>
     </div>

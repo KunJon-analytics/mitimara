@@ -74,7 +74,15 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
               {localHunt.centerLongitude.toFixed(6)}
             </dd>
             <dd className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-              Radius: {localHunt.radius} km
+              {localHunt.boundaryGeoJson
+                ? `Hex territory${
+                    localHunt.h3CoverageCount
+                      ? ` · ${localHunt.h3CoverageCount} ${
+                          localHunt.h3CoverageCount === 1 ? "hex" : "hexes"
+                        }`
+                      : ""
+                  }`
+                : `Radius: ${localHunt.radius} km`}
             </dd>
             {localHunt.location ? (
               <dd className="mt-0.5 break-words text-xs text-muted-foreground">

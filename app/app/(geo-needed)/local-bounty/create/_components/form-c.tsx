@@ -22,6 +22,7 @@ import {
   FormLabel,
 } from "@/components/ui/form";
 import { localBountyLogicConfig, survivalEscrowConfig } from "@/config/rules";
+import { getCellsTotalAreaKm2 } from "@/lib/geo/h3";
 import {
   getTrancheBudgetPi,
   getTrancheUnlockDate,
@@ -45,6 +46,11 @@ function formatSummaryDate(value?: Date): string {
 export function FormC() {
   const { formState, setFormStep } = useBountyForm();
   const { session } = useCurrentSession();
+  const {
+    territoryMode,
+    selectedH3Cells,
+    boundaryGeoJson,
+  } = formState;
 
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -52,7 +58,11 @@ export function FormC() {
 
   const form = useForm<CreateBountySchema>({
     resolver: zodFormResolver(createBountySchema),
-    defaultValues: formState,
+    defaultValues: {
+      ...formState,
+      boundaryGeoJson: undefined,
+      selectedH3Cells: undefined,
+    },
   });
 
   const watchedTitle = useWatch({ control: form.control, name: "title" }) ?? "";
@@ -122,6 +132,11 @@ export function FormC() {
       )
     : [];
 
+  const isHexTerritory =
+    territoryMode === "h3" && selectedH3Cells.length > 0;
+  const selectedAreaKm2 = isHexTerritory
+    ? getCellsTotalAreaKm2(selectedH3Cells)
+    : 0;
   const rangeInvalid =
     watchedStartDate instanceof Date &&
     watchedEndDate instanceof Date &&
@@ -144,6 +159,8 @@ export function FormC() {
           endDate: toUtcNoonCalendarDate(values.endDate),
           mode,
           sweepEmptyTranchesToGlobal,
+          boundaryGeoJson: isHexTerritory ? boundaryGeoJson : null,
+          selectedH3Cells: isHexTerritory ? selectedH3Cells : undefined,
         });
         if (result.success) {
           toast.success("Local Bounty created");
@@ -197,7 +214,11 @@ export function FormC() {
                   {latitude.toFixed(6)}, {longitude.toFixed(6)}
                 </dd>
                 <dd className="text-xs text-muted-foreground tabular-nums">
-                  Radius: {radius} km
+                  {isHexTerritory
+                    ? `${selectedH3Cells.length} ${
+                        selectedH3Cells.length === 1 ? "hex" : "hexes"
+                      } · ${selectedAreaKm2.toFixed(2)} km²`
+                    : `Radius: ${radius} km`}
                 </dd>
               </div>
             </div>
@@ -299,7 +320,7 @@ export function FormC() {
                       π {formatPiAmount(row.budgetPi)} ·{" "}
                       {row.unlockDate
                         ? `opens ${format(row.unlockDate, "PPP")}`
-                        : "opens after the drive ends"}
+                        : "opens after the Local Bounty ends"}
                     </span>
                   </li>
                 ))}
@@ -311,7 +332,8 @@ export function FormC() {
                 {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100)}
                 % for trees alive at 90 days, and{" "}
                 {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}
-                % for trees alive at 1 year. Stages open when the drive ends,{" "}
+                % for trees alive at 1 year. Stages open when the Local Bounty
+                ends,{" "}
                 {survivalEscrowConfig.day90UnlockOffsetDays} days later, and{" "}
                 {survivalEscrowConfig.day365UnlockOffsetDays} days later.{" "}
                 {sweepEmptyTranchesToGlobal
@@ -323,7 +345,7 @@ export function FormC() {
 
           <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
             <Coins className="size-3.5 shrink-0" aria-hidden="true" />
-            After you create this drive, deposit π{" "}
+            After you create this Local Bounty, deposit π{" "}
             {Number.isFinite(totalBounty) ? totalBounty : 0} to make it live.
           </p>
         </div>
@@ -343,7 +365,14 @@ export function FormC() {
             disabled={isPending}
             className="min-h-11 w-full sm:w-auto"
           >
-            {isPending ? <LoadingAnimation /> : "Create Local Bounty"}
+            {isPending ? (
+              <>
+                <LoadingAnimation />
+                <span className="sr-only">Creating Local Bounty...</span>
+              </>
+            ) : (
+              "Create Local Bounty"
+            )}
           </Button>
         </div>
       </form>

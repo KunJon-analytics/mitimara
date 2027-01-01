@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { survivalEscrowConfig } from "@/config/rules";
 import {
   getTrancheBudgetPi,
@@ -148,6 +148,9 @@ async function sweepSurvivalBounty(
             radius: true,
             centerLatitude: true,
             centerLongitude: true,
+            boundaryGeoJson: true,
+            h3Coverage: true,
+            h3Resolution: true,
             location: true,
             creatorId: true,
             startDate: true,
@@ -440,6 +443,12 @@ async function sweepSurvivalBounty(
                 radius: bounty.radius,
                 centerLatitude: bounty.centerLatitude,
                 centerLongitude: bounty.centerLongitude,
+                boundaryGeoJson:
+                  bounty.boundaryGeoJson === null
+                    ? Prisma.DbNull
+                    : (bounty.boundaryGeoJson as Prisma.InputJsonValue),
+                h3Coverage: bounty.h3Coverage,
+                h3Resolution: bounty.h3Resolution,
                 location: bounty.location,
                 startDate: now,
                 endDate: childEndDate,

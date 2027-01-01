@@ -15,6 +15,12 @@ model LocalBounty {
   /// Bounty address gotten from  reverse coding center using Geolocation API
   location        String?
 
+  /// Authoritative GeoJSON boundary (Polygon/MultiPolygon); circle remains fallback when null
+  boundaryGeoJson Json?
+  /// H3 cell coverage prefilter for candidate lookup (exact boundary stays authoritative)
+  h3Coverage      String[] @default([])
+  h3Resolution    Int?
+
   startDate DateTime
   endDate   DateTime
 
@@ -45,6 +51,7 @@ model LocalBounty {
   @@index([paymentId, startDate, endDate])
   @@index([creatorId, createdAt])
   @@index([creatorId, mode, createdAt])
+  @@index([h3Coverage], type: Gin)
 }
 
 model BountyTrancheReward {

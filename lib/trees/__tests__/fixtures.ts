@@ -16,6 +16,7 @@ import type {
   InMemoryTreeUser,
   InMemoryTreeVerification,
 } from "@/lib/trees/testing";
+import { indexTreeLocation } from "@/lib/geo/h3";
 import type {
   ReportableTree,
   ReportResolutionSnapshot,
@@ -67,13 +68,22 @@ export function makeUser(
 }
 
 export function makeTree(overrides: Partial<InMemoryTree> = {}): InMemoryTree {
+  const latitude = overrides.latitude ?? 1.5;
+  const longitude = overrides.longitude ?? 2.5;
+  const h3 = indexTreeLocation(latitude, longitude);
   return {
     id: "tree-1",
     planterId: PLANTER.id,
     code: CODE,
-    latitude: 1.5,
-    longitude: 2.5,
+    latitude,
+    longitude,
     countryCode: null,
+    h3Res6: h3.h3Res6,
+    h3Res7: h3.h3Res7,
+    h3Res8: h3.h3Res8,
+    h3Res9: h3.h3Res9,
+    h3Res10: h3.h3Res10,
+    isPublicExactPin: false,
     status: "PLANTED",
     additionalInfo: null,
     isAuthentic: false,
@@ -437,6 +447,15 @@ export function createPrismaMock(): PrismaMock {
       "update",
       "updateMany",
       "count",
+    ],
+    verifierTreeSkip: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "upsert",
+      "deleteMany",
     ],
     juryAssignment: [
       "findUnique",

@@ -65,7 +65,15 @@ export function TreesMap({
       : localSelection && localSelection.filterKey === filterKey ? localSelection.treeId : null;
     if (!treeId) return null;
     const tree = treesById.get(treeId);
-    return tree ? { tree, latitude: tree.latitude, longitude: tree.longitude } : null;
+    return tree
+      ? {
+          tree,
+          latitude: tree.latitude,
+          longitude: tree.longitude,
+          isPublicExactPin: tree.isPublicExactPin,
+          zoneCode: tree.zoneCode,
+        }
+      : null;
   }, [filterKey, localSelection, selectedTreeId, treesById]);
 
   useEffect(() => {

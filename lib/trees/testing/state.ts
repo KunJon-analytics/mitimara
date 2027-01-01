@@ -1,3 +1,4 @@
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import type { CaptureWarningCode } from "@/lib/media/types";
 import {
   createPrismaCodeError,
@@ -62,6 +63,9 @@ export type InMemoryLocalBounty = {
   paymentId: string | null;
   mode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
   creatorId?: string;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+  h3Coverage?: string[];
+  h3Resolution?: number | null;
 };
 
 export type InMemoryRewardEpoch = {
@@ -133,6 +137,12 @@ export type InMemoryTree = {
   latitude: number;
   longitude: number;
   countryCode?: string | null;
+  h3Res6?: string | null;
+  h3Res7?: string | null;
+  h3Res8?: string | null;
+  h3Res9?: string | null;
+  h3Res10?: string | null;
+  isPublicExactPin?: boolean;
   status: TreeStatus;
   additionalInfo: string | null;
   speciesName?: string | null;
@@ -204,6 +214,7 @@ export type InMemoryMilestoneVerification = {
   treeIsAuthentic: boolean;
   verifierLatitude: number | null;
   verifierLongitude: number | null;
+  verifierH3Res7?: string | null;
   distanceMeters: number | null;
   stakeDebited: number;
   additionalInfo: string | null;
@@ -266,6 +277,14 @@ export type InMemoryTreeVerification = {
   updatedAt: Date;
 };
 
+export type InMemoryVerifierTreeSkip = {
+  id: string;
+  treeId: string;
+  verifierId: string;
+  reason: string | null;
+  createdAt: Date;
+};
+
 export type InMemoryTreeReport = {
   id: string;
   treeId: string;
@@ -325,6 +344,7 @@ export type InMemoryTreeStoreSeed = {
   adminLogs?: readonly InMemoryAdminLogAction[];
   milestones?: readonly InMemoryTreeMilestone[];
   milestoneVerifications?: readonly InMemoryMilestoneVerification[];
+  verifierSkips?: readonly InMemoryVerifierTreeSkip[];
   juryAssignments?: readonly InMemoryJuryAssignment[];
   disputePanelVotes?: readonly InMemoryDisputePanelVote[];
   disputePanelAssignments?: readonly InMemoryDisputePanelAssignment[];
@@ -345,6 +365,7 @@ export type InMemoryTreeStoresSnapshot = {
   adminLogs: InMemoryAdminLogAction[];
   milestones: InMemoryTreeMilestone[];
   milestoneVerifications: InMemoryMilestoneVerification[];
+  verifierSkips: InMemoryVerifierTreeSkip[];
   juryAssignments: InMemoryJuryAssignment[];
   disputePanelVotes: InMemoryDisputePanelVote[];
   disputePanelAssignments: InMemoryDisputePanelAssignment[];
@@ -365,6 +386,7 @@ export type InMemoryTreeStores = {
   adminLogs: Map<string, InMemoryAdminLogAction>;
   milestones: Map<string, InMemoryTreeMilestone>;
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
+  verifierSkips: Map<string, InMemoryVerifierTreeSkip>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
   disputePanelAssignments: Map<string, InMemoryDisputePanelAssignment>;
@@ -429,6 +451,12 @@ function cloneBounty(bounty: InMemoryLocalBounty): InMemoryLocalBounty {
   return {
     ...bounty,
     mode: bounty.mode ?? "QUICK_PLANTING",
+    boundaryGeoJson:
+      bounty.boundaryGeoJson === null || bounty.boundaryGeoJson === undefined
+        ? (bounty.boundaryGeoJson ?? null)
+        : (JSON.parse(JSON.stringify(bounty.boundaryGeoJson)) as BountyBoundaryGeoJson),
+    h3Coverage: bounty.h3Coverage ? [...bounty.h3Coverage] : [],
+    h3Resolution: bounty.h3Resolution ?? null,
     startDate: cloneDate(bounty.startDate),
     endDate: cloneDate(bounty.endDate),
   };
@@ -492,6 +520,12 @@ function cloneTree(tree: InMemoryTree): InMemoryTree {
     ...tree,
     speciesName: tree.speciesName ?? null,
     countryCode: tree.countryCode ?? null,
+    h3Res6: tree.h3Res6 ?? null,
+    h3Res7: tree.h3Res7 ?? null,
+    h3Res8: tree.h3Res8 ?? null,
+    h3Res9: tree.h3Res9 ?? null,
+    h3Res10: tree.h3Res10 ?? null,
+    isPublicExactPin: tree.isPublicExactPin === true,
     dateVerified: tree.dateVerified ? cloneDate(tree.dateVerified) : null,
     createdAt: cloneDate(tree.createdAt),
     updatedAt: cloneDate(tree.updatedAt),
@@ -555,6 +589,7 @@ function cloneMilestoneVerification(
 ): InMemoryMilestoneVerification {
   return {
     ...verification,
+    verifierH3Res7: verification.verifierH3Res7 ?? null,
     captureWarnings: verification.captureWarnings
       ? [...verification.captureWarnings]
       : [],
@@ -620,6 +655,15 @@ function cloneVerification(
   };
 }
 
+function cloneVerifierTreeSkip(
+  skip: InMemoryVerifierTreeSkip,
+): InMemoryVerifierTreeSkip {
+  return {
+    ...skip,
+    createdAt: cloneDate(skip.createdAt),
+  };
+}
+
 function cloneReport(report: InMemoryTreeReport): InMemoryTreeReport {
   return {
     ...report,
@@ -669,6 +713,7 @@ type TreeStateBackup = {
   adminLogs: Map<string, InMemoryAdminLogAction>;
   milestones: Map<string, InMemoryTreeMilestone>;
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
+  verifierSkips: Map<string, InMemoryVerifierTreeSkip>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
   disputePanelAssignments: Map<string, InMemoryDisputePanelAssignment>;
@@ -696,6 +741,7 @@ export type InMemoryTreeState = {
   adminLogs: Map<string, InMemoryAdminLogAction>;
   milestones: Map<string, InMemoryTreeMilestone>;
   milestoneVerifications: Map<string, InMemoryMilestoneVerification>;
+  verifierSkips: Map<string, InMemoryVerifierTreeSkip>;
   juryAssignments: Map<string, InMemoryJuryAssignment>;
   disputePanelVotes: Map<string, InMemoryDisputePanelVote>;
   disputePanelAssignments: Map<string, InMemoryDisputePanelAssignment>;
@@ -733,6 +779,7 @@ export function createInMemoryState(
     string,
     InMemoryMilestoneVerification
   >();
+  const verifierSkips = new Map<string, InMemoryVerifierTreeSkip>();
   const juryAssignments = new Map<string, InMemoryJuryAssignment>();
   const disputePanelVotes = new Map<string, InMemoryDisputePanelVote>();
   const disputePanelAssignments = new Map<
@@ -783,6 +830,9 @@ export function createInMemoryState(
       verification.id,
       cloneMilestoneVerification(verification),
     );
+  }
+  for (const skip of seed.verifierSkips ?? []) {
+    verifierSkips.set(skip.id, cloneVerifierTreeSkip(skip));
   }
   for (const assignment of seed.juryAssignments ?? []) {
     juryAssignments.set(assignment.id, cloneJuryAssignment(assignment));
@@ -888,6 +938,12 @@ export function createInMemoryState(
           cloneMilestoneVerification(verification),
         ]),
       ),
+      verifierSkips: new Map(
+        [...verifierSkips.entries()].map(([id, skip]) => [
+          id,
+          cloneVerifierTreeSkip(skip),
+        ]),
+      ),
       juryAssignments: new Map(
         [...juryAssignments.entries()].map(([id, assignment]) => [
           id,
@@ -944,6 +1000,7 @@ export function createInMemoryState(
     restoreMap(adminLogs, backup.adminLogs);
     restoreMap(milestones, backup.milestones);
     restoreMap(milestoneVerifications, backup.milestoneVerifications);
+    restoreMap(verifierSkips, backup.verifierSkips);
     restoreMap(juryAssignments, backup.juryAssignments);
     restoreMap(disputePanelVotes, backup.disputePanelVotes);
     restoreMap(disputePanelAssignments, backup.disputePanelAssignments);
@@ -998,6 +1055,7 @@ export function createInMemoryState(
     adminLogs,
     milestones,
     milestoneVerifications,
+    verifierSkips,
     juryAssignments,
     disputePanelVotes,
     disputePanelAssignments,
@@ -1044,6 +1102,9 @@ export function createInMemoryState(
           .sort((a, b) => a.id.localeCompare(b.id)),
         milestoneVerifications: [...milestoneVerifications.values()]
           .map(cloneMilestoneVerification)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        verifierSkips: [...verifierSkips.values()]
+          .map(cloneVerifierTreeSkip)
           .sort((a, b) => a.id.localeCompare(b.id)),
         juryAssignments: [...juryAssignments.values()]
           .map(cloneJuryAssignment)

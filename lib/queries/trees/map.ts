@@ -1,5 +1,10 @@
 import { treeLogicConfig } from "@/config/rules";
 import {
+  DISCOVERY_RADIUS_2KM_RING_K,
+  getDiscoveryCells,
+  tryGetPublicLocation,
+} from "@/lib/geo/h3";
+import {
   DEFAULT_TREES_RADIUS_KM,
   buildGeoWhereFilter,
   computeGeoBoundingBox,
@@ -24,10 +29,14 @@ import {
   type TreeQueryDb,
 } from "./shared";
 
+const PRIVACY_BBOX_PAD_KM = 0.5;
+
 const TREE_MAP_SELECT = {
   id: true,
   latitude: true,
   longitude: true,
+  h3Res9: true,
+  isPublicExactPin: true,
   status: true,
   isAuthentic: true,
   createdAt: true,
@@ -51,6 +60,8 @@ type TreeMapQueryRow = {
   id: string;
   latitude: number;
   longitude: number;
+  h3Res9?: string | null;
+  isPublicExactPin?: boolean | null;
   status: TreeMapItem["status"];
   isAuthentic: boolean;
   createdAt: Date;
@@ -124,7 +135,7 @@ export async function queryTrees(
     const box = computeGeoBoundingBox(
       latitude as number,
       longitude as number,
-      radius,
+      radius + PRIVACY_BBOX_PAD_KM,
     );
     Object.assign(where, buildGeoWhereFilter(box));
   }
@@ -139,26 +150,34 @@ export async function queryTrees(
     take: clampTreesLimit(limit),
   })) as TreeMapQueryRow[];
 
-  const treesWithBadge: TreeMapItem[] = trees.map((tree) => ({
-    id: tree.id,
-    latitude: tree.latitude,
-    longitude: tree.longitude,
-    status: tree.status,
-    isAuthentic: tree.isAuthentic,
-    createdAt: tree.createdAt,
-    planter: tree.planter,
-    verificationBadge: deriveTreeVerificationBadge(
-      tree.status,
-      tree.milestones ?? [],
-      tree.isAuthentic,
-    ),
-    speciesName: tree.speciesName ?? null,
-    thumbnailUrl: tree.mediaEvidence?.[0]?.url ?? null,
-    verificationCount: tree._count?.verifications ?? 0,
-    localBounty: tree.localBounty
-      ? { id: tree.localBounty.id, title: tree.localBounty.title }
-      : null,
-  }));
+  const treesWithBadge: TreeMapItem[] = [];
+  for (const tree of trees) {
+    const location = tryGetPublicLocation(tree);
+    if (!location) continue;
+    treesWithBadge.push({
+      id: tree.id,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      h3Res9: location.h3Res9,
+      zoneCode: location.zoneCode,
+      isPublicExactPin: location.isPublicExactPin,
+      status: tree.status,
+      isAuthentic: tree.isAuthentic,
+      createdAt: tree.createdAt,
+      planter: tree.planter,
+      verificationBadge: deriveTreeVerificationBadge(
+        tree.status,
+        tree.milestones ?? [],
+        tree.isAuthentic,
+      ),
+      speciesName: tree.speciesName ?? null,
+      thumbnailUrl: tree.mediaEvidence?.[0]?.url ?? null,
+      verificationCount: tree._count?.verifications ?? 0,
+      localBounty: tree.localBounty
+        ? { id: tree.localBounty.id, title: tree.localBounty.title }
+        : null,
+    });
+  }
 
   return filterAndSortTreesByDistance(treesWithBadge, {
     latitude,
@@ -180,6 +199,11 @@ export async function queryNearbyTree(
 
   try {
     const maxDistanceKm = treeLogicConfig.maxVerifierDistance;
+    const discoveryCells = getDiscoveryCells(
+      latitude,
+      longitude,
+      DISCOVERY_RADIUS_2KM_RING_K,
+    );
     const box = computeGeoBoundingBox(latitude, longitude, maxDistanceKm);
 
     const trees = (await db.tree.findMany({
@@ -198,7 +222,16 @@ export async function queryNearbyTree(
             verifications: { none: { verifierId: userId } },
           },
         },
-        ...buildGeoWhereFilter(box),
+        AND: [
+          ...(box ? [buildGeoWhereFilter(box)] : []),
+          {
+            OR: [
+              { h3Res7: { in: discoveryCells } },
+              { h3Res7: null },
+            ],
+          },
+          { verifierSkips: { none: { verifierId: userId } } },
+        ],
       },
       select: {
         localBounty: {
@@ -266,6 +299,8 @@ export async function queryRecentVerifiedTrees(
         status: true,
         latitude: true,
         longitude: true,
+        h3Res9: true,
+        isPublicExactPin: true,
         createdAt: true,
         planter: { select: { username: true } },
         _count: { select: { verifications: true } },
@@ -281,17 +316,34 @@ export async function queryRecentVerifiedTrees(
         },
       },
     })) as (RecentVerifiedTree & {
+      h3Res9?: string | null;
+      isPublicExactPin?: boolean | null;
       status?: string;
       milestones?: MilestoneBadgeInput[];
     })[];
-    return trees.map((tree) => ({
-      ...tree,
-      verificationBadge: deriveTreeVerificationBadge(
-        tree.status ?? "",
-        tree.milestones ?? [],
-        true,
-      ),
-    }));
+    const recentTrees: RecentVerifiedTree[] = [];
+    for (const tree of trees) {
+      const location = tryGetPublicLocation(tree);
+      if (!location) continue;
+      recentTrees.push({
+        id: tree.id,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        h3Res9: location.h3Res9,
+        zoneCode: location.zoneCode,
+        isPublicExactPin: location.isPublicExactPin,
+        createdAt: tree.createdAt,
+        planter: tree.planter,
+        _count: tree._count,
+        mediaEvidence: tree.mediaEvidence,
+        verificationBadge: deriveTreeVerificationBadge(
+          tree.status ?? "",
+          tree.milestones ?? [],
+          true,
+        ),
+      });
+    }
+    return recentTrees;
   } catch (error) {
     console.error("QUERY_RECENT_VERIFIED_TREES", error);
     return [];

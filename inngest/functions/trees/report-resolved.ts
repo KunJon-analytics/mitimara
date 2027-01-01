@@ -3,6 +3,7 @@ import {
   createInngestTreeStepPort,
   treeWorkers,
 } from "@/lib/trees";
+import { buildTreeEventId } from "@/lib/trees/rules";
 
 export const reportResolvedEvent = inngest.createFunction(
   {
@@ -19,6 +20,9 @@ export const reportResolvedEvent = inngest.createFunction(
       resolver,
       treeWasAuthentic,
     } = event.data;
+    const stepPort = createInngestTreeStepPort(
+      step as unknown as Parameters<typeof createInngestTreeStepPort>[0],
+    );
     const result = await treeWorkers.notifyReportResolved(
       {
         reportId,
@@ -28,13 +32,27 @@ export const reportResolvedEvent = inngest.createFunction(
         resolver,
         treeWasAuthentic,
       },
-      createInngestTreeStepPort(
-        step as unknown as Parameters<typeof createInngestTreeStepPort>[0],
-      ),
+      stepPort,
     );
 
     if (!result.sent) {
       return { message: "Invalid Resolved Report" };
+    }
+
+    const resolvedTreeId =
+      treeId ??
+      (await treeWorkers.resolveReportTreeId(reportId, stepPort)).treeId ??
+      undefined;
+
+    if (resolvedTreeId) {
+      await step.sendEvent("h3-cell-stats-refresh", {
+        id: buildTreeEventId.h3CellStatsRefreshTree(
+          resolvedTreeId,
+          `report:${reportId}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: { treeId: resolvedTreeId },
+      });
     }
 
     return { message: `Tree Report: ${reportId} resolved!!!` };

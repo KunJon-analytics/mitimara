@@ -3,6 +3,7 @@ import {
   createInngestTreeStepPort,
   treeWorkers,
 } from "@/lib/trees";
+import { buildTreeEventId } from "@/lib/trees/rules";
 
 export const treeVerificationCompleted = inngest.createFunction(
   {
@@ -22,6 +23,15 @@ export const treeVerificationCompleted = inngest.createFunction(
     if (result.outcome === "ignored") {
       return { message: "Invalid Tree" };
     }
+
+    await step.sendEvent("h3-cell-stats-refresh", {
+      id: buildTreeEventId.h3CellStatsRefreshTree(
+        treeId,
+        "verification-completed",
+      ),
+      name: "h3/cell-stats.refresh",
+      data: { treeId },
+    });
 
     return { message: `Tree: ${treeId} completely mature!!!` };
   },

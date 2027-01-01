@@ -17,6 +17,7 @@ export type {
   InMemoryTreeStoresSnapshot,
   InMemoryTreeUser,
   InMemoryTreeVerification,
+  InMemoryVerifierTreeSkip,
 } from "./state";
 export { createInMemoryTreeStores } from "./stores";
 export * from "./harness";

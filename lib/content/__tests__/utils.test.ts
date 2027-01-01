@@ -17,6 +17,11 @@ function collectFiles(dir: string): string[] {
 }
 
 describe("MDX frontmatter updatedAt", () => {
+  const expectedUpdatedAt: Record<string, string> = {
+    terms: "2026-12-31",
+    privacy: "2027-01-01",
+  };
+
   it("parses updatedAt on legal posts while preserving publishedAt", () => {
     const legal = getLegalPosts();
 
@@ -24,16 +29,16 @@ describe("MDX frontmatter updatedAt", () => {
       const post = legal.find((entry) => entry.slug === slug);
       expect(post).toBeDefined();
       expect(post?.metadata.publishedAt).toBe("2025-01-14");
-      expect(post?.metadata.updatedAt).toBe("2026-12-31");
+      expect(post?.metadata.updatedAt).toBe(expectedUpdatedAt[slug]);
     }
   });
 
   it("legal MDX files declare updatedAt and updated footer dates", () => {
     for (const slug of ["terms", "privacy"]) {
       const source = read(`content/legal/${slug}.mdx`);
-      expect(source).toContain('updatedAt: "2026-12-31"');
+      expect(source).toContain(`updatedAt: "${expectedUpdatedAt[slug]}"`);
       expect(source).toContain('publishedAt: "2025-01-14"');
-      expect(source).toContain("2026-12-31");
+      expect(source).toContain(expectedUpdatedAt[slug]);
     }
   });
 });

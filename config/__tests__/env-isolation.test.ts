@@ -21,6 +21,7 @@ const DOMAIN_LIB_DIRS = [
   "ai",
   "queries",
   "seo",
+  "geo",
 ] as const;
 
 const COMPOSITION_ROOTS = new Set([
@@ -363,5 +364,26 @@ describe("zero-env runtime imports in Vitest", () => {
     );
     expect(rulesModule.CUTOFF_VERIFICATIONS).toBe(2);
     expect(inngestModule.inngest.id).toBe("MitiMara");
+  }, 15_000);
+
+  it("imports lib/geo/h3, lib/geo/boundary, and lib/geo/stats directly without .env", async () => {
+    const h3Module = await import("@/lib/geo/h3");
+    const boundaryModule = await import("@/lib/geo/boundary");
+    const statsModule = await import("@/lib/geo/stats");
+
+    expect(typeof statsModule.reconcileAllH3CellStats).toBe("function");
+    expect(typeof statsModule.recomputeH3CellStats).toBe("function");
+    expect(typeof statsModule.classifyTreeForH3Stats).toBe("function");
+    expect(h3Module.RES_PRIVACY).toBe(9);
+    expect(typeof h3Module.getDiscoveryCells).toBe("function");
+    expect(typeof h3Module.indexTreeLocation).toBe("function");
+    expect(typeof boundaryModule.isPointInGeoJsonBoundary).toBe("function");
+    expect(typeof boundaryModule.isPointWithinBountyBoundary).toBe("function");
+    expect(
+      boundaryModule.bountyBoundaryGeoJsonSchema.safeParse({
+        type: "Polygon",
+        coordinates: [],
+      }).success,
+    ).toBe(false);
   }, 15_000);
 });

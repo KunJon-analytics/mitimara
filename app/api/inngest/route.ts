@@ -35,6 +35,8 @@ import { expireUnclaimedPayouts } from "@/inngest/functions/epochs/expire-unclai
 import { reconcileStrandedClaims } from "@/inngest/functions/epochs/reconcile-stranded-claims";
 import { sweepEmptyBountyTranches } from "@/inngest/functions/bounties/sweep-empty-tranches";
 import { detectCollusionRingsCron } from "@/inngest/functions/policing/detect-collusion-rings";
+import { refreshH3CellStats } from "@/inngest/functions/geo/refresh-h3-stats";
+import { reconcileH3CellStats } from "@/inngest/functions/geo/reconcile-bounty-h3-stats";
 
 export const maxDuration = 60;
 
@@ -77,5 +79,7 @@ export const { GET, POST, PUT } = serve({
     reconcileStrandedClaims,
     sweepEmptyBountyTranches,
     detectCollusionRingsCron,
+    refreshH3CellStats,
+    reconcileH3CellStats,
   ],
 });

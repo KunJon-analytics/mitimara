@@ -38,6 +38,8 @@ export function TreeMarkerWithPopup({
           tree,
           latitude: tree.latitude,
           longitude: tree.longitude,
+          isPublicExactPin: tree.isPublicExactPin,
+          zoneCode: tree.zoneCode,
         })
       }
     >

@@ -22,9 +22,40 @@ export const createTreeSchema = z.object({
   speciesName: z.string().trim().min(1).max(120).optional(),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
+  isPublicExactPin: z.boolean().optional().default(false),
 });
 
 export type CreateTreeSchema = z.infer<typeof createTreeSchema>;
+
+export const updateTreeLocationPrivacySchema = z.object({
+  accessToken: z.string().min(1),
+  treeId: z.string().min(1),
+  isPublicExactPin: z.boolean(),
+});
+
+export type UpdateTreeLocationPrivacySchema = z.infer<
+  typeof updateTreeLocationPrivacySchema
+>;
+
+export const SKIP_NEARBY_TREE_REASONS = [
+  "UNREACHABLE",
+  "BARRIER",
+  "PRIVATE_PROPERTY",
+  "OTHER",
+] as const;
+
+export type SkipNearbyTreeReason = (typeof SKIP_NEARBY_TREE_REASONS)[number];
+
+export const skipNearbyTreeSchema = z.object({
+  accessToken: z.string().min(1),
+  treeId: z.string().min(1),
+  reason: z
+    .enum(SKIP_NEARBY_TREE_REASONS)
+    .optional()
+    .default("UNREACHABLE"),
+});
+
+export type SkipNearbyTreeSchema = z.infer<typeof skipNearbyTreeSchema>;
 
 export const recommendTreeSchema = z.object({
   accessToken: z.string().min(1),

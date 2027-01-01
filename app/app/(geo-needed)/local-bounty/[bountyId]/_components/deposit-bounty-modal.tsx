@@ -25,6 +25,7 @@ import {
 import { localBountyLogicConfig } from "@/config/rules";
 import { siteConfig } from "@/config/site";
 import { usePiPayment } from "@/hooks/use-pi-payment";
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 import {
   formatLocalBountyDepositMemo,
@@ -40,6 +41,7 @@ type DepositBountyProps = ButtonProps & {
   bountyTitle: string;
   mode?: LocalBountyMode;
   endDate?: Date | string;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
 };
 
 const DepositBountyModal = ({
@@ -49,6 +51,7 @@ const DepositBountyModal = ({
   bountyTitle,
   mode = "QUICK_PLANTING",
   endDate,
+  boundaryGeoJson,
   disabled,
   ...props
 }: DepositBountyProps) => {
@@ -171,7 +174,8 @@ const DepositBountyModal = ({
             <span className="font-semibold text-foreground">
               {bountyTitle}
             </span>{" "}
-            live. People can then plant and check trees inside its radius.
+            live. People can then plant and check trees inside its{" "}
+            {boundaryGeoJson ? "hex territory" : "radius"}.
           </CredenzaDescription>
         </CredenzaHeader>
 

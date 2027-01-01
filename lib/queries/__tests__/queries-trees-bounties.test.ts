@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { getPublicLocation } from "@/lib/geo/h3";
 import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules/bounty-finality";
 import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 import {
@@ -263,6 +264,8 @@ describe("queryTrees", () => {
       id: true,
       latitude: true,
       longitude: true,
+      h3Res9: true,
+      isPublicExactPin: true,
       status: true,
       isAuthentic: true,
       createdAt: true,
@@ -534,10 +537,21 @@ describe("queryNearbyTree", () => {
         select: { id: true, stage: true },
       },
     });
-    expect(args.where.latitude).toEqual({
-      gte: expect.any(Number),
-      lte: expect.any(Number),
+    const clauses = args.where.AND as Array<Record<string, unknown>>;
+    expect(clauses[0]).toMatchObject({
+      latitude: {
+        gte: expect.any(Number),
+        lte: expect.any(Number),
+      },
+      longitude: {
+        gte: expect.any(Number),
+        lte: expect.any(Number),
+      },
     });
+    const spatialClause = clauses[1] as {
+      OR: Array<Record<string, unknown>>;
+    };
+    expect(spatialClause.OR[1]).toEqual({ h3Res7: null });
     expect(args.orderBy).toEqual({ createdAt: "asc" });
   });
 
@@ -567,19 +581,42 @@ describe("queryNearbyTree", () => {
 describe("tree single and list queries", () => {
   it("queryTreeById filters by id and archivedAt and maps the pending report", async () => {
     const db = createFakeDb();
+    const latitude = 6.524379;
+    const longitude = 3.379206;
+    const publicLocation = getPublicLocation({
+      latitude,
+      longitude,
+      isPublicExactPin: false,
+    });
     db.tree.findUnique.mockResolvedValue({
       id: "t1",
+      latitude,
+      longitude,
+      h3Res9: publicLocation.h3Res9,
+      isPublicExactPin: false,
       reports: [{ id: "report-1" }],
     });
 
     await expect(queryTreeById(db, "t1")).resolves.toEqual({
       id: "t1",
+      latitude: publicLocation.latitude,
+      longitude: publicLocation.longitude,
+      h3Res9: publicLocation.h3Res9,
+      zoneCode: publicLocation.zoneCode,
+      isPublicExactPin: false,
+      publicHexBoundary: publicLocation.hexBoundary,
+      countryCode: null,
       report: { id: "report-1" },
     });
     const args = lastArgs(db.tree.findUnique);
     expect(args.where).toEqual({
       id: "t1",
       archivedAt: null,
+    });
+    expect(args.select).toMatchObject({
+      h3Res9: true,
+      isPublicExactPin: true,
+      countryCode: true,
     });
     expect(args.select.reports).toEqual({
       where: { status: "PENDING" },
@@ -604,6 +641,10 @@ describe("tree single and list queries", () => {
     const createdAt = new Date("2026-12-20T00:00:00.000Z");
     db.tree.findUnique.mockResolvedValue({
       id: "t1",
+      latitude: 6.524379,
+      longitude: 3.379206,
+      h3Res9: null,
+      isPublicExactPin: false,
       verifications: [
         {
           id: "legacy-1",
@@ -766,8 +807,19 @@ describe("tree single and list queries", () => {
   it("queryTreeForReport includes milestone targets and verification verifier ids", async () => {
     const db = createFakeDb();
     const verifiedAt = new Date("2026-12-20T00:00:00.000Z");
+    const latitude = 6.524379;
+    const longitude = 3.379206;
+    const publicLocation = getPublicLocation({
+      latitude,
+      longitude,
+      isPublicExactPin: false,
+    });
     db.tree.findUnique.mockResolvedValue({
       id: "t1",
+      latitude,
+      longitude,
+      h3Res9: publicLocation.h3Res9,
+      isPublicExactPin: false,
       verifications: [{ verifierId: "legacy-verifier" }],
       milestones: [
         {
@@ -781,6 +833,14 @@ describe("tree single and list queries", () => {
       reports: [],
     });
     const result = await queryTreeForReport(db, "t1");
+    expect(result).toMatchObject({
+      latitude: publicLocation.latitude,
+      longitude: publicLocation.longitude,
+      h3Res9: publicLocation.h3Res9,
+      zoneCode: publicLocation.zoneCode,
+      isPublicExactPin: false,
+      publicHexBoundary: publicLocation.hexBoundary,
+    });
     expect(result?.verifications).toEqual([
       { verifierId: "legacy-verifier" },
       { verifierId: "v2-verifier" },
@@ -1045,10 +1105,30 @@ describe("tree single and list queries", () => {
 
   it("queryTreeForReport filters matured trees, maps the pending report, and catches rejections", async () => {
     const db = createFakeDb();
-    db.tree.findUnique.mockResolvedValue({ id: "t1", reports: [] });
+    const latitude = 6.524379;
+    const longitude = 3.379206;
+    const publicLocation = getPublicLocation({
+      latitude,
+      longitude,
+      isPublicExactPin: false,
+    });
+    db.tree.findUnique.mockResolvedValue({
+      id: "t1",
+      latitude,
+      longitude,
+      h3Res9: publicLocation.h3Res9,
+      isPublicExactPin: false,
+      reports: [],
+    });
 
     await expect(queryTreeForReport(db, "t1")).resolves.toEqual({
       id: "t1",
+      latitude: publicLocation.latitude,
+      longitude: publicLocation.longitude,
+      h3Res9: publicLocation.h3Res9,
+      zoneCode: publicLocation.zoneCode,
+      isPublicExactPin: false,
+      publicHexBoundary: publicLocation.hexBoundary,
       report: null,
     });
     const args = lastArgs(db.tree.findUnique);
@@ -1056,6 +1136,10 @@ describe("tree single and list queries", () => {
       id: "t1",
       archivedAt: null,
       status: { in: ["ESTABLISHED", "MATURED", "FLAGGED"] },
+    });
+    expect(args.select).toMatchObject({
+      h3Res9: true,
+      isPublicExactPin: true,
     });
     expect(args.select.reports).toEqual({
       where: { status: "PENDING" },
@@ -1092,10 +1176,47 @@ describe("tree single and list queries", () => {
 
   it("queryRecentVerifiedTrees fetches matured authentic trees with first image and falls back to []", async () => {
     const db = createFakeDb();
-    db.tree.findMany.mockResolvedValue([{ id: "t-ver-1" }]);
+    const createdAt = new Date("2026-12-20T00:00:00.000Z");
+    const latitude = 6.524379;
+    const longitude = 3.379206;
+    const publicLocation = getPublicLocation({
+      latitude,
+      longitude,
+      isPublicExactPin: false,
+    });
+    const mediaEvidence = [
+      { url: "https://res.cloudinary.com/demo/image/upload/v1/tree.jpg" },
+    ];
+    db.tree.findMany.mockResolvedValue([
+      {
+        id: "t-ver-1",
+        latitude,
+        longitude,
+        h3Res9: publicLocation.h3Res9,
+        isPublicExactPin: false,
+        status: "ESTABLISHED",
+        createdAt,
+        planter: { username: "alice" },
+        _count: { verifications: 2 },
+        mediaEvidence,
+        milestones: [],
+      },
+    ]);
 
     await expect(queryRecentVerifiedTrees(db, 4)).resolves.toEqual([
-      { id: "t-ver-1", verificationBadge: null },
+      {
+        id: "t-ver-1",
+        latitude: publicLocation.latitude,
+        longitude: publicLocation.longitude,
+        h3Res9: publicLocation.h3Res9,
+        zoneCode: publicLocation.zoneCode,
+        isPublicExactPin: false,
+        createdAt,
+        planter: { username: "alice" },
+        _count: { verifications: 2 },
+        mediaEvidence,
+        verificationBadge: null,
+      },
     ]);
     const args = lastArgs(db.tree.findMany);
     expect(args.where).toEqual({
@@ -1109,6 +1230,8 @@ describe("tree single and list queries", () => {
       id: true,
       latitude: true,
       longitude: true,
+      h3Res9: true,
+      isPublicExactPin: true,
       createdAt: true,
       planter: { select: { username: true } },
       _count: { select: { verifications: true } },

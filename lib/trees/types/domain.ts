@@ -49,6 +49,12 @@ export type EditableTreeStatus = "PLANTED" | "LISTED";
 
 export type VerifiableTreeStatus = "LISTED" | "VERIFYING";
 
+export type SkipNearbyTreeReason =
+  | "UNREACHABLE"
+  | "BARRIER"
+  | "PRIVATE_PROPERTY"
+  | "OTHER";
+
 export type TreeFailureCode =
   | "not_found"
   | "forbidden"
@@ -161,6 +167,12 @@ export type TreeTelegramEventData = Readonly<{
   type: TreeTelegramEventType;
 }>;
 
+export type TreeH3CellStatsRefreshEventData = Readonly<{
+  treeId?: string;
+  localBountyId?: string;
+  cells?: { h3Index: string; resolution: 6 | 7 | 8 | 9 }[];
+}>;
+
 export type TreeEvent =
   | Readonly<{
       id: string;
@@ -201,6 +213,11 @@ export type TreeEvent =
       id: string;
       name: "tree/milestone.screen";
       data: TreeMilestoneScreenEventData;
+    }>
+  | Readonly<{
+      id: string;
+      name: "h3/cell-stats.refresh";
+      data: TreeH3CellStatsRefreshEventData;
     }>
   | MediaDeleteEvent
   | Readonly<{
@@ -348,6 +365,7 @@ export type JuryVoteResult = Readonly<{
   suspendedUntil?: Date | null;
   settled?: boolean;
   milestoneStatus?: MilestoneStatus;
+  treeId?: string;
 }>;
 
 export type DisputePanelAssignmentDto = Readonly<{

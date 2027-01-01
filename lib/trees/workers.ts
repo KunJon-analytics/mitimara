@@ -43,6 +43,7 @@ export const treeStepId = {
     notice: (treeId: string) => `verification-completed.emit-notice:${treeId}`,
   },
   archiveOutdated: "archive-outdated.archive",
+  archiveOutdatedRefreshH3Stats: "archive-outdated.refresh-h3-stats",
   treePlanted: {
     load: (treeId: string) => `tree-planted.load:${treeId}`,
     notice: (treeId: string) => `tree-planted.emit-notice:${treeId}`,
@@ -78,14 +79,20 @@ export const treeStepId = {
       `screen-milestone.screen:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
     apply: (milestoneId: string, mediaId?: string, attempt = 0) =>
       `screen-milestone.apply:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
+    refreshH3Stats: (milestoneId: string, mediaId?: string, attempt = 0) =>
+      `screen-milestone.refresh-h3-stats:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
   },
   retryAiScreening: "retry-ai-screening.run",
   retryAiScreeningItem: (milestoneId: string, attempt: number) =>
     `retry-ai-screening.emit:${milestoneId}:${attempt}`,
   escalateUnverified: "escalate-unverified-milestones.run",
+  escalateUnverifiedRefreshH3Stats:
+    "escalate-unverified-milestones.refresh-h3-stats",
   openSurvivalWindows: "open-survival-windows.run",
+  openSurvivalWindowsRefreshH3Stats: "open-survival-windows.refresh-h3-stats",
   expireStaleJuryAssignments: "expire-stale-jury-assignments.run",
   expireAiRejected: "expire-ai-rejected.run",
+  expireAiRejectedRefreshH3Stats: "expire-ai-rejected.refresh-h3-stats",
   escalateTimedOutDisputes: "escalate-timed-out-disputes.run",
   detectCollusionRings: "detect-collusion-rings.run",
 } as const;
@@ -131,9 +138,19 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     // The store port computes the 3-month cutoff from `now` (using
     // subMonths(now, MONTHS_BEFORE_TREES_ARCHIVE)); pass the clock value, not
     // an already-shifted cutoff, so the cutoff is not subtracted twice.
-    return steps.run(treeStepId.archiveOutdated, () =>
+    const result = await steps.run(treeStepId.archiveOutdated, () =>
       stores.workers.archiveOutdated(now()),
     );
+    if (result.archivedCount > 0) {
+      await steps.emit(treeStepId.archiveOutdatedRefreshH3Stats, {
+        id: buildTreeEventId.h3CellStatsRefreshAll(
+          `archive-outdated:${now().toISOString()}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: {},
+      });
+    }
+    return result;
   }
 
   async function notifyTreePlanted(
@@ -419,6 +436,17 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     return { sent: true };
   }
 
+  async function resolveReportTreeId(
+    reportId: string,
+    steps: TreeStepPort,
+  ): Promise<{ treeId: string | null }> {
+    const context = await steps.run(
+      `report-resolved.load-tree-id:${reportId}`,
+      () => stores.workers.getReportResolutionContext(reportId),
+    );
+    return { treeId: context?.treeId ?? null };
+  }
+
   async function screenMilestone(
     milestoneId: string,
     steps: TreeStepPort,
@@ -504,7 +532,7 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
       route = "OPEN_JURY";
     }
 
-    return steps.run(
+    const applied = await steps.run(
       treeStepId.screenMilestone.apply(milestoneId, mediaId, attempt),
       () =>
         stores.workers.applyMilestoneScreen(
@@ -526,6 +554,24 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
           mediaId,
         ),
     );
+    if (applied.outcome !== "ignored" && context.treeId) {
+      await steps.emit(
+        treeStepId.screenMilestone.refreshH3Stats(
+          milestoneId,
+          mediaId,
+          attempt,
+        ),
+        {
+          id: buildTreeEventId.h3CellStatsRefreshTree(
+            context.treeId,
+            `screen:${milestoneId}:${mediaId ?? "none"}:${attempt}:${applied.outcome}`,
+          ),
+          name: "h3/cell-stats.refresh",
+          data: { treeId: context.treeId },
+        },
+      );
+    }
+    return applied;
   }
 
   async function retryAiScreening(
@@ -558,17 +604,37 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
   async function escalateUnverifiedMilestones(
     steps: TreeStepPort,
   ): Promise<EscalateUnverifiedResult> {
-    return steps.run(treeStepId.escalateUnverified, () =>
+    const result = await steps.run(treeStepId.escalateUnverified, () =>
       stores.workers.escalateUnverifiedMilestones(now()),
     );
+    if (result.escalatedCount > 0) {
+      await steps.emit(treeStepId.escalateUnverifiedRefreshH3Stats, {
+        id: buildTreeEventId.h3CellStatsRefreshAll(
+          `escalate-unverified:${now().toISOString()}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: {},
+      });
+    }
+    return result;
   }
 
   async function openSurvivalWindows(
     steps: TreeStepPort,
   ): Promise<OpenSurvivalWindowsResult> {
-    return steps.run(treeStepId.openSurvivalWindows, () =>
+    const result = await steps.run(treeStepId.openSurvivalWindows, () =>
       stores.workers.openSurvivalWindows(now()),
     );
+    if (result.openedCount > 0 || result.expiredDeadCount > 0) {
+      await steps.emit(treeStepId.openSurvivalWindowsRefreshH3Stats, {
+        id: buildTreeEventId.h3CellStatsRefreshAll(
+          `open-survival-windows:${now().toISOString()}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: {},
+      });
+    }
+    return result;
   }
 
   async function expireStaleJuryAssignments(
@@ -582,9 +648,22 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
   async function expireAiRejectedMilestones(
     steps: TreeStepPort,
   ): Promise<ExpireAiRejectedResult> {
-    return steps.run(treeStepId.expireAiRejected, () =>
+    const result = await steps.run(treeStepId.expireAiRejected, () =>
       stores.workers.expireAiRejectedMilestones(now()),
     );
+    if (
+      result.expiredFakeCount > 0 ||
+      result.expiredUnresolvedCount > 0
+    ) {
+      await steps.emit(treeStepId.expireAiRejectedRefreshH3Stats, {
+        id: buildTreeEventId.h3CellStatsRefreshAll(
+          `expire-ai-rejected:${now().toISOString()}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: {},
+      });
+    }
+    return result;
   }
 
   async function escalateTimedOutDisputes(
@@ -612,6 +691,7 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     notifyVerificationAdded,
     notifyTreeReported,
     notifyReportResolved,
+    resolveReportTreeId,
     screenMilestone,
     retryAiScreening,
     escalateUnverifiedMilestones,

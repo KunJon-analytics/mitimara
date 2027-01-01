@@ -358,6 +358,14 @@ export function createTreeMilestoneOperations(
         });
       }
       await revalidateSafely(deps, "tree/milestone.screen");
+      await emitSafely(deps, {
+        id: buildTreeEventId.h3CellStatsRefreshTree(
+          attached.treeId,
+          `milestone-evidence:${attached.milestoneId}:${attached.mediaId}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: { treeId: attached.treeId },
+      });
 
       return {
         ok: true,
@@ -387,6 +395,14 @@ export function createTreeMilestoneOperations(
         return result;
       }
       await revalidateSafely(deps, "tree/milestone.screen");
+      await emitSafely(deps, {
+        id: buildTreeEventId.h3CellStatsRefreshTree(
+          result.treeId,
+          `contest-ai-rejection:${result.milestoneId}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: { treeId: result.treeId },
+      });
       return { ok: true, milestoneId: result.milestoneId };
     } catch (error) {
       return storeUnavailable(error);
@@ -651,6 +667,14 @@ export function createTreeMilestoneOperations(
       }
 
       await revalidateSafely(deps, "tree/milestone.screen");
+      await emitSafely(deps, {
+        id: buildTreeEventId.h3CellStatsRefreshTree(
+          submitted.treeId,
+          `local-verification:${submitted.verificationId}:${submitted.milestoneStatus}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: { treeId: submitted.treeId },
+      });
 
       return {
         ok: true,
@@ -698,6 +722,16 @@ export function createTreeMilestoneOperations(
         return result;
       }
       await revalidateSafely(deps, "tree/milestone.screen");
+      if (result.treeId) {
+        await emitSafely(deps, {
+          id: buildTreeEventId.h3CellStatsRefreshTree(
+            result.treeId,
+            `jury-vote:${result.assignmentId}:${result.milestoneStatus ?? "submitted"}`,
+          ),
+          name: "h3/cell-stats.refresh",
+          data: { treeId: result.treeId },
+        });
+      }
       return result;
     } catch (error) {
       return storeUnavailable(error);

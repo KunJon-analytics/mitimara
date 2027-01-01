@@ -3,6 +3,7 @@ import {
   createInngestTreeStepPort,
   treeWorkers,
 } from "@/lib/trees";
+import { buildTreeEventId } from "@/lib/trees/rules";
 
 export const treePlantedEvent = inngest.createFunction(
   { id: "tree-planted", triggers: [{ event: "tree/tree.planted" }] },
@@ -18,6 +19,12 @@ export const treePlantedEvent = inngest.createFunction(
     if (!result.sent) {
       return { message: "Invalid Tree" };
     }
+
+    await step.sendEvent("h3-cell-stats-refresh", {
+      id: buildTreeEventId.h3CellStatsRefreshTree(treeId, "planted"),
+      name: "h3/cell-stats.refresh",
+      data: { treeId },
+    });
 
     return { message: `New tree: ${treeId} added!!!` };
   },

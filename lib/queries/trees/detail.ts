@@ -6,6 +6,7 @@ import {
   treeLogicConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { tryGetPublicLocation } from "@/lib/geo/h3";
 import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 import type {
   TreeCodeResult,
@@ -151,6 +152,9 @@ export async function queryTreeById(
       },
       latitude: true,
       longitude: true,
+      h3Res9: true,
+      isPublicExactPin: true,
+      countryCode: true,
       reports: {
         where: { status: "PENDING" },
         select: { id: true },
@@ -211,7 +215,25 @@ export async function queryTreeById(
     return null;
   }
 
-  const { reports, milestones: rawMilestones, ...rest } = tree;
+  const {
+    reports,
+    milestones: rawMilestones,
+    latitude: rawLatitude,
+    longitude: rawLongitude,
+    h3Res9: rawH3Res9,
+    isPublicExactPin: rawIsPublicExactPin,
+    countryCode: rawCountryCode,
+    ...rest
+  } = tree;
+  const publicLocation = tryGetPublicLocation({
+    latitude: rawLatitude,
+    longitude: rawLongitude,
+    h3Res9: rawH3Res9,
+    isPublicExactPin: rawIsPublicExactPin,
+  });
+  if (!publicLocation) {
+    return null;
+  }
   const milestones = rawMilestones?.map((milestone) => {
     const { _count, ...milestoneWithoutCount } = milestone as
       TreeMilestoneSummary & {
@@ -240,6 +262,13 @@ export async function queryTreeById(
   });
   return {
     ...rest,
+    latitude: publicLocation.latitude,
+    longitude: publicLocation.longitude,
+    h3Res9: publicLocation.h3Res9,
+    zoneCode: publicLocation.zoneCode,
+    isPublicExactPin: publicLocation.isPublicExactPin,
+    publicHexBoundary: publicLocation.hexBoundary,
+    countryCode: rawCountryCode ?? null,
     ...(milestones !== undefined ? { milestones } : {}),
     ...(hasVerificationData ? { verifications: mergedVerifications } : {}),
     report: reports[0] ?? null,
@@ -409,6 +438,8 @@ export async function queryTreeForReport(
         createdAt: true,
         latitude: true,
         longitude: true,
+        h3Res9: true,
+        isPublicExactPin: true,
         planter: {
           select: {
             id: true,
@@ -448,7 +479,24 @@ export async function queryTreeForReport(
       return null;
     }
 
-    const { reports, milestones, ...rest } = tree;
+    const {
+      reports,
+      milestones,
+      latitude: rawLatitude,
+      longitude: rawLongitude,
+      h3Res9: rawH3Res9,
+      isPublicExactPin: rawIsPublicExactPin,
+      ...rest
+    } = tree;
+    const publicLocation = tryGetPublicLocation({
+      latitude: rawLatitude,
+      longitude: rawLongitude,
+      h3Res9: rawH3Res9,
+      isPublicExactPin: rawIsPublicExactPin,
+    });
+    if (!publicLocation) {
+      return null;
+    }
     const mergedVerifications = milestones
       ? [
           ...(rest.verifications ?? []),
@@ -457,6 +505,12 @@ export async function queryTreeForReport(
       : rest.verifications;
     return {
       ...rest,
+      latitude: publicLocation.latitude,
+      longitude: publicLocation.longitude,
+      h3Res9: publicLocation.h3Res9,
+      zoneCode: publicLocation.zoneCode,
+      isPublicExactPin: publicLocation.isPublicExactPin,
+      publicHexBoundary: publicLocation.hexBoundary,
       ...(milestones !== undefined ? { milestones } : {}),
       ...(mergedVerifications !== undefined
         ? { verifications: mergedVerifications }
@@ -467,6 +521,67 @@ export async function queryTreeForReport(
     console.error("Error fetching tree for report:", error);
     return null;
   }
+}
+
+export type TreeExactLocationResult =
+  | Readonly<{
+      status: "ok";
+      data: Readonly<{
+        latitude: number;
+        longitude: number;
+        h3Res9: string | null;
+        isPublicExactPin: boolean;
+      }>;
+    }>
+  | Readonly<{ status: "not_found" }>
+  | Readonly<{ status: "forbidden" }>;
+
+type TreeExactLocationRow = Readonly<{
+  id: string;
+  planterId: string;
+  latitude: number;
+  longitude: number;
+  h3Res9: string | null;
+  isPublicExactPin: boolean;
+  archivedAt: Date | null;
+}>;
+
+export async function queryTreeExactLocation(
+  db: TreeQueryDb,
+  treeId: string,
+  callerId: string,
+  isAdmin: boolean,
+): Promise<TreeExactLocationResult> {
+  const tree = (await db.tree.findUnique({
+    where: { id: treeId },
+    select: {
+      id: true,
+      planterId: true,
+      latitude: true,
+      longitude: true,
+      h3Res9: true,
+      isPublicExactPin: true,
+      archivedAt: true,
+    },
+  })) as TreeExactLocationRow | null;
+
+  if (!tree || tree.archivedAt !== null) {
+    return { status: "not_found" };
+  }
+
+  if (!tree.isPublicExactPin && tree.planterId !== callerId && !isAdmin) {
+    return { status: "forbidden" };
+  }
+
+  return {
+    status: "ok",
+    data: {
+      latitude: tree.latitude,
+      longitude: tree.longitude,
+      h3Res9: tree.h3Res9,
+      isPublicExactPin: tree.isPublicExactPin,
+    },
+  };
 }
 
 export async function queryTreeCode(

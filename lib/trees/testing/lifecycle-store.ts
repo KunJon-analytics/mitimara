@@ -4,7 +4,13 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { isWithinEvent } from "@/lib/local-bounty/utils";
+import {
+  DISCOVERY_RADIUS_2KM_RING_K,
+  getDiscoveryCells,
+  getDistanceMeters,
+  indexTreeLocation,
+} from "@/lib/geo/h3";
+import { isPointWithinBountyBoundary } from "@/lib/geo/boundary";
 import { calculateDistance } from "@/lib/utils";
 import {
   createPrismaCodeError,
@@ -21,6 +27,7 @@ import {
 import type {
   EvidenceAuthSnapshot,
   MediaType,
+  SkipNearbyTreeReason,
   TreeLifecycleStorePort,
   TreeResult,
 } from "../types";
@@ -31,6 +38,7 @@ import {
   isVerifiableStatus,
   type InMemoryTree,
   type InMemoryTreeState,
+  type InMemoryVerifierTreeSkip,
 } from "./state";
 import {
   buildEvidenceSnapshot,
@@ -58,7 +66,9 @@ export function createInMemoryLifecycleStore(
 ): Pick<
   TreeLifecycleStorePort,
   | "createTree"
+  | "updateLocationPrivacy"
   | "editTreeInfo"
+  | "skipNearbyTree"
   | "getEvidenceAuthSnapshot"
   | "addEvidence"
   | "deleteEvidence"
@@ -73,6 +83,7 @@ export function createInMemoryLifecycleStore(
       speciesName?: string;
       localBountyId?: string;
       countryCode?: string | null;
+      isPublicExactPin?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>> {
@@ -144,18 +155,19 @@ export function createInMemoryLifecycleStore(
               "Local bounty is not currently active",
             );
           }
-          const geometry = isWithinEvent({
-            eventLat: bounty.centerLatitude,
-            eventLng: bounty.centerLongitude,
-            eventRadius: bounty.radius,
-            userLat: input.latitude,
-            userLng: input.longitude,
+          const geometry = isPointWithinBountyBoundary({
+            lat: input.latitude,
+            lng: input.longitude,
+            centerLatitude: bounty.centerLatitude,
+            centerLongitude: bounty.centerLongitude,
+            radius: bounty.radius,
+            boundaryGeoJson: bounty.boundaryGeoJson,
           });
-          if (!geometry.withinEvent) {
+          if (!geometry.withinBoundary) {
             return failure(
               "bounty_not_eligible",
               400,
-              "You are outside this local bounty's radius",
+              "You are outside this local bounty's boundary",
             );
           }
         }
@@ -192,8 +204,12 @@ export function createInMemoryLifecycleStore(
           );
         }
 
-        const verifierCutoff =
-          now.getTime() - 90 * DAY_MS;
+        const discoveryCells = getDiscoveryCells(
+          input.latitude,
+          input.longitude,
+          DISCOVERY_RADIUS_2KM_RING_K,
+        );
+        const verifierCutoff = now.getTime() - 90 * DAY_MS;
         const hasActiveVerifier = [...state.milestoneVerifications.values()].some(
           (verification) => {
             if (verification.verifierId === input.callerId) {
@@ -202,19 +218,24 @@ export function createInMemoryLifecycleStore(
             if (verification.createdAt.getTime() < verifierCutoff) {
               return false;
             }
+            if (verification.verifierH3Res7 != null) {
+              if (!discoveryCells.includes(verification.verifierH3Res7)) {
+                return false;
+              }
+            }
             if (
               verification.verifierLatitude == null ||
               verification.verifierLongitude == null
             ) {
               return false;
             }
-            const distanceMeters =
-              calculateDistance(
-                input.latitude,
-                input.longitude,
-                verification.verifierLatitude,
-                verification.verifierLongitude,
-              ) * 1000;
+            const distanceMeters = getDistanceMeters(
+              { lat: input.latitude, lng: input.longitude },
+              {
+                lat: verification.verifierLatitude,
+                lng: verification.verifierLongitude,
+              },
+            );
             return (
               distanceMeters <=
               verificationV2Config.sparseAreaVerifierRadiusMeters
@@ -230,6 +251,7 @@ export function createInMemoryLifecycleStore(
 
         const treeId = state.nextId("tree", (candidate) => state.trees.has(candidate));
         const timestamp = cloneDate(now);
+        const h3 = indexTreeLocation(input.latitude, input.longitude);
         state.trees.set(treeId, {
           id: treeId,
           planterId: user.id,
@@ -237,6 +259,12 @@ export function createInMemoryLifecycleStore(
           latitude: input.latitude,
           longitude: input.longitude,
           countryCode: input.countryCode ?? null,
+          h3Res6: h3.h3Res6,
+          h3Res7: h3.h3Res7,
+          h3Res8: h3.h3Res8,
+          h3Res9: h3.h3Res9,
+          h3Res10: h3.h3Res10,
+          isPublicExactPin: input.isPublicExactPin ?? false,
           status: "PLANTED",
           additionalInfo: null,
           speciesName: input.speciesName ?? null,
@@ -275,6 +303,94 @@ export function createInMemoryLifecycleStore(
           updatedAt: cloneDate(timestamp),
         });
         return { ok: true, treeId };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function updateLocationPrivacy(
+    input: {
+      callerId: string;
+      treeId: string;
+      isPublicExactPin: boolean;
+      isAdmin?: boolean;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>> {
+    return state.runSerializable<
+      TreeResult<{ treeId: string; isPublicExactPin: boolean }>
+    >(
+      () => {
+        const tree = state.trees.get(input.treeId);
+        if (!tree || tree.archivedAt !== null) {
+          return failure("not_found", 404, "Tree not found");
+        }
+        if (tree.planterId !== input.callerId && input.isAdmin !== true) {
+          return failure(
+            "forbidden",
+            403,
+            "You can only change location privacy for trees you planted",
+          );
+        }
+        state.trees.set(tree.id, {
+          ...tree,
+          isPublicExactPin: input.isPublicExactPin,
+          updatedAt: cloneDate(now),
+        });
+        return {
+          ok: true as const,
+          treeId: tree.id,
+          isPublicExactPin: input.isPublicExactPin,
+        };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function skipNearbyTree(
+    input: {
+      callerId: string;
+      treeId: string;
+      reason?: SkipNearbyTreeReason;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string }>> {
+    return state.runSerializable<TreeResult<{ treeId: string }>>(
+      () => {
+        const tree = state.trees.get(input.treeId);
+        if (!tree || tree.archivedAt !== null) {
+          return failure("not_found", 404, "Tree not found");
+        }
+        let existing: InMemoryVerifierTreeSkip | undefined;
+        for (const skip of state.verifierSkips.values()) {
+          if (
+            skip.treeId === tree.id &&
+            skip.verifierId === input.callerId
+          ) {
+            existing = skip;
+            break;
+          }
+        }
+        if (existing) {
+          state.verifierSkips.set(existing.id, {
+            ...existing,
+            ...(input.reason === undefined
+              ? {}
+              : { reason: input.reason }),
+          });
+        } else {
+          const skipId = state.nextId("skip", (candidate) =>
+            state.verifierSkips.has(candidate),
+          );
+          state.verifierSkips.set(skipId, {
+            id: skipId,
+            treeId: tree.id,
+            verifierId: input.callerId,
+            reason: input.reason ?? null,
+            createdAt: cloneDate(now),
+          });
+        }
+        return { ok: true as const, treeId: tree.id };
       },
       (result) => result.ok,
     );
@@ -832,7 +948,9 @@ export function createInMemoryLifecycleStore(
 
   return {
     createTree,
+    updateLocationPrivacy,
     editTreeInfo,
+    skipNearbyTree,
     getEvidenceAuthSnapshot,
     addEvidence,
     deleteEvidence,

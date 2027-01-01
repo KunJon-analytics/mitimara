@@ -4,7 +4,6 @@ import {
   PageHeader,
   StalledQuorumStrip,
 } from "@/components/app/operate-primitives";
-import { DynamicTreeMap } from "@/components/map/dynamic-maps";
 import {
   Card,
   CardContent,
@@ -26,6 +25,7 @@ import {
 import { verificationNotStartedStatus } from "@/lib/tree/constants";
 import { TreeEvidenceSection } from "./_component/evidence-modal";
 import MilestoneTimeline from "./_component/milestone-timeline";
+import { TreeLocationCard } from "./_component/tree-location-card";
 import TreeInfoCard from "./_component/tree-info-card";
 import { VerificationTable } from "./_component/verification-table";
 
@@ -97,30 +97,16 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
           milestones={milestones}
         />
 
-        <Card className="flex h-full flex-col">
-          <CardHeader>
-            <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
-              Location
-            </CardTitle>
-            <CardDescription>Where this Tree was planted.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-4">
-            <div className="h-72 w-full overflow-hidden rounded-xl border border-border sm:h-80">
-              <DynamicTreeMap
-                latitude={tree.latitude}
-                longitude={tree.longitude}
-              />
-            </div>
-            <dl className="rounded-lg border border-border bg-background px-3 py-2.5">
-              <dt className="font-sans text-xs font-bold text-muted-foreground">
-                Coordinates
-              </dt>
-              <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
-                {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
-              </dd>
-            </dl>
-          </CardContent>
-        </Card>
+        <TreeLocationCard
+          treeId={tree.id}
+          planterId={tree.planter.id}
+          latitude={tree.latitude}
+          longitude={tree.longitude}
+          h3Res9={tree.h3Res9}
+          zoneCode={tree.zoneCode}
+          isPublicExactPin={tree.isPublicExactPin}
+          publicHexBoundary={tree.publicHexBoundary}
+        />
       </div>
 
       <MilestoneTimeline

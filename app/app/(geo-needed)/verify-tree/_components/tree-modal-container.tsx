@@ -1,8 +1,12 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { SkipForward, Target } from "lucide-react";
 import Link from "next/link";
-import { Target } from "lucide-react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
+import { skipNearbyTree } from "@/actions/tree/skip-nearby-tree";
 import { StatusBadge } from "@/components/app/operate-primitives";
 import VideoPlayer from "@/components/common/video-player";
 import useCurrentLocation from "@/components/providers/location-provider";
@@ -11,17 +15,24 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { treeLogicConfig, verificationV2Config } from "@/config/rules";
 import {
   formatDistanceKm,
   MILESTONE_STAGE_LABELS,
 } from "@/lib/app/status-mappers";
 import { calculateDistance } from "@/lib/utils";
-import type { NearbyTreeReturnType } from "@/lib/validations/tree";
+import {
+  SKIP_NEARBY_TREE_REASONS,
+  type NearbyTreeReturnType,
+  type SkipNearbyTreeReason,
+} from "@/lib/validations/tree";
 import { MapModal } from "./map-modal";
 
 type NearbyTree = NonNullable<NearbyTreeReturnType>;
@@ -29,7 +40,30 @@ type TreeEvidence = NearbyTree["mediaEvidence"][number];
 
 type TreeModalContainerProps = {
   nearbyTree: NearbyTreeReturnType;
+  accessToken: string;
 };
+
+const SKIP_REASON_OPTIONS: readonly {
+  value: SkipNearbyTreeReason;
+  label: string;
+}[] = [
+  { value: "UNREACHABLE", label: "Unreachable" },
+  {
+    value: "BARRIER",
+    label: "Physical barrier (river, highway, etc.)",
+  },
+  {
+    value: "PRIVATE_PROPERTY",
+    label: "Private property / no access",
+  },
+  { value: "OTHER", label: "Other" },
+];
+
+function isSkipNearbyTreeReason(
+  value: string,
+): value is SkipNearbyTreeReason {
+  return (SKIP_NEARBY_TREE_REASONS as readonly string[]).includes(value);
+}
 
 function EvidenceMediaDialog({
   evidence,
@@ -67,10 +101,19 @@ function EvidenceMediaDialog({
   );
 }
 
-const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
+const TreeModalContainer = ({
+  nearbyTree,
+  accessToken,
+}: TreeModalContainerProps) => {
   const {
     state: { latitude, longitude },
   } = useCurrentLocation();
+  const queryClient = useQueryClient();
+  const [skipOpen, setSkipOpen] = useState(false);
+  const [skipReason, setSkipReason] =
+    useState<SkipNearbyTreeReason>("UNREACHABLE");
+  const [skipError, setSkipError] = useState<string | null>(null);
+  const [isSkipping, startSkipping] = useTransition();
 
   if (!nearbyTree) {
     return null;
@@ -92,6 +135,29 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
   const stageLabel = activeMilestone
     ? MILESTONE_STAGE_LABELS[activeMilestone.stage]
     : null;
+
+  const handleSkip = () => {
+    setSkipError(null);
+    startSkipping(async () => {
+      const result = await skipNearbyTree({
+        accessToken,
+        treeId: nearbyTree.id,
+        reason: skipReason,
+      });
+      if (!result.success) {
+        const message = result.error ?? "Could not skip this tree.";
+        setSkipError(message);
+        toast.error("Tree not skipped", { description: message });
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ["nearby-tree"] });
+      setSkipOpen(false);
+      toast.success("Tree skipped", {
+        description:
+          "It is hidden from your queue and your Trust Score is unchanged.",
+      });
+    });
+  };
 
   return (
     <section
@@ -126,7 +192,7 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
               <span className="tabular-nums">{distanceLabel}</span>
               <span aria-hidden="true">·</span>
               <span>
-                Within {treeLogicConfig.maxVerifierDistance} km discovery
+                Within {treeLogicConfig.maxVerifierDistance} km range
               </span>
             </StatusBadge>
           ) : null}
@@ -211,6 +277,93 @@ const TreeModalContainer = ({ nearbyTree }: TreeModalContainerProps) => {
               userLocation={{ latitude, longitude }}
             />
           ) : null}
+          <Dialog
+            open={skipOpen}
+            onOpenChange={(open) => {
+              setSkipOpen(open);
+              if (!open) {
+                setSkipError(null);
+              }
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+              >
+                <SkipForward className="size-4" aria-hidden="true" />
+                Skip / Unreachable
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Skip this tree</DialogTitle>
+                <DialogDescription>
+                  Skipping a tree hides it from your queue and never affects
+                  your Trust Score.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col gap-2">
+                <p
+                  id="skip-tree-reason-label"
+                  className="text-xs font-bold text-muted-foreground"
+                >
+                  Why are you skipping?
+                </p>
+                <RadioGroup
+                  aria-labelledby="skip-tree-reason-label"
+                  value={skipReason}
+                  onValueChange={(value) => {
+                    if (isSkipNearbyTreeReason(value)) {
+                      setSkipReason(value);
+                    }
+                  }}
+                  disabled={isSkipping}
+                  className="gap-2"
+                >
+                  {SKIP_REASON_OPTIONS.map((option) => (
+                    <Label
+                      key={option.value}
+                      htmlFor={`skip-reason-${option.value}`}
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
+                    >
+                      <RadioGroupItem
+                        id={`skip-reason-${option.value}`}
+                        value={option.value}
+                      />
+                      <span>{option.label}</span>
+                    </Label>
+                  ))}
+                </RadioGroup>
+              </div>
+              {skipError ? (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {skipError}
+                </p>
+              ) : null}
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={isSkipping}
+                  onClick={() => setSkipOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="min-h-11"
+                  disabled={isSkipping}
+                  onClick={handleSkip}
+                >
+                  {isSkipping ? "Skipping..." : "Skip tree"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Confirm this Tree is within{" "}
             {verificationV2Config.maxPhysicalVerifyMeters} m of your location

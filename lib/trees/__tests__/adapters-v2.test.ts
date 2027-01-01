@@ -995,7 +995,11 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
       NOW,
     );
 
-    expect(allowedResult).toEqual({ ok: true, milestoneId: "milestone-1" });
+    expect(allowedResult).toEqual({
+      ok: true,
+      milestoneId: "milestone-1",
+      treeId: "tree-1",
+    });
     expect(argsAt(allowed, "treeMilestone.findUnique").select).toMatchObject({
       rejectedAt: true,
     });

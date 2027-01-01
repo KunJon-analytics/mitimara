@@ -699,6 +699,7 @@ export function createInMemoryJuryStore(
             outcome: "submitted",
             settled: false,
             milestoneStatus: "OPEN_JURY",
+            treeId: tree.id,
           };
         }
 
@@ -725,6 +726,7 @@ export function createInMemoryJuryStore(
           outcome: "submitted",
           settled: true,
           milestoneStatus: outcomeStatus,
+          treeId: tree.id,
         };
       },
       (result) => result.ok,

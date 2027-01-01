@@ -6,6 +6,7 @@ import {
 import type {
   EvidenceAuthSnapshot,
   MediaType,
+  SkipNearbyTreeReason,
   TreeCaller,
   TreeDeps,
   TreeFailure,
@@ -17,7 +18,9 @@ import { emitSafely, revalidateSafely, storeUnavailable } from "./shared";
 type TreeLifecycleOperations = Pick<
   TreeLifecycle,
   | "createTree"
+  | "updateLocationPrivacy"
   | "editTreeInfo"
+  | "skipNearbyTree"
   | "authorizeEvidenceUpload"
   | "authorizeVerificationUpload"
   | "addTreeEvidence"
@@ -38,6 +41,7 @@ export function createTreeLifecycleOperations(
       longitude: number;
       speciesName?: string;
       localBountyId?: string;
+      isPublicExactPin?: boolean;
     },
   ): Promise<TreeResult<{ treeId: string }>> {
     try {
@@ -62,6 +66,7 @@ export function createTreeLifecycleOperations(
           speciesName: input.speciesName,
           localBountyId: input.localBountyId,
           countryCode,
+          isPublicExactPin: input.isPublicExactPin,
         },
         now(),
       );
@@ -78,6 +83,33 @@ export function createTreeLifecycleOperations(
       await revalidateSafely(deps, "tree/tree.planted");
 
       return { ok: true, treeId: result.treeId };
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function updateLocationPrivacy(
+    caller: TreeCaller & { isAdmin?: boolean },
+    input: { treeId: string; isPublicExactPin: boolean },
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>> {
+    try {
+      const result = await stores.lifecycle.updateLocationPrivacy(
+        {
+          callerId: caller.id,
+          treeId: input.treeId,
+          isPublicExactPin: input.isPublicExactPin,
+          isAdmin: caller.isAdmin === true,
+        },
+        now(),
+      );
+      if (!result.ok) {
+        return result;
+      }
+      return {
+        ok: true,
+        treeId: result.treeId,
+        isPublicExactPin: result.isPublicExactPin,
+      };
     } catch (error) {
       return storeUnavailable(error);
     }
@@ -109,6 +141,24 @@ export function createTreeLifecycleOperations(
       await revalidateSafely(deps, "tree/info.updated");
 
       return { ok: true, treeId: result.treeId };
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function skipNearbyTree(
+    caller: TreeCaller,
+    input: { treeId: string; reason?: SkipNearbyTreeReason },
+  ): Promise<TreeResult<{ treeId: string }>> {
+    try {
+      return await stores.lifecycle.skipNearbyTree(
+        {
+          callerId: caller.id,
+          treeId: input.treeId,
+          reason: input.reason,
+        },
+        now(),
+      );
     } catch (error) {
       return storeUnavailable(error);
     }
@@ -365,7 +415,9 @@ export function createTreeLifecycleOperations(
 
   return {
     createTree,
+    updateLocationPrivacy,
     editTreeInfo,
+    skipNearbyTree,
     authorizeEvidenceUpload,
     authorizeVerificationUpload,
     addTreeEvidence,

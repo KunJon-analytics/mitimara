@@ -11,8 +11,14 @@ export async function createTree(params: unknown) {
     return { error: "Invalid params!", success: false };
   }
 
-  const { accessToken, latitude, longitude, localBountyId, speciesName } =
-    validatedFields.data;
+  const {
+    accessToken,
+    latitude,
+    longitude,
+    localBountyId,
+    speciesName,
+    isPublicExactPin,
+  } = validatedFields.data;
 
   const auth = await requireCaller(accessToken);
   if (!auth.ok) {
@@ -24,6 +30,7 @@ export async function createTree(params: unknown) {
     longitude,
     localBountyId,
     speciesName,
+    isPublicExactPin,
   });
 
   if (!result.ok) {

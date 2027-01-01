@@ -26,6 +26,7 @@ import type {
   MilestoneScreeningContext,
   OpenSurvivalWindowsResult,
   ReportResolvedEventData,
+  SkipNearbyTreeReason,
   TreeAdminCaller,
   TreeCaller,
   TreeConfig,
@@ -72,9 +73,19 @@ export type TreeLifecycleStorePort = Readonly<{
       speciesName?: string;
       localBountyId?: string;
       countryCode?: string | null;
+      isPublicExactPin?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>>;
+  updateLocationPrivacy(
+    input: {
+      callerId: string;
+      treeId: string;
+      isPublicExactPin: boolean;
+      isAdmin?: boolean;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>>;
   editTreeInfo(
     input: {
       callerId: string;
@@ -83,6 +94,14 @@ export type TreeLifecycleStorePort = Readonly<{
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string; updatedAt: Date }>>;
+  skipNearbyTree(
+    input: {
+      callerId: string;
+      treeId: string;
+      reason?: SkipNearbyTreeReason;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string }>>;
   getEvidenceAuthSnapshot(
     treeId: string,
     now?: Date,
@@ -178,7 +197,7 @@ export type TreeLifecycleStorePort = Readonly<{
   contestAiRejection(
     input: { callerId: string; milestoneId: string; reason: string },
     now: Date,
-  ): Promise<TreeResult<{ milestoneId: string }>>;
+  ): Promise<TreeResult<{ milestoneId: string; treeId: string }>>;
   getLocalVerificationContext(
     milestoneId: string,
     callerId: string,
@@ -406,11 +425,20 @@ export type TreeLifecycle = Readonly<{
       longitude: number;
       speciesName?: string;
       localBountyId?: string;
+      isPublicExactPin?: boolean;
     },
   ): Promise<TreeResult<{ treeId: string }>>;
+  updateLocationPrivacy(
+    caller: TreeCaller & { isAdmin?: boolean },
+    input: { treeId: string; isPublicExactPin: boolean },
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>>;
   editTreeInfo(
     caller: TreeCaller,
     input: { treeId: string; additionalInfo?: string },
+  ): Promise<TreeResult<{ treeId: string }>>;
+  skipNearbyTree(
+    caller: TreeCaller,
+    input: { treeId: string; reason?: SkipNearbyTreeReason },
   ): Promise<TreeResult<{ treeId: string }>>;
   authorizeEvidenceUpload(
     caller: TreeCaller,
@@ -469,7 +497,7 @@ export type TreeLifecycle = Readonly<{
   contestAiRejection(
     caller: TreeCaller,
     input: { milestoneId: string; reason: string },
-  ): Promise<TreeResult<{ milestoneId: string }>>;
+  ): Promise<TreeResult<{ milestoneId: string; treeId?: string }>>;
   submitLocalVerification(
     caller: TreeCaller,
     input: {
@@ -566,6 +594,10 @@ export type TreeWorkers = Readonly<{
     payload: ReportResolvedEventData,
     steps: TreeStepPort,
   ): Promise<{ sent: boolean }>;
+  resolveReportTreeId(
+    reportId: string,
+    steps: TreeStepPort,
+  ): Promise<{ treeId: string | null }>;
   screenMilestone(
     milestoneId: string,
     steps: TreeStepPort,

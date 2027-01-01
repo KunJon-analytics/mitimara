@@ -1,4 +1,5 @@
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
+import { indexTreeLocation } from "@/lib/geo/h3";
 import {
   HIGH_RISK_JURY_WARNINGS,
   type CaptureWarningCode,
@@ -260,6 +261,10 @@ export function createLocalVerificationStore(
           mediaCreates.push({ url: input.videoUrl, type: "VIDEO" });
         }
 
+        const verifierH3Res7 = indexTreeLocation(
+          input.latitude,
+          input.longitude,
+        ).h3Res7;
         const verification = await tx.milestoneVerification.create({
           data: {
             milestoneId: milestone.id,
@@ -268,6 +273,7 @@ export function createLocalVerificationStore(
             treeIsAuthentic: input.isAuthentic,
             verifierLatitude: input.latitude,
             verifierLongitude: input.longitude,
+            verifierH3Res7,
             distanceMeters: input.distanceMeters,
             stakeDebited: stake,
             additionalInfo: input.additionalInfo ?? null,

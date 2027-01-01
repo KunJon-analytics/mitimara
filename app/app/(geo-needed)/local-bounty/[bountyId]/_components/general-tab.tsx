@@ -176,6 +176,7 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                       bountyTitle={bountyHunt.title}
                       mode={mode}
                       endDate={bountyHunt.endDate}
+                      boundaryGeoJson={bountyHunt.boundaryGeoJson ?? null}
                       disabled={hasPendingDeposit || isExpiredDraft}
                     />
                     {!isEditing ? (

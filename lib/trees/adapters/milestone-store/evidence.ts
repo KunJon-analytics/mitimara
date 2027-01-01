@@ -289,8 +289,8 @@ export function createMilestoneEvidenceStore(
   async function contestAiRejection(
     input: { callerId: string; milestoneId: string; reason: string },
     now: Date,
-  ): Promise<TreeResult<{ milestoneId: string }>> {
-    return runSerializable<TreeResult<{ milestoneId: string }>>(
+  ): Promise<TreeResult<{ milestoneId: string; treeId: string }>> {
+    return runSerializable<TreeResult<{ milestoneId: string; treeId: string }>>(
       async (tx) => {
         const milestone = await tx.treeMilestone.findUnique({
           where: { id: input.milestoneId },
@@ -402,7 +402,11 @@ export function createMilestoneEvidenceStore(
             throw new Error("Tree changed during AI rejection contest");
           }
         }
-        return { ok: true as const, milestoneId: milestone.id };
+        return {
+          ok: true as const,
+          milestoneId: milestone.id,
+          treeId: milestone.tree.id,
+        };
       },
     );
   }

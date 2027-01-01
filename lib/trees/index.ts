@@ -80,8 +80,12 @@ export function getTreeWorkers(): TreeWorkers {
 export const treeLifecycle: TreeLifecycle = {
   createTree: (caller, input) =>
     getTreeLifecycle().createTree(caller, input),
+  updateLocationPrivacy: (caller, input) =>
+    getTreeLifecycle().updateLocationPrivacy(caller, input),
   editTreeInfo: (caller, input) =>
     getTreeLifecycle().editTreeInfo(caller, input),
+  skipNearbyTree: (caller, input) =>
+    getTreeLifecycle().skipNearbyTree(caller, input),
   authorizeEvidenceUpload: (caller, treeId) =>
     getTreeLifecycle().authorizeEvidenceUpload(caller, treeId),
   authorizeVerificationUpload: (caller, treeId) =>
@@ -137,6 +141,8 @@ export const treeWorkers: TreeWorkers = {
     getTreeWorkers().notifyTreeReported(payload, steps),
   notifyReportResolved: (payload, steps) =>
     getTreeWorkers().notifyReportResolved(payload, steps),
+  resolveReportTreeId: (reportId, steps) =>
+    getTreeWorkers().resolveReportTreeId(reportId, steps),
   screenMilestone: (milestoneId, steps, mediaId, attempt) =>
     getTreeWorkers().screenMilestone(milestoneId, steps, mediaId, attempt),
   retryAiScreening: (steps) =>
