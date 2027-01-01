@@ -142,7 +142,8 @@ describe("queryNearbyVerificationMissions", () => {
     });
 
     const args = lastArgs(db.tree.findMany);
-    const box = computeGeoBoundingBox(BASE.latitude, BASE.longitude, 2);
+    // Prefilter box pads 0.5 km beyond the 2 km discovery radius for Res-9 spillover.
+    const box = computeGeoBoundingBox(BASE.latitude, BASE.longitude, 2.5);
 
     expect(args.where).toMatchObject({
       archivedAt: null,
@@ -530,6 +531,17 @@ describe("queryNearbyVerificationMissions", () => {
       h3Res9: true,
       isPublicExactPin: true,
     });
+
+    // DB bounding box must pad beyond 2 km so raw private coordinates near the
+    // Res-9 hex edge cannot act as a box-boundary presence oracle.
+    const whereAnd = (args.where as { AND: Record<string, unknown>[] }).AND;
+    const geoClause = whereAnd.find(
+      (clause) => "latitude" in clause && "longitude" in clause,
+    ) as { latitude: { gte: number; lte: number } } | undefined;
+    expect(geoClause).toBeDefined();
+    const latSpanDegrees = geoClause!.latitude.lte - geoClause!.latitude.gte;
+    // 2.0 km unpadded is ~0.036 deg full span; 2.5 km padded is ~0.045 deg.
+    expect(latSpanDegrees).toBeGreaterThan(0.044);
   });
 
   it("never exposes raw tree latitude or longitude in mission DTOs", async () => {

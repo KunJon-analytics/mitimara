@@ -23,6 +23,7 @@ import type {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_MISSION_CELLS = 5;
 const MAX_MISSION_TREES = 250;
+const PUBLIC_LOCATION_BOX_PAD_KM = 0.5;
 const LEGACY_VERIFIABLE_STATUSES = ["LISTED", "VERIFYING"] as const;
 
 type MissionUserRow = {
@@ -152,7 +153,11 @@ export async function queryNearbyVerificationMissions(
       longitude,
       DISCOVERY_RADIUS_2KM_RING_K,
     );
-    const box = computeGeoBoundingBox(latitude, longitude, maxDistanceKm);
+    const box = computeGeoBoundingBox(
+      latitude,
+      longitude,
+      maxDistanceKm + PUBLIC_LOCATION_BOX_PAD_KM,
+    );
     const cutoff = new Date(now.getTime() - 30 * DAY_MS);
 
     const [trees, milestoneVerifications, legacyVerifications] =

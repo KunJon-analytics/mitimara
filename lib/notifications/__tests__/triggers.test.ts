@@ -293,4 +293,34 @@ describe("notification trigger payload builders", () => {
     expect(first).not.toBe(different);
     expect(first).toMatch(/^notifications\/user\.notify:epoch-claimable:/);
   });
+
+  it("percent-encodes special characters in dynamic IDs for safe subroutes", () => {
+    const survival = buildSurvivalWindowOpenNotice({
+      userId: "user-1",
+      milestoneId: "m-1",
+      treeId: "tree\\evil/path?x=1",
+      stage: "SURVIVAL_90D",
+      windowClosesAt: inDays(45),
+    });
+    const dispute = buildDisputeResolvedNotice({
+      userId: "user-1",
+      reportId: "rep\\evil/path?x=1",
+      resolution: "AGREED",
+    });
+    const bounty = buildBountyFundedNotice({
+      userId: "user-1",
+      localBountyId: "bounty\\evil/path?x=1",
+      title: "Nairobi Green Belt",
+      totalBounty: 15,
+    });
+
+    for (const payload of [survival, dispute, bounty]) {
+      expect(payload.subroute).not.toContain("\\");
+      expect(payload.subroute).not.toContain("?");
+      expect(payload.subroute).toContain("%5C");
+      expect(payload.subroute).toContain("%2F");
+      expect(payload.subroute).toContain("%3F");
+      expectValidPayload(payload);
+    }
+  });
 });
