@@ -1,0 +1,30 @@
+enum NotificationType {
+  SURVIVAL_WINDOW_OPEN
+  SURVIVAL_WINDOW_REMINDER
+  VERIFICATION_VERDICT
+  DISPUTE_RESOLVED
+  EPOCH_CLAIMABLE
+  EPOCH_CLAIM_EXPIRY
+  BOUNTY_FUNDED
+  BOUNTY_EXPIRING
+  BOUNTY_ROLLED_OVER
+  REFERRAL_ACTIVATED
+}
+
+model Notification {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          NotificationType
+  dedupeKey     String?          @unique
+  title         String           @db.VarChar(160)
+  body          String           @db.Text
+  subroute      String           @db.VarChar(255)
+  readAt        DateTime?
+  metadata      Json?
+  piDeliveredAt DateTime?
+  createdAt     DateTime         @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, piDeliveredAt, createdAt])
+}

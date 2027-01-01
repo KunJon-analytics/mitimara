@@ -30,6 +30,11 @@ model User {
   collusionFlaggedUntil   DateTime?
   collusionClusterKey     String?
 
+  // Phase 4 onboarding & notifications
+  onboardingState             Json?
+  starterChecklistDismissedAt DateTime?
+  piNotificationsEnabled      Boolean @default(false)
+
   // Relationships
   plantedTrees           Tree[]
   treeVerifications      TreeVerification[]
@@ -46,6 +51,7 @@ model User {
   epochPayoutClaims      EpochPayoutClaim[]
   bountyTrancheRewards   BountyTrancheReward[]
   skippedTrees           VerifierTreeSkip[]
+  notifications          Notification[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

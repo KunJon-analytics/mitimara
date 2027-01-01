@@ -26,6 +26,7 @@ import {
   isPiBrowserEnvironment,
   sanitizePostLoginRedirect,
 } from "@/lib/auth/pi-sign-in";
+import { getPiAuthScopes } from "@/lib/pi/auth-scopes";
 import { onIncompletePaymentFound } from "@/lib/pi/callbacks";
 import {
   formatPiSdkErrorMessage,
@@ -40,9 +41,10 @@ import {
   SessionData,
 } from "@/lib/validations/session";
 import useSession from "@/hooks/use-session";
-import { Scope } from "@/types/pi";
 
-const scopes: Scope[] = ["payments", "username", "wallet_address"];
+const scopes = getPiAuthScopes(
+  process.env.NEXT_PUBLIC_PI_NOTIFICATIONS_ENABLED === "true",
+);
 
 const PI_SIGN_IN_CLIENT_ID =
   process.env.NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID?.trim() || "";
