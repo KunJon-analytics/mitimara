@@ -29,11 +29,23 @@ export const MAP_OVERLAY_COLORS = Object.freeze({
     radiusFill: "#174B36",
     radiusFillOpacity: 0.18,
     radiusLine: "#174B36",
+    hexSelectedFill: "#174B36",
+    hexSelectedFillOpacity: 0.32,
+    hexSelectedLine: "#174B36",
+    hexUnselectedFill: "#535C54",
+    hexUnselectedFillOpacity: 0.08,
+    hexUnselectedLine: "#535C54",
   }),
   dark: Object.freeze({
     radiusFill: "#52D18A",
     radiusFillOpacity: 0.2,
     radiusLine: "#52D18A",
+    hexSelectedFill: "#52D18A",
+    hexSelectedFillOpacity: 0.3,
+    hexSelectedLine: "#52D18A",
+    hexUnselectedFill: "#9DA69E",
+    hexUnselectedFillOpacity: 0.1,
+    hexUnselectedLine: "#9DA69E",
   }),
 } as const);
 

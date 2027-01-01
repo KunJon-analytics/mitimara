@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import { MAX_LOCAL_BOUNTY_PI, survivalEscrowConfig } from "@/config/rules";
+import {
+  boundaryGeoJsonInputSchema,
+  selectedH3CellsSchema,
+} from "./geometry";
 
 export const localBountyModeSchema = z
   .enum(["QUICK_PLANTING", "SURVIVAL_ESCROW"])
@@ -178,6 +182,8 @@ export const createBountySchema = z
       .max(180),
     mode: localBountyModeSchema,
     sweepEmptyTranchesToGlobal: z.boolean().optional().default(false),
+    boundaryGeoJson: boundaryGeoJsonInputSchema,
+    selectedH3Cells: selectedH3CellsSchema.optional(),
   })
   .refine((data) => isValidBountyModeForAmount(data), {
     message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,

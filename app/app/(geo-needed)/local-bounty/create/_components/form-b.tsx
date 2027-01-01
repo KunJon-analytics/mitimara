@@ -89,7 +89,16 @@ export function FormB() {
         : false;
     const nextValues = { ...values, mode, sweepEmptyTranchesToGlobal };
     setFormState((prevState) => {
-      return { ...prevState, ...nextValues };
+      return {
+        ...prevState,
+        ...nextValues,
+        territoryMode: prevState.territoryMode,
+        selectedH3Cells: prevState.selectedH3Cells,
+        boundaryGeoJson: prevState.boundaryGeoJson,
+        centerLatitude: prevState.centerLatitude,
+        centerLongitude: prevState.centerLongitude,
+        radius: prevState.radius,
+      };
     });
     setFormStep("summary");
   }

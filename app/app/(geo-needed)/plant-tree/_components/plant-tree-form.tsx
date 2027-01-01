@@ -1,10 +1,19 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Leaf, X } from "lucide-react";
+import { format } from "date-fns";
+import {
+  AlertTriangle,
+  Calendar,
+  Coins,
+  Leaf,
+  Sprout,
+  Timer,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { createTree } from "@/actions/tree/create-tree";
@@ -13,6 +22,8 @@ import { ErrorStateCard } from "@/components/app/operate-primitives";
 import Subscribe from "@/components/payments/subscribe";
 import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
+import { Badge } from "@/components/ui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   epochEconomyConfig,
@@ -21,18 +32,34 @@ import {
   subscriptionConfig,
   trustTierConfig,
 } from "@/config/rules";
+import useEligibleBounties from "@/hooks/queries/use-eligible-bounties";
 import useProfile from "@/hooks/queries/use-profile";
 import { evaluateRecommendedSiteMismatch } from "@/lib/app/recommendation-handoff";
-import { isWithinEvent } from "@/lib/local-bounty/utils";
+import {
+  isPointWithinBountyBoundary,
+  type BountyBoundaryGeoJson,
+} from "@/lib/geo/boundary";
+import type { LocalBountyMode } from "@/lib/local-bounty/utils";
+import type { EligibleBountyOption } from "@/lib/queries/types";
 import { computeEffectiveStake } from "@/lib/trees/rules/trust";
+import { cn } from "@/lib/utils";
 import ConfirmTreeModal from "./confirm-tree-modal";
 
 type LocalHunt = {
   id: string;
+  title: string;
   centerLatitude: number;
   centerLongitude: number;
   radius: number;
   creatorId?: string;
+  totalBounty?: number;
+  bountyClaimed?: number;
+  mode?: LocalBountyMode;
+  endDate?: Date;
+  location?: string | null;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+  h3Resolution?: number | null;
+  h3CoverageCount?: number;
 };
 
 type RecommendedSite = {
@@ -94,6 +121,13 @@ const PlantTreeForm = ({
   const {
     state: { latitude, longitude, error: locationError, loading: locationLoading },
   } = useCurrentLocation({ demand: "precise" });
+  const {
+    data: eligibleBounties,
+    isLoading: eligibleBountiesLoading,
+  } = useEligibleBounties({ lat: latitude, lng: longitude });
+  const [bountyChoice, setBountyChoice] = useState<string>(
+    () => localhunt?.id ?? "unselected",
+  );
 
   const noTreeLocation = latitude === null || longitude === null;
   const isCreator = Boolean(
@@ -103,15 +137,55 @@ const PlantTreeForm = ({
   );
   const withinBounty =
     localhunt && latitude !== null && longitude !== null
-      ? isWithinEvent({
-          eventLat: localhunt.centerLatitude,
-          eventLng: localhunt.centerLongitude,
-          eventRadius: localhunt.radius,
-          userLat: latitude,
-          userLng: longitude,
+      ? isPointWithinBountyBoundary({
+          lat: latitude,
+          lng: longitude,
+          centerLatitude: localhunt.centerLatitude,
+          centerLongitude: localhunt.centerLongitude,
+          radius: localhunt.radius,
+          boundaryGeoJson: localhunt.boundaryGeoJson,
         })
       : null;
-  const canPlantTreeForBounty = !localhunt || Boolean(withinBounty?.withinEvent);
+  const canPlantTreeForBounty = !localhunt || Boolean(withinBounty?.withinBoundary);
+
+  const pickerOptions = useMemo<EligibleBountyOption[]>(() => {
+    const options = [...(eligibleBounties ?? [])];
+    if (
+      localhunt &&
+      withinBounty?.withinBoundary &&
+      !options.some((option) => option.id === localhunt.id)
+    ) {
+      const totalBounty = localhunt.totalBounty ?? 0;
+      const bountyClaimed = localhunt.bountyClaimed ?? 0;
+      options.push({
+        id: localhunt.id,
+        title: localhunt.title,
+        mode: localhunt.mode ?? "QUICK_PLANTING",
+        totalBounty,
+        bountyClaimed,
+        remainingPoolPi: Math.max(0, totalBounty - bountyClaimed),
+        endDate: localhunt.endDate ?? new Date(0),
+        location: localhunt.location ?? null,
+        hasPolygonBoundary: Boolean(localhunt.boundaryGeoJson),
+      });
+    }
+    return options;
+  }, [eligibleBounties, localhunt, withinBounty?.withinBoundary]);
+
+  const selectedBountyId =
+    bountyChoice !== "unselected" && bountyChoice !== "open-world"
+      ? bountyChoice
+      : undefined;
+  const requiresBountyChoice =
+    pickerOptions.length > 0 && bountyChoice === "unselected";
+  const blockedByLocalHuntBoundary = Boolean(
+    localhunt &&
+      !canPlantTreeForBounty &&
+      (!selectedBountyId || selectedBountyId === localhunt.id),
+  );
+  const isCheckingEligibleBounties =
+    !localhunt && eligibleBountiesLoading && noTreeLocation === false;
+
   const siteMismatch =
     recommendedSite && latitude !== null && longitude !== null
       ? {
@@ -129,9 +203,15 @@ const PlantTreeForm = ({
       return;
     }
 
-    if (localhunt && !canPlantTreeForBounty) {
+    if (requiresBountyChoice) {
+      toast.error("Choose a Local Bounty or open-world planting.");
+      return;
+    }
+
+    if (blockedByLocalHuntBoundary) {
       toast.error("Outside this Local Bounty area", {
-        description: `Move within ${localhunt.radius} km of the center, or plant a standard tree from the Plant Tree page.`,
+        description:
+          "Move inside this Local Bounty's boundary, or plant a standard tree from the Plant Tree page.",
       });
       return;
     }
@@ -152,7 +232,7 @@ const PlantTreeForm = ({
           latitude,
           longitude,
           accessToken,
-          localBountyId: localhunt?.id,
+          localBountyId: selectedBountyId,
           isPublicExactPin,
           ...(recommendedSpecies ? { speciesName: recommendedSpecies } : {}),
         };
@@ -353,7 +433,7 @@ const PlantTreeForm = ({
         </div>
       ) : (
         <>
-          {localhunt && !canPlantTreeForBounty ? (
+          {blockedByLocalHuntBoundary ? (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
@@ -367,11 +447,129 @@ const PlantTreeForm = ({
                   You are outside this Local Bounty area.
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Move within {localhunt.radius} km of the center to plant for
+                  Move inside this Local Bounty&apos;s boundary to plant for
                   this drive.
                 </p>
               </div>
             </div>
+          ) : null}
+
+          {isCheckingEligibleBounties ? (
+            <p
+              role="status"
+              className="text-xs leading-relaxed text-muted-foreground"
+            >
+              Checking for Local Bounties near your spot...
+            </p>
+          ) : null}
+
+          {pickerOptions.length > 0 ? (
+            <fieldset className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+              <legend className="px-1 text-sm font-semibold text-foreground">
+                Local Bounty
+              </legend>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {pickerOptions.length > 1
+                  ? `${pickerOptions.length} Local Bounties cover this spot. Choose which one this Tree counts toward.`
+                  : "This spot is inside a Local Bounty. Choose whether this Tree counts toward it."}
+              </p>
+              <RadioGroup
+                aria-label="Choose a Local Bounty or open-world planting"
+                value={bountyChoice}
+                onValueChange={setBountyChoice}
+                className="gap-2"
+              >
+                {pickerOptions.map((option) => {
+                  const optionId = `plant-tree-bounty-${option.id}`;
+                  const isSurvival = option.mode === "SURVIVAL_ESCROW";
+                  const endDateLabel =
+                    option.endDate instanceof Date &&
+                    option.endDate.getTime() > 0
+                      ? format(option.endDate, "MMM d, yyyy")
+                      : "—";
+                  return (
+                    <label
+                      key={option.id}
+                      htmlFor={optionId}
+                      className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm transition-colors has-[[data-state=checked]]:border-primary"
+                    >
+                      <RadioGroupItem
+                        id={optionId}
+                        value={option.id}
+                        className="mt-0.5"
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="min-w-0 font-medium leading-snug text-foreground">
+                            {option.title}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "gap-1.5 border-border bg-muted text-foreground",
+                              isSurvival &&
+                                "border-primary/30 bg-primary/10 text-primary",
+                            )}
+                          >
+                            {isSurvival ? (
+                              <Timer
+                                className="size-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Sprout
+                                className="size-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {isSurvival ? "Survival Escrow" : "Quick Planting"}
+                          </Badge>
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Coins
+                              className="size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            π {option.remainingPoolPi.toFixed(2)} remaining
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Calendar
+                              className="size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            Ends {endDateLabel}
+                          </span>
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+                <label
+                  htmlFor="plant-tree-bounty-open-world"
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm transition-colors has-[[data-state=checked]]:border-primary"
+                >
+                  <RadioGroupItem
+                    id="plant-tree-bounty-open-world"
+                    value="open-world"
+                    className="mt-0.5"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="font-medium leading-snug text-foreground">
+                      Open-world planting (no Local Bounty)
+                    </span>
+                    <span className="text-xs leading-relaxed text-muted-foreground">
+                      Counts toward global rewards instead of a Local Bounty.
+                    </span>
+                  </span>
+                </label>
+              </RadioGroup>
+              {requiresBountyChoice ? (
+                <p role="alert" className="text-xs text-warning">
+                  Choose a Local Bounty or open-world planting to continue.
+                </p>
+              ) : null}
+            </fieldset>
           ) : null}
 
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -403,7 +601,12 @@ const PlantTreeForm = ({
             handleConfirm={handleConfirm}
             isPending={isSubmitting}
             stake={effectiveStake}
-            disabled={Boolean(localhunt && !canPlantTreeForBounty) || isCreator}
+            disabled={
+              isCreator ||
+              requiresBountyChoice ||
+              blockedByLocalHuntBoundary ||
+              isCheckingEligibleBounties
+            }
             className="min-h-11 w-full sm:w-auto"
           />
         </>

@@ -83,7 +83,10 @@ export default async function BountyHuntDetailPage({
           <StatsTab bountyHunt={bountyHunt} />
         </TabsContent>
         <TabsContent value="location" className="mt-4">
-          <LocationTab bountyHunt={bountyHunt} />
+          <LocationTab
+            bountyHunt={bountyHunt}
+            boundaryGeoJson={bountyHunt.boundaryGeoJson ?? null}
+          />
         </TabsContent>
       </Tabs>
     </div>

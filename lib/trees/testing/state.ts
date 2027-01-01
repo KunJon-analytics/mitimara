@@ -1,3 +1,4 @@
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import type { CaptureWarningCode } from "@/lib/media/types";
 import {
   createPrismaCodeError,
@@ -62,6 +63,9 @@ export type InMemoryLocalBounty = {
   paymentId: string | null;
   mode?: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
   creatorId?: string;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+  h3Coverage?: string[];
+  h3Resolution?: number | null;
 };
 
 export type InMemoryRewardEpoch = {
@@ -447,6 +451,12 @@ function cloneBounty(bounty: InMemoryLocalBounty): InMemoryLocalBounty {
   return {
     ...bounty,
     mode: bounty.mode ?? "QUICK_PLANTING",
+    boundaryGeoJson:
+      bounty.boundaryGeoJson === null || bounty.boundaryGeoJson === undefined
+        ? (bounty.boundaryGeoJson ?? null)
+        : (JSON.parse(JSON.stringify(bounty.boundaryGeoJson)) as BountyBoundaryGeoJson),
+    h3Coverage: bounty.h3Coverage ? [...bounty.h3Coverage] : [],
+    h3Resolution: bounty.h3Resolution ?? null,
     startDate: cloneDate(bounty.startDate),
     endDate: cloneDate(bounty.endDate),
   };

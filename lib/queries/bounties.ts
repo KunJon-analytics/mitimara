@@ -1,13 +1,20 @@
 import type { Prisma } from "@/generated/prisma/client";
 import {
+  isPointWithinBountyBoundary,
+  type BountyBoundaryGeoJson,
+} from "@/lib/geo/boundary";
+import { indexTreeLocation } from "@/lib/geo/h3";
+import {
   getTrancheUnlockDate,
   type SurvivalTrancheStage,
 } from "@/lib/local-bounty/utils";
 import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules/bounty-finality";
+import { isValidCoordinate } from "./rules";
 import type {
   BountyCardItem,
   BountyHuntDetail,
   BountyHuntTrancheReward,
+  EligibleBountyOption,
   LocalBountySummary,
 } from "./types";
 
@@ -22,6 +29,7 @@ type RawBountyHuntTrancheReward = {
 type RawBountyHuntRow = Omit<BountyHuntDetail, "trancheRewards"> & {
   participantRewards?: { userId: string }[];
   trancheRewards?: RawBountyHuntTrancheReward[];
+  h3Coverage?: string[];
 };
 
 type BountyQueryDb = {
@@ -49,6 +57,7 @@ export const BOUNTY_CARD_SELECT = {
   totalBounty: true,
   paymentId: true,
   mode: true,
+  boundaryGeoJson: true,
 } as const satisfies Prisma.LocalBountySelect;
 
 export const LOCAL_BOUNTY_SUMMARY_SELECT = {
@@ -64,6 +73,8 @@ export const LOCAL_BOUNTY_SUMMARY_SELECT = {
   description: true,
   location: true,
   mode: true,
+  boundaryGeoJson: true,
+  h3Resolution: true,
 } as const satisfies Prisma.LocalBountySelect;
 
 const TRANCHE_STAGES: readonly SurvivalTrancheStage[] = [
@@ -98,6 +109,9 @@ export async function queryBountyHuntById(
         description: true,
         location: true,
         radius: true,
+        boundaryGeoJson: true,
+        h3Coverage: true,
+        h3Resolution: true,
         startDate: true,
         endDate: true,
         title: true,
@@ -157,8 +171,12 @@ export async function queryBountyHuntById(
       : (row._count?.participantRewards ?? 0);
 
   const sanitized = { ...row };
+  const h3CoverageCount = Array.isArray(row.h3Coverage)
+    ? row.h3Coverage.length
+    : 0;
   delete sanitized.participantRewards;
   delete sanitized.trancheRewards;
+  delete sanitized.h3Coverage;
 
   let pendingStageTrees:
     | Partial<Record<SurvivalTrancheStage, number>>
@@ -199,6 +217,7 @@ export async function queryBountyHuntById(
 
   return {
     ...sanitized,
+    h3CoverageCount,
     ...(pendingStageTrees ? { pendingStageTrees } : {}),
     hasPendingDeposit: Boolean(pendingDeposit),
     participantCount,
@@ -280,4 +299,106 @@ export async function queryDraftBountiesByCreator(
     select: BOUNTY_CARD_SELECT,
     take: 100,
   })) as BountyCardItem[];
+}
+
+type EligibleBountyQueryRow = {
+  id: string;
+  title: string;
+  mode: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
+  totalBounty: number;
+  bountyClaimed: number;
+  startDate?: Date;
+  endDate: Date;
+  paymentId?: string | null;
+  creatorId?: string;
+  location: string | null;
+  centerLatitude: number;
+  centerLongitude: number;
+  radius: number;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+};
+
+export async function queryEligibleBountiesAtLocation(
+  db: BountyQueryDb,
+  userId: string,
+  lat: number,
+  lng: number,
+  now: Date = new Date(),
+): Promise<EligibleBountyOption[]> {
+  if (!isValidCoordinate(lat, lng)) {
+    return [];
+  }
+
+  const { h3Res6, h3Res7, h3Res8 } = indexTreeLocation(lat, lng);
+
+  const candidates = (await db.localBounty.findMany({
+    where: {
+      paymentId: { not: null },
+      startDate: { lte: now },
+      endDate: { gte: now },
+      creatorId: { not: userId },
+      OR: [
+        { h3Resolution: 8, h3Coverage: { has: h3Res8 } },
+        { h3Resolution: 7, h3Coverage: { has: h3Res7 } },
+        { h3Resolution: 6, h3Coverage: { has: h3Res6 } },
+        { h3Resolution: null },
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      mode: true,
+      totalBounty: true,
+      bountyClaimed: true,
+      startDate: true,
+      endDate: true,
+      paymentId: true,
+      creatorId: true,
+      location: true,
+      centerLatitude: true,
+      centerLongitude: true,
+      radius: true,
+      boundaryGeoJson: true,
+    },
+  })) as EligibleBountyQueryRow[];
+
+  return candidates
+    .filter((bounty) => {
+      if (bounty.paymentId === null) return false;
+      if (bounty.creatorId === userId) return false;
+      if (
+        bounty.startDate instanceof Date &&
+        bounty.startDate.getTime() > now.getTime()
+      ) {
+        return false;
+      }
+      if (bounty.endDate.getTime() < now.getTime()) return false;
+      const boundary = isPointWithinBountyBoundary({
+        lat,
+        lng,
+        centerLatitude: bounty.centerLatitude,
+        centerLongitude: bounty.centerLongitude,
+        radius: bounty.radius,
+        boundaryGeoJson: bounty.boundaryGeoJson,
+      });
+      return boundary.withinBoundary;
+    })
+    .map((bounty) => ({
+      id: bounty.id,
+      title: bounty.title,
+      mode: bounty.mode,
+      totalBounty: bounty.totalBounty,
+      bountyClaimed: bounty.bountyClaimed,
+      remainingPoolPi: Math.max(0, bounty.totalBounty - bounty.bountyClaimed),
+      endDate: bounty.endDate,
+      location: bounty.location ?? null,
+      hasPolygonBoundary:
+        bounty.boundaryGeoJson !== null &&
+        bounty.boundaryGeoJson !== undefined,
+    }))
+    .sort(
+      (a, b) =>
+        b.remainingPoolPi - a.remainingPoolPi ||
+        a.endDate.getTime() - b.endDate.getTime(),
+    );
 }

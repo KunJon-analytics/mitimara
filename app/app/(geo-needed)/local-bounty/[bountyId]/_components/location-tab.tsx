@@ -12,15 +12,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import { getGeolocationStatus } from "@/lib/location/status";
 import { GetBountyHuntDetail } from "@/lib/validations/local-bounty/service";
 import DistanceText from "./distance-text";
 
 type LocationTabProps = {
   bountyHunt: GetBountyHuntDetail;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
 };
 
-export function LocationTab({ bountyHunt }: LocationTabProps) {
+export function LocationTab({
+  bountyHunt,
+  boundaryGeoJson,
+}: LocationTabProps) {
   const {
     state: { latitude, longitude, loading, error },
     retry,
@@ -58,6 +63,7 @@ export function LocationTab({ bountyHunt }: LocationTabProps) {
             lng: bountyHunt.centerLongitude,
           }}
           radius={bountyHunt.radius}
+          boundaryGeoJson={boundaryGeoJson ?? bountyHunt.boundaryGeoJson}
           user={user}
         />
 

@@ -12,7 +12,7 @@ import useCurrentLocation from "@/components/providers/location-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceKm } from "@/lib/app/status-mappers";
-import { isWithinEvent } from "@/lib/local-bounty/utils";
+import { isPointWithinBountyBoundary } from "@/lib/geo/boundary";
 import type { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
 import LocationErrorCard from "../../_components/location-error-card";
 
@@ -99,15 +99,16 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
         }
 
         if (localBounty) {
-          const withinBounty = isWithinEvent({
-            eventLat: localBounty.centerLatitude,
-            eventLng: localBounty.centerLongitude,
-            eventRadius: localBounty.radius,
-            userLat: latitude,
-            userLng: longitude,
+          const withinBounty = isPointWithinBountyBoundary({
+            lat: latitude,
+            lng: longitude,
+            centerLatitude: localBounty.centerLatitude,
+            centerLongitude: localBounty.centerLongitude,
+            radius: localBounty.radius,
+            boundaryGeoJson: localBounty.boundaryGeoJson,
           });
           const distanceLabel = formatDistanceKm(
-            withinBounty.distanceFromEventCenter,
+            withinBounty.distanceFromCenterKm,
           );
 
           return (
@@ -138,6 +139,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
                     lng: localBounty.centerLongitude,
                   }}
                   radius={localBounty.radius}
+                  boundaryGeoJson={localBounty.boundaryGeoJson}
                   user={{ lat: latitude, lng: longitude }}
                 />
               </div>
@@ -152,9 +154,9 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
 
               <div className="flex flex-col rounded-xl border border-border bg-card p-3 text-sm text-card-foreground gap-2">
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  {withinBounty.withinEvent
+                  {withinBounty.withinBoundary
                     ? "You are inside this Local Bounty area. Trees planted here count toward this drive."
-                    : `You are ${distanceLabel ?? "—"} from the drive center. Move within ${localBounty.radius} km to join this drive.`}
+                    : `You are ${distanceLabel ?? "—"} from the drive center. Move inside this Local Bounty's boundary to join this drive.`}
                 </p>
                 <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                   <div className="rounded-lg border border-border bg-muted/40 p-2">

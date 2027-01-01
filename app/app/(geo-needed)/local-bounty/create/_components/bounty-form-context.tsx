@@ -15,15 +15,24 @@ import {
 
 import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import {
   CreateBountySchema,
   FormStep,
   getCreateDefaultValues,
 } from "@/lib/validations/local-bounty/create";
 
+export type BountyTerritoryMode = "circle" | "h3";
+
+export type BountyFormState = CreateBountySchema & {
+  territoryMode: BountyTerritoryMode;
+  selectedH3Cells: string[];
+  boundaryGeoJson: BountyBoundaryGeoJson | null;
+};
+
 type BountyFormContextType = {
-  formState: CreateBountySchema;
-  setFormState: Dispatch<SetStateAction<CreateBountySchema>>;
+  formState: BountyFormState;
+  setFormState: Dispatch<SetStateAction<BountyFormState>>;
   formStep: FormStep;
   setFormStep: Dispatch<SetStateAction<FormStep>>;
   hasLocation: boolean;
@@ -49,12 +58,15 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
   const hasLocation = latitude !== null && longitude !== null;
 
   const [formStep, setFormStep] = useState<FormStep>("location");
-  const [formState, setFormState] = useState<CreateBountySchema>(() => ({
+  const [formState, setFormState] = useState<BountyFormState>(() => ({
     ...getCreateDefaultValues(),
     centerLatitude: 0,
     centerLongitude: 0,
     accessToken,
     sweepEmptyTranchesToGlobal: false,
+    territoryMode: "circle",
+    selectedH3Cells: [],
+    boundaryGeoJson: null,
   }));
 
   const hasLatchedRef = useRef(false);
@@ -93,6 +105,9 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
           ...previous,
           centerLatitude: coords.latitude,
           centerLongitude: coords.longitude,
+          ...(previous.territoryMode === "h3"
+            ? { selectedH3Cells: [], boundaryGeoJson: null }
+            : {}),
         }));
       })
       .catch(() => {

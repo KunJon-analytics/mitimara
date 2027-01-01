@@ -7,6 +7,10 @@ import {
   notBeforeTodayRefinement,
   SURVIVAL_ESCROW_REQUIRED_MESSAGE,
 } from "./create";
+import {
+  boundaryGeoJsonInputSchema,
+  selectedH3CellsSchema,
+} from "./geometry";
 
 const optionalDescriptionSchema = z.preprocess(
   (value) => {
@@ -44,6 +48,26 @@ export const updateBountySchema = z
       .date()
       .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
     mode: localBountyModeSchema,
+    radius: z.coerce
+      .number()
+      .finite({ message: "Radius must be a finite number." })
+      .min(0.1, { message: "Radius must be at least 0.1 km." })
+      .max(1000, { message: "Radius must be at most 1000 km." })
+      .optional(),
+    centerLatitude: z.coerce
+      .number()
+      .finite({ message: "Latitude must be a finite number." })
+      .min(-90)
+      .max(90)
+      .optional(),
+    centerLongitude: z.coerce
+      .number()
+      .finite({ message: "Longitude must be a finite number." })
+      .min(-180)
+      .max(180)
+      .optional(),
+    boundaryGeoJson: boundaryGeoJsonInputSchema,
+    selectedH3Cells: selectedH3CellsSchema.optional(),
   })
   .refine((data) => isValidBountyModeForAmount(data), {
     message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,

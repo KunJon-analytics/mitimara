@@ -1,3 +1,4 @@
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import type { BountyHuntDetail } from "@/lib/queries/types";
 import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 
@@ -15,4 +16,8 @@ export type BountyHuntModalParam = {
   centerLatitude: number;
   totalBounty: number;
   mode?: LocalBountyMode;
+  bountyClaimed?: number;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+  h3Resolution?: number | null;
+  h3CoverageCount?: number;
 };

@@ -7,6 +7,7 @@ import {
   localBountyLogicConfig,
   survivalEscrowConfig,
 } from "@/config/rules";
+import { Prisma } from "@/generated/prisma/client";
 import { requireCaller } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
@@ -15,6 +16,7 @@ import {
   createBountySchema,
   resolveLocalBountyMode,
 } from "@/lib/validations/local-bounty/create";
+import { resolveBountyGeometry } from "@/lib/validations/local-bounty/geometry";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -41,11 +43,29 @@ export async function createBounty(params: CreateBountyInput) {
     };
   }
 
-  const { accessToken, mode: requestedMode, ...rest } = validatedFields.data;
+  const {
+    accessToken,
+    mode: requestedMode,
+    selectedH3Cells,
+    boundaryGeoJson,
+    ...rest
+  } = validatedFields.data;
 
   if (endOfDay(rest.endDate).getTime() <= Date.now()) {
     return { success: false as const, error: "End date must be in the future" };
   }
+
+  const geometryResult = resolveBountyGeometry({
+    centerLatitude: rest.centerLatitude,
+    centerLongitude: rest.centerLongitude,
+    radius: rest.radius,
+    selectedH3Cells: selectedH3Cells ?? null,
+    boundaryGeoJson: boundaryGeoJson ?? null,
+  });
+  if (!geometryResult.ok) {
+    return { success: false as const, error: geometryResult.error };
+  }
+  const geometry = geometryResult.geometry;
 
   const auth = await requireCaller(accessToken);
   if (!auth.ok) {
@@ -132,6 +152,15 @@ export async function createBounty(params: CreateBountyInput) {
                 create: {
                   ...rest,
                   mode,
+                  centerLatitude: geometry.centerLatitude,
+                  centerLongitude: geometry.centerLongitude,
+                  radius: geometry.radius,
+                  boundaryGeoJson:
+                    geometry.boundaryGeoJson === null
+                      ? Prisma.DbNull
+                      : (geometry.boundaryGeoJson as Prisma.InputJsonValue),
+                  h3Coverage: geometry.h3Coverage,
+                  h3Resolution: geometry.h3Resolution,
                   startDate: startOfDay(rest.startDate),
                   endDate: endOfDay(rest.endDate),
                   sweepEmptyTranchesToGlobal:

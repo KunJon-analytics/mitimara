@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { Prisma } from "@/generated/prisma/client";
+import {
+  cellsToGeoJsonBoundary,
+  getZoneGridCells,
+} from "@/lib/geo/h3";
 import {
   localBountyLogicConfig,
   survivalEscrowConfig,
@@ -917,6 +922,9 @@ type SweepSeedBounty = {
   centerLongitude?: number;
   location?: string | null;
   creatorId?: string;
+  boundaryGeoJson?: unknown | null;
+  h3Coverage?: string[];
+  h3Resolution?: number | null;
   survival90SweptAt?: Date | null;
   survival365SweptAt?: Date | null;
   sweepEmptyTranchesToGlobal?: boolean;
@@ -942,6 +950,9 @@ type SweepBountyRow = {
   centerLatitude: number;
   centerLongitude: number;
   location: string | null;
+  boundaryGeoJson: unknown | null;
+  h3Coverage: string[];
+  h3Resolution: number | null;
   survival90SweptAt: Date | null;
   survival365SweptAt: Date | null;
   sweepEmptyTranchesToGlobal: boolean;
@@ -986,6 +997,9 @@ function createSweepPrisma(seed: {
     centerLongitude: 0,
     location: null,
     creatorId: "creator-1",
+    boundaryGeoJson: null,
+    h3Coverage: [],
+    h3Resolution: null,
     sweepEmptyTranchesToGlobal: false,
     rolloverCycle: 0,
     maxRolloverCycles: 2,
@@ -1019,6 +1033,11 @@ function createSweepPrisma(seed: {
 
   const cloneBounty = (bounty: SweepBountyRow): SweepBountyRow => ({
     ...bounty,
+    boundaryGeoJson:
+      bounty.boundaryGeoJson === null
+        ? null
+        : JSON.parse(JSON.stringify(bounty.boundaryGeoJson)),
+    h3Coverage: [...bounty.h3Coverage],
     endDate: new Date(bounty.endDate.getTime()),
     startDate: new Date(bounty.startDate.getTime()),
     survival90SweptAt: bounty.survival90SweptAt
@@ -1152,6 +1171,16 @@ function createSweepPrisma(seed: {
             centerLatitude: data.centerLatitude ?? 0,
             centerLongitude: data.centerLongitude ?? 0,
             location: data.location ?? null,
+            boundaryGeoJson:
+              data.boundaryGeoJson === Prisma.DbNull ||
+              data.boundaryGeoJson === Prisma.JsonNull ||
+              data.boundaryGeoJson === undefined
+                ? null
+                : JSON.parse(JSON.stringify(data.boundaryGeoJson)),
+            h3Coverage: Array.isArray(data.h3Coverage)
+              ? [...data.h3Coverage]
+              : [],
+            h3Resolution: data.h3Resolution ?? null,
             survival90SweptAt: data.survival90SweptAt
               ? new Date(data.survival90SweptAt.getTime())
               : null,
@@ -2601,5 +2630,80 @@ describe("Auto-Replant Rollover default", () => {
     expect(stageClaims[0]?.amount).toBeCloseTo(child.totalBounty * 0.3, 7);
     expect(stageClaims[1]?.amount).toBeCloseTo(child.totalBounty * 0.35, 7);
     expect(stageClaims[2]?.amount).toBeCloseTo(child.totalBounty * 0.35, 7);
+  });
+
+  it("preserves parent polygon boundaryGeoJson, h3Coverage, and h3Resolution verbatim on rollover children", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const [cell] = getZoneGridCells(-1.2921, 36.8219, 0);
+    const boundaryGeoJson = cellsToGeoJsonBoundary([cell]);
+    const h3Coverage = [cell, "8828308281fffff"];
+    const fake = createSweepPrisma({
+      bounties: [
+        rolloverSeed({
+          boundaryGeoJson,
+          h3Coverage,
+          h3Resolution: 8,
+        }),
+      ],
+      tranches: [plantingClaimedTranche()],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result.rolledOver90Count).toBe(1);
+    const child = fake.bounties.find(
+      (item) => item.rolledFromBountyId === "parent-1",
+    );
+    expect(child?.boundaryGeoJson).toEqual(boundaryGeoJson);
+    expect(child?.h3Coverage).toEqual(h3Coverage);
+    expect(child?.h3Resolution).toBe(8);
+  });
+
+  it("preserves parent circle null boundaryGeoJson, h3Coverage, and h3Resolution on rollover children", async () => {
+    const { sweepExpiredBountyTranches } = await import(
+      "@/lib/payments/adapters"
+    );
+    const h3Coverage = getZoneGridCells(-1.2921, 36.8219, 1);
+    const fake = createSweepPrisma({
+      bounties: [
+        rolloverSeed({
+          boundaryGeoJson: null,
+          h3Coverage,
+          h3Resolution: 8,
+        }),
+      ],
+      tranches: [plantingClaimedTranche()],
+      pots: { [POT_NAME]: 5 },
+    });
+
+    const result = await sweepExpiredBountyTranches(fake.prisma as never, {
+      treeRewardPotName: POT_NAME,
+      localBountyTax: localBountyLogicConfig.tax,
+      now: () => NOW,
+    });
+
+    expect(result.rolledOver90Count).toBe(1);
+    const child = fake.bounties.find(
+      (item) => item.rolledFromBountyId === "parent-1",
+    );
+    expect(child?.boundaryGeoJson).toBeNull();
+    expect(child?.h3Coverage).toEqual(h3Coverage);
+    expect(child?.h3Resolution).toBe(8);
+
+    const childCreate = fake.prisma.localBounty.create.mock.calls.find(
+      (call) => {
+        const data = (call[0] as { data?: { rolledFromBountyId?: string | null } })
+          .data;
+        return data?.rolledFromBountyId === "parent-1";
+      },
+    )?.[0] as { data: { boundaryGeoJson?: unknown } } | undefined;
+    expect(childCreate?.data.boundaryGeoJson).toBe(Prisma.DbNull);
   });
 });

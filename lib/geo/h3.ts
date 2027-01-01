@@ -85,6 +85,23 @@ export type GeoJsonBoundsSummary = {
   radiusKm: number;
 };
 
+export type SelectableHexFeature = {
+  type: "Feature";
+  properties: {
+    h3Index: string;
+    selected: boolean;
+  };
+  geometry: {
+    type: "Polygon";
+    coordinates: [number, number][][];
+  };
+};
+
+export type SelectableHexFeatureCollection = {
+  type: "FeatureCollection";
+  features: SelectableHexFeature[];
+};
+
 function assertValidCoordinates(lat: number, lng: number): void {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
     throw new RangeError(`Invalid latitude: ${lat}`);
@@ -127,6 +144,67 @@ export function getDiscoveryCells(
   }
   const cell = latLngToCell(lat, lng, RES_DISCOVERY);
   return gridDisk(cell, k);
+}
+
+export function getZoneGridCells(
+  lat: number,
+  lng: number,
+  k = 3,
+): string[] {
+  assertValidCoordinates(lat, lng);
+  if (!Number.isInteger(k) || k < 0) {
+    throw new RangeError(`Invalid gridDisk ring k: ${k}`);
+  }
+  const cell = latLngToCell(lat, lng, RES_ZONE);
+  return gridDisk(cell, k);
+}
+
+export function getCellsTotalAreaKm2(cells: readonly string[]): number {
+  if (!Array.isArray(cells) || cells.length === 0) {
+    return 0;
+  }
+  const unique = new Set<string>();
+  for (const cell of cells) {
+    if (typeof cell === "string" && isValidCell(cell)) {
+      unique.add(cell);
+    }
+  }
+  let total = 0;
+  for (const cell of unique) {
+    total += cellArea(cell, "km2");
+  }
+  return total;
+}
+
+export function cellsToSelectableFeatureCollection(
+  cells: readonly string[],
+  selectedSet: ReadonlySet<string>,
+): SelectableHexFeatureCollection {
+  const features: SelectableHexFeature[] = [];
+  const seen = new Set<string>();
+  for (const cell of cells) {
+    if (
+      typeof cell !== "string" ||
+      !isValidCell(cell) ||
+      getResolution(cell) !== RES_ZONE
+    ) {
+      throw new RangeError(`Invalid resolution-${RES_ZONE} H3 cell: ${String(cell)}`);
+    }
+    if (seen.has(cell)) continue;
+    seen.add(cell);
+    features.push({
+      type: "Feature",
+      properties: {
+        h3Index: cell,
+        selected: selectedSet.has(cell),
+      },
+      geometry: {
+        type: "Polygon",
+        coordinates: [getCellBoundaryRingGeoJson(cell)],
+      },
+    });
+  }
+  return { type: "FeatureCollection", features };
 }
 
 export function getDistanceMeters(

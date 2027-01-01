@@ -9,6 +9,7 @@ import {
   queryBountiesByCreator,
   queryBountyHuntById,
   queryDraftBountiesByCreator,
+  queryEligibleBountiesAtLocation,
   queryOpenBountyContests,
 } from "./bounties";
 import {
@@ -98,6 +99,20 @@ export const getBountiesByCreator = (creatorId: string) =>
 
 export const getDraftBountiesByCreator = (creatorId: string) =>
   queryDraftBountiesByCreator(prisma, creatorId);
+
+export const getEligibleBountiesAtLocation = (
+  userId: string,
+  latitude: number,
+  longitude: number,
+  now?: Date,
+) =>
+  queryEligibleBountiesAtLocation(
+    prisma,
+    userId,
+    latitude,
+    longitude,
+    now,
+  );
 
 export const getUserProfile = (userId: string) =>
   queryUserProfile(prisma, userId);

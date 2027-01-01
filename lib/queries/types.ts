@@ -1,4 +1,6 @@
 import type * as $Enums from "@/generated/prisma/enums";
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
+import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 
 export type GeoBoundingBox = {
   minLat: number;
@@ -81,6 +83,9 @@ export type LocalBountySummary = {
   endDate: Date;
   mode?: $Enums.LocalBountyMode;
   creatorId?: string;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+  h3Resolution?: number | null;
+  h3CoverageCount?: number;
 };
 
 export type BountyCardItem = {
@@ -94,6 +99,19 @@ export type BountyCardItem = {
   totalBounty: number;
   paymentId?: string | null;
   mode?: $Enums.LocalBountyMode;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+};
+
+export type EligibleBountyOption = {
+  id: string;
+  title: string;
+  mode: LocalBountyMode;
+  totalBounty: number;
+  bountyClaimed: number;
+  remainingPoolPi: number;
+  endDate: Date;
+  location: string | null;
+  hasPolygonBoundary: boolean;
 };
 
 export type BountyHuntTrancheReward = {

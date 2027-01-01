@@ -22,6 +22,11 @@ export default async function PlantBountyTree({
     notFound();
   }
 
+  const activeBountyWithBoundary = {
+    ...activeBounty,
+    boundaryGeoJson: activeBounty.boundaryGeoJson ?? null,
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -32,7 +37,7 @@ export default async function PlantBountyTree({
         actions={
           <>
             <PlantTreeInfo />
-            <GeneralInfoModal localHunt={activeBounty} />
+            <GeneralInfoModal localHunt={activeBountyWithBoundary} />
           </>
         }
       />
@@ -70,8 +75,8 @@ export default async function PlantBountyTree({
       </div>
 
       <div className="flex flex-col gap-4">
-        <TreeLocationContainer localBounty={activeBounty} />
-        <PlantTreeForm localhunt={activeBounty} />
+        <TreeLocationContainer localBounty={activeBountyWithBoundary} />
+        <PlantTreeForm localhunt={activeBountyWithBoundary} />
       </div>
     </div>
   );

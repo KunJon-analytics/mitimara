@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { endOfDay, startOfDay } from "date-fns";
 
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   UpdateBountySchema,
   updateBountySchema,
 } from "@/lib/validations/local-bounty/update";
 import { resolveLocalBountyMode } from "@/lib/validations/local-bounty/create";
+import { resolveBountyGeometry } from "@/lib/validations/local-bounty/geometry";
 import { requireCaller } from "@/lib/auth";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 
@@ -23,8 +25,14 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
     };
   }
 
-  const { id, accessToken, mode: requestedMode, ...data } =
-    validatedFields.data;
+  const {
+    id,
+    accessToken,
+    mode: requestedMode,
+    selectedH3Cells,
+    boundaryGeoJson,
+    ...data
+  } = validatedFields.data;
 
   if (endOfDay(data.endDate).getTime() <= Date.now()) {
     return { success: false as const, error: "End date must be in the future" };
@@ -46,6 +54,10 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
               creatorId: true,
               paymentId: true,
               mode: true,
+              centerLatitude: true,
+              centerLongitude: true,
+              radius: true,
+              boundaryGeoJson: true,
             },
           });
 
@@ -97,6 +109,47 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
             requestedMode ?? existing.mode,
           );
 
+          const geometryChanged =
+            boundaryGeoJson !== undefined ||
+            selectedH3Cells !== undefined ||
+            data.radius !== undefined ||
+            data.centerLatitude !== undefined ||
+            data.centerLongitude !== undefined;
+
+          let geometryUpdate: {
+            centerLatitude: number;
+            centerLongitude: number;
+            radius: number;
+            boundaryGeoJson: typeof Prisma.DbNull | Prisma.InputJsonValue;
+            h3Coverage: string[];
+            h3Resolution: number | null;
+          } | null = null;
+
+          if (geometryChanged) {
+            const geometryResult = resolveBountyGeometry({
+              centerLatitude: data.centerLatitude ?? existing.centerLatitude,
+              centerLongitude: data.centerLongitude ?? existing.centerLongitude,
+              radius: data.radius ?? existing.radius,
+              selectedH3Cells: selectedH3Cells ?? null,
+              boundaryGeoJson: boundaryGeoJson ?? null,
+            });
+            if (!geometryResult.ok) {
+              return { success: false as const, error: geometryResult.error };
+            }
+            const geometry = geometryResult.geometry;
+            geometryUpdate = {
+              centerLatitude: geometry.centerLatitude,
+              centerLongitude: geometry.centerLongitude,
+              radius: geometry.radius,
+              boundaryGeoJson:
+                geometry.boundaryGeoJson === null
+                  ? Prisma.DbNull
+                  : (geometry.boundaryGeoJson as Prisma.InputJsonValue),
+              h3Coverage: geometry.h3Coverage,
+              h3Resolution: geometry.h3Resolution,
+            };
+          }
+
           const updated = await tx.localBounty.updateMany({
             where: { id, paymentId: null, creatorId: caller.id },
             data: {
@@ -104,6 +157,7 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
               mode,
               startDate: startOfDay(data.startDate),
               endDate: endOfDay(data.endDate),
+              ...(geometryUpdate ?? {}),
             },
           });
 

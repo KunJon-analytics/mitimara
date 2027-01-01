@@ -5,6 +5,10 @@ import circle from "@turf/circle";
 import { Layer, Source, type MapRef } from "react-map-gl/maplibre";
 
 import { DEFAULT_MAP_ZOOM, getPolygonBounds } from "@/config/map";
+import {
+  bountyBoundaryGeoJsonSchema,
+  type BountyBoundaryGeoJson,
+} from "@/lib/geo/boundary";
 import { cn } from "@/lib/utils";
 import { BaseMap } from "./base-map";
 import { TreeMarker, UserMarker } from "./map-pin";
@@ -16,12 +20,30 @@ interface MapWithRadiusProps extends React.HTMLAttributes<HTMLDivElement> {
   center: { lat: number; lng: number };
   user?: { lat: number; lng: number };
   radius: number;
+  boundaryGeoJson?: BountyBoundaryGeoJson | null;
+}
+
+function collectBoundaryPoints(
+  boundary: BountyBoundaryGeoJson,
+): [number, number][] {
+  const points: [number, number][] = [];
+  const polygons =
+    boundary.type === "Polygon" ? [boundary.coordinates] : boundary.coordinates;
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      for (const position of ring) {
+        points.push(position);
+      }
+    }
+  }
+  return points;
 }
 
 export function MapWithRadius({
   center,
   radius,
   user,
+  boundaryGeoJson,
   className,
   ...props
 }: MapWithRadiusProps) {
@@ -33,7 +55,23 @@ export function MapWithRadius({
   const centerLat = center.lat;
   const centerLng = center.lng;
 
+  const parsedBoundary = useMemo(() => {
+    if (boundaryGeoJson === undefined || boundaryGeoJson === null) return null;
+    const parsed = bountyBoundaryGeoJsonSchema.safeParse(boundaryGeoJson);
+    return parsed.success ? parsed.data : null;
+  }, [boundaryGeoJson]);
+
+  const boundaryData = useMemo(() => {
+    if (!parsedBoundary) return null;
+    return {
+      type: "Feature" as const,
+      properties: {},
+      geometry: parsedBoundary,
+    };
+  }, [parsedBoundary]);
+
   const circleData = useMemo(() => {
+    if (parsedBoundary) return null;
     if (!(radius > 0 && Number.isFinite(radius))) {
       return null;
     }
@@ -42,7 +80,7 @@ export function MapWithRadius({
       steps: 64,
       units: "kilometers",
     });
-  }, [centerLng, centerLat, radius]);
+  }, [centerLng, centerLat, radius, parsedBoundary]);
 
   const circleBounds = useMemo(
     () =>
@@ -50,7 +88,19 @@ export function MapWithRadius({
     [circleData],
   );
 
-  const targetKey = `${centerLat},${centerLng},${radius}`;
+  const boundaryBounds = useMemo(
+    () =>
+      parsedBoundary
+        ? getPolygonBounds(collectBoundaryPoints(parsedBoundary))
+        : null,
+    [parsedBoundary],
+  );
+
+  const fitBoundsTarget = boundaryBounds ?? circleBounds;
+
+  const targetKey = parsedBoundary
+    ? `boundary:${JSON.stringify(parsedBoundary)}`
+    : `${centerLat},${centerLng},${radius}`;
   const [selectedFocus, setSelectedFocus] = useState<{
     targetKey: string;
     target: FocusTarget;
@@ -62,28 +112,28 @@ export function MapWithRadius({
     isLoadedRef.current = true;
     prevTargetKeyRef.current = targetKey;
 
-    if (!circleBounds) return;
+    if (!fitBoundsTarget) return;
 
-    mapRef.current?.fitBounds(circleBounds, {
+    mapRef.current?.fitBounds(fitBoundsTarget, {
       padding: 32,
       maxZoom: 15,
       duration: 0,
     });
-  }, [circleBounds, targetKey]);
+  }, [fitBoundsTarget, targetKey]);
 
   useEffect(() => {
     if (!isLoadedRef.current) return;
     if (prevTargetKeyRef.current === targetKey) return;
 
     prevTargetKeyRef.current = targetKey;
-    if (!circleBounds) return;
+    if (!fitBoundsTarget) return;
 
-    mapRef.current?.fitBounds(circleBounds, {
+    mapRef.current?.fitBounds(fitBoundsTarget, {
       padding: 32,
       maxZoom: 15,
       duration: getMapAnimationDuration(500),
     });
-  }, [circleBounds, targetKey]);
+  }, [fitBoundsTarget, targetKey]);
 
   const handleSelectTarget = useCallback(
     (target: FocusTarget) => {
@@ -100,8 +150,8 @@ export function MapWithRadius({
         return;
       }
 
-      if (circleBounds) {
-        mapRef.current.fitBounds(circleBounds, {
+      if (fitBoundsTarget) {
+        mapRef.current.fitBounds(fitBoundsTarget, {
           padding: 32,
           maxZoom: 15,
           duration: getMapAnimationDuration(1000),
@@ -115,7 +165,7 @@ export function MapWithRadius({
         duration: getMapAnimationDuration(1000),
       });
     },
-    [centerLat, centerLng, circleBounds, targetKey, user],
+    [centerLat, centerLng, fitBoundsTarget, targetKey, user],
   );
 
   const fillPaint = useMemo(
@@ -151,7 +201,20 @@ export function MapWithRadius({
         }}
         onLoad={handleLoad}
       >
-        {circleData ? (
+        {boundaryData ? (
+          <Source
+            id="bounty-boundary-source"
+            type="geojson"
+            data={boundaryData}
+          >
+            <Layer id="bounty-boundary-layer" type="fill" paint={fillPaint} />
+            <Layer
+              id="bounty-boundary-layer-outline"
+              type="line"
+              paint={linePaint}
+            />
+          </Source>
+        ) : circleData ? (
           <Source id="circle-source" type="geojson" data={circleData}>
             <Layer id="circle-layer" type="fill" paint={fillPaint} />
             <Layer id="circle-layer-outline" type="line" paint={linePaint} />

@@ -10,7 +10,7 @@ import {
   getDistanceMeters,
   indexTreeLocation,
 } from "@/lib/geo/h3";
-import { isWithinEvent } from "@/lib/local-bounty/utils";
+import { isPointWithinBountyBoundary } from "@/lib/geo/boundary";
 import { calculateDistance } from "@/lib/utils";
 import {
   createPrismaCodeError,
@@ -155,18 +155,19 @@ export function createInMemoryLifecycleStore(
               "Local bounty is not currently active",
             );
           }
-          const geometry = isWithinEvent({
-            eventLat: bounty.centerLatitude,
-            eventLng: bounty.centerLongitude,
-            eventRadius: bounty.radius,
-            userLat: input.latitude,
-            userLng: input.longitude,
+          const geometry = isPointWithinBountyBoundary({
+            lat: input.latitude,
+            lng: input.longitude,
+            centerLatitude: bounty.centerLatitude,
+            centerLongitude: bounty.centerLongitude,
+            radius: bounty.radius,
+            boundaryGeoJson: bounty.boundaryGeoJson,
           });
-          if (!geometry.withinEvent) {
+          if (!geometry.withinBoundary) {
             return failure(
               "bounty_not_eligible",
               400,
-              "You are outside this local bounty's radius",
+              "You are outside this local bounty's boundary",
             );
           }
         }

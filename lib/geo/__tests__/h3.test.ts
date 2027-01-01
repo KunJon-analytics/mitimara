@@ -27,14 +27,17 @@ import {
   RES_REGION,
   RES_ZONE,
   cellsToGeoJsonBoundary,
+  cellsToSelectableFeatureCollection,
   circleToCoverageCells,
   computeGeoJsonBoundsSummary,
   formatH3ZoneCode,
   getCellBoundaryRingGeoJson,
   getCellDensityPerKm2,
+  getCellsTotalAreaKm2,
   getDiscoveryCells,
   getDistanceMeters,
   getPublicLocation,
+  getZoneGridCells,
   indexTreeLocation,
   polygonToCoverageCells,
 } from "@/lib/geo/h3";
@@ -581,5 +584,54 @@ describe("getCellDensityPerKm2", () => {
 
   it("rejects invalid cells", () => {
     expect(() => getCellDensityPerKm2(5, "not-a-cell")).toThrow();
+  });
+});
+
+describe("bounty territory UI helpers", () => {
+  it("sums exact per-cell area for deduplicated valid cells only", () => {
+    const cellA = latLngToCell(CENTER.lat, CENTER.lng, RES_ZONE);
+    const cellB = gridDisk(cellA, 1).find((cell) => cell !== cellA);
+    expect(cellB).toBeDefined();
+    if (!cellB) return;
+
+    const expected = cellArea(cellA, "km2") + cellArea(cellB, "km2");
+    expect(
+      getCellsTotalAreaKm2([cellA, cellB, cellA, "not-a-cell"]),
+    ).toBeCloseTo(expected, 10);
+    expect(getCellsTotalAreaKm2([])).toBe(0);
+  });
+
+  it("returns a Res-8 gridDisk neighborhood around a coordinate", () => {
+    const cells = getZoneGridCells(CENTER.lat, CENTER.lng, 2);
+    const expected = gridDisk(
+      latLngToCell(CENTER.lat, CENTER.lng, RES_ZONE),
+      2,
+    );
+    expect(cells).toEqual(expected);
+    expect(cells.every((cell) => getResolution(cell) === RES_ZONE)).toBe(true);
+
+    const centerOnly = getZoneGridCells(CENTER.lat, CENTER.lng);
+    expect(centerOnly).toHaveLength(37);
+  });
+
+  it("builds selectable Res-8 hex features with [lng, lat] rings and selected flags", () => {
+    const cells = getZoneGridCells(CENTER.lat, CENTER.lng, 1);
+    const selected = new Set([cells[0]]);
+    const collection = cellsToSelectableFeatureCollection(cells, selected);
+
+    expect(collection.type).toBe("FeatureCollection");
+    expect(collection.features).toHaveLength(cells.length);
+    const first = collection.features.find(
+      (feature) => feature.properties.h3Index === cells[0],
+    );
+    expect(first?.properties.selected).toBe(true);
+    expect(first?.geometry.type).toBe("Polygon");
+    const ring = first?.geometry.coordinates[0];
+    expect(ring?.[0]).toEqual(getCellBoundaryRingGeoJson(cells[0])[0]);
+    expect(ring?.[ring.length - 1]).toEqual(ring?.[0]);
+    const unselected = collection.features.find(
+      (feature) => feature.properties.h3Index === cells[1],
+    );
+    expect(unselected?.properties.selected).toBe(false);
   });
 });
