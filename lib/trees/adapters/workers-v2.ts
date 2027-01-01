@@ -538,6 +538,34 @@ export function createWorkersV2Store(
         });
       }
 
+      const retryGraceCutoff = new Date(now.getTime() - HOUR_MS);
+      const stalledRetries = await tx.treeMilestone.findMany({
+        where: {
+          status: "AI_PENDING_RETRY",
+          OR: [
+            { aiNextRetryAt: { lte: retryGraceCutoff } },
+            { aiNextRetryAt: null, updatedAt: { lte: screeningCutoff } },
+            { media: { none: { type: "IMAGE" } } },
+          ],
+          tree: { status: { not: "FLAGGED" } },
+        },
+        select: { id: true },
+        take: 100,
+      });
+      for (const milestone of stalledRetries) {
+        await tx.treeMilestone.updateMany({
+          where: { id: milestone.id, status: "AI_PENDING_RETRY" },
+          data: {
+            status: "OPEN_JURY",
+            escalatedJuryAt: now,
+            aiVerdict: "ERROR",
+            aiUnverifiedFlag: true,
+            aiNextRetryAt: null,
+            updatedAt: now,
+          },
+        });
+      }
+
       const rejected = await tx.treeMilestone.findMany({
         where: {
           status: "AI_REJECTED",

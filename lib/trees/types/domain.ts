@@ -267,6 +267,8 @@ export type MilestoneEvidenceContext = Readonly<{
   rejectedAt: Date | null;
   windowOpensAt?: Date | null;
   windowClosesAt?: Date | null;
+  requiresLandmarkPhoto?: boolean;
+  imageCount?: number;
 }>;
 
 export type MilestoneScreeningContext = Readonly<{

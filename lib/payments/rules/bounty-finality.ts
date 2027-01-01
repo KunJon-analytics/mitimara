@@ -4,6 +4,7 @@ import type { SurvivalTrancheStage } from "@/lib/local-bounty/utils";
 
 export const IN_VERIFICATION_MILESTONE_STATUSES = [
   "AI_SCREENING",
+  "AI_PENDING_RETRY",
   "AI_REJECTED",
   "OPEN_LOCAL",
   "OPEN_JURY",

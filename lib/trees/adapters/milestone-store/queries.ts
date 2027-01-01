@@ -123,6 +123,11 @@ export function createMilestoneQueryStore(
         rejectedAt: true,
         windowOpensAt: true,
         windowClosesAt: true,
+        requiresLandmarkPhoto: true,
+        media: {
+          where: { type: "IMAGE" },
+          select: { id: true },
+        },
         tree: {
           select: {
             id: true,
@@ -163,6 +168,8 @@ export function createMilestoneQueryStore(
           : null,
       windowOpensAt: milestone.windowOpensAt ?? null,
       windowClosesAt: milestone.windowClosesAt ?? null,
+      requiresLandmarkPhoto: milestone.requiresLandmarkPhoto === true,
+      imageCount: (milestone.media ?? []).length,
     };
   }
 

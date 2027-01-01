@@ -648,10 +648,18 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
   }
 
   function setupAttachMock(options: {
-    status: "AI_REJECTED" | "AWAITING_EVIDENCE";
+    status:
+      | "AI_REJECTED"
+      | "AWAITING_EVIDENCE"
+      | "AI_SCREENING"
+      | "AI_PENDING_RETRY"
+      | "OPEN_LOCAL"
+      | "OPEN_JURY";
     updatedAt: Date;
     rejectedAt: Date | null;
     aiReuploadUsed?: boolean;
+    requiresLandmarkPhoto?: boolean;
+    imageCount?: number;
   }) {
     const mock = createPrismaMock();
     mock.on("treeMilestone.findUnique", () => ({
@@ -663,6 +671,10 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
       rejectedAt: options.rejectedAt,
       windowOpensAt: null,
       windowClosesAt: null,
+      requiresLandmarkPhoto: options.requiresLandmarkPhoto ?? false,
+      media: Array.from({ length: options.imageCount ?? 0 }, (_, index) => ({
+        id: `existing-image-${index}`,
+      })),
       tree: {
         id: "tree-1",
         planterId: "planter-1",
@@ -889,6 +901,70 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
     expect(blocked.callsFor("media.create")).toHaveLength(0);
   });
 
+  it("attachMilestoneEvidence gates isLandmarkPhoto on requiresLandmarkPhoto and allows a 2nd landmark photo on active milestones without resetting status", async () => {
+    const notRequired = setupAttachMock({
+      status: "AWAITING_EVIDENCE",
+      updatedAt: RECENT_1H,
+      rejectedAt: null,
+      requiresLandmarkPhoto: false,
+    });
+    const notRequiredResult = await createPrismaTreeStores(
+      notRequired.prisma,
+    ).lifecycle.attachMilestoneEvidence(
+      { ...attachInput(), isLandmarkPhoto: true },
+      NOW,
+    );
+    expect(notRequiredResult.ok).toBe(true);
+    expect(argsAt(notRequired, "media.create").data).toMatchObject({
+      isLandmarkPhoto: false,
+    });
+
+    const notMarked = setupAttachMock({
+      status: "AWAITING_EVIDENCE",
+      updatedAt: RECENT_1H,
+      rejectedAt: null,
+      requiresLandmarkPhoto: true,
+    });
+    const notMarkedResult = await createPrismaTreeStores(
+      notMarked.prisma,
+    ).lifecycle.attachMilestoneEvidence(
+      { ...attachInput(), isLandmarkPhoto: false },
+      NOW,
+    );
+    expect(notMarkedResult.ok).toBe(true);
+    expect(argsAt(notMarked, "media.create").data).toMatchObject({
+      isLandmarkPhoto: false,
+    });
+
+    for (const status of [
+      "AI_SCREENING",
+      "AI_PENDING_RETRY",
+      "OPEN_LOCAL",
+      "OPEN_JURY",
+    ] as const) {
+      const landmark = setupAttachMock({
+        status,
+        updatedAt: RECENT_1H,
+        rejectedAt: null,
+        requiresLandmarkPhoto: true,
+        imageCount: 1,
+      });
+      const landmarkResult = await createPrismaTreeStores(
+        landmark.prisma,
+      ).lifecycle.attachMilestoneEvidence(
+        { ...attachInput(), isLandmarkPhoto: true },
+        NOW,
+      );
+      expect(landmarkResult.ok, status).toBe(true);
+      expect(argsAt(landmark, "media.create").data, status).toMatchObject({
+        isLandmarkPhoto: true,
+      });
+      expect(landmark.callsFor("treeMilestone.updateMany"), status).toHaveLength(
+        0,
+      );
+    }
+  });
+
   it("contestAiRejection anchors grace on rejectedAt and persists trimmed contestReason", async () => {
     const allowed = createPrismaMock();
     allowed.on("treeMilestone.findUnique", () => ({
@@ -1001,6 +1077,7 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
           },
       );
     expect(queries.map((query) => query.where?.status).sort()).toEqual([
+      "AI_PENDING_RETRY",
       "AI_REJECTED",
       "AI_SCREENING",
       "OPEN_JURY",
@@ -1008,6 +1085,58 @@ describe("createPrismaTreeStores — Task 3 Steward Jury hardening", () => {
     for (const query of queries) {
       expect(query.where?.tree).toEqual({ status: { not: "FLAGGED" } });
     }
+  });
+
+  it("expireAiRejectedMilestones sweeps stalled AI_PENDING_RETRY rows by retry grace, null retry timeout, or zero IMAGE media", async () => {
+    const mock = createPrismaMock();
+    mock.on("treeMilestone.findMany", (args) => {
+      const status = (
+        args as { where?: { status?: string } }
+      ).where?.status;
+      if (status === "AI_PENDING_RETRY") {
+        return [{ id: "milestone-retry-stalled" }];
+      }
+      return [];
+    });
+    mock.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await stores.workers.expireAiRejectedMilestones(NOW);
+
+    const retryQuery = mock
+      .callsFor("treeMilestone.findMany")
+      .map(
+        (call) =>
+          call.args as { where?: { status?: string; OR?: unknown } },
+      )
+      .find((args) => args.where?.status === "AI_PENDING_RETRY");
+
+    expect(retryQuery?.where?.OR).toEqual([
+      {
+        aiNextRetryAt: {
+          lte: new Date(NOW.getTime() - HOUR_MS),
+        },
+      },
+      {
+        aiNextRetryAt: null,
+        updatedAt: { lte: new Date(NOW.getTime() - HOUR_MS) },
+      },
+      { media: { none: { type: "IMAGE" } } },
+    ]);
+    expect(argsAt(mock, "treeMilestone.updateMany")).toEqual({
+      where: {
+        id: "milestone-retry-stalled",
+        status: "AI_PENDING_RETRY",
+      },
+      data: {
+        status: "OPEN_JURY",
+        escalatedJuryAt: NOW,
+        aiVerdict: "ERROR",
+        aiUnverifiedFlag: true,
+        aiNextRetryAt: null,
+        updatedAt: NOW,
+      },
+    });
   });
 
   it("claimNextJuryAssignment randomizes honeypot pages and omits aiSummary from both DTOs", async () => {

@@ -51,6 +51,8 @@ describe("buildLiveRulesFactSheet", () => {
     expect(content).toContain("localVerifyPlanting: 10 Epoch Shares");
     expect(content).toContain("localVerifySurvival: 12 Epoch Shares");
     expect(content).toContain("juryVerify: 1 Epoch Shares");
+    expect(content).not.toContain("localVerify: 10 Epoch Shares");
+    expect(content).not.toContain("- localVerify: ");
     expect(content).toContain("3 attempts");
     expect(content).toContain("secondary fallback");
     expect(content).toContain("AI_UNVERIFIED");
@@ -174,6 +176,18 @@ describe("loadRepoKnowledgeDocuments", () => {
     );
     expect(verification?.content).toContain("2-of-3");
     expect(verification?.content).toContain("2 Tree Evidence items per Tree");
+  });
+
+  it("keeps every loaded document free of stale 150 m or fails-open claims", async () => {
+    const docs = await loadRepoKnowledgeDocuments();
+    for (const doc of docs) {
+      expect(doc.content, `${doc.source} (${doc.title})`).not.toMatch(
+        /\b150\s?m\b/i,
+      );
+      expect(doc.content, `${doc.source} (${doc.title})`).not.toMatch(
+        /fails open/i,
+      );
+    }
   });
 
   it("keeps the four rule docs synced with Phase 2 values", async () => {

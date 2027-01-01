@@ -152,7 +152,9 @@ export function createWorkersStore(
             {
               milestones: {
                 none: {
-                  status: { in: ["AI_SCREENING", "OPEN_JURY"] },
+                  status: {
+                    in: ["AI_SCREENING", "AI_PENDING_RETRY", "OPEN_JURY"],
+                  },
                 },
               },
             },

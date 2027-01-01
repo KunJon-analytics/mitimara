@@ -155,6 +155,7 @@ function submitLocal(
       exifLat: null,
       exifLng: null,
       distanceMeters: 0,
+      aiContinuityMatched: true,
       ...overrides,
     },
     NOW,

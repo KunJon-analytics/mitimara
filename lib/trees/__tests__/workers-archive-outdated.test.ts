@@ -112,7 +112,7 @@ describe("TreeWorkers.archiveOutdated", () => {
     ).toBeNull();
   });
 
-  it("skips trees with AI_SCREENING or OPEN_JURY milestones", async () => {
+  it("skips trees with AI_SCREENING, AI_PENDING_RETRY, or OPEN_JURY milestones", async () => {
     const cutoff = subMonths(NOW, MONTHS_BEFORE_TREES_ARCHIVE);
     const old = new Date(cutoff.getTime() - 24 * 60 * 60 * 1000);
 
@@ -121,6 +121,7 @@ describe("TreeWorkers.archiveOutdated", () => {
       seed: {
         trees: [
           makeTree({ id: "screening-old", status: "LISTED", updatedAt: old }),
+          makeTree({ id: "retry-old", status: "LISTED", updatedAt: old }),
           makeTree({ id: "jury-old", status: "PLANTED", updatedAt: old }),
           makeTree({ id: "normal-old", status: "LISTED", updatedAt: old }),
         ],
@@ -129,6 +130,11 @@ describe("TreeWorkers.archiveOutdated", () => {
             id: "m-screening",
             treeId: "screening-old",
             status: "AI_SCREENING",
+          }),
+          makeMilestone({
+            id: "m-retry",
+            treeId: "retry-old",
+            status: "AI_PENDING_RETRY",
           }),
           makeMilestone({
             id: "m-jury",
@@ -146,6 +152,9 @@ describe("TreeWorkers.archiveOutdated", () => {
     const snapshot = harness.stores.snapshot();
     expect(
       snapshot.trees.find((tree) => tree.id === "screening-old")?.archivedAt,
+    ).toBeNull();
+    expect(
+      snapshot.trees.find((tree) => tree.id === "retry-old")?.archivedAt,
     ).toBeNull();
     expect(
       snapshot.trees.find((tree) => tree.id === "jury-old")?.archivedAt,

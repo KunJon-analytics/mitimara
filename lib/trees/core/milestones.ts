@@ -156,6 +156,16 @@ export function createTreeMilestoneOperations(
           message: "A media handle is required",
         };
       }
+      const imageCount = context.imageCount ?? 0;
+      const landmarkRequested =
+        context.requiresLandmarkPhoto === true && input.isLandmarkPhoto === true;
+      const landmarkAttachment =
+        landmarkRequested &&
+        imageCount === 1 &&
+        (context.status === "AI_SCREENING" ||
+          context.status === "AI_PENDING_RETRY" ||
+          context.status === "OPEN_LOCAL" ||
+          context.status === "OPEN_JURY");
       if (context.status === "AI_REJECTED") {
         if (context.aiReuploadUsed) {
           return {
@@ -189,6 +199,9 @@ export function createTreeMilestoneOperations(
             message: "Evidence re-upload window has expired",
           };
         }
+      } else if (landmarkAttachment) {
+        // Dedicated wide-angle landmark uploads may be attached while
+        // screening, local verification, or jury review is in progress.
       } else if (context.status !== "AWAITING_EVIDENCE") {
         return {
           ok: false,
@@ -303,7 +316,7 @@ export function createTreeMilestoneOperations(
           gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
           gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
           gpsSpeedMps: input.gpsSpeedMps ?? null,
-          isLandmarkPhoto: input.isLandmarkPhoto === true,
+          isLandmarkPhoto: landmarkRequested,
         },
         nowDate,
       );
@@ -331,17 +344,19 @@ export function createTreeMilestoneOperations(
         });
       }
 
-      await emitSafely(deps, {
-        id: buildTreeEventId.milestoneScreen(
-          attached.milestoneId,
-          attached.mediaId,
-        ),
-        name: "tree/milestone.screen",
-        data: {
-          milestoneId: attached.milestoneId,
-          mediaId: attached.mediaId,
-        },
-      });
+      if (!landmarkAttachment) {
+        await emitSafely(deps, {
+          id: buildTreeEventId.milestoneScreen(
+            attached.milestoneId,
+            attached.mediaId,
+          ),
+          name: "tree/milestone.screen",
+          data: {
+            milestoneId: attached.milestoneId,
+            mediaId: attached.mediaId,
+          },
+        });
+      }
       await revalidateSafely(deps, "tree/milestone.screen");
 
       return {

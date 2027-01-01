@@ -206,11 +206,12 @@ export function createLocalVerificationStore(
           return failure("insufficient_points", 400, "Insufficient points");
         }
 
+        const aiContinuityMatched = input.aiContinuityMatched ?? null;
         const warningSet = new Set<string>(input.captureWarnings ?? []);
-        if (input.aiContinuityMatched === false) {
+        if (aiContinuityMatched === false) {
           warningSet.add("AI_CONTINUITY_MISMATCH");
         }
-        if (input.aiContinuityMatched === null) {
+        if (aiContinuityMatched === null) {
           warningSet.add("AI_CONTINUITY_UNVERIFIED");
         }
         const captureWarnings = [...warningSet];
@@ -218,8 +219,7 @@ export function createLocalVerificationStore(
           HIGH_RISK_JURY_WARNINGS.has(warning as CaptureWarningCode),
         );
         const continuityUnverified =
-          input.aiContinuityMatched === false ||
-          input.aiContinuityMatched === null;
+          aiContinuityMatched === false || aiContinuityMatched === null;
 
         const mediaCreates: Array<{
           url: string;
@@ -273,7 +273,7 @@ export function createLocalVerificationStore(
             additionalInfo: input.additionalInfo ?? null,
             rewardSettled: false,
             captureWarnings,
-            aiContinuityMatched: input.aiContinuityMatched ?? null,
+            aiContinuityMatched,
             aiContinuityCheckedAt: input.aiContinuityCheckedAt ?? null,
             gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
             gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,

@@ -60,6 +60,11 @@ export function createMilestoneEvidenceStore(
               rejectedAt: true,
               windowOpensAt: true,
               windowClosesAt: true,
+              requiresLandmarkPhoto: true,
+              media: {
+                where: { type: "IMAGE" },
+                select: { id: true },
+              },
               tree: {
                 select: {
                   id: true,
@@ -91,6 +96,17 @@ export function createMilestoneEvidenceStore(
             );
           }
           const tree = milestone.tree;
+          const isLandmarkPhoto =
+            milestone.requiresLandmarkPhoto === true &&
+            input.isLandmarkPhoto === true;
+          const existingImageCount = (milestone.media ?? []).length;
+          const landmarkAttachment =
+            isLandmarkPhoto &&
+            existingImageCount === 1 &&
+            (milestone.status === "AI_SCREENING" ||
+              milestone.status === "AI_PENDING_RETRY" ||
+              milestone.status === "OPEN_LOCAL" ||
+              milestone.status === "OPEN_JURY");
           let aiReuploadUsed = milestone.aiReuploadUsed;
           if (milestone.status === "AI_REJECTED") {
             if (milestone.aiReuploadUsed) {
@@ -122,6 +138,9 @@ export function createMilestoneEvidenceStore(
               );
             }
             aiReuploadUsed = true;
+          } else if (landmarkAttachment) {
+            // Dedicated wide-angle landmark uploads may be attached while
+            // screening, local verification, or jury review is in progress.
           } else if (milestone.status !== "AWAITING_EVIDENCE") {
             return failure(
               "milestone_not_editable",
@@ -199,34 +218,36 @@ export function createMilestoneEvidenceStore(
               gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
               gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
               gpsSpeedMps: input.gpsSpeedMps ?? null,
-              isLandmarkPhoto: input.isLandmarkPhoto === true,
+              isLandmarkPhoto,
             },
             select: { id: true },
           });
 
-          const milestoneUpdate = await tx.treeMilestone.updateMany({
-            where: {
-              id: milestone.id,
-              status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
-            },
-            data: {
-              status: hasSpoofWarning ? "OPEN_JURY" : "AI_SCREENING",
-              ...(hasSpoofWarning ? { escalatedJuryAt: now } : {}),
-              aiVerdict: null,
-              aiConfidence: null,
-              aiSummary: null,
-              contestReason: null,
-              rejectedAt: null,
-              aiRawSignals: Prisma.JsonNull,
-              aiReuploadUsed,
-              aiAttempts: 0,
-              aiUnverifiedFlag: false,
-              aiNextRetryAt: null,
-              updatedAt: now,
-            },
-          });
-          if (milestoneUpdate.count !== 1) {
-            throw new Error("Milestone status changed during evidence upload");
+          if (!landmarkAttachment) {
+            const milestoneUpdate = await tx.treeMilestone.updateMany({
+              where: {
+                id: milestone.id,
+                status: { in: ["AWAITING_EVIDENCE", "AI_REJECTED"] },
+              },
+              data: {
+                status: hasSpoofWarning ? "OPEN_JURY" : "AI_SCREENING",
+                ...(hasSpoofWarning ? { escalatedJuryAt: now } : {}),
+                aiVerdict: null,
+                aiConfidence: null,
+                aiSummary: null,
+                contestReason: null,
+                rejectedAt: null,
+                aiRawSignals: Prisma.JsonNull,
+                aiReuploadUsed,
+                aiAttempts: 0,
+                aiUnverifiedFlag: false,
+                aiNextRetryAt: null,
+                updatedAt: now,
+              },
+            });
+            if (milestoneUpdate.count !== 1) {
+              throw new Error("Milestone status changed during evidence upload");
+            }
           }
 
           const treeUpdate = await tx.tree.updateMany({

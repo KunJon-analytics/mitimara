@@ -8,7 +8,7 @@ export const screenMilestoneEvent = inngest.createFunction(
   {
     id: "trees/milestone.screen",
     idempotency:
-      'event.data.milestoneId + ":" + event.data.mediaId + ":" + (event.data.attempt ?? 0)',
+      'event.data.milestoneId + ":" + (has(event.data.mediaId) && event.data.mediaId != null ? event.data.mediaId : "none") + ":" + (has(event.data.attempt) && event.data.attempt != null ? string(event.data.attempt) : "0")',
     triggers: [{ event: "tree/milestone.screen" }],
   },
   async ({ event, step }) => {

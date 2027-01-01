@@ -845,7 +845,14 @@ describe("tree single and list queries", () => {
                 ],
               },
               {
-                status: { in: ["AI_SCREENING", "OPEN_LOCAL", "OPEN_JURY"] },
+                status: {
+                  in: [
+                    "AI_SCREENING",
+                    "AI_PENDING_RETRY",
+                    "OPEN_LOCAL",
+                    "OPEN_JURY",
+                  ],
+                },
               },
             ],
           },

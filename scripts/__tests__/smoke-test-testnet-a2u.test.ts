@@ -25,6 +25,7 @@ const INCOMPLETE_PAYMENT_DTO = {
   user_uid: "uid-incomplete-1",
   amount: 0.01,
   direction: "app_to_user",
+  network: "Pi Testnet",
   metadata: { type: "CLAIM_REWARD", purpose: "smoke-old" },
   to_address: "GAPPWALLET",
   status: {
@@ -154,7 +155,10 @@ describe("assertTestnetSafeEnv", () => {
   it("accepts official Pi Platform API hosts without query or fragment", () => {
     for (const platformUrl of [
       "https://api.minepi.com",
+      "https://api.minepi.com/",
+      "https://api.minepi.com/v2",
       "https://api.testnet.minepi.com",
+      "https://api.testnet.minepi.com/v2",
       "https://testnet.minepi.com",
       "https://foo.testnet.minepi.com",
     ]) {
@@ -184,6 +188,23 @@ describe("assertTestnetSafeEnv", () => {
     }
   });
 
+  it("rejects unexpected non-root platform API paths", () => {
+    for (const platformUrl of [
+      "https://api.minepi.com/admin",
+      "https://api.minepi.com/v2/payments",
+      "https://api.minepi.com/v2/",
+      "https://api.testnet.minepi.com/payments",
+      "https://testnet.minepi.com/foo",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          PI_PLATFORM_API_URL: platformUrl,
+        }),
+      ).toThrow(/root|\/v2|path/i);
+    }
+  });
+
   it("rejects platform URL query-string and fragment spoofing", () => {
     for (const platformUrl of [
       "https://api.minepi.com/?testnet=1",
@@ -197,6 +218,22 @@ describe("assertTestnetSafeEnv", () => {
           PI_PLATFORM_API_URL: platformUrl,
         }),
       ).toThrow(/query|fragment/i);
+    }
+  });
+
+  it("rejects percent-encoded path traversal in the explorer URL", () => {
+    for (const explorerUrl of [
+      "https://blockexplorer.minepi.com/testnet/%2e%2e/mainnet",
+      "https://blockexplorer.minepi.com/testnet/%2E%2E/mainnet",
+      "https://blockexplorer.testnet.minepi.com/%2e%2e/admin",
+      "https://blockexplorer.minepi.com/testnet/%2e%2fmainnet",
+    ]) {
+      expect(() =>
+        assertTestnetSafeEnv({
+          ...SAFE_ENV,
+          PI_EXPLORER_LINK: explorerUrl,
+        }),
+      ).toThrow(/traversal|percent-encoded|dot/i);
     }
   });
 
@@ -377,6 +414,7 @@ describe("runTestnetA2uSmokeTest", () => {
       },
       uid: "testnet-uid-42",
     });
+    expect(client.getPayment).toHaveBeenCalledWith("pay-smoke");
     expect(submitPayment).toHaveBeenCalledWith("pay-smoke");
     expect(completePayment).toHaveBeenCalledWith("pay-smoke", "tx-submit");
     expect(result).toEqual({
@@ -390,6 +428,67 @@ describe("runTestnetA2uSmokeTest", () => {
     const output = logs.join("\n");
     expect(output).not.toContain(SAFE_ENV.PI_API_KEY);
     expect(output).not.toContain(SAFE_ENV.PI_SECRET_KEY);
+  });
+
+  it("aborts --send before submitting when the payment network is Pi Network mainnet", async () => {
+    const logs: string[] = [];
+    const createPayment = vi.fn(async () => "pay-mainnet");
+    const submitPayment = vi.fn(async () => "tx-submit");
+    const completePayment = vi.fn(async () => ({
+      transaction: { txid: "tx-complete" },
+    }));
+    const client: PiBackendLike = {
+      getIncompleteServerPayments: vi.fn(async () => []),
+      getPayment: vi.fn(async () => ({
+        ...INCOMPLETE_PAYMENT_DTO,
+        identifier: "pay-mainnet",
+        network: "Pi Network",
+      })),
+      createPayment,
+      submitPayment,
+      completePayment,
+      cancelPayment: vi.fn(async () => ({})),
+    };
+
+    const result = await runTestnetA2uSmokeTest(
+      {
+        env: SAFE_ENV,
+        mode: "send",
+        uid: "testnet-uid-42",
+      },
+      { createPayoutClient: () => client, log: (line) => logs.push(line) },
+    );
+
+    expect(result.status).toBe("error");
+    if (result.status === "error") {
+      expect(result.message).toMatch(/Pi Network|mainnet|network/i);
+    }
+    expect(submitPayment).not.toHaveBeenCalled();
+    expect(completePayment).not.toHaveBeenCalled();
+  });
+
+  it("aborts dry-run when an incomplete payment reports a mainnet network", async () => {
+    const logs: string[] = [];
+    const fetchImpl = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          incomplete_server_payments: [
+            { ...INCOMPLETE_PAYMENT_DTO, network: "Pi Network" },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const result = await runTestnetA2uSmokeTest(
+      { env: SAFE_ENV, mode: "dry-run" },
+      { fetchImpl, log: (line) => logs.push(line) },
+    );
+
+    expect(result.status).toBe("error");
+    if (result.status === "error") {
+      expect(result.message).toMatch(/Pi Network|mainnet|network/i);
+    }
   });
 
   it("requires a UID and all send-side env vars before sending", async () => {

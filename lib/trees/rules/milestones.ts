@@ -34,7 +34,7 @@ import { computeEffectiveStake } from "./trust";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 
-export const AI_SCREEN_RETRY_BACKOFF_MINUTES = [2, 5, 8] as const;
+export const AI_SCREEN_RETRY_BACKOFF_MINUTES = [2, 5] as const;
 
 export function getAiScreenRetryDelayMs(
   nextAttempt: number,

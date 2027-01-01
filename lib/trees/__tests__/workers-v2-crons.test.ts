@@ -992,6 +992,120 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     );
   });
 
+  it("escalates stalled, null-retry, and media-less AI_PENDING_RETRY milestones fail-closed to OPEN_JURY", async () => {
+    const milestones = [
+      "stalled-retry",
+      "within-grace",
+      "null-retry-stale",
+      "null-retry-fresh",
+      "zero-image",
+      "future-retry",
+      "flagged-retry",
+    ];
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: milestones.map((id) =>
+        makeTree({
+          id: `tree-${id}`,
+          status: id === "flagged-retry" ? "FLAGGED" : "LISTED",
+        }),
+      ),
+      milestones: [
+        makeMilestone({
+          id: "stalled-retry",
+          treeId: "tree-stalled-retry",
+          status: "AI_PENDING_RETRY",
+          aiNextRetryAt: new Date(NOW.getTime() - 2 * HOUR_MS),
+        }),
+        makeMilestone({
+          id: "within-grace",
+          treeId: "tree-within-grace",
+          status: "AI_PENDING_RETRY",
+          aiNextRetryAt: new Date(NOW.getTime() - 30 * 60 * 1000),
+        }),
+        makeMilestone({
+          id: "null-retry-stale",
+          treeId: "tree-null-retry-stale",
+          status: "AI_PENDING_RETRY",
+          aiNextRetryAt: null,
+          updatedAt: new Date(NOW.getTime() - 2 * HOUR_MS),
+        }),
+        makeMilestone({
+          id: "null-retry-fresh",
+          treeId: "tree-null-retry-fresh",
+          status: "AI_PENDING_RETRY",
+          aiNextRetryAt: null,
+          updatedAt: new Date(NOW.getTime() - 30 * 60 * 1000),
+        }),
+        makeMilestone({
+          id: "zero-image",
+          treeId: "tree-zero-image",
+          status: "AI_PENDING_RETRY",
+          aiNextRetryAt: new Date(NOW.getTime() + 10 * 60 * 1000),
+        }),
+        makeMilestone({
+          id: "future-retry",
+          treeId: "tree-future-retry",
+          status: "AI_PENDING_RETRY",
+          aiNextRetryAt: new Date(NOW.getTime() + 10 * 60 * 1000),
+        }),
+        makeMilestone({
+          id: "flagged-retry",
+          treeId: "tree-flagged-retry",
+          status: "AI_PENDING_RETRY",
+          aiNextRetryAt: new Date(NOW.getTime() - 2 * HOUR_MS),
+        }),
+      ],
+      media: [
+        "stalled-retry",
+        "within-grace",
+        "null-retry-stale",
+        "null-retry-fresh",
+        "future-retry",
+        "flagged-retry",
+      ].map((id, index) => ({
+        id: `media-${id}`,
+        url: `https://cdn.example.com/${id}.jpg`,
+        type: "IMAGE" as const,
+        handle: `handle-${index}`,
+        treeId: `tree-${id}`,
+        treeVerificationId: null,
+        milestoneId: id,
+        phash: `00000000000000${(index + 1).toString(16).padStart(2, "0")}`,
+        exifStatus: "STRIPPED" as const,
+      })),
+    });
+
+    const result = await harness.workers.expireAiRejectedMilestones(
+      createSimulatedTreeStepPort(),
+    );
+    expect(result).toEqual({ expiredFakeCount: 0, expiredUnresolvedCount: 0 });
+
+    for (const id of [
+      "stalled-retry",
+      "null-retry-stale",
+      "zero-image",
+    ]) {
+      expect(harness.stores.milestones.get(id), id).toMatchObject({
+        status: "OPEN_JURY",
+        escalatedJuryAt: NOW,
+        aiVerdict: "ERROR",
+        aiUnverifiedFlag: true,
+        aiNextRetryAt: null,
+      });
+    }
+    for (const id of [
+      "within-grace",
+      "null-retry-fresh",
+      "future-retry",
+      "flagged-retry",
+    ]) {
+      expect(harness.stores.milestones.get(id)?.status, id).toBe(
+        "AI_PENDING_RETRY",
+      );
+    }
+  });
+
   it("skips AI_SCREENING, AI_REJECTED, and OPEN_JURY milestones on FLAGGED trees while transitioning identical milestones on non-FLAGGED trees", async () => {
     const { harness } = setup({
       users: [makeUser({ points: 10 })],

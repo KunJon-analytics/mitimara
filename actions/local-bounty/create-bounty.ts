@@ -181,7 +181,29 @@ export async function createBounty(params: CreateBountyInput) {
     };
   } catch (error) {
     if (isPrismaNotFoundError(error)) {
-      return { success: false, error: "Insufficient points" };
+      const current = await prisma.user.findUnique({
+        where: { id: caller.id },
+        select: { points: true, trustScore: true, trustTier: true },
+      });
+      if (!current) {
+        return {
+          success: false,
+          error: "Account is not eligible to create a Local Bounty.",
+        };
+      }
+      if (
+        current.trustScore < localBountyLogicConfig.minCreatorTrustScore ||
+        current.trustTier === "RESTRICTED"
+      ) {
+        return { success: false, error: TRUST_GATE_MESSAGE };
+      }
+      if (current.points < localBountyLogicConfig.minCreatorPoints) {
+        return { success: false, error: "Insufficient points" };
+      }
+      return {
+        success: false,
+        error: "Account is not eligible to create a Local Bounty.",
+      };
     }
     console.error("Failed to create local bounty:", error);
     return { success: false, error: "Failed to create local bounty" };

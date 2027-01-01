@@ -23,6 +23,7 @@ import {
 const ACTIVE_MILESTONE_STATUSES = new Set([
   "AWAITING_EVIDENCE",
   "AI_SCREENING",
+  "AI_PENDING_RETRY",
   "AI_REJECTED",
   "OPEN_LOCAL",
   "OPEN_JURY",
@@ -341,7 +342,12 @@ export async function queryTreesAwaitingVerification(
                 },
                 {
                   status: {
-                    in: ["AI_SCREENING", "OPEN_LOCAL", "OPEN_JURY"],
+                    in: [
+                      "AI_SCREENING",
+                      "AI_PENDING_RETRY",
+                      "OPEN_LOCAL",
+                      "OPEN_JURY",
+                    ],
                   },
                 },
               ],

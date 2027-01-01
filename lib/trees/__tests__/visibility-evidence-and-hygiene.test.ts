@@ -142,6 +142,19 @@ describe("deriveActiveQuorumDisplay", () => {
     ).toEqual({ currentCount: 2, quorumCount: 2, maxCount: 3 });
   });
 
+  it("treats AI_PENDING_RETRY as an active milestone rather than falling back to legacy counts", () => {
+    expect(
+      deriveActiveQuorumDisplay(
+        {
+          milestones: [
+            { stage: "PLANTING", status: "AI_PENDING_RETRY", verificationCount: 0 },
+          ],
+        },
+        [{}, {}] as never,
+      ),
+    ).toEqual({ currentCount: 0, quorumCount: 2, maxCount: 3 });
+  });
+
   it("uses 3-of-5 for jury-escalated active and settled/expired milestones while keeping 2-of-3 for legacy trees", () => {
     const escalatedAt = new Date("2026-12-01T00:00:00.000Z");
 

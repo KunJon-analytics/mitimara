@@ -1050,6 +1050,48 @@ describe("TreeLifecycle v2 local verification", () => {
       captureWarnings: expect.arrayContaining(["AI_CONTINUITY_UNVERIFIED"]),
     });
   });
+
+  it("normalizes omitted aiContinuityMatched to null and fails closed at the store boundary", async () => {
+    const { harness } = setup(localSeed());
+    const result = await harness.stores.ports.lifecycle.submitLocalVerification(
+      {
+        callerId: VERIFIER.id,
+        milestoneId: "milestone-1",
+        latitude: 0,
+        longitude: 0,
+        isAuthentic: true,
+        mediaUrl:
+          "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+        mediaHandle: "handle-1",
+        capturedLat: 0,
+        capturedLng: 0,
+        capturedAt: NOW,
+        phash: PHASH_DISTINCT,
+        exifStatus: "STRIPPED",
+        exifTakenAt: null,
+        exifLat: null,
+        exifLng: null,
+        distanceMeters: 0,
+      },
+      NOW,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    const verification = [...harness.stores.milestoneVerifications.values()].find(
+      (item) => item.verifierId === VERIFIER.id,
+    );
+    expect(verification).toMatchObject({
+      aiContinuityMatched: null,
+      captureWarnings: expect.arrayContaining(["AI_CONTINUITY_UNVERIFIED"]),
+    });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "OPEN_JURY",
+      aiUnverifiedFlag: true,
+    });
+  });
 });
 
 describe("TreePolicing v2 report eligibility", () => {
@@ -2070,7 +2112,7 @@ describe("TreeLifecycle v2 Task 4 dMRV spacing, adaptive gate, GPS telemetry and
       gpsAccuracyMeters: 35,
       gpsAltitudeMeters: 1650,
       gpsSpeedMps: 1.4,
-      isLandmarkPhoto: true,
+      isLandmarkPhoto: false,
     });
 
     const tight = setup(seed());
@@ -2090,6 +2132,178 @@ describe("TreeLifecycle v2 Task 4 dMRV spacing, adaptive gate, GPS telemetry and
       failure: "outside_physical_radius",
       status: 403,
     });
+  });
+
+  it("never tags the rural primary planting photo as a landmark photo, but tags the dedicated second wide-angle photo true", async () => {
+    const { harness, mediaHarness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          status: "AWAITING_EVIDENCE",
+          requiresLandmarkPhoto: true,
+        }),
+      ],
+    });
+
+    const primary = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/primary.jpg",
+      type: "IMAGE",
+      handle: "handle-1",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+      isLandmarkPhoto: false,
+    });
+    expect(primary.ok).toBe(true);
+    if (!primary.ok) return;
+    expect(harness.stores.media.get(primary.mediaId)).toMatchObject({
+      isLandmarkPhoto: false,
+    });
+    expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
+      status: "AI_SCREENING",
+    });
+    expect(eventsNamed(harness.events.sent, "tree/milestone.screen")).toHaveLength(1);
+
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-2",
+      phash: "00ff00ff00ff00ff",
+      imageMetadata: {},
+    });
+    const landmark = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/landmark.jpg",
+      type: "IMAGE",
+      handle: "handle-2",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+      isLandmarkPhoto: true,
+    });
+    expect(landmark.ok).toBe(true);
+    if (!landmark.ok) return;
+    expect(harness.stores.media.get(landmark.mediaId)).toMatchObject({
+      isLandmarkPhoto: true,
+    });
+    expect(harness.stores.milestones.get("milestone-1")?.status).toBe(
+      "AI_SCREENING",
+    );
+    expect(eventsNamed(harness.events.sent, "tree/milestone.screen")).toHaveLength(1);
+
+    mediaHarness.cloudinaryInspector.setDefaultInspection({
+      publicId: "handle-3",
+      phash: "0ff00ff00ff00ff0",
+      imageMetadata: {},
+    });
+    expect(
+      await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/third.jpg",
+        type: "IMAGE",
+        handle: "handle-3",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+        isLandmarkPhoto: true,
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "milestone_not_editable",
+      status: 409,
+    });
+  });
+
+  it("ignores isLandmarkPhoto when the milestone does not require a landmark photo", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [makeTree({ status: "PLANTED" })],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          status: "AWAITING_EVIDENCE",
+          requiresLandmarkPhoto: false,
+        }),
+      ],
+    });
+
+    const result = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+      milestoneId: "milestone-1",
+      url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/primary.jpg",
+      type: "IMAGE",
+      handle: "handle-1",
+      capturedLat: 1.5,
+      capturedLng: 2.5,
+      capturedAt: NOW.toISOString(),
+      isLandmarkPhoto: true,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(harness.stores.media.get(result.mediaId)).toMatchObject({
+      isLandmarkPhoto: false,
+    });
+  });
+
+  it("allows attaching a dedicated second wide-angle landmark photo during screening, retry, local, and jury states without changing milestone state", async () => {
+    for (const status of [
+      "AI_SCREENING",
+      "AI_PENDING_RETRY",
+      "OPEN_LOCAL",
+      "OPEN_JURY",
+    ] as const) {
+      const { harness } = setup({
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            status,
+            requiresLandmarkPhoto: true,
+            escalatedJuryAt: status === "OPEN_JURY" ? NOW : null,
+          }),
+        ],
+        media: [
+          {
+            id: "media-primary",
+            url: "https://cdn.example.com/primary.jpg",
+            type: "IMAGE",
+            handle: "handle-primary",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_PLANTER,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      });
+
+      const result = await harness.lifecycle.submitMilestoneEvidence(PLANTER, {
+        milestoneId: "milestone-1",
+        url: "https://res.cloudinary.com/demo/image/upload/v1/tree-evidence/landmark.jpg",
+        type: "IMAGE",
+        handle: "handle-1",
+        capturedLat: 1.5,
+        capturedLng: 2.5,
+        capturedAt: NOW.toISOString(),
+        isLandmarkPhoto: true,
+      });
+      expect(result.ok, status).toBe(true);
+      if (!result.ok) continue;
+      expect(harness.stores.media.get(result.mediaId), status).toMatchObject({
+        isLandmarkPhoto: true,
+      });
+      expect(harness.stores.milestones.get("milestone-1"), status).toMatchObject(
+        {
+          status,
+          escalatedJuryAt: status === "OPEN_JURY" ? NOW : null,
+        },
+      );
+      expect(
+        eventsNamed(harness.events.sent, "tree/milestone.screen"),
+        status,
+      ).toHaveLength(0);
+    }
   });
 
   it("persists spoof capture warnings and routes milestone evidence directly to OPEN_JURY", async () => {

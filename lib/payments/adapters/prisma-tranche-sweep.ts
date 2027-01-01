@@ -313,9 +313,6 @@ async function sweepSurvivalBounty(
           unallocatedSweptStroops -= take;
         }
 
-        const minRolloverStroops = Math.round(
-          floorToStroops(survivalEscrowConfig.minRolloverPi) * STROOP_SCALE,
-        );
         let deltaStroops = 0;
         let remainingBudget = maxRemainingStroops;
         let sweptPlantingCount = 0;
@@ -330,6 +327,7 @@ async function sweepSurvivalBounty(
         const rolledStages: {
           stage: "SURVIVAL_90D" | "SURVIVAL_365D";
           deltaStroops: number;
+          childPi: number;
         }[] = [];
 
         for (const info of infos) {
@@ -368,12 +366,12 @@ async function sweepSurvivalBounty(
             }
           }
 
+          const childPi = floorToStroops(delta / STROOP_SCALE);
           const canRollover =
             info.activeRowCount === 0 &&
             !bounty.sweepEmptyTranchesToGlobal &&
             bounty.rolloverCycle < bounty.maxRolloverCycles &&
-            delta > 0 &&
-            delta >= minRolloverStroops;
+            childPi >= survivalEscrowConfig.minRolloverPi;
           if (!canRollover) {
             globalSweptStroops += delta;
             continue;
@@ -385,7 +383,7 @@ async function sweepSurvivalBounty(
           } else {
             rolledOver365Count += 1;
           }
-          rolledStages.push({ stage: info.stage, deltaStroops: delta });
+          rolledStages.push({ stage: info.stage, deltaStroops: delta, childPi });
         }
 
         if (deltaStroops === 0 && !stamp90 && !stamp365) {
@@ -429,12 +427,6 @@ async function sweepSurvivalBounty(
             now.getTime() + windowDays * DAY_MS,
           );
           for (const rolled of rolledStages) {
-            const childPi = floorToStroops(
-              rolled.deltaStroops / STROOP_SCALE,
-            );
-            if (childPi < survivalEscrowConfig.minRolloverPi) {
-              continue;
-            }
             await tx.localBounty.create({
               data: {
                 title: buildReplantTitle(
@@ -442,7 +434,7 @@ async function sweepSurvivalBounty(
                   bounty.rolloverCycle + 1,
                 ),
                 description: bounty.description,
-                totalBounty: childPi,
+                totalBounty: rolled.childPi,
                 bountyClaimed: 0,
                 mode: "SURVIVAL_ESCROW",
                 radius: bounty.radius,

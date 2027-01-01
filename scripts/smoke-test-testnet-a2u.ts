@@ -21,6 +21,7 @@ const SECRET_KEY_VAR = "PI_SECRET_KEY";
 const UID_FLAG = "--uid";
 
 const LOCAL_APP_HOSTS = new Set(["localhost", "127.0.0.1"]);
+const EXPECTED_PI_NETWORK = "Pi Testnet";
 
 const BASE_REQUIRED_VARS = [
   PLATFORM_URL_VAR,
@@ -143,11 +144,69 @@ function assertSafeAppUrl(raw: string): void {
   }
 }
 
+function hasPathTraversal(value: string): boolean {
+  let current = value;
+  for (let depth = 0; depth < 3; depth += 1) {
+    if (/\.\.|%2e/i.test(current)) {
+      return true;
+    }
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      return true;
+    }
+    if (decoded === current) {
+      return false;
+    }
+    current = decoded;
+  }
+  return /\.\.|%2e/i.test(current);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertPaymentNetwork(payment: unknown): void {
+  if (!isRecord(payment)) {
+    return;
+  }
+  const network = payment.network;
+  if (network === undefined || network === null) {
+    return;
+  }
+  if (network === EXPECTED_PI_NETWORK) {
+    return;
+  }
+  throw new Error(
+    `Refusing to submit: Pi payment reports network "${String(network)}" (expected "${EXPECTED_PI_NETWORK}"; mainnet payments are forbidden).`,
+  );
+}
+
+function assertIncompletePaymentsNetwork(payload: unknown): void {
+  if (!isRecord(payload)) {
+    return;
+  }
+  const payments = payload.incomplete_server_payments;
+  if (!Array.isArray(payments)) {
+    return;
+  }
+  for (const payment of payments) {
+    assertPaymentNetwork(payment);
+  }
+}
+
 function assertSafeExplorerUrl(raw: string): void {
   const url = parseUrlOrThrow(EXPLORER_VAR, raw);
   assertNoCredentials(EXPLORER_VAR, url);
   if (url.protocol !== "https:") {
     throw new Error(`Refusing to run: ${EXPLORER_VAR} must use https.`);
+  }
+  if (hasPathTraversal(raw) || hasPathTraversal(url.pathname)) {
+    throw new Error(
+      `Refusing to run: ${EXPLORER_VAR} must not contain path traversal or percent-encoded dot segments.`,
+    );
   }
 
   const hostname = normalizedHostname(url);
@@ -188,6 +247,12 @@ function assertSafePlatformUrl(raw: string): void {
   if (url.search !== "" || url.hash !== "") {
     throw new Error(
       `Refusing to run: ${PLATFORM_URL_VAR} must not include a query string or fragment.`,
+    );
+  }
+
+  if (url.pathname !== "" && url.pathname !== "/" && url.pathname !== "/v2") {
+    throw new Error(
+      `Refusing to run: ${PLATFORM_URL_VAR} must target the API root or /v2 (received path "${url.pathname}").`,
     );
   }
 }
@@ -289,7 +354,9 @@ function createIncompletePaymentsHttpClient(input: {
         error.response = { status: response.status };
         throw error;
       }
-      return response.json();
+      const payload = await response.json();
+      assertIncompletePaymentsNetwork(payload);
+      return payload;
     },
     getPayment: () => unavailable("getPayment"),
     createPayment: () => unavailable("createPayment"),
@@ -362,13 +429,19 @@ export async function runTestnetA2uSmokeTest(
     }
     const walletSecret = nonEmpty(env[SECRET_KEY_VAR])!;
     const providedFactory = deps.createPayoutClient;
+    let rawClient: PiBackendLike | undefined;
     let createClient: () => PiBackendLike;
     if (providedFactory !== undefined) {
-      createClient = () =>
-        providedFactory({ apiKey, walletSecret, baseUrl });
+      createClient = () => {
+        rawClient = providedFactory({ apiKey, walletSecret, baseUrl });
+        return rawClient;
+      };
     } else {
       const { default: PiNetwork } = await import("pi-backend");
-      createClient = () => new PiNetwork(apiKey, walletSecret, { baseUrl });
+      createClient = () => {
+        rawClient = new PiNetwork(apiKey, walletSecret, { baseUrl });
+        return rawClient;
+      };
     }
     const payouts = createPiPayoutAdapter({
       apiKey,
@@ -386,6 +459,12 @@ export async function runTestnetA2uSmokeTest(
     log(
       `Created testnet payment ${paymentId} for ${SMOKE_TEST_AMOUNT_PI} Pi`,
     );
+    if (rawClient === undefined) {
+      throw new Error(
+        "Refusing to submit: unable to verify the Pi payment network.",
+      );
+    }
+    assertPaymentNetwork(await rawClient.getPayment(paymentId));
     const submittedTxid = await payouts.submitPayment(paymentId);
     log(`Submitted testnet payment ${paymentId}`);
     const completion = await payouts.completePayment(paymentId, submittedTxid);

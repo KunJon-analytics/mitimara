@@ -105,7 +105,18 @@ describe("atomic point debits and P2025 handling", () => {
     );
   });
 
-  it("createBounty debits atomically with a conditional where clause and maps P2025 to Insufficient points without events", async () => {
+  it("createBounty debits atomically with a conditional where clause and maps a concurrent point-drop P2025 to Insufficient points without events", async () => {
+    mocks.userFindUnique
+      .mockResolvedValueOnce({
+        points: CALLER.points,
+        trustScore: 40,
+        trustTier: "SEEDLING",
+      })
+      .mockResolvedValueOnce({
+        points: 0,
+        trustScore: 40,
+        trustTier: "SEEDLING",
+      });
     mocks.userUpdate.mockRejectedValueOnce({ code: "P2025" });
 
     const result = await createBounty({

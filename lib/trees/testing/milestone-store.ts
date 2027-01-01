@@ -231,6 +231,11 @@ export function createInMemoryMilestoneStore(
       windowClosesAt: milestone.windowClosesAt
         ? cloneDate(milestone.windowClosesAt)
         : null,
+      requiresLandmarkPhoto: milestone.requiresLandmarkPhoto === true,
+      imageCount: [...state.media.values()].filter(
+        (item) =>
+          item.milestoneId === milestone.id && item.type === "IMAGE",
+      ).length,
     };
   }
 
@@ -330,6 +335,20 @@ export function createInMemoryMilestoneStore(
         }
         let aiReuploadUsed = milestone.aiReuploadUsed;
         const wasAiRejected = milestone.status === "AI_REJECTED";
+        const isLandmarkPhoto =
+          milestone.requiresLandmarkPhoto === true &&
+          input.isLandmarkPhoto === true;
+        const existingImageCount = [...state.media.values()].filter(
+          (item) =>
+            item.milestoneId === milestone.id && item.type === "IMAGE",
+        ).length;
+        const landmarkAttachment =
+          isLandmarkPhoto &&
+          existingImageCount === 1 &&
+          (milestone.status === "AI_SCREENING" ||
+            milestone.status === "AI_PENDING_RETRY" ||
+            milestone.status === "OPEN_LOCAL" ||
+            milestone.status === "OPEN_JURY");
         if (milestone.status === "AI_REJECTED") {
           if (milestone.aiReuploadUsed) {
             return failure(
@@ -360,6 +379,9 @@ export function createInMemoryMilestoneStore(
             );
           }
           aiReuploadUsed = true;
+        } else if (landmarkAttachment) {
+          // Dedicated wide-angle landmark uploads may be attached while
+          // screening, local verification, or jury review is in progress.
         } else if (milestone.status !== "AWAITING_EVIDENCE") {
           return failure(
             "milestone_not_editable",
@@ -454,31 +476,33 @@ export function createInMemoryMilestoneStore(
           gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
           gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
           gpsSpeedMps: input.gpsSpeedMps ?? null,
-          isLandmarkPhoto: input.isLandmarkPhoto === true,
+          isLandmarkPhoto,
         };
         state.media.set(newMediaId, mediaRecord);
 
         const hasSpoofWarning = captureWarnings.some((warning) =>
           SPOOF_WARNING_CODES.has(warning),
         );
-        state.milestones.set(milestone.id, {
-          ...milestone,
-          status: hasSpoofWarning ? "OPEN_JURY" : "AI_SCREENING",
-          ...(hasSpoofWarning
-            ? { escalatedJuryAt: cloneDate(now) }
-            : {}),
-          aiVerdict: null,
-          aiConfidence: null,
-          aiSummary: null,
-          contestReason: null,
-          rejectedAt: null,
-          aiRawSignals: null,
-          aiReuploadUsed,
-          aiAttempts: 0,
-          aiUnverifiedFlag: false,
-          aiNextRetryAt: null,
-          updatedAt: cloneDate(now),
-        });
+        if (!landmarkAttachment) {
+          state.milestones.set(milestone.id, {
+            ...milestone,
+            status: hasSpoofWarning ? "OPEN_JURY" : "AI_SCREENING",
+            ...(hasSpoofWarning
+              ? { escalatedJuryAt: cloneDate(now) }
+              : {}),
+            aiVerdict: null,
+            aiConfidence: null,
+            aiSummary: null,
+            contestReason: null,
+            rejectedAt: null,
+            aiRawSignals: null,
+            aiReuploadUsed,
+            aiAttempts: 0,
+            aiUnverifiedFlag: false,
+            aiNextRetryAt: null,
+            updatedAt: cloneDate(now),
+          });
+        }
 
         if (tree.status === "PLANTED" || tree.status === "LISTED") {
           state.trees.set(tree.id, {
@@ -838,11 +862,12 @@ export function createInMemoryMilestoneStore(
           }
         }
 
+        const aiContinuityMatched = input.aiContinuityMatched ?? null;
         const warningSet = new Set<string>(input.captureWarnings ?? []);
-        if (input.aiContinuityMatched === false) {
+        if (aiContinuityMatched === false) {
           warningSet.add("AI_CONTINUITY_MISMATCH");
         }
-        if (input.aiContinuityMatched === null) {
+        if (aiContinuityMatched === null) {
           warningSet.add("AI_CONTINUITY_UNVERIFIED");
         }
         const captureWarnings = [...warningSet];
@@ -850,8 +875,7 @@ export function createInMemoryMilestoneStore(
           HIGH_RISK_JURY_WARNINGS.has(warning as CaptureWarningCode),
         );
         const continuityUnverified =
-          input.aiContinuityMatched === false ||
-          input.aiContinuityMatched === null;
+          aiContinuityMatched === false || aiContinuityMatched === null;
 
         const verificationId = state.nextId("mver", (candidate) =>
           state.milestoneVerifications.has(candidate),
@@ -869,7 +893,7 @@ export function createInMemoryMilestoneStore(
           additionalInfo: input.additionalInfo ?? null,
           rewardSettled: false,
           captureWarnings: captureWarnings as CaptureWarningCode[],
-          aiContinuityMatched: input.aiContinuityMatched ?? null,
+          aiContinuityMatched,
           aiContinuityCheckedAt: input.aiContinuityCheckedAt
             ? cloneDate(input.aiContinuityCheckedAt)
             : null,

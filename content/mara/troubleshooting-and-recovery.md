@@ -13,7 +13,7 @@ Each playbook below names the screen where you fix the problem and the exact tec
 Where to fix it: /app/plant-tree or /app/verify-tree. Exact rules: /docs/verification-and-survival.
 
 1. Allow location permission for MitiMara in your browser or Pi Browser settings, then reload the screen.
-2. For checking a neighbor's tree, walk until you are within 150 m of the tree. The server confirms your position; a phone GPS reading alone is never trusted, and jumping GPS readings are the most common cause of rejection.
+2. For checking a neighbor's tree, walk until you are within 50 m (up to 100 m when GPS accuracy is worse than 25 m) of the tree. The server confirms your position; a phone GPS reading alone is never trusted, and jumping GPS readings are the most common cause of rejection.
 3. Go outdoors with a clear view of the sky, wait for the location lock to settle, and retry before taking the photo.
 4. If your photo carries saved phone metadata (EXIF), the upload is rejected (HTTP 400) if the photo location is more than 250 m from the tree location, the photo timestamp is older than 24 hours, or the photo timestamp is more than 15 minutes in the future. Retake the photo on site with the live camera instead of reusing an older one.
 5. Missing or stripped photo location data does not by itself reject a genuine photo. The live capture record and the human checkers carry the decision, so a fresh on-site photo is the right retry.
@@ -32,7 +32,7 @@ Where to fix it: /app/plant-tree, /app/verify-tree, or your tree page at /app/tr
 
 Where to fix it: your tree page at /app/tree/[treeId]. Exact rules: /docs/verification-and-survival and /docs/policing-and-disputes.
 
-1. The automatic check is careful with personal data and fails open: if the service itself is unavailable, your photo still goes to human checkers. A rejection at confidence 0.85 or higher is a real decision about this photo, not an outage.
+1. The automatic check is careful with personal data and fails closed: if the service itself is unavailable, the check retries up to 3 times with backoff and then sends the milestone to the Steward Jury with an `AI_UNVERIFIED` flag instead of skipping checks. A rejection at confidence 0.85 or higher is a real decision about this photo, not an outage.
 2. First choice: take 1 free re-upload within 48 hours. You get exactly one retry at no extra operational point cost. Retake the photo on site, showing the whole tree and its code, and submit it from the tree page before the 48 hours run out.
 3. Second choice: contest the rejection by spending 1 Policing Point (non-refundable in the AI-rejection path). This sends the milestone straight to blind Steward Jury review (`OPEN_JURY`) for a second look. Add a short reason explaining why the photo is real.
 4. If the jury agrees the photo is real, the milestone is confirmed as authentic. If the jury upholds the rejection, that milestone stays rejected and the Policing Point stays spent.

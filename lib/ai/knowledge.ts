@@ -65,6 +65,7 @@ export function buildLiveRulesFactSheet(
   const shareWeightLines = (
     Object.keys(epochShareWeights) as Array<keyof typeof epochShareWeights>
   )
+    .filter((key) => key !== "localVerify")
     .map((key) => `- ${key}: ${epochShareWeights[key]} Epoch Shares.`)
     .join("\n");
 

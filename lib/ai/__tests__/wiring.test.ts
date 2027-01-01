@@ -190,8 +190,16 @@ describe("AI vision retry queue wiring", () => {
     const screenSource = readSource(
       "inngest/functions/trees/screen-milestone.ts",
     );
-    expect(screenSource).toMatch(
-      /idempotency:\s*'event\.data\.milestoneId \+ ":" \+ event\.data\.mediaId \+ ":" \+ \(event\.data\.attempt \?\? 0\)'/,
+    const idempotencyMatch = /idempotency:\s*'([^']+)'/.exec(screenSource);
+    expect(idempotencyMatch).not.toBeNull();
+    const expression = idempotencyMatch?.[1] ?? "";
+    expect(expression).toBe(
+      'event.data.milestoneId + ":" + (has(event.data.mediaId) && event.data.mediaId != null ? event.data.mediaId : "none") + ":" + (has(event.data.attempt) && event.data.attempt != null ? string(event.data.attempt) : "0")',
     );
+    expect(expression).not.toContain("??");
+    expect(expression).toContain("has(event.data.mediaId)");
+    expect(expression).toContain('event.data.mediaId != null ? event.data.mediaId : "none"');
+    expect(expression).toContain("has(event.data.attempt)");
+    expect(expression).toContain("string(event.data.attempt)");
   });
 });

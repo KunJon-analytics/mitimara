@@ -22,8 +22,8 @@ At **{siteName}**, we value your privacy and are committed to protecting your pe
 ## 2. How We Use Your Information
 
 - **Service Provision:** To provide and maintain our services, including user registration, tree planting submissions, milestone verification, reward distribution, and dispute resolution.
-- **Photo Integrity and Verification:** To verify that photos are captured live at the claimed location, detect duplicate or reused imagery, confirm on-site verification within 150 m, and route rural milestones to the blind Steward Jury.
-- **PII-Free AI Vision Pre-Screen:** The pre-screen sends the submitted image to an AI vision model through OpenRouter for an authenticity assessment. Requests exclude usernames, Pi UIDs, and personal identifiers. The pre-screen fails open, so a service error does not block a legitimate upload. A rejection at 0.85 confidence or higher grants 1 free re-upload within 48 hours, or you may contest it with 1 Policing Point to the Steward Jury.
+- **Photo Integrity and Verification:** To verify that photos are captured live at the claimed location, detect duplicate or reused imagery, confirm on-site verification within 50 m (up to 100 m when GPS accuracy is worse than 25 m), and route rural milestones to the blind Steward Jury.
+- **PII-Free AI Vision Pre-Screen:** The pre-screen sends the submitted image to an AI vision model through OpenRouter for an authenticity assessment. Requests exclude usernames, Pi UIDs, and personal identifiers. The pre-screen fails closed: on a service error the milestone retries up to 3 times with backoff and then routes to the Steward Jury with an `AI_UNVERIFIED` flag instead of skipping checks. A rejection at 0.85 confidence or higher grants 1 free re-upload within 48 hours, or you may contest it with 1 Policing Point to the Steward Jury.
 - **Improvement:** To improve our platform and services based on user feedback and usage data.
 - **Communication:** To communicate with you about your account, updates, and promotional offers.
 

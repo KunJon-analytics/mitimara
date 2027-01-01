@@ -42,7 +42,7 @@ Open /app/verify-tree. It has three tabs.
 ### Nearby tab
 
 1. This tab lists unverified trees within 2 km of where you are standing.
-2. Walk to the tree until you are within 150 m of it. The server checks your GPS position; the app does not trust the phone alone.
+2. Walk to the tree until you are within 50 m (up to 100 m when GPS accuracy is worse than 25 m) of it. The server checks your GPS position; the app does not trust the phone alone.
 3. Take a fresh live photo of the tree and its code, from a different view than the planter's photo. Verifying stakes 3 base points, adjusted by your Trust Level, refunded when the milestone is confirmed. A completed local check also adds a +1 point top-up, subject to the 500-point soft-cap.
 4. Submit your honest vote without seeing other checkers' votes. Two matching checks out of three resolve a milestone as authentic.
 

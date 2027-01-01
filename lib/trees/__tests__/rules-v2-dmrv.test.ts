@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AI_SCREEN_RETRY_BACKOFF_MINUTES,
   buildTreeEventId,
   checkMilestoneQuorum,
   checkPhysicalProximity,
@@ -12,6 +13,7 @@ import {
   evaluateDisputePanelVote,
   evaluateHoneypotOutcome,
   evaluateTreeReportEligibility,
+  getAiScreenRetryDelayMs,
   getDailyPlantCap,
   planR1MilestoneSettlement,
   resolveMaxPhysicalVerifyMeters,
@@ -32,6 +34,15 @@ function daysBefore(days: number, from: Date = NOW): Date {
 function latOffsetMeters(meters: number): number {
   return (meters / 1000 / 6371) * (180 / Math.PI);
 }
+
+describe("AI screening retry schedule", () => {
+  it("uses only 2-minute and 5-minute backoff before escalating the 3rd failure", () => {
+    expect([...AI_SCREEN_RETRY_BACKOFF_MINUTES]).toEqual([2, 5]);
+    expect(getAiScreenRetryDelayMs(1, 3)).toBe(2 * 60 * 1000);
+    expect(getAiScreenRetryDelayMs(2, 3)).toBe(5 * 60 * 1000);
+    expect(getAiScreenRetryDelayMs(3, 3)).toBeNull();
+  });
+});
 
 describe("clampTrustScore", () => {
   it("clamps finite scores into 0..100 and falls back to the default for non-finite input", () => {

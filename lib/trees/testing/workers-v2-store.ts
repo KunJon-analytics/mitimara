@@ -536,6 +536,40 @@ export function createInMemoryWorkersV2Store(
         }
       }
 
+      const retryGraceCutoff = now.getTime() - HOUR_MS;
+      for (const milestone of [...state.milestones.values()]) {
+        if (milestone.status !== "AI_PENDING_RETRY") {
+          continue;
+        }
+        const tree = state.trees.get(milestone.treeId);
+        if (!tree || tree.status === "FLAGGED") {
+          continue;
+        }
+        const hasImage = [...state.media.values()].some(
+          (item) =>
+            item.milestoneId === milestone.id && item.type === "IMAGE",
+        );
+        const nextRetryAt = milestone.aiNextRetryAt ?? null;
+        const stalled =
+          !hasImage ||
+          (nextRetryAt !== null &&
+            nextRetryAt.getTime() <= retryGraceCutoff) ||
+          (nextRetryAt === null &&
+            milestone.updatedAt.getTime() <= screeningCutoff);
+        if (!stalled) {
+          continue;
+        }
+        state.milestones.set(milestone.id, {
+          ...milestone,
+          status: "OPEN_JURY",
+          escalatedJuryAt: cloneDate(now),
+          aiVerdict: "ERROR",
+          aiUnverifiedFlag: true,
+          aiNextRetryAt: null,
+          updatedAt: cloneDate(now),
+        });
+      }
+
       for (const milestone of [...state.milestones.values()]) {
         const graceAnchor = milestone.rejectedAt ?? milestone.updatedAt;
         if (

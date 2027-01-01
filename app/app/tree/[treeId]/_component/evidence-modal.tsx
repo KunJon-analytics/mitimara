@@ -194,10 +194,14 @@ function deriveEvidenceAddState({
     : isAuthorized && !isAtEvidenceCap;
   const showTreeCode =
     isOwner && !isFlagged && (canAddVideo || uploadablePlanting !== null);
+  const requiresLandmarkPhoto = milestones.some(
+    (milestone) => milestone.requiresLandmarkPhoto === true,
+  );
   return {
     hasMilestones,
     canAddVideo,
     showTreeCode,
+    requiresLandmarkPhoto,
   };
 }
 
@@ -222,7 +226,7 @@ export function TreeEvidenceSection({
 }: TreeEvidenceSectionProps) {
   const { session } = useCurrentSession();
   const isOwner = session.isLoggedIn && session.id === planterId;
-  const { hasMilestones, canAddVideo, showTreeCode } =
+  const { hasMilestones, canAddVideo, showTreeCode, requiresLandmarkPhoto } =
     deriveEvidenceAddState({
       evidences,
       milestones,
@@ -302,9 +306,17 @@ export function TreeEvidenceSection({
           <TreeCode treeId={treeId} />
           {canAddVideo ? (
             hasMilestones ? (
-              <AddEvidenceTabs treeId={treeId} showPhotoTab={false} />
+              <AddEvidenceTabs
+                treeId={treeId}
+                showPhotoTab={false}
+                requiresLandmarkPhoto={requiresLandmarkPhoto}
+              />
             ) : (
-              <AddEvidenceTabs treeId={treeId} showPhotoTab />
+              <AddEvidenceTabs
+                treeId={treeId}
+                showPhotoTab
+                requiresLandmarkPhoto={requiresLandmarkPhoto}
+              />
             )
           ) : null}
         </div>
@@ -337,7 +349,7 @@ export function EvidenceModal({
   const [isOpen, setIsOpen] = useState(false);
 
   const isOwner = session.isLoggedIn && session.id === planterId;
-  const { hasMilestones, canAddVideo, showTreeCode } =
+  const { hasMilestones, canAddVideo, showTreeCode, requiresLandmarkPhoto } =
     deriveEvidenceAddState({
       evidences,
       milestones,
@@ -403,9 +415,17 @@ export function EvidenceModal({
               <TreeCode treeId={treeId} />
               {canAddVideo ? (
                 hasMilestones ? (
-                  <AddEvidenceTabs treeId={treeId} showPhotoTab={false} />
+                  <AddEvidenceTabs
+                    treeId={treeId}
+                    showPhotoTab={false}
+                    requiresLandmarkPhoto={requiresLandmarkPhoto}
+                  />
                 ) : (
-                  <AddEvidenceTabs treeId={treeId} showPhotoTab />
+                  <AddEvidenceTabs
+                    treeId={treeId}
+                    showPhotoTab
+                    requiresLandmarkPhoto={requiresLandmarkPhoto}
+                  />
                 )
               ) : null}
             </>

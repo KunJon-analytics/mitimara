@@ -285,12 +285,90 @@ describe("createBounty trust gate, QUICK_PLANTING cap, and sweep opt-in", () => 
     expect(mocks.localBountyCount).not.toHaveBeenCalled();
   });
 
-  it("maps a P2025 guarded-update miss to Insufficient points", async () => {
+  it("maps a P2025 guarded-update miss caused by a concurrent point drop to Insufficient points", async () => {
+    mocks.userFindUnique
+      .mockResolvedValueOnce({
+        points: 100,
+        trustScore: 40,
+        trustTier: "SEEDLING",
+      })
+      .mockResolvedValueOnce({
+        points: localBountyLogicConfig.minCreatorPoints - 1,
+        trustScore: 40,
+        trustTier: "SEEDLING",
+      });
     mocks.userUpdate.mockRejectedValueOnce({ code: "P2025" });
 
     const result = await createBounty(baseParams({ totalBounty: 5 }));
 
     expect(result).toEqual({ success: false, error: "Insufficient points" });
+    expect(mocks.userFindUnique).toHaveBeenCalledTimes(2);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("maps a P2025 guarded-update miss caused by a concurrent trust drop to the Trust Score gate message", async () => {
+    for (const current of [
+      {
+        points: 100,
+        trustScore: localBountyLogicConfig.minCreatorTrustScore - 1,
+        trustTier: "SEEDLING",
+      },
+      {
+        points: 100,
+        trustScore: 60,
+        trustTier: "RESTRICTED",
+      },
+    ]) {
+      vi.resetAllMocks();
+      mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
+      mocks.userFindUnique
+        .mockResolvedValueOnce({
+          points: 100,
+          trustScore: 40,
+          trustTier: "SEEDLING",
+        })
+        .mockResolvedValueOnce(current);
+      mocks.localBountyCount.mockResolvedValue(0);
+      mocks.userUpdate.mockRejectedValueOnce({ code: "P2025" });
+      mocks.transaction.mockImplementation(
+        async (
+          fn: (tx: {
+            user: {
+              findUnique: typeof mocks.userFindUnique;
+              update: typeof mocks.userUpdate;
+            };
+            localBounty: { count: typeof mocks.localBountyCount };
+          }) => Promise<unknown>,
+        ) =>
+          fn({
+            user: {
+              findUnique: mocks.userFindUnique,
+              update: mocks.userUpdate,
+            },
+            localBounty: { count: mocks.localBountyCount },
+          }),
+      );
+
+      const result = await createBounty(baseParams({ totalBounty: 5 }));
+
+      expect(result, JSON.stringify(current)).toEqual({
+        success: false,
+        error:
+          "A Trust Score of at least 40 is required to create a Local Bounty.",
+      });
+      expect(mocks.userFindUnique).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("falls back to the generic eligibility message on a P2025 miss when the account still looks eligible", async () => {
+    mocks.userUpdate.mockRejectedValueOnce({ code: "P2025" });
+
+    const result = await createBounty(baseParams({ totalBounty: 5 }));
+
+    expect(result).toEqual({
+      success: false,
+      error: "Account is not eligible to create a Local Bounty.",
+    });
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

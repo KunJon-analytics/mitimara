@@ -27,17 +27,30 @@ const AddImageEvidenceForm = ({
           <div className="flex items-start gap-2 rounded-lg border border-info/40 bg-info/10 p-2.5 text-xs leading-relaxed text-info">
             <Mountain className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
-              This area has few nearby checkers. Take a wide-angle photo showing
-              the tree and a nearby landmark.
+              This area has few nearby checkers. Add up to 2 photos: a close-up
+              of the sapling and a separate wide-angle photo showing the tree
+              and a nearby landmark.
             </span>
           </div>
         ) : null}
       </div>
-      <CloudinaryButton
-        treeId={treeId}
-        milestoneId={milestoneId}
-        requiresLandmarkPhoto={requiresLandmarkPhoto}
-      />
+      {requiresLandmarkPhoto ? (
+        <>
+          <CloudinaryButton
+            treeId={treeId}
+            milestoneId={milestoneId}
+            label="Add Close-Up Photo"
+          />
+          <CloudinaryButton
+            treeId={treeId}
+            milestoneId={milestoneId}
+            isLandmarkPhoto
+            label="Add Wide-Angle Landmark Photo"
+          />
+        </>
+      ) : (
+        <CloudinaryButton treeId={treeId} milestoneId={milestoneId} />
+      )}
     </div>
   );
 };
