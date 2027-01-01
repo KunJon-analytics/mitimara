@@ -2355,4 +2355,295 @@ describe("TreeLifecycle v2 Task 4 dMRV spacing, adaptive gate, GPS telemetry and
       status: "OPEN_JURY",
     });
   });
+
+  it("flags spoofed captured-photo coordinates for local verification when walking position is clean", async () => {
+    const baseSeed = () => ({
+      users: [
+        makeUser({ points: 10, trustScore: 40, trustTier: "SEEDLING" as const }),
+        makeUser({
+          id: VERIFIER.id,
+          username: VERIFIER.username,
+          points: 20,
+          trustScore: 40,
+          trustTier: "SEEDLING" as const,
+        }),
+      ],
+      trees: [
+        makeTree({
+          id: "tree-1",
+          latitude: 0,
+          longitude: 0,
+          status: "LISTED",
+          countryCode: "KE",
+        }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          status: "OPEN_LOCAL",
+          openedLocalAt: NOW,
+        }),
+      ],
+    });
+    const screener = continuityScreener(async () => ({
+      ok: true,
+      matched: true,
+    }));
+
+    const integerCaptured = setup(baseSeed(), {
+      visionScreener: screener,
+    });
+    const integerResult =
+      await integerCaptured.harness.lifecycle.submitLocalVerification(
+        VERIFIER,
+        {
+          milestoneId: "milestone-1",
+          latitude: latOffsetMeters(15),
+          longitude: 0,
+          isAuthentic: true,
+          mediaUrl:
+            "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+          mediaHandle: "handle-1",
+          capturedLat: 1,
+          capturedLng: 36,
+          capturedAt: NOW.toISOString(),
+          gpsAccuracyMeters: 12,
+        },
+      );
+    expect(integerResult).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    if (!integerResult.ok) return;
+    expect(
+      integerCaptured.harness.stores.milestoneVerifications.get(
+        integerResult.verificationId,
+      ),
+    ).toMatchObject({
+      captureWarnings: expect.arrayContaining(["EXACT_INTEGER_COORDS"]),
+    });
+
+    const travel = setup(
+      {
+        ...baseSeed(),
+        trees: [
+          makeTree({
+            id: "tree-1",
+            latitude: 0,
+            longitude: 0,
+            status: "LISTED",
+            countryCode: "KE",
+          }),
+          makeTree({
+            id: "tree-old",
+            planterId: PLANTER.id,
+            latitude: 0,
+            longitude: 0,
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            status: "OPEN_LOCAL",
+            openedLocalAt: NOW,
+          }),
+          makeMilestone({ id: "milestone-old", treeId: "tree-old" }),
+        ],
+        milestoneVerifications: [
+          makeMilestoneVerification({
+            id: "mver-old",
+            milestoneId: "milestone-old",
+            verifierId: VERIFIER.id,
+          }),
+        ],
+        media: [
+          makeMedia({
+            id: "media-prior",
+            treeId: "tree-old",
+            milestoneVerificationId: "mver-old",
+            capturedLatitude: latOffsetMeters(2_000),
+            capturedLongitude: 0,
+            capturedAt: new Date(NOW.getTime() - 3 * 60 * 1000),
+          }),
+        ],
+      },
+      { visionScreener: screener },
+    );
+    const travelResult = await travel.harness.lifecycle.submitLocalVerification(
+      VERIFIER,
+      {
+        milestoneId: "milestone-1",
+        latitude: latOffsetMeters(15),
+        longitude: 0,
+        isAuthentic: true,
+        mediaUrl:
+          "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+        mediaHandle: "handle-1",
+        capturedLat: latOffsetMeters(20_000),
+        capturedLng: 0,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 12,
+      },
+    );
+    expect(travelResult).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    if (!travelResult.ok) return;
+    expect(
+      travel.harness.stores.milestoneVerifications.get(
+        travelResult.verificationId,
+      ),
+    ).toMatchObject({
+      captureWarnings: expect.arrayContaining(["IMPOSSIBLE_TRAVEL"]),
+    });
+  });
+
+  it("flags spoofed walking coordinates for local verification when captured-photo coordinates are clean", async () => {
+    const screener = continuityScreener(async () => ({
+      ok: true,
+      matched: true,
+    }));
+    const users = () => [
+      makeUser({ points: 10, trustScore: 40, trustTier: "SEEDLING" as const }),
+      makeUser({
+        id: VERIFIER.id,
+        username: VERIFIER.username,
+        points: 20,
+        trustScore: 40,
+        trustTier: "SEEDLING" as const,
+      }),
+    ];
+
+    const integerWalking = setup(
+      {
+        users: users(),
+        trees: [
+          makeTree({
+            id: "tree-1",
+            latitude: 1,
+            longitude: 36,
+            status: "LISTED",
+            countryCode: "KE",
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            status: "OPEN_LOCAL",
+            openedLocalAt: NOW,
+          }),
+        ],
+      },
+      { visionScreener: screener },
+    );
+    const integerResult =
+      await integerWalking.harness.lifecycle.submitLocalVerification(
+        VERIFIER,
+        {
+          milestoneId: "milestone-1",
+          latitude: 1,
+          longitude: 36,
+          isAuthentic: true,
+          mediaUrl:
+            "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+          mediaHandle: "handle-1",
+          capturedLat: 1.0003,
+          capturedLng: 36.0003,
+          capturedAt: NOW.toISOString(),
+          gpsAccuracyMeters: 12,
+        },
+      );
+    expect(integerResult).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    if (!integerResult.ok) return;
+    expect(
+      integerWalking.harness.stores.milestoneVerifications.get(
+        integerResult.verificationId,
+      ),
+    ).toMatchObject({
+      captureWarnings: expect.arrayContaining(["EXACT_INTEGER_COORDS"]),
+    });
+
+    const travel = setup(
+      {
+        users: users(),
+        trees: [
+          makeTree({
+            id: "tree-1",
+            latitude: 0,
+            longitude: 0,
+            status: "LISTED",
+            countryCode: "KE",
+          }),
+          makeTree({
+            id: "tree-old",
+            planterId: PLANTER.id,
+            latitude: 0,
+            longitude: 0,
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            status: "OPEN_LOCAL",
+            openedLocalAt: NOW,
+          }),
+          makeMilestone({ id: "milestone-old", treeId: "tree-old" }),
+        ],
+        milestoneVerifications: [
+          makeMilestoneVerification({
+            id: "mver-old",
+            milestoneId: "milestone-old",
+            verifierId: VERIFIER.id,
+          }),
+        ],
+        media: [
+          makeMedia({
+            id: "media-prior",
+            treeId: "tree-old",
+            milestoneVerificationId: "mver-old",
+            capturedLatitude: latOffsetMeters(11_000),
+            capturedLongitude: 0,
+            capturedAt: new Date(NOW.getTime() - 3 * 60 * 1000),
+          }),
+        ],
+      },
+      { visionScreener: screener },
+    );
+    const travelResult = await travel.harness.lifecycle.submitLocalVerification(
+      VERIFIER,
+      {
+        milestoneId: "milestone-1",
+        latitude: latOffsetMeters(15),
+        longitude: 0,
+        isAuthentic: true,
+        mediaUrl:
+          "https://res.cloudinary.com/demo/image/upload/v1/tree-verifications/fresh.jpg",
+        mediaHandle: "handle-1",
+        capturedLat: latOffsetMeters(11_000),
+        capturedLng: 0,
+        capturedAt: NOW.toISOString(),
+        gpsAccuracyMeters: 12,
+      },
+    );
+    expect(travelResult).toMatchObject({
+      ok: true,
+      settled: false,
+      milestoneStatus: "OPEN_JURY",
+    });
+    if (!travelResult.ok) return;
+    expect(
+      travel.harness.stores.milestoneVerifications.get(
+        travelResult.verificationId,
+      ),
+    ).toMatchObject({
+      captureWarnings: expect.arrayContaining(["IMPOSSIBLE_TRAVEL"]),
+    });
+  });
 });

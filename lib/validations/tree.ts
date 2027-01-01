@@ -127,9 +127,9 @@ export const milestoneEvidenceSubmissionSchema = z.object({
   capturedLat: z.number().min(-90).max(90),
   capturedLng: z.number().min(-180).max(180),
   capturedAt: captureTimestampSchema,
-  gpsAccuracyMeters: z.number().finite().min(0).optional(),
-  gpsAltitudeMeters: z.number().finite().optional(),
-  gpsSpeedMps: z.number().finite().min(0).optional(),
+  gpsAccuracyMeters: z.number().finite().min(0).nullable().optional(),
+  gpsAltitudeMeters: z.number().finite().nullable().optional(),
+  gpsSpeedMps: z.number().finite().min(0).nullable().optional(),
   isLandmarkPhoto: z.boolean().optional(),
 });
 
@@ -165,9 +165,9 @@ export const localVerificationSubmissionSchema = z
     capturedAt: captureTimestampSchema,
     additionalInfo: z.string().trim().max(200).optional(),
     videoUrl: z.string().url().optional(),
-    gpsAccuracyMeters: z.number().finite().min(0).optional(),
-    gpsAltitudeMeters: z.number().finite().optional(),
-    gpsSpeedMps: z.number().finite().min(0).optional(),
+    gpsAccuracyMeters: z.number().finite().min(0).nullable().optional(),
+    gpsAltitudeMeters: z.number().finite().nullable().optional(),
+    gpsSpeedMps: z.number().finite().min(0).nullable().optional(),
   })
   .refine(
     (data) => {

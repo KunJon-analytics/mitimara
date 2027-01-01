@@ -556,9 +556,7 @@ export function createTreeMilestoneOperations(
         }
       }
 
-      const spoofWarnings = evaluateGpsSpoofFlags({
-        latitude: input.latitude,
-        longitude: input.longitude,
+      const spoofBase = {
         gpsAccuracyMeters: input.gpsAccuracyMeters ?? null,
         gpsAltitudeMeters: input.gpsAltitudeMeters ?? null,
         gpsSpeedMps: input.gpsSpeedMps ?? null,
@@ -566,7 +564,22 @@ export function createTreeMilestoneOperations(
         ipCountryCode: input.ipCountryCode ?? null,
         treeCountryCode: context.treeCountryCode ?? null,
         previousSubmission: context.previousSubmission ?? null,
-      });
+      };
+      // Judge the captured photo coordinates too: the photo's telemetry belongs
+      // to capturedLat/capturedLng, while the verifier's live walking position
+      // can independently be spoofed. mergeWarnings deduplicates shared flags.
+      const spoofWarnings = mergeWarnings(
+        evaluateGpsSpoofFlags({
+          ...spoofBase,
+          latitude: input.capturedLat,
+          longitude: input.capturedLng,
+        }),
+        evaluateGpsSpoofFlags({
+          ...spoofBase,
+          latitude: input.latitude,
+          longitude: input.longitude,
+        }),
+      );
       const captureWarnings = mergeWarnings(
         capture.captureWarnings,
         spoofWarnings,
