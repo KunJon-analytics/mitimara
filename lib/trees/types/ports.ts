@@ -72,9 +72,19 @@ export type TreeLifecycleStorePort = Readonly<{
       speciesName?: string;
       localBountyId?: string;
       countryCode?: string | null;
+      isPublicExactPin?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>>;
+  updateLocationPrivacy(
+    input: {
+      callerId: string;
+      treeId: string;
+      isPublicExactPin: boolean;
+      isAdmin?: boolean;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>>;
   editTreeInfo(
     input: {
       callerId: string;
@@ -406,8 +416,13 @@ export type TreeLifecycle = Readonly<{
       longitude: number;
       speciesName?: string;
       localBountyId?: string;
+      isPublicExactPin?: boolean;
     },
   ): Promise<TreeResult<{ treeId: string }>>;
+  updateLocationPrivacy(
+    caller: TreeCaller & { isAdmin?: boolean },
+    input: { treeId: string; isPublicExactPin: boolean },
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>>;
   editTreeInfo(
     caller: TreeCaller,
     input: { treeId: string; additionalInfo?: string },

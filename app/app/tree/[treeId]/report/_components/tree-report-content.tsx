@@ -54,7 +54,9 @@ export async function TreeReportContent({ treeId }: { treeId: string }) {
                 Location
               </dt>
               <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
-                {tree.latitude.toFixed(6)}, {tree.longitude.toFixed(6)}
+                {tree.isPublicExactPin
+                  ? `${tree.latitude.toFixed(6)}, ${tree.longitude.toFixed(6)}`
+                  : `Approximate zone · ${tree.zoneCode}`}
               </dd>
             </div>
             <div className="rounded-lg border border-border bg-background p-3">

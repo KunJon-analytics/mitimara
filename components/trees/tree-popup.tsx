@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Target, TreePine } from "lucide-react";
+import { MapPin, Target, TreePine } from "lucide-react";
 import { Popup } from "react-map-gl/maplibre";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
@@ -25,6 +25,9 @@ export function TreePopup({
   treeDetailHrefBase = "/app/tree",
 }: TreePopupProps) {
   const tree = popupInfo.tree;
+  const isPublicExactPin =
+    popupInfo.isPublicExactPin ?? tree.isPublicExactPin ?? false;
+  const zoneCode = popupInfo.zoneCode ?? tree.zoneCode;
   const stage = getTreeStageMeta(tree.status, tree.isAuthentic);
   const badgeLabel = tree.verificationBadge ?? stage.label;
   const distanceLabel = formatDistanceKm(tree.distance);
@@ -115,6 +118,17 @@ export function TreePopup({
                 </dd>
               </div>
             ) : null}
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
+                <MapPin className="size-3" aria-hidden="true" />
+                Location
+              </dt>
+              <dd className="font-mono text-xs tabular-nums text-foreground">
+                {isPublicExactPin
+                  ? `${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}`
+                  : `Approximate zone · ${zoneCode}`}
+              </dd>
+            </div>
             {distanceLabel ? (
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="shrink-0 text-muted-foreground">Distance</dt>

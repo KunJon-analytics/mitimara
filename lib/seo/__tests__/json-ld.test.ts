@@ -142,6 +142,28 @@ describe("buildTreeDetailJsonLd", () => {
     });
   });
 
+  it("notes the approximate privacy zone for shielded trees while keeping Res-9 GeoCoordinates valid", () => {
+    const doc = buildTreeDetailJsonLd(BASE, {
+      id: "shielded123456",
+      latitude: 6.524725,
+      longitude: 3.379636,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      planterUsername: "alice",
+      statusLabel: "Confirmed Real",
+      verificationCount: 1,
+      isPublicExactPin: false,
+      zoneCode: "H3-89589C984",
+    });
+
+    const place = doc["@graph"][0] as Record<string, unknown>;
+    expect(place.description).toContain("Approximate privacy zone H3-89589C984");
+    expect(place.geo).toEqual({
+      "@type": "GeoCoordinates",
+      latitude: 6.524725,
+      longitude: 3.379636,
+    });
+  });
+
   it("omits image when imageUrl is not supplied", () => {
     const doc = buildTreeDetailJsonLd(BASE, {
       id: "tree123456",

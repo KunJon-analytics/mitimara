@@ -122,7 +122,9 @@ export function PublicTreesLedgerCard({ tree }: PublicTreesLedgerCardProps) {
               Pinned
             </dt>
             <dd className="font-mono tabular-nums text-foreground">
-              {tree.latitude.toFixed(4)}, {tree.longitude.toFixed(4)}
+              {tree.isPublicExactPin
+                ? `${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}`
+                : `Zone · ${tree.zoneCode}`}
             </dd>
           </div>
           {tree.localBounty ? (

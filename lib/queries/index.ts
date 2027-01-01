@@ -39,6 +39,7 @@ import {
   queryRecentVerifiedTrees,
   queryTreeById,
   queryTreeCode,
+  queryTreeExactLocation,
   queryTreeForReport,
   queryTrees,
   queryTreesAwaitingVerification,
@@ -66,6 +67,12 @@ export const getTreeForReport = (treeId: string) =>
 
 export const getTreeCode = (treeId: string, planterId: string) =>
   queryTreeCode(prisma, treeId, planterId);
+
+export const getTreeExactLocation = (
+  treeId: string,
+  callerId: string,
+  isAdmin: boolean,
+) => queryTreeExactLocation(prisma, treeId, callerId, isAdmin);
 
 export const getRecentVerifiedTrees = (limit?: number) =>
   queryRecentVerifiedTrees(prisma, limit);

@@ -75,7 +75,9 @@ export async function RecentVerifiedTrees() {
                           className="size-3.5 shrink-0"
                           aria-hidden="true"
                         />
-                        {tree.latitude.toFixed(3)}, {tree.longitude.toFixed(3)}
+                        {tree.isPublicExactPin
+                          ? `${tree.latitude.toFixed(3)}, ${tree.longitude.toFixed(3)}`
+                          : `Zone · ${tree.zoneCode}`}
                       </p>
                     </div>
                   </Link>

@@ -11,6 +11,9 @@ export type TreeMapItem = {
   id: string;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
   status: $Enums.TreeStatus;
   isAuthentic: boolean;
   createdAt: Date;
@@ -34,6 +37,9 @@ export type RecentVerifiedTree = {
   id: string;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
   createdAt: Date;
   planter: {
     username: string;
@@ -165,6 +171,11 @@ export type TreeDetail = {
   additionalInfo: string | null;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
+  publicHexBoundary: [number, number][];
+  countryCode?: string | null;
   createdAt: Date;
   localBounty: LocalBountySummary | null;
   planter: { id: string; username: string; supporterUntil?: Date | null };
@@ -201,6 +212,10 @@ export type TreeForReportRecord = {
   createdAt: Date;
   latitude: number;
   longitude: number;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
+  publicHexBoundary: [number, number][];
   planter: { id: string; username: string };
   verifications: { verifierId: string }[];
   report: { id: string } | null;

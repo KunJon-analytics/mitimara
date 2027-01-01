@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MapRef } from "react-map-gl/maplibre";
+import {
+  Layer,
+  Source,
+  type MapRef,
+} from "react-map-gl/maplibre";
 
 import {
   DEFAULT_MAP_ZOOM,
@@ -12,15 +16,21 @@ import {
   hasMovedBeyondThreshold,
   LOCATION_UPDATE_DEADBAND_METERS,
 } from "@/lib/location/policy";
+import { treeHexPolygonToGeoJson } from "@/lib/trees/map-utils";
 import { BaseMap } from "./base-map";
 import { TreeMarker, UserMarker } from "./map-pin";
-import { getMapAnimationDuration } from "./use-map-theme";
+import {
+  getMapAnimationDuration,
+  useMapTheme,
+} from "./use-map-theme";
 
 type TreeMapProps = {
   latitude: number;
   longitude: number;
   userLocation?: MapCoordinate;
   className?: string;
+  isPublicExactPin?: boolean;
+  hexBoundary?: [number, number][];
 };
 
 export default function TreeMap({
@@ -28,10 +38,17 @@ export default function TreeMap({
   longitude,
   userLocation,
   className,
+  isPublicExactPin = true,
+  hexBoundary,
 }: TreeMapProps) {
   const mapRef = useRef<MapRef>(null);
   const prevCoordsRef = useRef<MapCoordinate>({ latitude, longitude });
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const { overlayColors } = useMapTheme();
+  const showPrivacyHex =
+    isPublicExactPin === false &&
+    hexBoundary !== undefined &&
+    hexBoundary.length >= 4;
 
   const handleLoad = useCallback(() => {
     setIsMapLoaded(true);
@@ -85,7 +102,32 @@ export default function TreeMap({
       className={className}
     >
       {userLocation ? <UserMarker userLocation={userLocation} /> : null}
-      <TreeMarker tree={{ latitude, longitude }} />
+      {showPrivacyHex && hexBoundary ? (
+        <Source
+          id="tree-privacy-hex"
+          type="geojson"
+          data={treeHexPolygonToGeoJson(hexBoundary)}
+        >
+          <Layer
+            id="tree-privacy-hex-fill"
+            type="fill"
+            paint={{
+              "fill-color": overlayColors.radiusFill,
+              "fill-opacity": overlayColors.radiusFillOpacity,
+            }}
+          />
+          <Layer
+            id="tree-privacy-hex-line"
+            type="line"
+            paint={{
+              "line-color": overlayColors.radiusLine,
+              "line-width": 1.5,
+            }}
+          />
+        </Source>
+      ) : (
+        <TreeMarker tree={{ latitude, longitude }} />
+      )}
     </BaseMap>
   );
 }

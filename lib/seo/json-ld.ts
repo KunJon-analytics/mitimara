@@ -14,6 +14,8 @@ export type TreeDetailJsonLdInput = {
   readonly statusLabel: string;
   readonly verificationCount: number;
   readonly imageUrl?: string;
+  readonly isPublicExactPin?: boolean;
+  readonly zoneCode?: string;
 };
 
 export type BlogPostingJsonLdInput = {
@@ -153,11 +155,15 @@ export function buildTreeDetailJsonLd(
       ? tree.createdAt.toISOString().slice(0, 10)
       : String(tree.createdAt).slice(0, 10);
 
+  const privacySuffix =
+    tree.isPublicExactPin === false && tree.zoneCode
+      ? ` Approximate privacy zone ${tree.zoneCode}.`
+      : "";
   const placeNode: Record<string, unknown> = {
     "@type": "Place",
     name: `Tree #${shortId}`,
     url,
-    description: `${tree.statusLabel} Tree planted by @${tree.planterUsername} on ${dateLabel} with ${tree.verificationCount} Tree Verifications recorded on ${siteConfig.name} (Pi Mainnet).`,
+    description: `${tree.statusLabel} Tree planted by @${tree.planterUsername} on ${dateLabel} with ${tree.verificationCount} Tree Verifications recorded on ${siteConfig.name} (Pi Mainnet).${privacySuffix}`,
     geo: {
       "@type": "GeoCoordinates",
       latitude: tree.latitude,

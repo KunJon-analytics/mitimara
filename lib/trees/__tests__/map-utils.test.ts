@@ -5,6 +5,7 @@ import {
   TREE_MARKER_COLORS,
   getPublicTreeBadge,
   matchesTreeSearchQuery,
+  treeHexPolygonToGeoJson,
   treesToGeoJson,
 } from "@/lib/trees/map-utils";
 
@@ -13,6 +14,9 @@ function makeTree(overrides: Partial<TreeData> = {}): TreeData {
     id: "tree-abcdef123456",
     latitude: -1.2921,
     longitude: 36.8219,
+    h3Res9: "89589c984c7ffff",
+    zoneCode: "H3-89589C984",
+    isPublicExactPin: false,
     status: "ESTABLISHED",
     isAuthentic: true,
     createdAt: new Date("2026-01-02T00:00:00.000Z"),
@@ -198,6 +202,9 @@ describe("treesToGeoJson", () => {
         id: "t-verified",
         markerStatus: "verified",
         color: TREE_MARKER_COLORS.verified,
+        h3Res9: "89589c984c7ffff",
+        zoneCode: "H3-89589C984",
+        isPublicExactPin: false,
       },
     });
     expect(result.features[1]).toMatchObject({
@@ -223,6 +230,24 @@ describe("treesToGeoJson", () => {
     });
   });
 
+  it("marks public exact pins in feature properties", () => {
+    const result = treesToGeoJson([
+      makeTree({
+        id: "t-exact",
+        latitude: 6.524379,
+        longitude: 3.379206,
+        isPublicExactPin: true,
+      }),
+    ]);
+
+    expect(result.features[0].properties).toMatchObject({
+      id: "t-exact",
+      isPublicExactPin: true,
+      h3Res9: "89589c984c7ffff",
+      zoneCode: "H3-89589C984",
+    });
+  });
+
   it("filters out trees with non-finite coordinates", () => {
     const result = treesToGeoJson([
       makeTree({ id: "valid", latitude: 1, longitude: 2 }),
@@ -238,5 +263,48 @@ describe("treesToGeoJson", () => {
     expect(result.features.map((feature) => feature.properties.id)).toEqual([
       "valid",
     ]);
+  });
+});
+
+describe("treeHexPolygonToGeoJson", () => {
+  const ring: [number, number][] = [
+    [3.379, 6.524],
+    [3.381, 6.524],
+    [3.382, 6.526],
+    [3.38, 6.527],
+    [3.379, 6.524],
+  ];
+
+  it("returns a valid GeoJSON FeatureCollection with one Polygon for fill and line layers", () => {
+    const result = treeHexPolygonToGeoJson(ring);
+
+    expect(result.type).toBe("FeatureCollection");
+    expect(result.features).toHaveLength(1);
+    expect(result.features[0]).toMatchObject({
+      type: "Feature",
+      geometry: {
+        type: "Polygon",
+        coordinates: [ring],
+      },
+    });
+  });
+
+  it("closes an unclosed boundary ring", () => {
+    const unclosed: [number, number][] = ring.slice(0, 4);
+    const result = treeHexPolygonToGeoJson(unclosed);
+
+    expect(result.features).toHaveLength(1);
+    expect(result.features[0].geometry.coordinates[0]).toEqual(ring);
+  });
+
+  it("returns an empty FeatureCollection for degenerate rings", () => {
+    expect(treeHexPolygonToGeoJson([])).toEqual({
+      type: "FeatureCollection",
+      features: [],
+    });
+    expect(treeHexPolygonToGeoJson([[3.379, 6.524], [3.381, 6.524]])).toEqual({
+      type: "FeatureCollection",
+      features: [],
+    });
   });
 });

@@ -4,6 +4,7 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
+import { indexTreeLocation } from "@/lib/geo/h3";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import { calculateDistance } from "@/lib/utils";
 import {
@@ -58,6 +59,7 @@ export function createInMemoryLifecycleStore(
 ): Pick<
   TreeLifecycleStorePort,
   | "createTree"
+  | "updateLocationPrivacy"
   | "editTreeInfo"
   | "getEvidenceAuthSnapshot"
   | "addEvidence"
@@ -73,6 +75,7 @@ export function createInMemoryLifecycleStore(
       speciesName?: string;
       localBountyId?: string;
       countryCode?: string | null;
+      isPublicExactPin?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>> {
@@ -230,6 +233,7 @@ export function createInMemoryLifecycleStore(
 
         const treeId = state.nextId("tree", (candidate) => state.trees.has(candidate));
         const timestamp = cloneDate(now);
+        const h3 = indexTreeLocation(input.latitude, input.longitude);
         state.trees.set(treeId, {
           id: treeId,
           planterId: user.id,
@@ -237,6 +241,12 @@ export function createInMemoryLifecycleStore(
           latitude: input.latitude,
           longitude: input.longitude,
           countryCode: input.countryCode ?? null,
+          h3Res6: h3.h3Res6,
+          h3Res7: h3.h3Res7,
+          h3Res8: h3.h3Res8,
+          h3Res9: h3.h3Res9,
+          h3Res10: h3.h3Res10,
+          isPublicExactPin: input.isPublicExactPin ?? false,
           status: "PLANTED",
           additionalInfo: null,
           speciesName: input.speciesName ?? null,
@@ -275,6 +285,45 @@ export function createInMemoryLifecycleStore(
           updatedAt: cloneDate(timestamp),
         });
         return { ok: true, treeId };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function updateLocationPrivacy(
+    input: {
+      callerId: string;
+      treeId: string;
+      isPublicExactPin: boolean;
+      isAdmin?: boolean;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>> {
+    return state.runSerializable<
+      TreeResult<{ treeId: string; isPublicExactPin: boolean }>
+    >(
+      () => {
+        const tree = state.trees.get(input.treeId);
+        if (!tree || tree.archivedAt !== null) {
+          return failure("not_found", 404, "Tree not found");
+        }
+        if (tree.planterId !== input.callerId && input.isAdmin !== true) {
+          return failure(
+            "forbidden",
+            403,
+            "You can only change location privacy for trees you planted",
+          );
+        }
+        state.trees.set(tree.id, {
+          ...tree,
+          isPublicExactPin: input.isPublicExactPin,
+          updatedAt: cloneDate(now),
+        });
+        return {
+          ok: true as const,
+          treeId: tree.id,
+          isPublicExactPin: input.isPublicExactPin,
+        };
       },
       (result) => result.ok,
     );
@@ -832,6 +881,7 @@ export function createInMemoryLifecycleStore(
 
   return {
     createTree,
+    updateLocationPrivacy,
     editTreeInfo,
     getEvidenceAuthSnapshot,
     addEvidence,

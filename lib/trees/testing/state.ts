@@ -133,6 +133,12 @@ export type InMemoryTree = {
   latitude: number;
   longitude: number;
   countryCode?: string | null;
+  h3Res6?: string | null;
+  h3Res7?: string | null;
+  h3Res8?: string | null;
+  h3Res9?: string | null;
+  h3Res10?: string | null;
+  isPublicExactPin?: boolean;
   status: TreeStatus;
   additionalInfo: string | null;
   speciesName?: string | null;
@@ -492,6 +498,12 @@ function cloneTree(tree: InMemoryTree): InMemoryTree {
     ...tree,
     speciesName: tree.speciesName ?? null,
     countryCode: tree.countryCode ?? null,
+    h3Res6: tree.h3Res6 ?? null,
+    h3Res7: tree.h3Res7 ?? null,
+    h3Res8: tree.h3Res8 ?? null,
+    h3Res9: tree.h3Res9 ?? null,
+    h3Res10: tree.h3Res10 ?? null,
+    isPublicExactPin: tree.isPublicExactPin === true,
     dateVerified: tree.dateVerified ? cloneDate(tree.dateVerified) : null,
     createdAt: cloneDate(tree.createdAt),
     updatedAt: cloneDate(tree.updatedAt),

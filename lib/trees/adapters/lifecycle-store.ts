@@ -5,6 +5,7 @@ import {
   verificationV2Config,
 } from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { indexTreeLocation } from "@/lib/geo/h3";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import { calculateDistance } from "@/lib/utils";
 
@@ -67,6 +68,7 @@ export function createLifecycleStore(
 ): Pick<
   TreeLifecycleStorePort,
   | "createTree"
+  | "updateLocationPrivacy"
   | "editTreeInfo"
   | "getEvidenceAuthSnapshot"
   | "addEvidence"
@@ -82,6 +84,7 @@ export function createLifecycleStore(
       speciesName?: string;
       localBountyId?: string;
       countryCode?: string | null;
+      isPublicExactPin?: boolean;
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string }>> {
@@ -280,6 +283,7 @@ export function createLifecycleStore(
         return failure("insufficient_points", 400, "Insufficient points");
       }
 
+      const h3 = indexTreeLocation(input.latitude, input.longitude);
       const tree = await tx.tree.create({
         data: {
           planterId: input.callerId,
@@ -289,6 +293,12 @@ export function createLifecycleStore(
           speciesName: input.speciesName ?? null,
           status: "PLANTED",
           localBountyId: bountyId ?? null,
+          h3Res6: h3.h3Res6,
+          h3Res7: h3.h3Res7,
+          h3Res8: h3.h3Res8,
+          h3Res9: h3.h3Res9,
+          h3Res10: h3.h3Res10,
+          isPublicExactPin: input.isPublicExactPin ?? false,
           createdAt: now,
           updatedAt: now,
         },
@@ -309,6 +319,51 @@ export function createLifecycleStore(
       });
 
       return { ok: true as const, treeId: tree.id };
+    });
+  }
+
+  async function updateLocationPrivacy(
+    input: {
+      callerId: string;
+      treeId: string;
+      isPublicExactPin: boolean;
+      isAdmin?: boolean;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string; isPublicExactPin: boolean }>> {
+    return runSerializable<
+      TreeResult<{ treeId: string; isPublicExactPin: boolean }>
+    >(async (tx) => {
+      const tree = await tx.tree.findUnique({
+        where: { id: input.treeId },
+        select: {
+          id: true,
+          planterId: true,
+          archivedAt: true,
+        },
+      });
+      if (!tree || tree.archivedAt !== null) {
+        return failure("not_found", 404, "Tree not found");
+      }
+      if (tree.planterId !== input.callerId && input.isAdmin !== true) {
+        return failure(
+          "forbidden",
+          403,
+          "You can only change location privacy for trees you planted",
+        );
+      }
+      const updated = await tx.tree.updateMany({
+        where: { id: tree.id, archivedAt: null },
+        data: { isPublicExactPin: input.isPublicExactPin, updatedAt: now },
+      });
+      if (updated.count !== 1) {
+        return failure("not_found", 404, "Tree not found");
+      }
+      return {
+        ok: true as const,
+        treeId: tree.id,
+        isPublicExactPin: input.isPublicExactPin,
+      };
     });
   }
 
@@ -560,6 +615,7 @@ export function createLifecycleStore(
 
   return {
     createTree,
+    updateLocationPrivacy,
     editTreeInfo,
     getEvidenceAuthSnapshot,
     claimOperationalRefill,

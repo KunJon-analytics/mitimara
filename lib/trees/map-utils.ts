@@ -105,6 +105,8 @@ export type PopupInfo = {
   tree: TreeData & { distance?: number };
   latitude: number;
   longitude: number;
+  isPublicExactPin: boolean;
+  zoneCode: string;
 };
 
 export function matchesTreeSearchQuery(
@@ -136,6 +138,9 @@ export type TreeGeoJsonFeatureProperties = {
   id: string;
   markerStatus: TreeMarkerStatus;
   color: string;
+  h3Res9: string;
+  zoneCode: string;
+  isPublicExactPin: boolean;
 };
 
 export type TreeGeoJsonPointFeature = {
@@ -151,6 +156,23 @@ export type TreeGeoJsonPointFeature = {
 export type TreeGeoJsonFeatureCollection = {
   type: "FeatureCollection";
   features: TreeGeoJsonPointFeature[];
+};
+
+export type TreeHexPolygonFeature = {
+  type: "Feature";
+  id: string;
+  geometry: {
+    type: "Polygon";
+    coordinates: [number, number][][];
+  };
+  properties: {
+    kind: "privacy-hex";
+  };
+};
+
+export type TreeHexPolygonFeatureCollection = {
+  type: "FeatureCollection";
+  features: TreeHexPolygonFeature[];
 };
 
 export function treesToGeoJson(
@@ -180,9 +202,50 @@ export function treesToGeoJson(
             id: tree.id,
             markerStatus,
             color: getTreeMarkerColor(markerStatus),
+            h3Res9: tree.h3Res9,
+            zoneCode: tree.zoneCode,
+            isPublicExactPin: tree.isPublicExactPin,
           },
         },
       ];
     }),
+  };
+}
+
+export function treeHexPolygonToGeoJson(
+  hexBoundary: readonly (readonly [number, number])[],
+): TreeHexPolygonFeatureCollection {
+  const ring = hexBoundary.filter(
+    (point): point is [number, number] =>
+      Array.isArray(point) &&
+      point.length >= 2 &&
+      Number.isFinite(point[0]) &&
+      Number.isFinite(point[1]),
+  );
+
+  if (ring.length < 3) {
+    return { type: "FeatureCollection", features: [] };
+  }
+
+  const coordinates: [number, number][] = ring.map(([lng, lat]) => [lng, lat]);
+  const first = coordinates[0];
+  const last = coordinates[coordinates.length - 1];
+  if (first && last && (first[0] !== last[0] || first[1] !== last[1])) {
+    coordinates.push([first[0], first[1]]);
+  }
+
+  return {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        id: "tree-privacy-hex",
+        geometry: {
+          type: "Polygon",
+          coordinates: [coordinates],
+        },
+        properties: { kind: "privacy-hex" },
+      },
+    ],
   };
 }

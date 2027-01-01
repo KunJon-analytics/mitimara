@@ -12,10 +12,11 @@ export {
   deriveActiveQuorumDisplay,
   queryTreeById,
   queryTreeCode,
+  queryTreeExactLocation,
   queryTreeForReport,
   queryTreesAwaitingVerification,
 } from "./detail";
-export type { ActiveQuorumDisplay } from "./detail";
+export type { ActiveQuorumDisplay, TreeExactLocationResult } from "./detail";
 export {
   queryNearbyTree,
   queryPublicTreeSitemapItems,

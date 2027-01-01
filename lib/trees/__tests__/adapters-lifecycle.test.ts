@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
+import { indexTreeLocation } from "@/lib/geo/h3";
 import { createPrismaTreeStores } from "@/lib/trees/adapters";
 
 import { NOW, P2002, argsAt, createPrismaMock } from "./fixtures";
@@ -69,6 +70,144 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     expect(result).toEqual({ ok: true, treeId: "tree-created" });
     const treeCreate = argsAt(mock, "tree.create");
     expect(treeCreate.data).toMatchObject({ countryCode: "KE" });
+  });
+
+  it("createTree persists h3Res6..h3Res10 and defaults isPublicExactPin to false or opt-in true", async () => {
+    const mock = createPrismaMock();
+    mock.on("user.findUnique", () => ({ points: 10, trustTier: "SEEDLING" }));
+    mock.on("tree.count", () => 0);
+    mock.on("tree.findMany", () => []);
+    mock.on("milestoneVerification.findMany", () => []);
+    mock.on("user.updateMany", () => ({ count: 1 }));
+    mock.on("tree.create", () => ({ id: "tree-created" }));
+    mock.on("treeMilestone.create", () => ({ id: "milestone-created" }));
+
+    const latitude = 6.524379;
+    const longitude = 3.379206;
+    const expectedH3 = indexTreeLocation(latitude, longitude);
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    const defaultResult = await stores.lifecycle.createTree(
+      { callerId: "user-1", latitude, longitude },
+      NOW,
+    );
+    expect(defaultResult).toEqual({ ok: true, treeId: "tree-created" });
+    expect(argsAt(mock, "tree.create", 0).data).toMatchObject({
+      h3Res6: expectedH3.h3Res6,
+      h3Res7: expectedH3.h3Res7,
+      h3Res8: expectedH3.h3Res8,
+      h3Res9: expectedH3.h3Res9,
+      h3Res10: expectedH3.h3Res10,
+      isPublicExactPin: false,
+    });
+
+    const optInResult = await stores.lifecycle.createTree(
+      {
+        callerId: "user-1",
+        latitude,
+        longitude,
+        isPublicExactPin: true,
+      },
+      NOW,
+    );
+    expect(optInResult).toEqual({ ok: true, treeId: "tree-created" });
+    expect(argsAt(mock, "tree.create", 1).data).toMatchObject({
+      isPublicExactPin: true,
+    });
+  });
+
+  it("updateLocationPrivacy authorizes planter or Admin on any non-archived tree and rejects others", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({
+      id: "tree-1",
+      planterId: "planter-1",
+      status: "MATURED",
+      archivedAt: null,
+    }));
+    mock.on("tree.updateMany", () => ({ count: 1 }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+
+    await expect(
+      stores.lifecycle.updateLocationPrivacy(
+        {
+          callerId: "planter-1",
+          treeId: "tree-1",
+          isPublicExactPin: true,
+          isAdmin: false,
+        },
+        NOW,
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      treeId: "tree-1",
+      isPublicExactPin: true,
+    });
+    expect(argsAt(mock, "tree.updateMany", 0)).toMatchObject({
+      where: { id: "tree-1", archivedAt: null },
+      data: { isPublicExactPin: true, updatedAt: NOW },
+    });
+
+    await expect(
+      stores.lifecycle.updateLocationPrivacy(
+        {
+          callerId: "admin-1",
+          treeId: "tree-1",
+          isPublicExactPin: false,
+          isAdmin: true,
+        },
+        NOW,
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      treeId: "tree-1",
+      isPublicExactPin: false,
+    });
+
+    const updateCountBefore = mock.callsFor("tree.updateMany").length;
+    await expect(
+      stores.lifecycle.updateLocationPrivacy(
+        {
+          callerId: "other-1",
+          treeId: "tree-1",
+          isPublicExactPin: true,
+          isAdmin: false,
+        },
+        NOW,
+      ),
+    ).resolves.toMatchObject({ ok: false, failure: "forbidden", status: 403 });
+    expect(mock.callsFor("tree.updateMany")).toHaveLength(updateCountBefore);
+
+    mock.on("tree.findUnique", () => ({
+      id: "tree-archived",
+      planterId: "planter-1",
+      status: "MATURED",
+      archivedAt: NOW,
+    }));
+    await expect(
+      stores.lifecycle.updateLocationPrivacy(
+        {
+          callerId: "planter-1",
+          treeId: "tree-archived",
+          isPublicExactPin: true,
+          isAdmin: false,
+        },
+        NOW,
+      ),
+    ).resolves.toMatchObject({ ok: false, failure: "not_found", status: 404 });
+
+    mock.on("tree.findUnique", () => null);
+    await expect(
+      stores.lifecycle.updateLocationPrivacy(
+        {
+          callerId: "admin-1",
+          treeId: "tree-missing",
+          isPublicExactPin: true,
+          isAdmin: true,
+        },
+        NOW,
+      ),
+    ).resolves.toMatchObject({ ok: false, failure: "not_found", status: 404 });
   });
 
   it("editTreeInfo guards planterId, archivedAt: null, and editable statuses", async () => {

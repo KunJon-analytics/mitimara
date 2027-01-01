@@ -80,6 +80,8 @@ export function getTreeWorkers(): TreeWorkers {
 export const treeLifecycle: TreeLifecycle = {
   createTree: (caller, input) =>
     getTreeLifecycle().createTree(caller, input),
+  updateLocationPrivacy: (caller, input) =>
+    getTreeLifecycle().updateLocationPrivacy(caller, input),
   editTreeInfo: (caller, input) =>
     getTreeLifecycle().editTreeInfo(caller, input),
   authorizeEvidenceUpload: (caller, treeId) =>

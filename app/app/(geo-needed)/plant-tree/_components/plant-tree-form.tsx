@@ -82,6 +82,7 @@ const PlantTreeForm = ({
   const [recommendedSite, setRecommendedSite] = useState<
     RecommendedSite | undefined
   >(() => recommendedCoordinates);
+  const [isPublicExactPin, setIsPublicExactPin] = useState(false);
 
   const { session, accessToken } = useCurrentSession();
   const {
@@ -152,6 +153,7 @@ const PlantTreeForm = ({
           longitude,
           accessToken,
           localBountyId: localhunt?.id,
+          isPublicExactPin,
           ...(recommendedSpecies ? { speciesName: recommendedSpecies } : {}),
         };
         const result = await createTree(createTreeparams);
@@ -376,6 +378,26 @@ const PlantTreeForm = ({
             Is this the exact spot where you planted the tree? Confirm to save
             it, then add a photo of the tree and its tree code.
           </p>
+
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-background p-3 text-sm">
+            <input
+              type="checkbox"
+              checked={isPublicExactPin}
+              onChange={(event) => setIsPublicExactPin(event.target.checked)}
+              disabled={isSubmitting}
+              className="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            />
+            <span className="flex flex-col gap-1">
+              <span className="font-medium leading-snug text-foreground">
+                Share exact pin publicly (public parks, schools, or community
+                groves only)
+              </span>
+              <span className="text-xs leading-relaxed text-muted-foreground">
+                Private yards are automatically shielded to an approximate ~200
+                m zone on public maps.
+              </span>
+            </span>
+          </label>
 
           <ConfirmTreeModal
             handleConfirm={handleConfirm}

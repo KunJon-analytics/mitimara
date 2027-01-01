@@ -41,7 +41,7 @@ An anonymized, known-outcome calibration case injected transparently (`10%`, dou
 _Avoid_: Trap, test case, audit task
 
 **Tree**:
-A geolocated planting recorded by a **User** that progresses from planted through evidence listing, verification, reward settlement, and maturation (or archival).
+A geolocated planting recorded by a **User** that progresses from planted through evidence listing, verification, reward settlement, and maturation (or archival). Public maps show an approximate privacy zone unless the planter opts in as a public exact pin.
 _Avoid_: Planting, sapling, submission
 
 **Tree Evidence**:
