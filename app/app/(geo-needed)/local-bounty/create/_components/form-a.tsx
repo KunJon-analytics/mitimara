@@ -190,7 +190,7 @@ export function FormA() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-11 shrink-0 gap-1.5 sm:min-h-9"
+                className="min-h-11 shrink-0 gap-1.5"
                 onClick={refreshCenterFromGps}
                 disabled={isRefining}
               >

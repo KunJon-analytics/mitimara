@@ -55,6 +55,12 @@ export async function createBounty(params: CreateBountyInput) {
     return { success: false as const, error: "End date must be in the future" };
   }
 
+  const auth = await requireCaller(accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+  const { caller } = auth;
+
   const geometryResult = resolveBountyGeometry({
     centerLatitude: rest.centerLatitude,
     centerLongitude: rest.centerLongitude,
@@ -66,12 +72,6 @@ export async function createBounty(params: CreateBountyInput) {
     return { success: false as const, error: geometryResult.error };
   }
   const geometry = geometryResult.geometry;
-
-  const auth = await requireCaller(accessToken);
-  if (!auth.ok) {
-    return auth.result;
-  }
-  const { caller } = auth;
 
   if (caller.points < localBountyLogicConfig.minCreatorPoints) {
     return { success: false, error: "Insufficient points" };

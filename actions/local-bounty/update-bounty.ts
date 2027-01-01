@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { endOfDay, startOfDay } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
+import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import { prisma } from "@/lib/prisma";
 import {
   UpdateBountySchema,
@@ -126,12 +127,18 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
           } | null = null;
 
           if (geometryChanged) {
+            const hasExplicitGeometry =
+              selectedH3Cells !== undefined || boundaryGeoJson !== undefined;
+            const effectiveBoundaryGeoJson =
+              !hasExplicitGeometry && existing.boundaryGeoJson !== null
+                ? (existing.boundaryGeoJson as BountyBoundaryGeoJson)
+                : (boundaryGeoJson ?? null);
             const geometryResult = resolveBountyGeometry({
               centerLatitude: data.centerLatitude ?? existing.centerLatitude,
               centerLongitude: data.centerLongitude ?? existing.centerLongitude,
               radius: data.radius ?? existing.radius,
               selectedH3Cells: selectedH3Cells ?? null,
-              boundaryGeoJson: boundaryGeoJson ?? null,
+              boundaryGeoJson: effectiveBoundaryGeoJson,
             });
             if (!geometryResult.ok) {
               return { success: false as const, error: geometryResult.error };

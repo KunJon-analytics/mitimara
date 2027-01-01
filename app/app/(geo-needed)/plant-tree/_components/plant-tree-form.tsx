@@ -22,7 +22,9 @@ import { ErrorStateCard } from "@/components/app/operate-primitives";
 import Subscribe from "@/components/payments/subscribe";
 import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -124,6 +126,8 @@ const PlantTreeForm = ({
   const {
     data: eligibleBounties,
     isLoading: eligibleBountiesLoading,
+    isError: eligibleBountiesError,
+    refetch: refetchEligibleBounties,
   } = useEligibleBounties({ lat: latitude, lng: longitude });
   const [bountyChoice, setBountyChoice] = useState<string>(
     () => localhunt?.id ?? "unselected",
@@ -181,7 +185,10 @@ const PlantTreeForm = ({
   const blockedByLocalHuntBoundary = Boolean(
     localhunt &&
       !canPlantTreeForBounty &&
-      (!selectedBountyId || selectedBountyId === localhunt.id),
+      selectedBountyId === localhunt.id,
+  );
+  const eligibleBountiesUnavailable = Boolean(
+    !localhunt && eligibleBountiesError && !noTreeLocation,
   );
   const isCheckingEligibleBounties =
     !localhunt && eligibleBountiesLoading && noTreeLocation === false;
@@ -205,6 +212,14 @@ const PlantTreeForm = ({
 
     if (requiresBountyChoice) {
       toast.error("Choose a Local Bounty or open-world planting.");
+      return;
+    }
+
+    if (eligibleBountiesUnavailable) {
+      toast.error("Could not check nearby Local Bounties", {
+        description:
+          "Retry the check before planting so this Tree is counted correctly.",
+      });
       return;
     }
 
@@ -433,6 +448,40 @@ const PlantTreeForm = ({
         </div>
       ) : (
         <>
+          {eligibleBountiesUnavailable ? (
+            <Alert
+              variant="warning"
+              className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  className="mt-0.5 size-4 shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <div className="flex flex-col gap-1">
+                  <AlertTitle>
+                    Could not check nearby Local Bounties
+                  </AlertTitle>
+                  <AlertDescription className="text-xs leading-relaxed text-muted-foreground">
+                    We could not verify whether this spot overlaps a Local
+                    Bounty. Retry before planting so your Tree is counted
+                    correctly.
+                  </AlertDescription>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 shrink-0"
+                onClick={() => {
+                  void refetchEligibleBounties();
+                }}
+              >
+                Retry
+              </Button>
+            </Alert>
+          ) : null}
+
           {blockedByLocalHuntBoundary ? (
             <div
               role="alert"
@@ -604,6 +653,7 @@ const PlantTreeForm = ({
             disabled={
               isCreator ||
               requiresBountyChoice ||
+              eligibleBountiesUnavailable ||
               blockedByLocalHuntBoundary ||
               isCheckingEligibleBounties
             }

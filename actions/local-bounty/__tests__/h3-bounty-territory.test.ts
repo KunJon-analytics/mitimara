@@ -4,10 +4,20 @@ const mocks = vi.hoisted(() => {
   const userFindUnique = vi.fn();
   const localBountyCount = vi.fn();
   const userUpdate = vi.fn();
+  const localBountyFindUnique = vi.fn();
+  const localBountyUpdateMany = vi.fn();
+  const paymentFindFirst = vi.fn();
+  const treeCount = vi.fn();
   const transaction = vi.fn();
   const prisma = {
     user: { findUnique: userFindUnique, update: userUpdate },
-    localBounty: { count: localBountyCount },
+    localBounty: {
+      count: localBountyCount,
+      findUnique: localBountyFindUnique,
+      updateMany: localBountyUpdateMany,
+    },
+    payment: { findFirst: paymentFindFirst },
+    tree: { count: treeCount },
     $transaction: transaction,
   };
   return {
@@ -16,6 +26,10 @@ const mocks = vi.hoisted(() => {
     userFindUnique,
     localBountyCount,
     userUpdate,
+    localBountyFindUnique,
+    localBountyUpdateMany,
+    paymentFindFirst,
+    treeCount,
     transaction,
     prisma,
   };
@@ -36,6 +50,7 @@ vi.mock("next/cache", () => ({
 
 import { Prisma } from "@/generated/prisma/client";
 import { createBounty } from "@/actions/local-bounty/create-bounty";
+import { updateBountyHunt } from "@/actions/local-bounty/update-bounty";
 import { localBountyLogicConfig } from "@/config/rules";
 import {
   cellsToGeoJsonBoundary,
@@ -220,6 +235,34 @@ describe("createBounty H3 territory geometry", () => {
     expect(created?.radius).toBeCloseTo(expectedBounds.radiusKm, 10);
   });
 
+  it("returns auth errors before geometry validation for unauthenticated callers", async () => {
+    mocks.requireCaller.mockResolvedValueOnce({
+      ok: false,
+      result: { success: false, error: "Unauthenticated" },
+    });
+
+    const oversizedBoundary = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [-10, -10],
+          [10, -10],
+          [10, 10],
+          [-10, 10],
+          [-10, -10],
+        ],
+      ] as [number, number][][],
+    };
+
+    const result = await createBounty(
+      baseParams({ boundaryGeoJson: oversizedBoundary }),
+    );
+
+    expect(result).toEqual({ success: false, error: "Unauthenticated" });
+    expect(mocks.requireCaller).toHaveBeenCalledWith("tok-1");
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid selectedH3Cells cleanly before opening a transaction", async () => {
     const result = await createBounty(
       baseParams({ selectedH3Cells: ["not-a-valid-cell"] }),
@@ -320,5 +363,128 @@ describe("createBounty H3 territory geometry", () => {
       expect(result.error).toMatch(/Quick Planting/i);
     }
     expect(mocks.userUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateBountyHunt H3 territory preservation", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
+    mocks.transaction.mockImplementation(
+      async (
+        fn: (tx: {
+          localBounty: {
+            findUnique: typeof mocks.localBountyFindUnique;
+            updateMany: typeof mocks.localBountyUpdateMany;
+          };
+          payment: { findFirst: typeof mocks.paymentFindFirst };
+          tree: { count: typeof mocks.treeCount };
+        }) => Promise<unknown>,
+      ) =>
+        fn({
+          localBounty: {
+            findUnique: mocks.localBountyFindUnique,
+            updateMany: mocks.localBountyUpdateMany,
+          },
+          payment: { findFirst: mocks.paymentFindFirst },
+          tree: { count: mocks.treeCount },
+        }),
+    );
+  });
+
+  it("keeps a polygon draft boundary when updated with metadata and circle fields only", async () => {
+    const [cell] = getZoneGridCells(CENTER.latitude, CENTER.longitude, 0);
+    const boundaryGeoJson = cellsToGeoJsonBoundary([cell]);
+    const expectedBounds = computeGeoJsonBoundsSummary(boundaryGeoJson);
+    const expectedCoverage = polygonToCoverageCells(boundaryGeoJson, RES_ZONE);
+
+    mocks.localBountyFindUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "SURVIVAL_ESCROW",
+      centerLatitude: expectedBounds.centerLatitude,
+      centerLongitude: expectedBounds.centerLongitude,
+      radius: expectedBounds.radiusKm,
+      boundaryGeoJson,
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.treeCount.mockResolvedValue(0);
+    mocks.localBountyUpdateMany.mockResolvedValue({ count: 1 });
+
+    const result = await updateBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 10,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+      radius: 5,
+      centerLatitude: 0,
+      centerLongitude: 0,
+    });
+
+    expect(result).toEqual({ success: true });
+    const updateCall = mocks.localBountyUpdateMany.mock.calls[0]?.[0] as
+      | { data?: Record<string, unknown> }
+      | undefined;
+    const data = updateCall?.data;
+    expect(data?.boundaryGeoJson).toEqual(boundaryGeoJson);
+    expect(data?.h3Coverage).toEqual(expectedCoverage);
+    expect(data?.h3Resolution).toBe(RES_ZONE);
+    expect(data?.centerLatitude).toBeCloseTo(expectedBounds.centerLatitude, 10);
+    expect(data?.centerLongitude).toBeCloseTo(
+      expectedBounds.centerLongitude,
+      10,
+    );
+    expect(data?.radius).toBeCloseTo(expectedBounds.radiusKm, 10);
+  });
+
+  it("converts a polygon draft to circle mode when boundaryGeoJson is explicitly null", async () => {
+    const [cell] = getZoneGridCells(CENTER.latitude, CENTER.longitude, 0);
+    const boundaryGeoJson = cellsToGeoJsonBoundary([cell]);
+    const expectedCircle = circleToCoverageCells(
+      CENTER.latitude,
+      CENTER.longitude,
+      2,
+    );
+
+    mocks.localBountyFindUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "SURVIVAL_ESCROW",
+      centerLatitude: CENTER.latitude,
+      centerLongitude: CENTER.longitude,
+      radius: 1,
+      boundaryGeoJson,
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.treeCount.mockResolvedValue(0);
+    mocks.localBountyUpdateMany.mockResolvedValue({ count: 1 });
+
+    const result = await updateBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 10,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+      radius: 2,
+      centerLatitude: CENTER.latitude,
+      centerLongitude: CENTER.longitude,
+      boundaryGeoJson: null,
+    });
+
+    expect(result).toEqual({ success: true });
+    const updateCall = mocks.localBountyUpdateMany.mock.calls[0]?.[0] as
+      | { data?: Record<string, unknown> }
+      | undefined;
+    const data = updateCall?.data;
+    expect(data?.boundaryGeoJson).toBe(Prisma.DbNull);
+    expect(data?.h3Coverage).toEqual(expectedCircle.cells);
+    expect(data?.h3Resolution).toBe(RES_ZONE);
   });
 });

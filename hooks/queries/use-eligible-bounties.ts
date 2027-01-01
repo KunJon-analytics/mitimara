@@ -20,7 +20,7 @@ export function useEligibleBounties({ lat, lng }: Params) {
   const hasLocation = lat !== null && lng !== null;
   const enabled = Boolean(accessToken && session.isLoggedIn && hasLocation);
 
-  const { status, data, isLoading, error } = useQuery({
+  const { status, data, isLoading, error, refetch } = useQuery({
     queryKey: ["eligible-bounties", session.id, lat, lng],
     queryFn: enabled
       ? async () => {
@@ -42,7 +42,14 @@ export function useEligibleBounties({ lat, lng }: Params) {
       : skipToken,
   });
 
-  return { status, data, isLoading, error };
+  return {
+    status,
+    data,
+    isLoading,
+    isError: status === "error",
+    error,
+    refetch,
+  };
 }
 
 export default useEligibleBounties;
