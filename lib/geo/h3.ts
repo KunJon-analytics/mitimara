@@ -26,6 +26,7 @@ export const RES_PRIVACY = 9;
 export const RES_DENSITY = 10;
 export const H3_STATS_RESOLUTIONS = [6, 7, 8, 9] as const;
 export const MAX_BOUNTY_H3_CELLS = 500;
+export const DISCOVERY_RADIUS_2KM_RING_K = 2;
 
 const CIRCLE_VERTEX_COUNT = 64;
 const CIRCLE_BUFFER_FACTOR = 1.02;
@@ -115,10 +116,17 @@ export function indexTreeLocation(lat: number, lng: number): TreeH3Indexes {
   };
 }
 
-export function getDiscoveryCells(lat: number, lng: number): string[] {
+export function getDiscoveryCells(
+  lat: number,
+  lng: number,
+  k = 1,
+): string[] {
   assertValidCoordinates(lat, lng);
+  if (!Number.isInteger(k) || k < 0) {
+    throw new RangeError(`Invalid gridDisk ring k: ${k}`);
+  }
   const cell = latLngToCell(lat, lng, RES_DISCOVERY);
-  return gridDisk(cell, 1);
+  return gridDisk(cell, k);
 }
 
 export function getDistanceMeters(

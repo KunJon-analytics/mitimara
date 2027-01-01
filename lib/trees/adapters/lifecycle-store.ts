@@ -6,6 +6,7 @@ import {
 } from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
+  DISCOVERY_RADIUS_2KM_RING_K,
   getDiscoveryCells,
   getDistanceMeters,
   indexTreeLocation,
@@ -238,6 +239,7 @@ export function createLifecycleStore(
       const discoveryCells = getDiscoveryCells(
         input.latitude,
         input.longitude,
+        DISCOVERY_RADIUS_2KM_RING_K,
       );
       const sparseDelta = boundingDeltaDegrees(
         input.latitude,
@@ -252,8 +254,10 @@ export function createLifecycleStore(
           verifierId: { not: input.callerId },
           OR: [
             { verifierH3Res7: { in: discoveryCells } },
+            { verifierH3Res7: null },
+          ],
+          AND: [
             {
-              verifierH3Res7: null,
               verifierLatitude: {
                 gte: input.latitude - sparseDelta.latitudeDelta,
                 lte: input.latitude + sparseDelta.latitudeDelta,
@@ -410,7 +414,7 @@ export function createLifecycleStore(
           createdAt: now,
         },
         update: {
-          reason: input.reason ?? null,
+          ...(input.reason === undefined ? {} : { reason: input.reason }),
         },
       });
       return { ok: true as const, treeId: tree.id };

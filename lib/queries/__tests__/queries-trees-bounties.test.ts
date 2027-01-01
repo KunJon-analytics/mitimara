@@ -537,11 +537,8 @@ describe("queryNearbyTree", () => {
         select: { id: true, stage: true },
       },
     });
-    const spatialClause = (args.where.AND as Array<Record<string, unknown>>)[0] as {
-      OR: Array<Record<string, unknown>>;
-    };
-    expect(spatialClause.OR[1]).toMatchObject({
-      h3Res7: null,
+    const clauses = args.where.AND as Array<Record<string, unknown>>;
+    expect(clauses[0]).toMatchObject({
       latitude: {
         gte: expect.any(Number),
         lte: expect.any(Number),
@@ -551,6 +548,10 @@ describe("queryNearbyTree", () => {
         lte: expect.any(Number),
       },
     });
+    const spatialClause = clauses[1] as {
+      OR: Array<Record<string, unknown>>;
+    };
+    expect(spatialClause.OR[1]).toEqual({ h3Res7: null });
     expect(args.orderBy).toEqual({ createdAt: "asc" });
   });
 

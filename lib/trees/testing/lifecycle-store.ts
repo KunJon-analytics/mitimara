@@ -5,6 +5,7 @@ import {
   verificationV2Config,
 } from "@/config/rules";
 import {
+  DISCOVERY_RADIUS_2KM_RING_K,
   getDiscoveryCells,
   getDistanceMeters,
   indexTreeLocation,
@@ -205,6 +206,7 @@ export function createInMemoryLifecycleStore(
         const discoveryCells = getDiscoveryCells(
           input.latitude,
           input.longitude,
+          DISCOVERY_RADIUS_2KM_RING_K,
         );
         const verifierCutoff = now.getTime() - 90 * DAY_MS;
         const hasActiveVerifier = [...state.milestoneVerifications.values()].some(
@@ -371,7 +373,9 @@ export function createInMemoryLifecycleStore(
         if (existing) {
           state.verifierSkips.set(existing.id, {
             ...existing,
-            reason: input.reason ?? null,
+            ...(input.reason === undefined
+              ? {}
+              : { reason: input.reason }),
           });
         } else {
           const skipId = state.nextId("skip", (candidate) =>

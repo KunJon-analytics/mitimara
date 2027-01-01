@@ -28,9 +28,10 @@ import {
   MILESTONE_STAGE_LABELS,
 } from "@/lib/app/status-mappers";
 import { calculateDistance } from "@/lib/utils";
-import type {
-  NearbyTreeReturnType,
-  SkipNearbyTreeReason,
+import {
+  SKIP_NEARBY_TREE_REASONS,
+  type NearbyTreeReturnType,
+  type SkipNearbyTreeReason,
 } from "@/lib/validations/tree";
 import { MapModal } from "./map-modal";
 
@@ -57,6 +58,12 @@ const SKIP_REASON_OPTIONS: readonly {
   },
   { value: "OTHER", label: "Other" },
 ];
+
+function isSkipNearbyTreeReason(
+  value: string,
+): value is SkipNearbyTreeReason {
+  return (SKIP_NEARBY_TREE_REASONS as readonly string[]).includes(value);
+}
 
 function EvidenceMediaDialog({
   evidence,
@@ -308,9 +315,11 @@ const TreeModalContainer = ({
                 <RadioGroup
                   aria-labelledby="skip-tree-reason-label"
                   value={skipReason}
-                  onValueChange={(value) =>
-                    setSkipReason(value as SkipNearbyTreeReason)
-                  }
+                  onValueChange={(value) => {
+                    if (isSkipNearbyTreeReason(value)) {
+                      setSkipReason(value);
+                    }
+                  }}
                   disabled={isSkipping}
                   className="gap-2"
                 >

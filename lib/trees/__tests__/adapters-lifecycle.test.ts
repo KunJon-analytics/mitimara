@@ -269,6 +269,24 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     expect(mock.callsFor("verifierTreeSkip.upsert")).toHaveLength(1);
   });
 
+  it("skipNearbyTree preserves the stored reason when reason is undefined", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({ id: "tree-1", archivedAt: null }));
+    mock.on("verifierTreeSkip.upsert", () => ({ id: "skip-1" }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    await expect(
+      stores.lifecycle.skipNearbyTree(
+        { callerId: "verifier-1", treeId: "tree-1" },
+        NOW,
+      ),
+    ).resolves.toEqual({ ok: true, treeId: "tree-1" });
+
+    const upsert = argsAt(mock, "verifierTreeSkip.upsert");
+    expect(upsert.create).toMatchObject({ reason: null });
+    expect(upsert.update).toEqual({});
+  });
+
   it("editTreeInfo guards planterId, archivedAt: null, and editable statuses", async () => {
     const mock = createPrismaMock();
     mock.on("tree.findUnique", () => ({

@@ -296,6 +296,7 @@ describe("sparse-area createTree H3 discovery signal", () => {
     const discoveryCells = getDiscoveryCells(
       innerPoint.latitude,
       innerPoint.longitude,
+      2,
     );
     expect(discoveryCells).toContain(cellB);
     expect(
@@ -325,6 +326,7 @@ describe("sparse-area createTree H3 discovery signal", () => {
       createdAt: { gte: Date };
       verifierId: { not: string };
       OR: Array<Record<string, unknown>>;
+      AND: Array<Record<string, unknown>>;
     };
     const latitudeDelta = 2000 / METERS_PER_DEGREE;
     const longitudeDelta =
@@ -337,8 +339,10 @@ describe("sparse-area createTree H3 discovery signal", () => {
     expect(where.verifierId).toEqual({ not: "user-1" });
     expect(where.OR).toEqual([
       { verifierH3Res7: { in: discoveryCells } },
+      { verifierH3Res7: null },
+    ]);
+    expect(where.AND).toEqual([
       {
-        verifierH3Res7: null,
         verifierLatitude: {
           gte: innerPoint.latitude - latitudeDelta,
           lte: innerPoint.latitude + latitudeDelta,
@@ -366,6 +370,51 @@ describe("sparse-area createTree H3 discovery signal", () => {
     expect(argsAt(sparse, "treeMilestone.create").data).toMatchObject({
       stage: "PLANTING",
       requiresLandmarkPhoto: true,
+    });
+  });
+
+  it("clears requiresLandmarkPhoto for a verifier ~1.9 km away in a ring-2 cell", async () => {
+    const planting = { latitude: 6.510873895158689, longitude: 3.37343199999998 };
+    const verifier = { latitude: 6.527943, longitude: 3.373432 };
+    const verifierCell = indexTreeLocation(
+      verifier.latitude,
+      verifier.longitude,
+    ).h3Res7;
+
+    expect(
+      getDistanceMeters(
+        { lat: planting.latitude, lng: planting.longitude },
+        { lat: verifier.latitude, lng: verifier.longitude },
+      ),
+    ).toBeLessThanOrEqual(2000);
+    expect(
+      getDiscoveryCells(planting.latitude, planting.longitude, 1),
+    ).not.toContain(verifierCell);
+    expect(
+      getDiscoveryCells(planting.latitude, planting.longitude, 2),
+    ).toContain(verifierCell);
+
+    const harness = setupInMemoryCreate([
+      {
+        verifierH3Res7: verifierCell,
+        verifierLatitude: verifier.latitude,
+        verifierLongitude: verifier.longitude,
+      },
+    ]);
+
+    const result = await harness.lifecycle.createTree(
+      { id: "planter-1", username: "planter" },
+      planting,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const milestone = [...harness.stores.milestones.values()].find(
+      (candidate) => candidate.treeId === result.treeId,
+    );
+    expect(milestone).toMatchObject({
+      stage: "PLANTING",
+      requiresLandmarkPhoto: false,
     });
   });
 

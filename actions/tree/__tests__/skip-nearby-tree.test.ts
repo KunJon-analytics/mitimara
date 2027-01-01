@@ -205,6 +205,26 @@ describe("skipNearbyTree action", () => {
     });
   });
 
+  it("preserves the existing reason when a repeat skip omits reason", async () => {
+    const harness = getHarness();
+    const treeId = await seedTree();
+
+    const first = await harness.lifecycle.skipNearbyTree(VERIFIER, {
+      treeId,
+      reason: "BARRIER",
+    });
+    expect(first).toMatchObject({ ok: true });
+
+    const second = await harness.lifecycle.skipNearbyTree(VERIFIER, {
+      treeId,
+    });
+    expect(second).toMatchObject({ ok: true });
+
+    const skips = [...harness.stores.verifierSkips.values()];
+    expect(skips).toHaveLength(1);
+    expect(skips[0]).toMatchObject({ reason: "BARRIER" });
+  });
+
   it("returns 404 for missing and archived trees without persisting a skip", async () => {
     mocks.requireCaller.mockResolvedValue({ ok: true, caller: VERIFIER });
     const treeId = await seedTree();

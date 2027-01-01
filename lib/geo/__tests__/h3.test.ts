@@ -140,6 +140,23 @@ describe("getDiscoveryCells & pentagon safety", () => {
     expect(new Set(cells).size).toBe(7);
   });
 
+  it("supports k=2 ring-2 discovery cells and validates k as a non-negative integer", () => {
+    const cell = latLngToCell(CENTER.lat, CENTER.lng, RES_DISCOVERY);
+    const cells = getDiscoveryCells(CENTER.lat, CENTER.lng, 2);
+    expect(cells.length).toBe(19);
+    expect(new Set(cells).size).toBe(19);
+    expect(cells).toContain(cell);
+    expect(() => getDiscoveryCells(CENTER.lat, CENTER.lng, -1)).toThrow(
+      RangeError,
+    );
+    expect(() => getDiscoveryCells(CENTER.lat, CENTER.lng, 1.5)).toThrow(
+      RangeError,
+    );
+    expect(() => getDiscoveryCells(CENTER.lat, CENTER.lng, Number.NaN)).toThrow(
+      RangeError,
+    );
+  });
+
   it("uses gridDisk safely around every Res-7 pentagon without throwing", () => {
     const pentagons = getPentagons(RES_DISCOVERY);
     expect(pentagons.length).toBe(12);

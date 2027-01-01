@@ -117,6 +117,7 @@ describe("H3-accelerated verifier discovery (Review Focus #1)", () => {
     const discoveryCells = getDiscoveryCells(
       verifier.latitude,
       verifier.longitude,
+      2,
     );
     expect(discoveryCells).toContain(treeIndex.h3Res7);
 
@@ -147,15 +148,13 @@ describe("H3-accelerated verifier discovery (Review Focus #1)", () => {
     });
 
     const args = lastArgs(db.tree.findMany);
+    const box = computeGeoBoundingBox(verifier.latitude, verifier.longitude, 2);
     expect(args.where.AND).toEqual([
+      buildGeoWhereFilter(box),
       {
         OR: [
           { h3Res7: { in: discoveryCells } },
-          {
-            h3Res7: null,
-            latitude: { gte: expect.any(Number), lte: expect.any(Number) },
-            longitude: { gte: expect.any(Number), lte: expect.any(Number) },
-          },
+          { h3Res7: null },
         ],
       },
       { verifierSkips: { none: { verifierId: "verifier-1" } } },
@@ -186,7 +185,7 @@ describe("H3-accelerated verifier discovery (Review Focus #1)", () => {
     await queryNearbyTree(db, "u1", latitude, longitude);
 
     const args = lastArgs(db.tree.findMany);
-    const discoveryCells = getDiscoveryCells(latitude, longitude);
+    const discoveryCells = getDiscoveryCells(latitude, longitude, 2);
     const box = computeGeoBoundingBox(latitude, longitude, 2);
 
     expect(args.where).toMatchObject({
@@ -206,13 +205,75 @@ describe("H3-accelerated verifier discovery (Review Focus #1)", () => {
       },
     });
     expect(args.where.AND).toEqual([
+      buildGeoWhereFilter(box),
       {
         OR: [
           { h3Res7: { in: discoveryCells } },
-          { h3Res7: null, ...buildGeoWhereFilter(box) },
+          { h3Res7: null },
         ],
       },
       { verifierSkips: { none: { verifierId: "u1" } } },
+    ]);
+  });
+
+  it("discovers a tree ~1,898 m away in a ring-2 cell from a Res-7 vertex with the bbox guard", async () => {
+    // Verifier sits ~0.5 m from a Res-7 hex vertex.
+    const verifier = { latitude: 6.527943, longitude: 3.373432 };
+    // Tree 1,898 m due south lands in a ring-2 cell relative to the verifier.
+    const tree = { latitude: 6.510873895158689, longitude: 3.37343199999998 };
+
+    expect(
+      getDistanceMeters(
+        { lat: verifier.latitude, lng: verifier.longitude },
+        { lat: tree.latitude, lng: tree.longitude },
+      ),
+    ).toBeCloseTo(1898, 0);
+
+    const treeIndex = indexTreeLocation(tree.latitude, tree.longitude);
+    const ring1 = getDiscoveryCells(verifier.latitude, verifier.longitude, 1);
+    const ring2 = getDiscoveryCells(verifier.latitude, verifier.longitude, 2);
+    expect(ring1).not.toContain(treeIndex.h3Res7);
+    expect(ring2).toContain(treeIndex.h3Res7);
+    expect(ring2.length).toBeGreaterThan(ring1.length);
+
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([
+      {
+        id: "ring2-tree",
+        latitude: tree.latitude,
+        longitude: tree.longitude,
+        additionalInfo: null,
+        localBounty: null,
+        mediaEvidence: [],
+        milestones: [{ id: "milestone-ring2", stage: "PLANTING" }],
+      },
+    ]);
+
+    const result = await queryNearbyTree(
+      db,
+      "verifier-1",
+      verifier.latitude,
+      verifier.longitude,
+    );
+
+    expect(result).toMatchObject({
+      id: "ring2-tree",
+      latitude: tree.latitude,
+      longitude: tree.longitude,
+    });
+
+    const args = lastArgs(db.tree.findMany);
+    const box = computeGeoBoundingBox(verifier.latitude, verifier.longitude, 2);
+    expect(box).not.toBeNull();
+    expect(args.where.AND).toEqual([
+      buildGeoWhereFilter(box),
+      {
+        OR: [
+          { h3Res7: { in: ring2 } },
+          { h3Res7: null },
+        ],
+      },
+      { verifierSkips: { none: { verifierId: "verifier-1" } } },
     ]);
   });
 });
