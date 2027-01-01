@@ -61,6 +61,25 @@ model DisputePanelAssignment {
   @@index([status, expiresAt])
 }
 
+model CollusionClusterFlag {
+  id                String    @id @default(cuid())
+  clusterKey        String
+  userIds           String[]
+  internalEdgeRatio Float
+  windowDays        Int
+  detectedAt        DateTime  @default(now())
+  expiresAt         DateTime
+  clearedAt         DateTime?
+  clearedBy         String?
+  notes             String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clusterKey, expiresAt])
+  @@index([expiresAt, clearedAt])
+}
+
 enum TreeReportStatus {
   PENDING
   AGREED

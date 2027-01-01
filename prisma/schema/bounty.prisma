@@ -21,9 +21,15 @@ model LocalBounty {
   /// Payment PaymentId (only added when payment completed)
   paymentId String?
 
-  mode                LocalBountyMode @default(QUICK_PLANTING)
-  survival90SweptAt   DateTime?
-  survival365SweptAt  DateTime?
+  mode                       LocalBountyMode @default(QUICK_PLANTING)
+  survival90SweptAt          DateTime?
+  survival365SweptAt         DateTime?
+  sweepEmptyTranchesToGlobal Boolean         @default(false)
+  rolloverCycle              Int             @default(0)
+  maxRolloverCycles          Int             @default(2)
+  rolledFromBountyId         String?
+  rolledFromStage            MilestoneStage?
+  taxRateApplied             Float           @default(0.1)
 
   creatorId String
   creator   User   @relation("CreatedBounties", fields: [creatorId], references: [id])
@@ -35,8 +41,10 @@ model LocalBounty {
   participantRewards ParticipantReward[]
   trancheRewards     BountyTrancheReward[]
 
+  @@unique([rolledFromBountyId, rolledFromStage])
   @@index([paymentId, startDate, endDate])
   @@index([creatorId, createdAt])
+  @@index([creatorId, mode, createdAt])
 }
 
 model BountyTrancheReward {
