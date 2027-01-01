@@ -6,7 +6,7 @@ import {
   treeLogicConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { getPublicLocation } from "@/lib/geo/h3";
+import { tryGetPublicLocation } from "@/lib/geo/h3";
 import { EDITABLE_TREE_STATUSES } from "@/lib/trees/rules";
 import type {
   TreeCodeResult,
@@ -225,12 +225,15 @@ export async function queryTreeById(
     countryCode: rawCountryCode,
     ...rest
   } = tree;
-  const publicLocation = getPublicLocation({
+  const publicLocation = tryGetPublicLocation({
     latitude: rawLatitude,
     longitude: rawLongitude,
     h3Res9: rawH3Res9,
     isPublicExactPin: rawIsPublicExactPin,
   });
+  if (!publicLocation) {
+    return null;
+  }
   const milestones = rawMilestones?.map((milestone) => {
     const { _count, ...milestoneWithoutCount } = milestone as
       TreeMilestoneSummary & {
@@ -485,12 +488,15 @@ export async function queryTreeForReport(
       isPublicExactPin: rawIsPublicExactPin,
       ...rest
     } = tree;
-    const publicLocation = getPublicLocation({
+    const publicLocation = tryGetPublicLocation({
       latitude: rawLatitude,
       longitude: rawLongitude,
       h3Res9: rawH3Res9,
       isPublicExactPin: rawIsPublicExactPin,
     });
+    if (!publicLocation) {
+      return null;
+    }
     const mergedVerifications = milestones
       ? [
           ...(rest.verifications ?? []),

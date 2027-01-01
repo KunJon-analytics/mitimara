@@ -395,6 +395,14 @@ export function createTreeMilestoneOperations(
         return result;
       }
       await revalidateSafely(deps, "tree/milestone.screen");
+      await emitSafely(deps, {
+        id: buildTreeEventId.h3CellStatsRefreshTree(
+          result.treeId,
+          `contest-ai-rejection:${result.milestoneId}`,
+        ),
+        name: "h3/cell-stats.refresh",
+        data: { treeId: result.treeId },
+      });
       return { ok: true, milestoneId: result.milestoneId };
     } catch (error) {
       return storeUnavailable(error);

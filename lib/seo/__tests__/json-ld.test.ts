@@ -159,8 +159,31 @@ describe("buildTreeDetailJsonLd", () => {
     expect(place.description).toContain("Approximate privacy zone H3-89589C984");
     expect(place.geo).toEqual({
       "@type": "GeoCoordinates",
-      latitude: 6.524725,
-      longitude: 3.379636,
+      latitude: 6.524725287774964,
+      longitude: 3.3796361463612112,
+    });
+  });
+
+  it("masks raw coordinates through the Res-9 centroid when isPublicExactPin is false", () => {
+    const doc = buildTreeDetailJsonLd(BASE, {
+      id: "shielded123456",
+      latitude: 6.524379,
+      longitude: 3.379206,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      planterUsername: "alice",
+      statusLabel: "Confirmed Real",
+      verificationCount: 1,
+      isPublicExactPin: false,
+      zoneCode: "H3-89589C984",
+    });
+
+    const place = doc["@graph"][0] as Record<string, unknown>;
+    expect(JSON.stringify(place)).not.toContain("6.524379");
+    expect(JSON.stringify(place)).not.toContain("3.379206");
+    expect(place.geo).toEqual({
+      "@type": "GeoCoordinates",
+      latitude: 6.524725287774964,
+      longitude: 3.3796361463612112,
     });
   });
 

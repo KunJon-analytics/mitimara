@@ -197,7 +197,7 @@ export type TreeLifecycleStorePort = Readonly<{
   contestAiRejection(
     input: { callerId: string; milestoneId: string; reason: string },
     now: Date,
-  ): Promise<TreeResult<{ milestoneId: string }>>;
+  ): Promise<TreeResult<{ milestoneId: string; treeId: string }>>;
   getLocalVerificationContext(
     milestoneId: string,
     callerId: string,
@@ -497,7 +497,7 @@ export type TreeLifecycle = Readonly<{
   contestAiRejection(
     caller: TreeCaller,
     input: { milestoneId: string; reason: string },
-  ): Promise<TreeResult<{ milestoneId: string }>>;
+  ): Promise<TreeResult<{ milestoneId: string; treeId?: string }>>;
   submitLocalVerification(
     caller: TreeCaller,
     input: {

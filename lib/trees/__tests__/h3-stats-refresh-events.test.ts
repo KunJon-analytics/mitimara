@@ -8,7 +8,14 @@ import {
   createTestTreeHarness,
 } from "@/lib/trees/testing";
 
-import { NOW, makeMilestone, makeTree, makeUser } from "./fixtures";
+import {
+  NOW,
+  PLANTER,
+  makeMedia,
+  makeMilestone,
+  makeTree,
+  makeUser,
+} from "./fixtures";
 
 const CODE = "123e4567-e89b-12d3-a456-426614174abc";
 const PHASH = "000000000000007f";
@@ -86,6 +93,61 @@ describe("H3 cell stats refresh event emissions", () => {
       name: "h3/cell-stats.refresh",
       data: { treeId: "tree-1" },
     });
+  });
+
+  it("emits h3/cell-stats.refresh after contesting an AI rejection", async () => {
+    const harness = createTestTreeHarness({
+      now: NOW,
+      seed: {
+        users: [
+          makeUser({
+            id: PLANTER.id,
+            username: PLANTER.username,
+            policingPoints: 2,
+          }),
+        ],
+        trees: [
+          makeTree({
+            id: "tree-1",
+            planterId: PLANTER.id,
+            status: "PLANTED",
+          }),
+        ],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_REJECTED",
+            rejectedAt: NOW,
+            updatedAt: NOW,
+          }),
+        ],
+        media: [
+          makeMedia({
+            id: "media-rejected",
+            treeId: "tree-1",
+            milestoneId: "milestone-1",
+            type: "IMAGE",
+          }),
+        ],
+      },
+    });
+
+    const result = await harness.lifecycle.contestAiRejection(PLANTER, {
+      milestoneId: "milestone-1",
+      reason: "Sapling is clearly visible behind the fence",
+    });
+    expect(result).toEqual({ ok: true, milestoneId: "milestone-1" });
+
+    const refreshEvents = harness.events.sent.filter(
+      (event) => event.name === "h3/cell-stats.refresh",
+    );
+    expect(refreshEvents).toHaveLength(1);
+    expect(refreshEvents[0]).toMatchObject({
+      name: "h3/cell-stats.refresh",
+      data: { treeId: "tree-1" },
+    });
+    expect(refreshEvents[0]?.id).toContain("milestone-1");
   });
 
   it("emits a reconciliation refresh event after archiving outdated trees", async () => {

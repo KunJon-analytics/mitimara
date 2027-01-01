@@ -176,6 +176,7 @@ describe("treesToGeoJson", () => {
         longitude: 36.8,
         status: "ESTABLISHED",
         isAuthentic: true,
+        isPublicExactPin: true,
       }),
       makeTree({
         id: "t-verifying",
@@ -183,6 +184,7 @@ describe("treesToGeoJson", () => {
         longitude: 20,
         status: "VERIFYING",
         isAuthentic: false,
+        isPublicExactPin: true,
       }),
       makeTree({
         id: "t-rejected",
@@ -190,6 +192,7 @@ describe("treesToGeoJson", () => {
         longitude: 40,
         status: "MATURED",
         isAuthentic: false,
+        isPublicExactPin: true,
       }),
     ]);
 
@@ -204,7 +207,7 @@ describe("treesToGeoJson", () => {
         color: TREE_MARKER_COLORS.verified,
         h3Res9: "89589c984c7ffff",
         zoneCode: "H3-89589C984",
-        isPublicExactPin: false,
+        isPublicExactPin: true,
       },
     });
     expect(result.features[1]).toMatchObject({
@@ -227,6 +230,30 @@ describe("treesToGeoJson", () => {
     expect(treesToGeoJson([])).toEqual({
       type: "FeatureCollection",
       features: [],
+    });
+  });
+
+  it("shields raw coordinates through the Res-9 centroid when isPublicExactPin is false", () => {
+    const result = treesToGeoJson([
+      makeTree({
+        id: "t-private",
+        latitude: 6.524379,
+        longitude: 3.379206,
+        h3Res9: "89589c984c7ffff",
+        zoneCode: "H3-89589C984",
+        isPublicExactPin: false,
+      }),
+    ]);
+
+    expect(result.features).toHaveLength(1);
+    const [lng, lat] = result.features[0]!.geometry.coordinates;
+    expect(lng).not.toBe(3.379206);
+    expect(lat).not.toBe(6.524379);
+    expect(lat).toBeCloseTo(6.524725287774964, 9);
+    expect(lng).toBeCloseTo(3.3796361463612112, 9);
+    expect(result.features[0]!.properties).toMatchObject({
+      id: "t-private",
+      isPublicExactPin: false,
     });
   });
 

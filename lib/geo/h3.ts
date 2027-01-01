@@ -232,6 +232,29 @@ export function getCellBoundaryRingGeoJson(
   return ring;
 }
 
+export function tryGetPublicLocation(
+  tree: PublicTreeLocationInput,
+): PublicTreeLocation | null {
+  const { latitude, longitude } = tree;
+  if (
+    typeof latitude !== "number" ||
+    typeof longitude !== "number" ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+  try {
+    return getPublicLocation(tree);
+  } catch {
+    return null;
+  }
+}
+
 export function getPublicLocation(
   tree: PublicTreeLocationInput,
 ): PublicTreeLocation {

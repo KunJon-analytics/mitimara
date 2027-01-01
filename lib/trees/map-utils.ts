@@ -1,5 +1,6 @@
 import { treeLogicConfig } from "@/config/rules";
 import { getTreeStageMeta } from "@/lib/app/status-mappers";
+import { tryGetPublicLocation } from "@/lib/geo/h3";
 import type { TreeData } from "@/lib/queries/types";
 
 export const treeMarkerStatus = [
@@ -181,10 +182,8 @@ export function treesToGeoJson(
   return {
     type: "FeatureCollection",
     features: trees.flatMap((tree) => {
-      if (
-        !Number.isFinite(tree.latitude) ||
-        !Number.isFinite(tree.longitude)
-      ) {
+      const location = tryGetPublicLocation(tree);
+      if (!location) {
         return [];
       }
 
@@ -196,7 +195,7 @@ export function treesToGeoJson(
           id: tree.id,
           geometry: {
             type: "Point" as const,
-            coordinates: [tree.longitude, tree.latitude],
+            coordinates: [location.longitude, location.latitude],
           },
           properties: {
             id: tree.id,

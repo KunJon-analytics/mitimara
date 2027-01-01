@@ -532,8 +532,8 @@ export function createInMemoryMilestoneStore(
   async function contestAiRejection(
     input: { callerId: string; milestoneId: string; reason: string },
     now: Date,
-  ): Promise<TreeResult<{ milestoneId: string }>> {
-    return state.runSerializable<TreeResult<{ milestoneId: string }>>(
+  ): Promise<TreeResult<{ milestoneId: string; treeId: string }>> {
+    return state.runSerializable<TreeResult<{ milestoneId: string; treeId: string }>>(
       () => {
         const milestone = state.milestones.get(input.milestoneId);
         if (!milestone) {
@@ -616,7 +616,7 @@ export function createInMemoryMilestoneStore(
             updatedAt: cloneDate(now),
           });
         }
-        return { ok: true, milestoneId: milestone.id };
+        return { ok: true, milestoneId: milestone.id, treeId: tree.id };
       },
       (result) => result.ok,
     );

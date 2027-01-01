@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { getPublicLocation, indexTreeLocation } from "@/lib/geo/h3";
+import {
+  getPublicLocation,
+  indexTreeLocation,
+  tryGetPublicLocation,
+} from "@/lib/geo/h3";
 import {
   queryNearbyTree,
   queryRecentVerifiedTrees,
@@ -394,6 +398,68 @@ describe("anti-trilateration public distance search", () => {
     expect(where.longitude.gte).toBeLessThanOrEqual(RAW_LNG);
     expect(where.latitude.gte).toBeLessThanOrEqual(RAW_LAT);
     expect(where.longitude.gte).toBeLessThan(unpaddedBox?.minLng ?? 0);
+  });
+});
+
+describe("resilient handling of invalid stored coordinates", () => {
+  it("tryGetPublicLocation returns null for non-finite or out-of-range coordinates", () => {
+    const invalid = [
+      { latitude: Number.NaN, longitude: RAW_LNG },
+      { latitude: RAW_LAT, longitude: Number.POSITIVE_INFINITY },
+      { latitude: 999, longitude: RAW_LNG },
+      { latitude: RAW_LAT, longitude: -181 },
+    ];
+    for (const coords of invalid) {
+      expect(
+        tryGetPublicLocation({ ...coords, isPublicExactPin: false }),
+      ).toBeNull();
+    }
+    expect(
+      tryGetPublicLocation({
+        latitude: RAW_LAT,
+        longitude: RAW_LNG,
+        isPublicExactPin: false,
+      })?.h3Res9,
+    ).toBe(H3_INDEXES.h3Res9);
+  });
+
+  it("skips malformed rows without throwing across all four public tree queries", async () => {
+    const malformedRows = [
+      { latitude: Number.NaN, longitude: RAW_LNG },
+      { latitude: RAW_LAT, longitude: Number.POSITIVE_INFINITY },
+      { latitude: 999, longitude: RAW_LNG },
+    ];
+
+    const db = createFakeDb();
+    db.tree.findMany.mockResolvedValue([
+      makeTreeRow({ id: "valid" }),
+      ...malformedRows.map((coords, index) =>
+        makeTreeRow({ id: `bad-${index}`, ...coords }),
+      ),
+    ]);
+
+    const trees = await queryTrees(db);
+    expect(trees.map((tree) => tree.id)).toEqual(["valid"]);
+
+    const recent = await queryRecentVerifiedTrees(db, 4);
+    expect(recent.map((tree) => tree.id)).toEqual(["valid"]);
+
+    db.tree.findUnique.mockResolvedValue(
+      makeTreeRow({ id: "bad-detail", ...malformedRows[0] }),
+    );
+    await expect(queryTreeById(db, "bad-detail")).resolves.toBeNull();
+
+    db.tree.findUnique.mockResolvedValue(
+      makeTreeRow({ id: "bad-report", ...malformedRows[1] }),
+    );
+    await expect(queryTreeForReport(db, "bad-report")).resolves.toBeNull();
+
+    for (const coords of malformedRows) {
+      db.tree.findMany.mockResolvedValue([
+        makeTreeRow({ id: "only-bad", ...coords }),
+      ]);
+      await expect(queryTrees(db)).resolves.toEqual([]);
+    }
   });
 });
 

@@ -3,6 +3,7 @@ import { cellToLatLng, cellToParent, getResolution, isValidCell } from "h3-js";
 import { isPointWithinBountyBoundary } from "./boundary";
 import {
   H3_STATS_RESOLUTIONS,
+  getCellBoundaryRingGeoJson,
   indexTreeLocation,
   type TreeH3Indexes,
 } from "./h3";
@@ -204,46 +205,39 @@ export function resolveCellsForTree(tree: H3TreeCellInput): H3CellTarget[] {
     9: tree.h3Res9,
   };
 
-  const allStoredValid = H3_STATS_RESOLUTIONS.every((resolution) =>
-    isCellAtResolution(stored[resolution], resolution),
-  );
-
   let computed: TreeH3Indexes | null = null;
-  if (!allStoredValid) {
-    const latitude = tree.latitude;
-    const longitude = tree.longitude;
-    if (
-      typeof latitude === "number" &&
-      typeof longitude === "number" &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude) &&
-      latitude >= -90 &&
-      latitude <= 90 &&
-      longitude >= -180 &&
-      longitude <= 180
-    ) {
-      try {
-        computed = indexTreeLocation(latitude, longitude);
-      } catch {
-        computed = null;
-      }
+  const latitude = tree.latitude;
+  const longitude = tree.longitude;
+  if (
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  ) {
+    try {
+      computed = indexTreeLocation(latitude, longitude);
+    } catch {
+      computed = null;
     }
   }
 
   const targets: H3CellTarget[] = [];
   for (const resolution of H3_STATS_RESOLUTIONS) {
+    if (computed) {
+      const field = `h3Res${resolution}` as keyof TreeH3Indexes;
+      const cell = computed[field];
+      if (isCellAtResolution(cell, resolution)) {
+        targets.push({ h3Index: cell, resolution });
+      }
+      continue;
+    }
     const existing = stored[resolution];
     if (isCellAtResolution(existing, resolution)) {
       targets.push({ h3Index: existing, resolution });
-      continue;
-    }
-    if (!computed) {
-      continue;
-    }
-    const field = `h3Res${resolution}` as keyof TreeH3Indexes;
-    const cell = computed[field];
-    if (isCellAtResolution(cell, resolution)) {
-      targets.push({ h3Index: cell, resolution });
     }
   }
   return targets;
@@ -371,16 +365,35 @@ export function doesBountyCoverCell(
     }
   }
 
-  const [latitude, longitude] = cellToLatLng(target.h3Index);
-  const result = isPointWithinBountyBoundary({
-    lat: latitude,
-    lng: longitude,
+  const boundaryParams = {
     centerLatitude: bounty.centerLatitude,
     centerLongitude: bounty.centerLongitude,
     radius: bounty.radius,
     boundaryGeoJson: bounty.boundaryGeoJson ?? null,
-  });
-  return result.withinBoundary;
+  };
+  const [centerLatitude, centerLongitude] = cellToLatLng(target.h3Index);
+  if (
+    isPointWithinBountyBoundary({
+      lat: centerLatitude,
+      lng: centerLongitude,
+      ...boundaryParams,
+    }).withinBoundary
+  ) {
+    return true;
+  }
+  const boundaryRing = getCellBoundaryRingGeoJson(target.h3Index);
+  for (const [vertexLongitude, vertexLatitude] of boundaryRing) {
+    if (
+      isPointWithinBountyBoundary({
+        lat: vertexLatitude,
+        lng: vertexLongitude,
+        ...boundaryParams,
+      }).withinBoundary
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function normalizeTargets(
@@ -592,12 +605,18 @@ export async function recomputeH3CellStats(
     const trees = await db.tree.findMany({
       where: {
         archivedAt: null,
-        [field]: target.h3Index,
+        OR: [{ [field]: target.h3Index }, { [field]: null }],
       },
       select: {
         planterId: true,
         status: true,
         isAuthentic: true,
+        latitude: true,
+        longitude: true,
+        h3Res6: true,
+        h3Res7: true,
+        h3Res8: true,
+        h3Res9: true,
         milestones: {
           select: {
             stage: true,
@@ -608,8 +627,15 @@ export async function recomputeH3CellStats(
         verifications: { select: { verifierId: true } },
       },
     });
+    const matchedTrees = trees.filter((tree) =>
+      resolveCellsForTree(tree).some(
+        (candidate) =>
+          candidate.h3Index === target.h3Index &&
+          candidate.resolution === target.resolution,
+      ),
+    );
     const counts = summarizeCell(
-      trees.map(enrichTree),
+      matchedTrees.map(enrichTree),
       activeBounties,
       target,
     );

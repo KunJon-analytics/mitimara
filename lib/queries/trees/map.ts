@@ -2,7 +2,7 @@ import { treeLogicConfig } from "@/config/rules";
 import {
   DISCOVERY_RADIUS_2KM_RING_K,
   getDiscoveryCells,
-  getPublicLocation,
+  tryGetPublicLocation,
 } from "@/lib/geo/h3";
 import {
   DEFAULT_TREES_RADIUS_KM,
@@ -150,9 +150,11 @@ export async function queryTrees(
     take: clampTreesLimit(limit),
   })) as TreeMapQueryRow[];
 
-  const treesWithBadge: TreeMapItem[] = trees.map((tree) => {
-    const location = getPublicLocation(tree);
-    return {
+  const treesWithBadge: TreeMapItem[] = [];
+  for (const tree of trees) {
+    const location = tryGetPublicLocation(tree);
+    if (!location) continue;
+    treesWithBadge.push({
       id: tree.id,
       latitude: location.latitude,
       longitude: location.longitude,
@@ -174,8 +176,8 @@ export async function queryTrees(
       localBounty: tree.localBounty
         ? { id: tree.localBounty.id, title: tree.localBounty.title }
         : null,
-    };
-  });
+    });
+  }
 
   return filterAndSortTreesByDistance(treesWithBadge, {
     latitude,
@@ -319,9 +321,11 @@ export async function queryRecentVerifiedTrees(
       status?: string;
       milestones?: MilestoneBadgeInput[];
     })[];
-    return trees.map((tree) => {
-      const location = getPublicLocation(tree);
-      return {
+    const recentTrees: RecentVerifiedTree[] = [];
+    for (const tree of trees) {
+      const location = tryGetPublicLocation(tree);
+      if (!location) continue;
+      recentTrees.push({
         id: tree.id,
         latitude: location.latitude,
         longitude: location.longitude,
@@ -337,8 +341,9 @@ export async function queryRecentVerifiedTrees(
           tree.milestones ?? [],
           true,
         ),
-      };
-    });
+      });
+    }
+    return recentTrees;
   } catch (error) {
     console.error("QUERY_RECENT_VERIFIED_TREES", error);
     return [];

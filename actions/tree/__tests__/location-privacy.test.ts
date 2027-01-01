@@ -183,6 +183,7 @@ describe("tree location privacy actions", () => {
     expect(getHarness().stores.trees.get(establishedId)?.isPublicExactPin).toBe(
       true,
     );
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trees");
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       `/trees/${establishedId}`,

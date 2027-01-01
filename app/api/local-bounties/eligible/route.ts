@@ -1,16 +1,19 @@
 import { withCaller } from "@/lib/auth";
 import { getEligibleBountiesAtLocation } from "@/lib/queries";
+import { parseCoordinates } from "@/lib/validations/location";
 
 export const GET = withCaller(async (request, caller) => {
-  const latParam = request.nextUrl.searchParams.get("lat");
-  const lngParam = request.nextUrl.searchParams.get("lng");
-  const lat = latParam === null ? Number.NaN : Number(latParam);
-  const lng = lngParam === null ? Number.NaN : Number(lngParam);
+  const sp = request.nextUrl.searchParams;
+  const coordinates = parseCoordinates(sp.get("lat"), sp.get("lng"));
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+  if (!coordinates) {
     return Response.json([]);
   }
 
-  const bounties = await getEligibleBountiesAtLocation(caller.id, lat, lng);
+  const bounties = await getEligibleBountiesAtLocation(
+    caller.id,
+    coordinates.latitude,
+    coordinates.longitude,
+  );
   return Response.json(bounties);
 });

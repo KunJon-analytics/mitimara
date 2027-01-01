@@ -39,6 +39,22 @@ export function parseReconcileArgs(
   return { apply };
 }
 
+export function resolveReconcileExitCode(
+  summary: Pick<ReconcileH3StatsSummary, "mismatched" | "missing" | "stale">,
+  apply: boolean,
+): number {
+  if (apply) {
+    return 0;
+  }
+  return summary.mismatched + summary.missing + summary.stale > 0 ? 1 : 0;
+}
+
+function formatCounts(counts: unknown): string {
+  return counts === null || counts === undefined
+    ? String(counts ?? null)
+    : JSON.stringify(counts);
+}
+
 export async function runReconcileH3Stats(
   db: H3StatsDb,
   options: ReconcileH3StatsOptions,
@@ -51,14 +67,15 @@ export async function runReconcileH3Stats(
 
   for (const diff of summary.diffs) {
     const cell = `res ${diff.resolution} ${diff.h3Index}`;
+    const counts = `expected=${formatCounts(diff.expected)} actual=${formatCounts(diff.actual)}`;
     if (!options.apply) {
-      log(`[dry-run] ${diff.kind} ${cell}`);
+      log(`[dry-run] ${diff.kind} ${cell} ${counts}`);
     } else if (diff.kind === "missing") {
-      log(`[created] ${cell}`);
+      log(`[created] ${cell} ${counts}`);
     } else if (diff.kind === "mismatched") {
-      log(`[updated] ${cell}`);
+      log(`[updated] ${cell} ${counts}`);
     } else {
-      log(`[deleted] ${cell}`);
+      log(`[deleted] ${cell} ${counts}`);
     }
   }
 
@@ -82,7 +99,11 @@ async function main(): Promise<number> {
   }
 
   console.log(JSON.stringify(summary, null, 2));
-  return 0;
+  const exitCode = resolveReconcileExitCode(summary, options.apply);
+  if (!options.apply) {
+    process.exitCode = exitCode;
+  }
+  return exitCode;
 }
 
 const isDirectRun =

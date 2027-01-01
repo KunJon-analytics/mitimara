@@ -142,6 +142,83 @@ function pointOnSegment(
   return distSq <= EDGE_TOLERANCE * EDGE_TOLERANCE;
 }
 
+function wrapLongitudeDelta(delta: number): number {
+  return ((((delta + 540) % 360) + 360) % 360) - 180;
+}
+
+function unwrapRingLongitudes(
+  ring: readonly [number, number][],
+): { xs: number[]; ys: number[]; referenceLongitude: number; cumulativeDelta: number } {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i < ring.length; i += 1) {
+    const [rawX, y] = ring[i];
+    if (i === 0) {
+      xs.push(rawX);
+    } else {
+      const previous = xs[i - 1];
+      xs.push(previous + wrapLongitudeDelta(rawX - previous));
+    }
+    ys.push(y);
+  }
+  const uniqueCount = Math.max(1, ring.length - 1);
+  let sumX = 0;
+  for (let i = 0; i < uniqueCount; i += 1) {
+    sumX += xs[i];
+  }
+  const referenceLongitude = sumX / uniqueCount;
+  const cumulativeDelta = xs[xs.length - 1] - xs[0];
+  return { xs, ys, referenceLongitude, cumulativeDelta };
+}
+
+function pointInPolarRing(
+  lat: number,
+  lng: number,
+  xs: readonly number[],
+  ys: readonly number[],
+  cumulativeDelta: number,
+): { inside: boolean; onEdge: boolean } {
+  const vertexCount = xs.length - 1;
+  if (vertexCount < 3) return { inside: false, onEdge: false };
+
+  const isNorthPole = ys.slice(0, vertexCount).reduce((a, b) => a + b, 0) >= 0;
+  const lower = Math.min(xs[0], xs[xs.length - 1]);
+  const upper = Math.max(xs[0], xs[xs.length - 1]);
+  let queryX = xs[0] + wrapLongitudeDelta(lng - xs[0]);
+  while (queryX < lower) queryX += 360;
+  while (queryX >= upper && cumulativeDelta !== 0) queryX -= 360;
+  if (queryX < lower) queryX = lower;
+  if (queryX >= upper) queryX = upper - 1e-9;
+
+  let boundaryLatitude: number | null = null;
+  for (let i = 0; i < vertexCount; i += 1) {
+    const x1 = xs[i];
+    const x2 = xs[i + 1];
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    if (queryX < minX - EDGE_TOLERANCE || queryX > maxX + EDGE_TOLERANCE) {
+      continue;
+    }
+    const dx = x2 - x1;
+    if (Math.abs(dx) <= Number.EPSILON) {
+      boundaryLatitude = ys[i];
+    } else {
+      const t = Math.max(0, Math.min(1, (queryX - x1) / dx));
+      boundaryLatitude = ys[i] + t * (ys[i + 1] - ys[i]);
+    }
+    break;
+  }
+  if (boundaryLatitude === null) {
+    return { inside: false, onEdge: false };
+  }
+
+  const onEdge = Math.abs(lat - boundaryLatitude) <= EDGE_TOLERANCE;
+  const inside = isNorthPole
+    ? lat >= boundaryLatitude - EDGE_TOLERANCE
+    : lat <= boundaryLatitude + EDGE_TOLERANCE;
+  return { inside, onEdge };
+}
+
 function pointInRing(
   lat: number,
   lng: number,
@@ -150,16 +227,27 @@ function pointInRing(
   const vertexCount = ring.length - 1;
   if (vertexCount < 3) return { inside: false, onEdge: false };
 
+  const { xs, ys, referenceLongitude, cumulativeDelta } =
+    unwrapRingLongitudes(ring);
+
+  if (Math.abs(cumulativeDelta) >= 180) {
+    return pointInPolarRing(lat, lng, xs, ys, cumulativeDelta);
+  }
+
+  const queryX = referenceLongitude + wrapLongitudeDelta(lng - referenceLongitude);
+
   let inside = false;
   for (let i = 0, j = vertexCount - 1; i < vertexCount; j = i++) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    if (pointOnSegment(lng, lat, xj, yj, xi, yi)) {
+    const xi = xs[i];
+    const yi = ys[i];
+    const xj = xs[j];
+    const yj = ys[j];
+    if (pointOnSegment(queryX, lat, xj, yj, xi, yi)) {
       return { inside: true, onEdge: true };
     }
     if (yi > lat !== yj > lat) {
       const xIntersection = ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
-      if (lng < xIntersection) {
+      if (queryX < xIntersection) {
         inside = !inside;
       }
     }

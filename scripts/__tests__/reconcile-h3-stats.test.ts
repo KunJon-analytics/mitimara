@@ -4,6 +4,7 @@ import { indexTreeLocation } from "@/lib/geo/h3";
 import type { H3CellStatsRow, H3StatsDb } from "@/lib/geo/stats";
 import {
   parseReconcileArgs,
+  resolveReconcileExitCode,
   runReconcileH3Stats,
 } from "@/scripts/reconcile-h3-stats";
 
@@ -175,6 +176,15 @@ describe("runReconcileH3Stats", () => {
     expect(db.deleteCalls).toBe(0);
     expect(db.rows.size).toBe(0);
     expect(logs.some((line) => line.includes("[dry-run]"))).toBe(true);
+    expect(logs).toHaveLength(4);
+    for (const line of logs) {
+      expect(line).toContain("[dry-run] missing");
+      expect(line).toContain('"totalTrees":1');
+      expect(line).toContain("expected=");
+      expect(line).toContain("actual=null");
+    }
+    expect(resolveReconcileExitCode(summary, false)).toBe(1);
+    expect(resolveReconcileExitCode(summary, true)).toBe(0);
   });
 
   it("applies repairs on apply and converges to zero diffs on a repeat dry-run", async () => {
@@ -212,5 +222,6 @@ describe("runReconcileH3Stats", () => {
     expect(repeat.stale).toBe(0);
     expect(repeat.diffs).toEqual([]);
     expect(db.upsertCalls).toBe(4);
+    expect(resolveReconcileExitCode(repeat, false)).toBe(0);
   });
 });

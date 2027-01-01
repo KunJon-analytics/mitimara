@@ -24,6 +24,7 @@ type TreeSourceRow = {
   status: string;
   isAuthentic: boolean;
   rewardClaimed: boolean;
+  updatedAt: Date;
 };
 
 type MilestoneVerificationSourceRow = {
@@ -34,6 +35,7 @@ type MilestoneVerificationSourceRow = {
   treeIsAuthentic: boolean;
   rewardSettled: boolean;
   distanceMeters: number | null;
+  updatedAt: Date;
 };
 
 type LocalBountySourceRow = {
@@ -46,6 +48,7 @@ type LocalBountySourceRow = {
   h3Resolution: number | null;
   totalBounty: number;
   bountyClaimed: number;
+  updatedAt: Date;
 };
 
 type UpdateCall = {
@@ -75,6 +78,7 @@ function createFakeDb(): FakeDb {
       status: "VERIFIED",
       isAuthentic: true,
       rewardClaimed: true,
+      updatedAt: new Date("2026-01-01T01:02:03.000Z"),
     },
     {
       id: "tree-2",
@@ -88,6 +92,7 @@ function createFakeDb(): FakeDb {
       status: "PLANTED",
       isAuthentic: false,
       rewardClaimed: false,
+      updatedAt: new Date("2026-02-04T05:06:07.000Z"),
     },
   ];
 
@@ -100,6 +105,7 @@ function createFakeDb(): FakeDb {
       treeIsAuthentic: true,
       rewardSettled: true,
       distanceMeters: 12,
+      updatedAt: new Date("2026-03-05T04:03:02.000Z"),
     },
     {
       id: "mv-2",
@@ -109,6 +115,7 @@ function createFakeDb(): FakeDb {
       treeIsAuthentic: false,
       rewardSettled: false,
       distanceMeters: null,
+      updatedAt: new Date("2026-03-06T04:03:02.000Z"),
     },
   ];
 
@@ -123,6 +130,7 @@ function createFakeDb(): FakeDb {
       h3Resolution: null,
       totalBounty: 100,
       bountyClaimed: 25,
+      updatedAt: new Date("2026-04-07T03:02:01.000Z"),
     },
     {
       id: "bounty-large",
@@ -134,6 +142,7 @@ function createFakeDb(): FakeDb {
       h3Resolution: null,
       totalBounty: 200,
       bountyClaimed: 0,
+      updatedAt: new Date("2026-04-08T03:02:01.000Z"),
     },
     {
       id: "bounty-polygon",
@@ -156,6 +165,7 @@ function createFakeDb(): FakeDb {
       h3Resolution: null,
       totalBounty: 50,
       bountyClaimed: 0,
+      updatedAt: new Date("2026-04-09T03:02:01.000Z"),
     },
     {
       id: "bounty-malformed",
@@ -170,6 +180,7 @@ function createFakeDb(): FakeDb {
       h3Resolution: null,
       totalBounty: 10,
       bountyClaimed: 0,
+      updatedAt: new Date("2026-04-10T03:02:01.000Z"),
     },
   ];
 
@@ -214,6 +225,7 @@ function createFakeDb(): FakeDb {
             h3Res8: row.h3Res8,
             h3Res9: row.h3Res9,
             h3Res10: row.h3Res10,
+            updatedAt: row.updatedAt,
           }));
       },
       async updateMany(args) {
@@ -245,6 +257,7 @@ function createFakeDb(): FakeDb {
             id: row.id,
             verifierLatitude: row.verifierLatitude,
             verifierLongitude: row.verifierLongitude,
+            updatedAt: row.updatedAt,
           }));
       },
       async updateMany(args) {
@@ -273,6 +286,7 @@ function createFakeDb(): FakeDb {
             centerLatitude: row.centerLatitude,
             centerLongitude: row.centerLongitude,
             boundaryGeoJson: row.boundaryGeoJson,
+            updatedAt: row.updatedAt,
           }));
       },
       async updateMany(args) {
@@ -343,6 +357,12 @@ describe("runBackfillH3Indexes", () => {
 
   it("backfills trees, verifications, and bounties without touching statuses or outcomes", async () => {
     const db = createFakeDb();
+    const originalUpdatedAt = new Map<string, Date>();
+    for (const row of db.trees) originalUpdatedAt.set(row.id, row.updatedAt);
+    for (const row of db.verifications) {
+      originalUpdatedAt.set(row.id, row.updatedAt);
+    }
+    for (const row of db.bounties) originalUpdatedAt.set(row.id, row.updatedAt);
     const summary = await runBackfillH3Indexes(db, {
       apply: true,
       log: () => undefined,
@@ -437,15 +457,36 @@ describe("runBackfillH3Indexes", () => {
           "h3Res7",
           "h3Res8",
           "h3Res9",
+          "updatedAt",
         ]);
       } else if (call.entity === "milestoneVerification") {
-        expect(Object.keys(call.data)).toEqual(["verifierH3Res7"]);
+        expect(Object.keys(call.data).sort()).toEqual([
+          "updatedAt",
+          "verifierH3Res7",
+        ]);
       } else {
         expect(Object.keys(call.data).sort()).toEqual([
           "h3Coverage",
           "h3Resolution",
+          "updatedAt",
         ]);
       }
+    }
+
+    // Historical updatedAt is preserved verbatim in every update payload.
+    expect(db.updateCalls.length).toBeGreaterThan(0);
+    for (const call of db.updateCalls) {
+      const id = String(call.where.id);
+      expect(call.data.updatedAt).toEqual(originalUpdatedAt.get(id));
+    }
+    for (const row of db.trees) {
+      expect(row.updatedAt).toEqual(originalUpdatedAt.get(row.id));
+    }
+    for (const row of db.verifications) {
+      expect(row.updatedAt).toEqual(originalUpdatedAt.get(row.id));
+    }
+    for (const row of db.bounties) {
+      expect(row.updatedAt).toEqual(originalUpdatedAt.get(row.id));
     }
   });
 

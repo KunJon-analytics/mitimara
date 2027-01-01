@@ -29,6 +29,7 @@ export async function updateTreeLocationPrivacy(params: unknown) {
     return { success: false, error: result.message, status: result.status };
   }
 
+  revalidatePath("/");
   revalidatePath("/trees");
   revalidatePath(`/trees/${treeId}`);
   revalidatePath(`/app/tree/${treeId}`);

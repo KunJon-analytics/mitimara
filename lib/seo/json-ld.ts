@@ -1,4 +1,5 @@
 import { siteConfig } from "@/config/site";
+import { tryGetPublicLocation } from "@/lib/geo/h3";
 
 export type BreadcrumbItem = {
   readonly name: string;
@@ -159,16 +160,38 @@ export function buildTreeDetailJsonLd(
     tree.isPublicExactPin === false && tree.zoneCode
       ? ` Approximate privacy zone ${tree.zoneCode}.`
       : "";
+  let latitude = tree.latitude;
+  let longitude = tree.longitude;
+  let hasCoordinates =
+    Number.isFinite(latitude) && Number.isFinite(longitude);
+  if (tree.isPublicExactPin === false) {
+    const publicLocation = tryGetPublicLocation({
+      latitude,
+      longitude,
+      isPublicExactPin: false,
+    });
+    if (publicLocation) {
+      latitude = publicLocation.latitude;
+      longitude = publicLocation.longitude;
+      hasCoordinates = true;
+    } else {
+      hasCoordinates = false;
+    }
+  }
   const placeNode: Record<string, unknown> = {
     "@type": "Place",
     name: `Tree #${shortId}`,
     url,
     description: `${tree.statusLabel} Tree planted by @${tree.planterUsername} on ${dateLabel} with ${tree.verificationCount} Tree Verifications recorded on ${siteConfig.name} (Pi Mainnet).${privacySuffix}`,
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: tree.latitude,
-      longitude: tree.longitude,
-    },
+    ...(hasCoordinates
+      ? {
+          geo: {
+            "@type": "GeoCoordinates",
+            latitude,
+            longitude,
+          },
+        }
+      : {}),
   };
 
   if (tree.imageUrl) {

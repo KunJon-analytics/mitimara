@@ -24,6 +24,7 @@ export const refreshH3CellStats = inngest.createFunction(
     return step.run("h3-cell-stats.refresh", async () => {
       const db = prisma as unknown as H3StatsDb;
       const targets: H3CellTarget[] = [];
+      let reconcileAllFallback = false;
 
       if (treeId) {
         const tree = await prisma.tree.findUnique({
@@ -57,12 +58,14 @@ export const refreshH3CellStats = inngest.createFunction(
           }),
         ]);
         if (bounty) {
-          targets.push(
-            ...resolveCellsForBounty(
-              bounty,
-              existingRes9.map((row) => row.h3Index),
-            ),
+          const bountyTargets = resolveCellsForBounty(
+            bounty,
+            existingRes9.map((row) => row.h3Index),
           );
+          targets.push(...bountyTargets);
+          if (bounty.h3Resolution === null && bountyTargets.length === 0) {
+            reconcileAllFallback = true;
+          }
         }
       }
 
@@ -77,9 +80,8 @@ export const refreshH3CellStats = inngest.createFunction(
 
       if (
         targets.length === 0 &&
-        !treeId &&
-        !localBountyId &&
-        (!cells || cells.length === 0)
+        (reconcileAllFallback ||
+          (!treeId && !localBountyId && (!cells || cells.length === 0)))
       ) {
         const summary = await reconcileAllH3CellStats(db, {
           apply: true,

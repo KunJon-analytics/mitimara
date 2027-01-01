@@ -29,12 +29,14 @@ export type BackfillTreeRecord = Readonly<{
   h3Res8: string | null;
   h3Res9: string | null;
   h3Res10: string | null;
+  updatedAt: Date;
 }>;
 
 export type BackfillMilestoneVerificationRecord = Readonly<{
   id: string;
   verifierLatitude: number | null;
   verifierLongitude: number | null;
+  updatedAt: Date;
 }>;
 
 export type BackfillLocalBountyRecord = Readonly<{
@@ -43,6 +45,7 @@ export type BackfillLocalBountyRecord = Readonly<{
   centerLatitude: number;
   centerLongitude: number;
   boundaryGeoJson: unknown;
+  updatedAt: Date;
 }>;
 
 export type BackfillH3Db = Readonly<{
@@ -158,6 +161,7 @@ export async function runBackfillH3Indexes(
       h3Res8: true,
       h3Res9: true,
       h3Res10: true,
+      updatedAt: true,
     },
     orderBy: { createdAt: "asc" },
   });
@@ -180,6 +184,7 @@ export async function runBackfillH3Indexes(
           h3Res8: indexes.h3Res8,
           h3Res9: indexes.h3Res9,
           h3Res10: indexes.h3Res10,
+          updatedAt: tree.updatedAt,
         },
       });
       if (result.count === 1) {
@@ -205,6 +210,7 @@ export async function runBackfillH3Indexes(
       id: true,
       verifierLatitude: true,
       verifierLongitude: true,
+      updatedAt: true,
     },
     orderBy: { createdAt: "asc" },
   });
@@ -232,7 +238,7 @@ export async function runBackfillH3Indexes(
 
       const result = await db.milestoneVerification.updateMany({
         where: { id: verification.id, verifierH3Res7: null },
-        data: { verifierH3Res7 },
+        data: { verifierH3Res7, updatedAt: verification.updatedAt },
       });
       if (result.count === 1) {
         milestoneVerifications.updated += 1;
@@ -264,6 +270,7 @@ export async function runBackfillH3Indexes(
       centerLatitude: true,
       centerLongitude: true,
       boundaryGeoJson: true,
+      updatedAt: true,
     },
     orderBy: { createdAt: "asc" },
   });
@@ -321,7 +328,11 @@ export async function runBackfillH3Indexes(
           h3Resolution: null,
           h3Coverage: { equals: [] },
         },
-        data: { h3Coverage: cells, h3Resolution: resolution },
+        data: {
+          h3Coverage: cells,
+          h3Resolution: resolution,
+          updatedAt: bounty.updatedAt,
+        },
       });
       if (result.count === 1) {
         localBounties.updated += 1;

@@ -263,6 +263,16 @@ describe("queryEligibleBountiesAtLocation", () => {
         radius: 100,
       }),
       makeCandidate({
+        id: "fully-claimed",
+        totalBounty: 40,
+        bountyClaimed: 40,
+      }),
+      makeCandidate({
+        id: "over-claimed",
+        totalBounty: 30,
+        bountyClaimed: 35,
+      }),
+      makeCandidate({
         id: "own-bounty",
         creatorId: "user-1",
         totalBounty: 1000,

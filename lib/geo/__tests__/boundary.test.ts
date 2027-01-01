@@ -1,4 +1,4 @@
-import { latLngToCell } from "h3-js";
+import { cellToLatLng, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +9,9 @@ import {
   type BountyBoundaryGeoJson,
 } from "@/lib/geo/boundary";
 import {
+  cellsToGeoJsonBoundary,
   circleToCoverageCells,
+  getZoneGridCells,
   polygonToCoverageCells,
 } from "@/lib/geo/h3";
 
@@ -471,5 +473,64 @@ describe("isPointWithinBountyBoundary", () => {
     });
     expect(accepted.withinBoundary).toBe(true);
     expect(accepted.distanceOutsideKm).toBe(0);
+  });
+});
+
+describe("antimeridian and polar-safe point-in-polygon", () => {
+  it("contains every selected Res-8 cell centroid across the antimeridian but not the prime meridian", () => {
+    for (const originLng of [-179.999, 179.999]) {
+      const cells = getZoneGridCells(6.5, originLng, 1);
+      expect(cells).toHaveLength(7);
+      const boundary = cellsToGeoJsonBoundary(cells);
+      for (const cell of cells) {
+        const [lat, lng] = cellToLatLng(cell);
+        expect(
+          isPointInGeoJsonBoundary(lat, lng, boundary),
+          `${cell} (${lat}, ${lng})`,
+        ).toBe(true);
+      }
+    }
+
+    const cells = getZoneGridCells(6.5, 179.999, 1);
+    const boundary = cellsToGeoJsonBoundary(cells);
+    expect(isPointInGeoJsonBoundary(6.5, 0, boundary)).toBe(false);
+  });
+
+  it("unwraps a polygon ring crossing the antimeridian", () => {
+    const antimeridianSquare: BountyBoundaryGeoJson = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [179.99, 6.5],
+          [-179.99, 6.5],
+          [-179.99, 6.52],
+          [179.99, 6.52],
+          [179.99, 6.5],
+        ],
+      ],
+    };
+
+    expect(isPointInGeoJsonBoundary(6.51, 179.995, antimeridianSquare)).toBe(
+      true,
+    );
+    expect(isPointInGeoJsonBoundary(6.51, -179.995, antimeridianSquare)).toBe(
+      true,
+    );
+    expect(isPointInGeoJsonBoundary(6.51, 0, antimeridianSquare)).toBe(false);
+  });
+
+  it("handles a polar-cap ring encircling the north pole", () => {
+    const ring: [number, number][] = [];
+    for (let lng = 0; lng < 360; lng += 45) {
+      ring.push([lng, 89.5]);
+    }
+    ring.push([0, 89.5]);
+    const northPoleCap: BountyBoundaryGeoJson = {
+      type: "Polygon",
+      coordinates: [ring],
+    };
+
+    expect(isPointInGeoJsonBoundary(89.9, 0, northPoleCap)).toBe(true);
+    expect(isPointInGeoJsonBoundary(80, 0, northPoleCap)).toBe(false);
   });
 });

@@ -1,7 +1,14 @@
-import { cellToParent, getResolution, isValidCell, latLngToCell } from "h3-js";
+import {
+  cellToLatLng,
+  cellToParent,
+  getResolution,
+  isValidCell,
+  latLngToCell,
+} from "h3-js";
 import { describe, expect, it } from "vitest";
 
-import { indexTreeLocation } from "@/lib/geo/h3";
+import { haversineDistanceKm } from "@/lib/geo/boundary";
+import { getCellBoundaryRingGeoJson, indexTreeLocation } from "@/lib/geo/h3";
 import {
   classifyTreeForH3Stats,
   reconcileAllH3CellStats,
@@ -378,6 +385,25 @@ describe("resolveCellsForTree", () => {
       { h3Index: h3.h3Res9, resolution: 9 },
     ]);
   });
+
+  it("prefers coordinate-derived cells over stale stored H3 fields", () => {
+    const expected = indexTreeLocation(BASE.latitude, BASE.longitude);
+    const stale = indexTreeLocation(0, 0);
+    const targets = resolveCellsForTree({
+      h3Res6: stale.h3Res6,
+      h3Res7: stale.h3Res7,
+      h3Res8: stale.h3Res8,
+      h3Res9: stale.h3Res9,
+      latitude: BASE.latitude,
+      longitude: BASE.longitude,
+    });
+    expect(targets).toEqual([
+      { h3Index: expected.h3Res6, resolution: 6 },
+      { h3Index: expected.h3Res7, resolution: 7 },
+      { h3Index: expected.h3Res8, resolution: 8 },
+      { h3Index: expected.h3Res9, resolution: 9 },
+    ]);
+  });
 });
 
 describe("resolveCellsForBounty & doesBountyCoverCell", () => {
@@ -436,6 +462,59 @@ describe("resolveCellsForBounty & doesBountyCoverCell", () => {
     );
     expect(
       doesBountyCoverCell(bounty, { h3Index: farRes9, resolution: 9 }),
+    ).toBe(false);
+  });
+
+  it("covers a coarse Res-6 cell that straddles a large-radius bounty boundary", () => {
+    const cell = latLngToCell(BASE.latitude, BASE.longitude, 6);
+    const [cellLat, cellLng] = cellToLatLng(cell);
+    const ring = getCellBoundaryRingGeoJson(cell);
+    const [vertexLng, vertexLat] = ring[0]!;
+    const cosLat = Math.cos((vertexLat * Math.PI) / 180);
+    const northKm = (vertexLat - cellLat) * 111.32;
+    const eastKm = (vertexLng - cellLng) * 111.32 * cosLat;
+    const norm = Math.hypot(northKm, eastKm);
+    expect(norm).toBeGreaterThan(0);
+
+    const distanceKm = 80;
+    const centerLatitude = vertexLat + (northKm / norm) * distanceKm / 111.32;
+    const centerLongitude =
+      vertexLng +
+      (eastKm / norm) * distanceKm / (111.32 * Math.cos((vertexLat * Math.PI) / 180));
+    const vertexDistanceKm = haversineDistanceKm(
+      centerLatitude,
+      centerLongitude,
+      vertexLat,
+      vertexLng,
+    );
+    const cellCenterDistanceKm = haversineDistanceKm(
+      centerLatitude,
+      centerLongitude,
+      cellLat,
+      cellLng,
+    );
+    const radius = vertexDistanceKm + 0.1;
+
+    // Cell center is outside the circle, but a boundary vertex is inside.
+    expect(cellCenterDistanceKm).toBeGreaterThan(radius);
+    expect(vertexDistanceKm).toBeLessThan(radius);
+
+    const bounty = makeBounty({
+      id: "bounty-straddle",
+      h3Resolution: null,
+      h3Coverage: [],
+      centerLatitude,
+      centerLongitude,
+      radius,
+    });
+    expect(doesBountyCoverCell(bounty, { h3Index: cell, resolution: 6 })).toBe(
+      true,
+    );
+    expect(
+      doesBountyCoverCell(bounty, {
+        h3Index: latLngToCell(0, 0, 6),
+        resolution: 6,
+      }),
     ).toBe(false);
   });
 });
@@ -722,6 +801,57 @@ describe("recomputeH3CellStats", () => {
 });
 
 describe("reconcileAllH3CellStats", () => {
+  it("produces identical counts to recomputeH3CellStats for unbackfilled null-H3 trees", async () => {
+    const base = makeTree({
+      id: "tree-null-h3",
+      planterId: "planter-1",
+      status: "ESTABLISHED",
+      isAuthentic: true,
+      milestones: [
+        {
+          stage: "PLANTING",
+          status: "VERIFIED_AUTHENTIC",
+          verifications: [{ verifierId: "verifier-1" }],
+        },
+      ],
+    });
+    const tree: FakeTree = {
+      ...base,
+      latitude: BASE.latitude,
+      longitude: BASE.longitude,
+      h3Res6: null,
+      h3Res7: null,
+      h3Res8: null,
+      h3Res9: null,
+    };
+    const targets = resolveCellsForTree(tree);
+    expect(targets).toHaveLength(4);
+
+    const recomputeDb = createFakeDb({ trees: [tree] });
+    await recomputeH3CellStats(recomputeDb, targets, NOW);
+
+    const reconcileDb = createFakeDb({ trees: [tree] });
+    const result = await reconcileAllH3CellStats(reconcileDb, {
+      apply: true,
+      now: NOW,
+    });
+
+    expect(result.created).toBe(4);
+    expect(snapshotRows(reconcileDb)).toEqual(snapshotRows(recomputeDb));
+    expect(snapshotRows(recomputeDb)).toHaveLength(4);
+    for (const [, counts] of snapshotRows(recomputeDb)) {
+      expect(counts).toEqual({
+        totalTrees: 1,
+        pendingVerification: 0,
+        verifiedPlantings: 1,
+        survived90Days: 0,
+        survived365Days: 0,
+        activeBounties: 0,
+        activeParticipants: 2,
+      });
+    }
+  });
+
   it("detects missing, mismatched, and stale rows in dry-run without writes, repairs on apply, and converges to zero diffs", async () => {
     const tree = makeTree({
       id: "tree-reconcile",

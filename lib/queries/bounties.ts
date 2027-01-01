@@ -373,6 +373,11 @@ export async function queryEligibleBountiesAtLocation(
         return false;
       }
       if (bounty.endDate.getTime() < now.getTime()) return false;
+      const remainingPoolPi = Math.max(
+        0,
+        bounty.totalBounty - bounty.bountyClaimed,
+      );
+      if (remainingPoolPi <= 0) return false;
       const boundary = isPointWithinBountyBoundary({
         lat,
         lng,
