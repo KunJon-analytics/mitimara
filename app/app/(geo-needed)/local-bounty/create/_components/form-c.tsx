@@ -14,7 +14,13 @@ import { LoadingAnimation } from "@/components/common/loading-animation";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
+import {
+  Form,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@/components/ui/form";
 import { localBountyLogicConfig, survivalEscrowConfig } from "@/config/rules";
 import {
   getTrancheBudgetPi,
@@ -26,6 +32,7 @@ import {
   toUtcNoonCalendarDate,
 } from "@/lib/validations/local-bounty/create";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
+import { BountyModeBadge } from "../../_components/bounty-mode-badge";
 import useBountyForm from "./bounty-form-context";
 
 function formatSummaryDate(value?: Date): string {
@@ -70,6 +77,10 @@ export function FormC() {
     name: "totalBounty",
   });
   const watchedMode = useWatch({ control: form.control, name: "mode" });
+  const watchedSweep = useWatch({
+    control: form.control,
+    name: "sweepEmptyTranchesToGlobal",
+  });
 
   const latitude = watchedLatitude ?? formState.centerLatitude;
   const longitude = watchedLongitude ?? formState.centerLongitude;
@@ -82,6 +93,8 @@ export function FormC() {
       ? "SURVIVAL_ESCROW"
       : (watchedMode ?? formState.mode ?? "QUICK_PLANTING");
   const isSurvivalEscrow = mode === "SURVIVAL_ESCROW";
+  const sweepEmptyTranchesToGlobal =
+    isSurvivalEscrow && Boolean(watchedSweep);
   const feePercent = Math.round(localBountyLogicConfig.tax * 100);
   const feeAmount = Number.isFinite(totalBounty)
     ? formatPiAmount(totalBounty * localBountyLogicConfig.tax)
@@ -130,6 +143,7 @@ export function FormC() {
           startDate: toUtcNoonCalendarDate(values.startDate),
           endDate: toUtcNoonCalendarDate(values.endDate),
           mode,
+          sweepEmptyTranchesToGlobal,
         });
         if (result.success) {
           toast.success("Local Bounty created");
@@ -223,12 +237,49 @@ export function FormC() {
             <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
               <dt className="text-sm text-muted-foreground">Payout style</dt>
               <dd className="text-sm font-semibold text-foreground">
-                {isSurvivalEscrow
-                  ? "Staged survival payouts"
-                  : "Quick payout"}
+                <BountyModeBadge mode={mode} className="w-fit" />
               </dd>
             </div>
           </dl>
+
+          {isSurvivalEscrow ? (
+            <FormField
+              control={form.control}
+              name="sweepEmptyTranchesToGlobal"
+              render={({ field }) => (
+                <FormItem className="rounded-xl border border-border bg-background p-4">
+                  <div className="flex items-start gap-3">
+                    <input
+                      id="bounty-sweep-empty-tranches-summary"
+                      type="checkbox"
+                      name={field.name}
+                      ref={field.ref}
+                      checked={Boolean(field.value)}
+                      onChange={(event) =>
+                        field.onChange(event.target.checked)
+                      }
+                      onBlur={field.onBlur}
+                      className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <FormLabel
+                        htmlFor="bounty-sweep-empty-tranches-summary"
+                        className="cursor-pointer text-sm font-semibold leading-snug text-foreground"
+                      >
+                        Sweep unused survival funds to the global Planter / Verifier Rewards Pot
+                      </FormLabel>
+                      <FormDescription className="text-xs leading-relaxed text-muted-foreground">
+                        Leave unchecked to automatically replant empty survival
+                        tranches into a tax-exempt Replant Local Bounty (up to
+                        2 replants) before any remaining Pi returns to the
+                        global pot.
+                      </FormDescription>
+                    </div>
+                  </div>
+                </FormItem>
+              )}
+            />
+          ) : null}
 
           {isSurvivalEscrow && trancheRows.length > 0 ? (
             <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-2">
@@ -262,9 +313,10 @@ export function FormC() {
                 {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}
                 % for trees alive at 1 year. Stages open when the drive ends,{" "}
                 {survivalEscrowConfig.day90UnlockOffsetDays} days later, and{" "}
-                {survivalEscrowConfig.day365UnlockOffsetDays} days later. If a
-                survival stage has no trees, that Pi goes back to the Planter /
-                Verifier Rewards pool.
+                {survivalEscrowConfig.day365UnlockOffsetDays} days later.{" "}
+                {sweepEmptyTranchesToGlobal
+                  ? "If a survival stage has no trees, that Pi sweeps to the Planter / Verifier Rewards Pot."
+                  : "If a survival stage has no trees, that Pi rolls into a tax-exempt Replant Local Bounty (up to 2 replants) before returning to the Planter / Verifier Rewards Pot."}
               </p>
             </div>
           ) : null}

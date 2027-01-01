@@ -43,6 +43,12 @@ export type InMemoryBounty = {
   pendingStageTrees?: Partial<Record<SurvivalTrancheStage, number>>;
   survival90SweptAt?: Date | null;
   survival365SweptAt?: Date | null;
+  taxRateApplied?: number;
+  sweepEmptyTranchesToGlobal?: boolean;
+  rolloverCycle?: number;
+  maxRolloverCycles?: number;
+  rolledFromBountyId?: string | null;
+  rolledFromStage?: SurvivalTrancheStage | null;
 };
 
 export type InMemoryClaim = {

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { survivalEscrowConfig } from "@/config/rules";
 import {
   getTrancheBudgetPi,
   getTrancheUnlockDate,
@@ -10,6 +11,8 @@ import { buildPendingBountyStageTreesWhere } from "../rules/bounty-finality";
 import { floorToStroops, STROOP_SCALE } from "../rules/u2a";
 
 const DEFAULT_BATCH_SIZE = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_ROLLOVER_TITLE_LENGTH = 60;
 
 const SURVIVAL_STAGES: readonly SurvivalTrancheStage[] = [
   "PLANTING",
@@ -29,7 +32,10 @@ export type SweepEmptyBountyTranchesResult = Readonly<{
   swept90Count: number;
   swept365Count: number;
   sweptQuickCount: number;
+  rolledOver90Count: number;
+  rolledOver365Count: number;
   totalSweptPi: number;
+  totalRolledOverPi: number;
 }>;
 
 type SurvivalCandidate = {
@@ -52,8 +58,32 @@ type SurvivalSweepOutcome = {
   sweptPlantingCount: number;
   swept90Count: number;
   swept365Count: number;
+  rolledOver90Count: number;
+  rolledOver365Count: number;
   sweptPi: number;
+  rolledPi: number;
 };
+
+function clampRolloverWindowDays(parentStart: Date, parentEnd: Date): number {
+  const durationMs = Math.max(0, parentEnd.getTime() - parentStart.getTime());
+  return Math.min(
+    survivalEscrowConfig.maxRolloverWindowDays,
+    Math.max(
+      survivalEscrowConfig.minRolloverWindowDays,
+      durationMs / DAY_MS,
+    ),
+  );
+}
+
+function buildReplantTitle(parentTitle: string, nextCycle: number): string {
+  const suffix = ` (Replant #${nextCycle})`;
+  const maxBaseLength = MAX_ROLLOVER_TITLE_LENGTH - suffix.length;
+  const base =
+    parentTitle.length > maxBaseLength
+      ? parentTitle.slice(0, Math.max(0, maxBaseLength)).trimEnd()
+      : parentTitle;
+  return `${base}${suffix}`.slice(0, MAX_ROLLOVER_TITLE_LENGTH);
+}
 
 function toStroopInteger(amount: number): number {
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -109,13 +139,25 @@ async function sweepSurvivalBounty(
           where: { id: bountyId },
           select: {
             id: true,
+            title: true,
+            description: true,
             totalBounty: true,
             bountyClaimed: true,
             paymentId: true,
             mode: true,
+            radius: true,
+            centerLatitude: true,
+            centerLongitude: true,
+            location: true,
+            creatorId: true,
+            startDate: true,
             endDate: true,
             survival90SweptAt: true,
             survival365SweptAt: true,
+            sweepEmptyTranchesToGlobal: true,
+            rolloverCycle: true,
+            maxRolloverCycles: true,
+            taxRateApplied: true,
           },
         });
 
@@ -145,9 +187,8 @@ async function sweepSurvivalBounty(
           return null;
         }
 
-        const taxStroops = toStroopInteger(
-          bounty.totalBounty * options.localBountyTax,
-        );
+        const taxRate = bounty.taxRateApplied ?? options.localBountyTax;
+        const taxStroops = toStroopInteger(bounty.totalBounty * taxRate);
         const totalClaimedRewardsStroops = rows.reduce(
           (total, row) =>
             row.isClaimed
@@ -184,11 +225,7 @@ async function sweepSurvivalBounty(
             0,
           );
           const budgetStroops = toStroopInteger(
-            getTrancheBudgetPi(
-              bounty.totalBounty,
-              options.localBountyTax,
-              stage,
-            ),
+            getTrancheBudgetPi(bounty.totalBounty, taxRate, stage),
           );
           const alreadyStamped =
             stage === "SURVIVAL_90D"
@@ -276,13 +313,24 @@ async function sweepSurvivalBounty(
           unallocatedSweptStroops -= take;
         }
 
+        const minRolloverStroops = Math.round(
+          floorToStroops(survivalEscrowConfig.minRolloverPi) * STROOP_SCALE,
+        );
         let deltaStroops = 0;
         let remainingBudget = maxRemainingStroops;
         let sweptPlantingCount = 0;
         let swept90Count = 0;
         let swept365Count = 0;
+        let rolledOver90Count = 0;
+        let rolledOver365Count = 0;
+        let globalSweptStroops = 0;
+        let rolledSweptStroops = 0;
         let stamp90 = false;
         let stamp365 = false;
+        const rolledStages: {
+          stage: "SURVIVAL_90D" | "SURVIVAL_365D";
+          deltaStroops: number;
+        }[] = [];
 
         for (const info of infos) {
           if (!isNewlySweepable(info)) continue;
@@ -298,29 +346,59 @@ async function sweepSurvivalBounty(
           if (info.stage === "PLANTING") {
             if (delta > 0) {
               sweptPlantingCount += 1;
+              globalSweptStroops += delta;
             }
-          } else if (info.stage === "SURVIVAL_90D") {
-            if (info.activeRowCount === 0) {
+            continue;
+          }
+
+          const stageStamped = info.activeRowCount === 0;
+          if (info.stage === "SURVIVAL_90D") {
+            if (stageStamped) {
               stamp90 = true;
             }
-            if (delta > 0 || stamp90) {
+            if (delta > 0 || stageStamped) {
               swept90Count += 1;
             }
           } else {
-            if (info.activeRowCount === 0) {
+            if (stageStamped) {
               stamp365 = true;
             }
-            if (delta > 0 || stamp365) {
+            if (delta > 0 || stageStamped) {
               swept365Count += 1;
             }
           }
+
+          const canRollover =
+            info.activeRowCount === 0 &&
+            !bounty.sweepEmptyTranchesToGlobal &&
+            bounty.rolloverCycle < bounty.maxRolloverCycles &&
+            delta > 0 &&
+            delta >= minRolloverStroops;
+          if (!canRollover) {
+            globalSweptStroops += delta;
+            continue;
+          }
+
+          rolledSweptStroops += delta;
+          if (info.stage === "SURVIVAL_90D") {
+            rolledOver90Count += 1;
+          } else {
+            rolledOver365Count += 1;
+          }
+          rolledStages.push({ stage: info.stage, deltaStroops: delta });
         }
 
         if (deltaStroops === 0 && !stamp90 && !stamp365) {
           return null;
         }
 
-        const sweptPi = floorToStroops(deltaStroops / STROOP_SCALE);
+        const claimedIncrementPi = floorToStroops(
+          deltaStroops / STROOP_SCALE,
+        );
+        const globalSweptPi = floorToStroops(
+          globalSweptStroops / STROOP_SCALE,
+        );
+        const rolledPi = floorToStroops(rolledSweptStroops / STROOP_SCALE);
         const updated = await tx.localBounty.updateMany({
           where: {
             id: bountyId,
@@ -332,7 +410,7 @@ async function sweepSurvivalBounty(
           },
           data: {
             ...(deltaStroops > 0
-              ? { bountyClaimed: { increment: sweptPi } }
+              ? { bountyClaimed: { increment: claimedIncrementPi } }
               : {}),
             ...(stamp90 ? { survival90SweptAt: now } : {}),
             ...(stamp365 ? { survival365SweptAt: now } : {}),
@@ -342,10 +420,54 @@ async function sweepSurvivalBounty(
           return null;
         }
 
-        if (deltaStroops > 0) {
+        if (rolledStages.length > 0) {
+          const windowDays = clampRolloverWindowDays(
+            bounty.startDate,
+            bounty.endDate,
+          );
+          const childEndDate = new Date(
+            now.getTime() + windowDays * DAY_MS,
+          );
+          for (const rolled of rolledStages) {
+            const childPi = floorToStroops(
+              rolled.deltaStroops / STROOP_SCALE,
+            );
+            if (childPi < survivalEscrowConfig.minRolloverPi) {
+              continue;
+            }
+            await tx.localBounty.create({
+              data: {
+                title: buildReplantTitle(
+                  bounty.title,
+                  bounty.rolloverCycle + 1,
+                ),
+                description: bounty.description,
+                totalBounty: childPi,
+                bountyClaimed: 0,
+                mode: "SURVIVAL_ESCROW",
+                radius: bounty.radius,
+                centerLatitude: bounty.centerLatitude,
+                centerLongitude: bounty.centerLongitude,
+                location: bounty.location,
+                startDate: now,
+                endDate: childEndDate,
+                paymentId: `rollover:${bounty.id}:${rolled.stage}`,
+                sweepEmptyTranchesToGlobal: false,
+                rolloverCycle: bounty.rolloverCycle + 1,
+                maxRolloverCycles: bounty.maxRolloverCycles,
+                rolledFromBountyId: bounty.id,
+                rolledFromStage: rolled.stage,
+                taxRateApplied: 0,
+                creatorId: bounty.creatorId,
+              },
+            });
+          }
+        }
+
+        if (globalSweptStroops > 0) {
           const potUpdated = await tx.pot.updateMany({
             where: { name: options.treeRewardPotName },
-            data: { balance: { increment: sweptPi } },
+            data: { balance: { increment: globalSweptPi } },
           });
           if (potUpdated.count !== 1) {
             throw new Error(
@@ -354,7 +476,15 @@ async function sweepSurvivalBounty(
           }
         }
 
-        return { sweptPlantingCount, swept90Count, swept365Count, sweptPi };
+        return {
+          sweptPlantingCount,
+          swept90Count,
+          swept365Count,
+          rolledOver90Count,
+          rolledOver365Count,
+          sweptPi: globalSweptPi,
+          rolledPi,
+        };
       },
       { isolationLevel: "Serializable" },
     ),
@@ -456,10 +586,13 @@ async function sweepQuickBounty(
 
 /**
  * Daily sweep for expired bounty tranches and remainders:
- * - Pass 1 (`SURVIVAL_ESCROW`): sweeps newly final empty tranches and
- *   all-claimed tranche stroop dust into the Planter / Verifier Rewards Pot,
- *   holding while stage verification is pending and never stamping survival
- *   sweep timestamps on dust-only sweeps.
+ * - Pass 1 (`SURVIVAL_ESCROW`): rolls newly final empty survival tranches
+ *   into a tax-exempt linked child `LocalBounty` (Auto-Replant Rollover) up
+ *   to `maxRolloverCycles` with a `>= 1 Pi` floor, while opting-in
+ *   `sweepEmptyTranchesToGlobal`, dust, active-row remainders, and final
+ *   cycle sweeps credit the Planter / Verifier Rewards Pot. Holds while stage
+ *   verification is pending and never stamps survival sweep timestamps on
+ *   dust-only sweeps.
  * - Pass 2 (`QUICK_PLANTING`): sweeps empty or all-claimed remainder dust.
  * Strictly idempotent: repeat runs find no eligible rows.
  */
@@ -479,7 +612,10 @@ export async function sweepExpiredBountyTranches(
   let swept90Count = 0;
   let swept365Count = 0;
   let sweptQuickCount = 0;
+  let rolledOver90Count = 0;
+  let rolledOver365Count = 0;
   let totalSweptStroops = 0;
+  let totalRolledStroops = 0;
 
   let cursor: string | undefined;
   for (;;) {
@@ -522,7 +658,10 @@ export async function sweepExpiredBountyTranches(
       sweptPlantingCount += outcome.sweptPlantingCount;
       swept90Count += outcome.swept90Count;
       swept365Count += outcome.swept365Count;
+      rolledOver90Count += outcome.rolledOver90Count;
+      rolledOver365Count += outcome.rolledOver365Count;
       totalSweptStroops += toStroopInteger(outcome.sweptPi);
+      totalRolledStroops += toStroopInteger(outcome.rolledPi);
     }
 
     cursor = candidates[candidates.length - 1]?.id;
@@ -584,6 +723,9 @@ export async function sweepExpiredBountyTranches(
     swept90Count,
     swept365Count,
     sweptQuickCount,
+    rolledOver90Count,
+    rolledOver365Count,
     totalSweptPi: floorToStroops(totalSweptStroops / STROOP_SCALE),
+    totalRolledOverPi: floorToStroops(totalRolledStroops / STROOP_SCALE),
   };
 }

@@ -14,6 +14,7 @@ import {
   getLocalBountyCountdown,
   getLocalBountyStatusMeta,
 } from "@/lib/app/status-mappers";
+import { BountyModeBadge } from "./bounty-mode-badge";
 
 export type BountyHunt = {
   id: string;
@@ -28,10 +29,6 @@ export type BountyHunt = {
   mode?: LocalBountyMode;
 };
 
-function getModeLabel(mode?: LocalBountyMode): string {
-  return mode === "SURVIVAL_ESCROW" ? "Staged payouts" : "Quick payout";
-}
-
 export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
   const statusInput = {
     startDate: bounty.startDate,
@@ -40,7 +37,6 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
   };
   const statusMeta = getLocalBountyStatusMeta(statusInput);
   const countdown = getLocalBountyCountdown(statusInput);
-  const modeLabel = getModeLabel(bounty.mode);
 
   return (
     <Link
@@ -62,9 +58,7 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
             {formatDate(bounty.startDate, { fallback: "—" })} –{" "}
             {formatDate(bounty.endDate, { fallback: "—" })}
           </p>
-          <span className="inline-flex w-fit items-center rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-semibold leading-none text-foreground">
-            {modeLabel}
-          </span>
+          <BountyModeBadge mode={bounty.mode} className="w-fit" />
         </CardHeader>
 
         <CardContent className="flex flex-col flex-1 p-4 pt-0 text-sm gap-2">

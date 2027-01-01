@@ -176,11 +176,14 @@ export function clampBountyClaimedAfterReversal(input: {
   bountyClaimed: number;
   paymentId: string | null;
   reversedAmount: number;
-  tax: number;
+  taxRateApplied?: number;
+  tax?: number;
 }): number {
+  const taxRate =
+    input.taxRateApplied ?? input.tax ?? localBountyLogicConfig.tax;
   const taxFloor =
     input.paymentId !== null
-      ? floorToStroops(input.totalBounty * input.tax)
+      ? floorToStroops(input.totalBounty * taxRate)
       : 0;
   const remainingStroops = Math.max(
     0,
@@ -269,7 +272,7 @@ export function decideSurvivalTrancheClaim(
 
   const trancheBudgetPi = getTrancheBudgetPi(
     bounty.totalBounty,
-    localBountyLogicConfig.tax,
+    bounty.taxRateApplied ?? localBountyLogicConfig.tax,
     reward.stage,
   );
 

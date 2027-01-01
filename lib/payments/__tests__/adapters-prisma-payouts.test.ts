@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { STARTER_POINTS } from "@/config/rules";
-import { decideExchangeSettle } from "@/lib/payments/rules";
+import {
+  decideExchangeSettle,
+  decideSurvivalTrancheClaim,
+} from "@/lib/payments/rules";
 import type {
   BountyClaimDecision,
   ExchangeReserveDecision,
@@ -246,6 +249,65 @@ describe("createPrismaPaymentStores — claims", () => {
     expect(prisma.bountyTrancheReward.updateMany).not.toHaveBeenCalled();
   });
 
+  it("passes taxRateApplied into the tranche claim snapshot for tax-exempt rollover children", async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const { stores, prisma } = setupStores();
+    prisma.bountyTrancheReward.findUnique.mockResolvedValueOnce({
+      id: "tranche-1",
+      userId: "user-1",
+      stage: "SURVIVAL_90D",
+      isClaimed: false,
+      claimedAmount: null,
+      treesPlanted: 1,
+      treesVerified: 0,
+      user: { uid: "uid-1" },
+      localBounty: {
+        id: "child-1",
+        totalBounty: 31.5,
+        bountyClaimed: 0,
+        paymentId: "rollover:parent-1:SURVIVAL_90D",
+        mode: "SURVIVAL_ESCROW",
+        endDate: new Date(NOW.getTime() - 411 * DAY_MS),
+        survival90SweptAt: null,
+        survival365SweptAt: null,
+        taxRateApplied: 0,
+      },
+    });
+    prisma.bountyTrancheReward.findMany.mockResolvedValueOnce([
+      {
+        userId: "user-1",
+        treesPlanted: 1,
+        treesVerified: 0,
+        isClaimed: false,
+        claimedAmount: null,
+      },
+    ]);
+    prisma.bountyTrancheReward.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.localBounty.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    const decision = await stores.claims.claimTranche(
+      "tranche-1",
+      "user-1",
+      NOW,
+      (snapshot) => decideSurvivalTrancheClaim(snapshot, "user-1", NOW),
+    );
+
+    expect(decision).toEqual({
+      action: "claim",
+      amount: 11.025,
+      uid: "uid-1",
+    });
+    expect(prisma.bountyTrancheReward.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          localBounty: expect.objectContaining({
+            select: expect.objectContaining({ taxRateApplied: true }),
+          }),
+        }),
+      }),
+    );
+  });
+
   it("returns reject decisions without writes and rolls back on claim conflicts", async () => {
     const { stores, prisma } = setupStores();
     prisma.participantReward.findUnique.mockResolvedValueOnce(null);
@@ -369,7 +431,12 @@ describe("createPrismaPaymentStores — claims", () => {
     });
     expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
-      select: { totalBounty: true, bountyClaimed: true, paymentId: true },
+      select: {
+        totalBounty: true,
+        bountyClaimed: true,
+        paymentId: true,
+        taxRateApplied: true,
+      },
     });
     expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
       where: { id: "bounty-1" },
@@ -465,7 +532,12 @@ describe("createPrismaPaymentStores — claims", () => {
       });
       expect(prisma.localBounty.findUnique).toHaveBeenCalledWith({
         where: { id: "bounty-1" },
-        select: { totalBounty: true, bountyClaimed: true, paymentId: true },
+        select: {
+          totalBounty: true,
+          bountyClaimed: true,
+          paymentId: true,
+          taxRateApplied: true,
+        },
       });
       expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
         where: { id: "bounty-1" },

@@ -74,6 +74,22 @@ describe("buildTrancheRewardSummary", () => {
     expect(summary.reason).toBeNull();
   });
 
+  it("uses taxRateApplied 0 for tax-exempt rollover child bounties", () => {
+    const input = baseInput();
+    const summary = buildTrancheRewardSummary({
+      ...input,
+      bounty: {
+        ...input.bounty,
+        totalBounty: 31.5,
+        bountyClaimed: 0,
+        taxRateApplied: 0,
+      },
+    });
+
+    expect(summary.trancheBudgetPi).toBe(9.45);
+    expect(summary.estimatedAmountPi).toBe(6.3);
+  });
+
   it("marks survival tranches locked before their +120d / +410d unlock dates", () => {
     const input = baseInput();
     const summary = buildTrancheRewardSummary({

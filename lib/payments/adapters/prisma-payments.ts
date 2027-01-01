@@ -342,6 +342,7 @@ export function createPrismaPaymentPorts(
                   totalBounty: true,
                   creatorId: true,
                   paymentId: true,
+                  taxRateApplied: true,
                 },
               });
               if (!bounty) {
@@ -374,7 +375,8 @@ export function createPrismaPaymentPorts(
                 );
               }
 
-              const tax = floorToStroops(bounty.totalBounty * localBountyTax);
+              const taxRate = bounty.taxRateApplied ?? localBountyTax;
+              const tax = floorToStroops(bounty.totalBounty * taxRate);
               const bountyUpdated = await tx.localBounty.updateMany({
                 where: { id: payment.purposeId, paymentId: null },
                 data: {
@@ -601,6 +603,7 @@ export function createPrismaPaymentPorts(
           radius: true,
           location: true,
           paymentId: true,
+          taxRateApplied: true,
         },
       });
       if (!bounty || bounty.paymentId === null || bounty.paymentId !== paymentId) {

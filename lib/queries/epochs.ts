@@ -160,6 +160,7 @@ export async function queryEpochRewardsSummaryData(
                 paymentId: true,
                 survival90SweptAt: true,
                 survival365SweptAt: true,
+                taxRateApplied: true,
                 trancheRewards: {
                   select: {
                     userId: true,

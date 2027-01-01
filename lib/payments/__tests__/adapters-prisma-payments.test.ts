@@ -517,6 +517,7 @@ describe("createPrismaPaymentStores — payments", () => {
         totalBounty: true,
         creatorId: true,
         paymentId: true,
+        taxRateApplied: true,
       },
     });
     expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({
@@ -661,6 +662,7 @@ describe("createPrismaPaymentStores — payments", () => {
         totalBounty: true,
         creatorId: true,
         paymentId: true,
+        taxRateApplied: true,
       },
     });
     expect(prisma.localBounty.updateMany).toHaveBeenCalledWith({

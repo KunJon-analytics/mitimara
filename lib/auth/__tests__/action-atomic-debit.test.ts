@@ -2,10 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   const userUpdate = vi.fn();
-  const prisma = { user: { update: userUpdate } };
+  const userFindUnique = vi.fn();
+  const localBountyCount = vi.fn();
+  const transaction = vi.fn();
+  const prisma = {
+    user: { update: userUpdate, findUnique: userFindUnique },
+    localBounty: { count: localBountyCount },
+    $transaction: transaction,
+  };
   return {
     requireCaller: vi.fn(),
     userUpdate,
+    userFindUnique,
+    localBountyCount,
+    transaction,
     prisma,
     inngestSend: vi.fn(),
     revalidatePath: vi.fn(),
@@ -66,6 +76,33 @@ describe("atomic point debits and P2025 handling", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.requireCaller.mockResolvedValue({ ok: true, caller: CALLER });
+    mocks.userFindUnique.mockResolvedValue({
+      points: CALLER.points,
+      trustScore: 40,
+      trustTier: "SEEDLING",
+    });
+    mocks.localBountyCount.mockResolvedValue(0);
+    mocks.transaction.mockImplementation(
+      async (
+        fn: (tx: {
+          user: {
+            findUnique: typeof mocks.userFindUnique;
+            update: typeof mocks.userUpdate;
+          };
+          localBounty: { count: typeof mocks.localBountyCount };
+        }) => Promise<unknown>,
+        options?: unknown,
+      ) => {
+        void options;
+        return fn({
+          user: {
+            findUnique: mocks.userFindUnique,
+            update: mocks.userUpdate,
+          },
+          localBounty: { count: mocks.localBountyCount },
+        });
+      },
+    );
   });
 
   it("createBounty debits atomically with a conditional where clause and maps P2025 to Insufficient points without events", async () => {
@@ -90,6 +127,8 @@ describe("atomic point debits and P2025 handling", () => {
         where: {
           id: CALLER.id,
           points: { gte: localBountyLogicConfig.minCreatorPoints },
+          trustScore: { gte: localBountyLogicConfig.minCreatorTrustScore },
+          trustTier: { not: "RESTRICTED" },
         },
       }),
     );
@@ -119,6 +158,7 @@ describe("atomic point debits and P2025 handling", () => {
     });
 
     expect(mocks.userUpdate).not.toHaveBeenCalled();
+    expect(mocks.transaction).not.toHaveBeenCalled();
     expect(result).toEqual({
       success: false,
       error: "Insufficient points",

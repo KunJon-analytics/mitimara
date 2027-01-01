@@ -161,6 +161,7 @@ export function createPrismaPayoutPorts(
                     endDate: true,
                     survival90SweptAt: true,
                     survival365SweptAt: true,
+                    taxRateApplied: true,
                   },
                 },
               },
@@ -209,6 +210,9 @@ export function createPrismaPayoutPorts(
                     pendingStageTrees,
                     survival90SweptAt: reward.localBounty.survival90SweptAt,
                     survival365SweptAt: reward.localBounty.survival365SweptAt,
+                    ...(typeof reward.localBounty.taxRateApplied === "number"
+                      ? { taxRateApplied: reward.localBounty.taxRateApplied }
+                      : {}),
                     stageRewards,
                   },
                 },
@@ -328,6 +332,7 @@ export function createPrismaPayoutPorts(
                 totalBounty: true,
                 bountyClaimed: true,
                 paymentId: true,
+                taxRateApplied: true,
               },
             });
             if (!bounty) {
@@ -342,6 +347,7 @@ export function createPrismaPayoutPorts(
               bountyClaimed: bounty.bountyClaimed,
               paymentId: bounty.paymentId,
               reversedAmount: input.amount,
+              taxRateApplied: bounty.taxRateApplied,
               tax: localBountyTax,
             });
             const bountyUpdated = await tx.localBounty.updateMany({
@@ -425,6 +431,7 @@ export function createPrismaPayoutPorts(
                 totalBounty: true,
                 bountyClaimed: true,
                 paymentId: true,
+                taxRateApplied: true,
               },
             });
             if (!bounty) {
@@ -439,6 +446,7 @@ export function createPrismaPayoutPorts(
               bountyClaimed: bounty.bountyClaimed,
               paymentId: bounty.paymentId,
               reversedAmount: input.amount,
+              taxRateApplied: bounty.taxRateApplied,
               tax: localBountyTax,
             });
             const bountyUpdated = await tx.localBounty.updateMany({

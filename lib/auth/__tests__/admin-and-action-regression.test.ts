@@ -118,7 +118,7 @@ describe("caller-auth action and API regression", () => {
       join(projectRoot, "actions/local-bounty/create-bounty.ts"),
     );
     const atomicDebitUpdate =
-      /prisma\.user\.update\(\{\s*where:\s*\{(?=[^}]*\bid:\s*caller\.id)(?=[^}]*\bpoints:\s*\{\s*gte:)[^}]*\}/;
+      /(?:prisma|tx)\.user\.update\(\{\s*where:\s*\{(?=[^}]*\bid:\s*caller\.id)(?=[^}]*\bpoints:\s*\{\s*gte:)[^}]*\}/;
 
     expect(source).toMatch(atomicDebitUpdate);
   });

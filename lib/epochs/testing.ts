@@ -106,6 +106,7 @@ export type InMemoryEpochBounty = {
   totalBounty: number;
   bountyClaimed: number;
   paymentId: string | null;
+  taxRateApplied?: number;
 };
 
 export type InMemoryEpochBountyTranche = {
@@ -129,6 +130,7 @@ export type InMemoryEpochBountySeed = {
   totalBounty: number;
   bountyClaimed?: number;
   paymentId?: string | null;
+  taxRateApplied?: number;
 };
 
 export type InMemoryEpochBountyTrancheSeed = {
@@ -637,6 +639,9 @@ export function createInMemoryEpochStore(
       totalBounty: bountySeed.totalBounty,
       bountyClaimed: bountySeed.bountyClaimed ?? 0,
       paymentId: bountySeed.paymentId ?? null,
+      ...(typeof bountySeed.taxRateApplied === "number"
+        ? { taxRateApplied: bountySeed.taxRateApplied }
+        : {}),
     });
   }
 
@@ -1529,6 +1534,7 @@ export function createInMemoryEpochStore(
               bountyClaimed: bounty.bountyClaimed,
               paymentId: bounty.paymentId,
               reversedAmount: reward.claimedAmount,
+              taxRateApplied: bounty.taxRateApplied,
               tax: localBountyLogicConfig.tax,
             }),
           });
@@ -1592,6 +1598,7 @@ export function createInMemoryEpochStore(
               bountyClaimed: bounty.bountyClaimed,
               paymentId: bounty.paymentId,
               reversedAmount: claim.claimedAmount,
+              taxRateApplied: bounty.taxRateApplied,
               tax: localBountyLogicConfig.tax,
             }),
           });

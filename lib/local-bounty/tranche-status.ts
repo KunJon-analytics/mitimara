@@ -1,3 +1,4 @@
+import { localBountyLogicConfig } from "@/config/rules";
 import { floorToStroops } from "@/lib/payments/rules/u2a";
 
 import {
@@ -23,7 +24,8 @@ export type GetBountyTrancheDisplayStatusInput = {
   stage: SurvivalTrancheStage;
   endDate: Date | string;
   totalBounty: number;
-  taxRate: number;
+  taxRate?: number;
+  taxRateApplied?: number;
   bountyClaimed?: number | null;
   survival90SweptAt?: Date | string | null;
   survival365SweptAt?: Date | string | null;
@@ -77,7 +79,9 @@ export function getBountyTrancheDisplayStatus(
     return { label: "Open", tone: "success" };
   }
 
-  const tax = floorToStroops(input.totalBounty * input.taxRate);
+  const taxRate =
+    input.taxRateApplied ?? input.taxRate ?? localBountyLogicConfig.tax;
+  const tax = floorToStroops(input.totalBounty * taxRate);
   const claimed = Number.isFinite(input.bountyClaimed ?? 0)
     ? (input.bountyClaimed ?? 0)
     : 0;
@@ -89,7 +93,7 @@ export function getBountyTrancheDisplayStatus(
   if (input.stage === "PLANTING") {
     const stageBudget = getTrancheBudgetPi(
       input.totalBounty,
-      input.taxRate,
+      taxRate,
       "PLANTING",
     );
     const hasClaimedOtherStage = trancheRewards.some(

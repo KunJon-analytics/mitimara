@@ -56,7 +56,8 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
     (tree) => tree.isAuthentic,
   ).length;
 
-  const taxRate = localBountyLogicConfig.tax;
+  const taxRate =
+    bountyHunt.taxRateApplied ?? localBountyLogicConfig.tax;
   const tax = floorToStroops(totalBounty * taxRate);
   const netEscrow = floorToStroops(totalBounty - tax);
   const claimed = Number.isFinite(bountyHunt.bountyClaimed ?? 0)
@@ -152,6 +153,7 @@ export function StatsTab({ bountyHunt }: StatsTabProps) {
                   endDate: bountyHunt.endDate,
                   totalBounty,
                   taxRate,
+                  taxRateApplied: bountyHunt.taxRateApplied,
                   bountyClaimed: bountyHunt.bountyClaimed,
                   survival90SweptAt: bountyHunt.survival90SweptAt,
                   survival365SweptAt: bountyHunt.survival365SweptAt,

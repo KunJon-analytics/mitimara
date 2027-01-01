@@ -116,6 +116,7 @@ export function getCreateDefaultValues(): {
   endDate: Date;
   totalBounty: number;
   mode: "SURVIVAL_ESCROW";
+  sweepEmptyTranchesToGlobal: boolean;
 } {
   const now = new Date();
   return {
@@ -127,6 +128,7 @@ export function getCreateDefaultValues(): {
     endDate: new Date(new Date(now.getTime()).setMonth(now.getMonth() + 1)),
     totalBounty: 100,
     mode: "SURVIVAL_ESCROW",
+    sweepEmptyTranchesToGlobal: false,
   };
 }
 
@@ -175,6 +177,7 @@ export const createBountySchema = z
       .min(-180)
       .max(180),
     mode: localBountyModeSchema,
+    sweepEmptyTranchesToGlobal: z.boolean().optional().default(false),
   })
   .refine((data) => isValidBountyModeForAmount(data), {
     message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,
@@ -236,6 +239,7 @@ export const formBSchema = z
       .date()
       .refine(notBeforeTodayRefinement, { message: "The past is not allowed" }),
     mode: localBountyModeSchema,
+    sweepEmptyTranchesToGlobal: z.boolean().optional().default(false),
   })
   .refine((data) => isValidBountyModeForAmount(data), {
     message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,
@@ -255,6 +259,7 @@ export const formBSchema = z
     }
   );
 
+export type CreateBountyInput = z.input<typeof createBountySchema>;
 export type CreateBountySchema = z.infer<typeof createBountySchema>;
 
 export const formSteps = ["location", "information", "summary"] as const;

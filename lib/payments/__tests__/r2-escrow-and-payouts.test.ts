@@ -7,6 +7,7 @@ import {
   survivalEscrowConfig,
 } from "@/config/rules";
 import {
+  clampBountyClaimedAfterReversal,
   decideBountyClaim,
   decideSurvivalTrancheClaim,
   floorToStroops,
@@ -456,8 +457,22 @@ function createSweepPrisma(
       paymentId: string | null;
       mode: "QUICK_PLANTING" | "SURVIVAL_ESCROW";
       endDate: Date;
+      startDate?: Date;
+      title?: string;
+      description?: string | null;
+      radius?: number;
+      centerLatitude?: number;
+      centerLongitude?: number;
+      location?: string | null;
+      creatorId?: string;
       survival90SweptAt: Date | null;
       survival365SweptAt: Date | null;
+      sweepEmptyTranchesToGlobal?: boolean;
+      rolloverCycle?: number;
+      maxRolloverCycles?: number;
+      taxRateApplied?: number;
+      rolledFromBountyId?: string | null;
+      rolledFromStage?: "PLANTING" | "SURVIVAL_90D" | "SURVIVAL_365D" | null;
     }[];
     tranches?: readonly {
       id: string;
@@ -472,8 +487,24 @@ function createSweepPrisma(
   }>,
 ) {
   const bounties = seed.bounties.map((bounty) => ({
+    title: "Bounty",
+    description: null,
+    radius: 5,
+    centerLatitude: 0,
+    centerLongitude: 0,
+    location: null,
+    creatorId: "creator-1",
+    sweepEmptyTranchesToGlobal: false,
+    rolloverCycle: 0,
+    maxRolloverCycles: 2,
+    taxRateApplied: 0.1,
+    rolledFromBountyId: null,
+    rolledFromStage: null,
     ...bounty,
     endDate: new Date(bounty.endDate.getTime()),
+    startDate: bounty.startDate
+      ? new Date(bounty.startDate.getTime())
+      : new Date(bounty.endDate.getTime() - 30 * DAY_MS),
   }));
   const tranches = (seed.tranches ?? []).map((row) => ({
     ...row,
@@ -484,6 +515,7 @@ function createSweepPrisma(
   const cloneBounty = (bounty: (typeof bounties)[number]) => ({
     ...bounty,
     endDate: new Date(bounty.endDate.getTime()),
+    startDate: new Date(bounty.startDate.getTime()),
     survival90SweptAt: bounty.survival90SweptAt
       ? new Date(bounty.survival90SweptAt.getTime())
       : null,
@@ -549,6 +581,51 @@ function createSweepPrisma(
         const bounty = bounties.find((item) => item.id === args.where.id);
         return bounty ? cloneBounty(bounty) : null;
       }),
+      create: vi.fn(
+        async (args: {
+          data: Partial<(typeof bounties)[number]> & { id?: string };
+        }) => {
+          const data = args.data;
+          const row = {
+            id:
+              typeof data.id === "string"
+                ? data.id
+                : `rollover-${bounties.length + 1}`,
+            title: data.title ?? "Bounty",
+            description: data.description ?? null,
+            totalBounty: data.totalBounty ?? 0,
+            bountyClaimed: data.bountyClaimed ?? 0,
+            paymentId: data.paymentId ?? null,
+            creatorId: data.creatorId ?? "creator-1",
+            mode: data.mode ?? ("SURVIVAL_ESCROW" as const),
+            endDate: data.endDate
+              ? new Date(data.endDate.getTime())
+              : new Date(0),
+            startDate: data.startDate
+              ? new Date(data.startDate.getTime())
+              : new Date(0),
+            radius: data.radius ?? 5,
+            centerLatitude: data.centerLatitude ?? 0,
+            centerLongitude: data.centerLongitude ?? 0,
+            location: data.location ?? null,
+            survival90SweptAt: data.survival90SweptAt
+              ? new Date(data.survival90SweptAt.getTime())
+              : null,
+            survival365SweptAt: data.survival365SweptAt
+              ? new Date(data.survival365SweptAt.getTime())
+              : null,
+            sweepEmptyTranchesToGlobal:
+              data.sweepEmptyTranchesToGlobal ?? false,
+            rolloverCycle: data.rolloverCycle ?? 0,
+            maxRolloverCycles: data.maxRolloverCycles ?? 2,
+            taxRateApplied: data.taxRateApplied ?? 0.1,
+            rolledFromBountyId: data.rolledFromBountyId ?? null,
+            rolledFromStage: data.rolledFromStage ?? null,
+          };
+          bounties.push(row);
+          return cloneBounty(row);
+        },
+      ),
       updateMany: vi.fn(
         async (args: {
           where: Record<string, unknown>;
@@ -757,6 +834,102 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
       amount: 10.5,
     });
     expect(harness.stores.bounties.get("bounty-1")?.bountyClaimed).toBe(41.5);
+  });
+
+  it("pays 100% of a tax-exempt rollover child bounty across 30/35/35 tranches with zero double-taxation", async () => {
+    const seed = trancheSeed();
+    seed.bounties = [
+      makeBounty({
+        id: "child-1",
+        totalBounty: 31.5,
+        bountyClaimed: 0,
+        paymentId: "rollover:parent-1:SURVIVAL_90D",
+        mode: "SURVIVAL_ESCROW",
+        endDate: new Date(NOW.getTime() - 411 * DAY_MS),
+        taxRateApplied: 0,
+      }),
+    ];
+    seed.trancheRewards = [
+      makeTranche({
+        id: "child-planting",
+        localBountyId: "child-1",
+        userId: CALLER.id,
+        stage: "PLANTING",
+        treesPlanted: 1,
+        treesVerified: 0,
+      }),
+      makeTranche({
+        id: "child-90d",
+        localBountyId: "child-1",
+        userId: CALLER.id,
+        stage: "SURVIVAL_90D",
+        treesPlanted: 1,
+        treesVerified: 0,
+      }),
+      makeTranche({
+        id: "child-365d",
+        localBountyId: "child-1",
+        userId: CALLER.id,
+        stage: "SURVIVAL_365D",
+        treesPlanted: 1,
+        treesVerified: 0,
+      }),
+    ];
+    const harness = createTestPaymentHarness({ now: NOW, seed });
+
+    const planting = await harness.settlement.claimBountyTranche(
+      CALLER,
+      "child-planting",
+    );
+    const survival90 = await harness.settlement.claimBountyTranche(
+      CALLER,
+      "child-90d",
+    );
+    const survival365 = await harness.settlement.claimBountyTranche(
+      CALLER,
+      "child-365d",
+    );
+
+    expect(planting).toEqual({
+      ok: true,
+      trancheRewardId: "child-planting",
+      amount: 9.45,
+    });
+    expect(survival90).toEqual({
+      ok: true,
+      trancheRewardId: "child-90d",
+      amount: 11.025,
+    });
+    expect(survival365).toEqual({
+      ok: true,
+      trancheRewardId: "child-365d",
+      amount: 11.025,
+    });
+    expect(harness.stores.bounties.get("child-1")?.bountyClaimed).toBeCloseTo(
+      31.5,
+      7,
+    );
+  });
+
+  it("clamps reversal against taxRateApplied: 0 instead of the default 10% floor", () => {
+    expect(
+      clampBountyClaimedAfterReversal({
+        totalBounty: 31.5,
+        bountyClaimed: 2,
+        paymentId: "rollover:parent-1:SURVIVAL_90D",
+        reversedAmount: 1,
+        taxRateApplied: 0,
+      }),
+    ).toBe(1);
+    expect(
+      clampBountyClaimedAfterReversal({
+        totalBounty: 31.5,
+        bountyClaimed: 2,
+        paymentId: "pay-funded",
+        reversedAmount: 1,
+        taxRateApplied: 0.1,
+      }),
+    ).toBeCloseTo(3.15, 7);
   });
 
   it("rolls back a committed tranche claim when event emit fails and allows retry", async () => {
@@ -1029,6 +1202,7 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
           endDate: new Date(NOW.getTime() - 121 * DAY_MS),
           survival90SweptAt: null,
           survival365SweptAt: null,
+          sweepEmptyTranchesToGlobal: true,
         },
       ],
       tranches: [
@@ -1156,6 +1330,7 @@ describe("SURVIVAL_ESCROW tranche claims and empty-tranche sweep", () => {
           endDate: new Date(NOW.getTime() - 400 * DAY_MS),
           survival90SweptAt: null,
           survival365SweptAt: null,
+          sweepEmptyTranchesToGlobal: true,
         },
       ],
       pots: { [potName]: 0 },

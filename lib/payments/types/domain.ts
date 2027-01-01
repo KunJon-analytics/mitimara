@@ -88,6 +88,7 @@ export type DepositBountyRecord = Readonly<{
   radius: number;
   location: string | null;
   paymentId: string | null;
+  taxRateApplied?: number;
 }>;
 
 export type BountyClaimSnapshot = Readonly<{
@@ -147,6 +148,7 @@ export type SurvivalTrancheClaimSnapshot = Readonly<{
       pendingStageTrees?: number;
       survival90SweptAt: Date | null;
       survival365SweptAt: Date | null;
+      taxRateApplied?: number;
       stageRewards: readonly Readonly<{
         userId: string;
         treesPlanted: number;

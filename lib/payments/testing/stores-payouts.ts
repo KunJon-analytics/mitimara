@@ -161,6 +161,9 @@ function buildTrancheClaimSnapshot(
         survival365SweptAt: bounty.survival365SweptAt
           ? new Date(bounty.survival365SweptAt.getTime())
           : null,
+        ...(typeof bounty.taxRateApplied === "number"
+          ? { taxRateApplied: bounty.taxRateApplied }
+          : {}),
         stageRewards,
       },
     },
@@ -346,6 +349,7 @@ export function createInMemoryPayoutPorts(
             bountyClaimed: bounty.bountyClaimed,
             paymentId: bounty.paymentId,
             reversedAmount: input.amount,
+            taxRateApplied: bounty.taxRateApplied,
             tax: state.localBountyTax,
           }),
         });
@@ -395,6 +399,7 @@ export function createInMemoryPayoutPorts(
             bountyClaimed: bounty.bountyClaimed,
             paymentId: bounty.paymentId,
             reversedAmount: input.amount,
+            taxRateApplied: bounty.taxRateApplied,
             tax: state.localBountyTax,
           }),
         });
