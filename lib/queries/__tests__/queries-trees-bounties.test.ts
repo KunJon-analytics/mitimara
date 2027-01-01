@@ -537,9 +537,19 @@ describe("queryNearbyTree", () => {
         select: { id: true, stage: true },
       },
     });
-    expect(args.where.latitude).toEqual({
-      gte: expect.any(Number),
-      lte: expect.any(Number),
+    const spatialClause = (args.where.AND as Array<Record<string, unknown>>)[0] as {
+      OR: Array<Record<string, unknown>>;
+    };
+    expect(spatialClause.OR[1]).toMatchObject({
+      h3Res7: null,
+      latitude: {
+        gte: expect.any(Number),
+        lte: expect.any(Number),
+      },
+      longitude: {
+        gte: expect.any(Number),
+        lte: expect.any(Number),
+      },
     });
     expect(args.orderBy).toEqual({ createdAt: "asc" });
   });

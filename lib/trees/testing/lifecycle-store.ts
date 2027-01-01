@@ -4,7 +4,11 @@ import {
   trustTierConfig,
   verificationV2Config,
 } from "@/config/rules";
-import { indexTreeLocation } from "@/lib/geo/h3";
+import {
+  getDiscoveryCells,
+  getDistanceMeters,
+  indexTreeLocation,
+} from "@/lib/geo/h3";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import { calculateDistance } from "@/lib/utils";
 import {
@@ -22,6 +26,7 @@ import {
 import type {
   EvidenceAuthSnapshot,
   MediaType,
+  SkipNearbyTreeReason,
   TreeLifecycleStorePort,
   TreeResult,
 } from "../types";
@@ -32,6 +37,7 @@ import {
   isVerifiableStatus,
   type InMemoryTree,
   type InMemoryTreeState,
+  type InMemoryVerifierTreeSkip,
 } from "./state";
 import {
   buildEvidenceSnapshot,
@@ -61,6 +67,7 @@ export function createInMemoryLifecycleStore(
   | "createTree"
   | "updateLocationPrivacy"
   | "editTreeInfo"
+  | "skipNearbyTree"
   | "getEvidenceAuthSnapshot"
   | "addEvidence"
   | "deleteEvidence"
@@ -195,8 +202,11 @@ export function createInMemoryLifecycleStore(
           );
         }
 
-        const verifierCutoff =
-          now.getTime() - 90 * DAY_MS;
+        const discoveryCells = getDiscoveryCells(
+          input.latitude,
+          input.longitude,
+        );
+        const verifierCutoff = now.getTime() - 90 * DAY_MS;
         const hasActiveVerifier = [...state.milestoneVerifications.values()].some(
           (verification) => {
             if (verification.verifierId === input.callerId) {
@@ -205,19 +215,24 @@ export function createInMemoryLifecycleStore(
             if (verification.createdAt.getTime() < verifierCutoff) {
               return false;
             }
+            if (verification.verifierH3Res7 != null) {
+              if (!discoveryCells.includes(verification.verifierH3Res7)) {
+                return false;
+              }
+            }
             if (
               verification.verifierLatitude == null ||
               verification.verifierLongitude == null
             ) {
               return false;
             }
-            const distanceMeters =
-              calculateDistance(
-                input.latitude,
-                input.longitude,
-                verification.verifierLatitude,
-                verification.verifierLongitude,
-              ) * 1000;
+            const distanceMeters = getDistanceMeters(
+              { lat: input.latitude, lng: input.longitude },
+              {
+                lat: verification.verifierLatitude,
+                lng: verification.verifierLongitude,
+              },
+            );
             return (
               distanceMeters <=
               verificationV2Config.sparseAreaVerifierRadiusMeters
@@ -324,6 +339,53 @@ export function createInMemoryLifecycleStore(
           treeId: tree.id,
           isPublicExactPin: input.isPublicExactPin,
         };
+      },
+      (result) => result.ok,
+    );
+  }
+
+  async function skipNearbyTree(
+    input: {
+      callerId: string;
+      treeId: string;
+      reason?: SkipNearbyTreeReason;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string }>> {
+    return state.runSerializable<TreeResult<{ treeId: string }>>(
+      () => {
+        const tree = state.trees.get(input.treeId);
+        if (!tree || tree.archivedAt !== null) {
+          return failure("not_found", 404, "Tree not found");
+        }
+        let existing: InMemoryVerifierTreeSkip | undefined;
+        for (const skip of state.verifierSkips.values()) {
+          if (
+            skip.treeId === tree.id &&
+            skip.verifierId === input.callerId
+          ) {
+            existing = skip;
+            break;
+          }
+        }
+        if (existing) {
+          state.verifierSkips.set(existing.id, {
+            ...existing,
+            reason: input.reason ?? null,
+          });
+        } else {
+          const skipId = state.nextId("skip", (candidate) =>
+            state.verifierSkips.has(candidate),
+          );
+          state.verifierSkips.set(skipId, {
+            id: skipId,
+            treeId: tree.id,
+            verifierId: input.callerId,
+            reason: input.reason ?? null,
+            createdAt: cloneDate(now),
+          });
+        }
+        return { ok: true as const, treeId: tree.id };
       },
       (result) => result.ok,
     );
@@ -883,6 +945,7 @@ export function createInMemoryLifecycleStore(
     createTree,
     updateLocationPrivacy,
     editTreeInfo,
+    skipNearbyTree,
     getEvidenceAuthSnapshot,
     addEvidence,
     deleteEvidence,

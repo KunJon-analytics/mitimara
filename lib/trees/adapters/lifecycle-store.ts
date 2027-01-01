@@ -5,7 +5,11 @@ import {
   verificationV2Config,
 } from "@/config/rules";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { indexTreeLocation } from "@/lib/geo/h3";
+import {
+  getDiscoveryCells,
+  getDistanceMeters,
+  indexTreeLocation,
+} from "@/lib/geo/h3";
 import { isWithinEvent } from "@/lib/local-bounty/utils";
 import { calculateDistance } from "@/lib/utils";
 
@@ -16,6 +20,7 @@ import {
 } from "../rules";
 import type {
   EvidenceAuthSnapshot,
+  SkipNearbyTreeReason,
   TreeLifecycleStorePort,
   TreeResult,
   TrustTier,
@@ -70,6 +75,7 @@ export function createLifecycleStore(
   | "createTree"
   | "updateLocationPrivacy"
   | "editTreeInfo"
+  | "skipNearbyTree"
   | "getEvidenceAuthSnapshot"
   | "addEvidence"
   | "deleteEvidence"
@@ -229,6 +235,10 @@ export function createLifecycleStore(
         );
       }
 
+      const discoveryCells = getDiscoveryCells(
+        input.latitude,
+        input.longitude,
+      );
       const sparseDelta = boundingDeltaDegrees(
         input.latitude,
         verificationV2Config.sparseAreaVerifierRadiusMeters,
@@ -240,14 +250,20 @@ export function createLifecycleStore(
         where: {
           createdAt: { gte: verifierWindowStart },
           verifierId: { not: input.callerId },
-          verifierLatitude: {
-            gte: input.latitude - sparseDelta.latitudeDelta,
-            lte: input.latitude + sparseDelta.latitudeDelta,
-          },
-          verifierLongitude: {
-            gte: input.longitude - sparseDelta.longitudeDelta,
-            lte: input.longitude + sparseDelta.longitudeDelta,
-          },
+          OR: [
+            { verifierH3Res7: { in: discoveryCells } },
+            {
+              verifierH3Res7: null,
+              verifierLatitude: {
+                gte: input.latitude - sparseDelta.latitudeDelta,
+                lte: input.latitude + sparseDelta.latitudeDelta,
+              },
+              verifierLongitude: {
+                gte: input.longitude - sparseDelta.longitudeDelta,
+                lte: input.longitude + sparseDelta.longitudeDelta,
+              },
+            },
+          ],
         },
         select: { verifierLatitude: true, verifierLongitude: true },
       });
@@ -258,13 +274,10 @@ export function createLifecycleStore(
         ) {
           return false;
         }
-        const distanceMeters =
-          calculateDistance(
-            input.latitude,
-            input.longitude,
-            row.verifierLatitude,
-            row.verifierLongitude,
-          ) * 1000;
+        const distanceMeters = getDistanceMeters(
+          { lat: input.latitude, lng: input.longitude },
+          { lat: row.verifierLatitude, lng: row.verifierLongitude },
+        );
         return (
           distanceMeters <=
           verificationV2Config.sparseAreaVerifierRadiusMeters
@@ -364,6 +377,43 @@ export function createLifecycleStore(
         treeId: tree.id,
         isPublicExactPin: input.isPublicExactPin,
       };
+    });
+  }
+
+  async function skipNearbyTree(
+    input: {
+      callerId: string;
+      treeId: string;
+      reason?: SkipNearbyTreeReason;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string }>> {
+    return runSerializable<TreeResult<{ treeId: string }>>(async (tx) => {
+      const tree = await tx.tree.findUnique({
+        where: { id: input.treeId },
+        select: { id: true, archivedAt: true },
+      });
+      if (!tree || tree.archivedAt !== null) {
+        return failure("not_found", 404, "Tree not found");
+      }
+      await tx.verifierTreeSkip.upsert({
+        where: {
+          treeId_verifierId: {
+            treeId: tree.id,
+            verifierId: input.callerId,
+          },
+        },
+        create: {
+          treeId: tree.id,
+          verifierId: input.callerId,
+          reason: input.reason ?? null,
+          createdAt: now,
+        },
+        update: {
+          reason: input.reason ?? null,
+        },
+      });
+      return { ok: true as const, treeId: tree.id };
     });
   }
 
@@ -617,6 +667,7 @@ export function createLifecycleStore(
     createTree,
     updateLocationPrivacy,
     editTreeInfo,
+    skipNearbyTree,
     getEvidenceAuthSnapshot,
     claimOperationalRefill,
     ...createLifecycleEvidenceStore(runSerializable),

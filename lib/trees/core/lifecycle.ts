@@ -6,6 +6,7 @@ import {
 import type {
   EvidenceAuthSnapshot,
   MediaType,
+  SkipNearbyTreeReason,
   TreeCaller,
   TreeDeps,
   TreeFailure,
@@ -19,6 +20,7 @@ type TreeLifecycleOperations = Pick<
   | "createTree"
   | "updateLocationPrivacy"
   | "editTreeInfo"
+  | "skipNearbyTree"
   | "authorizeEvidenceUpload"
   | "authorizeVerificationUpload"
   | "addTreeEvidence"
@@ -139,6 +141,24 @@ export function createTreeLifecycleOperations(
       await revalidateSafely(deps, "tree/info.updated");
 
       return { ok: true, treeId: result.treeId };
+    } catch (error) {
+      return storeUnavailable(error);
+    }
+  }
+
+  async function skipNearbyTree(
+    caller: TreeCaller,
+    input: { treeId: string; reason?: SkipNearbyTreeReason },
+  ): Promise<TreeResult<{ treeId: string }>> {
+    try {
+      return await stores.lifecycle.skipNearbyTree(
+        {
+          callerId: caller.id,
+          treeId: input.treeId,
+          reason: input.reason,
+        },
+        now(),
+      );
     } catch (error) {
       return storeUnavailable(error);
     }
@@ -397,6 +417,7 @@ export function createTreeLifecycleOperations(
     createTree,
     updateLocationPrivacy,
     editTreeInfo,
+    skipNearbyTree,
     authorizeEvidenceUpload,
     authorizeVerificationUpload,
     addTreeEvidence,

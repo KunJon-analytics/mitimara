@@ -84,6 +84,8 @@ export const treeLifecycle: TreeLifecycle = {
     getTreeLifecycle().updateLocationPrivacy(caller, input),
   editTreeInfo: (caller, input) =>
     getTreeLifecycle().editTreeInfo(caller, input),
+  skipNearbyTree: (caller, input) =>
+    getTreeLifecycle().skipNearbyTree(caller, input),
   authorizeEvidenceUpload: (caller, treeId) =>
     getTreeLifecycle().authorizeEvidenceUpload(caller, treeId),
   authorizeVerificationUpload: (caller, treeId) =>

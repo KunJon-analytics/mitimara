@@ -220,7 +220,7 @@ const VerifyTreeForm = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <TreeModalContainer nearbyTree={nearbyTree} />
+      <TreeModalContainer nearbyTree={nearbyTree} accessToken={accessToken} />
 
       <section
         aria-labelledby="tree-verification-form-heading"

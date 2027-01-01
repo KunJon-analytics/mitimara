@@ -210,6 +210,65 @@ describe("createPrismaTreeStores — TreeLifecycle", () => {
     ).resolves.toMatchObject({ ok: false, failure: "not_found", status: 404 });
   });
 
+  it("skipNearbyTree upserts VerifierTreeSkip without touching user trust or points and rejects archived or missing trees", async () => {
+    const mock = createPrismaMock();
+    mock.on("tree.findUnique", () => ({ id: "tree-1", archivedAt: null }));
+    mock.on("verifierTreeSkip.upsert", () => ({ id: "skip-1" }));
+
+    const stores = createPrismaTreeStores(mock.prisma);
+    await expect(
+      stores.lifecycle.skipNearbyTree(
+        { callerId: "verifier-1", treeId: "tree-1", reason: "BARRIER" },
+        NOW,
+      ),
+    ).resolves.toEqual({ ok: true, treeId: "tree-1" });
+
+    expect(argsAt(mock, "tree.findUnique")).toMatchObject({
+      where: { id: "tree-1" },
+      select: { id: true, archivedAt: true },
+    });
+    expect(argsAt(mock, "verifierTreeSkip.upsert")).toMatchObject({
+      where: {
+        treeId_verifierId: { treeId: "tree-1", verifierId: "verifier-1" },
+      },
+      create: {
+        treeId: "tree-1",
+        verifierId: "verifier-1",
+        reason: "BARRIER",
+        createdAt: NOW,
+      },
+      update: { reason: "BARRIER" },
+    });
+    expect(mock.callsFor("user.updateMany")).toHaveLength(0);
+    expect(mock.callsFor("user.update")).toHaveLength(0);
+
+    mock.on("tree.findUnique", () => ({ id: "tree-1", archivedAt: NOW }));
+    await expect(
+      stores.lifecycle.skipNearbyTree(
+        { callerId: "verifier-1", treeId: "tree-1" },
+        NOW,
+      ),
+    ).resolves.toMatchObject({
+      ok: false,
+      failure: "not_found",
+      status: 404,
+    });
+    expect(mock.callsFor("verifierTreeSkip.upsert")).toHaveLength(1);
+
+    mock.on("tree.findUnique", () => null);
+    await expect(
+      stores.lifecycle.skipNearbyTree(
+        { callerId: "verifier-1", treeId: "missing" },
+        NOW,
+      ),
+    ).resolves.toMatchObject({
+      ok: false,
+      failure: "not_found",
+      status: 404,
+    });
+    expect(mock.callsFor("verifierTreeSkip.upsert")).toHaveLength(1);
+  });
+
   it("editTreeInfo guards planterId, archivedAt: null, and editable statuses", async () => {
     const mock = createPrismaMock();
     mock.on("tree.findUnique", () => ({

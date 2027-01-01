@@ -37,6 +37,26 @@ export type UpdateTreeLocationPrivacySchema = z.infer<
   typeof updateTreeLocationPrivacySchema
 >;
 
+export const SKIP_NEARBY_TREE_REASONS = [
+  "UNREACHABLE",
+  "BARRIER",
+  "PRIVATE_PROPERTY",
+  "OTHER",
+] as const;
+
+export type SkipNearbyTreeReason = (typeof SKIP_NEARBY_TREE_REASONS)[number];
+
+export const skipNearbyTreeSchema = z.object({
+  accessToken: z.string().min(1),
+  treeId: z.string().min(1),
+  reason: z
+    .enum(SKIP_NEARBY_TREE_REASONS)
+    .optional()
+    .default("UNREACHABLE"),
+});
+
+export type SkipNearbyTreeSchema = z.infer<typeof skipNearbyTreeSchema>;
+
 export const recommendTreeSchema = z.object({
   accessToken: z.string().min(1),
   latitude: z.number().finite().min(-90).max(90),

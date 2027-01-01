@@ -49,6 +49,12 @@ export type EditableTreeStatus = "PLANTED" | "LISTED";
 
 export type VerifiableTreeStatus = "LISTED" | "VERIFYING";
 
+export type SkipNearbyTreeReason =
+  | "UNREACHABLE"
+  | "BARRIER"
+  | "PRIVATE_PROPERTY"
+  | "OTHER";
+
 export type TreeFailureCode =
   | "not_found"
   | "forbidden"

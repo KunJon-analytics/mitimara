@@ -11,6 +11,7 @@ export function createTreeLifecycle(deps: TreeDeps): TreeLifecycle {
     createTree: lifecycle.createTree,
     updateLocationPrivacy: lifecycle.updateLocationPrivacy,
     editTreeInfo: lifecycle.editTreeInfo,
+    skipNearbyTree: lifecycle.skipNearbyTree,
     authorizeEvidenceUpload: lifecycle.authorizeEvidenceUpload,
     authorizeVerificationUpload: lifecycle.authorizeVerificationUpload,
     addTreeEvidence: lifecycle.addTreeEvidence,

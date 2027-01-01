@@ -26,6 +26,7 @@ import type {
   MilestoneScreeningContext,
   OpenSurvivalWindowsResult,
   ReportResolvedEventData,
+  SkipNearbyTreeReason,
   TreeAdminCaller,
   TreeCaller,
   TreeConfig,
@@ -93,6 +94,14 @@ export type TreeLifecycleStorePort = Readonly<{
     },
     now: Date,
   ): Promise<TreeResult<{ treeId: string; updatedAt: Date }>>;
+  skipNearbyTree(
+    input: {
+      callerId: string;
+      treeId: string;
+      reason?: SkipNearbyTreeReason;
+    },
+    now: Date,
+  ): Promise<TreeResult<{ treeId: string }>>;
   getEvidenceAuthSnapshot(
     treeId: string,
     now?: Date,
@@ -426,6 +435,10 @@ export type TreeLifecycle = Readonly<{
   editTreeInfo(
     caller: TreeCaller,
     input: { treeId: string; additionalInfo?: string },
+  ): Promise<TreeResult<{ treeId: string }>>;
+  skipNearbyTree(
+    caller: TreeCaller,
+    input: { treeId: string; reason?: SkipNearbyTreeReason },
   ): Promise<TreeResult<{ treeId: string }>>;
   authorizeEvidenceUpload(
     caller: TreeCaller,

@@ -1,4 +1,5 @@
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
+import { indexTreeLocation } from "@/lib/geo/h3";
 import { isDuplicatePhash } from "@/lib/media/rules";
 import {
   HIGH_RISK_JURY_WARNINGS,
@@ -880,6 +881,10 @@ export function createInMemoryMilestoneStore(
         const verificationId = state.nextId("mver", (candidate) =>
           state.milestoneVerifications.has(candidate),
         );
+        const verifierH3Res7 = indexTreeLocation(
+          input.latitude,
+          input.longitude,
+        ).h3Res7;
         const verificationRecord: InMemoryMilestoneVerification = {
           id: verificationId,
           milestoneId: milestone.id,
@@ -888,6 +893,7 @@ export function createInMemoryMilestoneStore(
           treeIsAuthentic: input.isAuthentic,
           verifierLatitude: input.latitude,
           verifierLongitude: input.longitude,
+          verifierH3Res7,
           distanceMeters: input.distanceMeters,
           stakeDebited: stake,
           additionalInfo: input.additionalInfo ?? null,

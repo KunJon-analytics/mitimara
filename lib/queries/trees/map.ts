@@ -1,5 +1,5 @@
 import { treeLogicConfig } from "@/config/rules";
-import { getPublicLocation } from "@/lib/geo/h3";
+import { getDiscoveryCells, getPublicLocation } from "@/lib/geo/h3";
 import {
   DEFAULT_TREES_RADIUS_KM,
   buildGeoWhereFilter,
@@ -193,6 +193,7 @@ export async function queryNearbyTree(
 
   try {
     const maxDistanceKm = treeLogicConfig.maxVerifierDistance;
+    const discoveryCells = getDiscoveryCells(latitude, longitude);
     const box = computeGeoBoundingBox(latitude, longitude, maxDistanceKm);
 
     const trees = (await db.tree.findMany({
@@ -211,7 +212,15 @@ export async function queryNearbyTree(
             verifications: { none: { verifierId: userId } },
           },
         },
-        ...buildGeoWhereFilter(box),
+        AND: [
+          {
+            OR: [
+              { h3Res7: { in: discoveryCells } },
+              { h3Res7: null, ...buildGeoWhereFilter(box) },
+            ],
+          },
+          { verifierSkips: { none: { verifierId: userId } } },
+        ],
       },
       select: {
         localBounty: {

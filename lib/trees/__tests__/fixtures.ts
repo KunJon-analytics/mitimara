@@ -448,6 +448,15 @@ export function createPrismaMock(): PrismaMock {
       "updateMany",
       "count",
     ],
+    verifierTreeSkip: [
+      "findUnique",
+      "findFirst",
+      "findMany",
+      "create",
+      "update",
+      "upsert",
+      "deleteMany",
+    ],
     juryAssignment: [
       "findUnique",
       "findFirst",
