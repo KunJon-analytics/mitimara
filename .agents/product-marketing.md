@@ -104,7 +104,7 @@
 *Guardrail:* **Pi KYC proves personhood, not honesty or proximity.** KYC'd-Pioneer identity resists Sybil farming, but every physical claim still requires locked GPS coordinates, fresh photo evidence, nearby checks, and stakes.
 
 **1. Proof stays pinned to the ground.**
-**Pi KYC proves personhood, not honesty or proximity.** Every tree claim requires locked GPS coordinates, live photo or video evidence, and nearby physical confirmation within 50 m (up to 100 m when GPS accuracy is worse than 25 m); rural and stalled cases escalate to a blind Steward Jury.
+Every tree claim requires locked GPS coordinates, live photo or video evidence, and nearby physical confirmation within 50 m (up to 100 m when GPS accuracy is worse than 25 m); rural and stalled cases escalate to a blind Steward Jury.
 *Costs us:* Slower onboarding and fewer raw tree counts than self-reported apps because unverified claims stay stalled and out-of-area users cannot rubber-stamp remotely.
 
 **2. You see the exact math before you stake.**

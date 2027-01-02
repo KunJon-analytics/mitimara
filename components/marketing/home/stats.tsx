@@ -47,7 +47,7 @@ const waysToTakePart = [
   },
   {
     title: "Guard a hex",
-    detail: `${hexRange} guards your neighborhood on the Living Grid and earns the Hex Guardian badge.`,
+    detail: `${hexRange} guards your neighborhood on the Living Grid and earns the Hex Pi Guardian badge.`,
     icon: Hexagon,
   },
   {

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export type AuthGateProps = {
   title?: string;
-  description: string;
+  description?: string;
   redirect?: string;
   referral?: string;
   requireAdmin?: boolean;
@@ -45,7 +45,7 @@ function DefaultAuthGateSkeleton({ className }: { className?: string }) {
 
 export function AuthGate({
   title = "Sign in to continue",
-  description,
+  description = "Sign in with Pi to unlock this page.",
   redirect,
   referral,
   requireAdmin = false,

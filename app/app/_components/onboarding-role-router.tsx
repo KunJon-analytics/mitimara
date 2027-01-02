@@ -47,12 +47,12 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
   },
   {
     role: "SPONSOR",
-    href: "/donate",
+    href: "/app/trees?view=map&mode=adopt-hex",
     title: "Fund Local Growth",
-    description: `Apartment-friendly; adopt a verified tree (${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi) or neighborhood hex (${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi), back open 70/5/5/20 Pi pools, or run a Sponsor Grove.`,
+    description: `Apartment-friendly; adopt a verified tree (${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi) or neighborhood grid cell (${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi), back open 70/5/5/20 Pi pools, or run a Sponsor Grove.`,
     icon: HeartHandshake,
-    secondaryHref: "/app/local-bounty",
-    secondaryLabel: "Browse local tree drives",
+    secondaryHref: "/app/groves",
+    secondaryLabel: "Explore Sponsor Groves",
   },
 ];
 

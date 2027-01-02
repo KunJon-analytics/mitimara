@@ -104,8 +104,10 @@ describe("Phase 5 discovery navigation", () => {
     expect(onboarding).toContain("70/5/5/20");
     expect(onboarding).toContain("Sponsor Grove");
     expect(onboarding).toMatch(/adopt a verified tree/i);
-    expect(onboarding).toContain('href: "/donate"');
-    expect(onboarding).toContain('secondaryHref: "/app/local-bounty"');
+    expect(onboarding).toContain(
+      'href: "/app/trees?view=map&mode=adopt-hex"',
+    );
+    expect(onboarding).toContain('secondaryHref: "/app/groves"');
   });
 
   it("keeps adoptable ranges within configured bounds", () => {

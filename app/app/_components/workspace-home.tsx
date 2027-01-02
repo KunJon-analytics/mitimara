@@ -89,8 +89,6 @@ export default function WorkspaceHome() {
 
   return (
     <AuthGate
-      title="Sign in with Pi to track your progress"
-      description="Field teams and zero-land Pioneers: plant trees, check trees nearby, adopt trees or grid cells, and back groves. Sign in with Pi to see your points, trees, and referrals in one place."
       unauthenticatedFallback={<WorkspaceAuthGate />}
       loadingFallback={<WorkspaceLoadingFallback username="there" />}
     >

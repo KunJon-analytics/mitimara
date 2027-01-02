@@ -71,8 +71,10 @@ function progressPercent(grove: GroveSummary): number {
 
 export default async function PublicGrovesPage() {
   let groves: GroveSummary[] = [];
+  let grovesLoaded = false;
   try {
     groves = await getPublicGroves(60);
+    grovesLoaded = true;
   } catch (error) {
     console.error("PUBLIC_GROVES_LOAD_ERROR", error);
   }
@@ -82,7 +84,7 @@ export default async function PublicGrovesPage() {
       <JsonLd
         data={buildGrovesDirectoryJsonLd(
           env.NEXT_PUBLIC_APP_URL,
-          groves.length,
+          grovesLoaded ? groves.length : undefined,
         )}
       />
       <section className="border-b border-border bg-background">
