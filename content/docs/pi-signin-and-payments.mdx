@@ -1,14 +1,15 @@
 ---
 title: "Pi Sign-In and Payments"
 publishedAt: "2026-12-28"
-summary: "Pi Browser native SDK versus external-browser Pi Sign-In OAuth, which Pi Payments run inside Pi Browser, live inbound Pi streams split 70/5/5/20, public Explorer transparency, and planned streams not yet live."
+updatedAt: "2027-01-02"
+summary: "Pi Browser native SDK versus external-browser Pi Sign-In OAuth, which Pi Payments run inside Pi Browser, live inbound Pi streams split 70/5/5/20 including Adopt-a-Tree and Adopt-a-Hex, public Explorer transparency, and feature-flagged Pi.Ads rewarded credits pending Pi Core Team approval."
 order: "5"
 category: "Platform"
 ---
 
 # Pi Sign-In and Payments
 
-{siteName} meets Pioneers where they already are: inside the Pi Browser, and now in any ordinary browser through Pi Sign-In. This page states exactly which authenticated actions work in each browser, which Pi Payments are live today, and which revenue streams are still planned.
+{siteName} meets Pioneers where they already are: inside the Pi Browser, and now in any ordinary browser through Pi Sign-In. This page states exactly which authenticated actions work in each browser, which Pi Payments are live today, and which streams are feature-flagged or still planned.
 
 ## Two Ways to Sign In
 
@@ -25,17 +26,27 @@ With Pi Sign-In in any browser you can:
 - Browse the live [Trees Map](/trees), [Revenue Pots](/revenue-pots), [Blog](/blog), and these [Docs](/docs).
 - Chat with Mara Assistant as a signed-in User.
 
-On-chain Pi Payments still run inside the Pi Browser. If an external-browser User starts a payment flow — a donation, a 1 Pi subscription, Local Bounty funding, an Epoch payout claim, or a Survival Escrow tranche claim — {siteName} directs them into the Pi Browser to complete it. Reading and asking work anywhere; paying happens in Pi Browser.
+On-chain Pi Payments still run inside the Pi Browser. If an external-browser User starts a payment flow — a donation, a 1 Pi subscription, Local Bounty funding, a Tree or Hex adoption, an Epoch payout claim, a Survival Escrow tranche claim, or an Adoption Bonus claim — {siteName} directs them into the Pi Browser to complete it. Reading and asking work anywhere; paying happens in Pi Browser.
 
 ## Live Pi Payments
 
-Inbound Pi Payments today come from three live flows:
+Inbound Pi Payments today come from five live flows:
 
 - **Donations** via `/donate` split **100%** along **70 / 5 / 5 / 20** across the Planter / Verifier Rewards Pot, the Community Policing Rewards Pot, the Referral Rewards Pot, and the Platform Development Pot. Donations do **not** grant operational points: there is no "100 points per Pi" exchange on donations. Points-per-Pi applies only to the Supporter subscription below.
 - **1 Pi Supporter subscriptions** split **100%** along **70 / 5 / 5 / 20** like donations, and grant the subscriber +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations — with 0 Epoch Shares. See [Points and Rewards](/docs/points-and-rewards).
 - **Local Bounty deposits** deduct a **10%** deposit tax that routes into the same **70 / 5 / 5 / 20** Revenue Pots, while the remaining **90%** net escrow funds the bounty's payouts. See [Local Bounties and Escrow](/docs/local-bounties-and-escrow).
+- **Adopt-a-Tree (`ADOPT_TREE`)** payments of **1–5 Pi** from a User other than the Tree's planter. **10%** routes to the open Revenue Pots and **90%** funds a planter survival bonus across the Tree's remaining unverified `SURVIVAL_90D` and `SURVIVAL_365D` checks (100% to open Revenue Pots if the Tree is already `MATURED`). Multiple co-adopters are allowed; the earliest active adopter earns the First Guardian badge. See [Groves and Adoption](/docs/groves-and-adoption).
+- **Adopt-a-Hex (`ADOPT_HEX`)** payments of **5–20 Pi** for Res-8 neighborhood guardianship. **100%** routes to the open Revenue Pots, and active guardians display the Hex Pi Guardian badge. See [Groves and Adoption](/docs/groves-and-adoption).
 
-Outbound Pi Payments leave the platform for Epoch payout claims and Survival Escrow tranche claims. Those claims complete inside Pi Browser, then settle on-chain.
+Outbound Pi Payments leave the platform for Epoch payout claims, Survival Escrow tranche claims, and **Adoption Bonuses (`ADOPTION_BONUS`)** claimed by planters when a Tree's survival bonus unlocks. Those claims complete inside Pi Browser, then settle on-chain.
+
+## Feature-Flagged Pi.Ads Rewarded Credits
+
+Pi.Ads rewarded credits are **implemented behind the `PI_ADS_ENABLED` / `NEXT_PUBLIC_PI_ADS_ENABLED` feature flag** (default off). They are **pending Pi Core Team approval in Portal -> Dev Ad Network** and must not be treated as active monetization until that approval is granted.
+
+- **Client check:** the client requires `nativeFeaturesList().includes("ad_network")` and a completed rewarded ad before calling the reward verification endpoint.
+- **Server verification:** every reward calls `GET /v2/ads_network/status/{adId}` and requires `mediator_ack_status === "granted"` for the same `adId`. Flag-off, failed, revoked, pending, mismatched, or replayed results grant zero credits.
+- **Reward:** either **+2 operational Ecosystem Points** (respecting the 500-point soft cap) or **+1 free AI Tree Recommendation**, capped at **3 per UTC day**, with **0 Epoch Shares** and **0 Policing Points**. See [Points and Rewards](/docs/points-and-rewards).
 
 ## Public Transparency on the Pi Explorer
 
@@ -43,12 +54,10 @@ Every inbound and outbound Pi Payment is a real Pi Network transfer. Balances at
 
 ## Planned Streams — Not Live Yet
 
-The following are **planned future streams and are NOT live yet**. They appear here so evaluators can distinguish roadmap items from shipped behavior:
+The following are **planned future streams and are NOT live yet** (or are feature-flagged pending external approval). They appear here so evaluators can distinguish roadmap items from shipped behavior:
 
-- **Pi Ads** — advertising revenue integration for the Revenue Pots. Not live.
-- **Adopt-a-Tree** — sponsorship of individual Trees with milestone updates. Not live.
-- **Sponsor Groves** — organization and community grove sponsorships. Not live.
-- **Carbon credit integration** — connecting verified plantings to carbon markets. Not live.
+- **Pi Ads monetization** — feature-flagged rewarded operational credits are implemented, but Pi.Ads is not active and no ad revenue is claimed until Pi Core Team approval in Portal -> Dev Ad Network. Rewarded credits are non-dilutive operational credits only and do not fund the Revenue Pots.
+- **Carbon credit integration** — connecting verified plantings to third-party certified carbon markets. Not live; {siteName} issues a verified reforestation ledger, not certified carbon credits.
 - **Event sponsorships** — sponsored planting events. Not live.
 
 Until a stream is announced as live, assume no money moves through it.
@@ -64,6 +73,7 @@ See the [Blog](/blog) for plain-English guides, and this reference section for t
 
 ## Related Reference
 
-- [Points and Rewards](/docs/points-and-rewards) — where inbound Pi goes and how Epoch Shares settle.
+- [Groves and Adoption](/docs/groves-and-adoption) — Adopt-a-Tree, Adopt-a-Hex, Sponsor Groves, audit pack, and embed widget rules.
+- [Points and Rewards](/docs/points-and-rewards) — where inbound Pi goes, how Epoch Shares settle, and feature-flagged rewarded ad credits.
 - [Local Bounties and Escrow](/docs/local-bounties-and-escrow) — bounty deposits and Survival Escrow tranche claims.
 - [Roadmap](/roadmap) — shipped releases and upcoming milestones.

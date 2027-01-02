@@ -21,6 +21,7 @@ import { MetricTile, StatusBadge } from "@/components/app/operate-primitives";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import { ShareGroveButton } from "@/components/groves/share-grove-button";
 import { DynamicMapWithRadius } from "@/components/map/dynamic-maps";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,6 +32,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
+import { env } from "@/env.mjs";
 import { formatDate } from "@/lib/app/format";
 import { getLocalBountyStatusMeta } from "@/lib/app/status-mappers";
 import {
@@ -39,6 +41,7 @@ import {
 } from "@/lib/geo/h3";
 import type { GroveDetail, GroveLinkedBounty } from "@/lib/groves/types";
 import { getPublicGroveBySlug } from "@/lib/queries";
+import { buildGroveJsonLd } from "@/lib/seo/json-ld";
 import { BountyModeBadge } from "@/app/app/(geo-needed)/local-bounty/_components/bounty-mode-badge";
 
 export const revalidate = 300;
@@ -152,6 +155,23 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
 
   return (
     <div className="flex w-full flex-col">
+      {grove.isPublic ? (
+        <JsonLd
+          data={buildGroveJsonLd(
+            {
+              slug: grove.slug,
+              name: grove.name,
+              orgName: grove.orgName,
+              description: grove.description,
+              plantingTarget: grove.plantingTarget,
+              centerLatitude: grove.centerLatitude,
+              centerLongitude: grove.centerLongitude,
+              metrics: grove.metrics,
+            },
+            env.NEXT_PUBLIC_APP_URL,
+          )}
+        />
+      ) : null}
       <section className="border-b border-border bg-background">
         <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
           <Breadcrumbs
