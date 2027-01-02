@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { ArrowDown, ArrowRight, Check } from "lucide-react";
+import { ArrowDown, Check } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import PaymentButton from "@/components/payments/payment-button";
 import { adoptionConfig, verificationV2Config } from "@/config/rules";
 
 const treeRange = `${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi`;
@@ -41,36 +39,21 @@ export function DonateHero() {
               survival escrow prove the work.
             </p>
 
-            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-              <PaymentButton
-                purpose="donate"
-                variant="pi"
-                size="lg"
-                className="w-full sm:w-auto"
-                buttonText="Fund Open Pi Pools"
-              />
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto"
+            <div className="flex flex-col gap-1 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
+              <Link
+                href="#adopt"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <Link href="#adopt">
-                  Adopt a Tree or Hex
-                  <ArrowDown className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="w-full sm:w-auto"
+                Adopt a Tree or Cell
+                <ArrowDown className="size-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="#one-time-impact"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <Link href="/groves">
-                  Sponsor a Grove
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
+                Donate or 1 Pi Supporter
+                <ArrowDown className="size-4" aria-hidden="true" />
+              </Link>
             </div>
           </div>
 

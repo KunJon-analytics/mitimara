@@ -65,6 +65,7 @@ type AdoptTreeSheetProps = {
   triggerLabel?: string;
   triggerVariant?: ButtonProps["variant"];
   onAdopted?: () => void;
+  hideIfSelfPlanter?: boolean;
   zoneCode?: string | null;
   countryCode?: string | null;
 };
@@ -98,6 +99,14 @@ export function AdoptTreeSheet(props: AdoptTreeSheetProps) {
         className="min-h-11"
       />
     );
+  }
+
+  if (
+    session.isLoggedIn &&
+    session.id === props.planterId &&
+    props.hideIfSelfPlanter
+  ) {
+    return null;
   }
 
   if (session.id === props.planterId) {

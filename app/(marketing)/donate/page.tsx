@@ -10,6 +10,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { env } from "@/env.mjs";
+import { getRecentVerifiedTrees } from "@/lib/queries";
 import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { AdoptionDiscovery } from "./_components/adoption-discovery";
 import { DonateHero } from "./_components/donate-hero";
@@ -18,7 +19,7 @@ import { PointsSystemExplainer } from "./_components/points-system-explainer";
 import { TransparencySection } from "./_components/transparency-section";
 import { DonationOptions } from "./_components/donation-options";
 
-export const revalidate = 18000;
+export const revalidate = 300;
 
 const donateTitle = "Fund Real Trees With Pi";
 const donateDescription =
@@ -63,7 +64,9 @@ export default function DonatePage() {
       />
       <DonateHero />
 
-      <AdoptionDiscovery />
+      <Suspense fallback={<AdoptionDiscovery trees={[]} />}>
+        <AdoptionDiscoveryWithTrees />
+      </Suspense>
 
       <DonationOptions />
 
@@ -76,6 +79,11 @@ export default function DonatePage() {
       <TransparencySection />
     </div>
   );
+}
+
+async function AdoptionDiscoveryWithTrees() {
+  const trees = await getRecentVerifiedTrees(4).catch(() => []);
+  return <AdoptionDiscovery trees={trees} />;
 }
 
 function ImpactStatsSkeleton() {

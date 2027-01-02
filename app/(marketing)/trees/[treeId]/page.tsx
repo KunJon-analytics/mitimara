@@ -2,16 +2,10 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Calendar,
-  Target,
-  TreeDeciduous,
-  User,
-} from "lucide-react";
+import { ArrowLeft, Calendar, Target, User } from "lucide-react";
 
 import { VerificationTable } from "@/app/app/tree/[treeId]/_component/verification-table";
+import { AdoptTreeSheet } from "@/components/adoptions/adopt-tree-sheet";
 import {
   TreeGuardiansPanel,
   type TreeGuardianTimelapseStage,
@@ -28,7 +22,6 @@ import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import { DynamicTreeMap } from "@/components/map/dynamic-maps";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Empty,
@@ -347,12 +340,18 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
 
               <div className="flex flex-wrap items-center gap-3">
                 {isAdoptable ? (
-                  <Button asChild variant="pi" className="min-h-11">
-                    <a href="#tree-guardians">
-                      <TreeDeciduous className="size-4" aria-hidden="true" />
-                      <span>Adopt this Tree</span>
-                    </a>
-                  </Button>
+                  <AdoptTreeSheet
+                    treeId={tree.id}
+                    treeName={treeName}
+                    planterId={tree.planter.id}
+                    remainingStages={remainingStages}
+                    isAdoptable={isAdoptable}
+                    triggerLabel="Adopt this Tree"
+                    triggerVariant="pi"
+                    hideIfSelfPlanter
+                    zoneCode={tree.zoneCode}
+                    countryCode={tree.countryCode ?? null}
+                  />
                 ) : null}
                 <PublicTreeActions
                   treeId={tree.id}
@@ -565,6 +564,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
             timelapse={timelapse}
             zoneCode={tree.zoneCode}
             countryCode={tree.countryCode ?? null}
+            canVerifyStage={canVerifyStage || tree.status === "PLANTED"}
           />
         </div>
       </section>
@@ -596,17 +596,6 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
               <ArrowLeft className="size-4" aria-hidden="true" />
               <span>Back to Trees Map</span>
             </Link>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild variant="pi" className="min-h-11">
-                <Link href="/donate">
-                  <span>Donate Pi</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="min-h-11">
-                <Link href="/revenue-pots">Open Pi Pools</Link>
-              </Button>
-            </div>
           </div>
         </div>
       </section>
