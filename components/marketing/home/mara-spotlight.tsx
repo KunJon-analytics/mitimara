@@ -42,7 +42,12 @@ export default function MaraSpotlight() {
           </div>
 
           <div className="mt-auto flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <Button type="button" onClick={handleAskMara}>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={handleAskMara}
+            >
               Ask Mara
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>

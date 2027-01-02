@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   ArrowRight,
@@ -11,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { InfoPopover } from "@/components/app/info-surface";
 import {
   epochEconomyConfig,
   epochShareWeights,
@@ -37,12 +40,68 @@ export default function QuickLinks() {
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
       <section aria-labelledby="field-actions-heading" className="flex flex-col gap-3">
-        <h2
-          id="field-actions-heading"
-          className="font-sans text-xl font-semibold leading-none tracking-[-0.015em] text-foreground"
-        >
-          Field actions
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="field-actions-heading"
+            className="font-sans text-xl font-semibold leading-none tracking-[-0.015em] text-foreground"
+          >
+            Field actions
+          </h2>
+          <InfoPopover
+            label="How field action stakes and shares work"
+            title="Stakes, refills, and Pi shares"
+            triggerLabel="Stakes & shares"
+            docsHref="/docs/verification-and-survival"
+            docsLabel="Verification and survival"
+            align="end"
+          >
+            <div className="flex flex-col gap-1">
+              <p className="font-medium text-foreground">Plant a Tree</p>
+              <p>
+                Set aside{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {trustTierConfig.baseStakes.PLANTING} operational points
+                </span>{" "}
+                (your trust level can change this). When neighbors confirm your
+                tree, you get the points back,{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  +{operationalPointsConfig.plantingRefill} points
+                </span>
+                , and{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {epochShareWeights.planting} planting shares
+                </span>{" "}
+                for the {epochEconomyConfig.epochDurationDays}-day payout
+                cycle.
+              </p>
+            </div>
+            <div className="flex flex-col gap-1">
+              <p className="font-medium text-foreground">Verify a Tree</p>
+              <p>
+                Set aside{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {trustTierConfig.baseStakes.LOCAL_VERIFY} operational points
+                </span>{" "}
+                (your trust level can change this). Walk within{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {verificationV2Config.maxPhysicalVerifyMeters} m
+                </span>{" "}
+                of the tree and take a fresh photo. When your check agrees with
+                other neighbors, you get the points back,{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  +{operationalPointsConfig.verifyRefill} point
+                </span>
+                , and{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {epochShareWeights.localVerifyPlanting} check shares (
+                  {epochShareWeights.localVerifySurvival} on survival checks)
+                </span>{" "}
+                for the {epochEconomyConfig.epochDurationDays}-day payout
+                cycle.
+              </p>
+            </div>
+          </InfoPopover>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Link
             href="/app/plant-tree"
@@ -66,20 +125,7 @@ export default function QuickLinks() {
               />
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Set aside{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {trustTierConfig.baseStakes.PLANTING} operational points
-              </span>{" "}
-              (your trust level can change this). When neighbors confirm your
-              tree, you get the points back,{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                +{operationalPointsConfig.plantingRefill} points
-              </span>
-              , and{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {epochShareWeights.planting} planting shares
-              </span>{" "}
-              for the {epochEconomyConfig.epochDurationDays}-day payout cycle.
+              Pin a real tree with live photos to earn Pi shares.
             </p>
           </Link>
 
@@ -105,38 +151,10 @@ export default function QuickLinks() {
               />
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Set aside{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {trustTierConfig.baseStakes.LOCAL_VERIFY} operational points
-              </span>{" "}
-              (your trust level can change this). Walk within{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {verificationV2Config.maxPhysicalVerifyMeters} m
-              </span>{" "}
-              of the tree and take a fresh photo. When your check agrees with
-              other neighbors, you get the points back,{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                +{operationalPointsConfig.verifyRefill} point
-              </span>
-              , and{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {epochShareWeights.localVerifyPlanting} check shares (
-                {epochShareWeights.localVerifySurvival} on survival checks)
-              </span>{" "}
-              for the {epochEconomyConfig.epochDurationDays}-day payout cycle.
+              Walk within {verificationV2Config.maxPhysicalVerifyMeters} m of a nearby tree and snap a fresh photo.
             </p>
           </Link>
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Want the exact rules? Read{" "}
-          <Link
-            href="/docs/verification-and-survival"
-            className="font-medium text-foreground underline underline-offset-2"
-          >
-            Verification and survival
-          </Link>
-          .
-        </p>
       </section>
 
       <section aria-labelledby="workspace-links-heading" className="flex flex-col gap-3">

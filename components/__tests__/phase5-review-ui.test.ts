@@ -15,12 +15,13 @@ describe("Phase 5 tri-model review UI polish guards", () => {
     expect(source).toContain('<Target className="size-4" aria-hidden="true" />');
   });
 
-  it("exposes a first-screen Adopt this Tree CTA linking to the guardians section", () => {
+  it("exposes a first-screen Adopt this Tree CTA that opens the adoption sheet", () => {
     const source = read("app/(marketing)/trees/[treeId]/page.tsx");
+    expect(source).toContain("AdoptTreeSheet");
     expect(source).toContain("Adopt this Tree");
-    expect(source).toContain('href="#tree-guardians"');
     expect(source).toContain('id="tree-guardians"');
     expect(source).toContain("isAdoptable ? (");
+    expect(source).not.toContain('href="#tree-guardians"');
   });
 
   it("lets sponsors choose Light or Dark theme for the copied preview embed snippet", () => {

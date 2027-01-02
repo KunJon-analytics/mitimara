@@ -139,7 +139,7 @@ describe("TreeGuardiansPanel guards", () => {
     expect(source).toContain('<Badge variant="pi">');
     expect(source).toContain("ProofCardShareButton");
     expect(source).toContain("AdoptTreeSheet");
-    expect(source).toContain('triggerVariant="pi"');
+    expect(source).toContain('triggerVariant="outline"');
     expect(source).toContain("isPublicExactPin={false}");
     expect(source).not.toContain("latitude");
     expect(source).not.toContain("longitude");

@@ -1,14 +1,8 @@
 import Link from "next/link";
-import { ArrowUpRight, Eye, FileCode2, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Eye, FileCode2, ShieldCheck } from "lucide-react";
 
-import PaymentButton from "@/components/payments/payment-button";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  operationalPointsConfig,
-  subscriptionConfig,
-} from "@/config/rules";
 import { siteConfig } from "@/config/site";
 import { env } from "@/env.mjs";
 import { getSiteStats } from "@/lib/queries";
@@ -99,12 +93,15 @@ export async function TransparencySection() {
                   </p>
                 </div>
               </div>
-              <Button asChild variant="outline" className="shrink-0">
-                <Link href={explorerHref} target="_blank" rel="noreferrer">
-                  View Explorer
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
+              <Link
+                href={explorerHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                View Explorer
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </Link>
             </li>
 
             <li className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -123,9 +120,13 @@ export async function TransparencySection() {
                   </p>
                 </div>
               </div>
-              <Button asChild variant="outline" className="shrink-0">
-                <Link href="/app/verify-tree">Join Checkers</Link>
-              </Button>
+              <Link
+                href="/app/verify-tree"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Verify nearby
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </li>
 
             <li className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -143,50 +144,18 @@ export async function TransparencySection() {
                   </p>
                 </div>
               </div>
-              <Button asChild variant="outline" className="shrink-0">
-                <Link
-                  href={siteConfig.links.github}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View on GitHub
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
+              <Link
+                href={siteConfig.links.github}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                GitHub
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </Link>
             </li>
           </ul>
         </div>
-
-        <Card className="mt-10 flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div className="flex flex-col gap-1.5">
-            <h3 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              Fund real trees on Pi Mainnet
-            </h3>
-            <p className="max-w-[50ch] text-sm leading-relaxed text-muted-foreground">
-              Send a one-time gift to the open pools, or add{" "}
-              {operationalPointsConfig.supporterDurationDays} days of Supporter
-              perks for a one-time {subscriptionConfig.fee} Pi payment.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:shrink-0 sm:flex-row">
-            <PaymentButton
-              purpose="subscribe"
-              variant="default"
-              size="lg"
-              className="w-full sm:w-auto"
-              buttonText="Add 30-Day Supporter"
-            />
-            <PaymentButton
-              purpose="donate"
-              variant="pi"
-              size="lg"
-              className="w-full sm:w-auto"
-              buttonText="Donate 10 Pi"
-              defaultAmount={10}
-            />
-          </div>
-        </Card>
       </div>
     </section>
   );

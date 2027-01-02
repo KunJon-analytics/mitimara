@@ -1,18 +1,24 @@
 import Link from "next/link";
-import { ArrowRight, Hexagon, TreeDeciduous } from "lucide-react";
+import { ArrowRight, Hexagon, MapPin, TreeDeciduous } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { adoptionConfig } from "@/config/rules";
+import type { RecentVerifiedTree } from "@/lib/queries/types";
 
-export function AdoptionDiscovery() {
+type AdoptionDiscoveryProps = {
+  trees?: readonly RecentVerifiedTree[];
+};
+
+export function AdoptionDiscovery({ trees = [] }: AdoptionDiscoveryProps) {
   const treeRange = `${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi`;
   const hexRange = `${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi`;
   const treePotPct = Math.round(adoptionConfig.treePotFraction * 100);
   const treeEscrowPct = Math.round(adoptionConfig.treeEscrowFraction * 100);
 
   return (
-    <section id="adopt" className="border-b border-border bg-secondary/35">
+    <section id="adopt" className="scroll-mt-20 border-b border-border bg-secondary/35">
       <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <div className="mb-6 flex max-w-[62ch] flex-col gap-2">
           <h2 className="font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
@@ -24,6 +30,79 @@ export function AdoptionDiscovery() {
             with public proof and no legal ownership claim.
           </p>
         </div>
+
+        {trees.length > 0 ? (
+          <div className="mb-8 flex flex-col gap-4">
+            <h3 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
+              Ready to adopt right now
+            </h3>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {trees.slice(0, 4).map((tree) => {
+                const shortId = tree.id.slice(-6);
+                const imageUrl = tree.mediaEvidence[0]?.url;
+
+                return (
+                  <li key={tree.id} className="min-w-0">
+                    <Card className="flex h-full flex-col overflow-hidden">
+                      {imageUrl ? (
+                        <div className="border-b border-border bg-muted">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={imageUrl}
+                            alt={`Verified Tree #${shortId} planted by @${tree.planter.username}`}
+                            className="aspect-[16/10] w-full object-cover"
+                            loading="lazy"
+                          />
+                        </div>
+                      ) : null}
+                      <div className="flex flex-1 flex-col gap-2 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-serif text-lg font-semibold tracking-tight text-foreground tabular-nums">
+                            Tree #{shortId}
+                          </h4>
+                          <Badge variant="success">
+                            {tree.verificationBadge ?? "Verified"}
+                          </Badge>
+                        </div>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          @{tree.planter.username}
+                        </p>
+                        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <MapPin
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          {tree.isPublicExactPin ? (
+                            <span className="font-mono tabular-nums">
+                              {tree.latitude.toFixed(3)},{" "}
+                              {tree.longitude.toFixed(3)}
+                            </span>
+                          ) : (
+                            <span className="font-mono tabular-nums">
+                              {tree.zoneCode}
+                            </span>
+                          )}
+                        </p>
+                        <Link
+                          href={`/trees/${tree.id}`}
+                          className="mt-auto inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        >
+                          <span className="tabular-nums">
+                            Adopt from {adoptionConfig.treeMinPi} Pi
+                          </span>
+                          <ArrowRight
+                            className="size-4"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </div>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
 
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="flex flex-col justify-between gap-5 p-5 sm:p-6">
@@ -60,9 +139,9 @@ export function AdoptionDiscovery() {
               size="lg"
               className="min-h-11 w-full sm:w-auto sm:self-start"
             >
-              <Link href="/trees">
+              <Link href="/trees?stage=confirmed_planting">
                 <span className="tabular-nums">
-                  Adopt a Verified Tree ({treeRange})
+                  Browse verified trees ({treeRange})
                 </span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
@@ -103,7 +182,7 @@ export function AdoptionDiscovery() {
             >
               <Link href="/trees?view=map&mode=adopt-hex">
                 <span className="tabular-nums">
-                  Adopt a Neighborhood Hex ({hexRange})
+                  Pick a neighborhood cell ({hexRange})
                 </span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>

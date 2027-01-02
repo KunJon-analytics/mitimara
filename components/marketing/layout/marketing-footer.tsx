@@ -5,7 +5,6 @@ import { socialsConfig } from "@/config/socials";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { ModeToggle } from "@/components/common/mode-toggle";
-import PaymentButton from "@/components/payments/payment-button";
 import { BrandName } from "./brand-name";
 import { SocialIconButton } from "./social-icon-button";
 
@@ -84,12 +83,12 @@ export function MarketingFooter({ className }: Props) {
             © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
             Live on Pi Mainnet.
           </p>
-          <PaymentButton
-            purpose="donate"
-            variant="outline"
-            size="sm"
-            buttonText="Fund Trees With Pi"
-          />
+          <Link
+            href="/donate"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Adopt &amp; Fund
+          </Link>
         </div>
       </div>
     </footer>

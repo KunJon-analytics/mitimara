@@ -40,6 +40,7 @@ type TreeGuardiansPanelProps = {
   timelapse: readonly TreeGuardianTimelapseStage[];
   zoneCode: string | null;
   countryCode: string | null;
+  canVerifyStage?: boolean;
   className?: string;
 };
 
@@ -64,6 +65,7 @@ export function TreeGuardiansPanel({
   timelapse,
   zoneCode,
   countryCode,
+  canVerifyStage = false,
   className,
 }: TreeGuardiansPanelProps) {
   const { session } = useCurrentSession();
@@ -150,16 +152,18 @@ export function TreeGuardiansPanel({
               Neighbors backing this Tree&apos;s survival checks.
             </p>
           </div>
-          <ProofCardShareButton
-            kind="adoption"
-            adoptionScope="tree"
-            treeId={treeId}
-            label={treeName}
-            zoneCode={zoneCode}
-            countryCode={countryCode}
-            isPublicExactPin={false}
-            className="min-h-11"
-          />
+          {summary.activeCount > 0 ? (
+            <ProofCardShareButton
+              kind="adoption"
+              adoptionScope="tree"
+              treeId={treeId}
+              label={treeName}
+              zoneCode={zoneCode}
+              countryCode={countryCode}
+              isPublicExactPin={false}
+              className="min-h-11"
+            />
+          ) : null}
         </div>
 
         <dl className="grid gap-2 sm:grid-cols-3">
@@ -239,7 +243,7 @@ export function TreeGuardiansPanel({
               <div className="flex flex-col gap-1.5">
                 <Button
                   type="button"
-                  variant="pi"
+                  variant="outline"
                   className="min-h-11 w-full sm:w-auto"
                   disabled
                 >
@@ -266,14 +270,16 @@ export function TreeGuardiansPanel({
                     ? "Be the first Guardian"
                     : "Adopt this Tree"
                 }
-                triggerVariant="pi"
+                triggerVariant="outline"
                 zoneCode={zoneCode}
                 countryCode={countryCode}
               />
             )
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              This Tree is not open for adoption right now.
+              {canVerifyStage
+                ? "Adoption opens once 2 neighbors confirm this planting."
+                : "This Tree is not open for adoption right now."}
             </p>
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">

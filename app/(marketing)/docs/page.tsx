@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 
 import {
   defaultMetadata,
@@ -10,7 +9,6 @@ import {
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import { DocsDirectory } from "@/components/marketing/docs-directory";
 import { JsonLd } from "@/components/seo/json-ld";
-import { Button } from "@/components/ui/button";
 import { env } from "@/env.mjs";
 import { extractDocHeadings, getDocPosts } from "@/lib/content/utils";
 import { buildDocsDirectoryJsonLd } from "@/lib/seo/json-ld";
@@ -89,18 +87,6 @@ export default function DocsPage() {
         </div>
 
         <DocsDirectory docs={docs} />
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button asChild>
-            <Link href="/trees">
-              Explore Live Trees
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/blog">Read Field Guides</Link>
-          </Button>
-        </div>
       </div>
     </section>
   );

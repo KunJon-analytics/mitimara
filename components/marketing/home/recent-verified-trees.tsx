@@ -100,7 +100,7 @@ export async function RecentVerifiedTrees() {
                       href={`/trees/${tree.id}`}
                       className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     >
-                      See photos
+                      Inspect or adopt
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
                   </div>

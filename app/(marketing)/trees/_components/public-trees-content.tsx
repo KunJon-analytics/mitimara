@@ -91,9 +91,6 @@ export function PublicTreesContent({
             className="w-full sm:w-auto"
           />
         </Suspense>
-        <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
-          <Link href="/donate">Fund Trees With Pi</Link>
-        </Button>
       </div>
       <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
         <Link

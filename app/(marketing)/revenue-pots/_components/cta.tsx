@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 
 import { LoginButton } from "@/components/marketing/layout/login-button";
-import PaymentButton from "@/components/payments/payment-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -37,13 +36,9 @@ export default function CTA({ className }: { className?: string }) {
                 className="w-full sm:w-auto"
               />
             </Suspense>
-            <PaymentButton
-              purpose="donate"
-              variant="outline"
-              size="lg"
-              className="w-full sm:w-auto"
-              buttonText="Donate Pi"
-            />
+            <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+              <Link href="/donate">Adopt &amp; Fund</Link>
+            </Button>
           </div>
         </Card>
       </div>

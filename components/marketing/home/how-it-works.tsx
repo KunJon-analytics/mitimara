@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 
 import { StalledQuorumStrip } from "@/components/app/operate-primitives";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Tabs,
@@ -78,13 +77,6 @@ const stages: Stage[] = [
 
 export default function HowItWorks() {
   const [active, setActive] = React.useState<StageValue>("02");
-  const activeIndex = stages.findIndex((stage) => stage.value === active);
-  const currentIndex = activeIndex >= 0 ? activeIndex : 0;
-
-  const handleAdvance = () => {
-    const next = stages[(currentIndex + 1) % stages.length] ?? stages[0];
-    setActive(next.value);
-  };
 
   return (
     <section id="how-it-works" className="border-b border-border bg-background">
@@ -101,15 +93,6 @@ export default function HowItWorks() {
               days.
             </p>
           </div>
-
-          <Button
-            type="button"
-            onClick={handleAdvance}
-            className="w-full shrink-0 sm:w-auto"
-          >
-            Next step
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Button>
         </div>
 
         <Tabs

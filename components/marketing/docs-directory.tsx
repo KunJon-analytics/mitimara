@@ -98,12 +98,13 @@ export function DocsDirectory({ docs }: { docs: DocsDirectoryItem[] }) {
                   </p>
                 </div>
                 <div>
-                  <Button asChild variant="outline">
-                    <Link href={`/docs/${doc.slug}`}>
-                      Read Documentation
-                      <ArrowRight className="size-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
+                  <Link
+                    href={`/docs/${doc.slug}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    Read doc
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
                 </div>
               </Card>
             </li>
