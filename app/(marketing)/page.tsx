@@ -12,6 +12,7 @@ import {
   HomeAccountability,
 } from "@/components/marketing/home/home-accountability";
 import HowItWorks from "@/components/marketing/home/how-it-works";
+import MaraSpotlight from "@/components/marketing/home/mara-spotlight";
 import { RecentVerifiedTrees } from "@/components/marketing/home/recent-verified-trees";
 import { Stats } from "@/components/marketing/home/stats";
 import StatsSkeleton from "@/components/marketing/home/stats-skeleton";
@@ -44,6 +45,7 @@ export default async function Home() {
       <Suspense fallback={null}>
         <RecentVerifiedTrees />
       </Suspense>
+      <MaraSpotlight />
       <FAQs />
     </div>
   );

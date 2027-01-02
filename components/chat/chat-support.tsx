@@ -17,6 +17,7 @@ import useCurrentSession from "../providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { ChatComposer } from "./chat-composer";
 import { ChatMessageList } from "./chat-message-list";
+import { OPEN_MARA_EVENT } from "./events";
 
 // Mirrors DEFAULT_MARA_POLICY.maxMessageChars (4000) and
 // GUEST_MARA_POLICY.maxMessageChars (600) in lib/ai/rules/mara.ts without
@@ -80,6 +81,12 @@ export default function ChatSupport({
     ) {
       setIsOpen(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const handleOpenMara = () => setIsOpen(true);
+    window.addEventListener(OPEN_MARA_EVENT, handleOpenMara);
+    return () => window.removeEventListener(OPEN_MARA_EVENT, handleOpenMara);
   }, []);
 
   useEffect(() => {

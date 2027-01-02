@@ -178,40 +178,43 @@ export default function HowItWorks() {
 
         <div className="mt-8">
           <h3 className="font-serif text-xl font-semibold tracking-tight text-foreground">
-            Fund a tree, a neighborhood, or a Grove
+            Adopt a tree, guard a hex, or sponsor a Grove
           </h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Card className="flex flex-col gap-2 p-4">
               <h4 className="text-sm font-semibold text-foreground">
-                Adopt a tree
+                Adopt a Tree
               </h4>
               <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                Back an existing tree with {adoptionConfig.treeMinPi}–
-                {adoptionConfig.treeMaxPi} Pi. {treePotPct}% goes to open pools
-                and {treeEscrowPct}% backs the planter&apos;s survival checks.
+                Back an existing tree&apos;s survival checks with{" "}
+                {adoptionConfig.treeMinPi}–{adoptionConfig.treeMaxPi} Pi.{" "}
+                {treePotPct}% goes to open pools and {treeEscrowPct}% backs the
+                planter&apos;s survival bonus. The earliest supporter earns
+                First Guardian, with a dedication of up to{" "}
+                {adoptionConfig.maxDedicationLength} characters.
               </p>
               <Link
-                href="/trees"
+                href="/donate#adopt"
                 className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                Adopt a tree
+                Adopt a Tree
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             </Card>
             <Card className="flex flex-col gap-2 p-4">
               <h4 className="text-sm font-semibold text-foreground">
-                Adopt a neighborhood area
+                Guard a Hex on the Living Grid
               </h4>
               <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                {adoptionConfig.hexMinPi}–{adoptionConfig.hexMaxPi} Pi supports
-                one neighborhood area. 100% goes to open pools and active
-                guardians get a badge.
+                {adoptionConfig.hexMinPi}–{adoptionConfig.hexMaxPi} Pi guards
+                one neighborhood cell on the Living Grid. 100% funds open pools,
+                and active guardians earn the Hex Guardian badge.
               </p>
               <Link
                 href="/trees?view=map&mode=adopt-hex"
                 className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                Adopt a neighborhood area
+                Guard a Hex
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             </Card>
@@ -220,9 +223,10 @@ export default function HowItWorks() {
                 Sponsor a Grove
               </h4>
               <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                Group local tree drives under one public page for{" "}
-                {groveConfig.creationFeePi} Pi, with an audit pack and embed
-                widget.
+                Group local tree drives under one persistent public page, with a
+                Verified Impact Widget and audit pack. Requires Trust Score ≥{" "}
+                {groveConfig.minCreatorTrustScore} or Admin, with no Pi creation
+                fee.
               </p>
               <Link
                 href="/groves"

@@ -25,10 +25,10 @@ const navSections = [
     label: "Explore",
     links: [
       { href: "/", label: "Home" },
-      { href: "/trees", label: "Trees Map" },
-      { href: "/groves", label: "Sponsor Groves" },
+      { href: "/trees", label: "Living Grid" },
+      { href: "/groves", label: "Groves" },
       { href: "/revenue-pots", label: "Pi Pools" },
-      { href: "/donate", label: "Donate" },
+      { href: "/donate", label: "Adopt & Fund" },
     ],
   },
   {

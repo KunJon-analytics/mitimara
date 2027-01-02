@@ -53,10 +53,10 @@ describe("Phase 5 discovery navigation", () => {
       read("components/marketing/layout/marketing-nav-links.tsx"),
     ).toContain('{ href: "/groves", label: "Groves" }');
     expect(read("components/marketing/layout/marketing-menu.tsx")).toContain(
-      '{ href: "/groves", label: "Sponsor Groves" }',
+      '{ href: "/groves", label: "Groves" }',
     );
     expect(read("components/marketing/layout/marketing-footer.tsx")).toContain(
-      '<FooterLink href="/groves" label="Sponsor Groves" />',
+      '<FooterLink href="/groves" label="Groves" />',
     );
 
     const trees = read(

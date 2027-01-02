@@ -6,10 +6,10 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
-  { href: "/trees", label: "Trees" },
+  { href: "/trees", label: "Living Grid" },
   { href: "/groves", label: "Groves" },
   { href: "/revenue-pots", label: "Pi Pools" },
-  { href: "/donate", label: "Donate" },
+  { href: "/donate", label: "Adopt & Fund" },
   { href: "/blog", label: "Guides" },
   { href: "/docs", label: "Docs" },
 ] as const;

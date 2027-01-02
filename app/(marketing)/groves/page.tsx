@@ -105,19 +105,25 @@ export default async function PublicGrovesPage() {
                 legal land ownership.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild className="min-h-11">
-                <Link href="/app/groves">
-                  <Sprout className="size-4" aria-hidden="true" />
-                  Sponsor a Grove
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="min-h-11">
-                <Link href="/trees">
-                  Explore Trees
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
+            <div className="flex flex-col gap-2 lg:items-end">
+              <p className="max-w-[36ch] text-xs leading-relaxed text-muted-foreground lg:text-right">
+                Sponsor eligibility: Trust Score ≥{" "}
+                {groveConfig.minCreatorTrustScore} or Admin. No Pi creation fee.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button asChild className="min-h-11">
+                  <Link href="/app/groves">
+                    <Sprout className="size-4" aria-hidden="true" />
+                    Sponsor a Grove
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link href="/trees">
+                    Explore Trees
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
             </div>
           </div>
         </div>

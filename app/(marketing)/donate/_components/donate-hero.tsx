@@ -1,13 +1,19 @@
 import Link from "next/link";
-import { ArrowDown, Check } from "lucide-react";
+import { ArrowDown, ArrowRight, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import PaymentButton from "@/components/payments/payment-button";
-import { verificationV2Config } from "@/config/rules";
+import { adoptionConfig, verificationV2Config } from "@/config/rules";
+
+const treeRange = `${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi`;
+const hexRange = `${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi`;
+const treePotPct = Math.round(adoptionConfig.treePotFraction * 100);
+const treeEscrowPct = Math.round(adoptionConfig.treeEscrowFraction * 100);
 
 const proofLines = [
-  "Real trees with live photos and locked map pins you can inspect on the public map.",
-  `Nearby neighbors confirm each planting with a fresh photo from within ${verificationV2Config.maxPhysicalVerifyMeters} m.`,
+  `Adopt-a-Tree (${treeRange}) backs one tree's survival checks: ${treePotPct}% to open pools and ${treeEscrowPct}% to the planter's survival bonus.`,
+  `Adopt-a-Hex (${hexRange}) guards a neighborhood cell on the Living Grid, with 100% routed to open pools.`,
+  "Persistent Sponsor Groves group local tree drives under one public page with a Verified Impact Widget and audit pack.",
   "Every one-time gift splits 100% across open Pi pools: 70% Planter & Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development.",
 ] as const;
 
@@ -18,13 +24,21 @@ export function DonateHero() {
         <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
           <div className="flex flex-col gap-6 lg:col-span-7">
             <h1 className="font-serif text-[clamp(2.5rem,7vw,4.5rem)] font-semibold leading-[1.06] tracking-[-0.025em] text-foreground [text-wrap:balance]">
-              Fund real trees with Pi
+              Adopt a tree, guard a hex, or fund open pools
             </h1>
 
             <p className="max-w-[54ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Your Pi goes straight into open pools that pay real planters and
-              the neighbors who confirm their trees. Follow every tree, photo,
-              and pool balance yourself on Pi Mainnet.
+              Back one tree&apos;s survival checks, guard a neighborhood cell on
+              the Living Grid, or sponsor a Grove with Pi. Or send a one-time
+              gift straight into open pools that pay real planters and the
+              neighbors who confirm their trees. Follow every tree, photo, and
+              pool balance yourself on Pi Mainnet.
+            </p>
+
+            <p className="max-w-[54ch] text-sm leading-relaxed text-foreground">
+              Pi KYC proves a real person — nearby{" "}
+              {verificationV2Config.maxPhysicalVerifyMeters} m checks and
+              survival escrow prove the work.
             </p>
 
             <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
@@ -41,9 +55,20 @@ export function DonateHero() {
                 size="lg"
                 className="w-full sm:w-auto"
               >
-                <Link href="#transparency">
-                  See where Pi goes
+                <Link href="#adopt">
+                  Adopt a Tree or Hex
                   <ArrowDown className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto"
+              >
+                <Link href="/groves">
+                  Sponsor a Grove
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
             </div>

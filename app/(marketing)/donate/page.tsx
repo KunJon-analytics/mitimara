@@ -63,15 +63,15 @@ export default function DonatePage() {
       />
       <DonateHero />
 
+      <AdoptionDiscovery />
+
+      <DonationOptions />
+
       <Suspense fallback={<ImpactStatsSkeleton />}>
         <ImpactStats />
       </Suspense>
 
       <PointsSystemExplainer />
-
-      <DonationOptions />
-
-      <AdoptionDiscovery />
 
       <TransparencySection />
     </div>
