@@ -117,6 +117,7 @@ export function buildHomeJsonLd(baseUrl: string) {
     "@graph": [
       {
         "@type": "Organization",
+        "@id": `${origin}/#organization`,
         name: siteConfig.name,
         url: origin,
         logo: `${origin}/logo-green.png`,
@@ -166,6 +167,33 @@ export function buildTreesDirectoryJsonLd(baseUrl: string, treeCount: number) {
       buildBreadcrumbListNode(origin, [
         { name: "Home", path: "/" },
         { name: "Trees Map", path: "/trees" },
+      ]),
+    ],
+  };
+}
+
+export function buildGrovesDirectoryJsonLd(
+  baseUrl: string,
+  groveCount?: number,
+) {
+  const origin = normalizeBaseUrl(baseUrl);
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: `Sponsor Groves | ${siteConfig.name}`,
+        description:
+          "Explore persistent sponsor Groves on Pi Mainnet: verified plantings, 90-day and 1-year survival counts, linked Local Bounties, and privacy-safe audit packs.",
+        url: `${origin}/groves`,
+        ...(typeof groveCount === "number"
+          ? { numberOfItems: groveCount }
+          : {}),
+      },
+      buildBreadcrumbListNode(origin, [
+        { name: "Home", path: "/" },
+        { name: "Sponsor Groves", path: "/groves" },
       ]),
     ],
   };
@@ -377,16 +405,20 @@ export function buildBlogPostingJsonLd(
         image: imagePath,
         author: {
           "@type": "Organization",
+          "@id": `${origin}/#organization`,
           name: siteConfig.name,
           url: origin,
         },
         publisher: {
           "@type": "Organization",
+          "@id": `${origin}/#organization`,
           name: siteConfig.name,
           url: origin,
           logo: {
             "@type": "ImageObject",
             url: `${origin}/logo-green.png`,
+            width: 640,
+            height: 640,
           },
         },
       },
@@ -447,16 +479,20 @@ export function buildDocArticleJsonLd(
         ...(doc.category ? { articleSection: doc.category } : {}),
         author: {
           "@type": "Organization",
+          "@id": `${origin}/#organization`,
           name: siteConfig.name,
           url: origin,
         },
         publisher: {
           "@type": "Organization",
+          "@id": `${origin}/#organization`,
           name: siteConfig.name,
           url: origin,
           logo: {
             "@type": "ImageObject",
             url: `${origin}/logo-green.png`,
+            width: 640,
+            height: 640,
           },
         },
       },

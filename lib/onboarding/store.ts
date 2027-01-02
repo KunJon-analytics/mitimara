@@ -49,7 +49,36 @@ export async function setOnboardingRole(
   role: OnboardingRole,
 ): Promise<UserOnboardingState> {
   const current = await readCurrentState(db, userId);
-  const next: UserOnboardingState = { ...current, role };
+  const next: UserOnboardingState = {
+    ...current,
+    role,
+    roleRouterDismissedAt: null,
+  };
+  return writeState(db, userId, next);
+}
+
+export async function dismissRoleRouter(
+  db: OnboardingDb,
+  userId: string,
+  now: Date = new Date(),
+): Promise<UserOnboardingState> {
+  const current = await readCurrentState(db, userId);
+  const next: UserOnboardingState = {
+    ...current,
+    roleRouterDismissedAt: now.toISOString(),
+  };
+  return writeState(db, userId, next);
+}
+
+export async function reopenRoleRouter(
+  db: OnboardingDb,
+  userId: string,
+): Promise<UserOnboardingState> {
+  const current = await readCurrentState(db, userId);
+  const next: UserOnboardingState = {
+    ...current,
+    roleRouterDismissedAt: null,
+  };
   return writeState(db, userId, next);
 }
 

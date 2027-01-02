@@ -67,7 +67,7 @@ const stageDetails = [
 
 const faqAnswers = [
   `Plant a real tree and keep it alive, check a nearby tree with a fresh photo, or help review reports. Every ${epochEconomyConfig.epochDurationDays} days, up to a quarter of each active pool pays out to confirmed work. Local tree drives pay from their own Pi pool as trees reach each check-in.`,
-  `No. You can check a nearby tree within ${treeLogicConfig.maxVerifierDistance} km from wherever you are, or fund real growth with a one-time gift or a local tree drive.`,
+  `No. You can adopt a living tree for ${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi, guard a neighborhood grid cell (hex) for ${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi on the Living Grid, back a Sponsor Grove, or check nearby trees within ${treeLogicConfig.maxVerifierDistance} km from wherever you are. Adoption and Grove support are stewardship only and do not convey legal land or tree ownership.`,
   `After you plant and snap a live photo with the tree code, neighbors within ${treeLogicConfig.maxVerifierDistance} km see it on the map. A neighbor walks over and takes a fresh photo from within ${verificationV2Config.maxPhysicalVerifyMeters} m. Two matching checks confirm the tree. If nobody nearby can reach it within ${verificationV2Config.localVerificationWindowDays} days, trusted community reviewers step in.`,
   `New users start with ${STARTER_POINTS} free starter points. Planting uses ${treeLogicConfig.minPlanterPoints} points and checking uses ${treeLogicConfig.minVerifierPoints}. When the work is confirmed, the points come back with a small top-up. Points help keep spam out and never convert to Pi.`,
   "One-time donations and one-time 1 Pi Supporter payments split 100% across four open pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development. Each 28-day cycle pays confirmed work from the active pools. Local tree drives pay from their own pre-funded Pi pool.",
@@ -88,6 +88,7 @@ describe("homepage SSR crawlability static contracts", () => {
     const source = read("components/marketing/home/faqs.tsx");
     expect(source).toContain("<details");
     expect(source).toContain("<summary");
+    expect(source).toContain("open={index === 0}");
     expect(source).not.toContain("@/components/ui/accordion");
   });
 });

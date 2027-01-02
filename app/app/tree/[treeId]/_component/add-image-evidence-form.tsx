@@ -28,7 +28,7 @@ const AddImageEvidenceForm = ({
             <Mountain className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
               This area has few nearby checkers. Add up to 2 photos: a close-up
-              of the sapling and a separate wide-angle photo showing the tree
+              of the tree and a separate wide-angle photo showing the tree
               and a nearby landmark.
             </span>
           </div>

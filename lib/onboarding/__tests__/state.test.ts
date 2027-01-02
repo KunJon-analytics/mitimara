@@ -8,6 +8,7 @@ import {
   shouldShowStarterChecklist,
   type StarterChecklistInput,
 } from "@/lib/onboarding/state";
+import { profileSchema } from "@/lib/validations/profile";
 
 function baseInput(
   overrides: Partial<StarterChecklistInput> = {},
@@ -56,6 +57,51 @@ describe("parseOnboardingState", () => {
       sharedProofAt: "2027-01-02",
     });
   });
+
+  it("preserves roleRouterDismissedAt timestamps and cleared null", () => {
+    expect(
+      parseOnboardingState({
+        roleRouterDismissedAt: "2027-01-02T00:00:00.000Z",
+      }),
+    ).toEqual({
+      roleRouterDismissedAt: "2027-01-02T00:00:00.000Z",
+    });
+
+    expect(
+      parseOnboardingState({
+        role: "SPONSOR",
+        roleRouterDismissedAt: null,
+      }),
+    ).toEqual({
+      role: "SPONSOR",
+      roleRouterDismissedAt: null,
+    });
+  });
+});
+
+describe("profileSchema adoption & grove counters", () => {
+  it("defaults all three counters to 0 for older /api/me/profile payloads", () => {
+    const parsed = profileSchema.parse({
+      points: 10,
+      policingPoints: 0,
+      noOfReferrals: 0,
+      trustScore: 40,
+      trustTier: "SEEDLING",
+      accurateVerifications: 0,
+      totalVerifications: 0,
+      stewardSuspendedUntil: null,
+      _count: { plantedTrees: 0, treeVerifications: 0 },
+      bountyRewards: [],
+      treeRecommendations: [],
+    });
+
+    expect(parsed).not.toBeNull();
+    expect(parsed).toMatchObject({
+      activeTreeAdoptionsCount: 0,
+      activeHexAdoptionsCount: 0,
+      sponsoredGrovesCount: 0,
+    });
+  });
 });
 
 describe("isReturningActiveUser", () => {
@@ -92,6 +138,32 @@ describe("isReturningActiveUser", () => {
       }),
     ).toBe(true);
   });
+
+  it("is true for active tree/hex adopters and grove sponsors with zero planted trees", () => {
+    const base = {
+      plantedTreesCount: 0,
+      treeVerificationsCount: 0,
+      milestoneVerificationsCount: 0,
+    };
+
+    expect(
+      isReturningActiveUser({ ...base, activeTreeAdoptionsCount: 1 }),
+    ).toBe(true);
+    expect(
+      isReturningActiveUser({ ...base, activeHexAdoptionsCount: 1 }),
+    ).toBe(true);
+    expect(
+      isReturningActiveUser({ ...base, sponsoredGrovesCount: 1 }),
+    ).toBe(true);
+    expect(
+      isReturningActiveUser({
+        ...base,
+        activeTreeAdoptionsCount: 0,
+        activeHexAdoptionsCount: 0,
+        sponsoredGrovesCount: 0,
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("starter checklist state", () => {
@@ -108,6 +180,8 @@ describe("starter checklist state", () => {
       label: "10 Starter Ecosystem Points credited",
       completed: true,
     });
+    expect(checklist.steps[0].hint).toMatch(/stakes/i);
+    expect(checklist.steps[0].hint).toMatch(/recommendations/i);
     expect(checklist.steps.map((step) => step.id)).toEqual([
       "starter_points",
       "explore_or_mara",
@@ -165,6 +239,37 @@ describe("starter checklist state", () => {
     ).toBe(false);
   });
 
+  it("hides the Role Router after Skip for now while keeping the Starter Checklist visible", () => {
+    const skipped = baseInput({
+      onboardingState: {
+        roleRouterDismissedAt: "2027-01-02T00:00:00.000Z",
+      },
+    });
+
+    expect(shouldShowRoleRouter(skipped)).toBe(false);
+    expect(shouldShowStarterChecklist(skipped)).toBe(true);
+
+    const skippedThenDismissed = baseInput({
+      onboardingState: skipped.onboardingState,
+      starterChecklistDismissedAt: "2027-01-02T01:00:00.000Z",
+    });
+    expect(shouldShowStarterChecklist(skippedThenDismissed)).toBe(false);
+  });
+
+  it("hides the Role Router and completes Step 3 for active adopters and grove sponsors", () => {
+    const overrides: Partial<StarterChecklistInput>[] = [
+      { activeTreeAdoptionsCount: 1 },
+      { activeHexAdoptionsCount: 1 },
+      { sponsoredGrovesCount: 1 },
+    ];
+
+    for (const override of overrides) {
+      const input = baseInput(override);
+      expect(shouldShowRoleRouter(input)).toBe(false);
+      expect(buildStarterChecklist(input).steps[2].completed).toBe(true);
+    }
+  });
+
   it("tailors Step 3 CTA to the selected role", () => {
     const planter = buildStarterChecklist(
       baseInput({ onboardingState: { role: "PLANTER" } }),
@@ -179,7 +284,7 @@ describe("starter checklist state", () => {
 
     expect(planter.steps[2].href).toBe("/app/plant-tree");
     expect(verifier.steps[2].href).toBe("/app/verify-tree");
-    expect(sponsor.steps[2].href).toBe("/donate");
+    expect(sponsor.steps[2].href).toBe("/app/trees?view=map&mode=adopt-hex");
     expect(fallback.steps[2].href).toBe("/app/plant-tree");
   });
 
@@ -245,6 +350,15 @@ describe("starter checklist state", () => {
     );
     expect(shared.steps[3].completed).toBe(true);
     expect(shared.steps[3].href).toBe("/app/my-trees");
+  });
+
+  it("explains that sharing a tree or adoption proof card completes Step 4 in session 1", () => {
+    const checklist = buildStarterChecklist(baseInput());
+    const step = checklist.steps[3];
+
+    expect(step.id).toBe("proof_or_claim");
+    expect(step.label).toMatch(/tree or adoption proof card/i);
+    expect(step.hint).toMatch(/session 1/i);
   });
 
   it("marks allCompleted true only when all four steps are done", () => {

@@ -2,8 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, MapPin } from "lucide-react";
+import {
+  ArrowRight,
+  HeartHandshake,
+  Hexagon,
+  MapPin,
+  MessageCircle,
+  TreePine,
+} from "lucide-react";
 
+import { OPEN_MARA_EVENT } from "@/components/chat/events";
 import { useOptionalLocation } from "@/components/providers/location-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -149,10 +157,45 @@ export default function NearbyMissionsCard() {
           again.
         </p>
       ) : missions.length === 0 ? (
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          No open trees within {treeLogicConfig.maxVerifierDistance} km need a
-          check right now. Try again later or open the trees map.
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            No open trees within {treeLogicConfig.maxVerifierDistance} km need
+            a check right now. Plant one, adopt a tree or grid cell, or ask
+            Mara for the next step.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" className="min-h-11">
+              <Link href="/app/plant-tree">
+                <TreePine className="size-4" aria-hidden="true" />
+                Plant a Tree
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline" className="min-h-11">
+              <Link href="/donate#adopt">
+                <HeartHandshake className="size-4" aria-hidden="true" />
+                Adopt a Tree
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline" className="min-h-11">
+              <Link href="/app/trees?view=map&mode=adopt-hex">
+                <Hexagon className="size-4" aria-hidden="true" />
+                Claim a Grid Cell
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-11"
+              onClick={() =>
+                window.dispatchEvent(new Event(OPEN_MARA_EVENT))
+              }
+            >
+              <MessageCircle className="size-4" aria-hidden="true" />
+              Ask Mara
+            </Button>
+          </div>
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">

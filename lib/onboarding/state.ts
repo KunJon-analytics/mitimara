@@ -8,6 +8,7 @@ export const userOnboardingStateSchema = z.object({
   role: onboardingRoleSchema.optional(),
   exploredAt: z.string().optional(),
   sharedProofAt: z.string().optional(),
+  roleRouterDismissedAt: z.string().nullable().optional(),
 });
 
 export type UserOnboardingState = z.infer<typeof userOnboardingStateSchema>;
@@ -49,6 +50,9 @@ export function parseOnboardingState(raw: unknown): UserOnboardingState {
   if (parsed.data.sharedProofAt !== undefined) {
     result.sharedProofAt = parsed.data.sharedProofAt;
   }
+  if (parsed.data.roleRouterDismissedAt !== undefined) {
+    result.roleRouterDismissedAt = parsed.data.roleRouterDismissedAt;
+  }
   return result;
 }
 
@@ -56,6 +60,9 @@ export type OnboardingActivityInput = {
   plantedTreesCount: number;
   treeVerificationsCount: number;
   milestoneVerificationsCount: number;
+  activeTreeAdoptionsCount?: number;
+  activeHexAdoptionsCount?: number;
+  sponsoredGrovesCount?: number;
 };
 
 export type OnboardingGateInput = OnboardingActivityInput & {
@@ -93,7 +100,7 @@ export type StarterChecklist = {
   allCompleted: boolean;
 };
 
-function toSafeCount(value: number): number {
+function toSafeCount(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0
     ? value
     : 0;
@@ -107,14 +114,24 @@ export function isReturningActiveUser(
   const milestoneVerifications = toSafeCount(
     input.milestoneVerificationsCount,
   );
-  return planted > 0 || legacyVerifications + milestoneVerifications > 0;
+  const activeAdoptions =
+    toSafeCount(input.activeTreeAdoptionsCount) +
+    toSafeCount(input.activeHexAdoptionsCount);
+  const sponsoredGroves = toSafeCount(input.sponsoredGrovesCount);
+  return (
+    planted > 0 ||
+    legacyVerifications + milestoneVerifications > 0 ||
+    activeAdoptions > 0 ||
+    sponsoredGroves > 0
+  );
 }
 
 export function shouldShowRoleRouter(input: OnboardingGateInput): boolean {
   return (
     !isReturningActiveUser(input) &&
     !input.starterChecklistDismissedAt &&
-    !input.onboardingState.role
+    !input.onboardingState.role &&
+    !input.onboardingState.roleRouterDismissedAt
   );
 }
 
@@ -126,7 +143,10 @@ function resolveFirstActionHref(role: OnboardingRole | undefined): {
     case "VERIFIER":
       return { href: "/app/verify-tree", ctaLabel: "Check a nearby tree" };
     case "SPONSOR":
-      return { href: "/donate", ctaLabel: "Fund tree growth" };
+      return {
+        href: "/app/trees?view=map&mode=adopt-hex",
+        ctaLabel: "Adopt a tree or hex",
+      };
     case "PLANTER":
     default:
       return { href: "/app/plant-tree", ctaLabel: "Plant a tree" };
@@ -144,11 +164,19 @@ export function buildStarterChecklist(
   const treeRecommendationsCount = toSafeCount(input.treeRecommendationsCount);
   const createdBountiesCount = toSafeCount(input.createdBountiesCount);
   const claimedPayoutsCount = toSafeCount(input.claimedPayoutsCount);
+  const activeTreeAdoptionsCount = toSafeCount(
+    input.activeTreeAdoptionsCount,
+  );
+  const activeHexAdoptionsCount = toSafeCount(input.activeHexAdoptionsCount);
+  const sponsoredGrovesCount = toSafeCount(input.sponsoredGrovesCount);
 
   const returning = isReturningActiveUser({
     plantedTreesCount,
     treeVerificationsCount,
     milestoneVerificationsCount,
+    activeTreeAdoptionsCount,
+    activeHexAdoptionsCount,
+    sponsoredGrovesCount,
   });
 
   const explored = Boolean(input.onboardingState.exploredAt);
@@ -164,6 +192,7 @@ export function buildStarterChecklist(
       completed: true,
       href: "/app/rewards",
       ctaLabel: "View points",
+      hint: "Your 10 starter points are used for stakes and tree recommendations.",
     },
     {
       id: "explore_or_mara",
@@ -181,6 +210,8 @@ export function buildStarterChecklist(
       completed:
         plantedTreesCount > 0 ||
         treeVerificationsCount + milestoneVerificationsCount > 0 ||
+        activeTreeAdoptionsCount + activeHexAdoptionsCount > 0 ||
+        sponsoredGrovesCount > 0 ||
         input.isActiveSupporter ||
         createdBountiesCount > 0,
       href: firstActionHref.href,
@@ -188,11 +219,12 @@ export function buildStarterChecklist(
     },
     {
       id: "proof_or_claim",
-      label: "Claim or share your first verified milestone proof",
+      label: "Share a tree or adoption proof card (or claim a payout)",
       completed: claimedPayoutsCount > 0 || sharedProof,
       href: plantedTreesCount > 0 ? "/app/my-trees" : "/app/rewards",
       ctaLabel:
         plantedTreesCount > 0 ? "View your trees" : "Claim or share proof",
+      hint: "Sharing any live tree or adoption proof card completes this step in session 1 — no need to wait for an epoch payout.",
     },
   ];
 

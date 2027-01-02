@@ -17,7 +17,12 @@ const description =
 
 export const revalidate = 7200;
 
-const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
+const ogImage = {
+  url: `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`,
+  width: 1200,
+  height: 630,
+  alt: title,
+};
 
 export const metadata: Metadata = {
   ...defaultMetadata,
@@ -36,6 +41,7 @@ export const metadata: Metadata = {
     ...ogMetadata,
     title,
     description,
+    url: new URL("/revenue-pots", env.NEXT_PUBLIC_APP_URL).toString(),
     images: [ogImage],
   },
 };

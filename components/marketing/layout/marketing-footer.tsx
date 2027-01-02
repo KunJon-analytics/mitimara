@@ -26,9 +26,9 @@ export function MarketingFooter({ className }: Props) {
           <div className="col-span-2 flex flex-col gap-4">
             <BrandName />
             <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Plant trees where you live, check nearby trees with a fresh photo,
-              or fund local tree growth with Pi. Live on Pi Mainnet, with every
-              tree and open pool visible.
+              Plant and verify real trees on Pi&apos;s KYC&apos;d-Pioneer Living
+              Grid, adopt a tree or neighborhood hex, or sponsor a Grove. Live on
+              Pi Mainnet, with every tree and open pool visible.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {socialsConfig.map(({ title, href, icon }) => (
@@ -42,10 +42,10 @@ export function MarketingFooter({ className }: Props) {
             <p className="mb-1 text-sm font-semibold text-foreground">
               Platform
             </p>
-            <FooterLink href="/trees" label="Trees Map" />
-            <FooterLink href="/groves" label="Sponsor Groves" />
-            <FooterLink href="/revenue-pots" label="Open Pi Pools" />
-            <FooterLink href="/donate" label="Fund Trees" />
+            <FooterLink href="/trees" label="Living Grid" />
+            <FooterLink href="/groves" label="Groves" />
+            <FooterLink href="/revenue-pots" label="Pi Pools" />
+            <FooterLink href="/donate" label="Adopt & Fund" />
           </div>
 
           <div className="flex flex-col gap-2.5 text-sm">
@@ -54,6 +54,14 @@ export function MarketingFooter({ className }: Props) {
             <FooterLink
               href="/blog/how-to-verify-a-tree"
               label="How to Check a Tree"
+            />
+            <FooterLink
+              href="/donate#adopt"
+              label="Adopt a Tree or Hex"
+            />
+            <FooterLink
+              href="/docs/groves-and-adoption"
+              label="Grove & Adoption Guide"
             />
             <FooterLink href="/blog" label="All Guides" />
             <FooterLink href="/docs" label="Full Docs" />

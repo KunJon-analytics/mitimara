@@ -6,7 +6,10 @@ import {
   groveConfig,
   operationalPointsConfig,
 } from "@/config/rules";
-import { buildGroveJsonLd } from "@/lib/seo/json-ld";
+import {
+  buildGrovesDirectoryJsonLd,
+  buildGroveJsonLd,
+} from "@/lib/seo/json-ld";
 import { buildLlmsTxt } from "@/lib/seo/llms-txt";
 
 const BASE = "https://mitimara.com";
@@ -173,6 +176,37 @@ describe("buildGroveJsonLd", () => {
   });
 });
 
+describe("buildGrovesDirectoryJsonLd", () => {
+  it("emits a CollectionPage plus BreadcrumbList for /groves", () => {
+    const doc = buildGrovesDirectoryJsonLd(BASE);
+    expect(doc["@context"]).toBe("https://schema.org");
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "CollectionPage",
+      url: `${BASE}/groves`,
+    });
+    expect(doc["@graph"][1]).toMatchObject({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        expect.objectContaining({ position: 1, name: "Home", item: BASE }),
+        expect.objectContaining({
+          position: 2,
+          name: "Sponsor Groves",
+          item: `${BASE}/groves`,
+        }),
+      ],
+    });
+  });
+
+  it("records the Grove count when supplied", () => {
+    const doc = buildGrovesDirectoryJsonLd(`${BASE}/`, 4);
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "CollectionPage",
+      url: `${BASE}/groves`,
+      numberOfItems: 4,
+    });
+  });
+});
+
 describe("buildLlmsTxt Phase 5 rules", () => {
   const text = buildLlmsTxt({
     baseUrl: `${BASE}/`,
@@ -231,6 +265,14 @@ describe("buildLlmsTxt Phase 5 rules", () => {
     expect(text).toContain(
       `${adRewardConfig.policingPointsGranted} Policing Points`,
     );
+  });
+
+  it("keeps the KYC guardrail and roadmap boundary alongside Release 3 rules", () => {
+    expect(text).toContain(
+      "Pi KYC proves personhood, not honesty or proximity",
+    );
+    expect(text).toContain("Planned roadmap (not live yet)");
+    expect(text).toContain("waste, water, and cleanup");
   });
 
   it("flags Pi.Ads as feature-flagged and pending Pi Core Team approval", () => {

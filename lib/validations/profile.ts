@@ -22,6 +22,9 @@ export const profileSchema = z
     milestoneVerificationsCount: z.number().int().nonnegative().default(0),
     createdBountiesCount: z.number().int().nonnegative().default(0),
     claimedPayoutsCount: z.number().int().nonnegative().default(0),
+    activeTreeAdoptionsCount: z.number().int().nonnegative().default(0),
+    activeHexAdoptionsCount: z.number().int().nonnegative().default(0),
+    sponsoredGrovesCount: z.number().int().nonnegative().default(0),
     _count: z.object({
       plantedTrees: z.number(),
       treeVerifications: z.number(),

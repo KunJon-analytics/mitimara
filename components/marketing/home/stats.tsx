@@ -1,10 +1,21 @@
 import Link from "next/link";
-import { ArrowRight, Coins, MapPin, Trees } from "lucide-react";
+import {
+  ArrowRight,
+  HeartHandshake,
+  Hexagon,
+  MapPin,
+  Sprout,
+  Trees,
+} from "lucide-react";
 
 import { GrowthRingsVisual } from "@/components/marketing/growth-rings-visual";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { epochEconomyConfig, verificationV2Config } from "@/config/rules";
+import {
+  adoptionConfig,
+  epochEconomyConfig,
+  verificationV2Config,
+} from "@/config/rules";
 import { getSiteStats } from "@/lib/queries";
 import { cn, numberFormatter } from "@/lib/utils";
 
@@ -14,6 +25,9 @@ const potSegmentClasses = [
   "bg-info",
   "bg-muted-foreground/45",
 ] as const;
+
+const treeRange = `${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi`;
+const hexRange = `${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi`;
 
 const waysToTakePart = [
   {
@@ -27,10 +41,20 @@ const waysToTakePart = [
     icon: MapPin,
   },
   {
-    title: "Fund growth",
+    title: "Adopt a tree",
+    detail: `${treeRange} backs one tree's survival checks with a ${adoptionConfig.maxDedicationLength}-character dedication. The earliest supporter earns the First Guardian badge.`,
+    icon: HeartHandshake,
+  },
+  {
+    title: "Guard a hex",
+    detail: `${hexRange} guards your neighborhood on the Living Grid and earns the Hex Pi Guardian badge.`,
+    icon: Hexagon,
+  },
+  {
+    title: "Sponsor a Grove",
     detail:
-      "Give Pi to open pools, sponsor a local tree drive, adopt a tree or neighborhood area, or start a Sponsor Grove.",
-    icon: Coins,
+      "Group local tree drives under one public page with a Verified Impact Widget and audit pack.",
+    icon: Sprout,
   },
 ] as const;
 
@@ -246,7 +270,7 @@ export async function Stats() {
             <Card className="flex flex-1 flex-col justify-between gap-4 rounded-xl p-5">
               <div className="flex flex-col gap-3">
                 <h2 className="font-serif text-lg font-semibold tracking-tight text-foreground">
-                  Three ways to take part
+                  Ways to take part
                 </h2>
                 <ul className="flex flex-col gap-3">
                   {waysToTakePart.map((item) => (
@@ -273,7 +297,21 @@ export async function Stats() {
                   href="/trees"
                   className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
-                  Trees Map
+                  Living Grid
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/donate#adopt"
+                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  Adopt a Tree or Hex
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/trees?view=map&mode=adopt-hex"
+                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  Guard a Hex
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
                 <Link

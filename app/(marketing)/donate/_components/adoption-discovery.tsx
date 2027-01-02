@@ -20,8 +20,8 @@ export function AdoptionDiscovery() {
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
             Sponsor a verified Tree&apos;s survival checks or guard a
-            neighborhood hex. Both are one-time Pi adoptions with public proof
-            and no legal ownership claim.
+            neighborhood hex on the Living Grid. Both are one-time Pi adoptions
+            with public proof and no legal ownership claim.
           </p>
         </div>
 
@@ -45,7 +45,8 @@ export function AdoptionDiscovery() {
               <ul className="flex flex-col gap-1.5 text-xs leading-relaxed text-muted-foreground">
                 <li>
                   The earliest active supporter is tagged as First Guardian on
-                  the public Tree page.
+                  the public Tree page, with a{" "}
+                  {adoptionConfig.maxDedicationLength}-character dedication.
                 </li>
                 <li>
                   Stewardship sponsorship backs survival check-ins and public
@@ -118,8 +119,9 @@ export function AdoptionDiscovery() {
             className="font-medium text-foreground underline underline-offset-4"
           >
             Explore Sponsor Groves
-          </Link>
-          .
+          </Link>{" "}
+          for a persistent public page with a Verified Impact Widget and audit
+          pack.
         </p>
       </div>
     </section>

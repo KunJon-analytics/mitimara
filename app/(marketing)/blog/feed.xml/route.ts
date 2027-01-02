@@ -2,13 +2,15 @@ import RSS from "rss";
 
 import { siteConfig } from "@/config/site";
 import { getSiteUrl } from "@/config/site-url";
+import { env } from "@/env.mjs";
 import { getBlogPosts } from "@/lib/content/utils";
 
 export async function GET() {
-  const siteUrl = getSiteUrl();
+  const configuredSiteUrl = env.NEXT_PUBLIC_APP_URL?.trim();
+  const siteUrl = (configuredSiteUrl || getSiteUrl()).replace(/\/+$/, "");
   const feed = new RSS({
     title: siteConfig.name,
-    description: `${siteConfig.name} blog feed"`,
+    description: `${siteConfig.name} blog feed`,
     generator: "RSS for Node and Next.js",
     feed_url: `${siteUrl}/blog/feed.xml`,
     site_url: `${siteUrl}`,

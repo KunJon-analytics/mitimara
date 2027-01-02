@@ -28,7 +28,7 @@ describe("Phase 5 discovery navigation", () => {
       "/app/trees",
       "/app/plant-tree",
       "/app/verify-tree",
-      "/app/local-bounty",
+      "/app/groves",
     ]);
   });
 
@@ -53,10 +53,10 @@ describe("Phase 5 discovery navigation", () => {
       read("components/marketing/layout/marketing-nav-links.tsx"),
     ).toContain('{ href: "/groves", label: "Groves" }');
     expect(read("components/marketing/layout/marketing-menu.tsx")).toContain(
-      '{ href: "/groves", label: "Sponsor Groves" }',
+      '{ href: "/groves", label: "Groves" }',
     );
     expect(read("components/marketing/layout/marketing-footer.tsx")).toContain(
-      '<FooterLink href="/groves" label="Sponsor Groves" />',
+      '<FooterLink href="/groves" label="Groves" />',
     );
 
     const trees = read(
@@ -70,7 +70,7 @@ describe("Phase 5 discovery navigation", () => {
     const quickLinks = read("app/app/_components/quick-links.tsx");
     expect(quickLinks).toContain("HeartHandshake");
     expect(quickLinks).toContain(
-      '{ href: "/donate#adopt", label: "Adopt a Tree or Hex", icon: HeartHandshake }',
+      '{ href: "/app/trees?view=map&mode=adopt-hex", label: "Adopt a Tree / Hex", icon: HeartHandshake }',
     );
 
     const trees = read(
@@ -104,8 +104,10 @@ describe("Phase 5 discovery navigation", () => {
     expect(onboarding).toContain("70/5/5/20");
     expect(onboarding).toContain("Sponsor Grove");
     expect(onboarding).toMatch(/adopt a verified tree/i);
-    expect(onboarding).toContain('href: "/donate"');
-    expect(onboarding).toContain('secondaryHref: "/app/local-bounty"');
+    expect(onboarding).toContain(
+      'href: "/app/trees?view=map&mode=adopt-hex"',
+    );
+    expect(onboarding).toContain('secondaryHref: "/app/groves"');
   });
 
   it("keeps adoptable ranges within configured bounds", () => {

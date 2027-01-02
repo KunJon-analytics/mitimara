@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 
+import { OPEN_MARA_EVENT } from "@/components/chat/events";
 import { Button } from "@/components/ui/button";
 import {
   epochEconomyConfig,
@@ -30,6 +33,25 @@ export function PublicTreesNearbyBanner({
     return null;
   }
 
+  const openMara = () => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new Event(OPEN_MARA_EVENT));
+  };
+
+  const adoptionActions = (
+    <>
+      <Button asChild variant="outline">
+        <Link href="/donate#adopt">Adopt a Tree</Link>
+      </Button>
+      <Button asChild variant="outline">
+        <Link href="/trees?view=map&mode=adopt-hex">Guard a Hex</Link>
+      </Button>
+      <Button type="button" variant="outline" onClick={openMara}>
+        Ask Mara
+      </Button>
+    </>
+  );
+
   if (nearbyVerifiableCount > 0) {
     return (
       <div className="flex flex-col gap-3 rounded-xl border border-pi/35 bg-pi-soft p-4 text-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -45,9 +67,12 @@ export function PublicTreesNearbyBanner({
             {epochEconomyConfig.epochDurationDays}-day payout cycle.
           </p>
         </div>
-        <Button asChild variant="pi" className="shrink-0 self-start sm:self-center">
-          <Link href="/app/verify-tree">Check Nearest Tree</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="pi" className="shrink-0">
+            <Link href="/app/verify-tree">Check Nearest Tree</Link>
+          </Button>
+          {adoptionActions}
+        </div>
       </div>
     );
   }
@@ -62,9 +87,12 @@ export function PublicTreesNearbyBanner({
             ? ` Closest matching tree is ${closestDistanceLabel} away.`
             : ""}
         </p>
-        <Button asChild variant="default" className="shrink-0 self-start sm:self-center">
-          <Link href="/app/plant-tree">Plant a Tree Here</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="default" className="shrink-0">
+            <Link href="/app/plant-tree">Plant a Tree Here</Link>
+          </Button>
+          {adoptionActions}
+        </div>
       </div>
     );
   }
@@ -74,21 +102,19 @@ export function PublicTreesNearbyBanner({
     <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-card p-4 text-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <p className="text-sm leading-relaxed">
         No trees pinned within {radiusLabel} km yet — be the first planter in
-        your neighborhood.
+        your neighborhood, or back a tree, guard a hex, or ask Mara where to
+        start.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="default"
-          onClick={() => onShowAllTrees?.()}
-          disabled={!onShowAllTrees}
-          className="disabled:pointer-events-none disabled:opacity-60"
-        >
-          Show All Global Trees
-        </Button>
+        {onShowAllTrees ? (
+          <Button type="button" variant="default" onClick={onShowAllTrees}>
+            Show All Global Trees
+          </Button>
+        ) : null}
         <Button asChild variant="outline">
           <Link href="/app/plant-tree">Plant the First Tree</Link>
         </Button>
+        {adoptionActions}
       </div>
     </div>
   );

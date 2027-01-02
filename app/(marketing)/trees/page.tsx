@@ -22,7 +22,12 @@ export const revalidate = 300;
 
 const title = "Live Trees Map";
 const description = `Explore real trees planted and checked by neighbors on Pi Mainnet. Filter by status, open live photos and pinned locations, or find trees within ${treeLogicConfig.maxVerifierDistance} km to check in person.`;
-const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
+const ogImage = {
+  url: `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`,
+  width: 1200,
+  height: 630,
+  alt: title,
+};
 
 export const metadata: Metadata = {
   ...defaultMetadata,
@@ -35,6 +40,7 @@ export const metadata: Metadata = {
     ...ogMetadata,
     title,
     description,
+    url: new URL("/trees", env.NEXT_PUBLIC_APP_URL).toString(),
     images: [ogImage],
   },
   twitter: {

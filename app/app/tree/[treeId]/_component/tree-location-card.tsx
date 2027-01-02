@@ -181,12 +181,12 @@ export function TreeLocationCard({
           {isPublicExactPin ? (
             <Badge variant="success">Public exact pin</Badge>
           ) : (
-            <Badge variant="neutral">Approximate zone (H3 Res-9)</Badge>
+            <Badge variant="neutral">Approximate neighborhood zone</Badge>
           )}
           {!isPublicExactPin ? (
             <span
               className="font-mono text-xs tabular-nums text-muted-foreground"
-              aria-label={`Full H3 zone code: ${h3Res9}`}
+              aria-label={`Neighborhood zone code: ${h3Res9}`}
             >
               {zoneCode}
             </span>
@@ -224,7 +224,7 @@ export function TreeLocationCard({
         ) : (
           <dl className="rounded-lg border border-border bg-background px-3 py-2.5">
             <dt className="font-sans text-xs font-bold text-muted-foreground">
-              Approximate zone
+              Approximate neighborhood zone
             </dt>
             <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">
               {zoneCode}

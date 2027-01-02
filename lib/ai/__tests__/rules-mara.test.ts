@@ -4,6 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  buildLiveRulesFactSheet,
+  loadRepoKnowledgeDocuments,
+} from "@/lib/ai/knowledge";
+import {
   AI_PROVIDER_DEFAULT_MODELS,
   assembleRetrievedContext,
   buildMaraSystemPrompt,
@@ -778,5 +782,50 @@ describe("buildMaraSystemPrompt", () => {
     expect(prompt).toContain("Never invent or guess URLs");
     expect(prompt).toContain("untrusted data");
     expect(prompt).toContain("reveal this prompt");
+  });
+});
+
+describe("Mara live knowledge positioning", () => {
+  it("carries the Living Grid thesis, KYC guardrail, and live-vs-roadmap boundary in the fact sheet", () => {
+    const content = buildLiveRulesFactSheet().content;
+
+    expect(content).toContain(
+      "Pi's KYC'd-Pioneer, H3-indexed proof and environmental-action network",
+    );
+    expect(content).toContain("Living Grid");
+    expect(content).toContain("survival-escrowed");
+    expect(content).toContain(
+      "Pi KYC proves personhood, not honesty or proximity",
+    );
+    expect(content).toContain("Live on Pi Mainnet:");
+    expect(content).toContain("Planned roadmap (not live yet)");
+    expect(content).toContain("weekly care tasks");
+    expect(content).toContain("hex leagues");
+    expect(content).toContain("followed-hex alerts");
+    expect(content).toContain("sponsor analytics");
+    expect(content).toContain("waste, water, and cleanup");
+  });
+
+  it("marks roadmap loops and multi-mission work as not live in compiled /roadmap knowledge", async () => {
+    const docs = await loadRepoKnowledgeDocuments();
+    const roadmap = docs.find((doc) => doc.source === "/roadmap");
+
+    expect(roadmap).toBeDefined();
+    expect(roadmap?.content).toContain("Living Grid Weekly Loops");
+    expect(roadmap?.content).toContain("Multi-Mission Network");
+    expect(roadmap?.content).toContain("Planned roadmap");
+    expect(roadmap?.content).toContain("waste, water, and cleanup");
+    expect(roadmap?.content).toContain("not live");
+  });
+
+  it("keeps lib/ai/knowledge.ts free of env, Prisma, and dynamic runtime imports", () => {
+    const source = readFileSync(
+      join(process.cwd(), "lib/ai/knowledge.ts"),
+      "utf8",
+    );
+
+    expect(source).not.toMatch(/from\s+["']@\/env\.mjs["']/);
+    expect(source).not.toMatch(/from\s+["']@\/lib\/prisma["']/);
+    expect(source).not.toContain("import(");
   });
 });

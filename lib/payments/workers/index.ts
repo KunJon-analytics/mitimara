@@ -1,6 +1,17 @@
+import { createPaymentSettlement } from "../core";
 import type { PaymentSettlementDeps, PaymentWorkers } from "../types";
 import { createPayoutWorkers } from "./payout";
 import { createPostCompletionWorkers } from "./post-completion";
+import { reconcileStaleInitializedU2A } from "./reconcile-stale-u2a";
+
+export {
+  CONSECUTIVE_UNAVAILABLE_LIMIT,
+  PURGE_404_GRACE_HOURS,
+  STALE_U2A_BATCH_SIZE,
+  STALE_U2A_THRESHOLD_HOURS,
+  reconcileStaleInitializedU2A,
+} from "./reconcile-stale-u2a";
+export type { ReconcileStaleU2ADeps } from "./reconcile-stale-u2a";
 
 /**
  * Inngest concurrency for the app-to-user payout function. Payouts mutate the
@@ -69,8 +80,12 @@ export const paymentStepId = {
 export type PaymentStepIds = typeof paymentStepId;
 
 export function createPaymentWorkers(deps: PaymentSettlementDeps): PaymentWorkers {
+  const settlement = createPaymentSettlement(deps);
+  const reconcileDeps = { ...deps, settlement };
   return {
     ...createPayoutWorkers(deps, paymentStepId),
     ...createPostCompletionWorkers(deps, paymentStepId),
+    reconcileStaleInitializedU2A: (options) =>
+      reconcileStaleInitializedU2A(reconcileDeps, options),
   };
 }

@@ -162,12 +162,40 @@ export type InsertA2UInput = Readonly<{
   amount: number;
 }>;
 
+export type StaleInitializedU2APayment = {
+  paymentId: string;
+  type: U2APaymentType;
+  purposeId: string;
+  createdAt: Date;
+};
+
+export type ReconcileStaleU2AResult = {
+  scanned: number;
+  completed: number;
+  alreadyCompleted: number;
+  cancelled: number;
+  cancelledNotFound: number;
+  deferred: number;
+  failed: number;
+};
+
+export type ReconcileStaleU2AOptions = Readonly<{
+  now?: Date;
+  thresholdHours?: number;
+  purge404GraceHours?: number;
+  limit?: number;
+}>;
+
 export type PiPaymentStorePort = {
   findById(paymentId: string): Promise<StoredPayment | null>;
   findActiveByPurpose(
     type: string,
     purposeId: string,
   ): Promise<StoredPayment | null>;
+  findStaleInitializedU2A(input: {
+    olderThan: Date;
+    limit: number;
+  }): Promise<StaleInitializedU2APayment[]>;
   reserveU2A(input: ReserveU2AInput): Promise<ReserveU2AResult>;
   completeU2A(input: CompleteU2AInput): Promise<CompleteU2AResult>;
   cancelU2A(
@@ -363,4 +391,7 @@ export type PaymentWorkers = {
     input: { paymentId: string; localBountyId: string },
     steps: StepPort,
   ): Promise<{ handled: boolean; location: string | null }>;
+  reconcileStaleInitializedU2A(
+    options?: ReconcileStaleU2AOptions,
+  ): Promise<ReconcileStaleU2AResult>;
 };

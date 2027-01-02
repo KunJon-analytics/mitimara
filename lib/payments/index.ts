@@ -120,6 +120,8 @@ export const paymentWorkers: PaymentWorkers = {
     getPaymentWorkers().afterCompletion(paymentId, steps),
   finishDeposit: (input, steps) =>
     getPaymentWorkers().finishDeposit(input, steps),
+  reconcileStaleInitializedU2A: (options) =>
+    getPaymentWorkers().reconcileStaleInitializedU2A(options),
 };
 
 function getPaymentHttpAuth(): Pick<HttpAuth, "withCaller"> {

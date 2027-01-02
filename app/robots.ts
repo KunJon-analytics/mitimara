@@ -13,12 +13,14 @@ export default function robots(): MetadataRoute.Robots {
     };
   }
 
+  const origin = env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+
   return {
     rules: {
       userAgent: "*",
       allow: "/",
       disallow: ["/app/", "/api/", "/validation-key"],
     },
-    sitemap: `${env.NEXT_PUBLIC_APP_URL}/sitemap.xml`,
+    sitemap: `${origin}/sitemap.xml`,
   };
 }

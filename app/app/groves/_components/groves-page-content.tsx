@@ -207,7 +207,7 @@ function GrovesListContent({ accessToken }: { accessToken: string }) {
                   </dd>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <dt className="text-muted-foreground">H3 territory</dt>
+                  <dt className="text-muted-foreground">Grid cells</dt>
                   <dd className="font-semibold text-foreground tabular-nums">
                     {grove.metrics.h3CellCount}{" "}
                     {grove.metrics.h3CellCount === 1 ? "cell" : "cells"}

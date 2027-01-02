@@ -27,6 +27,15 @@ type ProfileQueryDb = {
   epochPayoutClaim?: unknown;
   bountyTrancheReward?: unknown;
   participantReward?: unknown;
+  treeAdoption?: { count(args: unknown): Promise<number> };
+  hexAdoption?: { count(args: unknown): Promise<number> };
+  grove?: { count(args: unknown): Promise<number> };
+};
+
+export type UserProfileWithActivity = UserProfile & {
+  activeTreeAdoptionsCount: number;
+  activeHexAdoptionsCount: number;
+  sponsoredGrovesCount: number;
 };
 
 type RewardsUserRecord = {
@@ -89,7 +98,7 @@ type ReferralGroupRow = {
 export async function queryUserProfile(
   db: ProfileQueryDb,
   userId: string,
-): Promise<UserProfile | null> {
+): Promise<UserProfileWithActivity | null> {
   const user = (await db.user.findUnique({
     where: { id: userId },
     select: {
@@ -171,6 +180,9 @@ export async function queryUserProfile(
     claimedEpochPayouts,
     claimedBountyTrancheRewards,
     claimedLegacyRewards,
+    activeTreeAdoptionsCount,
+    activeHexAdoptionsCount,
+    sponsoredGrovesCount,
   ] = await Promise.all([
     verifiedReferralsPromise,
     countOptional(db.notification, {
@@ -184,6 +196,15 @@ export async function queryUserProfile(
     }),
     countOptional(db.participantReward, {
       where: { userId, isClaimed: true },
+    }),
+    countOptional(db.treeAdoption, {
+      where: { adopterUserId: userId, status: "ACTIVE" },
+    }),
+    countOptional(db.hexAdoption, {
+      where: { adopterUserId: userId, status: "ACTIVE" },
+    }),
+    countOptional(db.grove, {
+      where: { sponsorUserId: userId },
     }),
   ]);
 
@@ -215,6 +236,9 @@ export async function queryUserProfile(
       claimedBountyTrancheRewards +
       claimedLegacyRewards,
     verifiedReferrals,
+    activeTreeAdoptionsCount,
+    activeHexAdoptionsCount,
+    sponsoredGrovesCount,
   };
 }
 

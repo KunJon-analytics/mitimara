@@ -313,7 +313,7 @@ export function AuthGateCard({
       <LoginModal
         redirect={redirect}
         referral={referral}
-        buttonText="Sign in with Pi Browser"
+        buttonText="Sign in with Pi"
         className="w-full rounded-md sm:w-auto"
       />
     </section>

@@ -16,6 +16,29 @@ import {
 import { buildLlmsTxt } from "@/lib/seo/llms-txt";
 
 describe("buildLlmsTxt", () => {
+  it("states the Living Grid thesis, KYC guardrail, and live-vs-roadmap boundary", () => {
+    const text = buildLlmsTxt({
+      baseUrl: "https://mitimara.com/",
+      posts: [],
+    });
+
+    expect(text).toContain(
+      "Pi's KYC'd-Pioneer, H3-indexed proof and environmental-action network",
+    );
+    expect(text).toContain("Living Grid");
+    expect(text).toContain("survival-escrowed");
+    expect(text).toContain(
+      "Pi KYC proves personhood, not honesty or proximity",
+    );
+    expect(text).toContain("Live on Pi Mainnet:");
+    expect(text).toContain("Planned roadmap (not live yet)");
+    expect(text).toContain("weekly care tasks");
+    expect(text).toContain("hex leagues");
+    expect(text).toContain("followed-hex alerts");
+    expect(text).toContain("sponsor analytics");
+    expect(text).toContain("waste, water, and cleanup");
+  });
+
   it("builds structured markdown from site config, domain rules, and blog posts", () => {
     const text = buildLlmsTxt({
       baseUrl: "https://mitimara.com/",

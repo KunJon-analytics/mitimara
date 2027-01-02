@@ -7,6 +7,7 @@ import {
 } from "@/config/rules";
 import { reconcileStuckAdoptionBonuses } from "@/lib/payments/adapters/prisma-payments";
 import { floorToStroops } from "@/lib/payments/rules";
+import { U2A_PAYMENT_TYPES } from "@/lib/payments/types";
 import { NOW, makeSnapshot, setupStores } from "./fixtures";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -16,6 +17,45 @@ function p2034Error(): Error & { code: "P2034" } {
 }
 
 describe("createPrismaPaymentStores — payments", () => {
+  it("findStaleInitializedU2A filters strictly to U2A types, status INITIALIZED, olderThan, ascending createdAt, and limit", async () => {
+    const olderThan = new Date(NOW.getTime() - 24 * 60 * 60 * 1000);
+    const rows = [
+      {
+        paymentId: "pay-old-1",
+        type: "DONATE",
+        purposeId: "user-1",
+        createdAt: new Date(NOW.getTime() - 48 * 60 * 60 * 1000),
+      },
+      {
+        paymentId: "pay-old-2",
+        type: "ADOPT_TREE",
+        purposeId: "adoption-1",
+        createdAt: new Date(NOW.getTime() - 36 * 60 * 60 * 1000),
+      },
+    ];
+    const { stores, prisma } = setupStores();
+    prisma.payment.findMany.mockResolvedValueOnce(rows);
+
+    await expect(
+      stores.payments.findStaleInitializedU2A({ olderThan, limit: 25 }),
+    ).resolves.toEqual(rows);
+    expect(prisma.payment.findMany).toHaveBeenCalledWith({
+      where: {
+        status: "INITIALIZED",
+        type: { in: [...U2A_PAYMENT_TYPES] },
+        createdAt: { lte: olderThan },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 25,
+      select: {
+        paymentId: true,
+        type: true,
+        purposeId: true,
+        createdAt: true,
+      },
+    });
+  });
+
   it("maps findById, findActiveByPurpose, and getCompleted", async () => {
     const row = {
       paymentId: "pay-1",

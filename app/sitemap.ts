@@ -41,13 +41,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: doc.metadata.updatedAt ?? doc.metadata.publishedAt,
   }));
 
-  const publicTrees = await getPublicTreeSitemapItems(200);
+  let publicTrees: Awaited<ReturnType<typeof getPublicTreeSitemapItems>> = [];
+  try {
+    publicTrees = await getPublicTreeSitemapItems(200);
+  } catch (error) {
+    console.error("SITEMAP_TREES_LOAD_ERROR", error);
+  }
   const treeEntries: MetadataRoute.Sitemap = publicTrees.map((tree) => ({
     url: `${origin}/trees/${tree.id}`,
     lastModified: tree.updatedAt,
   }));
 
-  const publicGroves = await getPublicGroveSitemapItems(200);
+  let publicGroves: Awaited<ReturnType<typeof getPublicGroveSitemapItems>> = [];
+  try {
+    publicGroves = await getPublicGroveSitemapItems(200);
+  } catch (error) {
+    console.error("SITEMAP_GROVES_LOAD_ERROR", error);
+  }
   const groveEntries: MetadataRoute.Sitemap = publicGroves.map((grove) => ({
     url: `${origin}/groves/${grove.slug}`,
     lastModified: grove.updatedAt,
@@ -73,7 +83,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(latestBlogDate ? { lastModified: latestBlogDate } : {}),
     },
     { url: addPath("/docs") },
-    { url: addPath("/llms.txt") },
   ];
 
   const byUrl = new Map<string, MetadataRoute.Sitemap[number]>();

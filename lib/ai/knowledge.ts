@@ -80,6 +80,13 @@ export function buildLiveRulesFactSheet(
 
 ${siteConfig.name} is live on Pi Mainnet${countryPhrase}. Release 1 (Verification), Release 2 (28-day Reward Epochs, Survival Escrow Local Bounties, operational-only Ecosystem Points, and the read-only legacy Points Exchange archive), and Release 3 (Adopt-a-Tree, Adopt-a-Hex, and Persistent Sponsor Groves) are live. Feature-flagged Pi.Ads rewarded operational credits are implemented and remain pending Pi Core Team approval.
 
+## Thesis, Guardrail, and Live Scope
+
+MitiMara is Pi's KYC'd-Pioneer, H3-indexed proof and environmental-action network, anchored live in the Living Grid and survival-escrowed tree network. Guardrail: Pi KYC proves personhood, not honesty or proximity. Every physical claim still requires locked GPS coordinates, live photo or video evidence, 50 m standard / 100 m adaptive nearby checks, 2-of-3 local quorum (7-day fallback to a blind 3-of-5 Steward Jury), 10% honeypots, collusion checks, and Trust Score stakes.
+
+- **Live on Pi Mainnet:** tree planting, nearby verification, 28-day Reward Epochs, Survival Escrow Local Bounties, Adopt-a-Tree, Adopt-a-Hex, and Persistent Sponsor Groves.
+- **Planned roadmap (not live yet):** weekly care tasks (dry-season watering and damage checks), hex leagues, followed-hex alerts, sponsor analytics, non-extractive achievement badges, and multi-mission expansion beyond trees (waste, water, and cleanup missions) once neighborhood hex density is proven.
+
 ## Operational Ecosystem Points
 
 - New Users start with ${STARTER_POINTS} free starter points. Operational Ecosystem Points are non-exchangeable and never convert to Pi.

@@ -14,26 +14,26 @@ describe("app navigation configuration", () => {
       MOBILE_DOCK_ITEMS.map(({ href, label }) => ({ href, label })),
     ).toEqual([
       { href: "/app", label: "Home" },
-      { href: "/app/trees", label: "Trees" },
+      { href: "/app/trees", label: "Grid" },
       { href: "/app/plant-tree", label: "Plant" },
       { href: "/app/verify-tree", label: "Verify" },
-      { href: "/app/local-bounty", label: "Bounties" },
+      { href: "/app/groves", label: "Groves" },
     ]);
   });
 
-  it("exposes the 5 desktop field actions", () => {
+  it("exposes the 5 desktop field actions with Living Grid label", () => {
     expect(
       SIDEBAR_FIELD_ITEMS.map(({ href, label }) => ({ href, label })),
     ).toEqual([
       { href: "/app", label: "Home" },
-      { href: "/app/trees", label: "Trees Map" },
+      { href: "/app/trees", label: "Living Grid" },
       { href: "/app/plant-tree", label: "Plant Tree" },
       { href: "/app/verify-tree", label: "Verify Tree" },
       { href: "/app/local-bounty", label: "Local Bounties" },
     ]);
   });
 
-  it("exposes the 7 desktop activity actions", () => {
+  it("exposes the 8 desktop activity actions including Invite", () => {
     expect(
       SIDEBAR_ACTIVITY_ITEMS.map(({ href, label }) => ({ href, label })),
     ).toEqual([
@@ -42,6 +42,7 @@ describe("app navigation configuration", () => {
       { href: "/app/groves", label: "Groves" },
       { href: "/app/my-recommendations", label: "Tree Recommendations" },
       { href: "/app/referrals", label: "Referrals" },
+      { href: "/app/invite", label: "Invite" },
       { href: "/app/notifications", label: "Notifications" },
       { href: "/app/settings/appearance", label: "Appearance" },
     ]);
@@ -165,7 +166,7 @@ describe("isAppNavItemActive", () => {
 });
 
 describe("isMobileDockItemActive", () => {
-  it("highlights Trees on mobile for trees, tree detail, and my-trees routes", () => {
+  it("highlights Grid on mobile for trees, tree detail, and my-trees routes", () => {
     expect(isMobileDockItemActive("/app/trees", "/app/trees")).toBe(true);
     expect(isMobileDockItemActive("/app/tree/abc", "/app/trees")).toBe(true);
     expect(isMobileDockItemActive("/app/my-trees", "/app/trees")).toBe(true);
@@ -180,10 +181,14 @@ describe("isMobileDockItemActive", () => {
     expect(isMobileDockItemActive("/app/verify-tree", "/app/verify-tree")).toBe(
       true,
     );
-    expect(
-      isMobileDockItemActive("/app/local-bounty/active", "/app/local-bounty"),
-    ).toBe(true);
+    expect(isMobileDockItemActive("/app/groves", "/app/groves")).toBe(true);
+    expect(isMobileDockItemActive("/app/groves/my-grove", "/app/groves")).toBe(
+      true,
+    );
     expect(isMobileDockItemActive("/app/rewards", "/app")).toBe(false);
     expect(isMobileDockItemActive("/app/my-trees", "/app")).toBe(false);
+    expect(
+      isMobileDockItemActive("/app/local-bounty/active", "/app/groves"),
+    ).toBe(false);
   });
 });

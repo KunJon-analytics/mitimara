@@ -36,6 +36,7 @@ import {
   markOnboardingExploredAction,
   markOnboardingProofSharedAction,
   selectOnboardingRoleAction,
+  updateOnboardingAction,
 } from "@/actions/onboarding/update-onboarding";
 
 function authenticateAs(id = "caller-1") {
@@ -113,10 +114,11 @@ describe("onboarding server actions", () => {
       expect(state.fakePrisma.user.update).not.toHaveBeenCalled();
     });
 
-    it("persists the role for the authenticated caller and preserves sibling keys", async () => {
+    it("persists the role for the authenticated caller, preserves sibling keys, and clears roleRouterDismissedAt", async () => {
       state.record.onboardingState = {
         exploredAt: "2027-01-01T00:00:00.000Z",
         sharedProofAt: "2027-01-02T00:00:00.000Z",
+        roleRouterDismissedAt: "2027-01-01T12:00:00.000Z",
       };
 
       await expect(
@@ -127,6 +129,7 @@ describe("onboarding server actions", () => {
           role: "SPONSOR",
           exploredAt: "2027-01-01T00:00:00.000Z",
           sharedProofAt: "2027-01-02T00:00:00.000Z",
+          roleRouterDismissedAt: null,
         },
       });
 
@@ -257,6 +260,99 @@ describe("onboarding server actions", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("updateOnboardingAction role router intents", () => {
+    it("rejects unknown intents before authenticating", async () => {
+      await expect(
+        updateOnboardingAction({ intent: "dismiss_everything", accessToken: "tok" }),
+      ).resolves.toEqual({ success: false, error: "Invalid params" });
+      expect(mocks.requireCaller).not.toHaveBeenCalled();
+      expect(state.fakePrisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("returns auth failures without mutating state", async () => {
+      mocks.requireCaller.mockResolvedValue({
+        ok: false,
+        result: { success: false, error: "Unauthorized", status: 401 },
+      });
+
+      await expect(
+        updateOnboardingAction({ intent: "dismiss_role_router" }),
+      ).resolves.toEqual({
+        success: false,
+        error: "Unauthorized",
+        status: 401,
+      });
+      expect(state.fakePrisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("dismiss_role_router persists roleRouterDismissedAt without touching starterChecklistDismissedAt", async () => {
+      state.record.onboardingState = {
+        exploredAt: "2027-01-01T00:00:00.000Z",
+      };
+
+      const result = await updateOnboardingAction({
+        intent: "dismiss_role_router",
+        accessToken: "valid",
+      });
+
+      expect(mocks.requireCaller).toHaveBeenCalledWith("valid");
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(typeof result.onboardingState.roleRouterDismissedAt).toBe(
+          "string",
+        );
+        expect(
+          Number.isNaN(
+            Date.parse(result.onboardingState.roleRouterDismissedAt ?? ""),
+          ),
+        ).toBe(false);
+        expect(result.onboardingState.exploredAt).toBe(
+          "2027-01-01T00:00:00.000Z",
+        );
+        expect(result.onboardingState.role).toBeUndefined();
+      }
+
+      expect(state.record.starterChecklistDismissedAt).toBeNull();
+      expect(state.record.onboardingState).toMatchObject({
+        exploredAt: "2027-01-01T00:00:00.000Z",
+        roleRouterDismissedAt: expect.any(String),
+      });
+      const updateArgs = state.fakePrisma.user.update.mock.calls[0]?.[0] as {
+        data: Record<string, unknown>;
+      };
+      expect(updateArgs.data).not.toHaveProperty("starterChecklistDismissedAt");
+      expect(updateArgs.data).toMatchObject({
+        onboardingState: {
+          exploredAt: "2027-01-01T00:00:00.000Z",
+          roleRouterDismissedAt: expect.any(String),
+        },
+      });
+    });
+
+    it("reopen_role_router clears roleRouterDismissedAt while preserving the chosen role", async () => {
+      state.record.onboardingState = {
+        role: "PLANTER",
+        exploredAt: "2027-01-01T00:00:00.000Z",
+        roleRouterDismissedAt: "2027-01-02T00:00:00.000Z",
+      };
+
+      const result = await updateOnboardingAction({
+        intent: "reopen_role_router",
+        accessToken: "valid",
+      });
+
+      expect(result).toEqual({
+        success: true,
+        onboardingState: {
+          role: "PLANTER",
+          exploredAt: "2027-01-01T00:00:00.000Z",
+          roleRouterDismissedAt: null,
+        },
+      });
+      expect(state.record.starterChecklistDismissedAt).toBeNull();
     });
   });
 });

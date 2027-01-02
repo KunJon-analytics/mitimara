@@ -379,7 +379,7 @@ function MilestoneCard({
               <span>
                 This area has few nearby checkers. Add up to{" "}
                 {treeLogicConfig.maxNoOfTreeEvidences} photos: a close-up
-                sapling photo and a separate wide-angle photo showing the tree
+                tree photo and a separate wide-angle photo showing the tree
                 and a nearby landmark.
               </span>
             </div>
@@ -408,7 +408,7 @@ function MilestoneCard({
             onUploaded={(photo) => handleEvidenceUploaded(photo, true)}
           />
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Separate from the close-up sapling photo. Up to{" "}
+            Separate from the close-up tree photo. Up to{" "}
             {treeLogicConfig.maxNoOfTreeEvidences} evidence photos per check.
           </p>
         </div>

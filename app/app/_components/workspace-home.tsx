@@ -1,11 +1,15 @@
 "use client";
 
+import Link from "next/link";
+
 import { RewardedAdCard } from "@/components/ads/rewarded-ad-card";
 import { AuthGate } from "@/components/app/auth-gate";
 import {
+  AuthGateCard,
   ErrorStateCard,
   PageHeader,
 } from "@/components/app/operate-primitives";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import useProfile from "@/hooks/queries/use-profile";
 import { isActiveSupporter } from "@/lib/app/status-mappers";
@@ -33,7 +37,30 @@ function buildOnboardingInput(profile: NonNullable<ProfileData>) {
     isActiveSupporter: isActiveSupporter(profile.supporterUntil),
     onboardingState: profile.onboardingState,
     starterChecklistDismissedAt: profile.starterChecklistDismissedAt,
+    activeTreeAdoptionsCount: profile.activeTreeAdoptionsCount,
+    activeHexAdoptionsCount: profile.activeHexAdoptionsCount,
+    sponsoredGrovesCount: profile.sponsoredGrovesCount,
   };
+}
+
+function WorkspaceAuthGate() {
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-3">
+      <AuthGateCard
+        title="Sign in with Pi to track your progress"
+        description="Field teams and zero-land Pioneers: plant trees, check trees nearby, adopt trees or grid cells, and back groves. Sign in with Pi to see your points, trees, and referrals in one place."
+        className="w-full"
+      />
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button asChild variant="outline" className="min-h-11">
+          <Link href="/trees">Browse live trees</Link>
+        </Button>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link href="/groves">Explore Sponsor Groves</Link>
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function WorkspaceLoadingFallback({ username }: { username: string }) {
@@ -62,8 +89,7 @@ export default function WorkspaceHome() {
 
   return (
     <AuthGate
-      title="Sign in with Pi to track your progress"
-      description="See your points, trees, and referrals in one place."
+      unauthenticatedFallback={<WorkspaceAuthGate />}
       loadingFallback={<WorkspaceLoadingFallback username="there" />}
     >
       {({ session }) => {

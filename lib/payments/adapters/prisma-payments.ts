@@ -18,6 +18,7 @@ import {
   floorToStroops,
   withinStroopTolerance,
 } from "../rules";
+import { U2A_PAYMENT_TYPES } from "../types";
 import {
   PaymentPortError,
   type AdoptionBonusClaimDecision,
@@ -30,8 +31,10 @@ import {
   type PaymentStores,
   type PiPaymentStorePort,
   type ReserveU2AResult,
+  type StaleInitializedU2APayment,
   type StoredPayment,
   type TreeAdoptionDepositState,
+  type U2APaymentType,
 } from "../types";
 
 export type PrismaPaymentStoreOptions = Readonly<{
@@ -113,6 +116,30 @@ export function createPrismaPaymentPorts(
       const completed = rows.find((row) => row.status === "COMPLETED");
       const match = completed ?? rows[0];
       return match ? toStoredPayment(match) : null;
+    },
+
+    async findStaleInitializedU2A(input): Promise<StaleInitializedU2APayment[]> {
+      const rows = await prisma.payment.findMany({
+        where: {
+          status: "INITIALIZED",
+          type: { in: [...U2A_PAYMENT_TYPES] },
+          createdAt: { lte: input.olderThan },
+        },
+        orderBy: { createdAt: "asc" },
+        take: input.limit,
+        select: {
+          paymentId: true,
+          type: true,
+          purposeId: true,
+          createdAt: true,
+        },
+      });
+      return rows.map((row) => ({
+        paymentId: row.paymentId,
+        type: row.type as U2APaymentType,
+        purposeId: row.purposeId,
+        createdAt: row.createdAt,
+      }));
     },
 
     async reserveU2A(input): Promise<ReserveU2AResult> {

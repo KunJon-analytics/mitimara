@@ -8,10 +8,14 @@ import {
   Sprout,
 } from "lucide-react";
 
-import { adoptionConfig } from "@/config/rules";
 import {
-  useDismissStarterChecklist,
+  adoptionConfig,
+  treeLogicConfig,
+  verificationV2Config,
+} from "@/config/rules";
+import {
   useSelectOnboardingRole,
+  useUpdateOnboardingIntent,
 } from "@/hooks/queries/use-onboarding";
 import type { OnboardingRole } from "@/lib/onboarding/state";
 
@@ -38,24 +42,23 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
     role: "VERIFIER",
     href: "/app/verify-tree",
     title: "Verify Nearby",
-    description:
-      "No land needed; walk to check nearby trees within 2 km with a fresh photo from within 50 m.",
+    description: `No land needed; walk to check nearby trees within ${treeLogicConfig.maxVerifierDistance} km with a fresh photo from within ${verificationV2Config.maxPhysicalVerifyMeters} m.`,
     icon: MapPinCheck,
   },
   {
     role: "SPONSOR",
-    href: "/donate",
+    href: "/app/trees?view=map&mode=adopt-hex",
     title: "Fund Local Growth",
-    description: `Apartment-friendly; adopt a verified tree (${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi) or neighborhood hex (${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi), back open 70/5/5/20 Pi pools, or run a Sponsor Grove.`,
+    description: `Apartment-friendly; adopt a verified tree (${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi) or neighborhood grid cell (${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi), back open 70/5/5/20 Pi pools, or run a Sponsor Grove.`,
     icon: HeartHandshake,
-    secondaryHref: "/app/local-bounty",
-    secondaryLabel: "Browse local tree drives",
+    secondaryHref: "/app/groves",
+    secondaryLabel: "Explore Sponsor Groves",
   },
 ];
 
 export default function OnboardingRoleRouter() {
   const selectRole = useSelectOnboardingRole();
-  const dismissChecklist = useDismissStarterChecklist();
+  const updateRoleRouter = useUpdateOnboardingIntent();
 
   return (
     <section
@@ -77,8 +80,8 @@ export default function OnboardingRoleRouter() {
         </div>
         <button
           type="button"
-          disabled={dismissChecklist.isPending}
-          onClick={() => dismissChecklist.mutate()}
+          disabled={updateRoleRouter.isPending}
+          onClick={() => updateRoleRouter.mutate("dismiss_role_router")}
           className="min-h-11 shrink-0 rounded-md px-2 text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
         >
           Skip for now

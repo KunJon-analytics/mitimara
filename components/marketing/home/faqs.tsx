@@ -31,10 +31,10 @@ const content: FAQItem[] = [
   },
   {
     question: "Do I need land to help?",
-    answer: `No. You can check a nearby tree within ${treeLogicConfig.maxVerifierDistance} km from wherever you are, or fund real growth with a one-time gift or a local tree drive.`,
+    answer: `No. You can adopt a living tree for ${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi, guard a neighborhood grid cell (hex) for ${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi on the Living Grid, back a Sponsor Grove, or check nearby trees within ${treeLogicConfig.maxVerifierDistance} km from wherever you are. Adoption and Grove support are stewardship only and do not convey legal land or tree ownership.`,
     link: {
-      href: "/docs/verification-and-survival",
-      label: "See how nearby checks work",
+      href: "/docs/groves-and-adoption",
+      label: "Read the adoption and Grove rules",
     },
   },
   {
@@ -129,9 +129,10 @@ export function FAQs() {
 
           <div className="lg:col-span-8">
             <div className="w-full rounded-xl border border-border bg-card px-4 text-card-foreground sm:px-6">
-              {content.map((faq) => (
+              {content.map((faq, index) => (
                 <details
                   key={faq.question}
+                  open={index === 0}
                   className="group border-b border-border last:border-b-0"
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">

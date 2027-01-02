@@ -2,8 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Bot, Loader2 } from "lucide-react";
+
+import { OPEN_MARA_EVENT } from "./events";
 
 type ChatSupportTriggerProps = {
   panelId?: string;
@@ -50,8 +52,17 @@ export default function ChatSupportLauncher() {
   const pathname = usePathname();
   const [hasOpened, setHasOpened] = useState(false);
   const panelId = useId();
+  const isEmbed = pathname === "/embed" || pathname.startsWith("/embed/");
 
-  if (pathname === "/embed" || pathname.startsWith("/embed/")) {
+  useEffect(() => {
+    if (isEmbed) return;
+
+    const handleOpenMara = () => setHasOpened(true);
+    window.addEventListener(OPEN_MARA_EVENT, handleOpenMara);
+    return () => window.removeEventListener(OPEN_MARA_EVENT, handleOpenMara);
+  }, [isEmbed]);
+
+  if (isEmbed) {
     return null;
   }
 
