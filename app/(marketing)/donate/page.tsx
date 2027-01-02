@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { env } from "@/env.mjs";
 import { buildBreadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { AdoptionDiscovery } from "./_components/adoption-discovery";
 import { DonateHero } from "./_components/donate-hero";
 import { ImpactStats } from "./_components/impact-stats";
 import { PointsSystemExplainer } from "./_components/points-system-explainer";
@@ -63,6 +64,8 @@ export default function DonatePage() {
       <PointsSystemExplainer />
 
       <DonationOptions />
+
+      <AdoptionDiscovery />
 
       <TransparencySection />
     </div>

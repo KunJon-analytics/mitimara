@@ -53,6 +53,35 @@ export type PayoutProofCard = {
   ogImageUrl: string;
 };
 
+export type ProofAdoptionScope = "tree" | "hex";
+
+export type BuildAdoptionProofCardInput = {
+  origin: string;
+  scope?: ProofAdoptionScope;
+  treeId?: string | null;
+  h3Res8?: string | null;
+  label?: string | null;
+  guardianName?: string | null;
+  dedication?: string | null;
+  isFirstGuardian?: boolean;
+  activatedAt?: Date | string | null;
+  isPublicExactPin: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  zoneCode?: string | null;
+  countryCode?: string | null;
+  referrerUsername?: string | null;
+};
+
+export type AdoptionProofCard = {
+  title: string;
+  text: string;
+  shareUrl: string;
+  ogImageUrl: string;
+  locationLabel: string;
+  guardianLabel: string;
+};
+
 export type ShareMethod = "pi" | "web_share" | "clipboard";
 
 export type ShareViaInput = {
@@ -68,6 +97,10 @@ export type ShareViaResult = {
 
 const CLOUDINARY_PREFIX = "https://res.cloudinary.com/";
 const H3_ZONE_PATTERN = /^[0-9a-fA-F]{9,}$/;
+const FORMATTED_ZONE_PATTERN = /^H3-[0-9A-Z]+$/i;
+
+const ADOPTION_STEWARDSHIP_SENTENCE =
+  "Stewardship sponsorship backs survival check-ins and public tree care and does not confer legal land or tree ownership.";
 
 function normalizeOrigin(origin: string): string {
   return origin.trim().replace(/\/+$/, "");
@@ -152,6 +185,50 @@ function buildLocationLabel(input: {
       : "Privacy-shielded zone",
     isPublicPin: false,
   };
+}
+
+function normalizeZoneCode(
+  zoneCode?: string | null,
+  h3Res8?: string | null,
+): string | null {
+  const raw = typeof zoneCode === "string" ? zoneCode.trim() : "";
+  if (raw) {
+    if (H3_ZONE_PATTERN.test(raw)) return formatH3ZoneCode(raw);
+    if (FORMATTED_ZONE_PATTERN.test(raw)) return raw.toUpperCase();
+    return raw.slice(0, 32);
+  }
+  const cell = typeof h3Res8 === "string" ? h3Res8.trim() : "";
+  if (cell && H3_ZONE_PATTERN.test(cell)) return formatH3ZoneCode(cell);
+  return null;
+}
+
+function buildAdoptionLocationLabel(
+  input: Pick<
+    BuildAdoptionProofCardInput,
+    | "isPublicExactPin"
+    | "latitude"
+    | "longitude"
+    | "zoneCode"
+    | "h3Res8"
+    | "countryCode"
+  >,
+): string {
+  const country = normalizeCountryCode(input.countryCode);
+  const prefix = country ? `${country} · ` : "";
+  const latitude = input.latitude;
+  const longitude = input.longitude;
+  if (
+    input.isPublicExactPin === true &&
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    hasValidPublicCoordinates(latitude, longitude)
+  ) {
+    return `${prefix}Public pin ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+  }
+  const zone = normalizeZoneCode(input.zoneCode, input.h3Res8);
+  return zone
+    ? `${prefix}Approximate zone ${zone}`
+    : `${prefix}Privacy-shielded zone`;
 }
 
 function safeCloudinaryImageUrl(raw?: string | null): string | null {
@@ -266,6 +343,72 @@ export function buildPayoutProofCard(
     text,
     shareUrl,
     ogImageUrl: `${origin}/api/og/proof?${query}`,
+  };
+}
+
+export function buildAdoptionProofCard(
+  input: BuildAdoptionProofCardInput,
+): AdoptionProofCard {
+  const origin = normalizeOrigin(input.origin);
+  const scope: ProofAdoptionScope =
+    input.scope ?? (input.h3Res8 && !input.treeId ? "hex" : "tree");
+  const guardianLabel = scope === "hex" ? "Hex Guardian" : "Tree Guardian";
+  const rawLabel = normalizeText(input.label);
+  const fallbackLabel =
+    scope === "tree"
+      ? input.treeId
+        ? `Tree #${input.treeId.slice(-6)}`
+        : "MitiMara Tree"
+      : "Neighborhood Hex";
+  const targetLabel = rawLabel || fallbackLabel;
+  const guardianName = normalizeText(input.guardianName);
+  const dedication = normalizeText(input.dedication);
+  const activatedDate = formatIsoDate(input.activatedAt);
+  const locationLabel = buildAdoptionLocationLabel(input);
+  const isExact = locationLabel.includes("Public pin");
+  const baseTitle = `${guardianLabel} · ${targetLabel}`;
+  const title =
+    input.isFirstGuardian === true
+      ? `${baseTitle} · First Guardian`
+      : baseTitle;
+
+  const textParts = [`${guardianLabel} on MitiMara.`];
+  textParts.push(
+    guardianName
+      ? `${guardianName} backs ${targetLabel}.`
+      : `Backs ${targetLabel}.`,
+  );
+  if (dedication) {
+    textParts.push(`Dedication: "${dedication}".`);
+  }
+  textParts.push(`${locationLabel}.`);
+  if (activatedDate) {
+    textParts.push(`Adopted ${activatedDate}.`);
+  }
+  textParts.push(ADOPTION_STEWARDSHIP_SENTENCE);
+  const text = textParts.join(" ");
+
+  const shareUrl =
+    scope === "tree" && input.treeId
+      ? `${origin}/trees/${encodeURIComponent(input.treeId)}${buildReferralQuery(input.referrerUsername)}`
+      : `${origin}/trees${buildReferralQuery(input.referrerUsername)}`;
+  const query = buildQuery([
+    ["kind", "adoption"],
+    ["scope", scope],
+    ["title", targetLabel],
+    dedication ? ["dedication", dedication] : null,
+    ["location", locationLabel],
+    activatedDate ? ["activatedAt", activatedDate] : null,
+    isExact ? ["exact", "1"] : null,
+  ]);
+
+  return {
+    title,
+    text,
+    shareUrl,
+    ogImageUrl: `${origin}/api/og/proof?${query}`,
+    locationLabel,
+    guardianLabel,
   };
 }
 

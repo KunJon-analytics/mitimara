@@ -3,6 +3,7 @@ import { ImageResponse } from "next/og";
 
 import {
   parseProofOgParams,
+  type AdoptionProofOgModel,
   type MilestoneProofOgModel,
   type PayoutProofOgModel,
 } from "./proof-params";
@@ -478,6 +479,151 @@ function PayoutCard({ model }: { model: PayoutProofOgModel }) {
   );
 }
 
+function AdoptionCard({ model }: { model: AdoptionProofOgModel }) {
+  return (
+    <Frame>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          flex: 1,
+          marginTop: 28,
+          alignItems: "stretch",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            flex: 1,
+            marginRight: 32,
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "row" }}>
+            <div
+              style={{
+                display: "flex",
+                backgroundColor: COLORS.amber,
+                color: COLORS.inkOnAmber,
+                borderRadius: 8,
+                paddingTop: 8,
+                paddingBottom: 8,
+                paddingLeft: 16,
+                paddingRight: 16,
+                fontSize: 18,
+                fontWeight: 700,
+              }}
+            >
+              {model.guardianLabel}
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              marginTop: 22,
+              fontSize: 46,
+              fontWeight: 700,
+              lineHeight: 1.06,
+              letterSpacing: "-0.02em",
+              color: COLORS.parchment,
+              wordBreak: "break-word",
+            }}
+          >
+            {model.title}
+          </div>
+          {model.dedication ? (
+            <div
+              style={{
+                display: "flex",
+                marginTop: 16,
+                fontSize: 24,
+                lineHeight: 1.3,
+                color: COLORS.parchment,
+                wordBreak: "break-word",
+              }}
+            >
+              {`"${model.dedication}"`}
+            </div>
+          ) : null}
+          <div
+            style={{
+              display: "flex",
+              marginTop: 18,
+              fontSize: 22,
+              lineHeight: 1.3,
+              color: COLORS.canopyMuted,
+            }}
+          >
+            {model.location}
+          </div>
+          {model.activatedAt ? (
+            <div
+              style={{
+                display: "flex",
+                marginTop: 10,
+                fontSize: 19,
+                color: COLORS.canopyMuted,
+              }}
+            >
+              {`Adopted ${model.activatedAt}`}
+            </div>
+          ) : null}
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            width: 360,
+            flexShrink: 0,
+          }}
+        >
+          <RecordPanel
+            heading="Guardianship record"
+            rows={[
+              { label: "Network", value: "Pi Mainnet" },
+              {
+                label: "Scope",
+                value: model.scope === "hex" ? "Neighborhood Hex" : "Tree",
+              },
+              { label: "Privacy", value: model.privacyLabel },
+              { label: "Status", value: "Active guardian" },
+            ]}
+          />
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginTop: 24,
+          paddingTop: 16,
+          borderTop: `1px solid ${COLORS.hairline}`,
+        }}
+      >
+        <span
+          style={{ display: "flex", fontSize: 15, color: COLORS.canopyMuted }}
+        >
+          Pi Mainnet · Stewardship, not legal ownership
+        </span>
+        <span
+          style={{
+            display: "flex",
+            fontSize: 15,
+            fontWeight: 600,
+            color: COLORS.amber,
+          }}
+        >
+          Plant. Verify. Earn Pi.
+        </span>
+      </div>
+    </Frame>
+  );
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const model = parseProofOgParams(searchParams);
@@ -487,8 +633,10 @@ export async function GET(req: Request) {
   return new ImageResponse(
     model.kind === "milestone" ? (
       <MilestoneCard model={model} imageSrc={imageSrc} />
-    ) : (
+    ) : model.kind === "payout" ? (
       <PayoutCard model={model} />
+    ) : (
+      <AdoptionCard model={model} />
     ),
     {
       ...SIZE,

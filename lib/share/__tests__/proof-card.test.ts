@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { formatH3ZoneCode, indexTreeLocation } from "@/lib/geo/h3";
 import {
+  buildAdoptionProofCard,
   buildMilestoneProofCard,
   buildPayoutProofCard,
   shareViaPiOrFallback,
@@ -153,6 +154,100 @@ describe("buildMilestoneProofCard", () => {
       imageUrl: "https://evil.example.com/tree.jpg",
     });
     expect(untrusted.ogImageUrl).not.toContain("image=");
+  });
+});
+
+describe("buildAdoptionProofCard", () => {
+  it("never leaks raw coordinates for privacy-shielded adoption cards", () => {
+    const card = buildAdoptionProofCard({
+      origin: ORIGIN,
+      scope: "tree",
+      treeId: TREE_ID,
+      label: "Oak · Tree #123456",
+      guardianName: "@alice",
+      dedication: "For Mom",
+      activatedAt: "2027-01-02T00:00:00.000Z",
+      isPublicExactPin: false,
+      latitude: PRIVATE_LAT,
+      longitude: PRIVATE_LNG,
+      zoneCode: PRIVATE_H3,
+      countryCode: "ke",
+      referrerUsername: "alice",
+    });
+
+    expect(card.guardianLabel).toBe("Tree Guardian");
+    expect(card.title).toContain("Tree Guardian");
+    expect(card.title).toContain("Oak · Tree #123456");
+    expect(card.text).toContain("For Mom");
+    expect(card.text).toContain("does not confer legal land or tree ownership");
+    expect(card.locationLabel).toContain("Approximate zone");
+    expect(card.locationLabel).toContain(PRIVATE_ZONE);
+    expect(card.shareUrl).toBe(
+      `${ORIGIN}/trees/${encodeURIComponent(TREE_ID)}?ref=alice`,
+    );
+    expect(card.ogImageUrl).toContain("kind=adoption");
+    expect(card.ogImageUrl).toContain("scope=tree");
+    expect(card.ogImageUrl).toContain("dedication=For%20Mom");
+
+    const combined = [
+      card.title,
+      card.text,
+      card.shareUrl,
+      card.ogImageUrl,
+      card.locationLabel,
+      decodeURIComponent(card.ogImageUrl),
+    ].join("\n");
+    expectNoPrivateCoordinates(combined);
+    expect(combined).not.toMatch(/[?&](lat|lng|latitude|longitude)=/i);
+  });
+
+  it("builds a privacy-safe Hex Guardian card without coordinates", () => {
+    const card = buildAdoptionProofCard({
+      origin: `${ORIGIN}/`,
+      scope: "hex",
+      h3Res8: PRIVATE_H3,
+      label: "H3-8928308 neighborhood hex",
+      dedication: "For the block",
+      isPublicExactPin: false,
+      latitude: PRIVATE_LAT,
+      longitude: PRIVATE_LNG,
+      zoneCode: "H3-8928308",
+      countryCode: "KE",
+    });
+
+    expect(card.guardianLabel).toBe("Hex Guardian");
+    expect(card.title).toBe("Hex Guardian · H3-8928308 neighborhood hex");
+    expect(card.locationLabel).toBe("KE · Approximate zone H3-8928308");
+    expect(card.shareUrl).toBe(`${ORIGIN}/trees`);
+    expect(card.ogImageUrl).toContain("kind=adoption");
+    expect(card.ogImageUrl).toContain("scope=hex");
+    expectNoPrivateCoordinates(
+      [
+        card.title,
+        card.text,
+        card.shareUrl,
+        card.ogImageUrl,
+        decodeURIComponent(card.ogImageUrl),
+      ].join("\n"),
+    );
+  });
+
+  it("only includes public pin coordinates when the tree opts in", () => {
+    const card = buildAdoptionProofCard({
+      origin: ORIGIN,
+      scope: "tree",
+      treeId: TREE_ID,
+      label: "Acacia · Tree #123456",
+      isPublicExactPin: true,
+      latitude: 6.524379,
+      longitude: 3.379206,
+      zoneCode: "H3-8928308",
+      countryCode: "NG",
+    });
+
+    expect(card.locationLabel).toBe("NG · Public pin 6.5244, 3.3792");
+    expect(card.ogImageUrl).toContain("exact=1");
+    expect(card.ogImageUrl).not.toMatch(/[?&](lat|lng|latitude|longitude)=/i);
   });
 });
 

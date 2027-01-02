@@ -6,6 +6,10 @@ import { ArrowLeft, ArrowRight, Calendar, Target, User } from "lucide-react";
 
 import { VerificationTable } from "@/app/app/tree/[treeId]/_component/verification-table";
 import {
+  TreeGuardiansPanel,
+  type TreeGuardianTimelapseStage,
+} from "@/components/adoptions/tree-guardians-panel";
+import {
   defaultMetadata,
   ogMetadata,
   twitterMetadata,
@@ -32,7 +36,16 @@ import {
   isActiveSupporter,
   type StatusTone,
 } from "@/lib/app/status-mappers";
-import { getTree } from "@/lib/queries";
+import {
+  determineRemainingSurvivalStages,
+  isTreeAdoptable,
+} from "@/lib/adoptions/rules";
+import {
+  getTree,
+  getTreePublicAdoptionSummary,
+} from "@/lib/queries";
+import type { TreePublicAdoptionSummary } from "@/lib/queries/adoptions";
+import type { TreeDetail } from "@/lib/queries/types";
 import {
   deriveActiveQuorumDisplay,
   deriveTreeVerificationBadge,
@@ -67,6 +80,94 @@ const getCachedPublicTree = cache(async (treeId: string) => {
     return null;
   }
 });
+
+const TIMELAPSE_STAGE_DEFS = [
+  { stage: "PLANTING", label: "Day 0 Planting" },
+  { stage: "SURVIVAL_90D", label: "Day 90 Survival" },
+  { stage: "SURVIVAL_365D", label: "Day 365 Mature" },
+] as const;
+
+const SETTLED_FAILED_MILESTONE_STATUSES = new Set([
+  "VERIFIED_FAKE",
+  "EXPIRED_DEAD",
+]);
+
+function buildTreeTimelapse(tree: TreeDetail): TreeGuardianTimelapseStage[] {
+  const milestones = tree.milestones ?? [];
+  return TIMELAPSE_STAGE_DEFS.map(({ stage, label }) => {
+    const stageMilestones = milestones.filter(
+      (milestone) => milestone.stage === stage,
+    );
+    const verified = stageMilestones.find(
+      (milestone) => milestone.status === "VERIFIED_AUTHENTIC",
+    );
+    if (verified) {
+      const imageUrl =
+        tree.mediaEvidence.find(
+          (evidence) =>
+            evidence.type === "IMAGE" &&
+            evidence.milestoneId === verified.id,
+        )?.url ?? null;
+      return {
+        stage,
+        label,
+        status: "verified" as const,
+        statusLabel: "Verified",
+        verifiedAt: verified.verifiedAt
+          ? new Date(verified.verifiedAt).toISOString()
+          : null,
+        imageUrl,
+      };
+    }
+    const failed = stageMilestones.find(
+      (milestone) => milestone.status === "VERIFIED_FAKE",
+    );
+    if (failed) {
+      return {
+        stage,
+        label,
+        status: "failed" as const,
+        statusLabel: "Failed check",
+        verifiedAt: null,
+        imageUrl: null,
+      };
+    }
+    const missed = stageMilestones.find(
+      (milestone) => milestone.status === "EXPIRED_DEAD",
+    );
+    if (missed) {
+      return {
+        stage,
+        label,
+        status: "missed" as const,
+        statusLabel: "Missed check",
+        verifiedAt: null,
+        imageUrl: null,
+      };
+    }
+    const inProgress = stageMilestones.find(
+      (milestone) => !SETTLED_FAILED_MILESTONE_STATUSES.has(milestone.status),
+    );
+    if (inProgress) {
+      return {
+        stage,
+        label,
+        status: "pending" as const,
+        statusLabel: "In progress",
+        verifiedAt: null,
+        imageUrl: null,
+      };
+    }
+    return {
+      stage,
+      label,
+      status: "upcoming" as const,
+      statusLabel: "Upcoming",
+      verifiedAt: null,
+      imageUrl: null,
+    };
+  });
+}
 
 type PageProps = {
   params: Promise<{ treeId: string }>;
@@ -164,6 +265,38 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
   const isIndexable = isPubliclyIndexableTree(tree);
   const canVerifyStage = tree.status === "LISTED" || tree.status === "VERIFYING";
   const badgeLabel = verificationBadge ?? stageMeta.label;
+
+  let adoptionSummary: TreePublicAdoptionSummary;
+  try {
+    adoptionSummary = await getTreePublicAdoptionSummary(tree.id);
+  } catch (error) {
+    console.error("PUBLIC_TREE_ADOPTION_LOAD_ERROR", error);
+    adoptionSummary = {
+      activeCount: 0,
+      totalBackedPi: 0,
+      totalSurvivalBonusPi: 0,
+      guardians: [],
+    };
+  }
+  const remainingStages = determineRemainingSurvivalStages(
+    tree.milestones ?? [],
+    tree.status,
+  );
+  const isAdoptable = isTreeAdoptable({
+    id: tree.id,
+    planterId: tree.planter.id,
+    status: tree.status,
+    isAuthentic: tree.isAuthentic,
+    archivedAt: null,
+    milestones: (tree.milestones ?? []).map((milestone) => ({
+      stage: milestone.stage,
+      status: milestone.status,
+    })),
+  });
+  const treeName = tree.speciesName?.trim()
+    ? `${tree.speciesName.trim()} · Tree #${shortId}`
+    : `Tree #${shortId}`;
+  const timelapse = buildTreeTimelapse(tree);
 
   return (
     <div className="flex w-full flex-col">
@@ -399,6 +532,22 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
               </EmptyHeader>
             </Empty>
           )}
+        </div>
+      </section>
+
+      <section className="border-b border-border bg-background">
+        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+          <TreeGuardiansPanel
+            treeId={tree.id}
+            treeName={treeName}
+            planterId={tree.planter.id}
+            isAdoptable={isAdoptable}
+            remainingStages={remainingStages}
+            summary={adoptionSummary}
+            timelapse={timelapse}
+            zoneCode={tree.zoneCode}
+            countryCode={tree.countryCode ?? null}
+          />
         </div>
       </section>
 

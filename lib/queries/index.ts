@@ -17,6 +17,10 @@ import {
   queryEpochRewardsSummaryData,
 } from "./epochs";
 import {
+  queryHexPublicAdoptionSummary,
+  queryTreePublicAdoptionSummary,
+} from "./adoptions";
+import {
   queryLivingGridCellDetail,
   queryLivingGridCells,
   type LivingGridCellDetailParams,
@@ -59,6 +63,11 @@ import {
 } from "./trees";
 
 export type * from "./types";
+export type {
+  HexPublicAdoptionSummary,
+  PublicAdoptionGuardian,
+  TreePublicAdoptionSummary,
+} from "./adoptions";
 export { isMissingTableError } from "./epochs";
 
 export const getTrees = (params?: TreeMapQueryParams) =>
@@ -117,6 +126,12 @@ export const getLivingGridCells = (
 export const getLivingGridCellDetail = (
   params: LivingGridCellDetailParams,
 ) => queryLivingGridCellDetail(prisma, params);
+
+export const getTreePublicAdoptionSummary = (treeId: string) =>
+  queryTreePublicAdoptionSummary(prisma, treeId);
+
+export const getHexPublicAdoptionSummary = (h3Res8: string) =>
+  queryHexPublicAdoptionSummary(prisma, h3Res8);
 
 export const getBountyHuntById = cache((id: string) =>
   queryBountyHuntById(prisma, id),

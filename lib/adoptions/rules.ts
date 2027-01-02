@@ -194,7 +194,7 @@ function validateDedication(
   return { ok: true, dedication: trimmed.length > 0 ? trimmed : null };
 }
 
-function isAdoptableTree(tree: TreeAdoptionTarget): boolean {
+export function isTreeAdoptable(tree: TreeAdoptionTarget): boolean {
   if (tree.archivedAt !== null && tree.archivedAt !== undefined) {
     return false;
   }
@@ -233,7 +233,7 @@ export function validateTreeAdoptionDraft(
     );
   }
 
-  if (!isAdoptableTree(tree)) {
+  if (!isTreeAdoptable(tree)) {
     return failure(
       "tree_not_adoptable",
       409,

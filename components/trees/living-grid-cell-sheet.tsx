@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { ArrowRight, Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { AdoptHexSheet } from "@/components/adoptions/adopt-hex-sheet";
 import { StatusBadge } from "@/components/app/operate-primitives";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -28,8 +30,13 @@ import type {
   LivingGridTimeRange,
 } from "@/lib/geo/living-grid";
 import type { H3StatsResolution } from "@/lib/geo/stats";
+import type { HexPublicAdoptionSummary } from "@/lib/queries/adoptions";
 import type { LivingGridCellDetail } from "@/lib/queries/geo/living-grid";
 import type { TreeDetailHrefBase } from "./tree-popup";
+
+type LivingGridCellDetailResponse = LivingGridCellDetail & {
+  hexAdoptionSummary?: HexPublicAdoptionSummary | null;
+};
 
 const RESOLUTION_LABELS: Record<H3StatsResolution, string> = {
   6: "Region",
@@ -67,32 +74,48 @@ export function LivingGridCellSheet({
   timeRange = "all",
   treeDetailHrefBase = "/trees",
 }: LivingGridCellSheetProps) {
-  const [detail, setDetail] = useState<LivingGridCellDetail | null>(null);
+  const [detail, setDetail] = useState<LivingGridCellDetailResponse | null>(
+    null,
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
+
+  const fetchDetailForCell = useCallback(
+    (
+      targetCell: NonNullable<LivingGridCellSheetProps["cell"]>,
+      options?: { signal?: AbortSignal; refresh?: boolean },
+    ) => {
+      const query = new URLSearchParams({
+        cell: targetCell.h3Index,
+        resolution: String(targetCell.resolution),
+        timeRange,
+      });
+      if (options?.refresh) {
+        query.set("refresh", String(Date.now()));
+      }
+      return fetch(`/api/trees/grid?${query.toString()}`, {
+        signal: options?.signal,
+      }).then(async (response) => {
+        if (!response.ok) {
+          throw new Error(
+            `Living Grid detail request failed: ${response.status}`,
+          );
+        }
+        return (await response.json()) as LivingGridCellDetailResponse;
+      });
+    },
+    [timeRange],
+  );
 
   useEffect(() => {
     if (!open || !cell) return;
     const controller = new AbortController();
-    const query = new URLSearchParams({
-      cell: cell.h3Index,
-      resolution: String(cell.resolution),
-      timeRange,
-    });
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoading(true);
     setHasError(false);
 
-    fetch(`/api/trees/grid?${query.toString()}`, {
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Living Grid detail request failed: ${response.status}`);
-        }
-        return (await response.json()) as LivingGridCellDetail;
-      })
+    fetchDetailForCell(cell, { signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
         setDetail(data);
@@ -108,7 +131,18 @@ export function LivingGridCellSheet({
       });
 
     return () => controller.abort();
-  }, [cell, open, timeRange]);
+  }, [cell, fetchDetailForCell, open]);
+
+  const refreshCellDetail = () => {
+    if (!cell) return;
+    fetchDetailForCell(cell, { refresh: true })
+      .then((data) => {
+        setDetail(data);
+      })
+      .catch(() => {
+        // Keep the current cell detail visible if the refresh fails.
+      });
+  };
 
   const resolvedState = detail?.state ?? cell?.state ?? "uncovered";
   const stateMeta = STATE_META[resolvedState];
@@ -116,6 +150,7 @@ export function LivingGridCellSheet({
   const zoneCode = detail?.zoneCode ?? cell?.zoneCode ?? cell?.h3Index ?? "";
   const counts = detail?.counts;
 
+  const hexSummary = detail?.hexAdoptionSummary ?? null;
   const metrics = counts
     ? [
         { label: "Total Trees", value: counts.totalTrees },
@@ -125,6 +160,12 @@ export function LivingGridCellSheet({
         { label: "1yr Survived", value: counts.survived365Days },
         { label: "Active Participants", value: counts.activeParticipants },
         { label: "Active Bounties", value: counts.activeBounties },
+        ...(counts.hexAdoptions > 0 && resolution <= 8
+          ? [{ label: "Hex Adoptions", value: counts.hexAdoptions }]
+          : []),
+        ...(resolution === 8 && hexSummary
+          ? [{ label: "Hex Guardians", value: hexSummary.activeCount }]
+          : []),
       ]
     : [];
 
@@ -304,6 +345,73 @@ export function LivingGridCellSheet({
                 </p>
               )}
             </section>
+
+            {resolution === 8 ? (
+              <section
+                aria-label="Hex Guardians"
+                className="flex flex-col gap-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Hex Guardians
+                  </h3>
+                  {hexSummary ? (
+                    <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                      {hexSummary.activeCount} Guardians ·{" "}
+                      {formatPi(hexSummary.totalBackedPi)} Pi backed
+                    </span>
+                  ) : null}
+                </div>
+
+                {hexSummary && hexSummary.guardians.length > 0 ? (
+                  <ul className="flex flex-col divide-y divide-border border border-border bg-card">
+                    {hexSummary.guardians.map((guardian) => (
+                      <li
+                        key={guardian.id}
+                        className="flex flex-col gap-1.5 p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                            {guardian.displayName}
+                            {guardian.isFirstGuardian ? (
+                              <Badge variant="pi">First Guardian</Badge>
+                            ) : null}
+                          </span>
+                          <span className="text-xs font-semibold text-pi tabular-nums">
+                            {formatPi(guardian.amountPi)} Pi
+                          </span>
+                        </div>
+                        {guardian.dedication ? (
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {guardian.dedication}
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="border border-dashed border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
+                    No Hex Guardians yet. Adopt this neighborhood hex to fund
+                    MitiMara&apos;s open Revenue Pots and claim a persistent
+                    badge.
+                  </p>
+                )}
+
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Hex adoption funds 100% to MitiMara&apos;s open 70/5/5/20
+                  Revenue Pots and awards a persistent Hex Pi Guardian badge.
+                  Stewardship sponsorship does not confer legal land or tree
+                  ownership.
+                </p>
+
+                <AdoptHexSheet
+                  h3Res8={cell?.h3Index ?? detail.h3Index}
+                  zoneLabel={zoneCode}
+                  triggerLabel="Adopt this Neighborhood Hex"
+                  onAdopted={refreshCellDetail}
+                />
+              </section>
+            ) : null}
 
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button asChild size="sm" className="min-h-11 flex-1">

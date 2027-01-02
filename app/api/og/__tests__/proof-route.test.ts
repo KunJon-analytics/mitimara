@@ -79,6 +79,47 @@ describe("parseProofOgParams", () => {
     expect(serialized).not.toContain("42.5");
   });
 
+  it("parses adoption cards without reading or leaking coordinates", () => {
+    const model = parseProofOgParams(
+      new URLSearchParams({
+        kind: "adoption",
+        scope: "tree",
+        title: "Oak · Tree #123456",
+        dedication: "For Mom",
+        location: "Approximate zone H3-8928308",
+        activatedAt: "2027-01-02",
+        lat: "-1.292134",
+        lng: "36.821945",
+        latitude: "-1.292134",
+        longitude: "36.821945",
+      }),
+    );
+    expect(model.kind).toBe("adoption");
+    if (model.kind !== "adoption") return;
+    expect(model.guardianLabel).toBe("Tree Guardian");
+    expect(model.title).toBe("Oak · Tree #123456");
+    expect(model.dedication).toBe("For Mom");
+    expect(model.location).toBe("Approximate zone H3-8928308");
+    expect(model.activatedAt).toBe("2027-01-02");
+    const serialized = JSON.stringify(model);
+    expect(serialized).not.toContain("-1.292134");
+    expect(serialized).not.toContain("36.821945");
+
+    const stripped = parseProofOgParams(
+      new URLSearchParams({
+        kind: "adoption",
+        scope: "hex",
+        title: "H3-8928308",
+        location: "Tree at -1.292134, 36.821945",
+      }),
+    );
+    expect(stripped.kind).toBe("adoption");
+    if (stripped.kind !== "adoption") return;
+    expect(stripped.guardianLabel).toBe("Hex Guardian");
+    expect(stripped.location).not.toContain("1.292134");
+    expect(stripped.location).not.toContain("36.821945");
+  });
+
   it("renders a visible amount only when hideAmount is not set", () => {
     const model = parseProofOgParams(
       new URLSearchParams({
@@ -134,6 +175,23 @@ describe("GET /api/og/proof", () => {
       ),
     ).toBe(false);
     fetchSpy.mockRestore();
+  });
+
+  it("returns a PNG adoption proof card and ignores lat/lng query params", async () => {
+    const response = await GET(
+      new Request(
+        `${BASE}?kind=adoption&scope=tree&title=Oak+%C2%B7+Tree+%23123456&dedication=For+Mom&location=Approximate+zone+H3-8928308&activatedAt=2027-01-02&lat=-1.292134&lng=36.821945`,
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("image/png");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(bytes.byteLength).toBeGreaterThan(1000);
+    expect(bytes[0]).toBe(0x89);
+    expect(bytes[1]).toBe(0x50);
+    expect(bytes[2]).toBe(0x4e);
+    expect(bytes[3]).toBe(0x47);
   });
 
   it("returns 200 for hidden-amount payout cards and never leaks the amount", async () => {

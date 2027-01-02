@@ -6,6 +6,7 @@ import {
 const MAX_TITLE_LENGTH = 84;
 const MAX_LOCATION_LENGTH = 84;
 const MAX_LABEL_LENGTH = 84;
+const MAX_DEDICATION_LENGTH = 160;
 const MAX_IMAGE_PARAM_LENGTH = 500;
 const MAX_AMOUNT_PI = 1_000_000_000;
 const COORDINATE_PAIR_PATTERN =
@@ -31,7 +32,21 @@ export type PayoutProofOgModel = {
   claimedAt: string;
 };
 
-export type ProofOgModel = MilestoneProofOgModel | PayoutProofOgModel;
+export type AdoptionProofOgModel = {
+  kind: "adoption";
+  scope: "tree" | "hex";
+  guardianLabel: "Tree Guardian" | "Hex Guardian";
+  title: string;
+  dedication: string;
+  location: string;
+  activatedAt: string;
+  privacyLabel: string;
+};
+
+export type ProofOgModel =
+  | MilestoneProofOgModel
+  | PayoutProofOgModel
+  | AdoptionProofOgModel;
 
 function stripControlCharacters(value: string): string {
   let output = "";
@@ -155,6 +170,38 @@ export function parseProofOgParams(
       amountLabel,
       hideAmount: hideRequested || amountLabel === null,
       claimedAt,
+    };
+  }
+
+  if (kind === "adoption") {
+    const scope: "tree" | "hex" =
+      searchParams.get("scope") === "hex" ? "hex" : "tree";
+    const guardianLabel = scope === "hex" ? "Hex Guardian" : "Tree Guardian";
+    const title =
+      sanitizeOgText(searchParams.get("title"), MAX_TITLE_LENGTH) ||
+      (scope === "hex" ? "Neighborhood Hex" : "MitiMara Tree");
+    const dedication = sanitizeOgText(
+      searchParams.get("dedication"),
+      MAX_DEDICATION_LENGTH,
+    );
+    const allowExactCoordinates = searchParams.get("exact") === "1";
+    const location = sanitizeOgLocation(
+      searchParams.get("location"),
+      allowExactCoordinates,
+    );
+    const activatedAt = sanitizeOgDate(searchParams.get("activatedAt"));
+
+    return {
+      kind: "adoption",
+      scope,
+      guardianLabel,
+      title,
+      dedication,
+      location,
+      activatedAt,
+      privacyLabel: allowExactCoordinates
+        ? "Public exact pin"
+        : "H3 Res-9 zone shield",
     };
   }
 

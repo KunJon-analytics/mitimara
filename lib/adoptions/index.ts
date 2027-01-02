@@ -229,6 +229,7 @@ export type {
 export {
   computeTreeAdoptionSplit,
   determineRemainingSurvivalStages,
+  isTreeAdoptable,
   validateHexAdoptionDraft,
   validateTreeAdoptionDraft,
 } from "./rules";
