@@ -27,7 +27,7 @@ model AdRewardLedger {
   mediatorGrantedAt   DateTime?
   verifiedAt          DateTime      @default(now())
   createdAt           DateTime      @default(now())
-  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User          @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId, createdAt])
 }
@@ -90,7 +90,7 @@ model AdoptionSurvivalReward {
   claimedAt           DateTime?
   sweptAt             DateTime?
   createdAt           DateTime      @default(now())
-  adoption            TreeAdoption  @relation(fields: [adoptionId], references: [id], onDelete: Cascade)
+  adoption            TreeAdoption  @relation(fields: [adoptionId], references: [id], onDelete: Restrict)
   tree                Tree          @relation(fields: [treeId], references: [id])
   planter             User          @relation(fields: [planterUserId], references: [id])
 
@@ -108,7 +108,7 @@ model HexAdoption {
   amountPi            Float
   dedication          String?       @db.VarChar(160)
   isAnonymous         Boolean       @default(false)
-  badgeActive         Boolean       @default(true)
+  badgeActive         Boolean       @default(false)
   createdAt           DateTime      @default(now())
   activatedAt         DateTime?
   adopter             User          @relation(fields: [adopterUserId], references: [id])

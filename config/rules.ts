@@ -1,4 +1,3 @@
-import { MAX_BOUNTY_H3_CELLS } from "@/lib/geo/h3";
 import type {
   AdRewardConfig,
   AdoptionConfig,
@@ -247,7 +246,7 @@ export const groveConfig: Readonly<GroveConfig> = Object.freeze({
   creationFeePi: 0,
   minPlantingTarget: 1,
   maxPlantingTarget: 100_000,
-  maxH3Cells: MAX_BOUNTY_H3_CELLS,
+  maxH3Cells: 500,
   slugMinLength: 3,
   slugMaxLength: 64,
   reservedSlugs: Object.freeze([
