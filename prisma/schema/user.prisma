@@ -52,6 +52,11 @@ model User {
   bountyTrancheRewards   BountyTrancheReward[]
   skippedTrees           VerifierTreeSkip[]
   notifications          Notification[]
+  adRewardLedgers        AdRewardLedger[]
+  sponsoredGroves        Grove[]
+  treeAdoptions          TreeAdoption[]
+  hexAdoptions           HexAdoption[]
+  adoptionRewards        AdoptionSurvivalReward[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

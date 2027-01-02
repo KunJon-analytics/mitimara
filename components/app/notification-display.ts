@@ -27,6 +27,9 @@ export const NOTIFICATION_ICONS: Readonly<Record<NotificationType, LucideIcon>> 
     BOUNTY_EXPIRING: CalendarClock,
     BOUNTY_ROLLED_OVER: RefreshCw,
     REFERRAL_ACTIVATED: Users,
+    ADOPTED_TREE_SURVIVAL: Sprout,
+    ADOPTION_BONUS_AVAILABLE: Gift,
+    HEX_ADOPTION_CONFIRMED: ShieldCheck,
   };
 
 export const DEFAULT_NOTIFICATION_ICON = Bell;

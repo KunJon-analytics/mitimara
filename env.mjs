@@ -22,6 +22,7 @@ export const env = createEnv({
       .enum(["true", "false"])
       .optional()
       .default("false"),
+    PI_ADS_ENABLED: z.enum(["true", "false"]).default("false"),
 
     // AUTH
     ADMIN_USERNAMES: z.string().optional(),
@@ -77,6 +78,7 @@ export const env = createEnv({
       .enum(["true", "false"])
       .optional()
       .default("false"),
+    NEXT_PUBLIC_PI_ADS_ENABLED: z.enum(["true", "false"]).default("false"),
 
     // TELEGRAM
     NEXT_PUBLIC_TELEGRAM_GROUP: z.string().min(1),
@@ -109,11 +111,14 @@ export const env = createEnv({
     PI_SECRET_KEY: process.env.PI_SECRET_KEY,
     PI_VALIDATION_KEY: process.env.PI_VALIDATION_KEY,
     PI_NOTIFICATIONS_ENABLED: process.env.PI_NOTIFICATIONS_ENABLED,
+    PI_ADS_ENABLED: process.env.PI_ADS_ENABLED,
     NEXT_PUBLIC_WALLET_ADDRESS: process.env.NEXT_PUBLIC_WALLET_ADDRESS,
     NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID:
       process.env.NEXT_PUBLIC_PI_SIGN_IN_CLIENT_ID,
     NEXT_PUBLIC_PI_NOTIFICATIONS_ENABLED:
       process.env.NEXT_PUBLIC_PI_NOTIFICATIONS_ENABLED,
+    NEXT_PUBLIC_PI_ADS_ENABLED:
+      process.env.NEXT_PUBLIC_PI_ADS_ENABLED,
 
     // AUTH
     ADMIN_USERNAMES: process.env.ADMIN_USERNAMES,

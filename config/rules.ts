@@ -1,6 +1,10 @@
+import { MAX_BOUNTY_H3_CELLS } from "@/lib/geo/h3";
 import type {
+  AdRewardConfig,
+  AdoptionConfig,
   EpochEconomyConfig,
   EpochShareWeights,
+  GroveConfig,
   LocalBountyLogicConfig,
   MilestoneStageName,
   MilestoneWeights,
@@ -216,6 +220,46 @@ export const survivalEscrowConfig: Readonly<SurvivalEscrowConfig> =
     minRolloverWindowDays: 14,
     maxRolloverWindowDays: 90,
   });
+
+export const adRewardConfig: Readonly<AdRewardConfig> = Object.freeze({
+  pointsPerRewardedAd: 2,
+  freeAiRecsPerRewardedAd: 1,
+  maxRewardedAdsPerUtcDay: 3,
+  epochSharesGranted: 0,
+  policingPointsGranted: 0,
+});
+
+export const adoptionConfig: Readonly<AdoptionConfig> = Object.freeze({
+  treeMinPi: 1,
+  treeMaxPi: 5,
+  treePresetPi: Object.freeze([1, 2, 5]),
+  treePotFraction: 0.1,
+  treeEscrowFraction: 0.9,
+  hexMinPi: 5,
+  hexMaxPi: 20,
+  hexPresetPi: Object.freeze([5, 10, 20]),
+  hexPotFraction: 1.0,
+  maxDedicationLength: 160,
+});
+
+export const groveConfig: Readonly<GroveConfig> = Object.freeze({
+  minCreatorTrustScore: 40,
+  creationFeePi: 0,
+  minPlantingTarget: 1,
+  maxPlantingTarget: 100_000,
+  maxH3Cells: MAX_BOUNTY_H3_CELLS,
+  slugMinLength: 3,
+  slugMaxLength: 64,
+  reservedSlugs: Object.freeze([
+    "create",
+    "new",
+    "edit",
+    "admin",
+    "api",
+    "embed",
+    "app",
+  ]),
+});
 
 export const trustTierConfig: Readonly<TrustTierConfig> = Object.freeze({
   defaultScore: 40,

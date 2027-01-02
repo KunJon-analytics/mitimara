@@ -1,0 +1,118 @@
+enum AdRewardType {
+  OPERATIONAL_POINTS
+  FREE_AI_REC
+}
+
+enum AdoptionStatus {
+  PENDING
+  ACTIVE
+  CANCELLED
+}
+
+enum AdoptionRewardStatus {
+  LOCKED
+  CLAIMABLE
+  CLAIMED
+  SWEPT_TO_POTS
+}
+
+model AdRewardLedger {
+  id                  String        @id @default(cuid())
+  adId                String        @unique @db.VarChar(128)
+  userId              String
+  rewardType          AdRewardType
+  pointsCredited      Float         @default(0)
+  freeAiRecsCredited  Int           @default(0)
+  mediatorAckStatus   String        @db.VarChar(32)
+  mediatorGrantedAt   DateTime?
+  verifiedAt          DateTime      @default(now())
+  createdAt           DateTime      @default(now())
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Grove {
+  id                  String        @id @default(cuid())
+  slug                String        @unique @db.VarChar(64)
+  name                String        @db.VarChar(120)
+  sponsorUserId       String
+  orgName             String?       @db.VarChar(120)
+  description         String?       @db.Text
+  h3Coverage          String[]
+  boundaryGeoJson     Json?
+  centerLatitude      Float
+  centerLongitude     Float
+  plantingTarget      Int
+  isPublicExactPin    Boolean       @default(false)
+  isPublic            Boolean       @default(true)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  sponsorUser         User          @relation(fields: [sponsorUserId], references: [id])
+  trees               Tree[]
+  bounties            LocalBounty[]
+
+  @@index([h3Coverage], type: Gin)
+  @@index([sponsorUserId])
+  @@index([isPublic, createdAt])
+}
+
+model TreeAdoption {
+  id                  String        @id @default(cuid())
+  paymentId           String?       @unique
+  status              AdoptionStatus @default(PENDING)
+  adopterUserId       String
+  treeId              String
+  amountPi            Float
+  potSharePi          Float
+  escrowSharePi       Float
+  dedication          String?       @db.VarChar(160)
+  isAnonymous         Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+  activatedAt         DateTime?
+  adopter             User          @relation(fields: [adopterUserId], references: [id])
+  tree                Tree          @relation(fields: [treeId], references: [id])
+  rewards             AdoptionSurvivalReward[]
+
+  @@index([treeId, status, activatedAt])
+  @@index([adopterUserId, status])
+}
+
+model AdoptionSurvivalReward {
+  id                  String        @id @default(cuid())
+  adoptionId          String
+  treeId              String
+  planterUserId       String
+  stage               MilestoneStage
+  amountPi            Float
+  status              AdoptionRewardStatus @default(LOCKED)
+  unlockedAt          DateTime?
+  claimedAt           DateTime?
+  sweptAt             DateTime?
+  createdAt           DateTime      @default(now())
+  adoption            TreeAdoption  @relation(fields: [adoptionId], references: [id], onDelete: Cascade)
+  tree                Tree          @relation(fields: [treeId], references: [id])
+  planter             User          @relation(fields: [planterUserId], references: [id])
+
+  @@unique([adoptionId, stage])
+  @@index([treeId, stage, status])
+  @@index([planterUserId, status])
+}
+
+model HexAdoption {
+  id                  String        @id @default(cuid())
+  paymentId           String?       @unique
+  status              AdoptionStatus @default(PENDING)
+  adopterUserId       String
+  h3Res8              String        @db.VarChar(15)
+  amountPi            Float
+  dedication          String?       @db.VarChar(160)
+  isAnonymous         Boolean       @default(false)
+  badgeActive         Boolean       @default(true)
+  createdAt           DateTime      @default(now())
+  activatedAt         DateTime?
+  adopter             User          @relation(fields: [adopterUserId], references: [id])
+
+  @@index([h3Res8, status, activatedAt])
+  @@index([adopterUserId, status])
+}

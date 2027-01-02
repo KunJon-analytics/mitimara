@@ -147,6 +147,38 @@ export type SurvivalEscrowConfig = {
   maxRolloverWindowDays: number;
 };
 
+export type AdRewardConfig = {
+  pointsPerRewardedAd: number;
+  freeAiRecsPerRewardedAd: number;
+  maxRewardedAdsPerUtcDay: number;
+  epochSharesGranted: number;
+  policingPointsGranted: number;
+};
+
+export type AdoptionConfig = {
+  treeMinPi: number;
+  treeMaxPi: number;
+  treePresetPi: readonly number[];
+  treePotFraction: number;
+  treeEscrowFraction: number;
+  hexMinPi: number;
+  hexMaxPi: number;
+  hexPresetPi: readonly number[];
+  hexPotFraction: number;
+  maxDedicationLength: number;
+};
+
+export type GroveConfig = {
+  minCreatorTrustScore: number;
+  creationFeePi: number;
+  minPlantingTarget: number;
+  maxPlantingTarget: number;
+  maxH3Cells: number;
+  slugMinLength: number;
+  slugMaxLength: number;
+  reservedSlugs: readonly string[];
+};
+
 export type TrustTierRule = {
   minScore: number;
   maxScore: number;

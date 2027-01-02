@@ -40,6 +40,9 @@ model LocalBounty {
   creatorId String
   creator   User   @relation("CreatedBounties", fields: [creatorId], references: [id])
 
+  grove   Grove? @relation(fields: [groveId], references: [id], onDelete: SetNull)
+  groveId String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -52,6 +55,7 @@ model LocalBounty {
   @@index([creatorId, createdAt])
   @@index([creatorId, mode, createdAt])
   @@index([h3Coverage], type: Gin)
+  @@index([groveId])
 }
 
 model BountyTrancheReward {

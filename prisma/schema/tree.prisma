@@ -27,8 +27,12 @@ model Tree {
   milestones    TreeMilestone[]
   localBounty   LocalBounty?       @relation(fields: [localBountyId], references: [id])
   localBountyId String?
+  grove         Grove?             @relation(fields: [groveId], references: [id], onDelete: SetNull)
+  groveId       String?
   reports       TreeReport[]
   verifierSkips VerifierTreeSkip[]
+  adoptions     TreeAdoption[]
+  adoptionRewards AdoptionSurvivalReward[]
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -45,6 +49,7 @@ model Tree {
   @@index([h3Res9])
   @@index([h3Res10])
   @@index([h3Res7, archivedAt, status])
+  @@index([groveId])
 }
 
 model TreeMilestone {
