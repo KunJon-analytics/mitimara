@@ -405,6 +405,7 @@ export type TreeWorkerStorePort = Readonly<{
     }>,
     now: Date,
     mediaId?: string,
+    expectedAttempt?: number,
   ): Promise<MilestoneScreenApplyResult>;
   listDueAiScreenings(
     now: Date,

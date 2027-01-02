@@ -116,19 +116,20 @@ export function AccountCard({
               Supporter Perks
             </p>
             <InfoPopover
-              label="What the Supporter subscription includes"
-              title="Supporter subscription"
+              label="What the one-time Supporter payment includes"
+              title="1 Pi Supporter payment"
               align="start"
             >
               <p>
-                A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
+                A one-time {subscriptionConfig.fee} Pi Supporter payment adds{" "}
                 <span className="font-semibold text-foreground">
                   +{subscriptionConfig.userPointsPerPi} operational points
                 </span>
                 , {operationalPointsConfig.supporterDurationDays} days of
                 Supporter status, and{" "}
                 {operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.
-                It does not add any reward shares.
+                It does not renew automatically and does not add any reward
+                shares.
               </p>
             </InfoPopover>
           </div>

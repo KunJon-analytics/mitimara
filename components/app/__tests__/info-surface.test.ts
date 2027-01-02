@@ -31,8 +31,8 @@ describe("reusable info surfaces", () => {
     expect(source).toContain("bg-popover");
     expect(source).toContain("bg-card");
     expect(source).toContain("shadow-none");
-    expect(source).toContain("size-9 p-0");
-    expect(source).toContain("min-h-9 px-2 text-xs");
+    expect(source).toContain("size-11 sm:size-9 p-0");
+    expect(source).toContain("min-h-11 sm:min-h-9 px-2 text-xs");
     expect(source).toContain("min-h-11 gap-1.5");
     expect(source).toContain("sm:min-h-9");
     expect(source).toContain('data-icon="inline-start"');

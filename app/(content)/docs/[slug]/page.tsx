@@ -153,8 +153,8 @@ export default async function DocPage({ params }: DocPageProps) {
           </aside>
 
           <div className="min-w-0">
-            <div className="not-prose mb-6 flex flex-col gap-2 lg:hidden">
-              <details className="group rounded-lg border border-border bg-card px-4">
+            <div className="not-prose mb-6 flex flex-col gap-2">
+              <details className="group rounded-lg border border-border bg-card px-4 lg:hidden">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
                   <span>All docs</span>
                   <ChevronDown
@@ -186,7 +186,7 @@ export default async function DocPage({ params }: DocPageProps) {
               </details>
 
               {headings.length > 0 ? (
-                <details className="group rounded-lg border border-border bg-card px-4">
+                <details className="group rounded-lg border border-border bg-card px-4 xl:hidden">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
                     <span>On this page</span>
                     <ChevronDown

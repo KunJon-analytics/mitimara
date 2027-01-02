@@ -152,16 +152,45 @@ export function createUniqueHeadingId(
   return next === 1 ? slug : `${slug}-${next}`;
 }
 
+function decodeBasicHtmlEntities(text: string): string {
+  return text.replace(
+    /&(amp|lt|gt|quot|apos|nbsp|#39|#x27);/g,
+    (entity) => {
+      switch (entity) {
+        case "&amp;":
+          return "&";
+        case "&lt;":
+          return "<";
+        case "&gt;":
+          return ">";
+        case "&quot;":
+          return '"';
+        case "&apos;":
+          return "'";
+        case "&nbsp;":
+          return " ";
+        case "&#39;":
+        case "&#x27;":
+          return "'";
+        default:
+          return entity;
+      }
+    },
+  );
+}
+
 function stripInlineMarkdown(text: string): string {
-  return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/__([^_]+)__/g, "$1")
-    .replace(/(^|[^\w])\*([^*]+)\*/g, "$1$2")
-    .replace(/(^|[^\w])_([^_]+)_/g, "$1$2")
-    .replace(/<[^>]+>/g, "")
+  return decodeBasicHtmlEntities(
+    text
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/`([^`]*)`/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/__([^_]+)__/g, "$1")
+      .replace(/(^|[^\w])\*([^*]+)\*/g, "$1$2")
+      .replace(/(^|[^\w])_([^_]+)_/g, "$1$2")
+      .replace(/<[^>]+>/g, ""),
+  )
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -172,8 +201,21 @@ export function extractDocHeadings(markdown: string): DocHeading[] {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   let fenceChar: string | null = null;
   let fenceLength = 0;
+  let skippedLeadingH1Index = -1;
 
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lines[index]!.trim().length > 0) {
+      if (/^#[ \t]+/.test(lines[index]!)) {
+        skippedLeadingH1Index = index;
+      }
+      break;
+    }
+  }
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    if (index === skippedLeadingH1Index) continue;
+
     const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
     if (fenceMatch) {
       const marker = fenceMatch[1] ?? "";
@@ -194,15 +236,17 @@ export function extractDocHeadings(markdown: string): DocHeading[] {
 
     if (fenceChar !== null) continue;
 
-    const headingMatch = /^(#{2,3})\s+(.+?)\s*#*\s*$/.exec(line);
+    const headingMatch = /^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line);
     if (!headingMatch) continue;
 
-    const level = headingMatch[1]!.length as 2 | 3;
+    const level = headingMatch[1]!.length;
     const text = stripInlineMarkdown(headingMatch[2] ?? "");
     if (!text) continue;
     const baseSlug = slugifyHeading(text) || "section";
     const id = createUniqueHeadingId(baseSlug, seen);
-    headings.push({ id, text, level });
+    if (level === 2 || level === 3) {
+      headings.push({ id, text, level });
+    }
   }
 
   return headings;

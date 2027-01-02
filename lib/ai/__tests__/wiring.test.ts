@@ -178,7 +178,7 @@ describe("AI vision retry queue wiring", () => {
     const retryFunction = readSource(
       "inngest/functions/trees/retry-ai-screening.ts",
     );
-    expect(retryFunction).toContain('cron: "5 */4 * * *"');
+    expect(retryFunction).toContain('cron: "5 * * * *"');
     expect(retryFunction).toContain("treeWorkers.retryAiScreening(");
 
     const routeSource = readSource("app/api/inngest/route.ts");
@@ -194,12 +194,13 @@ describe("AI vision retry queue wiring", () => {
     expect(idempotencyMatch).not.toBeNull();
     const expression = idempotencyMatch?.[1] ?? "";
     expect(expression).toBe(
-      'event.data.milestoneId + ":" + (has(event.data.mediaId) && event.data.mediaId != null ? event.data.mediaId : "none") + ":" + (has(event.data.attempt) && event.data.attempt != null ? string(event.data.attempt) : "0")',
+      'event.data.milestoneId + ":" + (has(event.data.mediaId) && event.data.mediaId != null ? event.data.mediaId : "none") + ":" + (has(event.data.attempt) && event.data.attempt != null ? string(event.data.attempt) : "0") + (has(event.data.recoveryKey) && event.data.recoveryKey != null ? ":" + event.data.recoveryKey : "")',
     );
     expect(expression).not.toContain("??");
     expect(expression).toContain("has(event.data.mediaId)");
     expect(expression).toContain('event.data.mediaId != null ? event.data.mediaId : "none"');
     expect(expression).toContain("has(event.data.attempt)");
     expect(expression).toContain("string(event.data.attempt)");
+    expect(expression).toContain("has(event.data.recoveryKey)");
   });
 });

@@ -56,7 +56,7 @@ const content: FAQItem[] = [
   {
     question: "Where does the Pi come from?",
     answer:
-      "One-time donations and 1 Pi Supporter subscriptions split 100% across four open pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development. Each 28-day cycle pays confirmed work from the active pools. Local tree drives pay from their own pre-funded Pi pool.",
+      "One-time donations and one-time 1 Pi Supporter payments split 100% across four open pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development. Each 28-day cycle pays confirmed work from the active pools. Local tree drives pay from their own pre-funded Pi pool.",
     link: {
       href: "/docs/points-and-rewards",
       label: "Read the exact pool rules",
@@ -64,7 +64,7 @@ const content: FAQItem[] = [
   },
   {
     question: "What do I get for 1 Pi Supporter?",
-    answer: `A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} activity points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. Its Pi splits across the four open pools like a donation. It adds no reward shares, so it never reduces what planters and checkers earn.`,
+    answer: `A one-time ${subscriptionConfig.fee} Pi Supporter payment adds +${subscriptionConfig.userPointsPerPi} activity points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not renew automatically. Its Pi splits across the four open pools like a donation. It adds no reward shares, so it never reduces what planters and checkers earn.`,
     link: {
       href: "/docs/pi-signin-and-payments",
       label: "See how Pi payments work",
@@ -89,7 +89,7 @@ const content: FAQItem[] = [
   {
     question: "Do I need Pi Browser?",
     answer:
-      "You can browse the live trees map, open Pi pools, guides, Docs, and ask Mara in any browser. On-chain Pi payments, including donations, Supporter subscriptions, local tree drives, and reward claims, run inside Pi Browser.",
+      "You can browse the live trees map, open Pi pools, guides, Docs, and ask Mara in any browser. On-chain Pi payments, including donations, Supporter payments, local tree drives, and reward claims, run inside Pi Browser.",
     link: {
       href: "/docs/pi-signin-and-payments",
       label: "See Pi sign-in and payment details",

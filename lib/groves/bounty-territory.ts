@@ -155,6 +155,13 @@ export function validateBountyTerritoryAgainstGrove(
 
   if (input.territory.type === "h3") {
     const selectedCells = toUniqueCellSet(input.territory.selectedH3Cells);
+    if (selectedCells.size === 0) {
+      return {
+        ok: false,
+        error: "Select at least one hex cell inside your Grove's territory.",
+        code: "hex_outside_grove",
+      };
+    }
     for (const cell of selectedCells) {
       if (!isCellContainedInGrove(cell, groveCells)) {
         return {

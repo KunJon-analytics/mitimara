@@ -25,8 +25,8 @@ const InsufficientPoints = ({
   const progress = Math.min(100, Math.round((have / need) * 100));
   const actionLabel = bodyText?.trim();
   const modalDescription = actionLabel
-    ? `You need ${shortfall} more points to ${actionLabel}. You have ${have} and need ${need}. A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.`
-    : `You need ${shortfall} more points for this action. You have ${have} and need ${need}. A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.`;
+    ? `You need ${shortfall} more points to ${actionLabel}. You have ${have} and need ${need}. A one-time ${subscriptionConfig.fee} Pi Supporter payment adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not renew automatically.`
+    : `You need ${shortfall} more points for this action. You have ${have} and need ${need}. A one-time ${subscriptionConfig.fee} Pi Supporter payment adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not renew automatically.`;
 
   return (
     <section className="mx-auto w-full max-w-xl rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-6">

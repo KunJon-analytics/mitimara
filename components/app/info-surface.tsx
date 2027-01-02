@@ -60,7 +60,9 @@ export function InfoPopover({
           aria-label={triggerLabel ? undefined : label}
           className={cn(
             "shrink-0 gap-1.5 text-muted-foreground hover:text-foreground",
-            triggerLabel ? "min-h-9 px-2 text-xs" : "size-9 p-0",
+            triggerLabel
+              ? "min-h-11 sm:min-h-9 px-2 text-xs"
+              : "size-11 sm:size-9 p-0",
           )}
         >
           <CircleHelp

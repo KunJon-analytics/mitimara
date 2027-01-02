@@ -158,7 +158,7 @@ describe("Inngest free-plan efficiency configuration", () => {
     > = [
       {
         file: "inngest/functions/trees/retry-ai-screening.ts",
-        cron: "5 */4 * * *",
+        cron: "5 * * * *",
       },
       {
         file: "inngest/functions/trees/expire-stale-jury-assignments.ts",

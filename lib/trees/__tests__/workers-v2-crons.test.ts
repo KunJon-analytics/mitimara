@@ -26,6 +26,10 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
+
+function cronRecoveryKeyAt(date: Date): string {
+  return `cron:${Math.floor(date.getTime() / HOUR_MS)}`;
+}
 const CODE = "123e4567-e89b-12d3-a456-426614174abc";
 const PHASH_A = "000000000000007f";
 const PHASH_B = "00000000ffffffff";
@@ -1472,11 +1476,17 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     const emitted = steps.emitted.filter(
       (event) => event.name === "tree/milestone.screen",
     );
+    const recoveryKey = cronRecoveryKeyAt(NOW);
     expect(emitted).toEqual([
       {
-        id: buildTreeEventId.milestoneScreen("milestone-1", "media-1", 1),
+        id: `${buildTreeEventId.milestoneScreen("milestone-1", "media-1", 1)}:${recoveryKey}`,
         name: "tree/milestone.screen",
-        data: { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
+        data: {
+          milestoneId: "milestone-1",
+          mediaId: "media-1",
+          attempt: 1,
+          recoveryKey,
+        },
       },
     ]);
     expect(steps.emitCalls).toHaveLength(1);
@@ -1639,16 +1649,29 @@ describe("TreeWorkers v2 survival windows and crons", () => {
     );
     expect(sleepEvents).toEqual([expectedEvent]);
 
-    harness.setNow(new Date(NOW.getTime() + 3 * 60 * 1000));
+    const cronTime = new Date(NOW.getTime() + 3 * 60 * 1000);
+    harness.setNow(cronTime);
     const cronSteps = createSimulatedTreeStepPort();
     await expect(harness.workers.retryAiScreening(cronSteps)).resolves.toEqual({
       requeuedCount: 1,
     });
+    const recoveryKey = cronRecoveryKeyAt(cronTime);
     const cronEvents = cronSteps.emitted.filter(
       (event) => event.name === "tree/milestone.screen",
     );
-    expect(cronEvents).toEqual([expectedEvent]);
-    expect(cronEvents[0]?.id).toBe(sleepEvents[0]?.id);
+    expect(cronEvents).toEqual([
+      {
+        id: `${buildTreeEventId.milestoneScreen("milestone-1", "media-a", 1)}:${recoveryKey}`,
+        name: "tree/milestone.screen",
+        data: {
+          milestoneId: "milestone-1",
+          mediaId: "media-a",
+          attempt: 1,
+          recoveryKey,
+        },
+      },
+    ]);
+    expect(cronEvents[0]?.id).not.toBe(sleepEvents[0]?.id);
   });
 
   it("does not sleep or emit a retry event when steps.sleep is omitted", async () => {
@@ -1848,19 +1871,30 @@ describe("TreeWorkers v2 survival windows and crons", () => {
       requeuedCount: 2,
     });
 
+    const recoveryKey = cronRecoveryKeyAt(NOW);
     expect(steps.emitCalls).toHaveLength(1);
     expect(steps.emitCalls[0]).toEqual({
       stepId: treeStepId.retryAiScreeningBatch,
       events: [
         {
-          id: buildTreeEventId.milestoneScreen("milestone-1", "media-1", 1),
+          id: `${buildTreeEventId.milestoneScreen("milestone-1", "media-1", 1)}:${recoveryKey}`,
           name: "tree/milestone.screen",
-          data: { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
+          data: {
+            milestoneId: "milestone-1",
+            mediaId: "media-1",
+            attempt: 1,
+            recoveryKey,
+          },
         },
         {
-          id: buildTreeEventId.milestoneScreen("milestone-2", "media-2", 2),
+          id: `${buildTreeEventId.milestoneScreen("milestone-2", "media-2", 2)}:${recoveryKey}`,
           name: "tree/milestone.screen",
-          data: { milestoneId: "milestone-2", mediaId: "media-2", attempt: 2 },
+          data: {
+            milestoneId: "milestone-2",
+            mediaId: "media-2",
+            attempt: 2,
+            recoveryKey,
+          },
         },
       ],
     });

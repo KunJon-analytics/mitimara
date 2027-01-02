@@ -164,6 +164,7 @@ export function createWorkersV2Store(
     },
     now: Date,
     mediaId?: string,
+    expectedAttempt?: number,
   ): Promise<MilestoneScreenApplyResult> {
     return runSerializable<MilestoneScreenApplyResult>(async (tx) => {
       const milestone = await tx.treeMilestone.findUnique({
@@ -207,6 +208,12 @@ export function createWorkersV2Store(
         },
       });
       if (matchingImages === 0) {
+        return { outcome: "ignored" };
+      }
+      if (
+        expectedAttempt !== undefined &&
+        (milestone.aiAttempts ?? 0) !== expectedAttempt
+      ) {
         return { outcome: "ignored" };
       }
 
@@ -287,6 +294,7 @@ export function createWorkersV2Store(
         where: {
           id: milestone.id,
           status: { in: ["AI_SCREENING", "AI_PENDING_RETRY"] },
+          aiAttempts: milestone.aiAttempts,
         },
         data,
       });

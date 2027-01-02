@@ -118,9 +118,15 @@ export function AdoptHexPanel({
     null,
   );
 
+  const isPaymentInFlight =
+    isPreparing ||
+    payment.isSettling ||
+    payment.flowState.phase === "reauthenticating" ||
+    payment.flowState.phase === "starting";
+
   useEffect(() => {
-    onSettlingChange?.(payment.isSettling);
-  }, [onSettlingChange, payment.isSettling]);
+    onSettlingChange?.(isPaymentInFlight);
+  }, [isPaymentInFlight, onSettlingChange]);
 
   useEffect(() => {
     return () => {
@@ -137,7 +143,7 @@ export function AdoptHexPanel({
   const isSettled =
     payment.flowState.phase === "succeeded" ||
     payment.flowState.phase === "restored";
-  const isSubmitting = payment.isBusy || isPreparing;
+  const isSubmitting = isPaymentInFlight;
   const canSubmit = amountValid && !isSubmitting && isPiBrowser;
 
   const handleCompleted = () => {

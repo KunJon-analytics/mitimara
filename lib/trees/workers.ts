@@ -596,6 +596,7 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
           },
           now(),
           mediaId,
+          attempt,
         ),
     );
     if (applied.outcome !== "ignored" && context.treeId) {
@@ -672,17 +673,19 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
       stores.workers.listDueAiScreenings(now()),
     );
     if (due.length > 0) {
+      const recoveryKey = `cron:${Math.floor(now().getTime() / (60 * 60 * 1000))}`;
       const events: TreeEvent[] = due.map((item) => ({
-        id: buildTreeEventId.milestoneScreen(
+        id: `${buildTreeEventId.milestoneScreen(
           item.milestoneId,
           item.mediaId,
           item.attempt,
-        ),
+        )}:${recoveryKey}`,
         name: "tree/milestone.screen",
         data: {
           milestoneId: item.milestoneId,
           mediaId: item.mediaId,
           attempt: item.attempt,
+          recoveryKey,
         },
       }));
       await steps.emit(treeStepId.retryAiScreeningBatch, events);

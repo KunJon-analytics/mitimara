@@ -1621,6 +1621,11 @@ describe("createPrismaTreeStores — Task 3 fail-closed AI retry and warnings", 
         select: { id: true },
       },
     });
+    expect(argsAt(first, "treeMilestone.updateMany").where).toEqual({
+      id: "milestone-1",
+      status: { in: ["AI_SCREENING", "AI_PENDING_RETRY"] },
+      aiAttempts: 0,
+    });
     expect(argsAt(first, "treeMilestone.updateMany").data).toMatchObject({
       status: "AI_PENDING_RETRY",
       aiAttempts: 1,
@@ -1664,6 +1669,40 @@ describe("createPrismaTreeStores — Task 3 fail-closed AI retry and warnings", 
       aiNextRetryAt: null,
       updatedAt: NOW,
     });
+  });
+
+  it("ignores a retried apply step when aiAttempts already advanced past the event attempt", async () => {
+    const retry = createPrismaMock();
+    retry.on("treeMilestone.findUnique", () => ({
+      id: "milestone-1",
+      stage: "PLANTING",
+      status: "AI_PENDING_RETRY",
+      openedLocalAt: null,
+      aiAttempts: 1,
+      media: [{ id: "media-1" }],
+      tree: { id: "tree-1", status: "LISTED" },
+    }));
+    retry.on("media.count", () => 1);
+    retry.on("treeMilestone.updateMany", () => ({ count: 1 }));
+    retry.on("tree.updateMany", () => ({ count: 1 }));
+    const stores = createPrismaTreeStores(retry.prisma);
+
+    await expect(
+      stores.workers.applyMilestoneScreen(
+        "milestone-1",
+        {
+          route: "AI_PENDING_RETRY",
+          verdict: "ERROR",
+          confidence: null,
+          summary: "Primary and fallback timed out",
+        },
+        NOW,
+        "media-1",
+        0,
+      ),
+    ).resolves.toEqual({ outcome: "ignored" });
+    expect(retry.callsFor("treeMilestone.updateMany")).toHaveLength(0);
+    expect(retry.callsFor("tree.updateMany")).toHaveLength(0);
   });
 
   it("routes stalled AI_SCREENING milestones to OPEN_JURY with aiUnverifiedFlag in expireAiRejectedMilestones", async () => {

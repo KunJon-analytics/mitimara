@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Hexagon, Loader2, ZoomIn } from "lucide-react";
-import { cellToLatLng } from "h3-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AdoptHexPanel } from "@/components/adoptions/adopt-hex-sheet";
@@ -60,30 +59,11 @@ const STATE_META: Record<LivingGridCellState, StateMeta> = {
   sponsored: { label: "Sponsored", tone: "warning" },
 };
 
-function getPlantHereHref(
-  detail: LivingGridCellDetail,
-  fallbackIndex?: string,
-): string {
+function getPlantHereHref(detail: LivingGridCellDetail): string {
   if (detail.activeBounties.length === 1) {
     return `/app/local-bounty/${detail.activeBounties[0]!.id}/hunt`;
   }
-
-  const params = new URLSearchParams();
-  const index = detail.h3Index || fallbackIndex;
-  if (index) {
-    try {
-      const [lat, lng] = cellToLatLng(index);
-      params.set("lat", lat.toFixed(6));
-      params.set("lng", lng.toFixed(6));
-    } catch {
-      // Omit coordinates when the cell index cannot be converted.
-    }
-  }
-  if (detail.activeBounties.length > 0) {
-    params.set("bountyId", detail.activeBounties[0]!.id);
-  }
-  const query = params.toString();
-  return query ? `/app/plant-tree?${query}` : "/app/plant-tree";
+  return "/app/plant-tree";
 }
 
 type LivingGridCellSheetProps = {
@@ -96,6 +76,7 @@ type LivingGridCellSheetProps = {
   timeRange?: LivingGridTimeRange;
   treeDetailHrefBase?: TreeDetailHrefBase;
   onZoomToAdopt?: (h3Index: string) => void;
+  onPaymentBusyChange?: (busy: boolean) => void;
 };
 
 type CellDetailTarget = {
@@ -110,6 +91,7 @@ export function LivingGridCellSheet({
   timeRange = "all",
   treeDetailHrefBase = "/trees",
   onZoomToAdopt,
+  onPaymentBusyChange,
 }: LivingGridCellSheetProps) {
   const [detail, setDetail] = useState<LivingGridCellDetailResponse | null>(
     null,
@@ -126,10 +108,21 @@ export function LivingGridCellSheet({
   const [isLoadingRes8HexSummary, setIsLoadingRes8HexSummary] = useState(false);
   const [parentSummaryReloadNonce, setParentSummaryReloadNonce] = useState(0);
 
-  const handleAdoptionSettlingChange = useCallback((value: boolean) => {
-    isSettlingRef.current = value;
-    setIsAdoptionSettling(value);
-  }, []);
+  const handleAdoptionSettlingChange = useCallback(
+    (value: boolean) => {
+      isSettlingRef.current = value;
+      setIsAdoptionSettling(value);
+      onPaymentBusyChange?.(value);
+    },
+    [onPaymentBusyChange],
+  );
+
+  useEffect(() => {
+    return () => {
+      isSettlingRef.current = false;
+      onPaymentBusyChange?.(false);
+    };
+  }, [onPaymentBusyChange]);
 
   const fetchDetailForCell = useCallback(
     (
@@ -733,7 +726,7 @@ export function LivingGridCellSheet({
                     size="sm"
                     className="min-h-11 flex-1"
                   >
-                    <Link href={getPlantHereHref(activeDetail, cell?.h3Index)}>
+                    <Link href={getPlantHereHref(activeDetail)}>
                       Plant here
                     </Link>
                   </Button>

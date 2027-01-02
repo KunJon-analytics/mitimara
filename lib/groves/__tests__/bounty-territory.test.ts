@@ -224,6 +224,32 @@ describe("validateBountyTerritoryAgainstGrove", () => {
     ).toEqual({ ok: true });
   });
 
+  it("fails closed when an h3 territory has no selected cells", () => {
+    const groveCells = cellsAroundCenter(1);
+
+    expect(
+      validateBountyTerritoryAgainstGrove({
+        groveH3Coverage: groveCells,
+        territory: { type: "h3", selectedH3Cells: [] },
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Select at least one hex cell inside your Grove's territory.",
+      code: "hex_outside_grove",
+    });
+
+    expect(
+      validateBountyTerritoryAgainstGrove({
+        groveH3Coverage: groveCells,
+        territory: { type: "h3", selectedH3Cells: ["  ", ""] },
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Select at least one hex cell inside your Grove's territory.",
+      code: "hex_outside_grove",
+    });
+  });
+
   it("skips geographic validation when the Grove has no coverage cells", () => {
     expect(
       validateBountyTerritoryAgainstGrove({

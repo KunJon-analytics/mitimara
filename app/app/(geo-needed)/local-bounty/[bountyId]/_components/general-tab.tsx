@@ -45,6 +45,16 @@ function isTimestampPast(value: Date | string): boolean {
 export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
   const { session, isPending: isSessionPending, accessToken } =
     useCurrentSession();
+  const isCreator = Boolean(
+    session.isLoggedIn && session.id === bountyHunt?.creator?.id,
+  );
+  const isActive = bountyHunt
+    ? getLocalBountyStatus({
+        startDate: bountyHunt.startDate,
+        endDate: bountyHunt.endDate,
+        paymentId: bountyHunt.paymentId,
+      }) === "LIVE"
+    : false;
   const {
     state: {
       latitude,
@@ -52,15 +62,14 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
       loading: isLocationLoading,
       error: locationError,
     },
-  } = useCurrentLocation({ demand: "precise" });
+  } = useCurrentLocation({
+    demand: isActive && !isCreator ? "precise" : "passive",
+  });
   const [isEditing, setIsEditing] = useState(false);
 
   if (!bountyHunt) {
     return null;
   }
-
-  const isCreator =
-    session.isLoggedIn && session.id === bountyHunt.creator.id;
 
   if (!bountyHunt.paymentId) {
     if (isSessionPending) {
@@ -97,7 +106,6 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
     endDate: bountyHunt.endDate,
     paymentId: bountyHunt.paymentId,
   });
-  const isActive = status === "LIVE";
   const isUpcoming = status === "UPCOMING";
   const isEnded = status === "ENDED";
   const hasPendingDeposit = Boolean(bountyHunt.hasPendingDeposit);

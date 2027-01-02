@@ -130,6 +130,8 @@ type TreeMilestoneScreen = {
   data: {
     milestoneId: string;
     mediaId: string;
+    attempt?: number;
+    recoveryKey?: string;
   };
 };
 

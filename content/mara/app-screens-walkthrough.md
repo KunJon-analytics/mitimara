@@ -91,7 +91,7 @@ Exact money rules: /docs/local-bounties-and-escrow.
 5. A claimable payout expires after 90 days if you do not claim it, so check this screen every cycle. Pi claims finish inside Pi Browser.
 6. Low on points? If your balance is below 5, you have 0 pending trees waiting for confirmation, and you are not RESTRICTED, you can claim a +5 rescue refill here. It works once every 30 days.
 7. Top-ups pause at a 500-point balance and resume below 500. That is a pause, not a permanent lifetime cap. Spending points brings your balance down and top-ups start again.
-8. The 1 Pi Supporter subscription lives here too. For 1 Pi you get +100 operational points, 30 days of Supporter status, and 3 free AI tree tips. It mints 0 Epoch Shares: it buys convenience, not reward weight.
+8. The one-time 1 Pi Supporter payment lives here too. For 1 Pi you get +100 operational points, 30 days of Supporter status, and 3 free AI tree tips. It does not renew automatically and mints 0 Epoch Shares: it buys convenience, not reward weight.
 
 Exact reward rules: /docs/points-and-rewards.
 

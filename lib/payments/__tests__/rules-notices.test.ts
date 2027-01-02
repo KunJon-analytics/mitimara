@@ -49,7 +49,7 @@ describe("buildEventId", () => {
 describe("payment display labels and notices", () => {
   it("maps every payment type label with a Payment fallback", () => {
     expect(getPaymentDisplayLabel("DONATE")).toBe("Donation");
-    expect(getPaymentDisplayLabel("SUBSCRIBE")).toBe("Supporter Subscription");
+    expect(getPaymentDisplayLabel("SUBSCRIBE")).toBe("Supporter Payment");
     expect(getPaymentDisplayLabel("LOCAL_BOUNTY")).toBe(
       "Local Bounty Deposit",
     );

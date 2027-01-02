@@ -8,6 +8,7 @@ import {
   useTransition,
   type FormEvent,
 } from "react";
+import { getResolution, isValidCell } from "h3-js";
 import { Hexagon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -67,9 +68,22 @@ type FieldErrors = {
   form?: string;
 };
 
+function countLegacyNonRes8Cells(cells: readonly string[]): number {
+  let count = 0;
+  for (const cell of cells) {
+    if (typeof cell !== "string" || !isValidCell(cell)) {
+      count += 1;
+      continue;
+    }
+    if (getResolution(cell) !== 8) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function buildInitialTerritory(grove: GroveDetail): TerritorySelectionState {
   const selectedH3Cells = normalizeGroveCoverageCells(grove.h3Coverage);
-  const cells = selectedH3Cells.length > 0 ? selectedH3Cells : [...grove.h3Coverage];
   let boundaryGeoJson: BountyBoundaryGeoJson | null =
     grove.boundaryGeoJson ?? null;
   if (!boundaryGeoJson && selectedH3Cells.length > 0) {
@@ -95,7 +109,7 @@ function buildInitialTerritory(grove: GroveDetail): TerritorySelectionState {
   }
 
   return {
-    selectedH3Cells: cells,
+    selectedH3Cells,
     boundaryGeoJson,
     centerLatitude,
     centerLongitude,
@@ -208,6 +222,7 @@ export function EditGroveForm({
   }, [currentGroveKey, grove, isDirty]);
 
   const territoryCellCount = values.territory.selectedH3Cells.length;
+  const legacyNonRes8CellCount = countLegacyNonRes8Cells(grove.h3Coverage);
   const territoryAreaKm2 = getCellsTotalAreaKm2(
     values.territory.selectedH3Cells,
   );
@@ -485,10 +500,20 @@ export function EditGroveForm({
             <FieldDescription>
               Click hexes on the map to add or remove them from the Grove.
             </FieldDescription>
+            {legacyNonRes8CellCount > 0 ? (
+              <FieldDescription>
+                {legacyNonRes8CellCount}{" "}
+                {legacyNonRes8CellCount === 1 ? "stored cell uses" : "stored cells use"}{" "}
+                an older resolution and{" "}
+                {legacyNonRes8CellCount === 1 ? "was" : "were"} left out. Select
+                neighborhood hexes to update this territory.
+              </FieldDescription>
+            ) : null}
             <DynamicBountyTerritorySelector
               center={pickerCenter}
               selectedCells={values.territory.selectedH3Cells}
               onSelectionChange={handleTerritoryChange}
+              autoSeed={legacyNonRes8CellCount === 0}
             />
             <FieldError>{errors.territory}</FieldError>
           </Field>

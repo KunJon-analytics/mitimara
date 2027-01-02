@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  createUniqueHeadingId,
   extractDocHeadings,
   getLegalPosts,
   parseFrontmatter,
@@ -129,6 +130,58 @@ describe("heading extraction", () => {
       "same-2",
       "same-3",
       "same-4",
+    ]);
+  });
+
+  it("shifts a subsequent h2 slug when an intervening h4 uses the same heading text", () => {
+    expect(
+      extractDocHeadings(["# Doc title", "#### Foo", "## Foo"].join("\n")),
+    ).toEqual([{ id: "foo-2", text: "Foo", level: 2 }]);
+  });
+
+  it("matches the shared slug allocator across all heading levels, indentation, images, and entities", () => {
+    const markdown = [
+      "# Doc title",
+      "## Foo",
+      "#### Foo",
+      "## Foo",
+      "### `Code` &amp; More",
+      "   ## Indented ![Alt text](/img.png) Heading",
+      "##### Foo",
+      "## Foo",
+    ].join("\n");
+
+    const headings = extractDocHeadings(markdown);
+    expect(headings).toEqual([
+      { id: "foo", text: "Foo", level: 2 },
+      { id: "foo-3", text: "Foo", level: 2 },
+      { id: "code-and-more", text: "Code & More", level: 3 },
+      {
+        id: "indented-heading",
+        text: "Indented Heading",
+        level: 2,
+      },
+      { id: "foo-5", text: "Foo", level: 2 },
+    ]);
+
+    const seen = new Map<string, number>();
+    const sharedIds = [
+      "Foo",
+      "Foo",
+      "Foo",
+      "Code & More",
+      "Indented Heading",
+      "Foo",
+      "Foo",
+    ].map((text) => createUniqueHeadingId(slugifyHeading(text), seen));
+    expect(sharedIds).toEqual([
+      "foo",
+      "foo-2",
+      "foo-3",
+      "code-and-more",
+      "indented-heading",
+      "foo-4",
+      "foo-5",
     ]);
   });
 });

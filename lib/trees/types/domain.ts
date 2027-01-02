@@ -166,6 +166,7 @@ export type TreeMilestoneScreenEventData = Readonly<{
   milestoneId: string;
   mediaId: string;
   attempt?: number;
+  recoveryKey?: string;
 }>;
 
 export type TreeTelegramEventData = Readonly<{

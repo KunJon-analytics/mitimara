@@ -38,7 +38,7 @@ Not every tree has a neighbor close by, and rural trees are not stuck. After 7 d
 
 - Donate Pi to the open reward pools at /donate. Donations fund verified planting across the network. Live pool balances are at /revenue-pots.
 - To sponsor planting in your own neighborhood for a set time, create a local drive at /app/local-bounty. Browsing drives is at /app/local-bounty. Creating one costs 5 points plus your Pi funding amount.
-- The 1 Pi Supporter subscription on /app/rewards adds 100 operational points, 30 days of Supporter status, and 3 free AI tree recommendations. It grants 0 Epoch Shares and does not buy reward shares.
+- The one-time 1 Pi Supporter payment on /app/rewards adds 100 operational points, 30 days of Supporter status, and 3 free AI tree recommendations. It does not renew automatically, grants 0 Epoch Shares, and does not buy reward shares.
 - Exact money rules: /docs/local-bounties-and-escrow and /docs/points-and-rewards.
 
 Note: Pi payments (donations, subscriptions, bounty funding, and reward claims) complete inside the Pi Browser.

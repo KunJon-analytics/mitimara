@@ -56,7 +56,7 @@ Where to fix it: /app/rewards. Exact rules: /docs/points-and-rewards.
 2. Wait for pending stake refunds first. If a tree is still waiting for confirmation, its refund normally solves the shortage by itself. Do not spend replacement points you do not have while a refund is in flight.
 3. The 500-point balance soft-cap pauses top-ups at 500 and resumes them below 500. It is not a permanent lifetime cap: spend points on real activity, drop below 500, and top-ups flow again.
 4. Rescue refill: if your balance is below 5 points, you have 0 pending Trees, and you are not RESTRICTED, claim the +5 rescue refill on /app/rewards. It works once every 30 days.
-5. Still short? The 1 Pi Supporter subscription on /app/rewards adds +100 operational points, 30 days of Supporter status, and 3 free AI tree tips. It grants 0 Epoch Shares, so it never buys reward weight.
+5. Still short? The one-time 1 Pi Supporter payment on /app/rewards adds +100 operational points, 30 days of Supporter status, and 3 free AI tree tips. It does not renew automatically and grants 0 Epoch Shares, so it never buys reward weight.
 6. Remember the split: planting, local verifying, and jury serving are trust-tier-adjusted stakes, while the 2-point AI recommendation and the 5-point local drive fee are flat. Exact stakes: /docs/points-and-rewards.
 
 ## Pi Browser versus external browser
@@ -64,10 +64,10 @@ Where to fix it: /app/rewards. Exact rules: /docs/points-and-rewards.
 Where to fix it: open the same page inside Pi Browser. Exact rules: /docs/pi-signin-and-payments.
 
 1. In any ordinary browser, Pi Sign-In lets you sign in, browse the trees map at /trees, read /revenue-pots, /blog, and /docs, and chat with Mara Assistant as a signed-in user.
-2. All on-chain Pi payments require Pi Browser: donations, the 1 Pi Supporter subscription, Local Bounty deposits, Pi reward claims, and escrow tranche claims.
+2. All on-chain Pi payments require Pi Browser: donations, the one-time 1 Pi Supporter payment, Local Bounty deposits, Pi reward claims, and escrow tranche claims.
 3. If a payment button does nothing outside Pi Browser, that is expected behavior, not a broken page. Open the identical page inside Pi Browser and finish there.
 4. If a page looks broken after switching browsers, sign out, clear the site data for this domain, and sign in again inside Pi Browser.
-5. There are three live inbound Pi flows on Pi Mainnet: donations via /donate (donations grant no operational points), 1 Pi Supporter subscriptions, and Local Bounty deposits. Everything else is outbound payout or planned, not yet live.
+5. There are live inbound Pi flows on Pi Mainnet: donations via /donate (donations grant no operational points), one-time 1 Pi Supporter payments, and Local Bounty deposits. Everything else is outbound payout or planned, not yet live.
 
 ## Missing or small epoch payout
 

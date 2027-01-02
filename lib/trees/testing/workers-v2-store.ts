@@ -140,6 +140,7 @@ export function createInMemoryWorkersV2Store(
     },
     now: Date,
     mediaId?: string,
+    expectedAttempt?: number,
   ): Promise<MilestoneScreenApplyResult> {
     return state.runSerializable<MilestoneScreenApplyResult>(
       () => {
@@ -162,6 +163,12 @@ export function createInMemoryWorkersV2Store(
             (mediaId === undefined || item.id === mediaId),
         );
         if (!matchingImage) {
+          return { outcome: "ignored" };
+        }
+        if (
+          expectedAttempt !== undefined &&
+          (milestone.aiAttempts ?? 0) !== expectedAttempt
+        ) {
           return { outcome: "ignored" };
         }
 

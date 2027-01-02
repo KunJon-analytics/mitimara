@@ -175,6 +175,10 @@ export function TreesMap({
   const lastSyncedSelectionRef = useRef<string | null | undefined>(undefined);
   const skipNextExternalFlyRef = useRef<string | null>(null);
   const lastAppliedHexRef = useRef<string | null | undefined>(undefined);
+  const isSheetPaymentBusyRef = useRef(false);
+  const handleSheetPaymentBusyChange = useCallback((busy: boolean) => {
+    isSheetPaymentBusyRef.current = busy;
+  }, []);
   const hoveredH3Ref = useRef<string | null>(null);
   const cursorActiveRef = useRef(false);
 
@@ -516,16 +520,22 @@ export function TreesMap({
     let frame = 0;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
     frame = window.requestAnimationFrame(() => {
-      mapRef.current?.resize();
+      const map = mapRef.current;
+      if (!map) return;
+      map.resize();
+      syncViewport(map);
       settleTimer = setTimeout(() => {
-        mapRef.current?.resize();
+        const settledMap = mapRef.current;
+        if (!settledMap) return;
+        settledMap.resize();
+        syncViewport(settledMap);
       }, 0);
     });
     return () => {
       window.cancelAnimationFrame(frame);
       if (settleTimer !== null) clearTimeout(settleTimer);
     };
-  }, [isVisible]);
+  }, [isVisible, syncViewport]);
 
   const updateHexParam = useCallback(
     (nextHex: string | null) => {
@@ -573,6 +583,7 @@ export function TreesMap({
     }
     if (lastAppliedHexRef.current === null) return;
     const hadPreviousHex = typeof lastAppliedHexRef.current === "string";
+    if (hadPreviousHex && isSheetPaymentBusyRef.current) return;
     lastAppliedHexRef.current = null;
     if (hadPreviousHex) {
       setIsCellSheetOpen(false);
@@ -1039,6 +1050,7 @@ export function TreesMap({
           timeRange={isAdoptHexMode ? "all" : effectiveTimeRange}
           treeDetailHrefBase={treeDetailHrefBase}
           onZoomToAdopt={handleZoomToAdoptCell}
+          onPaymentBusyChange={handleSheetPaymentBusyChange}
         />
       ) : null}
     </div>

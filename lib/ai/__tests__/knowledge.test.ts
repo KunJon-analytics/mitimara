@@ -32,7 +32,8 @@ describe("buildLiveRulesFactSheet", () => {
     );
     expect(doc.content).toContain("five live inbound Pi flows on Pi Mainnet");
     expect(doc.content).toContain("Donations via /donate");
-    expect(doc.content).toContain("1 Pi Supporter subscriptions");
+    expect(doc.content).toContain("1 Pi Supporter payments");
+    expect(doc.content).toContain("no auto-renewal");
     expect(doc.content).toContain("Local Bounty deposits");
     expect(doc.content).toContain("70% Planter / Verifier Rewards Pot");
     expect(doc.content).toContain("5% Community Policing Rewards Pot");

@@ -508,11 +508,12 @@ const PlantTreeForm = ({
             >
               Rewards
             </Link>{" "}
-            page. A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
+            page. A one-time {subscriptionConfig.fee} Pi Supporter payment adds{" "}
             {`+${subscriptionConfig.userPointsPerPi}`} points,{" "}
             {operationalPointsConfig.supporterDurationDays} days of Supporter
             status, and {operationalPointsConfig.supporterFreeAiRecs} free AI
-            tree tips. It does not change your reward shares.
+            tree tips. It does not renew automatically and does not change your
+            reward shares.
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
             See the{" "}
@@ -527,7 +528,7 @@ const PlantTreeForm = ({
           <Subscribe
             className="min-h-11 w-full sm:w-auto"
             buttonText="Get Points with Supporter"
-            modalDescription={`You need ${shortfall} more points to plant a tree. You have ${points} and need ${effectiveStake}. A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not change your reward shares.`}
+            modalDescription={`You need ${shortfall} more points to plant a tree. You have ${points} and need ${effectiveStake}. A one-time ${subscriptionConfig.fee} Pi Supporter payment adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not renew automatically and does not change your reward shares.`}
           />
         </div>
       ) : locationLoading || locationError || noTreeLocation ? (

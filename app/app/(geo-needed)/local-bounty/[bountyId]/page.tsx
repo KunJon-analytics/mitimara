@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader, StatusBadge } from "@/components/app/operate-primitives";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   getLocalBountyCountdown,
@@ -11,6 +9,7 @@ import {
 import { getBountyHuntById } from "@/lib/queries";
 import { BountyDraftShell } from "./_components/bounty-draft-shell";
 import { GeneralTab } from "./_components/general-tab";
+import { GroveBackButton } from "./_components/grove-back-button";
 import { LocationTab } from "./_components/location-tab";
 import { StatsTab } from "./_components/stats-tab";
 
@@ -46,13 +45,7 @@ export default async function BountyHuntDetailPage({
         description={statusMeta.description}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {bountyHunt.grove ? (
-              <Button asChild variant="outline" className="min-h-11">
-                <Link href={`/app/groves/${bountyHunt.grove.slug}`}>
-                  Back to {bountyHunt.grove.name}
-                </Link>
-              </Button>
-            ) : null}
+            <GroveBackButton grove={bountyHunt.grove ?? null} />
             <StatusBadge tone={statusMeta.tone}>
               {statusMeta.label}
             </StatusBadge>
