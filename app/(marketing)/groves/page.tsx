@@ -28,7 +28,7 @@ export const revalidate = 300;
 
 const title = "Sponsor Groves";
 const description =
-  "Explore persistent sponsor Groves on Pi Mainnet: verified plantings, 90-day and 1-year survival counts, linked Local Bounty rounds, and privacy-safe GeoJSON audit packs.";
+  "Explore persistent sponsor Groves on Pi Mainnet: verified plantings, 90-day and 1-year survival counts, linked Local Bounties, and privacy-safe audit packs with standard map data (GeoJSON).";
 const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
 
 export const metadata: Metadata = {
@@ -81,9 +81,9 @@ export default async function PublicGrovesPage() {
                 Sponsor Groves
               </h1>
               <p className="text-base leading-relaxed text-muted-foreground">
-                Persistent reforestation campaigns that hold their Trees,
-                Local Bounty rounds, and Auto-Replant Rollovers together in one
-                verifiable ledger.
+                Persistent reforestation pages that keep their Trees, Local
+                Bounties, and replant rollovers together in one verifiable
+                ledger.
               </p>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Verified reforestation ledger — not certified carbon credits or
@@ -188,10 +188,14 @@ export default async function PublicGrovesPage() {
                           </dd>
                         </div>
                         <div className="flex flex-col gap-0.5">
-                          <dt className="text-muted-foreground">H3 territory</dt>
+                          <dt className="text-muted-foreground">
+                            Neighborhood areas
+                          </dt>
                           <dd className="font-semibold text-foreground tabular-nums">
                             {grove.metrics.h3CellCount}{" "}
-                            {grove.metrics.h3CellCount === 1 ? "cell" : "cells"}
+                            {grove.metrics.h3CellCount === 1
+                              ? "area"
+                              : "areas"}
                           </dd>
                         </div>
                         <div className="flex flex-col gap-0.5">
@@ -207,7 +211,8 @@ export default async function PublicGrovesPage() {
                       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
                         <Badge variant="neutral" className="tabular-nums">
                           <MapPinned className="size-3.5" aria-hidden="true" />
-                          {grove.metrics.h3CellCount} H3 cells
+                          {grove.metrics.h3CellCount} neighborhood{" "}
+                          {grove.metrics.h3CellCount === 1 ? "area" : "areas"}
                         </Badge>
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
                           View Grove

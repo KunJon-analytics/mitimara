@@ -42,9 +42,9 @@ const poolSplit = [...pots]
   }));
 
 const supporterBenefits = [
-  `${subscriptionConfig.fee} Pi a month splits 100% across the four open pools.`,
+  `A one-time ${subscriptionConfig.fee} Pi payment splits 100% across the four open pools.`,
   `Adds +${subscriptionConfig.userPointsPerPi} activity points and ${operationalPointsConfig.supporterDurationDays} days of Supporter status.`,
-  `${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips while active.`,
+  `No automatic renewal. ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips during those ${operationalPointsConfig.supporterDurationDays} days.`,
   "Adds no reward shares, so it never reduces what planters and checkers earn.",
 ] as const;
 
@@ -180,10 +180,12 @@ export function DonationOptions() {
                   <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                     1 Pi Supporter
                   </h2>
-                  <Badge variant="pi">Optional monthly perk</Badge>
+                  <Badge variant="pi">One-time 30-day perk</Badge>
                 </div>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  A separate monthly subscription. One-time gifts add no points.
+                  A separate one-time payment for 30 days of Supporter status.
+                  It does not renew automatically, and one-time gifts add no
+                  points.
                 </p>
               </div>
 

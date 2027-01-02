@@ -2,8 +2,10 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 
 import {
+  adoptionConfig,
   STARTER_POINTS,
   epochEconomyConfig,
+  groveConfig,
   localBountyLogicConfig,
   operationalPointsConfig,
   subscriptionConfig,
@@ -74,6 +76,14 @@ const content: FAQItem[] = [
     link: {
       href: "/docs/local-bounties-and-escrow",
       label: "Read the local drive rules",
+    },
+  },
+  {
+    question: "Can I back a specific tree, neighborhood, or group of drives?",
+    answer: `Yes. Adopt-a-Tree backs one existing tree's survival checks with ${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi. Adopt-a-Hex supports guardianship of one neighborhood area with ${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi. Sponsor Groves group local tree drives under one public page for ${groveConfig.creationFeePi} Pi. All are one-time Pi payments made in Pi Browser, and adoption or Grove support does not convey legal land or tree ownership.`,
+    link: {
+      href: "/docs/groves-and-adoption",
+      label: "Read the adoption and Grove rules",
     },
   },
   {

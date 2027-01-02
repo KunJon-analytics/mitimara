@@ -5,7 +5,10 @@ import PaymentButton from "@/components/payments/payment-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { subscriptionConfig } from "@/config/rules";
+import {
+  operationalPointsConfig,
+  subscriptionConfig,
+} from "@/config/rules";
 import { siteConfig } from "@/config/site";
 import { env } from "@/env.mjs";
 import { getSiteStats } from "@/lib/queries";
@@ -160,8 +163,9 @@ export async function TransparencySection() {
               Fund real trees on Pi Mainnet
             </h3>
             <p className="max-w-[50ch] text-sm leading-relaxed text-muted-foreground">
-              Send a one-time gift to the open pools, or subscribe for{" "}
-              {subscriptionConfig.fee} Pi to add Supporter perks.
+              Send a one-time gift to the open pools, or add{" "}
+              {operationalPointsConfig.supporterDurationDays} days of Supporter
+              perks for a one-time {subscriptionConfig.fee} Pi payment.
             </p>
           </div>
 
@@ -171,15 +175,15 @@ export async function TransparencySection() {
               variant="default"
               size="lg"
               className="w-full sm:w-auto"
-              buttonText="Start Subscription"
+              buttonText="Add 30-Day Supporter"
             />
             <PaymentButton
               purpose="donate"
               variant="pi"
               size="lg"
               className="w-full sm:w-auto"
-              buttonText="Donate 100 Pi"
-              defaultAmount={100}
+              buttonText="Donate 10 Pi"
+              defaultAmount={10}
             />
           </div>
         </Card>

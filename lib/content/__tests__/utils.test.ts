@@ -2,7 +2,12 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { getLegalPosts } from "../utils";
+import {
+  extractDocHeadings,
+  getLegalPosts,
+  parseFrontmatter,
+  slugifyHeading,
+} from "../utils";
 
 const read = (relativePath: string) =>
   readFileSync(resolve(process.cwd(), relativePath), "utf8");
@@ -18,7 +23,7 @@ function collectFiles(dir: string): string[] {
 
 describe("MDX frontmatter updatedAt", () => {
   const expectedUpdatedAt: Record<string, string> = {
-    terms: "2026-12-31",
+    terms: "2027-01-02",
     privacy: "2027-01-01",
   };
 
@@ -59,6 +64,72 @@ describe("legal content wording", () => {
     expect(source).toContain("Informal Resolution & Applicable Law");
     expect(source).toContain("Dispute Panel");
     expect(source).toContain("good-faith informal resolution");
+  });
+});
+
+describe("frontmatter parsing", () => {
+  it("keeps colons inside values and strips matching surrounding quotes", () => {
+    const source = [
+      "---",
+      'title: "Rule: colon test"',
+      "summary: Plain: with colon",
+      "order: '1'",
+      "---",
+      "",
+      "Body text",
+    ].join("\n");
+
+    const { metadata, content } = parseFrontmatter(source);
+
+    expect(metadata.title).toBe("Rule: colon test");
+    expect(metadata.summary).toBe("Plain: with colon");
+    expect(metadata.order).toBe("1");
+    expect(content).toBe("Body text");
+  });
+});
+
+describe("heading extraction", () => {
+  it("slugifies headings deterministically", () => {
+    expect(slugifyHeading("Points & Rewards")).toBe("points-and-rewards");
+    expect(slugifyHeading("The 10% Deposit Tax")).toBe("the-10-deposit-tax");
+  });
+
+  it("extracts h2 and h3 headings, strips inline markdown, and skips code fences", () => {
+    const markdown = [
+      "# Document title",
+      "## Plain **Bold** and *Italic*",
+      "### `code` and [Link Label](/docs/example)",
+      "```md",
+      "## Ignored inside backtick fence",
+      "```",
+      "~~~",
+      "### Ignored inside tilde fence",
+      "~~~",
+      "## Duplicate",
+      "## Duplicate",
+      "### Duplicate",
+    ].join("\n");
+
+    expect(extractDocHeadings(markdown)).toEqual([
+      { id: "plain-bold-and-italic", text: "Plain Bold and Italic", level: 2 },
+      { id: "code-and-link-label", text: "code and Link Label", level: 3 },
+      { id: "duplicate", text: "Duplicate", level: 2 },
+      { id: "duplicate-2", text: "Duplicate", level: 2 },
+      { id: "duplicate-3", text: "Duplicate", level: 3 },
+    ]);
+  });
+
+  it("deduplicates repeated heading slugs with numeric suffixes", () => {
+    const headings = extractDocHeadings(
+      ["## Same", "## Same", "## Same", "### Same"].join("\n"),
+    );
+
+    expect(headings.map((heading) => heading.id)).toEqual([
+      "same",
+      "same-2",
+      "same-3",
+      "same-4",
+    ]);
   });
 });
 

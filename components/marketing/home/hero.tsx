@@ -57,13 +57,12 @@ export async function Hero() {
             className="w-full sm:w-auto"
           />
 
-          <Link
-            href="/donate"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            Fund trees with Pi
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+          <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+            <Link href="/donate">
+              Fund trees with Pi
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
 
         <p className="inline-flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground tabular-nums">

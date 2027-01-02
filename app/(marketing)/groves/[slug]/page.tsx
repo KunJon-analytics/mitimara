@@ -227,7 +227,7 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
             </Badge>
             {grove.metrics.rolloverBountiesCount > 0 ? (
               <Badge variant="pi" className="tabular-nums">
-                {grove.metrics.rolloverBountiesCount} Auto-Replant{" "}
+                {grove.metrics.rolloverBountiesCount} replant{" "}
                 {grove.metrics.rolloverBountiesCount === 1
                   ? "rollover"
                   : "rollovers"}
@@ -375,7 +375,7 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
             </h2>
             <p className="max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
               Local Bounties linked to this Grove stay linked across closes and
-              Auto-Replant Rollovers.
+              automatic replant rollovers.
             </p>
           </div>
 
@@ -409,7 +409,7 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
                       />
                       {bounty.isRollover ? (
                         <Badge variant="pi" className="tabular-nums">
-                          Auto-Replant #{bounty.rolloverCycle}
+                          Replant #{bounty.rolloverCycle}
                         </Badge>
                       ) : null}
                     </div>
@@ -430,10 +430,10 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
                       {bounty.rolledFromBountyId ? (
                         <div className="col-span-2 flex flex-col gap-0.5">
                           <dt className="text-muted-foreground">
-                            Rollover source
+                            Replanted from
                           </dt>
                           <dd className="text-foreground">
-                            Rolled over from an earlier round
+                            Replanted from an earlier round
                             {bounty.rolledFromStage
                               ? ` (${bounty.rolledFromStage.toLowerCase().replace(/_/g, " ")})`
                               : ""}
@@ -471,7 +471,7 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
           {grove.rolloverBounties.length > 0 ? (
             <div className="mt-6 flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
               <h3 className="font-serif text-xl font-semibold tracking-tight text-foreground">
-                Auto-Replant Rollover history
+                Replant rollover history
               </h3>
               <ul className="flex flex-col divide-y divide-border text-sm">
                 {grove.rolloverBounties.map((bounty) => (

@@ -1,29 +1,29 @@
 ---
 title: "Verification and Survival Rules"
 publishedAt: "2026-12-28"
-updatedAt: "2027-01-01"
-summary: "How a Tree moves through PLANTING, SURVIVAL_90D, and SURVIVAL_365D: live camera evidence, pHash checks, adaptive 50 m / 100 m physical verification, fail-closed AI screening, Steward Jury fallback, Honeypot Audits, and the 0–100 Trust Score tiers."
+updatedAt: "2027-01-02"
+summary: "How a Tree is planted, checked by neighbors, and kept alive through 90-day and one-year check-ins: fresh camera photos, duplicate checks, fail-closed automated screening, trusted community reviewers, and the 0–100 Trust Score."
 order: "1"
 category: "Verification"
 ---
 
 # Verification and Survival Rules
 
-Release 1 is live on Pi Mainnet. This page is the exact {siteName} reference for how a Tree is evidenced, verified, and kept alive through its three milestones. Every number below matches the live configuration in `config/rules.ts`.
+Release 1, Release 2, and Release 3 are live on Pi Mainnet. This page explains how a Tree is recorded, checked by neighbors, and kept alive through three milestones. Every number matches the live rules in `config/rules.ts`.
 
-## The Three Survival Milestones
+## The Three Survival Check-Ins
 
-Every Tree progresses through three stages, each with its own evidence round and verification:
+Every Tree moves through three check-ins, each with its own evidence round and verification:
 
-- `PLANTING` — Day 0, 30% weight. Opened when the planter submits Tree Evidence.
-- `SURVIVAL_90D` — Days 75–120, 35% weight. Confirms the Tree is still alive roughly 90 days after planting.
-- `SURVIVAL_365D` — Days 335–410, 35% weight. Confirms the Tree is still alive roughly one year after planting.
+- **Planting:** Day 0, 30% weight. Opens when the planter adds Tree Evidence.
+- **90-day survival:** Days 75–120, 35% weight. Confirms the Tree is still alive about three months after planting.
+- **One-year survival:** Days 335–410, 35% weight. Confirms the Tree is still alive about one year after planting.
 
-The weights are 30 / 35 / 35. Survival milestones reuse the live camera, duplicate-check, and verification rules below.
+The weights are 30 / 35 / 35. Survival check-ins reuse the live camera, duplicate checking, and verification rules below.
 
-New Trees must be planted more than **2.5 m** from any existing active Tree. A spot within **2.5 m** of an active Tree is rejected; archived Trees and Trees already marked `VERIFIED_FAKE` do not block new plantings.
+New Trees must be planted more than **2.5 m** from any existing active Tree. A spot within **2.5 m** of an active Tree is rejected. Archived Trees and Trees marked fake do not block new plantings.
 
-If a survival check is failed or missed, the Tree shows an explicit `90-Day Failed`, `1-Year Failed`, `90-Day Missed`, or `1-Year Missed` badge. Planting authenticity stays intact: a failed or missed survival check does not mark the Tree fake or archive it.
+If a survival check is failed or missed, the Tree shows a clear badge: `90-Day Failed`, `1-Year Failed`, `90-Day Missed`, or `1-Year Missed`. Planting authenticity stays intact. A failed or missed survival check does not mark the Tree fake or archive it.
 
 ## Live Camera Evidence
 
@@ -31,68 +31,68 @@ Evidence photos must come from the live in-app camera shutter (`capture="environ
 
 - **Size cap:** 8 MB maximum per photo.
 - **Captured data:** GPS position, GPS accuracy, altitude, speed, capture timestamp, and device timezone offset are recorded at capture time and checked on the server.
-- **GPS telemetry and spoof flags:** the server evaluates captured and walking coordinates for exact integer coordinates, zero GPS accuracy, impossible travel (more than **200 km/h** implied between submissions more than **5 km** apart), and IP-country mismatch against the Tree's country. Any of these high-risk flags routes the milestone to the Steward Jury instead of local settlement.
+- **GPS checks:** the server looks at captured and walking coordinates for exact integer coordinates, zero GPS accuracy, impossible travel (more than **200 km/h** implied between checks more than **5 km** apart), and an IP-country mismatch against the Tree's country. Any of these high-risk flags routes the milestone to trusted community reviewers instead of local settlement.
 
-### Perceptual hash (pHash) duplicate checks
+### Duplicate Photo Checks
 
-A perceptual hash (pHash) fingerprints each photo so the same image cannot be recycled as fresh evidence.
+A photo fingerprint (perceptual hash) lets the app spot a recycled image so the same picture cannot pass as fresh evidence.
 
-- A new evidence photo that matches an existing photo within a pHash distance of **6 or less** (`<= 6`) is rejected as a duplicate.
-- A verifier's fresh photo must be clearly distinct from the planter's evidence photo, with a pHash distance **greater than 10** (`> 10`).
-- If a photo cannot be fingerprinted, it is saved with a `PHASH_MISSING` warning and the milestone is routed to the Steward Jury. Duplicate checking is never silently skipped.
+- A new evidence photo that matches an existing photo within a fingerprint distance of **6 or less** is rejected as a duplicate.
+- A verifier's fresh photo must be clearly distinct from the planter's evidence photo, with a fingerprint distance **greater than 10**.
+- If a photo cannot be fingerprinted, it is saved with a "photo fingerprint unavailable" warning and the milestone is routed to trusted community reviewers. Duplicate checking is never silently skipped.
 
-### EXIF handling: soft-safe when stripped, enforced when present
+### Camera Photo Metadata (EXIF)
 
-When a photo carries EXIF metadata, the server extracts its GPS coordinates, capture date, and timezone offset, then validates them on upload:
+When a photo carries camera photo metadata (EXIF), the server extracts its GPS coordinates, capture date, and timezone offset, then checks them on upload:
 
-- EXIF GPS more than **250 m** from the tree location is rejected on upload.
+- EXIF GPS more than **250 m** from the Tree location is rejected on upload.
 - EXIF capture time older than **24 hours** is rejected on upload.
 - EXIF capture time more than **15 minutes in the future** is rejected on upload.
 
-Photos with stripped EXIF metadata are handled softly. Missing or stripped metadata never rejects a genuine photo on its own; the live capture record and the human verification rounds carry the decision.
+Photos with stripped metadata are handled softly. Missing or stripped metadata never rejects a genuine photo on its own; the live capture record and the human verification rounds carry the decision.
 
-## PII-Free AI Vision Pre-Screen
+## Automated Photo Pre-Screen
 
-Before human verification, each evidence photo passes a PII-free AI vision pre-screen. The request carries the image only — no Pi username, no Pi UID, and no other personal identifiers.
+Before neighbors see an evidence photo, a privacy-safe automated vision pre-screen checks it for image problems. The request carries the image only, with no Pi username, no Pi UID, and no other personal identifiers.
 
-- The pre-screen uses a primary vision model and a secondary fallback vision model, and it **fails closed**. If both models error or time out, the milestone waits in a retry queue for up to **3 attempts** (2-minute then 5-minute backoff), then routes to the Steward Jury with an `AI_UNVERIFIED` flag. A screening stuck in progress for more than **1 hour** also routes to the Steward Jury with `AI_UNVERIFIED`. An outage never silently opens local verification.
-- On survival milestones, a landmark mismatch against the planter's prior verified images routes the milestone directly to the Steward Jury.
-- If the screen rejects a photo with confidence **0.85 or higher** (`>= 0.85`), the planter gets two options:
-  - **1 free re-upload within 48 hours** — retake and resubmit the photo at no extra operational point cost.
-  - **Contest to the Steward Jury** — spend 1 Policing Point to send the rejection to blind Steward Jury review.
-- **Video evidence lock:** a YouTube Tree Evidence video can only be added while the `PLANTING` milestone is `AWAITING_EVIDENCE` with zero verifications. Once AI pre-screening begins — or local verification opens, the case escalates to the Steward Jury, or any vote is cast — video upload is locked. Live camera photos for each milestone continue through Tree Checks.
+- The pre-screen **fails closed**. It uses a primary vision model and a secondary fallback model. If both models error or time out, the milestone waits in a retry queue for up to **3 attempts** (2-minute then 5-minute backoff), then routes to trusted community reviewers with an "automated screen pending" flag. A screening stuck in progress for more than **1 hour** also routes to trusted community reviewers. An outage never silently opens local verification.
+- On survival check-ins, a landmark mismatch against the planter's earlier verified images routes the milestone directly to trusted community reviewers.
+- If the screen rejects a photo with confidence **0.85 or higher**, the planter gets two options:
+  - **1 free re-upload within 48 hours:** retake and resubmit the photo at no extra operational point cost.
+  - **Contest to trusted community reviewers:** spend 1 Policing Point to send the rejection to blind Steward Jury review.
+- **Video evidence lock:** a YouTube Tree Evidence video can only be added while the planting milestone is waiting for evidence with zero verifications. Once automated pre-screening begins, local verification opens, the case escalates to trusted community reviewers, or any vote is cast, video upload is locked. Live camera photos for each milestone continue through Tree Checks.
 
 ## Tree Evidence
 
-- Up to {maxNoOfTreeEvidences} Tree Evidence items per Tree.
+- Up to 2 Tree Evidence items per Tree.
 - Each item is a photo or a YouTube video showing the Tree **and** its unique Tree code.
-- Evidence is submitted before verification begins and is what verifiers, jurors, and dispute panelists actually judge.
+- Evidence is added before verification begins and is what verifiers, jurors, and dispute panelists actually judge.
 
-## Local Physical Verification
+## Neighbor Checks Close By
 
-Nearby verification is physical, not remote. A verifier must go to the Tree.
+Nearby verification happens in person, not remotely. A verifier must go to the Tree.
 
-- **Discovery:** unverified Trees are discoverable within {maxVerifierDistance} km.
-- **On-site check:** the verifier must be within **50 m** of the Tree, confirmed by a server-checked GPS match — the browser-reported position is never trusted on its own. The gate adapts to **100 m** only when the device reports GPS accuracy worse than **25 m**; otherwise the standard **50 m** radius applies.
-- **Fresh photo:** the verifier captures a fresh, distinct live photo at the Tree (pHash distance `> 10` from the planter's evidence).
-- **Day-0 visual continuity:** the verifier's fresh photo is compared by AI against the planter's Day-0 (or prior milestone) images. A mismatch or an unavailable continuity check escalates the milestone to the Steward Jury instead of settling local quorum, and a missing verifier pHash (`PHASH_MISSING`) does the same.
+- **Discovery:** unverified Trees are discoverable within **2 km**.
+- **On-site check:** the verifier must be within **50 m** of the Tree, confirmed by a server-checked GPS match. The browser-reported position is never trusted on its own. The limit adapts to **100 m** only when the device reports GPS accuracy worse than **25 m**; otherwise the standard **50 m** radius applies.
+- **Fresh photo:** the verifier captures a fresh, distinct live photo at the Tree (fingerprint distance greater than 10 from the planter's evidence).
+- **Day-0 visual continuity:** the verifier's fresh photo is compared by AI against the planter's Day-0 (or prior milestone) images. A mismatch or an unavailable continuity check escalates the milestone to trusted community reviewers instead of settling local quorum, and a missing verifier photo fingerprint does the same.
 - **Blind vote:** votes are submitted without seeing other verifiers' votes.
-- **Quorum:** {CUTOFF_VERIFICATIONS}-of-{maxNoOfTreeVerifications} matching local verifications resolve the milestone as authentic. A tie stays unresolved until an additional assessment breaks it.
+- **Quorum:** 2-of-3 matching local checks resolve the milestone as authentic. A tie stays unresolved until an additional assessment breaks it.
 - **Referral exclusion:** a User cannot verify a Tree planted by someone they referred, and referrers do not verify their own referrals.
-- **Pairwise cap:** any single verifier–planter pair is limited to **3 pairwise verifications per 30 days**.
-- **Rural wide-angle landmark:** when no other verifier has submitted a verification within **2 km** in the last **90 days**, the `PLANTING` milestone requests a wide-angle landmark photo showing the Tree, its Tree code, and a nearby landmark. Rural planter Epoch Share weights stay at full **30 / 35 / 35** — the landmark photo never reduces planter weight.
+- **Pairwise cap:** any single verifier and planter pair is limited to **3 pairwise verifications per 30 days**.
+- **Rural wide-angle landmark:** when no other verifier has submitted a check within **2 km** in the last **90 days**, the planting milestone requests a wide-angle landmark photo showing the Tree, its Tree code, and a nearby landmark. Rural planter Epoch Share weights stay at full **30 / 35 / 35**; the landmark photo never reduces planter weight.
 
-## Steward Jury Fallback
+## Trusted Community Reviewer Fallback
 
 If a milestone has no local quorum after **7 days**, it escalates automatically to the blind Steward Jury. This is the normal path for rural Trees with no neighbors nearby.
 
-- **Eligibility:** `STEWARD` and `GUARDIAN` tier Users only (see Trust Score below).
+- **Eligibility:** Steward and Guardian tier Users only (see Trust Score below).
 - **Quorum:** 3-of-5 blind votes resolve the milestone.
-- **Assignment TTL:** a jury assignment expires after **20 minutes** if not completed. Expired assignments return to the queue for another eligible Steward or Guardian.
+- **Assignment expiry:** a jury assignment expires after **20 minutes** if not completed. Expired assignments return to the queue for another eligible Steward or Guardian.
 - **Unresolved expiry:** a milestone that the jury never resolves expires after **90 days** unresolved.
-- **AI-unverified routing:** milestones that exhaust AI retries, stall in AI screening, lack a pHash (`PHASH_MISSING`), trigger GPS spoof flags, or fail Day-0 visual continuity arrive in the Steward Jury with neutral forensic flags such as `AI_UNVERIFIED`. Jurors never see the planter's identity, AI summary, or honeypot status.
-- **Collusion-ring routing:** **50%** of otherwise local-eligible milestones from a flagged planter route to an out-of-cluster Steward Jury, and flagged jurors receive **20%** Honeypot Audits (double the standard rate) — see [Policing and Disputes](/docs/policing-and-disputes).
-- **Honeypot Audits:** **10%** of jury cases are anonymized Honeypot Audits — known-outcome calibration cases injected into the jury queue to detect rubber-stamping. Passing earns +3 Trust Score; failing costs −15 Trust Score.
+- **Automated-screen routing:** milestones that exhaust retries, stall in automated screening, lack a photo fingerprint, trigger GPS spoof flags, or fail Day-0 visual continuity arrive at the Steward Jury with neutral forensic flags. Jurors never see the planter's identity, AI summary, or honeypot status.
+- **Collusion-ring routing:** **50%** of otherwise local-eligible milestones from a flagged planter route to an out-of-cluster Steward Jury, and flagged jurors receive **20%** Honeypot Audits (double the standard rate). See [Policing and Disputes](/docs/policing-and-disputes).
+- **Honeypot Audits:** **10%** of jury cases are anonymized Honeypot Audits, which are known-outcome calibration cases injected into the jury queue to detect rubber-stamping. Passing earns +3 Trust Score; failing costs −15 Trust Score.
 - **Suspension:** **2 failed Honeypot Audits in 30 days** suspends a Steward or Guardian from jury duty for **30 days**.
 
 ## Trust Score and Trust Tiers
@@ -101,25 +101,25 @@ Trust Score is a non-cashable **0–100** reliability score. New Users start at 
 
 | Tier | Score band | Stake multiplier | Daily plant cap |
 | --- | --- | --- | --- |
-| `RESTRICTED` | 0–24 | 2.0x | 1 |
-| `SEEDLING` | 25–49 | 1.0x | 3 |
-| `PLANTER` | 50–74 | 1.0x | 5 |
-| `STEWARD` | 75–89 | 0.6x | 10 |
-| `GUARDIAN` | 90–100 | 0.4x | 20 |
+| Restricted | 0–24 | 2.0x | 1 |
+| Seedling | 25–49 | 1.0x | 3 |
+| Planter | 50–74 | 1.0x | 5 |
+| Steward | 75–89 | 0.6x | 10 |
+| Guardian | 90–100 | 0.4x | 20 |
 
-Stake multipliers are **2.0x / 1.0x / 1.0x / 0.6x / 0.4x** in tier order. Daily plant caps are **1 / 3 / 5 / 10 / 20**. A new User at the default score of 40 sits in `SEEDLING`.
+Stake multipliers are **2.0x / 1.0x / 1.0x / 0.6x / 0.4x** in tier order. Daily plant caps are **1 / 3 / 5 / 10 / 20**. A new User at the default score of 40 starts in Seedling.
 
-Creating a Local Bounty requires a Trust Score of **40 or higher** and a non-`RESTRICTED` tier. Buying a Supporter subscription grants operational points but never bypasses this Trust Score gate.
+Creating a Local Bounty requires a Trust Score of **40 or higher** and a non-Restricted tier. Buying a Supporter payment grants operational points but never bypasses this Trust Score gate.
 
 ### Steward and Guardian qualification
 
-`STEWARD` requires all of: score 75–89, at least 5 accurate verifications, at least 0.85 verification accuracy, and an account age of at least 14 days.
+Steward requires all of: score 75–89, at least 5 accurate verifications, at least 0.85 verification accuracy, and User tenure of at least 14 days.
 
-`GUARDIAN` requires all of: score 90–100, at least 15 accurate verifications, at least 0.92 verification accuracy, and an account age of at least 30 days.
+Guardian requires all of: score 90–100, at least 15 accurate verifications, at least 0.92 verification accuracy, and User tenure of at least 30 days.
 
 ### Trust Score deltas
 
-- Authentic planter milestones: `PLANTING` **+4**, `SURVIVAL_90D` **+6**, `SURVIVAL_365D` **+8**.
+- Authentic planter milestones: planting **+4**, 90-day survival **+6**, one-year survival **+8**.
 - Verification matching the final outcome: **+2**. Verification missing the final outcome: **−5**.
 - Honeypot Audit pass: **+3**. Honeypot Audit fail: **−15**.
 - Fake milestone found: planter **−25**, colluding verifier **−12**.
@@ -127,8 +127,20 @@ Creating a Local Bounty requires a Trust Score of **40 or higher** and a non-`RE
 
 Trust Score never converts to Pi and never spends like points. It only gates limits, stakes, and jury eligibility.
 
+<TechnicalDetails title="Technical details">
+
+- Milestone codes: `PLANTING` (Day 0, 30%), `SURVIVAL_90D` (Days 75–120, 35%), `SURVIVAL_365D` (Days 335–410, 35%).
+- Photo fingerprint warning: `PHASH_MISSING` when a photo cannot be fingerprinted. The milestone routes to the Steward Jury.
+- Automated screen flag: `AI_UNVERIFIED` when the pre-screen exhausts retries, stalls past 1 hour, or is unavailable. The milestone routes to the Steward Jury.
+- Tier codes: `RESTRICTED`, `SEEDLING`, `PLANTER`, `STEWARD`, `GUARDIAN`. Stake multipliers, daily caps, base stakes, and Trust Score deltas match `config/rules.ts`.
+- Verification quorum: 2-of-3 local checks; 3-of-5 blind Steward Jury checks; 10% Honeypot Audit rate (20% for collusion-flagged Stewards); 2 failed audits in 30 days triggers a 30-day suspension.
+- Collusion rings: a cluster of 3–10 Users whose internal verification edges exceed 70% of all edges touching the cluster over 30 days is flagged for 30 days. 50% of that planter's otherwise local-eligible milestones route out-of-cluster, and flagged jurors receive 20% Honeypot Audits.
+- Bounded values from `config/rules.ts`: `maxPhysicalVerifyMeters: 50`, `adaptiveMaxPhysicalVerifyMeters: 100`, `adaptiveGpsAccuracyThresholdMeters: 25`, `minTreeSpacingMeters: 2.5`, `phashDuplicateMaxDistance: 6`, `phashVerifierMinDistance: 10`, `maxExifDistanceMeters: 250`, `maxExifAgeHours: 24`, `maxCaptureSkewMinutes: 15`, `localVerificationWindowDays: 7`, `aiScreenMaxAttempts: 3`, `aiRejectConfidenceThreshold: 0.85`, `unresolvedJuryExpiryDays: 90`.
+
+</TechnicalDetails>
+
 ## Related Reference
 
-- [Points and Rewards](/docs/points-and-rewards) — operational points, Revenue Pots, and 28-day Reward Epochs.
-- [Policing and Disputes](/docs/policing-and-disputes) — Tree Reports, the Dispute Panel, and Honeypot Audits.
-- [Live Trees Map](/trees) — every planted and verified Tree on Pi Mainnet.
+- [Points and Rewards](/docs/points-and-rewards): operational points, Revenue Pots, and 28-day Reward Epochs.
+- [Policing and Disputes](/docs/policing-and-disputes): Tree Reports, the Dispute Panel, and Honeypot Audits.
+- [Live Trees Map](/trees): every planted and verified Tree on Pi Mainnet.

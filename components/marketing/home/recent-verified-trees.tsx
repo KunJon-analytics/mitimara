@@ -85,7 +85,7 @@ export async function RecentVerifiedTrees() {
                           </span>
                         ) : (
                           <>
-                            Zone ·{" "}
+                            Area ·{" "}
                             <span className="font-mono tabular-nums">
                               {tree.zoneCode}
                             </span>

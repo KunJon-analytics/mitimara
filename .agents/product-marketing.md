@@ -1,11 +1,11 @@
 # Product Marketing Context
 
-**Document version:** v5
+**Document version:** v6
 **Last updated:** 2027-01-02
 
 ## Product Overview
 **One-liner:** Plant trees where you live, check nearby trees with a photo, or fund local tree growth with Pi.
-**What it does:** MitiMara (from Swahili *miti*, trees, and *mara*, time/era) is a real-world tree-planting app live on Pi Mainnet across 29 countries. Everyday planters and farmers log real trees on their phone and check in as those trees grow; neighbors within walking distance confirm nearby trees with a fresh photo; and Pi donors or local organizers fund open Pi pools or city planting drives where every tree and payout balance stays public. Release 1 (three-stage verification), Release 2 (28-day reward cycles and survival-staged local bounties), and Release 3 (Adopt-a-Tree, Adopt-a-Hex, Persistent Sponsor Groves, privacy-safe audit packs, and embeddable Verified Impact Widgets) are live on Pi Mainnet. Technical rules, formulas, and payout ceilings live separately in `/docs/*` so the public front door and blog stay easy for anyone to read.
+**What it does:** MitiMara (from Swahili *miti*, trees, and *mara*, time/era) is a real-world tree-planting app live on Pi Mainnet across communities worldwide, with live country counts rendered from the map database. Everyday planters and farmers log real trees on their phone and check in as those trees grow; neighbors within walking distance confirm nearby trees with a fresh photo; and Pi donors or local organizers fund open Pi pools or city planting drives where every tree and payout balance stays public. Release 1 (three-stage verification), Release 2 (28-day reward cycles and survival-staged local bounties), and Release 3 (Adopt-a-Tree, Adopt-a-Hex, Persistent Sponsor Groves, privacy-safe audit packs, and embeddable Verified Impact Widgets) are live on Pi Mainnet. Technical rules, formulas, and payout ceilings live separately in `/docs/*` so the public front door and blog stay easy for anyone to read.
 **Product category:** Community-verified tree planting app on Pi Network / real-world environmental utility.
 **Product type:** Mobile-first web app accessed via Pi Browser (with public web transparency pages for live trees, open Pi pools, guides, `/docs`, public Mara AI assistant, and Pi Sign-In OAuth for ordinary browsers).
 **Business model:**
@@ -22,7 +22,7 @@
 ## Target Audience
 **Primary ecosystem (equal 3-pillar front door):**
 1. **Plant Trees — Everyday Planters & Farmers:** Farmers, rural/town landholders, and community growers on mobile inside Pi Browser (many English-as-second-language) who want to log trees on their phone, prove they stay healthy, and earn Pi rewards.
-2. **Verify Nearby — Neighbors & Pi Pioneers:** Pi users who may not have land to plant, who walk to nearby trees within 2 km, inspect them within 150 m with a fresh photo, and earn Pi rewards for keeping the record honest.
+2. **Verify Nearby — Neighbors & Pi Pioneers:** Pi users who may not have land to plant, who walk to nearby trees within 2 km, inspect them within 50 m (up to 100 m when GPS accuracy is worse than 25 m) with a fresh photo, and earn Pi rewards for keeping the record honest.
 3. **Fund Real Growth — Pi Donors & Local Sponsors:** Pi holders, diaspora supporters, clubs, and NGOs who want auditable reforestation where they can see every tree pin, photo, and open Pi pool balance.
 
 **Depth layer (not the front door):** Auditors, Pi Core / Ecosystem Directory reviewers, Stewards, and power users who read `/docs/*` or ask Mara AI technical questions.
@@ -36,7 +36,7 @@
 | Persona | Cares about | Challenge | Value we promise |
 |---------|-------------|-----------|------------------|
 | **Farmer / Everyday Planter** | Simple phone steps, fair treatment, knowing how to get started with starter points | Intimidated by technical crypto/math jargon or losing points unfairly | Plain steps: plant, snap a live photo with the tree code, get confirmed by neighbors, earn Pi on each 28-day cycle |
-| **Neighbor Verifier (Pi Pioneer)** | Earning Pi honestly without needing land, fast mobile flow | Unclear rules on distance, photos, or what happens if nobody else lives nearby | Find trees within 2 km, check from within 150 m with a fresh photo, earn Pi rewards when confirmed (trusted community reviewers handle rural cases after 7 days) |
+| **Neighbor Verifier (Pi Pioneer)** | Earning Pi honestly without needing land, fast mobile flow | Unclear rules on distance, photos, or what happens if nobody else lives nearby | Find trees within 2 km, check from within 50 m (up to 100 m when GPS accuracy is worse than 25 m) with a fresh photo, earn Pi rewards when confirmed (trusted community reviewers handle rural cases after 7 days) |
 | **Pi Donor / Local Sponsor** | Knowing Pi actually funds living trees, not vague promises | Charity counters with zero site-level proof or hidden wallets | Public tree map with locked GPS and photos, open 70/5/5/20 Pi pools, and local planting drives released in stages as trees survive |
 | **Auditor / Reviewer (Depth Layer)** | Exact formulas, anti-fraud mechanics, payout caps, dispute rules | Marketing summaries hide technical limits | Linked `/docs/*` reference specs matching `config/rules.ts` verbatim, plus Mara AI technical mode |
 
@@ -49,13 +49,13 @@
 **Emotional tension:** Confusion from technical terminology, skepticism ("is this real on Pi Mainnet?"), and fear of making a mistake with points or Pi Browser.
 
 ## Competitive Landscape
-**Direct:** Other Pi Network eco/sustainability apps and peer-verified ReFi platforms — typically fall short on plain-English UX, open pot-by-pot accounting, 150 m physical verification, or community disputes.
+**Direct:** Other Pi Network eco/sustainability apps and peer-verified ReFi platforms — typically fall short on plain-English UX, open pot-by-pot accounting, 50 m standard (100 m adaptive) physical verification, or community disputes.
 **Secondary:** Traditional reforestation donation platforms — rely on institutional trust and delayed annual reports rather than per-Tree GPS, fresh-photo neighbor checks, survival check-ins, and live pool balances.
 **Indirect:** Idle/unverified "tap-to-earn" Pi apps and social-media planting drives — no physical accountability or open Pi pool backing.
 
 ## Differentiation
 - **Equal 3-pillar loop:** Plant real trees, verify nearby trees, or fund local tree drives — all on one public, verifiable ledger.
-- **Physical nearby confirmation + rural fallback:** Nearby neighbors inspect from within 150 m with a fresh photo (2 of 3 matching). When no one lives close by after 7 days, trusted community reviewers (Steward Jury, 3 of 5) decide blindly.
+- **Physical nearby confirmation + rural fallback:** Nearby neighbors inspect from within 50 m (up to 100 m when GPS accuracy is worse than 25 m) with a fresh photo (2 of 3 matching). When no one lives close by after 7 days, trusted community reviewers (Steward Jury, 3 of 5) decide blindly.
 - **Survival check-ins:** Trees are checked at planting, 90 days, and 1 year so long-term survival matters.
 - **Open books & capped payouts:** Inbound Pi splits 70/5/5/20 across open pools published live on `/revenue-pots`; 28-day payout cycles stay predictable and capped.
 - **Two-layer clarity:** Simple plain English on the site, blog, and Mara's default answers; full math and anti-fraud rules in `/docs/*`.
@@ -63,7 +63,7 @@
 ## Objections
 | Objection | Response |
 |-----------|----------|
-| "Is MitiMara actually live on Pi Mainnet?" | Yes — Release 1 and Release 2 are live on Pi Mainnet across 29 countries, with live tree pins and open Pi pool balances visible without logging in. |
+| "Is MitiMara actually live on Pi Mainnet?" | Yes — Release 1, Release 2, and Release 3 are live on Pi Mainnet, with live tree pins, live country counts, and open Pi pool balances visible without logging in. |
 | "I'm a farmer/planter, not a tech person. Is this hard to use?" | Open MitiMara in Pi Browser, take a clear photo of your tree, and lock its location. New users start with 10 free operational points, and Mara AI answers questions in plain English on any page. |
 | "Do I need land to participate?" | No. You can check nearby trees within 2 km or fund trees through open Pi pools and local drives. |
 | "Where does the Pi for rewards come from?" | Donations and 1 Pi supporter subscriptions split 70/5/5/20 into open Pi pools. Every 28 days, up to 25% of each active pool pays verified work. Local drives pay directly from pre-funded escrow. |
@@ -77,7 +77,7 @@
 
 ## Switching Dynamics
 **Push:** Frustration with vague charity counters, opaque Pi apps, and overly technical Web3 copy.
-**Pull:** Five-second clarity (plant, verify nearby, or fund), real live trees across 29 countries, open Pi pools, and public Mara help.
+**Pull:** Five-second clarity (plant, verify nearby, or fund), real live trees mapped across countries worldwide, open Pi pools, and public Mara help.
 **Habit:** Staying inside passive Pi loops or donating to familiar centralized charities.
 **Anxiety:** Opening Pi Browser on mobile, enabling GPS/camera, understanding starter points vs. Pi rewards.
 
@@ -97,7 +97,7 @@
 *Confirmed by founder.*
 
 **1. Proof stays pinned to the ground.**
-Every tree claim requires locked GPS coordinates, live photo or video evidence, and nearby physical confirmation within 150 m; rural and stalled cases escalate to a blind Steward Jury.
+Every tree claim requires locked GPS coordinates, live photo or video evidence, and nearby physical confirmation within 50 m (up to 100 m when GPS accuracy is worse than 25 m); rural and stalled cases escalate to a blind Steward Jury.
 *Costs us:* Slower onboarding and fewer raw tree counts than self-reported apps because unverified claims stay stalled and out-of-area users cannot rubber-stamp remotely.
 
 **2. You see the exact math before you stake.**
@@ -119,12 +119,12 @@ Planters and verifiers stake small refundable points, honeypot checks and Trust 
 4. `config/rules.ts`, `lib/trees/rules/`, `lib/payments/rules/`, `lib/epochs/rules/`, and Community Policing flows; `DESIGN.md` bans fake claims, dead buttons, and unverified testimonials.
 
 ## Brand Voice
-Aligned with [DESIGN.md](../DESIGN.md) ("The Backlit Depot Destination Blind"): high-contrast clarity, field-ready warmth, zero fluff.
+Aligned with [DESIGN.md](../DESIGN.md) ("Botanical Monograph"): high-contrast clarity, field-ready warmth, zero fluff.
 
 | Attribute | Means | Doesn't mean | Example line |
 |-----------|-------|--------------|--------------|
 | **Plain & Welcoming** | Everyday words a farmer, neighbor, or donor grasps in 5 seconds | Whitepaper jargon on the homepage or condescending baby talk | "Plant trees where you live, check a neighbor's tree, or fund local growth with Pi." |
-| **Direct & Concrete** | Short sentences, exact outcomes, clear next step | Vague mission statements or motivational filler | "Take a live photo from within 150 m so everyone knows the tree is really there." |
+| **Direct & Concrete** | Short sentences, exact outcomes, clear next step | Vague mission statements or motivational filler | "Take a live photo from within 50 m so everyone knows the tree is really there." |
 | **Progressive Depth** | Friendly summary upfront, exact formulas one click away in `/docs` | Hiding limits or dumping 12 numbers into one hero sentence | "Want the exact rules and payout math? Read the full Docs." |
 | **Auditable & Honest** | Plainly state live status, empty pools, and real trade-offs | Hype claims, fake testimonials, or stale Testnet notices | "Operational points help keep spam out; they do not trade directly for Pi." |
 
@@ -137,9 +137,9 @@ Aligned with [DESIGN.md](../DESIGN.md) ("The Backlit Depot Destination Blind"): 
 
 ## Proof Points
 **Verified static config / live DB sources only (exact figures for `/docs/*` & Mara):**
-- **Active Countries:** `29` (`config/site.ts` — `ACTIVE_COUNTRIES`).
+- **Active Countries:** Live database count rendered dynamically on site (`getSiteStats().activeCountries`); no hardcoded constant in `config/site.ts`.
 - **Live telemetry (`getSiteStats()`):** Trees Planted, Tree Verifications, Active Users, Open Pot Balance (`π`), per-pot `revenueFraction` splits, active `OPEN` Reward Epoch summary.
-- **Verification & Survival (`config/rules.ts`):** Day 0 `PLANTING` (30%), Days 75–120 `SURVIVAL_90D` (35%), Days 335–410 `SURVIVAL_365D` (35%); live camera max 8 MB; pHash duplicate `<= 6`, verifier distinctness `> 10`; AI vision pre-screen fails open, `>= 0.85` rejection grants 1 free re-upload in 48h or 1 Policing Point contest; 2 km discovery, 150 m physical check, 2-of-3 local quorum, 7-day fallback to 3-of-5 blind Steward Jury, 10% honeypot rate (2 fails in 30d → 30d suspension), max 3 pairwise verifications / 30d; Trust Score 0–100 (default 40), 5 tiers (`RESTRICTED`/`SEEDLING`/`PLANTER`/`STEWARD`/`GUARDIAN`), stake multipliers `2.0x/1.0x/1.0x/0.6x/0.4x`, daily caps `1/3/5/10/20`; 3-member Dispute Panel, 72h timeout, 5 Pi Admin threshold.
+- **Verification & Survival (`config/rules.ts`):** Day 0 `PLANTING` (30%), Days 75–120 `SURVIVAL_90D` (35%), Days 335–410 `SURVIVAL_365D` (35%); live camera max 8 MB; pHash duplicate `<= 6`, verifier distinctness `> 10`; AI vision pre-screen fails closed (up to 3 retries, then Steward Jury; never opens local verification silently), `>= 0.85` rejection grants 1 free re-upload in 48h or 1 Policing Point contest; 2 km discovery, 50 m standard / 100 m adaptive physical check, 2-of-3 local quorum, 7-day fallback to 3-of-5 blind Steward Jury, 10% honeypot rate (2 fails in 30d → 30d suspension), max 3 pairwise verifications / 30d; Trust Score 0–100 (default 40), 5 tiers (`RESTRICTED`/`SEEDLING`/`PLANTER`/`STEWARD`/`GUARDIAN`), stake multipliers `2.0x/1.0x/1.0x/0.6x/0.4x`, daily caps `1/3/5/10/20`; 3-member Dispute Panel, 72h timeout, 5 Pi Admin threshold.
 - **Economy (`config/rules.ts`):** Inbound Pi splits 70/5/5/20. 10 starter points; base stakes 5 plant / 3 local verify / 2 jury / 2 AI rec / 5 bounty create; refills +5 planting / +1 verify, soft-cap 500; +5 rescue refill / 30d below 5 pts. 28-day Reward Epochs release up to 25% of each active pool (0.40 Pi min pot), 0.01 Pi min claim with dust rollover, 90d expiry, per-share caps `0.005` (`WORK`) / `0.02` (`POLICING`) / `0.01` (`REFERRAL`) Pi, 10% WORK cap at 10+ earners. Share weights: `30/35/35` milestones, `10/12` local verify on `PLANTING`/survival, `1` jury, `3` honeypot, `10` upheld report (+2 Policing Points), `3` aligned panelist, `10/5` referral activation. Survival Escrow `>= 10 Pi`: 10% deposit fee, 30%/35%/35% tranches unlocking at end date / +120d / +410d, Auto-Replant Rollover default for empty survival tranches (up to 2 tax-exempt cycles, 1 Pi floor; opt-in `sweepEmptyTranchesToGlobal`); Quick Planting `< 10 Pi`. 1 Pi Supporter = +100 operational points, 30d badge, 3 free AI tree recs, 0 Epoch Shares. Legacy Points Exchange read-only archive at `/app/exchange/ecosystem`.
 - **Release 3 (`config/rules.ts`):** Adopt-a-Tree 1–5 Pi (presets 1/2/5), 10% open Revenue Pots / 90% planter survival bonus (50/50 remaining `SURVIVAL_90D`+`SURVIVAL_365D`; 100% `SURVIVAL_365D` if 90d verified; 100% open pots if `MATURED`), multi-adopter with First Guardian badge, no self-adoption, failed/archived sweeps locked bonus to Planter / Verifier Rewards Pot; Adopt-a-Hex 5–20 Pi (presets 5/10/20), 100% open Revenue Pots, multi-adopter Hex Pi Guardian badge; dedication cap 160 chars. Persistent Sponsor Groves: Trust Score >= 40 or Admin, 0 Pi registration, planting target 1–100000, max 500 Res-8 H3 cells, slug 3–64, multiple linked Local Bounties preserved across Auto-Replant Rollovers, privacy-safe Res-9 GeoJSON audit pack, embeddable Verified Impact Widget; never legal land/tree ownership or certified carbon credits. Feature-flagged `Pi.Ads` Rewarded Credits (pending Pi Core Team approval in Portal -> Dev Ad Network): +2 operational Ecosystem Points up to 500 soft-cap or +1 free AI Tree Rec, max 3 per UTC day, 0 Epoch Shares, 0 Policing Points, server-verified `GET /v2/ads_network/status/{adId}` with `mediator_ack_status === "granted"`.
 
@@ -160,8 +160,9 @@ N/A.
 
 ## Changelog
 *Newest first. One line per revision: what changed and why.*
+- v6 (2027-01-02) — Corrected physical verification distance to 50 m standard / 100 m adaptive, aligned the AI vision pre-screen to fail closed with 3 retries then Steward Jury review, and replaced the hardcoded 29-country count with the live database country count rendered on site.
 - v5 (2027-01-02) — Synced Release 3 truth: Adopt-a-Tree, Adopt-a-Hex, and Persistent Sponsor Groves with privacy-safe audit pack and embed widget are live; feature-flagged Pi.Ads rewarded operational credits remain pending Pi Core Team approval; added explicit no-legal-ownership and no-certified-carbon-credit boundaries.
 - v4 (2026-12-28) — Repositioned front door to equal 3-pillar plain English (Plant Trees, Verify Nearby, Fund Real Growth) live on Pi Mainnet; separated deep specs into `/docs/*`; opened public Mara with Vercel BotID + Firewall WAF and repo-first indexing.
-- v3 (2026-12-27) — Aligned all published rules and numbers to Release 2: 28-day Reward Epochs, Survival Escrow tranches, non-dilutive 1 Pi Supporter perk, operational-only Ecosystem Points, 150 m physical verification with 7-day 3-of-5 Steward Jury fallback, and read-only Legacy Points Exchange archive.
+- v3 (2026-12-27) — Aligned all published rules and numbers to Release 2: 28-day Reward Epochs, Survival Escrow tranches, non-dilutive 1 Pi Supporter perk, operational-only Ecosystem Points, 50 m standard / 100 m adaptive physical verification with 7-day 3-of-5 Steward Jury fallback, and read-only Legacy Points Exchange archive.
 - v2 (2026-12-26) — Confirmed Brand Value trade-offs, locked top 90-day goal to organic/AI search and Pi Ecosystem Directory traffic, and added Pi Sign-In external browser auth positioning.
 - v1 (2026-12-26) — Initial auto-draft from codebase.

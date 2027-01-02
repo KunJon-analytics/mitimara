@@ -28,7 +28,8 @@ const waysToTakePart = [
   },
   {
     title: "Fund growth",
-    detail: "Give Pi to open pools or sponsor a local tree drive.",
+    detail:
+      "Give Pi to open pools, sponsor a local tree drive, adopt a tree or neighborhood area, or start a Sponsor Grove.",
     icon: Coins,
   },
 ] as const;
@@ -273,6 +274,13 @@ export async function Stats() {
                   className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   Trees Map
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/groves"
+                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  Sponsor Groves
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
                 <Link

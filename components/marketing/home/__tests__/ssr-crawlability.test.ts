@@ -5,9 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  adoptionConfig,
   CUTOFF_VERIFICATIONS,
   STARTER_POINTS,
   epochEconomyConfig,
+  groveConfig,
   localBountyLogicConfig,
   operationalPointsConfig,
   subscriptionConfig,
@@ -71,6 +73,7 @@ const faqAnswers = [
   "One-time donations and 1 Pi Supporter subscriptions split 100% across four open pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development. Each 28-day cycle pays confirmed work from the active pools. Local tree drives pay from their own pre-funded Pi pool.",
   `A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} activity points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. Its Pi splits across the four open pools like a donation. It adds no reward shares, so it never reduces what planters and checkers earn.`,
   `Yes. You can fund a town, school, or neighborhood planting drive with its own Pi pool. It costs ${localBountyLogicConfig.minCreatorPoints} starter points to create. For drives of ${survivalEscrowConfig.defaultMinPi} Pi or more, payouts release in three stages tied to planting, 90-day survival, and one-year survival. Smaller drives can use a simple quick payout.`,
+  `Yes. Adopt-a-Tree backs one existing tree's survival checks with ${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi. Adopt-a-Hex supports guardianship of one neighborhood area with ${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi. Sponsor Groves group local tree drives under one public page for ${groveConfig.creationFeePi} Pi. All are one-time Pi payments made in Pi Browser, and adoption or Grove support does not convey legal land or tree ownership.`,
   "You can browse the live trees map, open Pi pools, guides, Docs, and ask Mara in any browser. On-chain Pi payments, including donations, Supporter subscriptions, local tree drives, and reward claims, run inside Pi Browser.",
 ];
 
@@ -106,11 +109,11 @@ describe("homepage SSR HTML completeness", () => {
     }
   });
 
-  it("renders all eight FAQ answers in initial SSR HTML", () => {
+  it("renders all nine FAQ answers in initial SSR HTML", () => {
     const html = decodeHtmlEntities(renderToStaticMarkup(createElement(FAQs)));
 
-    expect(html.match(/<details/g)?.length).toBe(8);
-    expect(html.match(/<summary/g)?.length).toBe(8);
+    expect(html.match(/<details/g)?.length).toBe(9);
+    expect(html.match(/<summary/g)?.length).toBe(9);
 
     for (const answer of faqAnswers) {
       expect(html).toContain(answer);

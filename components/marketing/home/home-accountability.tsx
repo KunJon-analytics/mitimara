@@ -82,9 +82,11 @@ export async function HomeAccountability() {
                 Open Pi pools live
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Donations, 1 Pi Supporter subscriptions, and local tree drive
-                fees split across four public pools. Every balance updates live
-                from Pi Mainnet.
+                Donations, 1 Pi Supporter payments, local tree drive fees, and
+                adoption payments split across four public pools. You can also
+                adopt a tree, adopt a neighborhood area, or group local drives
+                under a Sponsor Grove. Every balance updates live from Pi
+                Mainnet.
               </p>
 
               {sortedPots.length > 0 ? (
@@ -130,9 +132,12 @@ export async function HomeAccountability() {
               )}
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Button asChild variant="pi">
                 <Link href="/donate">Fund Trees With Pi</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/groves">Sponsor Groves</Link>
               </Button>
               <Button asChild variant="outline">
                 <Link href="/revenue-pots">All Open Pools</Link>

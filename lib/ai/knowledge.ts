@@ -209,7 +209,7 @@ function interpolatePlaceholders(content: string): string {
 
 function cleanMarkdownDocument(body: string): string {
   return interpolatePlaceholders(body)
-    .replace(/<[A-Z][A-Za-z0-9]*(?:\s[^<>]*)?\/>/g, "")
+    .replace(/<\/?[A-Z][A-Za-z0-9]*(?:\s[^<>]*)?\/?>/g, "")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

@@ -6,120 +6,129 @@ In a world facing unprecedented environmental challenges, meaningful action ofte
 
 **Mitimara** was born to answer this question by creating a platform that turns individual tree planting into a collective, verifiable, and rewarding movement.
 
-Our name, "Mitimara," combines "miti" (trees in Swahili) with "mara" (time/era), symbolizing a new era of tree planting that uses technology, community, and clear incentives to create real environmental impact.
+Our name, "Mitimara," combines "miti" (trees in Swahili) with "mara" (time or era), symbolizing a new era of tree planting that uses technology, community, and clear incentives to create real environmental impact.
 
 ## What Makes Mitimara Different?
 
 Environmental initiatives often face three critical challenges:
 
-1. **Verification**: How do we know actions actually happened?
-2. **Sustainability**: How do we keep people engaged long-term?
-3. **Scale**: How do we grow from individual actions to global impact?
+1. **Verification:** How do we know actions actually happened?
+2. **Sustainability:** How do we keep people engaged long-term?
+3. **Scale:** How do we grow from individual actions to global impact?
 
 Mitimara addresses these challenges through a combination of:
 
-- **Three-stage dMRV** across `PLANTING`, `SURVIVAL_90D`, and `SURVIVAL_365D` milestones
-- **Three separate ledgers** for operational Ecosystem Points, Trust Score / Tier, and real Pi claims
-- **Community policing** with a 3-member Dispute Panel and blind Steward Jury
-- **Local Bounties** funded by communities for targeted reforestation
+- **Three check-ins for every tree:** planting, a 90-day check-in, and a one-year check-in
+- **Three separate balances:** operational points, Trust Score, and real Pi rewards
+- **Community oversight:** reports, a small review panel, and trusted community reviewers
+- **Local tree drives:** Pi pools funded by communities for planting in a chosen area
 
 ## How Mitimara Works: The Core Components
 
-### 1. Three-Stage Tree Monitoring
+### 1. Three Check-Ins for Every Tree
 
 Every Tree passes through three milestones:
 
-- **PLANTING (Day 0, 30% weight):** Record a live camera photo with GPS coordinates, up to 8 MB, screened by a PII-free AI vision model that fails closed (up to 3 retries, then Steward Jury review with `AI_UNVERIFIED`).
-- **SURVIVAL_90D (Days 75–120, 35% weight):** Confirm the Tree is still alive at 90 days.
-- **SURVIVAL_365D (Days 335–410, 35% weight):** Confirm the Tree has survived its first year.
+- **Planting (Day 0, 30% weight):** Add a live camera photo with GPS coordinates, up to 8 MB, checked by a privacy-safe automated screen that sends uncertain cases to trusted community reviewers.
+- **90-day check-in (Days 75–120, 35% weight):** Confirm the Tree is still alive about three months after planting.
+- **One-year check-in (Days 335–410, 35% weight):** Confirm the Tree has survived its first year.
 
-Nearby Users discover Trees within 2 km and verify them on site within 50 m (up to 100 m when GPS accuracy is worse than 25 m) using a fresh, distinct photo and a blind Authentic or Fraudulent vote. Local quorum is 2-of-3. If local quorum does not close within 7 days, the milestone escalates to an automatic blind Steward Jury with a 3-of-5 quorum and a 10% Honeypot audit rate.
+Nearby Users find Trees within 2 km and check them in person from within 50 m (up to 100 m when GPS accuracy is worse than 25 m) using a fresh, distinct photo and a blind verdict. Two matching local checks confirm a planting. If local checks do not finish within 7 days, the case goes to trusted community reviewers who decide blindly, with hidden practice cases keeping reviews accurate.
 
-### 2. Three Ledgers
+### 2. Three Separate Balances
 
-Mitimara keeps three ledgers separate so every reward has a clear source:
+Mitimara keeps three balances separate so every reward has a clear source:
 
-#### Operational Ecosystem Points
+#### Operational Points
 
-- Non-exchangeable operational credits; new Users start with 10
-- Base stakes: 5 points to plant, 3 to verify locally, 2 for jury service, 2 for an AI Tree Recommendation, 5 to create a Local Bounty
-- Authentic milestones refund the stake and add a refill (+5 planting, +1 verification), soft-capped at 500 lifetime activity points
-- Users below 5 points with no pending Trees who are not `RESTRICTED` can claim a +5 rescue refill once every 30 days
-- The legacy Points Exchange is sunset at 410, and `/app/exchange/ecosystem` is a read-only archive
+- Points are used to take part and never convert to Pi. New Users start with 10.
+- Base stakes: 5 points to plant, 3 to check a nearby tree, 2 for trusted reviewer duty, 2 for an AI Tree Recommendation, and 5 to create a local tree drive.
+- Confirmed work returns the stake with a small top-up. Top-ups pause at 500 points and resume when the balance drops below 500.
+- Users below 5 points with no pending Trees who are not restricted can claim a +5 rescue refill once every 30 days.
+- The old Points Exchange is retired, and `/app/exchange/ecosystem` remains as a read-only archive.
 
-#### Trust Score and Trust Tiers
+#### Trust Score
 
-- A 0–100 reliability score (default 40) across `RESTRICTED`, `SEEDLING`, `PLANTER`, `STEWARD`, and `GUARDIAN`
-- Tiers set stake multipliers of 2.0x / 1.0x / 1.0x / 0.6x / 0.4x and daily planting caps of 1 / 3 / 5 / 10 / 20
+- A 0–100 reliability score, starting at 40.
+- Honest planting, checking, and reporting raise it. Fake work and poor reports lower it.
+- Higher Trust Scores can lower point stakes, raise daily planting limits, and open trusted reviewer duty.
 
-#### Real Pi Claims
+#### Real Pi Rewards
 
-- 28-day Reward Epoch payouts from open Revenue Pots
-- Survival Escrow tranches from Local Bounties
-- Legacy claims from the ended Quick Planting system
+- 28-day payout cycles from open Pi pools
+- Staged payouts from local tree drives
+- Adoption survival bonuses for planters
+- Read-only historical records from the retired Quick Planting system
 
-### 3. Reward Epochs and Revenue Pots
+### 3. Open Pi Pools and 28-Day Payouts
 
-Inbound Pi splits 70/5/5/20 across Planter / Verifier Rewards, Community Policing, Referral, and Platform Development Pots. Every 28-day Reward Epoch budgets up to 25% of each active pot (0.40 Pi minimum active balance). Claims start at 0.01 Pi, dust rolls forward as `ROLLOVER` shares, and unclaimed payouts expire after 90 days and return to their originating Pot. Per-share ceilings are 0.005 Pi for `WORK`, 0.02 Pi for `POLICING`, and 0.01 Pi for `REFERRAL`. When 10 or more earners hold `WORK` shares, any single earner is capped at 10% of the `WORK` budget.
+Inbound Pi splits 70/5/5/20 across the Planter and Verifier Rewards pool, Community Policing pool, Referral pool, and Platform Development pool. Every 28 days, up to 25% of each active pool pays confirmed work. Pools below 0.40 Pi wait until they reach the minimum. Rewards start at 0.01 Pi, smaller amounts roll forward to the next cycle, and unclaimed rewards expire after 90 days and return to their pool. Fair caps keep payouts spread across real people.
 
-Open-world Epoch Share weights: 30 at `PLANTING`, 35 at `SURVIVAL_90D`, 35 at `SURVIVAL_365D`, 10 at `PLANTING` and 12 at survival for local physical verification, 1 for a Steward Jury verification vote, 3 for a honeypot pass, 10 for an upheld Tree Report (plus +2 Policing Points), 3 for an aligned Dispute Panel vote, and 10 or 5 for zero-Sybil referrals.
+A 1 Pi Supporter payment is a one-time payment for 30 days of Supporter status with no automatic renewal. It adds 100 operational points and 3 free AI Tree Recommendations, with no reward shares.
 
-A 1 Pi Supporter subscription is non-dilutive: it adds +100 operational points, 30 days of Supporter status, and 3 free AI Tree Recommendations with 0 Epoch Shares.
-
-### 4. Community Policing
+### 4. Community Oversight
 
 Trust is essential in any platform that offers rewards. Our [community policing system](/blog/introducing-mitimara-community-policing) keeps the system honest:
 
-- **Contest incorrect decisions** if your legitimate Tree is marked fraudulent
+- **Contest incorrect decisions** if your legitimate Tree is marked fake
 - **Report suspicious Trees** that appear to be falsely verified
-- **3-member Dispute Panel** resolves unanimous cases automatically; splits, 72-hour timeouts, and Trees in bounties of 5 Pi or more escalate to Admin
-- **Upheld reports** earn +2 Policing Points and 10 `POLICING` Epoch Shares
-- **Honeypot audits** check Steward Jury accuracy; 2 failed audits in 30 days trigger a 30-day Steward suspension
+- **Small review panel:** three trusted reviewers resolve clear cases; split votes, 72-hour timeouts, and Trees in drives of 5 Pi or more go to Admin
+- **Upheld reports** earn extra Policing Points and a share of the Community Policing pool
+- **Hidden practice cases** check reviewer accuracy; failing two in 30 days pauses reviewer duty for 30 days
 
-### 5. Local Bounties and Survival Escrow
+### 5. Local Tree Drives and Survival Escrow
 
-Communities can fund geographic, time-limited reforestation challenges:
+Communities can fund geographic, time-limited reforestation drives:
 
-- Creating a Local Bounty costs 5 operational Ecosystem Points
-- Deposits of 10 Pi or more use `SURVIVAL_ESCROW`: a 10% deposit tax routes to Revenue Pots, and the 90% net escrow splits 30% at the bounty end date, 35% at +120 days, and 35% at +410 days
-- Survival tranches with no surviving Trees sweep to the Planter / Verifier Rewards Pot
-- Bounties under 10 Pi may use `QUICK_PLANTING`
-- Local Bounty Trees mint 0 Track 2 `WORK` shares
+- Creating a local drive costs 5 operational points.
+- Deposits of 10 Pi or more use staged payouts: a 10% deposit fee goes to the open pools, and the 90% net pool releases 30% at the drive end date, 35% at +120 days, and 35% at +410 days.
+- Empty later stages roll into a tax-exempt replant drive in the same area by default for up to 2 cycles, or sweep to the open rewards pool if the sponsor opts in.
+- Drives under 10 Pi may use a simple quick payout.
+- Trees inside a local drive earn from the drive pool instead of the open-world payout cycle.
 
-### 6. Pi Network Integration
+### 6. Release 3: Adoption and Sponsor Groves
+
+- **Adopt-a-Tree:** sponsor an existing tree for 1–5 Pi. 10% goes to open pools and 90% backs the planter's survival checks. The earliest active adopter earns the First Guardian badge.
+- **Adopt-a-Hex:** sponsor guardianship of a neighborhood map area for 5–20 Pi. 100% goes to open pools and active guardians earn the Hex Pi Guardian badge.
+- **Sponsor Groves:** group local tree drives under one persistent public page for 0 Pi, with a privacy-safe audit pack and an embeddable Verified Impact Widget.
+
+Adoptions and Grove sponsorship are stewardship support only. They do not convey legal land or tree ownership, and Mitimara is a verified reforestation ledger, not certified carbon credits.
+
+### 7. Pi Network Integration
 
 Mitimara is built on the Pi Network:
 
-- **Earn Pi** through Reward Epochs, Survival Escrow tranches, and legacy claims
+- **Earn Pi** through 28-day payout cycles, local drive stages, and adoption survival bonuses
 - **Pi Browser access** for wallet authentication and payments
-- **Open Revenue Pots** published on the platform
+- **Open Pi pools** published on the platform
 
 ## Getting Started with Mitimara
 
-### 1. Create Your Account
+### 1. Sign In with Pi
 
 - Open Mitimara in the Pi Browser app
-- Sign in with your Pi account
+- Sign in with your Pi profile
+- In an ordinary browser, you can browse the map, pools, guides, and Docs, or sign in with Pi Sign-In
 
 ### 2. Plant Your First Tree
 
 - Find a suitable location and plant your Tree
 - Lock its GPS coordinates on the Plant Tree page
 - Add live Tree Evidence that shows the Tree and its unique Tree Code
-- Track the `PLANTING`, `SURVIVAL_90D`, and `SURVIVAL_365D` milestones
+- Track the planting, 90-day, and one-year check-ins
 
-### 3. Verify Other Trees
+### 3. Check Nearby Trees
 
-- Discover Trees within 2 km awaiting local verification
+- Find Trees within 2 km awaiting a nearby check
 - Visit the Tree and capture a fresh photo within 50 m (up to 100 m when GPS accuracy is worse than 25 m)
-- Submit a blind Authentic or Fraudulent assessment
-- Earn +1 operational point refill and 10 or 12 `WORK` Epoch Shares (10 on planting, 12 on survival) on open-world Trees when your assessment aligns
+- Submit a blind Real or Fake assessment
+- Earn a +1 point top-up and a reward share when your assessment matches the outcome on open-world Trees
 
 ### 4. Join the Community
 
-- Connect with other planters and verifiers on [Telegram](/telegram)
+- Connect with other planters and checkers on [Telegram](/telegram)
 - Share your progress on social media with #Mitimara
-- Invite friends with zero-Sybil referral rewards
+- Invite friends for referral rewards that activate when they plant and keep a Tree alive
 
 ## The Road Ahead
 
@@ -131,4 +140,4 @@ Mitimara makes environmental action accessible, verifiable, and rewarding. By jo
 
 Ready to get started? [Open Mitimara](/app) in Pi Browser today and plant your first Tree.
 
-Want to learn more? Read our guides on [community policing](/blog/introducing-mitimara-community-policing), [the economy and ledgers](/blog/mitimara-dual-point-system), [planting](/blog/how-to-plant-a-tree), [verification](/blog/how-to-verify-a-tree), and [Local Bounties](/blog/mitimara-city-bounty-contests).
+Want to learn more? Read our guides on [community policing](/blog/introducing-mitimara-community-policing), [the economy and balances](/blog/mitimara-dual-point-system), [planting](/blog/how-to-plant-a-tree), [verification](/blog/how-to-verify-a-tree), and [Local Bounties](/blog/mitimara-city-bounty-contests).

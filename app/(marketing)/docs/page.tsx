@@ -8,11 +8,11 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
+import { DocsDirectory } from "@/components/marketing/docs-directory";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { env } from "@/env.mjs";
-import { getDocPosts } from "@/lib/content/utils";
+import { extractDocHeadings, getDocPosts } from "@/lib/content/utils";
 import { buildDocsDirectoryJsonLd } from "@/lib/seo/json-ld";
 
 const docsTitle = "Technical Documentation";
@@ -44,7 +44,13 @@ export const metadata: Metadata = {
 };
 
 export default function DocsPage() {
-  const docs = getDocPosts();
+  const docs = getDocPosts().map((doc) => ({
+    slug: doc.slug,
+    title: doc.metadata.title,
+    summary: doc.metadata.summary,
+    category: doc.metadata.category,
+    headings: extractDocHeadings(doc.content),
+  }));
 
   return (
     <section className="bg-background">
@@ -77,41 +83,12 @@ export default function DocsPage() {
             >
               Trees Map
             </Link>
-            . The pages below are the exact rules behind those trees — camera
-            limits, quorum numbers, pot splits, and payout ceilings — for
+            . The pages below are the exact rules behind those trees for
             evaluators, Stewards, and anyone who wants the fine print.
           </p>
         </div>
 
-        <ul className="m-0 grid list-none gap-5 p-0">
-          {docs.map((doc) => (
-            <li key={doc.slug}>
-              <Card className="flex flex-col justify-between gap-4 p-6">
-                <div className="flex flex-col gap-2">
-                  <h2 className="font-serif text-2xl font-semibold leading-tight tracking-tight text-foreground">
-                    {doc.metadata.title}
-                  </h2>
-                  {doc.metadata.category ? (
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {doc.metadata.category}
-                    </p>
-                  ) : null}
-                  <p className="max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
-                    {doc.metadata.summary}
-                  </p>
-                </div>
-                <div>
-                  <Button asChild variant="outline">
-                    <Link href={`/docs/${doc.slug}`}>
-                      Read Documentation
-                      <ArrowRight className="size-4" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <DocsDirectory docs={docs} />
 
         <div className="flex flex-wrap items-center gap-3">
           <Button asChild>
