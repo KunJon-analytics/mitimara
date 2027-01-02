@@ -40,13 +40,13 @@ export function PublicTreesNearbyBanner({
 
   const adoptionActions = (
     <>
-      <Button asChild variant="outline">
+      <Button asChild variant="ghost" size="sm">
         <Link href="/donate#adopt">Adopt a Tree</Link>
       </Button>
-      <Button asChild variant="outline">
+      <Button asChild variant="ghost" size="sm">
         <Link href="/trees?view=map&mode=adopt-hex">Guard a Hex</Link>
       </Button>
-      <Button type="button" variant="outline" onClick={openMara}>
+      <Button type="button" variant="ghost" size="sm" onClick={openMara}>
         Ask Mara
       </Button>
     </>

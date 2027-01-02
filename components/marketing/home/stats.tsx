@@ -292,41 +292,13 @@ export async function Stats() {
                 </ul>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs font-medium">
+              <div className="border-t border-border pt-4">
                 <Link
-                  href="/trees"
-                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  href="/donate"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
-                  Living Grid
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/donate#adopt"
-                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  Adopt a Tree or Hex
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/trees?view=map&mode=adopt-hex"
-                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  Guard a Hex
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/groves"
-                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  Sponsor Groves
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/docs"
-                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  Full Docs
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                  Explore ways to support
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>
             </Card>

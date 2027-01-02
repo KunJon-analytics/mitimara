@@ -79,9 +79,9 @@ export default async function Pots() {
                 Open Pi Pools
               </h1>
               <p className="mt-3 max-w-[54ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
-                See every Pi balance live. Donations and 1 Pi Supporter
-                subscriptions split 100% across four public pools that pay
-                confirmed planting and checking work every{" "}
+                See every Pi balance live. Donations and{" "}
+                one-time 1 Pi Supporter payments split 100% across four public
+                pools that pay confirmed planting and checking work every{" "}
                 {epochEconomyConfig.epochDurationDays} days.
               </p>
               <Link

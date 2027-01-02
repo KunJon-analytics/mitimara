@@ -286,9 +286,13 @@ export default async function DocPage({ params }: DocPageProps) {
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
-              <Button asChild variant="outline">
-                <Link href="/revenue-pots">Open Revenue Pots</Link>
-              </Button>
+              <Link
+                href="/revenue-pots"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Open Pi Pools
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
           </div>
 

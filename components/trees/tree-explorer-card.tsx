@@ -145,9 +145,13 @@ export function TreeExplorerCard({
             <MapPin aria-hidden="true" />
             <span>On Map</span>
           </Button>
-          <Button asChild variant="default" size="sm" className="min-h-10">
+          <Button asChild variant="outline" size="sm" className="min-h-10">
             <Link href={`${detailHrefBase}/${tree.id}`}>
-              {isPublic ? "Inspect Proof" : "Details"}
+              {isPublic
+                ? publicBadge?.kind === "verified"
+                  ? "Inspect & Adopt"
+                  : "Inspect Proof"
+                : "Details"}
             </Link>
           </Button>
           {canVerify ? (

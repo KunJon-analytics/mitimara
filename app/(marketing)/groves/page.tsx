@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -31,7 +30,9 @@ export const revalidate = 300;
 
 const title = "Sponsor Groves";
 const description =
-  "Explore persistent sponsor Groves on Pi Mainnet: verified plantings, 90-day and 1-year survival counts, linked Local Bounties, and privacy-safe audit packs with standard map data (GeoJSON).";
+  "Public Sponsor Grove campaign pages on Pi Mainnet: verified plantings, 90-day and 1-year survival counts, linked Local Bounties, and privacy-safe audit packs (GeoJSON).";
+const heroDescription =
+  "Public campaign pages for schools, communities, and sponsors funding real local tree drives with Pi. Track verified plantings, 90-day and 1-year survival counts, and downloadable proof packs in one place.";
 const ogImage = {
   url: `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`,
   width: 1200,
@@ -98,31 +99,18 @@ export default async function PublicGrovesPage() {
                 Sponsor Groves
               </h1>
               <p className="text-base leading-relaxed text-muted-foreground">
-                Persistent reforestation pages that keep their Trees, Local
-                Bounties, and replant rollovers together in one verifiable
-                ledger.
+                {heroDescription}
               </p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Verified reforestation ledger — not certified carbon credits or
-                legal land ownership.
+                Free to create with Trust Score ≥ {groveConfig.minCreatorTrustScore}. Public proof ledger only — not certified carbon credits or legal land ownership.
               </p>
             </div>
             <div className="flex flex-col gap-2 lg:items-end">
-              <p className="max-w-[36ch] text-xs leading-relaxed text-muted-foreground lg:text-right">
-                Sponsor eligibility: Trust Score ≥{" "}
-                {groveConfig.minCreatorTrustScore} or Admin. No Pi creation fee.
-              </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Button asChild className="min-h-11">
                   <Link href="/app/groves">
                     <Sprout className="size-4" aria-hidden="true" />
                     Sponsor a Grove
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" className="min-h-11">
-                  <Link href="/trees">
-                    Explore Trees
-                    <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
                 </Button>
               </div>
@@ -146,11 +134,6 @@ export default async function PublicGrovesPage() {
                   links verified Trees or Local Bounties.
                 </EmptyDescription>
               </EmptyHeader>
-              <EmptyContent>
-                <Button asChild variant="outline" className="min-h-11">
-                  <Link href="/app/groves">Open Sponsor Groves</Link>
-                </Button>
-              </EmptyContent>
             </Empty>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

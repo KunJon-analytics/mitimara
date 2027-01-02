@@ -132,16 +132,17 @@ export async function HomeAccountability() {
               )}
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Button asChild variant="pi">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Button asChild variant="pi" className="min-h-11">
                 <Link href="/donate">Fund Trees With Pi</Link>
               </Button>
-              <Button asChild variant="outline">
-                <Link href="/groves">Sponsor Groves</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/revenue-pots">All Open Pools</Link>
-              </Button>
+              <Link
+                href="/revenue-pots"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Inspect Open Pi Pools
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
           </Card>
         </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
   Calendar,
   Coins,
@@ -585,15 +586,19 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
               sponsor dashboard and privacy-safe audit pack.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Link
+              href="/groves"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span>Back to all Groves</span>
+            </Link>
             <Button asChild className="min-h-11">
               <Link href="/app/groves">
-                Sponsor Groves
+                Sponsor a Grove
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
-            </Button>
-            <Button asChild variant="outline" className="min-h-11">
-              <Link href="/groves">All Groves</Link>
             </Button>
           </div>
         </div>
