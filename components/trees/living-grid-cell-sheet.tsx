@@ -192,7 +192,7 @@ export function LivingGridCellSheet({
             >
               {zoneCode}
             </span>
-            <span>· Resolution {resolution}</span>
+            <span className="tabular-nums">· Resolution {resolution}</span>
           </SheetDescription>
         </SheetHeader>
 
@@ -277,12 +277,12 @@ export function LivingGridCellSheet({
                           {formatPi(bounty.totalBounty)} Pi
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         {bounty.mode === "SURVIVAL_ESCROW"
                           ? "Survival escrow"
                           : "Quick planting"}{" "}
                         · Ends{" "}
-                        <span className="tabular-nums">
+                        <span>
                           {formatDate(bounty.endDate, { fallback: "—" })}
                         </span>
                       </p>

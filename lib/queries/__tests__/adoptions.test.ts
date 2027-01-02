@@ -37,7 +37,7 @@ describe("queryTreePublicAdoptionSummary", () => {
     const args = lastArgs(db.treeAdoption.findMany);
     expect(args).toMatchObject({
       where: { treeId: "tree-1", status: "ACTIVE" },
-      orderBy: [{ activatedAt: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ activatedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     });
     expect(args.select).toEqual({
       id: true,
@@ -181,7 +181,7 @@ describe("queryHexPublicAdoptionSummary", () => {
         status: "ACTIVE",
         badgeActive: true,
       },
-      orderBy: [{ activatedAt: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ activatedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     });
     expect(args.select).toEqual({
       id: true,

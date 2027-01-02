@@ -1,4 +1,4 @@
-import { latLngToCell } from "h3-js";
+import { cellToLatLng, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 
 import { buildGroveAuditPack } from "@/lib/groves/audit-pack";
@@ -164,6 +164,7 @@ describe("buildGroveAuditPack", () => {
       plantingTarget: 1000,
       isPublicExactPin: true,
       isPublic: true,
+      centerPrecision: "exact_public_pin",
       h3CellCount: 2,
     });
     expect(pack.metrics).toEqual({
@@ -298,5 +299,67 @@ describe("buildGroveAuditPack", () => {
     expect(serialized).not.toContain("secret-token");
     expect(serialized).not.toContain("planter-a");
     expect(serialized).not.toContain("planter-b");
+  });
+
+  it("filters out draft PLANTED and archived Trees from features, photos, and public metrics", () => {
+    const pack = buildGroveAuditPack({
+      grove: GROVE,
+      trees: [
+        ...TREES,
+        {
+          ...TREES[1]!,
+          id: "tree-draft",
+          status: "PLANTED",
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "VERIFIED_AUTHENTIC",
+              verifiedAt: new Date("2027-01-01T09:00:00.000Z"),
+              media: [{ url: "https://cdn.example.com/draft.jpg" }],
+            },
+          ],
+        },
+        {
+          ...TREES[1]!,
+          id: "tree-archived",
+          archivedAt: new Date("2027-01-01T09:00:00.000Z"),
+          milestones: [
+            {
+              stage: "PLANTING",
+              status: "VERIFIED_AUTHENTIC",
+              verifiedAt: new Date("2027-01-01T09:00:00.000Z"),
+              media: [{ url: "https://cdn.example.com/archived.jpg" }],
+            },
+          ],
+        },
+      ],
+      bounties: BOUNTIES,
+      generatedAt: GENERATED_AT,
+    });
+
+    expect(pack.metrics.submittedTrees).toBe(4);
+    expect(pack.metrics.verifiedPlantings).toBe(2);
+    const featureIds = pack.geojson.features.map((f) => f.properties.treeId);
+    expect(featureIds).not.toContain("tree-draft");
+    expect(featureIds).not.toContain("tree-archived");
+    const photoUrls = pack.photoManifest.map((entry) => entry.url);
+    expect(photoUrls).not.toContain("https://cdn.example.com/draft.jpg");
+    expect(photoUrls).not.toContain("https://cdn.example.com/archived.jpg");
+  });
+
+  it("derives the public Grove center from the Res-8 coverage centroid unless isPublicExactPin is true", () => {
+    const [centroidLat, centroidLng] = cellToLatLng(GROVE.h3Coverage[0]!);
+    const pack = buildGroveAuditPack({
+      grove: { ...GROVE, isPublicExactPin: false },
+      trees: TREES,
+      bounties: BOUNTIES,
+      generatedAt: GENERATED_AT,
+    });
+
+    expect(pack.grove.centerPrecision).toBe("h3_res8_approximate");
+    expect(pack.grove.centerLatitude).toBeCloseTo(centroidLat, 10);
+    expect(pack.grove.centerLongitude).toBeCloseTo(centroidLng, 10);
+    expect(JSON.stringify(pack.grove)).not.toContain(String(GROVE.centerLatitude));
+    expect(JSON.stringify(pack.grove)).not.toContain(String(GROVE.centerLongitude));
   });
 });

@@ -21,6 +21,7 @@ import {
   queryTreePublicAdoptionSummary,
 } from "./adoptions";
 import {
+  queryGroveAccessBySlug,
   queryGroveAuditPackBySlug,
   queryPublicGroveBySlug,
   queryPublicGroves,
@@ -78,6 +79,7 @@ export type {
   TreePublicAdoptionSummary,
 } from "./adoptions";
 export type {
+  GroveAccess,
   GroveAuditPackQueryResult,
   GroveQueryDb,
   SponsorCaller,
@@ -165,6 +167,9 @@ export const getSponsorGroveDashboard = (
 
 export const getPublicGroveSitemapItems = (limit = 200) =>
   queryPublicGroveSitemapItems(prisma, limit);
+
+export const getGroveAccessBySlug = (slug: string) =>
+  queryGroveAccessBySlug(prisma, slug);
 
 export const getGroveAuditPackBySlug = cache((slug: string) =>
   queryGroveAuditPackBySlug(prisma, slug),

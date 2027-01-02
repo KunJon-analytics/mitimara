@@ -2,7 +2,14 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Calendar, Target, User } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Target,
+  TreeDeciduous,
+  User,
+} from "lucide-react";
 
 import { VerificationTable } from "@/app/app/tree/[treeId]/_component/verification-table";
 import {
@@ -339,6 +346,14 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
+                {isAdoptable ? (
+                  <Button asChild variant="pi" className="min-h-11">
+                    <a href="#tree-guardians">
+                      <TreeDeciduous className="size-4" aria-hidden="true" />
+                      <span>Adopt this Tree</span>
+                    </a>
+                  </Button>
+                ) : null}
                 <PublicTreeActions
                   treeId={tree.id}
                   canVerifyStage={canVerifyStage}
@@ -535,7 +550,10 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
         </div>
       </section>
 
-      <section className="border-b border-border bg-background">
+      <section
+        id="tree-guardians"
+        className="scroll-mt-20 border-b border-border bg-background"
+      >
         <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
           <TreeGuardiansPanel
             treeId={tree.id}

@@ -145,6 +145,79 @@ export function createPrismaPaymentPorts(
                   return classify(existing);
                 }
 
+                if (input.type === "ADOPT_TREE") {
+                  const adoption = await tx.treeAdoption.findUnique({
+                    where: { id: input.purposeId },
+                    select: {
+                      id: true,
+                      status: true,
+                      paymentId: true,
+                      adopterUserId: true,
+                      amountPi: true,
+                      tree: {
+                        select: {
+                          id: true,
+                          planterId: true,
+                          status: true,
+                          isAuthentic: true,
+                          archivedAt: true,
+                          milestones: {
+                            select: { stage: true, status: true },
+                          },
+                        },
+                      },
+                    },
+                  });
+                  if (
+                    !adoption ||
+                    adoption.id !== input.purposeId ||
+                    adoption.status !== "PENDING" ||
+                    adoption.paymentId !== null ||
+                    !input.callerId ||
+                    adoption.adopterUserId !== input.callerId ||
+                    !withinStroopTolerance(
+                      input.amount,
+                      adoption.amountPi,
+                      AMOUNT_TOLERANCE,
+                    )
+                  ) {
+                    return "conflict";
+                  }
+                  if (
+                    !adoption.tree ||
+                    adoption.tree.planterId === input.callerId ||
+                    !isTreeAdoptable(adoption.tree)
+                  ) {
+                    return "conflict";
+                  }
+                } else {
+                  const adoption = await tx.hexAdoption.findUnique({
+                    where: { id: input.purposeId },
+                    select: {
+                      id: true,
+                      status: true,
+                      paymentId: true,
+                      adopterUserId: true,
+                      amountPi: true,
+                    },
+                  });
+                  if (
+                    !adoption ||
+                    adoption.id !== input.purposeId ||
+                    adoption.status !== "PENDING" ||
+                    adoption.paymentId !== null ||
+                    !input.callerId ||
+                    adoption.adopterUserId !== input.callerId ||
+                    !withinStroopTolerance(
+                      input.amount,
+                      adoption.amountPi,
+                      AMOUNT_TOLERANCE,
+                    )
+                  ) {
+                    return "conflict";
+                  }
+                }
+
                 const activeForPurpose = await tx.payment.findFirst({
                   where: {
                     type: input.type,
@@ -1112,25 +1185,192 @@ export function createPrismaPaymentPorts(
         ),
       );
     },
+
+    async restoreAdoptionBonusClaim(rewardId: string) {
+      return withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx): Promise<{ restored: boolean }> => {
+            const activePayment = await tx.payment.findFirst({
+              where: {
+                type: "ADOPTION_BONUS",
+                purposeId: rewardId,
+                status: { not: "CANCELLED" },
+              },
+              select: { paymentId: true },
+            });
+            if (activePayment) {
+              return { restored: false };
+            }
+            const reward = await tx.adoptionSurvivalReward.findUnique({
+              where: { id: rewardId },
+              select: { id: true, status: true },
+            });
+            if (!reward || reward.status !== "CLAIMED") {
+              return { restored: false };
+            }
+            const reverted = await tx.adoptionSurvivalReward.updateMany({
+              where: {
+                id: rewardId,
+                status: "CLAIMED",
+              },
+              data: { status: "CLAIMABLE", claimedAt: null },
+            });
+            return { restored: reverted.count === 1 };
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+    },
   };
 
   return { payments, bounties, adoptions };
 }
 
+export type ReconcileStuckAdoptionBonusesOptions = Readonly<{
+  graceMinutes: number;
+  limit?: number;
+  now?: () => Date;
+}>;
+
+export type ReconcileStuckAdoptionBonusesResult = Readonly<{
+  restoredCount: number;
+  skippedCount: number;
+}>;
+
+/**
+ * Restores AdoptionSurvivalReward rows left `CLAIMED` after their outbound
+ * `ADOPTION_BONUS` payment was cancelled, permanently failed, or never created.
+ * A reward only becomes claimable again after the grace period has elapsed and
+ * no non-CANCELLED `ADOPTION_BONUS` payment exists for it, so the planter can
+ * safely re-claim without double-paying.
+ */
+export async function reconcileStuckAdoptionBonuses(
+  prisma: PrismaClient,
+  options: ReconcileStuckAdoptionBonusesOptions,
+): Promise<ReconcileStuckAdoptionBonusesResult> {
+  const clock = options.now ?? (() => new Date());
+  const now = clock();
+  const graceMinutes =
+    Number.isFinite(options.graceMinutes) && options.graceMinutes > 0
+      ? options.graceMinutes
+      : 0;
+  const cutoff = new Date(now.getTime() - graceMinutes * 60_000);
+  const requestedLimit = options.limit ?? 100;
+  const limit =
+    Number.isFinite(requestedLimit) && requestedLimit >= 1
+      ? Math.floor(requestedLimit)
+      : 100;
+
+  const candidates = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT r."id" AS "id"
+    FROM "AdoptionSurvivalReward" r
+    WHERE r."status" = 'CLAIMED'
+      AND r."claimedAt" IS NOT NULL
+      AND r."claimedAt" <= ${cutoff}
+      AND NOT EXISTS (
+        SELECT 1 FROM "Payment" p
+        WHERE p."type" = 'ADOPTION_BONUS'
+          AND p."purposeId" = r."id"
+          AND p."status" <> 'CANCELLED'
+      )
+    ORDER BY r."claimedAt" ASC, r."id" ASC
+    LIMIT ${limit}
+  `;
+
+  let restoredCount = 0;
+  let skippedCount = 0;
+
+  for (const candidate of candidates) {
+    try {
+      const restored = await withSerializableRetry(() =>
+        prisma.$transaction(
+          async (tx): Promise<boolean> => {
+            const activePayment = await tx.payment.findFirst({
+              where: {
+                type: "ADOPTION_BONUS",
+                purposeId: candidate.id,
+                status: { not: "CANCELLED" },
+              },
+              select: { paymentId: true },
+            });
+            if (activePayment) {
+              return false;
+            }
+            const reward = await tx.adoptionSurvivalReward.findUnique({
+              where: { id: candidate.id },
+              select: { id: true, status: true, claimedAt: true },
+            });
+            if (
+              !reward ||
+              reward.status !== "CLAIMED" ||
+              reward.claimedAt === null ||
+              reward.claimedAt.getTime() > cutoff.getTime()
+            ) {
+              return false;
+            }
+            const reverted = await tx.adoptionSurvivalReward.updateMany({
+              where: {
+                id: candidate.id,
+                status: "CLAIMED",
+                claimedAt: { lte: cutoff },
+              },
+              data: { status: "CLAIMABLE", claimedAt: null },
+            });
+            return reverted.count === 1;
+          },
+          { isolationLevel: "Serializable" },
+        ),
+      );
+      if (restored) {
+        restoredCount += 1;
+      } else {
+        skippedCount += 1;
+      }
+    } catch (error) {
+      skippedCount += 1;
+      console.error(
+        "[payments] adoption bonus reconcile row failed",
+        { rewardId: candidate.id },
+        error,
+      );
+    }
+  }
+
+  return { restoredCount, skippedCount };
+}
+
 async function cancelPendingAdoption(
-  prisma: Pick<PrismaClient, "treeAdoption" | "hexAdoption">,
+  prisma: PrismaClient,
   type: "ADOPT_TREE" | "ADOPT_HEX",
   purposeId: string,
 ): Promise<void> {
-  if (type === "ADOPT_TREE") {
-    await prisma.treeAdoption.updateMany({
-      where: { id: purposeId, status: "PENDING", paymentId: null },
-      data: { status: "CANCELLED" },
-    });
-    return;
-  }
-  await prisma.hexAdoption.updateMany({
-    where: { id: purposeId, status: "PENDING", paymentId: null },
-    data: { status: "CANCELLED" },
-  });
+  await withSerializableRetry(() =>
+    prisma.$transaction(
+      async (tx): Promise<void> => {
+        const activePayment = await tx.payment.findFirst({
+          where: {
+            type,
+            purposeId,
+            status: { not: "CANCELLED" },
+          },
+          select: { paymentId: true },
+        });
+        if (activePayment) {
+          return;
+        }
+        if (type === "ADOPT_TREE") {
+          await tx.treeAdoption.updateMany({
+            where: { id: purposeId, status: "PENDING", paymentId: null },
+            data: { status: "CANCELLED" },
+          });
+          return;
+        }
+        await tx.hexAdoption.updateMany({
+          where: { id: purposeId, status: "PENDING", paymentId: null },
+          data: { status: "CANCELLED" },
+        });
+      },
+      { isolationLevel: "Serializable" },
+    ),
+  );
 }

@@ -1,6 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
-import { tryGetPublicLocation } from "@/lib/geo/h3";
+import {
+  resolvePublicGroveCenter,
+  tryGetPublicLocation,
+} from "@/lib/geo/h3";
 import {
   buildGroveAuditPack,
   computeGroveMetrics,
@@ -10,6 +13,7 @@ import type {
   GroveAuditPack,
   GroveAuditPackBounty,
   GroveAuditPackTree,
+  GroveCenterPrecision,
   GroveCoordinatePrecision,
   GroveDetail,
   GroveLinkedBounty,
@@ -17,6 +21,10 @@ import type {
   GroveSitemapItem,
   GroveSummary,
 } from "@/lib/groves/types";
+import {
+  buildPublicListingOrFilter,
+  isPubliclyIndexableTree,
+} from "@/lib/queries/trees/shared";
 
 export type GroveQueryDb = {
   grove: {
@@ -25,9 +33,13 @@ export type GroveQueryDb = {
   };
 };
 
-export type GroveAuditPackQueryResult = Readonly<{
+export type GroveAccess = Readonly<{
   isPublic: boolean;
   sponsorUserId: string;
+}>;
+
+export type GroveAuditPackQueryResult = Readonly<{
+  isPublic: boolean;
   pack: GroveAuditPack;
 }>;
 
@@ -53,6 +65,7 @@ type RawTree = {
   speciesName?: unknown;
   status?: unknown;
   isAuthentic?: unknown;
+  archivedAt?: unknown;
   planterId?: unknown;
   createdAt?: unknown;
   dateVerified?: unknown;
@@ -96,7 +109,7 @@ type RawGrove = {
   bounties?: unknown;
 };
 
-const GROVE_BASE_SELECT = {
+const GROVE_BASE_SELECT_FIELDS = {
   id: true,
   slug: true,
   name: true,
@@ -113,32 +126,6 @@ const GROVE_BASE_SELECT = {
   createdAt: true,
   updatedAt: true,
   sponsorUser: { select: { username: true } },
-  trees: {
-    where: { archivedAt: null },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      latitude: true,
-      longitude: true,
-      h3Res9: true,
-      isPublicExactPin: true,
-      speciesName: true,
-      status: true,
-      isAuthentic: true,
-      planterId: true,
-      createdAt: true,
-      dateVerified: true,
-      milestones: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: {
-          stage: true,
-          status: true,
-          verifiedAt: true,
-          media: { select: { url: true } },
-        },
-      },
-    },
-  },
   bounties: {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
@@ -157,7 +144,54 @@ const GROVE_BASE_SELECT = {
       createdAt: true,
     },
   },
-} as const satisfies Prisma.GroveSelect;
+} as const;
+
+const GROVE_PUBLIC_TREE_WHERE = {
+  archivedAt: null,
+  OR: buildPublicListingOrFilter(),
+} as unknown as Prisma.TreeWhereInput;
+
+const GROVE_DASHBOARD_TREE_WHERE = {
+  archivedAt: null,
+} as const satisfies Prisma.TreeWhereInput;
+
+const GROVE_TREE_SELECT = {
+  id: true,
+  latitude: true,
+  longitude: true,
+  h3Res9: true,
+  isPublicExactPin: true,
+  speciesName: true,
+  status: true,
+  isAuthentic: true,
+  archivedAt: true,
+  planterId: true,
+  createdAt: true,
+  dateVerified: true,
+  milestones: {
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: {
+      stage: true,
+      status: true,
+      verifiedAt: true,
+      media: { select: { url: true } },
+    },
+  },
+} as const satisfies Prisma.TreeSelect;
+
+function buildGroveSelect(treeWhere: Prisma.TreeWhereInput): Prisma.GroveSelect {
+  return {
+    ...GROVE_BASE_SELECT_FIELDS,
+    trees: {
+      where: treeWhere,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: GROVE_TREE_SELECT,
+    },
+  } as unknown as Prisma.GroveSelect;
+}
+
+const GROVE_PUBLIC_SELECT = buildGroveSelect(GROVE_PUBLIC_TREE_WHERE);
+const GROVE_DASHBOARD_SELECT = buildGroveSelect(GROVE_DASHBOARD_TREE_WHERE);
 
 const GROVE_SITEMAP_SELECT = {
   slug: true,
@@ -293,6 +327,7 @@ function mapAuditTree(raw: RawTree): GroveAuditPackTree | null {
     speciesName: toStringOrNull(raw.speciesName),
     status: raw.status,
     isAuthentic: raw.isAuthentic === true,
+    archivedAt: toIso(raw.archivedAt),
     planterId: typeof raw.planterId === "string" ? raw.planterId : null,
     createdAt: toIsoOrEpoch(raw.createdAt),
     verifiedAt: toIso(raw.dateVerified),
@@ -389,6 +424,7 @@ type NormalizedGrove = {
   boundaryGeoJson: BountyBoundaryGeoJson | null;
   centerLatitude: number;
   centerLongitude: number;
+  centerPrecision: GroveCenterPrecision;
   plantingTarget: number;
   isPublicExactPin: boolean;
   isPublic: boolean;
@@ -399,7 +435,10 @@ type NormalizedGrove = {
   metrics: GroveSummary["metrics"];
 };
 
-function normalizeGroveRow(raw: unknown): NormalizedGrove | null {
+function normalizeGroveRow(
+  raw: unknown,
+  options: { readonly publicTreesOnly?: boolean } = {},
+): NormalizedGrove | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as RawGrove;
   if (
@@ -416,7 +455,17 @@ function normalizeGroveRow(raw: unknown): NormalizedGrove | null {
   const trees: GroveAuditPackTree[] = [];
   for (const rawTree of normalizeTrees(row.trees)) {
     const mapped = mapAuditTree(rawTree);
-    if (mapped) trees.push(mapped);
+    if (!mapped) continue;
+    if (
+      options.publicTreesOnly &&
+      !isPubliclyIndexableTree({
+        status: mapped.status,
+        isAuthentic: mapped.isAuthentic,
+      })
+    ) {
+      continue;
+    }
+    trees.push(mapped);
   }
   const bounties: GroveAuditPackBounty[] = [];
   for (const rawBounty of normalizeBounties(row.bounties)) {
@@ -424,6 +473,15 @@ function normalizeGroveRow(raw: unknown): NormalizedGrove | null {
     if (mapped) bounties.push(mapped);
   }
   const metrics = computeGroveMetrics({ h3Coverage, trees, bounties });
+  const rawCenterLatitude = toFiniteNumber(row.centerLatitude);
+  const rawCenterLongitude = toFiniteNumber(row.centerLongitude);
+  const isPublicExactPin = row.isPublicExactPin === true;
+  const center = resolvePublicGroveCenter({
+    centerLatitude: rawCenterLatitude,
+    centerLongitude: rawCenterLongitude,
+    h3Coverage,
+    isPublicExactPin,
+  });
   return {
     id: row.id,
     slug: row.slug,
@@ -439,10 +497,11 @@ function normalizeGroveRow(raw: unknown): NormalizedGrove | null {
         : null,
     h3Coverage,
     boundaryGeoJson: normalizeBoundary(row.boundaryGeoJson),
-    centerLatitude: toFiniteNumber(row.centerLatitude),
-    centerLongitude: toFiniteNumber(row.centerLongitude),
+    centerLatitude: center?.latitude ?? rawCenterLatitude,
+    centerLongitude: center?.longitude ?? rawCenterLongitude,
+    centerPrecision: center?.precision ?? "h3_res8_approximate",
     plantingTarget: Math.max(1, toFiniteNumber(row.plantingTarget, 1)),
-    isPublicExactPin: row.isPublicExactPin === true,
+    isPublicExactPin,
     isPublic: row.isPublic !== false,
     createdAt,
     updatedAt,
@@ -459,12 +518,12 @@ function toSummary(grove: NormalizedGrove): GroveSummary {
     name: grove.name,
     orgName: grove.orgName,
     description: grove.description,
-    sponsorUserId: grove.sponsorUserId,
     sponsorUsername: grove.sponsorUsername,
     h3Coverage: grove.h3Coverage,
     boundaryGeoJson: grove.boundaryGeoJson,
     centerLatitude: grove.centerLatitude,
     centerLongitude: grove.centerLongitude,
+    centerPrecision: grove.centerPrecision,
     plantingTarget: grove.plantingTarget,
     isPublicExactPin: grove.isPublicExactPin,
     isPublic: grove.isPublic,
@@ -497,12 +556,12 @@ export async function queryPublicGroves(
     where: { isPublic: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     take,
-    select: GROVE_BASE_SELECT,
+    select: GROVE_PUBLIC_SELECT,
   });
   if (!Array.isArray(rows)) return [];
   const summaries: GroveSummary[] = [];
   for (const row of rows) {
-    const grove = normalizeGroveRow(row);
+    const grove = normalizeGroveRow(row, { publicTreesOnly: true });
     if (!grove || !grove.isPublic) continue;
     summaries.push(toSummary(grove));
   }
@@ -517,9 +576,9 @@ export async function queryPublicGroveBySlug(
   if (!trimmed) return null;
   const row = await db.grove.findUnique({
     where: { slug: trimmed },
-    select: GROVE_BASE_SELECT,
+    select: GROVE_PUBLIC_SELECT,
   });
-  const grove = normalizeGroveRow(row);
+  const grove = normalizeGroveRow(row, { publicTreesOnly: true });
   if (!grove || !grove.isPublic) return null;
   return toDetail(grove);
 }
@@ -532,7 +591,7 @@ export async function queryUserGroves(
   const rows = await db.grove.findMany({
     where: { sponsorUserId: userId },
     orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
-    select: GROVE_BASE_SELECT,
+    select: GROVE_DASHBOARD_SELECT,
   });
   if (!Array.isArray(rows)) return [];
   const summaries: GroveSummary[] = [];
@@ -553,7 +612,7 @@ export async function querySponsorGroveDashboard(
   if (!trimmed) return null;
   const row = await db.grove.findUnique({
     where: { slug: trimmed },
-    select: GROVE_BASE_SELECT,
+    select: GROVE_DASHBOARD_SELECT,
   });
   const grove = normalizeGroveRow(row);
   if (!grove) return null;
@@ -592,6 +651,25 @@ export async function queryPublicGroveSitemapItems(
   return items;
 }
 
+export async function queryGroveAccessBySlug(
+  db: GroveQueryDb,
+  slug: string,
+): Promise<GroveAccess | null> {
+  const trimmed = slug.trim();
+  if (!trimmed) return null;
+  const row = await db.grove.findUnique({
+    where: { slug: trimmed },
+    select: { isPublic: true, sponsorUserId: true },
+  });
+  if (!row || typeof row !== "object") return null;
+  const candidate = row as { isPublic?: unknown; sponsorUserId?: unknown };
+  if (typeof candidate.sponsorUserId !== "string") return null;
+  return {
+    isPublic: candidate.isPublic !== false,
+    sponsorUserId: candidate.sponsorUserId,
+  };
+}
+
 export async function queryGroveAuditPackBySlug(
   db: GroveQueryDb,
   slug: string,
@@ -601,9 +679,9 @@ export async function queryGroveAuditPackBySlug(
   if (!trimmed) return null;
   const row = await db.grove.findUnique({
     where: { slug: trimmed },
-    select: GROVE_BASE_SELECT,
+    select: GROVE_PUBLIC_SELECT,
   });
-  const grove = normalizeGroveRow(row);
+  const grove = normalizeGroveRow(row, { publicTreesOnly: true });
   if (!grove) return null;
   const pack = buildGroveAuditPack({
     grove: {
@@ -628,7 +706,6 @@ export async function queryGroveAuditPackBySlug(
   });
   return {
     isPublic: grove.isPublic,
-    sponsorUserId: grove.sponsorUserId,
     pack,
   };
 }

@@ -74,6 +74,68 @@ export type PublicTreeLocation = {
   hexBoundary: [number, number][];
 };
 
+export type GroveCenterPrecision =
+  | "exact_public_pin"
+  | "h3_res8_approximate";
+
+export type PublicGroveCenter = {
+  latitude: number;
+  longitude: number;
+  precision: GroveCenterPrecision;
+  h3Res8: string | null;
+};
+
+export type PublicGroveCenterInput = {
+  centerLatitude?: number | null;
+  centerLongitude?: number | null;
+  h3Coverage?: readonly string[] | null;
+  isPublicExactPin?: boolean | null;
+};
+
+export function resolvePublicGroveCenter(
+  input: PublicGroveCenterInput,
+): PublicGroveCenter | null {
+  if (input.isPublicExactPin === true) {
+    const latitude = input.centerLatitude;
+    const longitude = input.centerLongitude;
+    if (
+      typeof latitude === "number" &&
+      typeof longitude === "number" &&
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180
+    ) {
+      return {
+        latitude,
+        longitude,
+        precision: "exact_public_pin",
+        h3Res8: null,
+      };
+    }
+  }
+
+  for (const cell of input.h3Coverage ?? []) {
+    if (
+      typeof cell === "string" &&
+      isValidCell(cell) &&
+      getResolution(cell) === RES_ZONE
+    ) {
+      const [latitude, longitude] = cellToLatLng(cell);
+      return {
+        latitude,
+        longitude,
+        precision: "h3_res8_approximate",
+        h3Res8: cell,
+      };
+    }
+  }
+
+  return null;
+}
+
 export type CircleCoverageResult = {
   resolution: number | null;
   cells: string[];

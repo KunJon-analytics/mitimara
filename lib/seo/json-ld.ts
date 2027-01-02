@@ -1,5 +1,8 @@
 import { siteConfig } from "@/config/site";
-import { tryGetPublicLocation } from "@/lib/geo/h3";
+import {
+  resolvePublicGroveCenter,
+  tryGetPublicLocation,
+} from "@/lib/geo/h3";
 
 export type BreadcrumbItem = {
   readonly name: string;
@@ -57,6 +60,8 @@ export type GroveJsonLdInput = {
   readonly plantingTarget: number;
   readonly centerLatitude?: number;
   readonly centerLongitude?: number;
+  readonly h3Coverage?: readonly string[];
+  readonly isPublicExactPin?: boolean;
   readonly metrics: GroveJsonLdMetrics;
 };
 
@@ -249,18 +254,21 @@ export function buildGroveJsonLd(
     .join("")
     .trim();
 
-  const hasPublicCenter =
-    typeof grove.centerLatitude === "number" &&
-    typeof grove.centerLongitude === "number" &&
-    Number.isFinite(grove.centerLatitude) &&
-    Number.isFinite(grove.centerLongitude) &&
-    grove.centerLatitude >= -90 &&
-    grove.centerLatitude <= 90 &&
-    grove.centerLongitude >= -180 &&
-    grove.centerLongitude <= 180;
+  const publicCenter = resolvePublicGroveCenter({
+    centerLatitude: grove.centerLatitude,
+    centerLongitude: grove.centerLongitude,
+    h3Coverage: grove.h3Coverage,
+    isPublicExactPin: grove.isPublicExactPin,
+  });
+  const hasExactPublicCenter =
+    publicCenter?.precision === "exact_public_pin";
+  const hasApproximateH3Territory =
+    publicCenter?.precision === "h3_res8_approximate";
 
   // Privacy-safe structured data: only Grove-level public fields, metrics,
-  // and the approximate Grove territory center are emitted. Tree coordinates,
+  // and the Grove territory center are emitted. Unless the sponsor explicitly
+  // opted into a public exact pin, no coordinate point is emitted at all —
+  // only an approximate Res-8 H3 territory description. Tree coordinates,
   // Tree ids, and sponsor/planter Pi identifiers are never accepted here.
   const pageNode: Record<string, unknown> = {
     "@type": "CollectionPage",
@@ -313,15 +321,21 @@ export function buildGroveJsonLd(
     };
   }
 
-  if (hasPublicCenter) {
+  if (hasExactPublicCenter && publicCenter) {
     pageNode.spatialCoverage = {
       "@type": "Place",
-      name: `${grove.name} approximate territory center`,
+      name: `${grove.name} territory center`,
       geo: {
         "@type": "GeoCoordinates",
-        latitude: grove.centerLatitude,
-        longitude: grove.centerLongitude,
+        latitude: publicCenter.latitude,
+        longitude: publicCenter.longitude,
       },
+    };
+  } else if (hasApproximateH3Territory) {
+    pageNode.spatialCoverage = {
+      "@type": "Place",
+      name: `${grove.name} approximate H3 Res-8 territory`,
+      description: `Approximate territory defined by ${grove.metrics.h3CellCount} H3 resolution-8 cell${grove.metrics.h3CellCount === 1 ? "" : "s"}; exact Grove coordinates are withheld.`,
     };
   }
 

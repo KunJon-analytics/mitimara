@@ -1,12 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Code2, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
+
+type EmbedTheme = "light" | "dark";
 
 export function GroveEmbedSnippet({
   slug,
@@ -15,7 +21,8 @@ export function GroveEmbedSnippet({
   slug: string;
   baseUrl: string;
 }) {
-  const embedUrl = `${baseUrl}/embed/groves/${slug}?theme=light`;
+  const [theme, setTheme] = useState<EmbedTheme>("light");
+  const embedUrl = `${baseUrl}/embed/groves/${slug}?theme=${theme}`;
   const snippet = useMemo(
     () =>
       `<iframe src="${embedUrl}" title="MitiMara Grove impact ledger" width="100%" height="420" loading="lazy" style="border:0;border-radius:12px"></iframe>`,
@@ -43,6 +50,26 @@ export function GroveEmbedSnippet({
           shows verified plantings, 90-day survival, and 1-year survival with no
           payment prompts and a link back to the full Grove ledger.
         </p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <p id="grove-embed-theme-label" className="text-xs font-medium text-muted-foreground">
+          Widget theme
+        </p>
+        <SegmentedControl
+          value={theme}
+          onValueChange={(value) => {
+            if (value === "light" || value === "dark") setTheme(value);
+          }}
+          aria-labelledby="grove-embed-theme-label"
+        >
+          <SegmentedControlItem value="light" className="min-h-11">
+            Light
+          </SegmentedControlItem>
+          <SegmentedControlItem value="dark" className="min-h-11">
+            Dark
+          </SegmentedControlItem>
+        </SegmentedControl>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -74,11 +101,11 @@ export function GroveEmbedSnippet({
 
       <div className="flex flex-col gap-2">
         <p className="text-xs font-medium text-muted-foreground">
-          Live preview (light theme)
+          Live preview ({theme} theme)
         </p>
         <div className="overflow-hidden rounded-xl border border-border bg-background">
           <iframe
-            src={`/embed/groves/${slug}?theme=light`}
+            src={`/embed/groves/${slug}?theme=${theme}`}
             title={`Live embed preview for ${slug}`}
             width="100%"
             height={420}

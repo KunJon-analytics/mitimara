@@ -1,5 +1,6 @@
 import { classifyTreeForH3Stats } from "@/lib/geo/stats";
-import { tryGetPublicLocation } from "@/lib/geo/h3";
+import { resolvePublicGroveCenter, tryGetPublicLocation } from "@/lib/geo/h3";
+import { isPubliclyVisibleTree } from "@/lib/queries/trees/shared";
 
 import type {
   GroveAuditPack,
@@ -96,16 +97,44 @@ function resolveVerifiedAt(
   return latest;
 }
 
+function isPublicAuditTree(tree: GroveAuditPackTree): boolean {
+  if (tree.archivedAt === undefined || tree.archivedAt === null) {
+    return isPubliclyVisibleTree({
+      status: tree.status,
+      archivedAt: null,
+    });
+  }
+  const archivedAt =
+    tree.archivedAt instanceof Date
+      ? tree.archivedAt
+      : new Date(tree.archivedAt);
+  return isPubliclyVisibleTree({ status: tree.status, archivedAt });
+}
+
 export function buildGroveAuditPack(input: {
   readonly grove: GroveAuditPackGrove;
   readonly trees: readonly GroveAuditPackTree[];
   readonly bounties: readonly GroveAuditPackBounty[];
   readonly generatedAt?: Date;
 }): GroveAuditPack {
-  const { grove, trees, bounties } = input;
+  const { grove, bounties } = input;
   const generatedAt = input.generatedAt ?? new Date();
   const h3Coverage = Array.from(new Set(grove.h3Coverage));
+  // Defense-in-depth: never let a draft/archived Tree leak into public
+  // features, photos, or metrics even if a caller bypasses Grove queries.
+  const trees = input.trees.filter(isPublicAuditTree);
   const metrics = computeGroveMetrics({ h3Coverage, trees, bounties });
+  const center = resolvePublicGroveCenter({
+    centerLatitude: grove.centerLatitude,
+    centerLongitude: grove.centerLongitude,
+    h3Coverage,
+    isPublicExactPin: grove.isPublicExactPin,
+  });
+  const centerPrecision =
+    center?.precision ??
+    (grove.isPublicExactPin === true
+      ? "exact_public_pin"
+      : "h3_res8_approximate");
 
   const features: GroveAuditPackFeature[] = [];
   const photoManifest: GrovePhotoManifestEntry[] = [];
@@ -191,8 +220,9 @@ export function buildGroveAuditPack(input: {
       h3Coverage,
       h3CellCount: h3Coverage.length,
       boundaryGeoJson: grove.boundaryGeoJson ?? null,
-      centerLatitude: grove.centerLatitude,
-      centerLongitude: grove.centerLongitude,
+      centerLatitude: center?.latitude ?? null,
+      centerLongitude: center?.longitude ?? null,
+      centerPrecision,
       plantingTarget: grove.plantingTarget,
       isPublicExactPin: grove.isPublicExactPin === true,
       isPublic: grove.isPublic !== false,

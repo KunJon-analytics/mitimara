@@ -1,31 +1,43 @@
 import { extractBearerToken, requireCaller } from "@/lib/auth";
-import { getGroveAuditPackBySlug } from "@/lib/queries";
+import {
+  getGroveAccessBySlug,
+  getGroveAuditPackBySlug,
+} from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
 
 type AuditPackRouteContext = {
   params: Promise<{ slug: string }>;
 };
 
+function groveNotFoundResponse() {
+  return Response.json({ error: "Grove not found" }, { status: 404 });
+}
+
 export async function GET(request: Request, context: AuditPackRouteContext) {
   const { slug } = await context.params;
 
   try {
-    const result = await getGroveAuditPackBySlug(slug);
-    if (!result) {
-      return Response.json({ error: "Grove not found" }, { status: 404 });
+    const access = await getGroveAccessBySlug(slug);
+    if (!access) {
+      return groveNotFoundResponse();
     }
 
-    if (!result.isPublic) {
+    if (!access.isPublic) {
       const auth = await requireCaller(extractBearerToken(request));
       if (!auth.ok) {
-        return Response.json(
-          { error: auth.result.error },
-          { status: auth.result.status ?? 401 },
-        );
+        // Never reveal whether a private slug exists to unauthenticated callers.
+        return groveNotFoundResponse();
       }
       const isAdmin = auth.caller.isAdmin === true;
-      if (!isAdmin && result.sponsorUserId !== auth.caller.id) {
-        return Response.json({ error: "Forbidden" }, { status: 403 });
+      if (!isAdmin && access.sponsorUserId !== auth.caller.id) {
+        return groveNotFoundResponse();
       }
+    }
+
+    const result = await getGroveAuditPackBySlug(slug);
+    if (!result) {
+      return groveNotFoundResponse();
     }
 
     const safeSlug = slug.replace(/[^a-z0-9-]/gi, "") || "grove";
@@ -35,9 +47,9 @@ export async function GET(request: Request, context: AuditPackRouteContext) {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": result.isPublic
-          ? "public, s-maxage=300, stale-while-revalidate=600"
-          : "private, no-store",
+        // Audit packs carry live survival counts and a Grove may flip from
+        // public to private at any time; never let a CDN serve a stale pack.
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {

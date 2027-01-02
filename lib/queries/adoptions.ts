@@ -56,6 +56,7 @@ const HEX_ADOPTION_PUBLIC_SELECT = {
 const ADOPTION_GUARDIAN_ORDER_BY = [
   { activatedAt: "asc" },
   { createdAt: "asc" },
+  { id: "asc" },
 ] as const;
 
 type AdoptionRowLike = {

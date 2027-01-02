@@ -360,6 +360,11 @@ export async function reconcileUncreditedPots(
               orderBy: { id: "asc" },
               select: { id: true, name: true, revenueFraction: true },
             });
+            if (openPots.length === 0) {
+              throw new Error(
+                `No open pots available to reconcile payment ${payment.paymentId}`,
+              );
+            }
             const allocations = splitAmountAcrossOpenPots(
               creditAmountPi,
               openPots,

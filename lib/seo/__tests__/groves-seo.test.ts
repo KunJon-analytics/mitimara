@@ -70,8 +70,11 @@ describe("buildGroveJsonLd", () => {
     ],
   };
 
-  it("emits a CollectionPage with metrics, public approximate center, and breadcrumbs", () => {
-    const doc = buildGroveJsonLd(grove, `${BASE}/`);
+  it("emits a CollectionPage with metrics, exact public center when opted in, and breadcrumbs", () => {
+    const doc = buildGroveJsonLd(
+      { ...grove, isPublicExactPin: true },
+      `${BASE}/`,
+    );
     expect(doc["@context"]).toBe("https://schema.org");
 
     const page = doc["@graph"][0] as Record<string, unknown>;
@@ -87,7 +90,7 @@ describe("buildGroveJsonLd", () => {
     });
     expect(page.spatialCoverage).toEqual({
       "@type": "Place",
-      name: "Lagos Canopy approximate territory center",
+      name: "Lagos Canopy territory center",
       geo: {
         "@type": "GeoCoordinates",
         latitude: 6.5244,
@@ -134,12 +137,32 @@ describe("buildGroveJsonLd", () => {
     expect(serialized).not.toContain("89589c98413ffff");
   });
 
+  it("withholds exact Grove center coordinates and emits only Res-8 approximate territory metadata unless isPublicExactPin is true", () => {
+    const doc = buildGroveJsonLd(grove, BASE);
+    const page = doc["@graph"][0] as Record<string, unknown>;
+    const spatialCoverage = page.spatialCoverage as Record<string, unknown>;
+
+    expect(spatialCoverage["@type"]).toBe("Place");
+    expect(spatialCoverage.name).toBe(
+      "Lagos Canopy approximate H3 Res-8 territory",
+    );
+    expect(spatialCoverage).not.toHaveProperty("geo");
+    expect(spatialCoverage.description).toContain("H3 resolution-8");
+    expect(spatialCoverage.description).toContain("exact Grove coordinates are withheld");
+
+    const serialized = JSON.stringify(doc);
+    expect(serialized).not.toContain("6.5244");
+    expect(serialized).not.toContain("3.3792");
+  });
+
   it("omits spatialCoverage when no finite public center is supplied", () => {
     const doc = buildGroveJsonLd(
       {
         ...grove,
         centerLatitude: Number.NaN,
         centerLongitude: Number.NaN,
+        h3Coverage: [],
+        isPublicExactPin: true,
         orgName: null,
       },
       BASE,

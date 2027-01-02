@@ -16,7 +16,7 @@ Release 3 is live on Pi Mainnet. {siteName} adds three ways to support verified 
 Adopt-a-Tree lets a User sponsor an existing authentic Tree planted by someone else. It is a stewardship payment, not a purchase.
 
 - **Who can adopt:** any signed-in User other than the Tree's planter. Self-adoption is rejected.
-- **Amount:** `1–5 Pi` in preset steps of `1`, `2`, or `5 Pi` (up to 7 decimal places).
+- **Amount:** `1–5 Pi` (presets `1`, `2`, or `5 Pi`, or a custom amount up to 7 decimal places).
 - **Split:** `10%` of the adoption payment routes to the open Revenue Pots (`70 / 5 / 5 / 20`), and `90%` funds a planter survival bonus.
 - **Survival bonus schedule:** the `90%` bonus is held for the Tree's remaining unverified survival checks:
   - When both `SURVIVAL_90D` and `SURVIVAL_365D` are pending, the bonus splits `50 / 50`.
@@ -25,7 +25,7 @@ Adopt-a-Tree lets a User sponsor an existing authentic Tree planted by someone e
 - **Failed or archived Trees:** if an adopted Tree fails or is archived, locked bonus amounts sweep to the Planter / Verifier Rewards Pot rather than staying locked.
 - **Multi-adopter support:** multiple Users may co-adopt the same Tree. The earliest active adopter receives the **First Guardian** badge.
 - **Dedication:** an optional dedication message is capped at `160` characters.
-- **Payout claims:** unlocked planter bonuses become claimable in Pi Browser as `ADOPTION_BONUS` outbound Pi Payments, and claim expiry and reconciliation follow the same payment worker rules as other payouts.
+- **Payout claims:** unlocked planter bonuses become claimable in Pi Browser as `ADOPTION_BONUS` outbound Pi Payments. Adoption bonus claims do not expire. If an `ADOPTION_BONUS` payment is cancelled or fails permanently, or a `CLAIMED` reward still has no non-cancelled `ADOPTION_BONUS` payment after the 15-minute reconciliation grace period, the reward returns to `CLAIMABLE` so the planter can safely claim again.
 
 ## Adopt-a-Hex
 

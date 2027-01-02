@@ -207,5 +207,13 @@ describe("validateUpdateGroveInput", () => {
         boundaryGeoJson: { type: "Polygon", coordinates: [] },
       }),
     ).toMatchObject({ ok: false, code: "invalid_boundary" });
+    expect(
+      validateUpdateGroveInput({
+        isPublicExactPin: "yes" as unknown as boolean,
+      }),
+    ).toMatchObject({ ok: false, code: "invalid_flag", field: "isPublicExactPin" });
+    expect(
+      validateUpdateGroveInput({ isPublic: "no" as unknown as boolean }),
+    ).toMatchObject({ ok: false, code: "invalid_flag", field: "isPublic" });
   });
 });

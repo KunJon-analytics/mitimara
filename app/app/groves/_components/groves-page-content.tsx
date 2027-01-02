@@ -31,6 +31,8 @@ type MyGrovesResponse = {
   canCreate: boolean;
 };
 
+const TRUST_SCORE_ALERT_ID = "groves-trust-score-alert";
+
 function GrovesListSkeleton() {
   return (
     <div
@@ -108,7 +110,12 @@ function GrovesListContent({ accessToken }: { accessToken: string }) {
               </Link>
             </Button>
           ) : (
-            <Button type="button" className="min-h-11" disabled>
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled
+              aria-describedby={TRUST_SCORE_ALERT_ID}
+            >
               <Plus className="size-4" aria-hidden="true" />
               Create Grove
             </Button>
@@ -117,7 +124,7 @@ function GrovesListContent({ accessToken }: { accessToken: string }) {
       />
 
       {!canCreate ? (
-        <Alert variant="warning">
+        <Alert variant="warning" id={TRUST_SCORE_ALERT_ID}>
           <AlertTitle>A higher Trust Score is needed to create a Grove</AlertTitle>
           <AlertDescription>
             Grove creation requires a Trust Score of at least{" "}

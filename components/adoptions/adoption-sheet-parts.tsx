@@ -97,7 +97,7 @@ export function AdoptionAmountPresets({
             type="button"
             variant={selected ? "default" : "outline"}
             size="sm"
-            className="min-h-10 flex-1 tabular-nums"
+            className="min-h-11 flex-1 tabular-nums"
             aria-pressed={selected}
             disabled={disabled}
             onClick={() => onSelect(String(preset))}

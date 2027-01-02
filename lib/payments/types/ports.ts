@@ -243,6 +243,7 @@ export type AdoptionStorePort = {
   rollbackAdoptionBonusClaim(
     input: AdoptionBonusClaimRollbackInput,
   ): Promise<{ rolledBack: boolean }>;
+  restoreAdoptionBonusClaim(rewardId: string): Promise<{ restored: boolean }>;
 };
 
 export type PointsExchangeStorePort = {

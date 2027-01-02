@@ -4,6 +4,7 @@ import { operationalPointsConfig } from "@/config/rules";
 import {
   computeTreeAdoptionSplit,
   determineRemainingSurvivalStages,
+  isTreeAdoptable,
 } from "@/lib/adoptions/rules";
 
 import { floorToStroops, withinStroopTolerance } from "../rules";
@@ -87,10 +88,12 @@ export function createInMemoryU2APorts(
     if (payment.type === "ADOPT_TREE") {
       const adoption = treeAdoptions.get(payment.purposeId);
       if (adoption && adoption.status === "PENDING" && adoption.paymentId === null) {
-        const remainingStages = determineRemainingSurvivalStages(
-          adoption.tree.milestones,
-          adoption.tree.status,
-        );
+        const remainingStages = isTreeAdoptable(adoption.tree)
+          ? determineRemainingSurvivalStages(
+              adoption.tree.milestones,
+              adoption.tree.status,
+            )
+          : [];
         const split = computeTreeAdoptionSplit(payment.amount, remainingStages);
         const activatedAt = clock();
         treeAdoptions.set(adoption.id, {
@@ -329,16 +332,6 @@ export function createInMemoryU2APorts(
             "Payment amount does not match the tree adoption",
           );
         }
-        if (
-          adoption.tree.archivedAt !== null ||
-          adoption.tree.isAuthentic !== true
-        ) {
-          throw new PaymentPortError(
-            "store",
-            "conflict",
-            "Tree is not eligible for adoption",
-          );
-        }
       }
 
       if (payment.type === "ADOPT_HEX") {
@@ -405,6 +398,15 @@ export function createInMemoryU2APorts(
         return "completed";
       }
       const cancelPendingAdoption = () => {
+        const hasActivePayment = [...payments.values()].some(
+          (candidate) =>
+            candidate.type === payment.type &&
+            candidate.purposeId === payment.purposeId &&
+            candidate.status !== "CANCELLED",
+        );
+        if (hasActivePayment) {
+          return;
+        }
         if (payment.type === "ADOPT_TREE") {
           const adoption = treeAdoptions.get(payment.purposeId);
           if (
@@ -684,6 +686,27 @@ export function createInMemoryU2APorts(
         claimedAt: null,
       });
       return { rolledBack: true };
+    },
+    async restoreAdoptionBonusClaim(rewardId) {
+      const activePayment = [...payments.values()].some(
+        (payment) =>
+          payment.type === "ADOPTION_BONUS" &&
+          payment.purposeId === rewardId &&
+          payment.status !== "CANCELLED",
+      );
+      if (activePayment) {
+        return { restored: false };
+      }
+      const reward = adoptionRewards.get(rewardId);
+      if (!reward || reward.status !== "CLAIMED") {
+        return { restored: false };
+      }
+      adoptionRewards.set(rewardId, {
+        ...reward,
+        status: "CLAIMABLE",
+        claimedAt: null,
+      });
+      return { restored: true };
     },
   };
 

@@ -22,7 +22,10 @@ import type {
 } from "./pi-payout";
 import {
   createPrismaPaymentPorts,
+  reconcileStuckAdoptionBonuses,
   type PrismaPaymentStoreOptions,
+  type ReconcileStuckAdoptionBonusesOptions,
+  type ReconcileStuckAdoptionBonusesResult,
 } from "./prisma-payments";
 import { createPrismaPayoutPorts } from "./prisma-payouts";
 import {
@@ -51,6 +54,8 @@ export type {
   PiBackendLike,
   PiBackendPaymentInput,
   PrismaPaymentStoreOptions,
+  ReconcileStuckAdoptionBonusesOptions,
+  ReconcileStuckAdoptionBonusesResult,
   ReconcileUncreditedPotsOptions,
   ReconcileUncreditedPotsResult,
   SweepEmptyBountyTranchesOptions,
@@ -64,6 +69,7 @@ export {
   createLocationIqGeocoder,
   createPiPayoutAdapter,
   createPiPlatformAdapter,
+  reconcileStuckAdoptionBonuses,
   reconcileUncreditedPots,
   sweepExpiredBountyTranches,
 };

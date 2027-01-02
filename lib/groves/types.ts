@@ -1,4 +1,7 @@
 import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
+import type { GroveCenterPrecision } from "@/lib/geo/h3";
+
+export type { GroveCenterPrecision };
 
 export type GroveCoordinatePrecision = "exact" | "h3_res9_approximate";
 
@@ -11,7 +14,8 @@ export type GroveValidationFailureCode =
   | "invalid_h3_coverage"
   | "invalid_coordinates"
   | "invalid_planting_target"
-  | "invalid_boundary";
+  | "invalid_boundary"
+  | "invalid_flag";
 
 export type GroveValidationFailure = Readonly<{
   ok: false;
@@ -129,12 +133,12 @@ export type GroveSummary = Readonly<{
   name: string;
   orgName: string | null;
   description: string | null;
-  sponsorUserId: string;
   sponsorUsername: string | null;
   h3Coverage: string[];
   boundaryGeoJson: BountyBoundaryGeoJson | null;
   centerLatitude: number;
   centerLongitude: number;
+  centerPrecision: GroveCenterPrecision;
   plantingTarget: number;
   isPublicExactPin: boolean;
   isPublic: boolean;
@@ -202,6 +206,7 @@ export type GroveAuditPackTree = Readonly<{
   speciesName?: string | null;
   status: string;
   isAuthentic: boolean;
+  archivedAt?: Date | string | null;
   planterId?: string | null;
   createdAt: Date | string;
   verifiedAt?: Date | string | null;
@@ -283,8 +288,9 @@ export type GroveAuditPack = Readonly<{
     h3Coverage: string[];
     h3CellCount: number;
     boundaryGeoJson: BountyBoundaryGeoJson | null;
-    centerLatitude: number;
-    centerLongitude: number;
+    centerLatitude: number | null;
+    centerLongitude: number | null;
+    centerPrecision: GroveCenterPrecision;
     plantingTarget: number;
     isPublicExactPin: boolean;
     isPublic: boolean;

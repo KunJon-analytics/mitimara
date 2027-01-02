@@ -38,6 +38,7 @@ import { getLocalBountyStatusMeta } from "@/lib/app/status-mappers";
 import {
   cellsToGeoJsonBoundary,
   computeGeoJsonBoundsSummary,
+  resolvePublicGroveCenter,
 } from "@/lib/geo/h3";
 import type { GroveDetail, GroveLinkedBounty } from "@/lib/groves/types";
 import { getPublicGroveBySlug } from "@/lib/queries";
@@ -134,9 +135,21 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
 
   const boundary = resolveGroveBoundary(grove);
   const bounds = boundary ? computeGeoJsonBoundsSummary(boundary) : null;
+  const publicCenter = resolvePublicGroveCenter({
+    centerLatitude: grove.centerLatitude,
+    centerLongitude: grove.centerLongitude,
+    h3Coverage: grove.h3Coverage,
+    isPublicExactPin: grove.isPublicExactPin,
+  });
   const mapCenter = {
-    lat: bounds?.centerLatitude ?? grove.centerLatitude,
-    lng: bounds?.centerLongitude ?? grove.centerLongitude,
+    lat:
+      bounds?.centerLatitude ??
+      publicCenter?.latitude ??
+      grove.centerLatitude,
+    lng:
+      bounds?.centerLongitude ??
+      publicCenter?.longitude ??
+      grove.centerLongitude,
   };
   const mapRadius = bounds?.radiusKm ?? 1;
   const targetPercent =
@@ -164,8 +177,10 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
               orgName: grove.orgName,
               description: grove.description,
               plantingTarget: grove.plantingTarget,
-              centerLatitude: grove.centerLatitude,
-              centerLongitude: grove.centerLongitude,
+              centerLatitude: publicCenter?.latitude ?? grove.centerLatitude,
+              centerLongitude: publicCenter?.longitude ?? grove.centerLongitude,
+              h3Coverage: grove.h3Coverage,
+              isPublicExactPin: grove.isPublicExactPin,
               metrics: grove.metrics,
             },
             env.NEXT_PUBLIC_APP_URL,
@@ -217,20 +232,20 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Badge variant="outline">
-              <Hexagon className="size-3.5" aria-hidden="true" />
+            <Badge variant="outline" className="tabular-nums">
+              <Hexagon className="size-4" aria-hidden="true" />
               {grove.metrics.h3CellCount} H3{" "}
               {grove.metrics.h3CellCount === 1 ? "cell" : "cells"}
             </Badge>
-            <Badge variant="neutral">
-              <Target className="size-3.5" aria-hidden="true" />
+            <Badge variant="neutral" className="tabular-nums">
+              <Target className="size-4" aria-hidden="true" />
               {grove.metrics.linkedBountiesCount} linked{" "}
               {grove.metrics.linkedBountiesCount === 1
                 ? "campaign"
                 : "campaigns"}
             </Badge>
             {grove.metrics.rolloverBountiesCount > 0 ? (
-              <Badge variant="pi">
+              <Badge variant="pi" className="tabular-nums">
                 {grove.metrics.rolloverBountiesCount} Auto-Replant{" "}
                 {grove.metrics.rolloverBountiesCount === 1
                   ? "rollover"
@@ -312,7 +327,8 @@ export default async function PublicGroveDetailPage({ params }: PageProps) {
                 </h2>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Grove coverage is drawn from its Res-8 territory cells. Private
-                  Trees appear only at approximate H3 Res-9 zones.
+                  Trees appear only at approximate H3 Res-9 zones, and the Grove
+                  center stays approximate unless public exact pin is enabled.
                 </p>
               </div>
               <div className="h-72 w-full overflow-hidden rounded-lg border border-border sm:h-80">

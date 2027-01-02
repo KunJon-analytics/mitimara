@@ -24,6 +24,7 @@ import {
   defaultRadius,
   resolveStageFilter,
   resolveTimeRange,
+  resolveTreeViewMode,
 } from "@/lib/trees/map-search-params";
 import { matchesTreeSearchQuery } from "@/lib/trees/map-utils";
 import {
@@ -200,9 +201,14 @@ export function PublicTreesExplorer({
       sortBy,
       radius,
       query,
+      view,
+      zoom,
     },
     updateSearchParams,
   } = useMapSearchParams({ shallow: true });
+  const initialViewMode = resolveTreeViewMode(view, zoom);
+  const initialZoom =
+    typeof zoom === "number" && Number.isFinite(zoom) ? zoom : undefined;
 
   const activeStage = resolveStageFilter(stage, status);
   const activeBountiesOnly = Boolean(bounties);
@@ -464,6 +470,8 @@ export function PublicTreesExplorer({
       hero={hero}
       interactive
       shallow
+      initialViewMode={initialViewMode}
+      initialZoom={initialZoom}
     />
   );
 }

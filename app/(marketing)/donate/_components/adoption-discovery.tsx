@@ -60,7 +60,7 @@ export function AdoptionDiscovery() {
               className="min-h-11 w-full sm:w-auto sm:self-start"
             >
               <Link href="/trees">
-                <span>
+                <span className="tabular-nums">
                   Adopt a Verified Tree ({treeRange})
                 </span>
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -100,8 +100,10 @@ export function AdoptionDiscovery() {
               size="lg"
               className="min-h-11 w-full sm:w-auto sm:self-start"
             >
-              <Link href="/trees">
-                <span>Adopt a Neighborhood Hex ({hexRange})</span>
+              <Link href="/trees?view=map&zoom=10">
+                <span className="tabular-nums">
+                  Adopt a Neighborhood Hex ({hexRange})
+                </span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>

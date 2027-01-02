@@ -20,6 +20,9 @@ export type SortBy = (typeof sortBy)[number];
 const publicTreeStatuses = ["VERIFYING", "MATURED"] as const;
 export type PublicTreeStatusFilter = (typeof publicTreeStatuses)[number];
 
+const treeViewModes = ["split", "map", "list"] as const;
+export type TreeViewMode = (typeof treeViewModes)[number];
+
 export const livingGridStages = [
   "all",
   "needs_check",
@@ -49,6 +52,8 @@ export const searchParamsParsers = {
   sortBy: parseAsStringLiteral(sortBy).withDefault("newest"),
   radius: parseAsInteger.withDefault(defaultRadius),
   query: parseAsString.withDefault(""),
+  view: parseAsStringLiteral(treeViewModes),
+  zoom: parseAsInteger,
 };
 
 export const searchParamsUrlKeys: UrlKeys<typeof searchParamsParsers> = {
@@ -76,4 +81,13 @@ export function resolveTimeRange(
   range: TimeRangeFilter | null | undefined,
 ): LivingGridTimeRange {
   return range ?? "all";
+}
+
+export function resolveTreeViewMode(
+  view: TreeViewMode | null | undefined,
+  zoom: number | null | undefined,
+): TreeViewMode {
+  if (view) return view;
+  if (typeof zoom === "number" && Number.isFinite(zoom)) return "map";
+  return "split";
 }

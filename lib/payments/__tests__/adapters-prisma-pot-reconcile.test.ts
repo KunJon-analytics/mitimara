@@ -374,40 +374,52 @@ describe("reconcileUncreditedPots", () => {
 
   it("rolls back without stamping potCreditedAt when there are no open pots", async () => {
     const prisma = createFakePrisma();
-    prisma.payment.findMany.mockResolvedValueOnce([
-      {
-        paymentId: "pay-no-pots",
-        type: "DONATE",
-        amount: 10,
-        purposeId: "user-1",
-      },
-    ]);
-    prisma.payment.findUnique.mockResolvedValueOnce(
-      eligiblePayment({
-        paymentId: "pay-no-pots",
-        type: "DONATE",
-        amount: 10,
-        purposeId: "user-1",
-      }),
-    );
-    prisma.pot.findMany.mockResolvedValueOnce([]);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      prisma.payment.findMany.mockResolvedValueOnce([
+        {
+          paymentId: "pay-no-pots",
+          type: "DONATE",
+          amount: 10,
+          purposeId: "user-1",
+        },
+      ]);
+      prisma.payment.findUnique.mockResolvedValueOnce(
+        eligiblePayment({
+          paymentId: "pay-no-pots",
+          type: "DONATE",
+          amount: 10,
+          purposeId: "user-1",
+        }),
+      );
+      prisma.pot.findMany.mockResolvedValueOnce([]);
 
-    const result = await reconcileUncreditedPots(
-      prisma as unknown as PrismaClient,
-      {
-        localBountyTax: 0.1,
-        graceMinutes: GRACE_MINUTES,
-        now: () => NOW,
-      },
-    );
+      const result = await reconcileUncreditedPots(
+        prisma as unknown as PrismaClient,
+        {
+          localBountyTax: 0.1,
+          graceMinutes: GRACE_MINUTES,
+          now: () => NOW,
+        },
+      );
 
-    expect(result).toEqual({
-      creditedCount: 0,
-      totalCreditedPi: 0,
-      skippedCount: 1,
-    });
-    expect(prisma.payment.updateMany).not.toHaveBeenCalled();
-    expect(prisma.pot.updateMany).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        creditedCount: 0,
+        totalCreditedPi: 0,
+        skippedCount: 1,
+      });
+      expect(prisma.payment.updateMany).not.toHaveBeenCalled();
+      expect(prisma.pot.updateMany).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledWith(
+        "[payments] pot reconcile row failed",
+        { paymentId: "pay-no-pots" },
+        expect.objectContaining({
+          message: "No open pots available to reconcile payment pay-no-pots",
+        }),
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it("isolates per-row errors so a poison row never aborts the sweep", async () => {

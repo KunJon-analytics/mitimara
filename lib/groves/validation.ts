@@ -411,7 +411,7 @@ export function validateUpdateGroveInput(
   if (input.isPublicExactPin !== undefined) {
     if (typeof input.isPublicExactPin !== "boolean") {
       return failure(
-        "invalid_name",
+        "invalid_flag",
         "isPublicExactPin must be a boolean.",
         "isPublicExactPin",
       );
@@ -420,7 +420,7 @@ export function validateUpdateGroveInput(
   }
   if (input.isPublic !== undefined) {
     if (typeof input.isPublic !== "boolean") {
-      return failure("invalid_name", "isPublic must be a boolean.", "isPublic");
+      return failure("invalid_flag", "isPublic must be a boolean.", "isPublic");
     }
     update.isPublic = input.isPublic;
   }

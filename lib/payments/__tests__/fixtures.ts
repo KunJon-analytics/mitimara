@@ -464,7 +464,10 @@ export type FakePrisma = {
   };
   adoptionSurvivalReward: {
     createMany: ReturnType<typeof vi.fn>;
+    findUnique: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
   };
+  $queryRaw: ReturnType<typeof vi.fn>;
   $transaction: ReturnType<typeof vi.fn>;
   transactionCalls: unknown[];
 };
@@ -534,6 +537,8 @@ export function createFakePrisma(): FakePrisma {
     },
     adoptionSurvivalReward: {
       createMany: mockAsync<{ count: number }>({ count: 0 }),
+      findUnique: mockAsync<unknown>(null),
+      updateMany: mockAsync<{ count: number }>({ count: 1 }),
     },
   };
   const transactionCalls: unknown[] = [];
@@ -544,7 +549,8 @@ export function createFakePrisma(): FakePrisma {
     }
     return (fn as (tx: typeof delegates) => Promise<unknown>)(delegates);
   });
-  return { ...delegates, $transaction, transactionCalls };
+  const $queryRaw = mockAsync<unknown[]>([]);
+  return { ...delegates, $queryRaw, $transaction, transactionCalls };
 }
 
 export function setupStores(

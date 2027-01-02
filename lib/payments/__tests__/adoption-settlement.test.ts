@@ -351,6 +351,47 @@ describe("completeU2A for ADOPT_TREE", () => {
     });
     expect([...harness.stores.adoptionRewards.values()]).toHaveLength(0);
   });
+
+  it.each(["FLAGGED", "archived"] as const)(
+    "activates cleanly with 100%% to open pots and zero rewards when the tree becomes unadoptable (%s) between approval and completion",
+    async (kind) => {
+      const adoption = makeTreeAdoption({
+        tree: {
+          ...makeTreeAdoption().tree,
+          ...(kind === "FLAGGED"
+            ? { status: "FLAGGED" }
+            : { archivedAt: NOW }),
+        },
+      });
+      const { harness } = completionHarness({
+        payment: {
+          paymentId: "pay-adopt",
+          type: "ADOPT_TREE",
+          amount: 2,
+          purposeId: "adoption-1",
+        },
+        seed: {
+          treeAdoptions: [adoption],
+          users: adoptionUsers(),
+        },
+      });
+
+      await expect(
+        harness.settlement.completeU2A(CALLER, {
+          paymentId: "pay-adopt",
+          txid: "abc123",
+        }),
+      ).resolves.toMatchObject({ ok: true, alreadyCompleted: false });
+
+      expect(harness.stores.treeAdoptions.get("adoption-1")).toMatchObject({
+        status: "ACTIVE",
+        paymentId: "pay-adopt",
+        potSharePi: 2,
+        escrowSharePi: 0,
+      });
+      expect([...harness.stores.adoptionRewards.values()]).toHaveLength(0);
+    },
+  );
 });
 
 describe("completeU2A and cancelU2A for ADOPT_HEX", () => {
@@ -762,5 +803,79 @@ describe("claimAdoptionBonus and ADOPTION_BONUS payout", () => {
     const second = await workers.payout(request, replaySteps);
     expect(second.outcome).toBe("already_paid");
     expect(second.paymentId).toBe(first.paymentId);
+  });
+
+  it("restores a CLAIMED adoption bonus to CLAIMABLE when its ADOPTION_BONUS payout is cancelled after a submit failure", async () => {
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: {
+        users: adoptionUsers(),
+        adoptionRewards: [
+          makeAdoptionReward({
+            status: "CLAIMED",
+            claimedAt: NOW,
+          }),
+        ],
+      },
+    });
+    const workers = createPaymentWorkers(harness.deps);
+    const request: PayoutRequest = {
+      amount: 0.9,
+      memo: "MitiMara Adoption Survival Bonus",
+      purpose: "adoption-reward-1",
+      uid: CALLER.uid,
+      type: "ADOPTION_BONUS",
+    };
+    harness.piPayouts.failNext("submitPayment", new Error("Pi submit exploded"));
+    const steps = createSimulatedStepPort({ events: harness.events });
+
+    await expect(workers.payout(request, steps)).rejects.toThrow(
+      /Pi submit exploded/,
+    );
+
+    expect(harness.stores.adoptionRewards.get("adoption-reward-1")).toMatchObject(
+      {
+        status: "CLAIMABLE",
+        claimedAt: null,
+      },
+    );
+    const retry = await harness.settlement.claimAdoptionBonus(
+      ADOPTER_CALLER,
+      "adoption-reward-1",
+    );
+    expect(retry).toMatchObject({ ok: true, rewardId: "adoption-reward-1" });
+  });
+
+  it("does not restore a CLAIMED adoption bonus while another active ADOPTION_BONUS payment exists", async () => {
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: {
+        users: adoptionUsers(),
+        adoptionRewards: [
+          makeAdoptionReward({
+            status: "CLAIMED",
+            claimedAt: NOW,
+          }),
+        ],
+        payments: [
+          makeStoredPayment({
+            paymentId: "pay-bonus-other",
+            type: "ADOPTION_BONUS",
+            purposeId: "adoption-reward-1",
+            amount: 0.9,
+            status: "INITIALIZED",
+          }),
+        ],
+      },
+    });
+
+    await expect(
+      harness.stores.ports.adoptions.restoreAdoptionBonusClaim(
+        "adoption-reward-1",
+      ),
+    ).resolves.toEqual({ restored: false });
+    expect(harness.stores.adoptionRewards.get("adoption-reward-1")).toMatchObject(
+      { status: "CLAIMED", claimedAt: NOW },
+    );
   });
 });

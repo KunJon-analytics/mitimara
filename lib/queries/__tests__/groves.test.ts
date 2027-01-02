@@ -1,7 +1,8 @@
-import { latLngToCell } from "h3-js";
+import { cellToLatLng, latLngToCell } from "h3-js";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  queryGroveAccessBySlug,
   queryGroveAuditPackBySlug,
   queryPublicGroveBySlug,
   queryPublicGroves,
@@ -9,6 +10,7 @@ import {
   querySponsorGroveDashboard,
   queryUserGroves,
 } from "@/lib/queries/groves";
+import { buildPublicListingOrFilter } from "@/lib/queries/trees/shared";
 
 const CREATED = new Date("2027-01-01T00:00:00.000Z");
 const UPDATED = new Date("2027-01-02T00:00:00.000Z");
@@ -190,7 +192,7 @@ describe("Grove queries", () => {
     const result = await queryGroveAuditPackBySlug(db, "lagos-canopy");
     expect(result).not.toBeNull();
     expect(result!.isPublic).toBe(true);
-    expect(result!.sponsorUserId).toBe("sponsor-1");
+    expect("sponsorUserId" in result!).toBe(false);
     expect(result!.pack.geojson.features).toHaveLength(1);
     expect(
       result!.pack.geojson.features[0]!.properties.coordinatePrecision,
@@ -207,5 +209,128 @@ describe("Grove queries", () => {
     expect(sitemapDb.grove.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: 25, where: { isPublic: true } }),
     );
+  });
+
+  it("filters public Grove Trees with the public listing visibility predicate and hides draft PLANTED Trees", async () => {
+    const draftTree = {
+      ...rawGrove().trees[0],
+      id: "tree-draft",
+      status: "PLANTED",
+      isAuthentic: false,
+    };
+    const flaggedTree = {
+      ...rawGrove().trees[0],
+      id: "tree-flagged",
+      status: "FLAGGED",
+      isAuthentic: false,
+    };
+    const db = createDb(
+      rawGrove({ trees: [rawGrove().trees[0], draftTree, flaggedTree] }),
+    );
+
+    const detail = await queryPublicGroveBySlug(db, "lagos-canopy");
+    expect(detail).not.toBeNull();
+    expect(detail!.trees.map((tree) => tree.id)).toEqual(["tree-private"]);
+    expect(detail!.metrics.submittedTrees).toBe(1);
+    expect(db.grove.findUnique).toHaveBeenCalledWith({
+      where: { slug: "lagos-canopy" },
+      select: expect.objectContaining({
+        trees: expect.objectContaining({
+          where: { archivedAt: null, OR: buildPublicListingOrFilter() },
+        }),
+      }),
+    });
+
+    const summaryDb = createDb(
+      rawGrove({ trees: [rawGrove().trees[0], draftTree] }),
+    );
+    const summaries = await queryPublicGroves(summaryDb);
+    expect(summaries[0]!.metrics.submittedTrees).toBe(1);
+    expect(summaryDb.grove.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          trees: expect.objectContaining({
+            where: { archivedAt: null, OR: buildPublicListingOrFilter() },
+          }),
+        }),
+      }),
+    );
+
+    const audit = await queryGroveAuditPackBySlug(db, "lagos-canopy");
+    expect(audit!.pack.geojson.features.map((f) => f.properties.treeId)).toEqual(
+      ["tree-private"],
+    );
+
+    const dashboardDb = createDb(
+      rawGrove({ trees: [rawGrove().trees[0], draftTree] }),
+    );
+    const dashboard = await querySponsorGroveDashboard(
+      dashboardDb,
+      "lagos-canopy",
+      { id: "sponsor-1" },
+    );
+    expect(dashboard!.trees.map((tree) => tree.id)).toEqual([
+      "tree-private",
+      "tree-draft",
+    ]);
+    expect(dashboardDb.grove.findUnique).toHaveBeenCalledWith({
+      where: { slug: "lagos-canopy" },
+      select: expect.objectContaining({
+        trees: expect.objectContaining({
+          where: { archivedAt: null },
+        }),
+      }),
+    });
+  });
+
+  it("derives approximate Res-8 Grove centers when isPublicExactPin is false and omits sponsorUserId from public props", async () => {
+    const rawLat = 10.123456;
+    const rawLng = 20.654321;
+    const [centroidLat, centroidLng] = cellToLatLng("882a100d29fffff");
+    const db = createDb(
+      rawGrove({
+        isPublicExactPin: false,
+        centerLatitude: rawLat,
+        centerLongitude: rawLng,
+      }),
+    );
+
+    const grove = await queryPublicGroveBySlug(db, "lagos-canopy");
+    expect(grove).not.toBeNull();
+    expect(grove!.centerPrecision).toBe("h3_res8_approximate");
+    expect(grove!.centerLatitude).toBeCloseTo(centroidLat, 10);
+    expect(grove!.centerLongitude).toBeCloseTo(centroidLng, 10);
+    expect(JSON.stringify(grove)).not.toContain(String(rawLat));
+    expect(JSON.stringify(grove)).not.toContain(String(rawLng));
+    expect("sponsorUserId" in grove!).toBe(false);
+
+    const summaries = await queryPublicGroves(db);
+    expect(summaries[0]!.centerPrecision).toBe("h3_res8_approximate");
+    expect("sponsorUserId" in summaries[0]!).toBe(false);
+    expect(JSON.stringify(summaries)).not.toContain("sponsor-1");
+
+    const audit = await queryGroveAuditPackBySlug(db, "lagos-canopy");
+    expect(audit!.pack.grove.centerPrecision).toBe("h3_res8_approximate");
+    expect(audit!.pack.grove.centerLatitude).toBeCloseTo(centroidLat, 10);
+    expect(audit!.pack.grove.centerLongitude).toBeCloseTo(centroidLng, 10);
+    expect(JSON.stringify(audit!.pack)).not.toContain(String(rawLat));
+    expect(JSON.stringify(audit!.pack)).not.toContain(String(rawLng));
+  });
+
+  it("loads lightweight Grove access metadata for authz before building an audit pack", async () => {
+    const db = createDb(rawGrove());
+    await expect(queryGroveAccessBySlug(db, "lagos-canopy")).resolves.toEqual({
+      isPublic: true,
+      sponsorUserId: "sponsor-1",
+    });
+    expect(db.grove.findUnique).toHaveBeenCalledWith({
+      where: { slug: "lagos-canopy" },
+      select: { isPublic: true, sponsorUserId: true },
+    });
+
+    const missing = createDb(null);
+    await expect(
+      queryGroveAccessBySlug(missing, "missing"),
+    ).resolves.toBeNull();
   });
 });

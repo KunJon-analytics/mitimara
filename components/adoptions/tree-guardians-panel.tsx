@@ -2,8 +2,10 @@
 
 import { Sprout, TreeDeciduous } from "lucide-react";
 
+import useCurrentSession from "@/components/providers/session-provider";
 import { ProofCardShareButton } from "@/components/share/proof-card-share-button";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { SurvivalStage } from "@/lib/adoptions/types";
 import { formatDate, formatPi } from "@/lib/app/format";
@@ -64,6 +66,9 @@ export function TreeGuardiansPanel({
   countryCode,
   className,
 }: TreeGuardiansPanelProps) {
+  const { session } = useCurrentSession();
+  const isSelfPlanter = session.isLoggedIn && session.id === planterId;
+
   return (
     <Card
       className={cn(
@@ -230,21 +235,42 @@ export function TreeGuardiansPanel({
 
         <div className="flex flex-col gap-2">
           {isAdoptable ? (
-            <AdoptTreeSheet
-              treeId={treeId}
-              treeName={treeName}
-              planterId={planterId}
-              remainingStages={remainingStages}
-              isAdoptable={isAdoptable}
-              triggerLabel={
-                summary.activeCount === 0
-                  ? "Be the first Guardian"
-                  : "Adopt this Tree"
-              }
-              triggerVariant="pi"
-              zoneCode={zoneCode}
-              countryCode={countryCode}
-            />
+            isSelfPlanter ? (
+              <div className="flex flex-col gap-1.5">
+                <Button
+                  type="button"
+                  variant="pi"
+                  className="min-h-11 w-full sm:w-auto"
+                  disabled
+                >
+                  <TreeDeciduous className="size-4" aria-hidden="true" />
+                  <span>
+                    {summary.activeCount === 0
+                      ? "Be the first Guardian"
+                      : "Adopt this Tree"}
+                  </span>
+                </Button>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Planters cannot adopt their own tree.
+                </p>
+              </div>
+            ) : (
+              <AdoptTreeSheet
+                treeId={treeId}
+                treeName={treeName}
+                planterId={planterId}
+                remainingStages={remainingStages}
+                isAdoptable={isAdoptable}
+                triggerLabel={
+                  summary.activeCount === 0
+                    ? "Be the first Guardian"
+                    : "Adopt this Tree"
+                }
+                triggerVariant="pi"
+                zoneCode={zoneCode}
+                countryCode={countryCode}
+              />
+            )
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
               This Tree is not open for adoption right now.

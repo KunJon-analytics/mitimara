@@ -25,6 +25,7 @@ import {
 import { adoptionConfig } from "@/config/rules";
 import { siteConfig } from "@/config/site";
 import { usePiPayment } from "@/hooks/use-pi-payment";
+import { buildAdoptionProofIdentity } from "@/lib/adoptions/share-identity";
 import { formatPi } from "@/lib/app/format";
 import { postJson } from "@/lib/http/post-json";
 import { formatPiForMemo } from "@/lib/payments/rules/memos";
@@ -66,6 +67,7 @@ type SubmittedHexAdoption = {
   adoptionId: string;
   amountPi: number;
   dedication: string | null;
+  isAnonymous: boolean;
 };
 
 export function AdoptHexSheet(props: AdoptHexSheetProps) {
@@ -173,6 +175,7 @@ function AdoptHexSheetForm({
       adoptionId: draft.adoptionId,
       amountPi: draft.amountPi,
       dedication: dedicationValue,
+      isAnonymous,
     });
     void payment.startPayment(
       () => ({
@@ -257,12 +260,20 @@ function AdoptHexSheetForm({
                 h3Res8={h3Res8}
                 label={`${zoneLabel} neighborhood hex`}
                 guardianName={
-                  session.username ? `@${session.username}` : null
+                  buildAdoptionProofIdentity({
+                    isAnonymous: submitted.isAnonymous,
+                    username: session.username,
+                  }).guardianName
                 }
                 dedication={submitted.dedication}
                 isPublicExactPin={false}
                 zoneCode={zoneLabel}
-                referrerUsername={session.username ?? null}
+                referrerUsername={
+                  buildAdoptionProofIdentity({
+                    isAnonymous: submitted.isAnonymous,
+                    username: session.username,
+                  }).referrerUsername
+                }
                 className="min-h-11 flex-1"
               />
               <SheetClose asChild>
@@ -300,7 +311,10 @@ function AdoptHexSheetForm({
                 label="Hex adoption amount presets"
               />
               <Field>
-                <FieldLabel htmlFor={`hex-adoption-amount-${h3Res8}`}>
+                <FieldLabel
+                  htmlFor={`hex-adoption-amount-${h3Res8}`}
+                  className="tabular-nums"
+                >
                   Custom amount ({adoptionConfig.hexMinPi} to{" "}
                   {adoptionConfig.hexMaxPi} Pi)
                 </FieldLabel>
@@ -393,7 +407,9 @@ function AdoptHexSheetForm({
                     <span>Opening Pi Wallet...</span>
                   </>
                 ) : amountValid ? (
-                  <span>Adopt Hex for {formatPi(amountPi)} Pi</span>
+                  <span className="tabular-nums">
+                    Adopt Hex for {formatPi(amountPi)} Pi
+                  </span>
                 ) : (
                   <span>Enter an amount</span>
                 )}

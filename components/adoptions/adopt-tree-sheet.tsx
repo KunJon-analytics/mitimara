@@ -27,6 +27,7 @@ import { adoptionConfig } from "@/config/rules";
 import { siteConfig } from "@/config/site";
 import { usePiPayment } from "@/hooks/use-pi-payment";
 import { computeTreeAdoptionSplit } from "@/lib/adoptions/rules";
+import { buildAdoptionProofIdentity } from "@/lib/adoptions/share-identity";
 import type { SurvivalStage } from "@/lib/adoptions/types";
 import { formatPi } from "@/lib/app/format";
 import { postJson } from "@/lib/http/post-json";
@@ -83,6 +84,7 @@ type SubmittedTreeAdoption = {
   adoptionId: string;
   amountPi: number;
   dedication: string | null;
+  isAnonymous: boolean;
 };
 
 export function AdoptTreeSheet(props: AdoptTreeSheetProps) {
@@ -95,6 +97,25 @@ export function AdoptTreeSheet(props: AdoptTreeSheetProps) {
         variant={props.triggerVariant ?? "pi"}
         className="min-h-11"
       />
+    );
+  }
+
+  if (session.id === props.planterId) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Button
+          type="button"
+          variant={props.triggerVariant ?? "pi"}
+          className="min-h-11 w-full sm:w-auto"
+          disabled
+        >
+          <TreeDeciduous className="size-4" aria-hidden="true" />
+          <span>{props.triggerLabel ?? DEFAULT_TRIGGER_LABEL}</span>
+        </Button>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {SELF_ADOPTION_MESSAGE}
+        </p>
+      </div>
     );
   }
 
@@ -205,6 +226,7 @@ function AdoptTreeSheetForm({
       adoptionId: draft.adoptionId,
       amountPi: draft.amountPi,
       dedication: dedicationValue,
+      isAnonymous,
     });
     void payment.startPayment(
       () => ({
@@ -289,13 +311,21 @@ function AdoptTreeSheetForm({
                 treeId={treeId}
                 label={treeName}
                 guardianName={
-                  session.username ? `@${session.username}` : null
+                  buildAdoptionProofIdentity({
+                    isAnonymous: submitted.isAnonymous,
+                    username: session.username,
+                  }).guardianName
                 }
                 dedication={submitted.dedication}
                 isPublicExactPin={false}
                 zoneCode={zoneCode}
                 countryCode={countryCode}
-                referrerUsername={session.username ?? null}
+                referrerUsername={
+                  buildAdoptionProofIdentity({
+                    isAnonymous: submitted.isAnonymous,
+                    username: session.username,
+                  }).referrerUsername
+                }
                 className="min-h-11 flex-1"
               />
               <SheetClose asChild>
@@ -349,7 +379,10 @@ function AdoptTreeSheetForm({
                 label="Tree adoption amount presets"
               />
               <Field>
-                <FieldLabel htmlFor={`tree-adoption-amount-${treeId}`}>
+                <FieldLabel
+                  htmlFor={`tree-adoption-amount-${treeId}`}
+                  className="tabular-nums"
+                >
                   Custom amount ({adoptionConfig.treeMinPi} to{" "}
                   {adoptionConfig.treeMaxPi} Pi)
                 </FieldLabel>
@@ -495,7 +528,7 @@ function AdoptTreeSheetForm({
                     <span>Opening Pi Wallet...</span>
                   </>
                 ) : amountValid ? (
-                  <span>
+                  <span className="tabular-nums">
                     Adopt Tree for {formatPi(amountPi)} Pi
                   </span>
                 ) : (
