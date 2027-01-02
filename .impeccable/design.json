@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T00:00:00Z",
+  "generatedAt": "2027-01-02T00:00:00Z",
   "title": "Design System: MitiMara — Botanical Monograph",
   "extensions": {
     "colorMeta": {
@@ -248,7 +248,7 @@
   ],
   "narrative": {
     "northStar": "The Botanical Monograph",
-    "overview": "MitiMara's interface is an editorial field ledger for verifiable reforestation on Pi Mainnet. It pairs an expressive Source Serif 4 display voice with a calm, highly legible Barlow interface face, an asymmetric 12-column bento rhythm, and a single committed deep-canopy focal panel. Light mode is Herbarium Warmth (warm paper canvas #F8F5EE, crisp white cards #FFFFFF, deep forest-green primary #174B36, warm Pi ochre #9A5B13); dark mode is Deep Canopy Night (green-black canvas #101311, softly raised cards #181D1A, living emerald primary #52D18A, bright Pi gold #F2B84B). Both themes share one semantic HSL token layer in app/globals.css and adapt every header, footer, dock, drawer, sheet, dialog, form, and workspace surface while the committed canopy Growth Rings panel and code blocks stay deep green in both modes.",
+    "overview": "MitiMara is an editorial field ledger for verifiable reforestation on Pi Mainnet. It pairs an expressive Source Serif 4 display voice with a calm, highly legible Barlow UI face, an asymmetric 12-column bento rhythm, and one committed deep-canopy focal panel. Light mode is Herbarium Warmth (warm paper grounds, crisp white cards, forest-green ink); dark mode is Deep Canopy Night (deep green-black grounds, softly raised cards, living emerald accents). Every surface adapts cleanly between the two through a single semantic HSL token layer in app/globals.css.\n\nThe design system replaces the former Depot transit-blind costume and the dual public/workspace legacy style forks. It prioritizes clear Light/Dark separation, reusable shadcn/ui composition, phone-first clarity in Pi Browser, and a low-bandwidth budget (two font families, a CSS-masked logo, zero new dependencies).",
     "keyCharacteristics": [
       "Source Serif 4 editorial display headings paired with sentence-case Barlow UI, labels, and body copy",
       "One unified semantic HSL token system in app/globals.css (:root Herbarium Warmth and .dark Deep Canopy Night)",
@@ -261,22 +261,22 @@
     "rules": [
       {
         "name": "The One-Token-System Rule",
-        "body": "Every route and component reads the same semantic HSL tokens in app/globals.css. Light mode is Herbarium Warmth; dark mode is Deep Canopy Night. Never reintroduce hardcoded hexes, --depot-* variables, or manual dark: color overrides in product UI.",
+        "body": "Every route and component reads the same semantic HSL tokens. Never reintroduce hardcoded hexes, --depot-* variables, or manual dark: color overrides in product UI.",
         "section": "colors"
       },
       {
         "name": "The Committed-Canopy Rule",
-        "body": "One focal panel per page may commit to bg-canopy text-canopy-foreground in both themes (Growth Rings card or code blocks). Every other surface follows the active theme.",
+        "body": "One focal panel per page may commit to bg-canopy text-canopy-foreground in both themes. Every other surface follows the active Light/Dark theme.",
         "section": "colors"
       },
       {
         "name": "The Flat-Hairline Rule",
-        "body": "Hierarchy comes from 1px semantic borders, token tint fills, and typographic scale. Cards, menus, inputs, and buttons carry zero drop shadows or backdrop-blur glassmorphism.",
+        "body": "Flat hairline borders (border border-border) with no soft drop shadows on cards, menus, or buttons and no backdrop-blur glassmorphism. Overlay scrims use semantic bg-canopy/75.",
         "section": "elevation"
       },
       {
         "name": "The 2-of-3 Quorum Rule",
-        "body": "Verification progress is rendered as a flat rounded horizontal track with a crisp bg-pi quorum tick marker, never a stitched seam or skewed banner.",
+        "body": "Verification progress is rendered as a flat rounded-full h-2.5 track with a crisp bg-pi ring-2 ring-card quorum tick marker, never a stitched seam or skewed banner.",
         "section": "components"
       },
       {
@@ -287,23 +287,25 @@
     ],
     "dos": [
       "Do use semantic tokens (bg-background, text-foreground, bg-card, border-border, bg-canopy, text-canopy-foreground, bg-pi, text-pi-foreground, bg-pi-soft, status tokens) exclusively in components.",
-      "Do preserve GLOSSARY.md terminology in technical docs and /docs/*, while keeping Layer 1 public pages, blogs, and default Mara answers in plain everyday English.",
-      "Do keep numeric balances, counts, dates, and percentages in tabular-nums.",
-      "Do use PaymentButton (purpose=\"donate\" / \"subscribe\") for working Pi actions on public surfaces.",
+      "Do keep literal hex values strictly to the four exemptions where CSS variables cannot apply: MapLibre WebGL paint definitions (config/map.ts, lib/trees/map-utils.ts, components/trees/trees-map-layers.ts, components/trees/living-grid-layers.ts), Satori OG templates (app/api/og/*), standalone error fallback (app/global-error.tsx), and viewport themeColor metadata (app/layout.tsx).",
+      "Do keep long-form copy aligned to GLOSSARY.md terms and use Layer 1 plain English on public pages, blogs, and default Mara answers.",
+      "Do use tabular-nums for live counts, Pi balances, dates, and percentages.",
       "Do compose shadcn primitives (Empty, Field, SegmentedControl, Alert, Badge, Tabs, Dialog, Sheet, Drawer) instead of hand-rolled divs.",
-      "Do honor prefers-reduced-motion: reduce through the targeted calm rule html { scroll-behavior: auto; } that preserves color/opacity feedback while disabling smooth scrolling.",
-      "Do keep components/ui/__tests__/overlay-overflow.test.ts and components/content/__tests__/readability.test.ts passing as permanent regression guards."
+      "Do keep components/ui/__tests__/overlay-overflow.test.ts and components/content/__tests__/readability.test.ts green as permanent regression guards."
     ],
     "donts": [
-      "Don't place kickers, pill badges, or eyebrow labels above <h1> or section headings.",
-      "Don't use gradient text (bg-clip-text text-transparent), soft drop shadows, translucent glassmorphism, or forced dark chrome in Light mode / white heroes in Dark mode.",
-      "Don't use hardcoded hex values, --depot-* variables/classes, or manual dark: color overrides in product UI.",
-      "Don't use uppercase condensed display type for public or workspace headings.",
-      "Don't drop below text-xs (12px).",
-      "Don't substitute Unicode emoji for UI icons—use lucide-react icons consistently.",
-      "Don't ship dead \"Coming Soon\" buttons, stale Testnet copy, fabricated testimonials, or unverified metrics.",
-      "Don't change existing URLs or add dependencies during design migration slices.",
-      "Don't pass user-supplied MDX content into CustomMDX while blockJS: false is enabled for trusted static content/**/*.mdx interpolation."
+      "Don't place eyebrow labels, kicker pills, or badge rows above <h1> or section headings.",
+      "Don't use gradient text, soft drop shadows, glassmorphism, hardcoded hexes, --depot-* classes, or manual dark: color overrides in product UI.",
+      "Don't use uppercase condensed display type for workspace or public headings.",
+      "Don't drop below text-xs (12px) anywhere.",
+      "Don't substitute Unicode emoji for lucide-react icons.",
+      "Don't ship dead \"Coming Soon\" buttons, stale Testnet copy, fake metrics, or fabricated testimonials.",
+      "Don't change existing URLs or dependency manifests as part of design migration slices."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "c94c92224a05a70abfbe2a4141f5dea2fdbcd042ed7653eba491bb051d8e424b"
   }
 }

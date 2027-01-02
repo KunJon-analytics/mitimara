@@ -233,6 +233,14 @@ describe("buildLlmsTxt Phase 5 rules", () => {
     );
   });
 
+  it("keeps the KYC guardrail and roadmap boundary alongside Release 3 rules", () => {
+    expect(text).toContain(
+      "Pi KYC proves personhood, not honesty or proximity",
+    );
+    expect(text).toContain("Planned roadmap (not live yet)");
+    expect(text).toContain("waste, water, and cleanup");
+  });
+
   it("flags Pi.Ads as feature-flagged and pending Pi Core Team approval", () => {
     expect(text).toContain("PI_ADS_ENABLED");
     expect(text).toContain("NEXT_PUBLIC_PI_ADS_ENABLED");
