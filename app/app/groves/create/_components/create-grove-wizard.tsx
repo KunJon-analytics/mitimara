@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { groveConfig } from "@/config/rules";
-import { canCreateGrove, normalizeGroveSlug, validateGroveSlug } from "@/lib/groves/validation";
+import { canCreateGrove, normalizeGroveSlug, validateGroveSlug } from "@/lib/groves/slug";
 import useProfile from "@/hooks/queries/use-profile";
 
 function WizardLoading() {
