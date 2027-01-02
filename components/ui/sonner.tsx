@@ -26,6 +26,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
         right: 16,
       }}
       className="toaster group font-sans"
+      style={
+        {
+          "--normal-bg": "hsl(var(--card))",
+          "--normal-text": "hsl(var(--card-foreground))",
+          "--normal-border": "hsl(var(--border))",
+          "--border-radius": "0.75rem",
+        } as React.CSSProperties
+      }
       icons={{
         success: <CheckCircle2 className="size-4" aria-hidden="true" />,
         error: <CircleAlert className="size-4" aria-hidden="true" />,

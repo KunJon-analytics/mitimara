@@ -432,65 +432,65 @@ function CreateGroveForm({ accessToken }: { accessToken: string }) {
             </div>
 
             <div className="flex flex-col gap-3">
-              <div className="flex min-h-11 items-start gap-3 rounded-lg border border-border bg-background p-3 text-sm">
-                <input
-                  id="grove-public-exact-pin"
-                  type="checkbox"
-                  checked={isPublicExactPin}
-                  onChange={(event) =>
-                    setIsPublicExactPin(event.target.checked)
-                  }
-                  disabled={isPending}
-                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                />
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <label
-                    htmlFor="grove-public-exact-pin"
-                    className="cursor-pointer font-medium leading-snug text-foreground"
-                  >
+              <div className="flex min-h-11 items-start gap-2 rounded-lg border border-border bg-background p-3 text-sm">
+                <label
+                  htmlFor="grove-public-exact-pin"
+                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-3"
+                >
+                  <input
+                    id="grove-public-exact-pin"
+                    type="checkbox"
+                    checked={isPublicExactPin}
+                    onChange={(event) =>
+                      setIsPublicExactPin(event.target.checked)
+                    }
+                    disabled={isPending}
+                    className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  />
+                  <span className="font-medium leading-snug text-foreground">
                     Show the Grove center as a public exact pin
-                  </label>
-                  <InfoPopover
-                    label="About Grove pin privacy"
-                    title="Grove pin privacy"
-                    align="start"
-                  >
-                    <p>
-                      Planters&apos; private Trees always keep H3 Res-9
-                      privacy, even when the Grove center is public.
-                    </p>
-                  </InfoPopover>
-                </div>
+                  </span>
+                </label>
+                <InfoPopover
+                  label="About Grove pin privacy"
+                  title="Grove pin privacy"
+                  align="start"
+                >
+                  <p>
+                    Planters&apos; private Trees always keep H3 Res-9 privacy,
+                    even when the Grove center is public.
+                  </p>
+                </InfoPopover>
               </div>
 
-              <div className="flex min-h-11 items-start gap-3 rounded-lg border border-border bg-background p-3 text-sm">
-                <input
-                  id="grove-public-listing"
-                  type="checkbox"
-                  checked={isPublic}
-                  onChange={(event) => setIsPublic(event.target.checked)}
-                  disabled={isPending}
-                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                />
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <label
-                    htmlFor="grove-public-listing"
-                    className="cursor-pointer font-medium leading-snug text-foreground"
-                  >
+              <div className="flex min-h-11 items-start gap-2 rounded-lg border border-border bg-background p-3 text-sm">
+                <label
+                  htmlFor="grove-public-listing"
+                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-3"
+                >
+                  <input
+                    id="grove-public-listing"
+                    type="checkbox"
+                    checked={isPublic}
+                    onChange={(event) => setIsPublic(event.target.checked)}
+                    disabled={isPending}
+                    className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm border border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  />
+                  <span className="font-medium leading-snug text-foreground">
                     List this Grove publicly
-                  </label>
-                  <InfoPopover
-                    label="About public Grove listings"
-                    title="Public Grove listing"
-                    align="start"
-                  >
-                    <p>
-                      Public Groves appear in the Sponsor Groves directory with
-                      a public audit pack. Private Groves stay visible only to
-                      you and Admins.
-                    </p>
-                  </InfoPopover>
-                </div>
+                  </span>
+                </label>
+                <InfoPopover
+                  label="About public Grove listings"
+                  title="Public Grove listing"
+                  align="start"
+                >
+                  <p>
+                    Public Groves appear in the Sponsor Groves directory with a
+                    public audit pack. Private Groves stay visible only to you
+                    and Admins.
+                  </p>
+                </InfoPopover>
               </div>
             </div>
 

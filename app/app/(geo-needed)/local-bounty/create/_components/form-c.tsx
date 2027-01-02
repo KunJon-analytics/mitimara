@@ -290,6 +290,9 @@ export function FormC({ groveId }: { groveId?: string }) {
                       >
                         Sweep unused survival funds to the global Planter / Verifier Rewards Pot
                       </FormLabel>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Unchecked: empty survival tranches auto-roll into a tax-exempt replant bounty. Checked: sweep to the global pool.
+                      </p>
                     </div>
                   </div>
                 </FormItem>

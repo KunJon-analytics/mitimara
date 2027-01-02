@@ -234,6 +234,16 @@ const JuryTab = ({
       assignment.matchesPriorLandmark === false ||
       gpsAccuracyMeters !== null ||
       captureWarnings.length > 0);
+  const hasPoorGpsAccuracy =
+    gpsAccuracyMeters !== null &&
+    gpsAccuracyMeters >
+      verificationV2Config.adaptiveGpsAccuracyThresholdMeters;
+  const forensicWarningCount =
+    (assignment?.aiUnverifiedFlag === true ? 1 : 0) +
+    (assignment?.matchesPriorLandmark === false ? 1 : 0) +
+    (hasPoorGpsAccuracy ? 1 : 0) +
+    captureWarnings.length;
+  const hasWarnings = forensicWarningCount > 0;
 
   if (!canJudge) {
     return (
@@ -496,9 +506,24 @@ const JuryTab = ({
 
           {hasForensicSignals ? (
             <CollapsibleSection
+              key={assignment.assignmentId}
               title="Inspection details"
-              summary="Neutral capture metadata"
-              defaultOpen={false}
+              summary={
+                hasWarnings
+                  ? `${forensicWarningCount} warning${
+                      forensicWarningCount === 1 ? "" : "s"
+                    } flagged — review before voting`
+                  : "Neutral capture metadata"
+              }
+              badge={
+                hasWarnings ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
+                    <AlertTriangle className="size-3" aria-hidden="true" />
+                    Review warnings
+                  </span>
+                ) : undefined
+              }
+              defaultOpen={hasWarnings}
             >
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">

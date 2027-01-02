@@ -60,7 +60,7 @@ export function InfoPopover({
           aria-label={triggerLabel ? undefined : label}
           className={cn(
             "shrink-0 gap-1.5 text-muted-foreground hover:text-foreground",
-            triggerLabel ? "h-7 px-2 text-xs" : "h-6 w-6 p-0",
+            triggerLabel ? "min-h-9 px-2 text-xs" : "size-9 p-0",
           )}
         >
           <CircleHelp
@@ -122,9 +122,13 @@ export function InfoDrawer({
           variant={triggerVariant}
           size={triggerSize}
           aria-label={triggerAriaLabel}
-          className="min-h-9 gap-1.5 text-muted-foreground hover:text-foreground"
+          className="min-h-11 gap-1.5 text-muted-foreground hover:text-foreground sm:min-h-9"
         >
-          <CircleHelp className="size-4" aria-hidden="true" />
+          <CircleHelp
+            className="size-4"
+            aria-hidden="true"
+            data-icon="inline-start"
+          />
           {triggerLabel ?? "How it works"}
         </Button>
       </CredenzaTrigger>

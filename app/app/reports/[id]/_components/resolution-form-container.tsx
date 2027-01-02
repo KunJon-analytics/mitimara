@@ -91,7 +91,12 @@ const ResolutionFormContainer = ({ reportId, treeIsAuthentic }: Props) => {
           </InfoPopover>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {treeIsAuthentic
+            ? "Agreeing rewards the reporter and adjusts planter and verifier points; declining takes no further action."
+            : "Agreeing adjusts planter and verifier points; declining archives the Tree."}
+        </p>
         <ReportResolutionForm reportId={reportId} />
       </CardContent>
     </Card>

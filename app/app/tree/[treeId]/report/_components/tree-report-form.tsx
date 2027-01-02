@@ -156,6 +156,9 @@ export function TreeReportForm({
             {userPolicingPoints === 1 ? "" : "s"} now.
           </p>
         </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Filing costs 1 Policing Point; false reports carry penalties.
+        </p>
       </section>
 
       <Form {...form}>

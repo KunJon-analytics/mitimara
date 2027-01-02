@@ -515,8 +515,14 @@ const PlantTreeForm = ({
 
           {pickerOptions.length > 0 ? (
             <fieldset className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
-              <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold text-foreground">
-                Local Bounty
+              <legend className="sr-only">Local Bounty</legend>
+              <div className="flex items-center gap-1.5 px-1">
+                <span
+                  aria-hidden="true"
+                  className="text-sm font-semibold text-foreground"
+                >
+                  Local Bounty
+                </span>
                 <InfoPopover
                   label="About Local Bounty planting choices"
                   title="Local Bounty planting"
@@ -540,7 +546,7 @@ const PlantTreeForm = ({
                     a Local Bounty.
                   </p>
                 </InfoPopover>
-              </legend>
+              </div>
               <RadioGroup
                 aria-label="Choose a Local Bounty or open-world planting"
                 value={bountyChoice}

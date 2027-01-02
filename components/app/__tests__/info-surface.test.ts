@@ -31,6 +31,11 @@ describe("reusable info surfaces", () => {
     expect(source).toContain("bg-popover");
     expect(source).toContain("bg-card");
     expect(source).toContain("shadow-none");
+    expect(source).toContain("size-9 p-0");
+    expect(source).toContain("min-h-9 px-2 text-xs");
+    expect(source).toContain("min-h-11 gap-1.5");
+    expect(source).toContain("sm:min-h-9");
+    expect(source).toContain('data-icon="inline-start"');
     expect(source).toContain('data-icon={triggerLabel ? "inline-start" : undefined}');
     expect(source).toContain('aria-label={triggerLabel ? undefined : label}');
     expect(source).not.toContain("ContentContainer");
@@ -49,6 +54,10 @@ describe("reusable info surfaces", () => {
     expect(source).toContain("mobileOffset");
 
     expect(source).toContain('className="toaster group font-sans"');
+    expect(source).toContain('"--normal-bg": "hsl(var(--card))"');
+    expect(source).toContain('"--normal-text": "hsl(var(--card-foreground))"');
+    expect(source).toContain('"--normal-border": "hsl(var(--border))"');
+    expect(source).toContain('"--border-radius": "0.75rem"');
     expect(source).toContain("group-[.toaster]:font-sans");
     expect(source).toContain("group-[.toaster]:shadow-none");
     expect(source).toContain("group-[.toaster]:rounded-lg");
@@ -76,6 +85,68 @@ describe("reusable info surfaces", () => {
     expect(source).toContain("animate-spin");
     expect(source).not.toMatch(HEX_COLOR);
     expect(source).not.toMatch(/\bdark:/);
+  });
+
+  it("overrides sonner's injected cascade with unlayered token styles", () => {
+    const css = read("app/globals.css");
+    const start = css.indexOf(
+      "/* Sonner 2 injects unlayered runtime styles",
+    );
+    const end = css.indexOf('@media (min-width: 601px)', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const overrides = css.slice(start, end);
+
+    expect(overrides).toContain("[data-sonner-toaster] {");
+    expect(overrides).toContain("font-family: var(--font-sans)");
+    expect(overrides).toContain('[data-sonner-toast][data-styled="true"] {');
+    expect(overrides).toContain("background: hsl(var(--card))");
+    expect(overrides).toContain("color: hsl(var(--card-foreground))");
+    expect(overrides).toContain("border-color: hsl(var(--border))");
+    expect(overrides).toContain("box-shadow: none");
+    expect(overrides).toContain('border-color: hsl(var(--success) / 0.4)');
+    expect(overrides).toContain('border-color: hsl(var(--destructive) / 0.4)');
+    expect(overrides).toContain('border-color: hsl(var(--warning) / 0.4)');
+    expect(overrides).toContain('border-color: hsl(var(--info) / 0.4)');
+    expect(overrides).toContain(
+      '[data-sonner-toast][data-styled="true"] [data-description]',
+    );
+    expect(overrides).toContain("color: hsl(var(--muted-foreground))");
+    expect(overrides).toContain(
+      '[data-sonner-toast][data-styled="true"] [data-close-button]',
+    );
+    expect(overrides).toContain("background: hsl(var(--accent))");
+    expect(overrides).toContain("color: hsl(var(--foreground))");
+    expect(overrides).not.toMatch(HEX_COLOR);
+    expect(overrides).not.toMatch(/drop-shadow|rgba\(/);
+  });
+
+  it("keeps actionable warnings and decision consequences visible inline", () => {
+    const jury = read(
+      "app/app/(geo-needed)/verify-tree/_components/jury-tab.tsx",
+    );
+    expect(jury).toContain("defaultOpen={hasWarnings}");
+    expect(jury).toContain("Review warnings");
+    expect(jury).not.toContain('summary="Neutral capture metadata"');
+
+    const resolution = read(
+      "app/app/reports/[id]/_components/resolution-form-container.tsx",
+    );
+    expect(resolution).toContain("declining archives the Tree");
+
+    const treeReport = read(
+      "app/app/tree/[treeId]/report/_components/tree-report-form.tsx",
+    );
+    expect(treeReport).toContain(
+      "Filing costs 1 Policing Point; false reports carry penalties.",
+    );
+
+    const formC = read(
+      "app/app/(geo-needed)/local-bounty/create/_components/form-c.tsx",
+    );
+    expect(formC).toContain(
+      "Unchecked: empty survival tranches auto-roll into a tax-exempt replant bounty. Checked: sweep to the global pool.",
+    );
   });
 
   it("removes richColors and redundant toast icons in favor of themed sonner defaults", () => {
