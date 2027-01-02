@@ -385,6 +385,77 @@ export function buildBountyRolloverNotice(input: {
   };
 }
 
+export function buildAdoptedTreeSurvivalNotification(input: {
+  userId: string;
+  adoptionId: string;
+  treeId: string;
+  treeName: string;
+  stage: SurvivalNoticeStage;
+}): NotificationTriggerPayload {
+  const label = survivalStageLabel(input.stage);
+  return {
+    userId: input.userId,
+    type: "ADOPTED_TREE_SURVIVAL",
+    dedupeKey: `adoption-survival:${input.adoptionId}:${input.stage}`,
+    title: `Your adopted tree passed its ${label} check`,
+    body: `"${input.treeName}" reached its ${label} survival milestone. Your adoption escrow bonus is on track.`,
+    subroute: `/trees/${encodeURIComponent(input.treeId)}`,
+    metadata: {
+      adoptionId: input.adoptionId,
+      treeId: input.treeId,
+      treeName: input.treeName,
+      stage: input.stage,
+    },
+  };
+}
+
+export function buildAdoptionBonusAvailableNotification(input: {
+  userId: string;
+  treeId: string;
+  treeName: string;
+  stage: SurvivalNoticeStage;
+  totalBonusPi: number;
+}): NotificationTriggerPayload {
+  const label = survivalStageLabel(input.stage);
+  const amount = input.totalBonusPi.toFixed(2);
+  return {
+    userId: input.userId,
+    type: "ADOPTION_BONUS_AVAILABLE",
+    dedupeKey: `adoption-bonus:${input.treeId}:${input.stage}`,
+    title: "Your adoption survival bonus is ready to claim",
+    body: `Adopters of "${input.treeName}" passed the ${label} check. ${amount} Pi is ready to claim from Rewards.`,
+    subroute: "/app/rewards",
+    metadata: {
+      treeId: input.treeId,
+      treeName: input.treeName,
+      stage: input.stage,
+      totalBonusPi: input.totalBonusPi,
+    },
+  };
+}
+
+export function buildHexAdoptionConfirmedNotification(input: {
+  userId: string;
+  adoptionId: string;
+  h3Res8: string;
+  amountPi: number;
+}): NotificationTriggerPayload {
+  const amount = input.amountPi.toFixed(2);
+  return {
+    userId: input.userId,
+    type: "HEX_ADOPTION_CONFIRMED",
+    dedupeKey: `hex-adoption:${input.adoptionId}`,
+    title: "Your Hex adoption is active",
+    body: `Your ${amount} Pi adoption of cell ${input.h3Res8} is now active.`,
+    subroute: "/trees",
+    metadata: {
+      adoptionId: input.adoptionId,
+      h3Res8: input.h3Res8,
+      amountPi: input.amountPi,
+    },
+  };
+}
+
 export function buildReferralActivatedNotice(input: {
   userId: string;
   referredUserId: string;

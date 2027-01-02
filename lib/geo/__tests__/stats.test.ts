@@ -110,8 +110,15 @@ function makeStatRow(
     survived365Days: counts.survived365Days ?? 0,
     activeBounties: counts.activeBounties ?? 0,
     activeParticipants: counts.activeParticipants ?? 0,
+    hexAdoptions: counts.hexAdoptions ?? 0,
   };
 }
+
+type FakeHexAdoption = {
+  h3Res8: string;
+  status: "PENDING" | "ACTIVE" | "CANCELLED";
+  badgeActive: boolean;
+};
 
 type FakeH3StatsDb = H3StatsDb & {
   trees: FakeTree[];
@@ -124,9 +131,11 @@ function createFakeDb(seed: {
   trees?: FakeTree[];
   bounties?: FakeBounty[];
   stats?: H3CellStatsRow[];
+  hexAdoptions?: FakeHexAdoption[];
 } = {}): FakeH3StatsDb {
   const trees = seed.trees ?? [];
   const bounties = seed.bounties ?? [];
+  const hexAdoptions = seed.hexAdoptions ?? [];
   const rows = new Map<string, H3CellStatsRow>();
   for (const row of seed.stats ?? []) {
     rows.set(statKey(row.resolution, row.h3Index), { ...row });
@@ -267,6 +276,28 @@ function createFakeDb(seed: {
         return { count };
       },
     },
+    hexAdoption: {
+      async findMany(args: { where?: Record<string, unknown> } = {}) {
+        const where = args.where ?? {};
+        return hexAdoptions
+          .filter((adoption) => {
+            if (
+              typeof where.status === "string" &&
+              adoption.status !== where.status
+            ) {
+              return false;
+            }
+            if (
+              typeof where.badgeActive === "boolean" &&
+              adoption.badgeActive !== where.badgeActive
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map((adoption) => ({ h3Res8: adoption.h3Res8 }));
+      },
+    },
   };
 }
 
@@ -279,6 +310,7 @@ function statCounts(row: H3CellStatsRow): H3CellStatsCounts {
     survived365Days: row.survived365Days,
     activeBounties: row.activeBounties,
     activeParticipants: row.activeParticipants,
+    hexAdoptions: row.hexAdoptions ?? 0,
   };
 }
 
@@ -552,6 +584,7 @@ describe("recomputeH3CellStats", () => {
         survived365Days: 0,
         activeBounties: 0,
         activeParticipants: 2,
+        hexAdoptions: 0,
       });
     }
 
@@ -585,6 +618,7 @@ describe("recomputeH3CellStats", () => {
           survived365Days: expected.survived365Days ?? 0,
           activeBounties: 0,
           activeParticipants: 1,
+          hexAdoptions: 0,
         });
       }
     };
@@ -671,6 +705,7 @@ describe("recomputeH3CellStats", () => {
         survived365Days: 0,
         activeBounties: 0,
         activeParticipants: 2,
+        hexAdoptions: 0,
       });
     }
 
@@ -848,8 +883,54 @@ describe("reconcileAllH3CellStats", () => {
         survived365Days: 0,
         activeBounties: 0,
         activeParticipants: 2,
+        hexAdoptions: 0,
       });
     }
+  });
+
+  it("counts ACTIVE badgeActive HexAdoption rows at Res-8 and rolls up to Res-7/6 parents", async () => {
+    const res8 = latLngToCell(BASE.latitude, BASE.longitude, 8);
+    const res7 = cellToParent(res8, 7);
+    const res6 = cellToParent(res8, 6);
+    const farRes8 = latLngToCell(0, 0, 8);
+    const adoption = { status: "ACTIVE" as const, badgeActive: true };
+    const db = createFakeDb({
+      trees: [],
+      hexAdoptions: [
+        { ...adoption, h3Res8: res8 },
+        { ...adoption, h3Res8: res8 },
+        { ...adoption, h3Res8: farRes8 },
+        { ...adoption, h3Res8: farRes8, badgeActive: false },
+        {
+          ...adoption,
+          h3Res8: farRes8,
+          status: "PENDING",
+        },
+      ],
+    });
+    const targets = [
+      { h3Index: res8, resolution: 8 as const },
+      { h3Index: res7, resolution: 7 as const },
+      { h3Index: res6, resolution: 6 as const },
+    ];
+
+    await recomputeH3CellStats(db, targets, NOW);
+    expect(db.rows.get(statKey(8, res8))?.hexAdoptions).toBe(2);
+    expect(db.rows.get(statKey(7, res7))?.hexAdoptions).toBe(2);
+    expect(db.rows.get(statKey(6, res6))?.hexAdoptions).toBe(2);
+
+    const reconcileDb = createFakeDb({
+      trees: [],
+      hexAdoptions: [{ ...adoption, h3Res8: res8 }],
+    });
+    const result = await reconcileAllH3CellStats(reconcileDb, {
+      apply: true,
+      now: NOW,
+    });
+    expect(result.created).toBe(3);
+    expect(reconcileDb.rows.get(statKey(8, res8))?.hexAdoptions).toBe(1);
+    expect(reconcileDb.rows.get(statKey(7, res7))?.hexAdoptions).toBe(1);
+    expect(reconcileDb.rows.get(statKey(6, res6))?.hexAdoptions).toBe(1);
   });
 
   it("detects missing, mismatched, and stale rows in dry-run without writes, repairs on apply, and converges to zero diffs", async () => {
@@ -935,6 +1016,7 @@ describe("reconcileAllH3CellStats", () => {
         survived365Days: 0,
         activeBounties: 0,
         activeParticipants: 2,
+        hexAdoptions: 0,
       });
     }
 

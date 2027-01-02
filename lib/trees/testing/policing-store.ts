@@ -46,6 +46,7 @@ import {
   findReward,
   findTrancheReward,
   milestoneVerificationsFor,
+  sweepAdoptionRewardsForTree,
   treeMilestones,
   treeVerifications,
   userTrustTier,
@@ -754,6 +755,14 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        const treeFailed =
+          plan.treePatch.isAuthentic === false ||
+          (plan.treePatch.archivedAt !== undefined &&
+            plan.treePatch.archivedAt !== null) ||
+          (input.resolution === "AGREED" && targetWasAuthentic);
+        if (treeFailed) {
+          sweepAdoptionRewardsForTree(state, plan.treeId, now);
+        }
         for (const assignment of [...state.disputePanelAssignments.values()]) {
           if (
             assignment.reportId === report.id &&
@@ -1385,6 +1394,14 @@ export function createInMemoryPolicingStore(
           updatedAt: cloneDate(now),
         });
         applyReportResolutionPlan(state, plan, tree, now);
+        const treeFailed =
+          plan.treePatch.isAuthentic === false ||
+          (plan.treePatch.archivedAt !== undefined &&
+            plan.treePatch.archivedAt !== null) ||
+          (verdict.resolution === "AGREED" && targetWasAuthentic);
+        if (treeFailed) {
+          sweepAdoptionRewardsForTree(state, plan.treeId, now);
+        }
         for (const other of [...state.disputePanelAssignments.values()]) {
           if (other.reportId === report.id && other.status === "ASSIGNED") {
             state.disputePanelAssignments.set(other.id, {

@@ -440,6 +440,7 @@ describe("queryEpochRewardsSummaryData", () => {
     expect(result).toEqual({
       trancheRewards: [],
       epochClaims: [],
+      adoptionRewards: [],
       account,
       pendingTrees: 0,
     });

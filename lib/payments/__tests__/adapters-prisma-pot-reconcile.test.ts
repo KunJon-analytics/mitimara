@@ -131,7 +131,15 @@ describe("reconcileUncreditedPots", () => {
         status: "COMPLETED",
         isRefunded: false,
         potCreditedAt: null,
-        type: { in: ["DONATE", "SUBSCRIBE", "LOCAL_BOUNTY"] },
+        type: {
+          in: [
+            "DONATE",
+            "SUBSCRIBE",
+            "LOCAL_BOUNTY",
+            "ADOPT_TREE",
+            "ADOPT_HEX",
+          ],
+        },
         updatedAt: { lte: CUTOFF },
       },
       orderBy: [{ updatedAt: "asc" }, { paymentId: "asc" }],

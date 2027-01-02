@@ -8,6 +8,7 @@ import type {
   TreeReportStatus,
   TreeWorkerStorePort,
 } from "../types";
+import { sweepTreeAdoptionRewards } from "./adoption-settlement";
 import {
   applyBountyRewards,
   applyEpochShares,
@@ -242,6 +243,18 @@ export function createWorkersSettlementStore(
       );
 
       await applyTreePatch(tx, plan.treeId, plan.treePatch, now);
+      const targetWasAuthentic =
+        report.milestone?.status != null
+          ? report.milestone.status === "VERIFIED_AUTHENTIC"
+          : tree.isAuthentic;
+      const treeFailed =
+        plan.treePatch.isAuthentic === false ||
+        (plan.treePatch.archivedAt !== undefined &&
+          plan.treePatch.archivedAt !== null) ||
+        (report.status === "AGREED" && targetWasAuthentic);
+      if (treeFailed) {
+        await sweepTreeAdoptionRewards(tx, { treeId: plan.treeId, now });
+      }
       await applyUserPoints(tx, plan.userPoints);
       await applyVerifierRewards(tx, plan.verifierRewards, now);
       await applyBountyRewards(tx, plan.bountyRewards, now);

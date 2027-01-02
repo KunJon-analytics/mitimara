@@ -436,9 +436,23 @@ export type EpochPayoutClaimQueryRow = {
   piTransactionLink?: string | null;
 };
 
+export type EpochAdoptionRewardQueryRow = {
+  id: string;
+  adoptionId: string;
+  treeId: string;
+  treeName: string;
+  stage: "SURVIVAL_90D" | "SURVIVAL_365D";
+  amountPi: number;
+  status: "LOCKED" | "CLAIMABLE" | "CLAIMED" | "SWEPT_TO_POTS";
+  unlockedAt: Date | null;
+  claimedAt: Date | null;
+  sweptAt: Date | null;
+};
+
 export type EpochRewardsSummaryQueryData = {
   trancheRewards: EpochTrancheRewardQueryRow[];
   epochClaims: EpochPayoutClaimQueryRow[];
+  adoptionRewards: EpochAdoptionRewardQueryRow[];
   account: EpochAccountQueryRow | null;
   pendingTrees: number;
 };

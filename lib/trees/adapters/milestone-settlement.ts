@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import type { NotificationTriggerPayload } from "@/lib/notifications/triggers";
 
 import { clampTrustScore, computeTrustTier } from "../rules";
 import type {
@@ -9,6 +10,7 @@ import type {
   ReferralActivationGrant,
   UserPointAdjustment,
 } from "../types";
+import { applyAdoptionMilestoneSettlementHooks } from "./adoption-settlement";
 import {
   applyBountyRewards,
   applyEpochShares,
@@ -153,12 +155,17 @@ export async function applyUserTrustUpdates(
   }
 }
 
+export type MilestoneSettlementApplication = Readonly<{
+  referralActivation: ReferralActivationGrant | null;
+  adoptionNotifications: NotificationTriggerPayload[];
+}>;
+
 export async function applyMilestoneSettlementPlan(
   tx: Tx,
   plan: MilestoneSettlementPlan,
   snapshot: MilestoneSettlementSnapshot,
   now: Date,
-): Promise<ReferralActivationGrant | null> {
+): Promise<MilestoneSettlementApplication> {
   await applyMilestoneTreePatch(tx, plan.treeId, plan.treePatch, now);
 
   const userPoints: readonly UserPointAdjustment[] = plan.userPoints;
@@ -176,5 +183,16 @@ export async function applyMilestoneSettlementPlan(
   const authentic = snapshot.milestone.status === "VERIFIED_AUTHENTIC";
   const increments = buildVerificationCountIncrements(snapshot, authentic);
   await applyUserTrustUpdates(tx, plan.trustUpdates, increments, now);
-  return referralActivation;
+
+  const adoptionNotifications = await applyAdoptionMilestoneSettlementHooks(
+    tx,
+    {
+      treeId: plan.treeId,
+      stage: snapshot.milestone.stage,
+      outcome: snapshot.milestone.status,
+      now,
+    },
+  );
+
+  return { referralActivation, adoptionNotifications };
 }

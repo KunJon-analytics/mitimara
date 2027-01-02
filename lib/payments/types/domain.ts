@@ -6,12 +6,18 @@ import type {
 } from "@/lib/local-bounty/utils";
 import type { UserNotifyEventData } from "@/lib/notifications/triggers";
 
-export type U2APaymentType = "DONATE" | "SUBSCRIBE" | "LOCAL_BOUNTY";
+export type U2APaymentType =
+  | "DONATE"
+  | "SUBSCRIBE"
+  | "LOCAL_BOUNTY"
+  | "ADOPT_TREE"
+  | "ADOPT_HEX";
 
 export type A2UPaymentType =
   | "CLAIM_REWARD"
   | "POINTS_EXCHANGE"
-  | "EPOCH_PAYOUT";
+  | "EPOCH_PAYOUT"
+  | "ADOPTION_BONUS";
 
 export type PaymentType = U2APaymentType | A2UPaymentType;
 
@@ -241,6 +247,49 @@ export type ExchangeSettleDecision =
     }
   | { readonly action: "ignore" };
 
+export type AdoptionLifecycleStatus = "PENDING" | "ACTIVE" | "CANCELLED";
+
+export type TreeAdoptionDepositState = Readonly<{
+  id: string;
+  adopterUserId: string;
+  treeId: string;
+  amountPi: number;
+  status: AdoptionLifecycleStatus;
+  paymentId: string | null;
+  tree: Readonly<{
+    id: string;
+    planterId: string;
+    status: string;
+    isAuthentic: boolean;
+    archivedAt: Date | null;
+    milestones: readonly Readonly<{ stage: string; status: string }>[];
+  }> | null;
+}>;
+
+export type HexAdoptionDepositState = Readonly<{
+  id: string;
+  adopterUserId: string;
+  h3Res8: string;
+  amountPi: number;
+  status: AdoptionLifecycleStatus;
+  paymentId: string | null;
+}>;
+
+export type AdoptionBonusClaimDecision =
+  | Readonly<{ action: "claim"; amount: number; uid: string }>
+  | Readonly<{
+      action: "reject";
+      code: "not_found" | "forbidden" | "not_claimable" | "no_reward";
+      status: 403 | 404 | 409;
+      message: string;
+    }>;
+
+export type AdoptionBonusClaimRollbackInput = Readonly<{
+  rewardId: string;
+  callerId: string;
+  amount: number;
+}>;
+
 export type PayoutRequest = Readonly<{
   amount: number;
   memo: string;
@@ -292,5 +341,12 @@ export type PaymentEvent =
       data: Readonly<{
         message: string;
         type: "BUG_REPORT" | "DEV_MODE" | "BROADCAST" | "ANNOUNCEMENT";
+      }>;
+    }>
+  | Readonly<{
+      id: string;
+      name: "h3/cell-stats.refresh";
+      data: Readonly<{
+        cells: readonly { h3Index: string; resolution: 6 | 7 | 8 | 9 }[];
       }>;
     }>;

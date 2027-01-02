@@ -12,6 +12,7 @@ import type {
   TreePolicingStorePort,
   TreeResult,
 } from "../../types";
+import { sweepTreeAdoptionRewards } from "../adoption-settlement";
 import {
   applyBountyRewards,
   applyEpochShares,
@@ -429,6 +430,14 @@ export function createDisputePanelVoteStore(
         throw new Error("Report changed during dispute resolution");
       }
       await applyTreePatch(tx, plan.treeId, plan.treePatch, now);
+      const treeFailed =
+        plan.treePatch.isAuthentic === false ||
+        (plan.treePatch.archivedAt !== undefined &&
+          plan.treePatch.archivedAt !== null) ||
+        (verdict.resolution === "AGREED" && targetWasAuthentic);
+      if (treeFailed) {
+        await sweepTreeAdoptionRewards(tx, { treeId: plan.treeId, now });
+      }
       await tx.disputePanelAssignment.updateMany({
         where: { reportId: report.id, status: "ASSIGNED" },
         data: { status: "EXPIRED", updatedAt: now },

@@ -82,6 +82,12 @@ export function formatBountyTranchePayoutMemo({
   return `${siteName} Local Bounty Survival Escrow Payout`.trim();
 }
 
+export function formatAdoptionBonusPayoutMemo({
+  siteName = siteConfig.name,
+}: { siteName?: string } = {}): string {
+  return `${siteName} Adoption Survival Bonus`.trim();
+}
+
 export function formatEpochPayoutMemo({
   siteName = siteConfig.name,
 }: { siteName?: string } = {}): string {

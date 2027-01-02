@@ -72,7 +72,10 @@ export function createPrismaPaymentStores(
   prisma: PrismaClient,
   options: PrismaPaymentStoreOptions,
 ): PaymentStores {
-  const { payments, bounties } = createPrismaPaymentPorts(prisma, options);
+  const { payments, bounties, adoptions } = createPrismaPaymentPorts(
+    prisma,
+    options,
+  );
   const { claims, exchanges } = createPrismaPayoutPorts(prisma, options);
-  return { payments, bounties, claims, exchanges };
+  return { payments, bounties, claims, exchanges, adoptions };
 }

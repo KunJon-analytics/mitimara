@@ -333,6 +333,31 @@ export type InMemoryAdminLogAction = {
   updatedAt: Date;
 };
 
+export type InMemoryTreeAdoption = {
+  id: string;
+  adopterUserId: string;
+  treeId: string;
+};
+
+export type InMemoryAdoptionSurvivalReward = {
+  id: string;
+  adoptionId: string;
+  treeId: string;
+  planterUserId: string;
+  stage: MilestoneStage;
+  amountPi: number;
+  status: "LOCKED" | "CLAIMABLE" | "CLAIMED" | "SWEPT_TO_POTS";
+  unlockedAt: Date | null;
+  claimedAt: Date | null;
+  sweptAt: Date | null;
+  createdAt: Date;
+};
+
+export type InMemoryTreePot = {
+  name: string;
+  balance: number;
+};
+
 export type InMemoryTreeStoreSeed = {
   users?: readonly InMemoryTreeUser[];
   localBounties?: readonly InMemoryLocalBounty[];
@@ -352,6 +377,9 @@ export type InMemoryTreeStoreSeed = {
   epochShares?: readonly InMemoryEpochShare[];
   bountyTrancheRewards?: readonly InMemoryBountyTrancheReward[];
   collusionClusterFlags?: readonly InMemoryCollusionClusterFlag[];
+  treeAdoptions?: readonly InMemoryTreeAdoption[];
+  adoptionRewards?: readonly InMemoryAdoptionSurvivalReward[];
+  pots?: readonly InMemoryTreePot[];
 };
 
 export type InMemoryTreeStoresSnapshot = {
@@ -373,6 +401,9 @@ export type InMemoryTreeStoresSnapshot = {
   epochShares: InMemoryEpochShare[];
   bountyTrancheRewards: InMemoryBountyTrancheReward[];
   collusionClusterFlags: InMemoryCollusionClusterFlag[];
+  treeAdoptions: InMemoryTreeAdoption[];
+  adoptionRewards: InMemoryAdoptionSurvivalReward[];
+  pots: InMemoryTreePot[];
 };
 
 export type InMemoryTreeStores = {
@@ -394,6 +425,9 @@ export type InMemoryTreeStores = {
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
   collusionClusterFlags: Map<string, InMemoryCollusionClusterFlag>;
+  treeAdoptions: Map<string, InMemoryTreeAdoption>;
+  adoptionRewards: Map<string, InMemoryAdoptionSurvivalReward>;
+  pots: Map<string, InMemoryTreePot>;
   ports: TreeStores;
   stats: {
     p2034Injected: number;
@@ -694,6 +728,18 @@ function cloneAdminLog(
   };
 }
 
+function cloneAdoptionSurvivalReward(
+  reward: InMemoryAdoptionSurvivalReward,
+): InMemoryAdoptionSurvivalReward {
+  return {
+    ...reward,
+    unlockedAt: reward.unlockedAt ? cloneDate(reward.unlockedAt) : null,
+    claimedAt: reward.claimedAt ? cloneDate(reward.claimedAt) : null,
+    sweptAt: reward.sweptAt ? cloneDate(reward.sweptAt) : null,
+    createdAt: cloneDate(reward.createdAt),
+  };
+}
+
 export function isEditableStatus(status: TreeStatus): boolean {
   return (EDITABLE_TREE_STATUSES as readonly TreeStatus[]).includes(status);
 }
@@ -721,6 +767,9 @@ type TreeStateBackup = {
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
   collusionClusterFlags: Map<string, InMemoryCollusionClusterFlag>;
+  treeAdoptions: Map<string, InMemoryTreeAdoption>;
+  adoptionRewards: Map<string, InMemoryAdoptionSurvivalReward>;
+  pots: Map<string, InMemoryTreePot>;
 };
 
 function restoreMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
@@ -749,6 +798,9 @@ export type InMemoryTreeState = {
   epochShares: Map<string, InMemoryEpochShare>;
   bountyTrancheRewards: Map<string, InMemoryBountyTrancheReward>;
   collusionClusterFlags: Map<string, InMemoryCollusionClusterFlag>;
+  treeAdoptions: Map<string, InMemoryTreeAdoption>;
+  adoptionRewards: Map<string, InMemoryAdoptionSurvivalReward>;
+  pots: Map<string, InMemoryTreePot>;
   stats: {
     p2034Injected: number;
     p2034Retries: number;
@@ -793,6 +845,9 @@ export function createInMemoryState(
     string,
     InMemoryCollusionClusterFlag
   >();
+  const treeAdoptions = new Map<string, InMemoryTreeAdoption>();
+  const adoptionRewards = new Map<string, InMemoryAdoptionSurvivalReward>();
+  const pots = new Map<string, InMemoryTreePot>();
   const stats = { p2034Injected: 0, p2034Retries: 0 };
   const counters = new Map<string, number>();
   let pendingP2034 = 0;
@@ -857,6 +912,15 @@ export function createInMemoryState(
   }
   for (const flag of seed.collusionClusterFlags ?? []) {
     collusionClusterFlags.set(flag.id, cloneCollusionClusterFlag(flag));
+  }
+  for (const adoption of seed.treeAdoptions ?? []) {
+    treeAdoptions.set(adoption.id, { ...adoption });
+  }
+  for (const reward of seed.adoptionRewards ?? []) {
+    adoptionRewards.set(reward.id, cloneAdoptionSurvivalReward(reward));
+  }
+  for (const pot of seed.pots ?? []) {
+    pots.set(pot.name, { ...pot });
   }
 
   function nextId(prefix: string, exists: (id: string) => boolean): string {
@@ -986,6 +1050,21 @@ export function createInMemoryState(
           cloneCollusionClusterFlag(flag),
         ]),
       ),
+      treeAdoptions: new Map(
+        [...treeAdoptions.entries()].map(([id, adoption]) => [
+          id,
+          { ...adoption },
+        ]),
+      ),
+      adoptionRewards: new Map(
+        [...adoptionRewards.entries()].map(([id, reward]) => [
+          id,
+          cloneAdoptionSurvivalReward(reward),
+        ]),
+      ),
+      pots: new Map(
+        [...pots.entries()].map(([name, pot]) => [name, { ...pot }]),
+      ),
     };
   }
 
@@ -1008,6 +1087,9 @@ export function createInMemoryState(
     restoreMap(epochShares, backup.epochShares);
     restoreMap(bountyTrancheRewards, backup.bountyTrancheRewards);
     restoreMap(collusionClusterFlags, backup.collusionClusterFlags);
+    restoreMap(treeAdoptions, backup.treeAdoptions);
+    restoreMap(adoptionRewards, backup.adoptionRewards);
+    restoreMap(pots, backup.pots);
   }
 
   function injectP2034IfPending(): void {
@@ -1063,6 +1145,9 @@ export function createInMemoryState(
     epochShares,
     bountyTrancheRewards,
     collusionClusterFlags,
+    treeAdoptions,
+    adoptionRewards,
+    pots,
     stats,
     nextId,
     nextTreeCode,
@@ -1127,6 +1212,15 @@ export function createInMemoryState(
         collusionClusterFlags: [...collusionClusterFlags.values()]
           .map(cloneCollusionClusterFlag)
           .sort((a, b) => a.id.localeCompare(b.id)),
+        treeAdoptions: [...treeAdoptions.values()]
+          .map((adoption) => ({ ...adoption }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        adoptionRewards: [...adoptionRewards.values()]
+          .map(cloneAdoptionSurvivalReward)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        pots: [...pots.values()]
+          .map((pot) => ({ ...pot }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
       };
     },
   };

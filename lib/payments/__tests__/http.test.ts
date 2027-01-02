@@ -37,6 +37,7 @@ function createFakeSettlement(): FakeSettlement {
     recoverIncomplete: vi.fn(),
     claimReward: vi.fn(),
     claimBountyTranche: vi.fn(),
+    claimAdoptionBonus: vi.fn(),
     initiateExchange: vi.fn(),
   };
 }

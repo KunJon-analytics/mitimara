@@ -1,8 +1,10 @@
 import type { Prisma } from "@/generated/prisma/client";
 
+export const TREE_REWARD_POT_NAME = "Planter / Verifier Rewards Pot";
+
 export const treeRewardPot: Prisma.PotCreateInput = {
   isPublic: true,
-  name: "Planter / Verifier Rewards Pot",
+  name: TREE_REWARD_POT_NAME,
   revenueFraction: 70 / 100,
   isOpen: true,
 };

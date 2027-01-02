@@ -1,5 +1,12 @@
 import { treeLogicConfig, verificationV2Config } from "@/config/rules";
 import { resolveEpochWorkWeights } from "@/lib/epochs/rules";
+import {
+  buildAdoptedTreeSurvivalNotification,
+  buildAdoptionBonusAvailableNotification,
+  type NotificationTriggerPayload,
+} from "@/lib/notifications/triggers";
+import { STROOP_SCALE, floorToStroops } from "@/lib/payments/rules/u2a";
+import { TREE_REWARD_POT_NAME } from "@/lib/pots/constants";
 
 import type {
   BountyRewardAdjustment,
@@ -8,6 +15,7 @@ import type {
   EvidenceAuthSnapshot,
   MilestoneSettlementPlan,
   MilestoneSettlementSnapshot,
+  MilestoneStage,
   ReferralActivationGrant,
   ReferralActivationPlan,
   ReportResolutionPlan,
@@ -546,12 +554,124 @@ export function applyTrancheRewards(
   }
 }
 
+export type InMemoryMilestoneSettlementApplication = Readonly<{
+  referralActivation: ReferralActivationGrant | null;
+  adoptionNotifications: NotificationTriggerPayload[];
+}>;
+
+function toStroopInteger(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return 0;
+  }
+  return Math.round(floorToStroops(amount) * STROOP_SCALE);
+}
+
+export function sweepAdoptionRewardsForTree(
+  state: InMemoryTreeState,
+  treeId: string,
+  now: Date,
+): number {
+  const locked = [...state.adoptionRewards.values()].filter(
+    (reward) => reward.treeId === treeId && reward.status === "LOCKED",
+  );
+  if (locked.length === 0) {
+    return 0;
+  }
+  let totalStroops = 0;
+  for (const reward of locked) {
+    totalStroops += toStroopInteger(reward.amountPi);
+    state.adoptionRewards.set(reward.id, {
+      ...reward,
+      status: "SWEPT_TO_POTS",
+      sweptAt: cloneDate(now),
+    });
+  }
+  const sweptPi = totalStroops / STROOP_SCALE;
+  if (sweptPi > 0) {
+    const pot = state.pots.get(TREE_REWARD_POT_NAME);
+    state.pots.set(TREE_REWARD_POT_NAME, {
+      name: TREE_REWARD_POT_NAME,
+      balance: (pot?.balance ?? 0) + sweptPi,
+    });
+  }
+  return sweptPi;
+}
+
+export function applyAdoptionMilestoneHooks(
+  state: InMemoryTreeState,
+  input: Readonly<{
+    treeId: string;
+    stage: MilestoneStage;
+    outcome: "VERIFIED_AUTHENTIC" | "VERIFIED_FAKE";
+    now: Date;
+  }>,
+): NotificationTriggerPayload[] {
+  if (input.outcome === "VERIFIED_FAKE") {
+    sweepAdoptionRewardsForTree(state, input.treeId, input.now);
+    return [];
+  }
+  if (input.stage !== "SURVIVAL_90D" && input.stage !== "SURVIVAL_365D") {
+    return [];
+  }
+  const locked = [...state.adoptionRewards.values()]
+    .filter(
+      (reward) =>
+        reward.treeId === input.treeId &&
+        reward.stage === input.stage &&
+        reward.status === "LOCKED",
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (locked.length === 0) {
+    return [];
+  }
+  const tree = state.trees.get(input.treeId);
+  const treeName =
+    tree?.speciesName?.trim() || tree?.code || input.treeId;
+  const notifications: NotificationTriggerPayload[] = [];
+  let totalStroops = 0;
+  let planterUserId = locked[0].planterUserId;
+
+  for (const reward of locked) {
+    state.adoptionRewards.set(reward.id, {
+      ...reward,
+      status: "CLAIMABLE",
+      unlockedAt: cloneDate(input.now),
+    });
+    const adoption = state.treeAdoptions.get(reward.adoptionId);
+    if (adoption) {
+      notifications.push(
+        buildAdoptedTreeSurvivalNotification({
+          userId: adoption.adopterUserId,
+          adoptionId: reward.adoptionId,
+          treeId: input.treeId,
+          treeName,
+          stage: input.stage,
+        }),
+      );
+    }
+    totalStroops += toStroopInteger(reward.amountPi);
+    planterUserId = reward.planterUserId;
+  }
+
+  notifications.push(
+    buildAdoptionBonusAvailableNotification({
+      userId: planterUserId,
+      treeId: input.treeId,
+      treeName,
+      stage: input.stage,
+      totalBonusPi: totalStroops / STROOP_SCALE,
+    }),
+  );
+
+  return notifications;
+}
+
 export function applyMilestoneSettlementPlan(
   state: InMemoryTreeState,
   plan: MilestoneSettlementPlan,
   snapshot: MilestoneSettlementSnapshot,
   now: Date,
-): ReferralActivationGrant | null {
+): InMemoryMilestoneSettlementApplication {
   const milestone = state.milestones.get(plan.milestoneId);
   if (milestone) {
     state.milestones.set(milestone.id, {
@@ -627,7 +747,13 @@ export function applyMilestoneSettlementPlan(
     increments.set(verification.verifierId, current);
   }
   applyUserTrustUpdates(state, plan.trustUpdates, increments, now);
-  return referralActivation;
+  const adoptionNotifications = applyAdoptionMilestoneHooks(state, {
+    treeId: plan.treeId,
+    stage: snapshot.milestone.stage,
+    outcome: snapshot.milestone.status,
+    now,
+  });
+  return { referralActivation, adoptionNotifications };
 }
 
 export function buildMilestoneSettlementSnapshot(

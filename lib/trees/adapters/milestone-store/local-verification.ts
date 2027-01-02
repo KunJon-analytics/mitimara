@@ -364,7 +364,7 @@ export function createLocalVerificationStore(
           throw new Error("Milestone status changed during settlement");
         }
 
-        const referralActivation = await settleMilestone(tx, {
+        const settlement = await settleMilestone(tx, {
           tree,
           milestone,
           outcome,
@@ -379,7 +379,8 @@ export function createLocalVerificationStore(
           planterId: tree.planterId,
           settled: true,
           milestoneStatus: outcome,
-          referralActivation,
+          referralActivation: settlement.referralActivation,
+          adoptionNotifications: settlement.adoptionNotifications,
         };
       });
     } catch (error) {

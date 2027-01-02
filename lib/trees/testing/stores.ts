@@ -44,6 +44,9 @@ export function createInMemoryTreeStores(
     epochShares: state.epochShares,
     bountyTrancheRewards: state.bountyTrancheRewards,
     collusionClusterFlags: state.collusionClusterFlags,
+    treeAdoptions: state.treeAdoptions,
+    adoptionRewards: state.adoptionRewards,
+    pots: state.pots,
     ports,
     stats: state.stats,
     failNextWithP2034(count) {

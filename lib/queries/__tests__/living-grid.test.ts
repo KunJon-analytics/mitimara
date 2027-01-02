@@ -88,6 +88,7 @@ function makeStatsRow(
     survived365Days: 0,
     activeBounties: 0,
     activeParticipants: 0,
+    hexAdoptions: 0,
     updatedAt: NOW,
     ...overrides,
   };
@@ -925,6 +926,7 @@ describe("queryLivingGridCellDetail", () => {
         survived365Days: 0,
         activeBounties: 0,
         activeParticipants: 0,
+        hexAdoptions: 0,
       },
       activeBounties: [],
       trees: [],

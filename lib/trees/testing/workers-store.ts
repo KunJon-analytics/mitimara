@@ -28,6 +28,7 @@ import {
   applyVerifierRewards,
   findReportByTreeId,
   findReward,
+  sweepAdoptionRewardsForTree,
   treeMediaEvidence,
   treeMilestones,
   treeVerifications,
@@ -180,6 +181,7 @@ export function createInMemoryWorkersStore(
           archivedAt: cloneDate(now),
           updatedAt: cloneDate(now),
         });
+        sweepAdoptionRewardsForTree(state, tree.id, now);
         archivedCount += 1;
       }
 
@@ -470,7 +472,19 @@ export function createInMemoryWorkersStore(
         now,
       );
 
+      const targetWasAuthentic =
+        milestone?.status != null
+          ? milestone.status === "VERIFIED_AUTHENTIC"
+          : tree.isAuthentic;
       applyReportResolutionPlan(state, plan, tree, now);
+      const failed =
+        plan.treePatch.isAuthentic === false ||
+        (plan.treePatch.archivedAt !== undefined &&
+          plan.treePatch.archivedAt !== null) ||
+        (report.status === "AGREED" && targetWasAuthentic);
+      if (failed) {
+        sweepAdoptionRewardsForTree(state, plan.treeId, now);
+      }
 
       return {
         reportId: report.id,

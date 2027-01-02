@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildAdoptedTreeSurvivalNotification,
+  buildAdoptionBonusAvailableNotification,
   buildBountyExpiringNotice,
   buildBountyFundedNotice,
   buildBountyRolloverNotice,
   buildDisputeResolvedNotice,
+  buildHexAdoptionConfirmedNotification,
   buildEpochClaimableNotice,
   buildEpochExpiryNotice,
   buildReferralActivatedNotice,
@@ -51,6 +54,52 @@ describe("evaluateReminderBucket", () => {
     expect(evaluateReminderBucket(inDays(-1), NOW)).toBeNull();
     expect(evaluateReminderBucket(null, NOW)).toBeNull();
     expect(evaluateReminderBucket(new Date("not-a-date"), NOW)).toBeNull();
+  });
+});
+
+describe("Phase 5 adoption notification builders", () => {
+  it("builds unique adoption survival and bonus notifications", () => {
+    const survival = buildAdoptedTreeSurvivalNotification({
+      userId: "adopter-1",
+      adoptionId: "adoption-1",
+      treeId: "tree-1",
+      treeName: "Oak",
+      stage: "SURVIVAL_90D",
+    });
+    expect(survival).toMatchObject({
+      type: "ADOPTED_TREE_SURVIVAL",
+      dedupeKey: "adoption-survival:adoption-1:SURVIVAL_90D",
+      subroute: "/trees/tree-1",
+    });
+    expectValidPayload(survival);
+
+    const bonus = buildAdoptionBonusAvailableNotification({
+      userId: "planter-1",
+      treeId: "tree-1",
+      treeName: "Oak",
+      stage: "SURVIVAL_365D",
+      totalBonusPi: 1.8,
+    });
+    expect(bonus).toMatchObject({
+      type: "ADOPTION_BONUS_AVAILABLE",
+      dedupeKey: "adoption-bonus:tree-1:SURVIVAL_365D",
+      subroute: "/app/rewards",
+    });
+    expect(bonus.body).toContain("1.80 Pi");
+    expectValidPayload(bonus);
+
+    const hex = buildHexAdoptionConfirmedNotification({
+      userId: "adopter-1",
+      adoptionId: "hex-adoption-1",
+      h3Res8: "882a100d29fffff",
+      amountPi: 10,
+    });
+    expect(hex).toMatchObject({
+      type: "HEX_ADOPTION_CONFIRMED",
+      dedupeKey: "hex-adoption:hex-adoption-1",
+      subroute: "/trees",
+    });
+    expectValidPayload(hex);
   });
 });
 

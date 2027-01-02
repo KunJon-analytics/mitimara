@@ -53,6 +53,7 @@ export type H3StatsCounts = {
   survived365Days: number;
   activeBounties: number;
   activeParticipants: number;
+  hexAdoptions: number;
 };
 
 export type H3CellStatsCounts = H3StatsCounts;
@@ -85,6 +86,11 @@ export type H3StatsDb = Readonly<{
     findMany(args?: unknown): Promise<readonly H3CellStatsRow[]>;
     upsert(args: unknown): Promise<unknown>;
     deleteMany(args: unknown): Promise<{ count: number }>;
+  }>;
+  hexAdoption?: Readonly<{
+    findMany(
+      args?: unknown,
+    ): Promise<readonly Readonly<{ h3Res8: string }>[]>;
   }>;
 }>;
 
@@ -141,6 +147,7 @@ const ZERO_COUNTS: H3StatsCounts = {
   survived365Days: 0,
   activeBounties: 0,
   activeParticipants: 0,
+  hexAdoptions: 0,
 };
 
 function isStatsResolution(value: unknown): value is H3StatsResolution {
@@ -453,10 +460,31 @@ function enrichTree(tree: H3StatsTreeRecord): EnrichedTree {
   };
 }
 
+function countHexAdoptionsForTarget(
+  activeHexAdoptionCells: readonly string[],
+  target: H3CellTarget,
+): number {
+  if (target.resolution === 9) {
+    return 0;
+  }
+  let count = 0;
+  for (const cell of activeHexAdoptionCells) {
+    const matches =
+      target.resolution === 8
+        ? cell === target.h3Index
+        : cellToParent(cell, target.resolution) === target.h3Index;
+    if (matches) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function summarizeCell(
   trees: readonly EnrichedTree[],
   bounties: readonly H3StatsBountyRecord[],
   target: H3CellTarget,
+  activeHexAdoptionCells: readonly string[] = [],
 ): H3StatsCounts {
   const participants = new Set<string>();
   let totalTrees = 0;
@@ -499,6 +527,7 @@ function summarizeCell(
     survived365Days,
     activeBounties,
     activeParticipants: participants.size,
+    hexAdoptions: countHexAdoptionsForTarget(activeHexAdoptionCells, target),
   };
 }
 
@@ -510,7 +539,8 @@ function countsAreZero(counts: H3StatsCounts): boolean {
     counts.survived90Days === 0 &&
     counts.survived365Days === 0 &&
     counts.activeBounties === 0 &&
-    counts.activeParticipants === 0
+    counts.activeParticipants === 0 &&
+    counts.hexAdoptions === 0
   );
 }
 
@@ -522,7 +552,8 @@ function countsEqual(a: H3StatsCounts, b: H3StatsCounts): boolean {
     a.survived90Days === b.survived90Days &&
     a.survived365Days === b.survived365Days &&
     a.activeBounties === b.activeBounties &&
-    a.activeParticipants === b.activeParticipants
+    a.activeParticipants === b.activeParticipants &&
+    a.hexAdoptions === b.hexAdoptions
   );
 }
 
@@ -535,7 +566,27 @@ function countsFromRow(row: H3StatsCounts): H3StatsCounts {
     survived365Days: row.survived365Days,
     activeBounties: row.activeBounties,
     activeParticipants: row.activeParticipants,
+    hexAdoptions: row.hexAdoptions ?? 0,
   };
+}
+
+async function loadActiveHexAdoptionCells(
+  db: H3StatsDb,
+): Promise<string[]> {
+  if (!db.hexAdoption) {
+    return [];
+  }
+  const rows = await db.hexAdoption.findMany({
+    where: { status: "ACTIVE", badgeActive: true },
+    select: { h3Res8: true },
+  });
+  const cells: string[] = [];
+  for (const row of rows) {
+    if (isCellAtResolution(row.h3Res8, 8)) {
+      cells.push(row.h3Res8);
+    }
+  }
+  return cells;
 }
 
 async function loadActiveBounties(
@@ -596,7 +647,10 @@ export async function recomputeH3CellStats(
   now: Date = new Date(),
 ): Promise<{ upserted: number; deleted: number }> {
   const deduped = normalizeTargets(targets);
-  const activeBounties = await loadActiveBounties(db, now);
+  const [activeBounties, activeHexAdoptionCells] = await Promise.all([
+    loadActiveBounties(db, now),
+    loadActiveHexAdoptionCells(db),
+  ]);
   let upserted = 0;
   let deleted = 0;
 
@@ -638,6 +692,7 @@ export async function recomputeH3CellStats(
       matchedTrees.map(enrichTree),
       activeBounties,
       target,
+      activeHexAdoptionCells,
     );
     if (countsAreZero(counts)) {
       const result = await db.h3CellStats.deleteMany({
@@ -662,7 +717,8 @@ export async function reconcileAllH3CellStats(
 ): Promise<H3StatsReconcileResult> {
   const now = options.now ?? new Date();
 
-  const [trees, activeBounties, existingRows] = await Promise.all([
+  const [trees, activeBounties, existingRows, activeHexAdoptionCells] =
+    await Promise.all([
     db.tree.findMany({
       where: { archivedAt: null },
       select: {
@@ -687,6 +743,7 @@ export async function reconcileAllH3CellStats(
     }),
     loadActiveBounties(db, now),
     db.h3CellStats.findMany({}),
+    loadActiveHexAdoptionCells(db),
   ]);
 
   const existingByKey = new Map<string, H3CellStatsRow>();
@@ -751,6 +808,12 @@ export async function reconcileAllH3CellStats(
     }
   }
 
+  for (const cell of activeHexAdoptionCells) {
+    addTarget({ h3Index: cell, resolution: 8 });
+    addTarget({ h3Index: cellToParent(cell, 7), resolution: 7 });
+    addTarget({ h3Index: cellToParent(cell, 6), resolution: 6 });
+  }
+
   const expectedByKey = new Map<string, H3StatsCounts>();
   const expectedTargets = new Map<string, H3CellTarget>();
   for (const [key, target] of candidateTargets) {
@@ -758,6 +821,7 @@ export async function reconcileAllH3CellStats(
       treeBuckets.get(key) ?? [],
       activeBounties,
       target,
+      activeHexAdoptionCells,
     );
     if (!countsAreZero(counts)) {
       expectedByKey.set(key, counts);

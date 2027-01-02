@@ -47,6 +47,12 @@ export const paymentStepId = {
       `after-completion.emit-bounty-deposited:${paymentId}`,
     notice: (paymentId: string) =>
       `after-completion.emit-notice:${paymentId}`,
+    hexAdoption: (paymentId: string) =>
+      `after-completion.load-hex-adoption:${paymentId}`,
+    notify: (paymentId: string) =>
+      `after-completion.emit-user-notify:${paymentId}`,
+    hexStats: (paymentId: string) =>
+      `after-completion.emit-h3-stats:${paymentId}`,
   },
   finishDeposit: {
     load: (localBountyId: string, paymentId: string) =>

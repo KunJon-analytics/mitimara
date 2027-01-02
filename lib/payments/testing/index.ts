@@ -28,15 +28,19 @@ export type {
 } from "./steps";
 export { createInMemoryPaymentStores } from "./stores";
 export type {
+  InMemoryAdoptionReward,
+  InMemoryAdoptionTree,
   InMemoryBounty,
   InMemoryClaim,
   InMemoryExchange,
+  InMemoryHexAdoption,
   InMemoryPaymentStores,
   InMemoryPaymentStoresOptions,
   InMemoryPaymentStoresSnapshot,
   InMemoryPaymentStoreSeed,
   InMemoryPot,
   InMemoryTrancheReward,
+  InMemoryTreeAdoption,
   InMemoryUser,
 } from "./stores-state";
 export {

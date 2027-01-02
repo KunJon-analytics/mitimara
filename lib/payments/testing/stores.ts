@@ -1,10 +1,13 @@
 import type { PaymentStores } from "../types";
 import {
+  cloneAdoptionReward,
   cloneBounty,
   cloneClaim,
   cloneExchange,
+  cloneHexAdoption,
   cloneStoredPayment,
   cloneTrancheReward,
+  cloneTreeAdoption,
   cloneUser,
   createInMemoryStoreState,
   type InMemoryPaymentStores,
@@ -32,6 +35,9 @@ export function createInMemoryPaymentStores(
     exchanges: state.exchanges,
     users: state.users,
     pots: state.pots,
+    treeAdoptions: state.treeAdoptions,
+    hexAdoptions: state.hexAdoptions,
+    adoptionRewards: state.adoptionRewards,
     ports,
     stats: state.stats,
     failNextWithP2034(count = 1) {
@@ -61,6 +67,15 @@ export function createInMemoryPaymentStores(
         pots: [...state.pots.values()]
           .map((pot) => ({ ...pot }))
           .sort((a, b) => a.name.localeCompare(b.name)),
+        treeAdoptions: [...state.treeAdoptions.values()]
+          .map(cloneTreeAdoption)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        hexAdoptions: [...state.hexAdoptions.values()]
+          .map(cloneHexAdoption)
+          .sort((a, b) => a.id.localeCompare(b.id)),
+        adoptionRewards: [...state.adoptionRewards.values()]
+          .map(cloneAdoptionReward)
+          .sort((a, b) => a.id.localeCompare(b.id)),
       };
     },
     setPotBalance(balance) {

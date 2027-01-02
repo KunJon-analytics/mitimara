@@ -111,6 +111,7 @@ function createFakeDb(): H3StatsDb & {
           survived365Days: 0,
           activeBounties: 0,
           activeParticipants: 0,
+          hexAdoptions: 0,
         };
         const row = existing
           ? { ...existing, ...(args.update ?? {}) }
