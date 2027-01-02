@@ -1,6 +1,18 @@
-import { getResolution, isValidCell } from "h3-js";
+import {
+  cellToParent,
+  getHexagonAreaAvg,
+  getResolution,
+  gridDisk,
+  isValidCell,
+  latLngToCell,
+  polygonToCells,
+} from "h3-js";
 
-import { getCellBoundaryRingGeoJson, unwrapRingLongitudes } from "./h3";
+import {
+  formatH3ZoneCode,
+  getCellBoundaryRingGeoJson,
+  unwrapRingLongitudes,
+} from "./h3";
 import type { H3StatsCounts, H3StatsResolution } from "./stats";
 
 export type LivingGridCellState =
@@ -78,6 +90,294 @@ export function getLivingGridResolutionForZoom(
   if (zoom < 9) return 7;
   if (zoom < 12) return 8;
   return 9;
+}
+
+const ADOPT_HEX_RESOLUTION = 8;
+const ADOPT_HEX_DEFAULT_MAX_CELLS = 250;
+const SYNTHESIZED_CELL_UPDATED_AT = new Date(0).toISOString();
+
+export function isRes8H3Index(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0) return false;
+  try {
+    return (
+      isValidCell(value) &&
+      getResolution(value) === ADOPT_HEX_RESOLUTION
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function resolveAdoptableRes8Hex(h3Index: string): string | null {
+  if (typeof h3Index !== "string" || h3Index.trim().length === 0) {
+    return null;
+  }
+  const candidate = h3Index.trim();
+  try {
+    if (!isValidCell(candidate)) return null;
+    const resolution = getResolution(candidate);
+    if (resolution === ADOPT_HEX_RESOLUTION) return candidate;
+    if (resolution > ADOPT_HEX_RESOLUTION) {
+      return cellToParent(candidate, ADOPT_HEX_RESOLUTION);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+type SynthesizeBounds = {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+};
+
+function normalizeSynthesizeBounds(
+  bbox: readonly number[],
+): SynthesizeBounds | null {
+  if (bbox.length !== 4) return null;
+  const [rawWest, rawSouth, rawEast, rawNorth] = bbox;
+  if (
+    ![rawWest, rawSouth, rawEast, rawNorth].every((value) =>
+      Number.isFinite(value),
+    )
+  ) {
+    return null;
+  }
+  const west = Math.max(-180, Math.min(180, rawWest));
+  const east = Math.max(-180, Math.min(180, rawEast));
+  let south = Math.max(-85, Math.min(85, rawSouth));
+  let north = Math.max(-85, Math.min(85, rawNorth));
+  if (south > north) {
+    const swap = south;
+    south = north;
+    north = swap;
+  }
+  return { west, south, east, north };
+}
+
+function getBoundsCenter(bounds: SynthesizeBounds): {
+  lat: number;
+  lng: number;
+} {
+  const { west, south, east, north } = bounds;
+  const lat = (south + north) / 2;
+  const lngSpan = west > east ? 360 - west + east : east - west;
+  const rawLng = west + lngSpan / 2;
+  const lng =
+    ((((rawLng + 180) % 360) + 360) % 360) - 180;
+  return { lat, lng };
+}
+
+function estimateBoundsRes8CellCount(bounds: SynthesizeBounds): number {
+  const { west, south, east, north } = bounds;
+  const lngSpan = west > east ? 360 - west + east : east - west;
+  const latSpan = north - south;
+  if (lngSpan <= 0 || latSpan <= 0) return 0;
+  const avgCellAreaKm2 = getHexagonAreaAvg(
+    ADOPT_HEX_RESOLUTION,
+    "km2",
+  );
+  if (!Number.isFinite(avgCellAreaKm2) || avgCellAreaKm2 <= 0) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const midLatRad = (((south + north) / 2) * Math.PI) / 180;
+  const widthKm =
+    lngSpan * 111.32 * Math.max(0.05, Math.cos(midLatRad));
+  const heightKm = latSpan * 110.57;
+  return Math.max(0, widthKm * heightKm) / avgCellAreaKm2;
+}
+
+function createBoundsRing(
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+): [number, number][] {
+  return [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north],
+    [west, south],
+  ];
+}
+
+function buildRes8DiskAround(
+  lat: number,
+  lng: number,
+  cap: number,
+): string[] {
+  const centerCell = latLngToCell(lat, lng, ADOPT_HEX_RESOLUTION);
+  const k = Math.max(
+    0,
+    Math.floor((-3 + Math.sqrt(9 + 12 * (cap - 1))) / 6),
+  );
+  try {
+    return gridDisk(centerCell, k).slice(0, cap);
+  } catch {
+    return [centerCell];
+  }
+}
+
+function createSynthesizedUncoveredCell(
+  h3Index: string,
+): LivingGridCellItem {
+  return {
+    h3Index,
+    resolution: ADOPT_HEX_RESOLUTION,
+    zoneCode: formatH3ZoneCode(h3Index),
+    state: "uncovered",
+    hasActiveBounty: false,
+    totalTrees: 0,
+    pendingVerification: 0,
+    verifiedPlantings: 0,
+    survived90Days: 0,
+    survived365Days: 0,
+    activeBounties: 0,
+    activeParticipants: 0,
+    updatedAt: SYNTHESIZED_CELL_UPDATED_AT,
+  };
+}
+
+export function synthesizeViewportRes8Cells(
+  bbox: [number, number, number, number],
+  existingCells: readonly LivingGridCellItem[],
+  maxCells = ADOPT_HEX_DEFAULT_MAX_CELLS,
+): { cells: LivingGridCellItem[]; capped: boolean } {
+  const cap = Number.isFinite(maxCells)
+    ? Math.floor(maxCells)
+    : ADOPT_HEX_DEFAULT_MAX_CELLS;
+  if (cap < 1) {
+    return { cells: [], capped: false };
+  }
+
+  const existingMap = new Map<string, LivingGridCellItem>();
+  for (const cell of existingCells) {
+    if (
+      cell &&
+      cell.resolution === ADOPT_HEX_RESOLUTION &&
+      isRes8H3Index(cell.h3Index)
+    ) {
+      existingMap.set(cell.h3Index, cell);
+    }
+  }
+
+  const bounds = normalizeSynthesizeBounds(bbox);
+  if (!bounds) {
+    const cells = Array.from(existingMap.values()).slice(0, cap);
+    return { cells, capped: existingMap.size > cap };
+  }
+
+  const center = getBoundsCenter(bounds);
+  let capped = false;
+  let synthesizedIndexes: string[] = [];
+
+  const estimatedCells = estimateBoundsRes8CellCount(bounds);
+  if (!Number.isFinite(estimatedCells) || estimatedCells > cap) {
+    capped = true;
+    try {
+      synthesizedIndexes = buildRes8DiskAround(center.lat, center.lng, cap);
+    } catch {
+      synthesizedIndexes = [];
+    }
+  } else {
+    const polygons: [number, number][][] = [];
+    if (bounds.north > bounds.south && bounds.west !== bounds.east) {
+      if (bounds.west < bounds.east) {
+        polygons.push(
+          createBoundsRing(
+            bounds.west,
+            bounds.south,
+            bounds.east,
+            bounds.north,
+          ),
+        );
+      } else {
+        if (bounds.west < 180) {
+          polygons.push(
+            createBoundsRing(
+              bounds.west,
+              bounds.south,
+              180,
+              bounds.north,
+            ),
+          );
+        }
+        if (bounds.east > -180) {
+          polygons.push(
+            createBoundsRing(
+              -180,
+              bounds.south,
+              bounds.east,
+              bounds.north,
+            ),
+          );
+        }
+      }
+    }
+
+    const unique = new Set<string>();
+    for (const polygon of polygons) {
+      try {
+        const cells = polygonToCells(
+          [polygon],
+          ADOPT_HEX_RESOLUTION,
+          true,
+        );
+        for (const cell of cells) {
+          if (isRes8H3Index(cell)) {
+            unique.add(cell);
+          }
+        }
+      } catch {
+        // Ignore invalid viewport rings; the center cell still renders.
+      }
+    }
+    try {
+      unique.add(
+        latLngToCell(center.lat, center.lng, ADOPT_HEX_RESOLUTION),
+      );
+    } catch {
+      // Ignore invalid centers; keep any valid cells found above.
+    }
+
+    if (unique.size > cap) {
+      capped = true;
+      try {
+        synthesizedIndexes = buildRes8DiskAround(
+          center.lat,
+          center.lng,
+          cap,
+        );
+      } catch {
+        synthesizedIndexes = Array.from(unique).slice(0, cap);
+      }
+    } else {
+      synthesizedIndexes = Array.from(unique);
+    }
+  }
+
+  const merged = new Map<string, LivingGridCellItem>();
+  for (const [h3Index, cell] of existingMap) {
+    if (merged.size >= cap) {
+      capped = true;
+      break;
+    }
+    merged.set(h3Index, cell);
+  }
+  for (const h3Index of synthesizedIndexes) {
+    if (merged.size >= cap) {
+      capped = true;
+      break;
+    }
+    if (!merged.has(h3Index)) {
+      merged.set(h3Index, createSynthesizedUncoveredCell(h3Index));
+    }
+  }
+
+  return { cells: Array.from(merged.values()), capped };
 }
 
 export function deriveLivingGridCellState(

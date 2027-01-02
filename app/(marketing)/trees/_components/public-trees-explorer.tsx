@@ -203,10 +203,14 @@ export function PublicTreesExplorer({
       query,
       view,
       zoom,
+      mode,
+      hex,
     },
     updateSearchParams,
   } = useMapSearchParams({ shallow: true });
-  const initialViewMode = resolveTreeViewMode(view, zoom);
+  const initialViewMode = hex
+    ? "map"
+    : resolveTreeViewMode(view, zoom, mode);
   const initialZoom =
     typeof zoom === "number" && Number.isFinite(zoom) ? zoom : undefined;
 

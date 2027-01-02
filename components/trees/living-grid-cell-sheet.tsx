@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Hexagon, Loader2, ZoomIn } from "lucide-react";
 import { cellToLatLng } from "h3-js";
 import { useCallback, useEffect, useState } from "react";
 
-import { AdoptHexSheet } from "@/components/adoptions/adopt-hex-sheet";
+import { AdoptHexPanel } from "@/components/adoptions/adopt-hex-sheet";
 import { StatusBadge } from "@/components/app/operate-primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,10 +25,12 @@ import {
 import type { TreeStatus } from "@/generated/prisma/enums";
 import { formatDate, formatPi } from "@/lib/app/format";
 import { getTreeStageMeta, type StatusTone } from "@/lib/app/status-mappers";
-import type {
-  LivingGridCellItem,
-  LivingGridCellState,
-  LivingGridTimeRange,
+import { formatH3ZoneCode } from "@/lib/geo/h3";
+import {
+  resolveAdoptableRes8Hex,
+  type LivingGridCellItem,
+  type LivingGridCellState,
+  type LivingGridTimeRange,
 } from "@/lib/geo/living-grid";
 import type { H3StatsResolution } from "@/lib/geo/stats";
 import type { HexPublicAdoptionSummary } from "@/lib/queries/adoptions";
@@ -92,6 +94,12 @@ type LivingGridCellSheetProps = {
   onOpenChange: (open: boolean) => void;
   timeRange?: LivingGridTimeRange;
   treeDetailHrefBase?: TreeDetailHrefBase;
+  onZoomToAdopt?: (h3Index: string) => void;
+};
+
+type CellDetailTarget = {
+  h3Index: string;
+  resolution: H3StatsResolution;
 };
 
 export function LivingGridCellSheet({
@@ -100,16 +108,18 @@ export function LivingGridCellSheet({
   onOpenChange,
   timeRange = "all",
   treeDetailHrefBase = "/trees",
+  onZoomToAdopt,
 }: LivingGridCellSheetProps) {
   const [detail, setDetail] = useState<LivingGridCellDetailResponse | null>(
     null,
   );
   const [isLoading, setIsLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [errorCellH3, setErrorCellH3] = useState<string | null>(null);
+  const [adoptH3, setAdoptH3] = useState<string | null>(null);
 
   const fetchDetailForCell = useCallback(
     (
-      targetCell: NonNullable<LivingGridCellSheetProps["cell"]>,
+      targetCell: CellDetailTarget,
       options?: { signal?: AbortSignal; refresh?: boolean },
     ) => {
       const query = new URLSearchParams({
@@ -134,17 +144,28 @@ export function LivingGridCellSheet({
     [timeRange],
   );
 
+  const cellH3Index = cell?.h3Index ?? null;
+  const cellResolution = cell?.resolution ?? null;
+  const hasError = Boolean(cellH3Index) && errorCellH3 === cellH3Index;
+
   useEffect(() => {
-    if (!open || !cell) return;
+    if (!open || !cellH3Index || cellResolution === null) return;
     const controller = new AbortController();
 
+    // Clear the previous cell's detail before loading the next cell so its
+    // header badge and metrics never flash for the newly selected hex.
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDetail(null);
     setIsLoading(true);
-    setHasError(false);
+    setErrorCellH3(null);
 
-    fetchDetailForCell(cell, { signal: controller.signal })
+    fetchDetailForCell(
+      { h3Index: cellH3Index, resolution: cellResolution },
+      { signal: controller.signal },
+    )
       .then((data) => {
         if (controller.signal.aborted) return;
+        if (data.h3Index !== cellH3Index) return;
         setDetail(data);
         setIsLoading(false);
       })
@@ -153,31 +174,61 @@ export function LivingGridCellSheet({
         if (error instanceof DOMException && error.name === "AbortError") {
           return;
         }
-        setHasError(true);
+        setErrorCellH3(cellH3Index);
         setIsLoading(false);
       });
 
     return () => controller.abort();
-  }, [cell, fetchDetailForCell, open]);
+  }, [cellH3Index, cellResolution, fetchDetailForCell, open]);
+
+  useEffect(() => {
+    // Reset the inline adoption panel whenever the sheet closes or the
+    // selected cell changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAdoptH3(null);
+  }, [cellH3Index, open]);
 
   const refreshCellDetail = () => {
     if (!cell) return;
-    fetchDetailForCell(cell, { refresh: true })
+    fetchDetailForCell(
+      { h3Index: cell.h3Index, resolution: cell.resolution },
+      { refresh: true },
+    )
       .then((data) => {
-        setDetail(data);
+        if (data.h3Index === cell.h3Index) {
+          setDetail(data);
+        }
       })
       .catch(() => {
         // Keep the current cell detail visible if the refresh fails.
       });
   };
 
-  const resolvedState = detail?.state ?? cell?.state ?? "uncovered";
-  const stateMeta = STATE_META[resolvedState];
-  const resolution = detail?.resolution ?? cell?.resolution ?? 6;
-  const zoneCode = detail?.zoneCode ?? cell?.zoneCode ?? cell?.h3Index ?? "";
-  const counts = detail?.counts;
+  const activeDetail =
+    detail && cell && detail.h3Index === cell.h3Index ? detail : null;
+  const isLoadingForCell =
+    isLoading ||
+    (Boolean(cell) && activeDetail === null && !hasError);
 
-  const hexSummary = detail?.hexAdoptionSummary ?? null;
+  const resolvedState = activeDetail?.state ?? cell?.state ?? "uncovered";
+  const stateMeta = STATE_META[resolvedState];
+  const resolution = activeDetail?.resolution ?? cell?.resolution ?? 6;
+  const zoneCode =
+    activeDetail?.zoneCode ?? cell?.zoneCode ?? cell?.h3Index ?? "";
+  const counts = activeDetail?.counts;
+
+  const adoptableRes8 = cell
+    ? resolveAdoptableRes8Hex(cell.h3Index)
+    : null;
+  const adoptZoneLabel = adoptableRes8
+    ? formatH3ZoneCode(adoptableRes8)
+    : zoneCode;
+  const view: "details" | "adopt" =
+    cell && adoptableRes8 && adoptH3 === cell.h3Index
+      ? "adopt"
+      : "details";
+
+  const hexSummary = activeDetail?.hexAdoptionSummary ?? null;
   const metrics = counts
     ? [
         { label: "Total Trees", value: counts.totalTrees },
@@ -223,240 +274,320 @@ export function LivingGridCellSheet({
           </SheetDescription>
         </SheetHeader>
 
-        {isLoading ? (
-          <div
-            role="status"
-            aria-live="polite"
-            aria-busy="true"
-            className="flex min-h-40 items-center justify-center gap-2 border border-border bg-card text-sm text-muted-foreground"
-          >
-            <Loader2
-              className="size-4 motion-safe:animate-spin"
-              aria-hidden="true"
+        {view === "adopt" && adoptableRes8 ? (
+          <div className="flex flex-col gap-4">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11 self-start"
+              onClick={() => setAdoptH3(null)}
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span>Back to area details</span>
+            </Button>
+            <AdoptHexPanel
+              h3Res8={adoptableRes8}
+              zoneLabel={adoptZoneLabel}
+              showIntro
+              onAdopted={refreshCellDetail}
+              onCancel={() => setAdoptH3(null)}
+              onDone={() => setAdoptH3(null)}
             />
-            <span>Loading cell activity…</span>
           </div>
-        ) : hasError ? (
-          <div
-            role="alert"
-            className="border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            Could not load this cell. Try closing the panel and selecting it
-            again.
-          </div>
-        ) : detail ? (
-          <div className="flex flex-col gap-5">
-            <section aria-label="Recorded cell activity" className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                Recorded activity
-              </h3>
-              <dl className="grid grid-cols-2 gap-2">
-                {metrics.map((metric) => (
-                  <div
-                    key={metric.label}
-                    className="flex flex-col gap-1 border border-border bg-card p-2.5"
-                  >
-                    <dt className="text-xs font-medium text-muted-foreground">
-                      {metric.label}
-                    </dt>
-                    <dd className="font-sans text-lg font-semibold leading-none tabular-nums text-foreground">
-                      {metric.value.toLocaleString("en-US")}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {"Cell shades reflect recorded MitiMara activity, not independent ecological certification."}
-              </p>
-            </section>
-
-            {detail.counts.totalTrees === 0 ? (
-              <Empty className="border border-dashed border-border bg-card p-4">
-                <EmptyHeader>
-                  <EmptyTitle as="h3" className="text-sm">
-                    No Trees recorded in this cell yet
-                  </EmptyTitle>
-                  <EmptyDescription className="text-xs leading-relaxed">
-                    A sparse cell means low MitiMara activity, not an absence of
-                    trees on the ground. Plant here or check a nearby Tree to
-                    start the record.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : null}
-
-            {detail.activeBounties.length > 0 ? (
-              <section aria-label="Active Local Bounties" className="flex flex-col gap-2">
-                <h3 className="text-sm font-semibold text-foreground">
-                  Active Local Bounties
-                </h3>
-                <ul className="flex flex-col gap-2">
-                  {detail.activeBounties.map((bounty) => (
-                    <li
-                      key={bounty.id}
-                      className="flex flex-col gap-2 border border-border bg-card p-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="min-w-0 text-sm font-semibold leading-snug text-foreground">
-                          {bounty.title}
-                        </p>
-                        <span className="shrink-0 text-xs font-semibold tabular-nums text-pi">
-                          {formatPi(bounty.totalBounty)} Pi
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {bounty.mode === "SURVIVAL_ESCROW"
-                          ? "Survival escrow"
-                          : "Quick planting"}{" "}
-                        · Ends{" "}
-                        <span>
-                          {formatDate(bounty.endDate, { fallback: "—" })}
-                        </span>
-                      </p>
-                      <Link
-                        href={`/app/local-bounty/${bounty.id}`}
-                        className="inline-flex items-center gap-1.5 self-start rounded-md text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      >
-                        <span>View Local Bounty</span>
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            <section aria-label="Public Trees in this cell" className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                Public Trees in this cell
-              </h3>
-              {detail.trees.length > 0 ? (
-                <ul className="flex flex-col divide-y divide-border border border-border bg-card">
-                  {detail.trees.map((tree) => {
-                    const stage = getTreeStageMeta(
-                      tree.status as TreeStatus,
-                      tree.isAuthentic,
-                    );
-                    const speciesName = tree.speciesName?.trim();
-                    const shortId = tree.id.slice(-6);
-                    return (
-                      <li key={tree.id}>
-                        <Link
-                          href={`${treeDetailHrefBase}/${tree.id}`}
-                          className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                        >
-                          <span className="flex min-w-0 flex-col gap-1">
-                            <span className="truncate text-sm font-semibold text-foreground">
-                              {speciesName ?? `Tree #${shortId}`}
-                            </span>
-                            <span className="truncate text-xs text-muted-foreground">
-                              @{tree.planter.username} ·{" "}
-                              <span className="font-mono tabular-nums">
-                                {tree.zoneCode}
-                              </span>
-                            </span>
-                          </span>
-                          <StatusBadge tone={stage.tone} className="shrink-0">
-                            {tree.verificationBadge ?? stage.shortLabel}
-                          </StatusBadge>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="border border-dashed border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
-                  {detail.counts.totalTrees > 0
-                    ? "Recorded activity in this cell is currently awaiting public listing or review."
-                    : "No public Trees listed in this cell yet."}
-                </p>
-              )}
-            </section>
-
-            {resolution === 8 ? (
+        ) : (
+          <>
+            {cell && adoptableRes8 ? (
               <section
-                aria-label="Hex Guardians"
-                className="flex flex-col gap-2"
+                aria-label="Adopt this neighborhood hex"
+                className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Hex Guardians
-                  </h3>
-                  {hexSummary ? (
-                    <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                      {hexSummary.activeCount} Guardians ·{" "}
-                      {formatPi(hexSummary.totalBackedPi)} Pi backed
-                    </span>
-                  ) : null}
-                </div>
-
-                {hexSummary && hexSummary.guardians.length > 0 ? (
-                  <ul className="flex flex-col divide-y divide-border border border-border bg-card">
-                    {hexSummary.guardians.map((guardian) => (
-                      <li
-                        key={guardian.id}
-                        className="flex flex-col gap-1.5 p-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                            {guardian.displayName}
-                            {guardian.isFirstGuardian ? (
-                              <Badge variant="pi">First Guardian</Badge>
-                            ) : null}
-                          </span>
-                          <span className="text-xs font-semibold text-pi tabular-nums">
-                            {formatPi(guardian.amountPi)} Pi
-                          </span>
-                        </div>
-                        {guardian.dedication ? (
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {guardian.dedication}
-                          </p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="border border-dashed border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
-                    No Hex Guardians yet. Adopt this neighborhood hex to fund
-                    MitiMara&apos;s open Revenue Pots and claim a persistent
-                    badge.
-                  </p>
-                )}
-
+                <h3 className="text-sm font-semibold text-foreground">
+                  Adopt this neighborhood hex
+                </h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Hex adoption funds 100% to MitiMara&apos;s open 70/5/5/20
-                  Revenue Pots and awards a persistent Hex Pi Guardian badge.
-                  Stewardship sponsorship does not confer legal land or tree
-                  ownership.
+                  Guard {adoptZoneLabel} with a one-time Pi adoption and earn a
+                  persistent Hex Guardian badge.
                 </p>
-
-                <AdoptHexSheet
-                  h3Res8={cell?.h3Index ?? detail.h3Index}
-                  zoneLabel={zoneCode}
-                  triggerLabel="Adopt this Neighborhood Hex"
-                  onAdopted={refreshCellDetail}
-                />
+                <Button
+                  type="button"
+                  variant="pi"
+                  className="min-h-11 w-full"
+                  onClick={() => setAdoptH3(cell.h3Index)}
+                >
+                  <Hexagon className="size-4" aria-hidden="true" />
+                  <span>Adopt this neighborhood hex</span>
+                </Button>
+              </section>
+            ) : cell && resolution <= 7 ? (
+              <section
+                aria-label="Adopt a neighborhood hex"
+                className="flex flex-col gap-2 rounded-lg border border-dashed border-border bg-card p-4"
+              >
+                <h3 className="text-sm font-semibold text-foreground">
+                  Adopt a neighborhood hex here
+                </h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Zoom in to neighborhood resolution to pick a hex and become
+                  its Guardian.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full"
+                  onClick={() => {
+                    if (!cell) return;
+                    onOpenChange(false);
+                    onZoomToAdopt?.(cell.h3Index);
+                  }}
+                >
+                  <ZoomIn className="size-4" aria-hidden="true" />
+                  <span>Zoom in to adopt a neighborhood hex</span>
+                </Button>
               </section>
             ) : null}
 
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button asChild size="sm" className="min-h-11 flex-1">
-                <Link href="/app/verify-tree">Verify nearby</Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="min-h-11 flex-1"
+            {isLoadingForCell ? (
+              <div
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+                className="flex min-h-40 items-center justify-center gap-2 border border-border bg-card text-sm text-muted-foreground"
               >
-                <Link href={getPlantHereHref(detail, cell?.h3Index)}>
-                  Plant here
-                </Link>
-              </Button>
-            </div>
-          </div>
-        ) : null}
+                <Loader2
+                  className="size-4 motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+                <span>Loading cell activity…</span>
+              </div>
+            ) : hasError ? (
+              <div
+                role="alert"
+                className="border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                Could not load this cell. Try closing the panel and selecting
+                it again.
+              </div>
+            ) : activeDetail ? (
+              <div className="flex flex-col gap-5">
+                <section
+                  aria-label="Recorded cell activity"
+                  className="flex flex-col gap-2"
+                >
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Recorded activity
+                  </h3>
+                  <dl className="grid grid-cols-2 gap-2">
+                    {metrics.map((metric) => (
+                      <div
+                        key={metric.label}
+                        className="flex flex-col gap-1 border border-border bg-card p-2.5"
+                      >
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          {metric.label}
+                        </dt>
+                        <dd className="font-sans text-lg font-semibold leading-none tabular-nums text-foreground">
+                          {metric.value.toLocaleString("en-US")}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {"Cell shades reflect recorded MitiMara activity, not independent ecological certification."}
+                  </p>
+                </section>
+
+                {activeDetail.counts.totalTrees === 0 ? (
+                  <Empty className="border border-dashed border-border bg-card p-4">
+                    <EmptyHeader>
+                      <EmptyTitle as="h3" className="text-sm">
+                        No Trees recorded in this cell yet
+                      </EmptyTitle>
+                      <EmptyDescription className="text-xs leading-relaxed">
+                        A sparse cell means low MitiMara activity, not an
+                        absence of trees on the ground. Plant here or check a
+                        nearby Tree to start the record.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : null}
+
+                {activeDetail.activeBounties.length > 0 ? (
+                  <section
+                    aria-label="Active Local Bounties"
+                    className="flex flex-col gap-2"
+                  >
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Active Local Bounties
+                    </h3>
+                    <ul className="flex flex-col gap-2">
+                      {activeDetail.activeBounties.map((bounty) => (
+                        <li
+                          key={bounty.id}
+                          className="flex flex-col gap-2 border border-border bg-card p-3"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="min-w-0 text-sm font-semibold leading-snug text-foreground">
+                              {bounty.title}
+                            </p>
+                            <span className="shrink-0 text-xs font-semibold tabular-nums text-pi">
+                              {formatPi(bounty.totalBounty)} Pi
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {bounty.mode === "SURVIVAL_ESCROW"
+                              ? "Survival escrow"
+                              : "Quick planting"}{" "}
+                            · Ends{" "}
+                            <span>
+                              {formatDate(bounty.endDate, { fallback: "—" })}
+                            </span>
+                          </p>
+                          <Link
+                            href={`/app/local-bounty/${bounty.id}`}
+                            className="inline-flex items-center gap-1.5 self-start rounded-md text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                          >
+                            <span>View Local Bounty</span>
+                            <ArrowRight
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
+                <section
+                  aria-label="Public Trees in this cell"
+                  className="flex flex-col gap-2"
+                >
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Public Trees in this cell
+                  </h3>
+                  {activeDetail.trees.length > 0 ? (
+                    <ul className="flex flex-col divide-y divide-border border border-border bg-card">
+                      {activeDetail.trees.map((tree) => {
+                        const stage = getTreeStageMeta(
+                          tree.status as TreeStatus,
+                          tree.isAuthentic,
+                        );
+                        const speciesName = tree.speciesName?.trim();
+                        const shortId = tree.id.slice(-6);
+                        return (
+                          <li key={tree.id}>
+                            <Link
+                              href={`${treeDetailHrefBase}/${tree.id}`}
+                              className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            >
+                              <span className="flex min-w-0 flex-col gap-1">
+                                <span className="truncate text-sm font-semibold text-foreground">
+                                  {speciesName ?? `Tree #${shortId}`}
+                                </span>
+                                <span className="truncate text-xs text-muted-foreground">
+                                  @{tree.planter.username} ·{" "}
+                                  <span className="font-mono tabular-nums">
+                                    {tree.zoneCode}
+                                  </span>
+                                </span>
+                              </span>
+                              <StatusBadge tone={stage.tone} className="shrink-0">
+                                {tree.verificationBadge ?? stage.shortLabel}
+                              </StatusBadge>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="border border-dashed border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
+                      {activeDetail.counts.totalTrees > 0
+                        ? "Recorded activity in this cell is currently awaiting public listing or review."
+                        : "No public Trees listed in this cell yet."}
+                    </p>
+                  )}
+                </section>
+
+                {resolution === 8 ? (
+                  <section
+                    aria-label="Hex Guardians"
+                    className="flex flex-col gap-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Hex Guardians
+                      </h3>
+                      {hexSummary ? (
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                          {hexSummary.activeCount} Guardians ·{" "}
+                          {formatPi(hexSummary.totalBackedPi)} Pi backed
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {hexSummary && hexSummary.guardians.length > 0 ? (
+                      <ul className="flex flex-col divide-y divide-border border border-border bg-card">
+                        {hexSummary.guardians.map((guardian) => (
+                          <li
+                            key={guardian.id}
+                            className="flex flex-col gap-1.5 p-3"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                                {guardian.displayName}
+                                {guardian.isFirstGuardian ? (
+                                  <Badge variant="pi">First Guardian</Badge>
+                                ) : null}
+                              </span>
+                              <span className="text-xs font-semibold text-pi tabular-nums">
+                                {formatPi(guardian.amountPi)} Pi
+                              </span>
+                            </div>
+                            {guardian.dedication ? (
+                              <p className="text-xs leading-relaxed text-muted-foreground">
+                                {guardian.dedication}
+                              </p>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="border border-dashed border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground">
+                        No Hex Guardians yet. Adopt this neighborhood hex to
+                        fund MitiMara&apos;s open Revenue Pots and claim a
+                        persistent badge.
+                      </p>
+                    )}
+
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Hex adoption funds 100% to MitiMara&apos;s open 70/5/5/20
+                      Revenue Pots and awards a persistent Hex Pi Guardian
+                      badge. Stewardship sponsorship does not confer legal
+                      land or tree ownership.
+                    </p>
+                  </section>
+                ) : null}
+
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button asChild size="sm" className="min-h-11 flex-1">
+                    <Link href="/app/verify-tree">Verify nearby</Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 flex-1"
+                  >
+                    <Link href={getPlantHereHref(activeDetail, cell?.h3Index)}>
+                      Plant here
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
       </SheetContent>
     </Sheet>
   );

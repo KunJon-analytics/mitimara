@@ -10,6 +10,8 @@ export const LIVING_GRID_FILL_LAYER_ID = "living-grid-fill";
 export const LIVING_GRID_LINE_LAYER_ID = "living-grid-line";
 export const LIVING_GRID_SPONSORED_OUTLINE_LAYER_ID =
   "living-grid-sponsored-outline";
+export const LIVING_GRID_HOVER_OUTLINE_LAYER_ID =
+  "living-grid-hover-outline";
 export const LIVING_GRID_SELECTED_OUTLINE_LAYER_ID =
   "living-grid-selected-outline";
 
@@ -76,6 +78,23 @@ export function createLivingGridSponsoredOutlineLayer(
       "line-color": colors.sponsoredOutline,
       "line-width": 2,
       "line-dasharray": [2, 1.5],
+    },
+  };
+}
+
+export function createLivingGridHoverOutlineLayer(
+  theme: MapTheme = "light",
+  hoveredH3Index?: string | null,
+): LayerProps {
+  const colors = getLivingGridCellColors(theme);
+  return {
+    id: LIVING_GRID_HOVER_OUTLINE_LAYER_ID,
+    type: "line",
+    filter: ["==", ["get", "h3Index"], hoveredH3Index ?? ""],
+    paint: {
+      "line-color": colors.selectedOutline,
+      "line-width": 1.75,
+      "line-opacity": 0.85,
     },
   };
 }

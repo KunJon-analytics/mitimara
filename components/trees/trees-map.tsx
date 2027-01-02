@@ -1,8 +1,15 @@
 "use client";
 
+import { cellToLatLng, latLngToCell } from "h3-js";
 import type { GeoJSONSource } from "maplibre-gl";
+import { useQueryState } from "nuqs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Layer, Source, type MapLayerMouseEvent, type MapRef } from "react-map-gl/maplibre";
+import {
+  Layer,
+  Source,
+  type MapLayerMouseEvent,
+  type MapRef,
+} from "react-map-gl/maplibre";
 
 import { BaseMap } from "@/components/map/base-map";
 import { UserMarker } from "@/components/map/map-pin";
@@ -15,6 +22,7 @@ import { useMapSearchParams } from "@/hooks/use-map-search-params";
 import {
   getLivingGridResolutionForZoom,
   livingGridCellsToGeoJson,
+  synthesizeViewportRes8Cells,
   type LivingGridCellItem,
   type LivingGridStageFilter,
   type LivingGridTimeRange,
@@ -24,6 +32,7 @@ import type { TreeData } from "@/lib/queries/types";
 import type { LivingGridBoundingBox } from "@/lib/queries/geo/living-grid";
 import {
   defaultRadius,
+  parseAsRes8H3Shallow,
   resolveStageFilter,
   resolveTimeRange,
 } from "@/lib/trees/map-search-params";
@@ -34,20 +43,34 @@ import {
   LIVING_GRID_LINE_LAYER_ID,
   LIVING_GRID_SOURCE_ID,
   createLivingGridFillLayer,
+  createLivingGridHoverOutlineLayer,
   createLivingGridLineLayer,
   createLivingGridSelectedOutlineLayer,
   createLivingGridSponsoredOutlineLayer,
 } from "./living-grid-layers";
 import { TreePopup, type TreeDetailHrefBase } from "./tree-popup";
 import {
-  CLUSTER_COUNT_LAYER, CLUSTERS_LAYER, UNCLUSTERED_LAYER, createSelectedHaloLayer,
+  CLUSTER_COUNT_LAYER,
+  CLUSTERS_LAYER,
+  UNCLUSTERED_LAYER,
+  createSelectedHaloLayer,
 } from "./trees-map-layers";
-import { TreesMapControlStrip, TreesMapEmptyOverlay } from "./trees-map-overlays";
+import {
+  TreesMapAdoptZoomHint,
+  TreesMapControlStrip,
+  TreesMapEmptyOverlay,
+  TreesMapGridErrorChip,
+  TreesMapStatusNote,
+} from "./trees-map-overlays";
 
 type TreesMapProps = {
   trees: (TreeData & { distance?: number })[];
-  treeDetailHrefBase?: TreeDetailHrefBase; emptyPlantHref?: string; shallow?: boolean;
-  selectedTreeId?: string | null; onSelectTreeId?: (treeId: string | null) => void;
+  treeDetailHrefBase?: TreeDetailHrefBase;
+  emptyPlantHref?: string;
+  shallow?: boolean;
+  isVisible?: boolean;
+  selectedTreeId?: string | null;
+  onSelectTreeId?: (treeId: string | null) => void;
   initialGridCells?: LivingGridCellItem[];
   livingGridEnabled?: boolean;
   stageFilter?: LivingGridStageFilter;
@@ -58,6 +81,10 @@ type TreesMapProps = {
 
 const LIVING_GRID_FETCH_LIMIT = "200";
 const VIEWPORT_DEBOUNCE_MS = 180;
+const ADOPT_HEX_RESOLUTION = 8;
+const ADOPT_HEX_MIN_ZOOM = 9;
+const ADOPT_HEX_ZOOM_TARGET = 10.5;
+const ADOPT_HEX_MAX_CELLS = 250;
 
 function normalizeLongitude(lng: number): number {
   const normalized = ((((lng + 180) % 360) + 360) % 360) - 180;
@@ -124,6 +151,7 @@ export function TreesMap({
   treeDetailHrefBase = "/app/tree",
   emptyPlantHref = "/app/plant-tree",
   shallow,
+  isVisible = true,
   selectedTreeId,
   onSelectTreeId,
   initialGridCells,
@@ -136,8 +164,16 @@ export function TreesMap({
   const mapRef = useRef<MapRef>(null);
   const lastSyncedSelectionRef = useRef<string | null | undefined>(undefined);
   const skipNextExternalFlyRef = useRef<string | null>(null);
+  const lastAppliedHexRef = useRef<string | null | undefined>(undefined);
+  const hoveredH3Ref = useRef<string | null>(null);
+  const cursorActiveRef = useRef(false);
+
   const [isHoveringFeature, setIsHoveringFeature] = useState(false);
-  const [localSelection, setLocalSelection] = useState<{ filterKey: string; treeId: string } | null>(null);
+  const [hoveredH3Index, setHoveredH3Index] = useState<string | null>(null);
+  const [localSelection, setLocalSelection] = useState<{
+    filterKey: string;
+    treeId: string;
+  } | null>(null);
   const [selectedCell, setSelectedCell] = useState<{
     h3Index: string;
     resolution: H3StatsResolution;
@@ -146,54 +182,96 @@ export function TreesMap({
   const [gridCells, setGridCells] = useState<LivingGridCellItem[]>(
     () => initialGridCells ?? [],
   );
+  const [gridTruncated, setGridTruncated] = useState(false);
+  const [gridError, setGridError] = useState(false);
+  const [gridReloadNonce, setGridReloadNonce] = useState(0);
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
+
   const {
-    searchParams: { latitude, longitude, status, stage, bounties, range, sortBy, radius, query },
+    searchParams: {
+      latitude,
+      longitude,
+      status,
+      stage,
+      bounties,
+      range,
+      sortBy,
+      radius,
+      query,
+      mode,
+    },
     updateSearchParams,
   } = useMapSearchParams({ shallow });
+  const [urlHex, setUrlHex] = useQueryState("hex", parseAsRes8H3Shallow);
+  const isAdoptHexMode = mode === "adopt-hex";
+
   const filterKey = `${latitude ?? ""},${longitude ?? ""},${status ?? ""},${stage ?? ""},${bounties ? "1" : ""},${range ?? ""},${sortBy ?? ""},${radius ?? ""},${query ?? ""}`;
 
   const userLocation = useMemo(
-    () => (latitude !== null && longitude !== null ? { latitude, longitude } : undefined), [latitude, longitude]);
-  const geojson = useMemo(() => treesToGeoJson(trees), [trees]);
-  const treesById = useMemo(() => new Map(trees.map((tree) => [tree.id, tree])), [trees]);
-  const baseTargetView = useMemo(
-    () => getTreesInitialView({ trees, userLocation }),
-    [trees, userLocation],
+    () =>
+      latitude !== null && longitude !== null
+        ? { latitude, longitude }
+        : undefined,
+    [latitude, longitude],
   );
-  const targetView = useMemo(() => {
-    if (typeof initialZoom !== "number" || !Number.isFinite(initialZoom)) {
-      return baseTargetView;
+
+  const [initialView] = useState(() => {
+    const base = getTreesInitialView({ trees, userLocation });
+    if (typeof initialZoom === "number" && Number.isFinite(initialZoom)) {
+      return {
+        ...base,
+        zoom: Math.min(18, Math.max(1, initialZoom)),
+      };
     }
-    return {
-      ...baseTargetView,
-      zoom: Math.min(18, Math.max(1, initialZoom)),
-    };
-  }, [baseTargetView, initialZoom]);
+    return base;
+  });
+
+  const geojson = useMemo(() => treesToGeoJson(trees), [trees]);
+  const treesById = useMemo(
+    () => new Map(trees.map((tree) => [tree.id, tree])),
+    [trees],
+  );
 
   const { mapTheme } = useMapTheme();
   const effectiveStage = stageFilter ?? resolveStageFilter(stage, status);
   const effectiveBountiesOnly =
     activeBountiesOnly ?? Boolean(bounties);
   const effectiveTimeRange = timeRange ?? resolveTimeRange(range);
+
   const [viewport, setViewport] = useState<{
     resolution: H3StatsResolution;
+    zoom: number;
     bbox: LivingGridBoundingBox | null;
   }>(() => ({
-    resolution: getLivingGridResolutionForZoom(targetView.zoom),
+    resolution: getLivingGridResolutionForZoom(initialView.zoom),
+    zoom: initialView.zoom,
     bbox: null,
   }));
 
+  const activeGridResolution: H3StatsResolution = isAdoptHexMode
+    ? ADOPT_HEX_RESOLUTION
+    : viewport.resolution;
+  const gridStageFilter: LivingGridStageFilter = isAdoptHexMode
+    ? "all"
+    : effectiveStage;
+  const gridTimeRange: LivingGridTimeRange = isAdoptHexMode
+    ? "all"
+    : effectiveTimeRange;
+  const gridBountiesOnly = isAdoptHexMode ? false : effectiveBountiesOnly;
+
   const syncViewport = useCallback((map: ViewportMap) => {
-    const resolution = getLivingGridResolutionForZoom(map.getZoom());
+    const zoom = map.getZoom();
+    const resolution = getLivingGridResolutionForZoom(zoom);
     const bbox = getViewportBoundingBox(map);
     setViewport((previous) => {
       if (
         previous.resolution === resolution &&
+        previous.zoom === zoom &&
         sameBoundingBox(previous.bbox, bbox)
       ) {
         return previous;
       }
-      return { resolution, bbox };
+      return { resolution, zoom, bbox };
     });
   }, []);
 
@@ -203,14 +281,15 @@ export function TreesMap({
     const bbox = viewport.bbox;
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      setGridError(false);
       const params = new URLSearchParams({
-        resolution: String(viewport.resolution),
+        resolution: String(activeGridResolution),
         bbox: bbox.join(","),
-        stage: effectiveStage,
-        timeRange: effectiveTimeRange,
+        stage: gridStageFilter,
+        timeRange: gridTimeRange,
         limit: LIVING_GRID_FETCH_LIMIT,
       });
-      if (effectiveBountiesOnly) {
+      if (gridBountiesOnly) {
         params.set("activeBounties", "1");
       }
       fetch(`/api/trees/grid?${params.toString()}`, {
@@ -220,19 +299,26 @@ export function TreesMap({
           if (!response.ok) {
             throw new Error(`Living Grid request failed: ${response.status}`);
           }
-          return (await response.json()) as { cells?: LivingGridCellItem[] };
+          return (await response.json()) as {
+            cells?: LivingGridCellItem[];
+            truncated?: boolean;
+          };
         })
         .then((data) => {
           if (controller.signal.aborted) return;
           if (Array.isArray(data.cells)) {
             setGridCells(data.cells);
           }
+          setGridTruncated(data.truncated === true);
+          setGridError(false);
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
           if (error instanceof DOMException && error.name === "AbortError") {
             return;
           }
+          setGridTruncated(false);
+          setGridError(true);
         });
     }, VIEWPORT_DEBOUNCE_MS);
 
@@ -241,23 +327,48 @@ export function TreesMap({
       controller.abort();
     };
   }, [
-    effectiveBountiesOnly,
-    effectiveStage,
-    effectiveTimeRange,
+    activeGridResolution,
+    gridBountiesOnly,
+    gridStageFilter,
+    gridTimeRange,
+    gridReloadNonce,
     livingGridEnabled,
     viewport.bbox,
-    viewport.resolution,
+  ]);
+
+  const synthesizedAdoptGrid = useMemo(() => {
+    if (!livingGridEnabled || !isAdoptHexMode) return null;
+    if (!viewport.bbox || viewport.zoom < ADOPT_HEX_MIN_ZOOM) return null;
+    const res8Cells = gridCells.filter(
+      (cell) => cell.resolution === ADOPT_HEX_RESOLUTION,
+    );
+    return synthesizeViewportRes8Cells(
+      viewport.bbox,
+      res8Cells,
+      ADOPT_HEX_MAX_CELLS,
+    );
+  }, [
+    gridCells,
+    isAdoptHexMode,
+    livingGridEnabled,
+    viewport.bbox,
+    viewport.zoom,
   ]);
 
   const visibleGridCells = useMemo(() => {
-    const exactCells = gridCells.filter(
+    if (!livingGridEnabled) return [];
+    if (isAdoptHexMode) return synthesizedAdoptGrid?.cells ?? [];
+    return gridCells.filter(
       (cell) => cell.resolution === viewport.resolution,
     );
-    if (exactCells.length > 0) return exactCells;
-    // While a resolution-switch fetch is in flight, keep showing the
-    // previously loaded resolution instead of flashing an empty grid.
-    return gridCells;
-  }, [gridCells, viewport.resolution]);
+  }, [
+    gridCells,
+    isAdoptHexMode,
+    livingGridEnabled,
+    synthesizedAdoptGrid,
+    viewport.resolution,
+  ]);
+
   const gridGeojson = useMemo(
     () =>
       livingGridEnabled
@@ -277,6 +388,10 @@ export function TreesMap({
     () => createLivingGridSponsoredOutlineLayer(mapTheme),
     [mapTheme],
   );
+  const gridHoverOutlineLayer = useMemo(
+    () => createLivingGridHoverOutlineLayer(mapTheme, hoveredH3Index),
+    [hoveredH3Index, mapTheme],
+  );
   const gridSelectedOutlineLayer = useMemo(
     () =>
       createLivingGridSelectedOutlineLayer(
@@ -285,18 +400,6 @@ export function TreesMap({
       ),
     [mapTheme, selectedCell?.h3Index],
   );
-
-  const targetKey = `${targetView.latitude},${targetView.longitude},${targetView.zoom}`;
-  const prevTargetKeyRef = useRef(targetKey);
-  useEffect(() => {
-    if (prevTargetKeyRef.current === targetKey) return;
-    prevTargetKeyRef.current = targetKey;
-    mapRef.current?.flyTo({
-      center: [targetView.longitude, targetView.latitude],
-      zoom: targetView.zoom,
-      duration: getMapAnimationDuration(800),
-    });
-  }, [targetKey, targetView.latitude, targetView.longitude, targetView.zoom]);
 
   const activePopup = useMemo<PopupInfo | null>(() => {
     const treeId = selectedTreeId !== undefined ? selectedTreeId
@@ -338,46 +441,143 @@ export function TreesMap({
     }
   }, [selectedTreeId, treesById]);
 
+  useEffect(() => {
+    if (!isVisible) return;
+    let frame = 0;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    frame = window.requestAnimationFrame(() => {
+      mapRef.current?.resize();
+      settleTimer = setTimeout(() => {
+        mapRef.current?.resize();
+      }, 0);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (settleTimer !== null) clearTimeout(settleTimer);
+    };
+  }, [isVisible]);
+
+  const updateHexParam = useCallback(
+    (nextHex: string | null) => {
+      lastAppliedHexRef.current = nextHex;
+      void setUrlHex(nextHex);
+    },
+    [setUrlHex],
+  );
+
   const handleClosePopup = useCallback(() => {
-    setLocalSelection(null); onSelectTreeId?.(null);
+    setLocalSelection(null);
+    onSelectTreeId?.(null);
   }, [onSelectTreeId]);
+
+  useEffect(() => {
+    if (!livingGridEnabled) return;
+    const normalizedHex = urlHex ?? null;
+    if (normalizedHex) {
+      if (!isMapLoaded) return;
+      if (lastAppliedHexRef.current === normalizedHex) return;
+      lastAppliedHexRef.current = normalizedHex;
+      let center: [number, number] | null = null;
+      try {
+        const [lat, lng] = cellToLatLng(normalizedHex);
+        center = [lng, lat];
+      } catch {
+        center = null;
+      }
+      setLocalSelection(null);
+      onSelectTreeId?.(null);
+      setSelectedCell({
+        h3Index: normalizedHex,
+        resolution: ADOPT_HEX_RESOLUTION,
+      });
+      setIsCellSheetOpen(true);
+      if (center) {
+        mapRef.current?.flyTo({
+          center,
+          zoom: ADOPT_HEX_ZOOM_TARGET,
+          duration: getMapAnimationDuration(600),
+        });
+      }
+      return;
+    }
+    if (lastAppliedHexRef.current === null) return;
+    const hadPreviousHex = typeof lastAppliedHexRef.current === "string";
+    lastAppliedHexRef.current = null;
+    if (hadPreviousHex) {
+      setIsCellSheetOpen(false);
+      setSelectedCell((previous) =>
+        previous && previous.resolution === ADOPT_HEX_RESOLUTION
+          ? null
+          : previous,
+      );
+    }
+  }, [isMapLoaded, livingGridEnabled, onSelectTreeId, urlHex]);
+
+  const handleCellSheetOpenChange = useCallback(
+    (open: boolean) => {
+      setIsCellSheetOpen(open);
+      if (!open) {
+        setSelectedCell(null);
+        updateHexParam(null);
+      }
+    },
+    [updateHexParam],
+  );
+
   const handleResetFilters = useCallback(() => {
-    setLocalSelection(null); onSelectTreeId?.(null); updateSearchParams(null);
+    setLocalSelection(null);
+    onSelectTreeId?.(null);
+    updateSearchParams(null);
   }, [onSelectTreeId, updateSearchParams]);
 
   const handleMapClick = useCallback(
     (event: MapLayerMouseEvent) => {
-      const feature = event.features?.[0];
       const map = mapRef.current;
-      if (
-        livingGridEnabled &&
-        feature?.layer?.id &&
-        (feature.layer.id === LIVING_GRID_FILL_LAYER_ID ||
-          feature.layer.id === LIVING_GRID_LINE_LAYER_ID)
-      ) {
-        const h3Index = feature.properties?.h3Index;
-        if (typeof h3Index === "string" && h3Index.length > 0) {
-          const featureResolution = Number(feature.properties?.resolution);
-          const resolution = isStatsResolution(featureResolution)
-            ? featureResolution
-            : viewport.resolution;
-          handleClosePopup();
-          setSelectedCell({ h3Index, resolution });
-          setIsCellSheetOpen(true);
-          return;
+      const features = event.features ?? [];
+
+      if (livingGridEnabled && isAdoptHexMode) {
+        const mapZoom = map?.getZoom() ?? viewport.zoom;
+        if (mapZoom >= ADOPT_HEX_MIN_ZOOM) {
+          try {
+            const h3Index = latLngToCell(
+              event.lngLat.lat,
+              event.lngLat.lng,
+              ADOPT_HEX_RESOLUTION,
+            );
+            handleClosePopup();
+            setSelectedCell({
+              h3Index,
+              resolution: ADOPT_HEX_RESOLUTION,
+            });
+            setIsCellSheetOpen(true);
+            updateHexParam(h3Index);
+            return;
+          } catch {
+            // Fall through to closing the popup on invalid coordinates.
+          }
         }
+        handleClosePopup();
+        return;
       }
-      if (feature?.layer?.id === "trees-clusters" && map) {
-        const clusterId = Number(feature.properties?.cluster_id);
+
+      const treeFeature =
+        features.find(
+          (feature) => feature.layer?.id === "trees-unclustered",
+        ) ??
+        features.find((feature) => feature.layer?.id === "trees-clusters");
+      if (treeFeature?.layer?.id === "trees-clusters" && map) {
+        const clusterId = Number(treeFeature.properties?.cluster_id);
         if (!Number.isFinite(clusterId)) return;
         const coordinates: [number, number] =
-          feature.geometry?.type === "Point"
+          treeFeature.geometry?.type === "Point"
             ? [
-                feature.geometry.coordinates[0] ?? event.lngLat.lng,
-                feature.geometry.coordinates[1] ?? event.lngLat.lat,
+                treeFeature.geometry.coordinates[0] ?? event.lngLat.lng,
+                treeFeature.geometry.coordinates[1] ?? event.lngLat.lat,
               ]
             : [event.lngLat.lng, event.lngLat.lat];
-        const source = map.getSource("trees-source") as GeoJSONSource | undefined;
+        const source = map.getSource("trees-source") as
+          | GeoJSONSource
+          | undefined;
         if (!source) return;
         void Promise.resolve(source.getClusterExpansionZoom(clusterId))
           .then((expansionZoom) => {
@@ -390,9 +590,10 @@ export function TreesMap({
           .catch(() => {});
         return;
       }
-      if (feature?.layer?.id === "trees-unclustered") {
-        const treeId = feature.properties?.id;
-        const tree = typeof treeId === "string" ? treesById.get(treeId) : undefined;
+      if (treeFeature?.layer?.id === "trees-unclustered") {
+        const treeId = treeFeature.properties?.id;
+        const tree =
+          typeof treeId === "string" ? treesById.get(treeId) : undefined;
         if (tree) {
           setLocalSelection({ filterKey, treeId: tree.id });
           skipNextExternalFlyRef.current = tree.id;
@@ -400,10 +601,111 @@ export function TreesMap({
           return;
         }
       }
+
+      if (livingGridEnabled) {
+        const hexFeature = features.find(
+          (feature) =>
+            feature.layer?.id === LIVING_GRID_FILL_LAYER_ID ||
+            feature.layer?.id === LIVING_GRID_LINE_LAYER_ID,
+        );
+        const h3Index = hexFeature?.properties?.h3Index;
+        if (typeof h3Index === "string" && h3Index.length > 0) {
+          const featureResolution = Number(
+            hexFeature?.properties?.resolution,
+          );
+          const resolution = isStatsResolution(featureResolution)
+            ? featureResolution
+            : viewport.resolution;
+          handleClosePopup();
+          setSelectedCell({ h3Index, resolution });
+          setIsCellSheetOpen(true);
+          updateHexParam(
+            resolution === ADOPT_HEX_RESOLUTION ? h3Index : null,
+          );
+          return;
+        }
+      }
       handleClosePopup();
     },
-    [filterKey, handleClosePopup, livingGridEnabled, onSelectTreeId, treesById, viewport.resolution],
+    [
+      filterKey,
+      handleClosePopup,
+      isAdoptHexMode,
+      livingGridEnabled,
+      onSelectTreeId,
+      treesById,
+      updateHexParam,
+      viewport.resolution,
+      viewport.zoom,
+    ],
   );
+
+  const updateHoveredH3 = useCallback((nextH3: string | null) => {
+    if (hoveredH3Ref.current === nextH3) return;
+    hoveredH3Ref.current = nextH3;
+    setHoveredH3Index(nextH3);
+  }, []);
+
+  const updateCursorActive = useCallback((active: boolean) => {
+    if (cursorActiveRef.current === active) return;
+    cursorActiveRef.current = active;
+    setIsHoveringFeature(active);
+  }, []);
+
+  const handleMouseMove = useCallback(
+    (event: MapLayerMouseEvent) => {
+      const features = event.features ?? [];
+      if (!livingGridEnabled) {
+        updateHoveredH3(null);
+        updateCursorActive(features.length > 0);
+        return;
+      }
+      let nextH3: string | null = null;
+      if (isAdoptHexMode) {
+        const mapZoom = mapRef.current?.getZoom() ?? viewport.zoom;
+        if (mapZoom >= ADOPT_HEX_MIN_ZOOM) {
+          try {
+            nextH3 = latLngToCell(
+              event.lngLat.lat,
+              event.lngLat.lng,
+              ADOPT_HEX_RESOLUTION,
+            );
+          } catch {
+            nextH3 = null;
+          }
+        }
+      } else {
+        const hexFeature = features.find(
+          (feature) =>
+            feature.layer?.id === LIVING_GRID_FILL_LAYER_ID ||
+            feature.layer?.id === LIVING_GRID_LINE_LAYER_ID,
+        );
+        const propH3 = hexFeature?.properties?.h3Index;
+        if (typeof propH3 === "string" && propH3.length > 0) {
+          nextH3 = propH3;
+        }
+      }
+      updateHoveredH3(nextH3);
+      const hasTreeFeature = features.some(
+        (feature) =>
+          feature.layer?.id === "trees-clusters" ||
+          feature.layer?.id === "trees-unclustered",
+      );
+      updateCursorActive(hasTreeFeature || Boolean(nextH3));
+    },
+    [
+      isAdoptHexMode,
+      livingGridEnabled,
+      updateCursorActive,
+      updateHoveredH3,
+      viewport.zoom,
+    ],
+  );
+
+  const handleMouseLeave = useCallback(() => {
+    updateHoveredH3(null);
+    updateCursorActive(false);
+  }, [updateCursorActive, updateHoveredH3]);
 
   const handleFitAll = useCallback(() => {
     const map = mapRef.current;
@@ -411,7 +713,11 @@ export function TreesMap({
     if (trees.length >= 2) {
       const bounds = getPointsBounds(trees);
       if (bounds) {
-        map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: getMapAnimationDuration(600) });
+        map.fitBounds(bounds, {
+          padding: 48,
+          maxZoom: 14,
+          duration: getMapAnimationDuration(600),
+        });
         return;
       }
     }
@@ -424,17 +730,79 @@ export function TreesMap({
       });
       return;
     }
-    map.flyTo({ center: [0, 0], zoom: 2, duration: getMapAnimationDuration(600) });
+    map.flyTo({
+      center: [0, 0],
+      zoom: 2,
+      duration: getMapAnimationDuration(600),
+    });
   }, [trees]);
 
   const handleMyLocation = useCallback(() => {
     const map = mapRef.current;
     if (!map || !userLocation) return;
-    map.flyTo({ center: [userLocation.longitude, userLocation.latitude], zoom: 13, duration: getMapAnimationDuration(600) });
+    map.flyTo({
+      center: [userLocation.longitude, userLocation.latitude],
+      zoom: 13,
+      duration: getMapAnimationDuration(600),
+    });
   }, [userLocation]);
 
+  const handleZoomInForAdopt = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const zoom = map.getZoom();
+    const center = map.getCenter();
+    const useUserLocation =
+      Boolean(userLocation) &&
+      (zoom < 3 ||
+        (Math.abs(center.lat) < 0.001 && Math.abs(center.lng) < 0.001));
+    const targetCenter: [number, number] =
+      useUserLocation && userLocation
+        ? [userLocation.longitude, userLocation.latitude]
+        : Number.isFinite(center.lng) && Number.isFinite(center.lat)
+          ? [center.lng, center.lat]
+          : [0, 0];
+    map.easeTo({
+      center: targetCenter,
+      zoom: ADOPT_HEX_ZOOM_TARGET,
+      duration: getMapAnimationDuration(650),
+    });
+  }, [userLocation]);
+
+  const handleZoomToAdoptCell = useCallback(
+    (h3Index: string) => {
+      const map = mapRef.current;
+      let center: [number, number] | null = null;
+      try {
+        const [lat, lng] = cellToLatLng(h3Index);
+        center = [lng, lat];
+      } catch {
+        center = null;
+      }
+      setIsCellSheetOpen(false);
+      setSelectedCell(null);
+      updateHexParam(null);
+      if (map && center) {
+        map.easeTo({
+          center,
+          zoom: ADOPT_HEX_ZOOM_TARGET,
+          duration: getMapAnimationDuration(650),
+        });
+      }
+    },
+    [updateHexParam],
+  );
+
+  const handleRetryGrid = useCallback(() => {
+    setGridError(false);
+    setGridReloadNonce((value) => value + 1);
+  }, []);
+
   const activeSelectedId = activePopup?.tree.id ?? "";
-  const selectedHaloLayer = useMemo(() => createSelectedHaloLayer(activeSelectedId), [activeSelectedId]);
+  const selectedHaloLayer = useMemo(
+    () => createSelectedHaloLayer(activeSelectedId),
+    [activeSelectedId],
+  );
 
   const hasActiveFilters = Boolean(
     status ||
@@ -457,21 +825,40 @@ export function TreesMap({
     [livingGridEnabled],
   );
 
+  const showAdoptZoomHint =
+    livingGridEnabled &&
+    isAdoptHexMode &&
+    viewport.zoom < ADOPT_HEX_MIN_ZOOM;
+  const showTruncatedNote =
+    livingGridEnabled &&
+    (gridTruncated || Boolean(synthesizedAdoptGrid?.capped));
+  const showEmptyOverlay =
+    !isAdoptHexMode &&
+    trees.length === 0 &&
+    visibleGridCells.length === 0;
+  const showStatusStack =
+    showAdoptZoomHint ||
+    showTruncatedNote ||
+    (livingGridEnabled && gridError);
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-card">
       <BaseMap
         ref={mapRef}
-        initialViewState={targetView}
+        initialViewState={initialView}
         navigationPosition="top-left"
         attributionPosition="bottom-right"
         compactAttribution={true}
         interactiveLayerIds={interactiveLayerIds}
         cursor={isHoveringFeature ? "pointer" : "default"}
-        onLoad={(event) => syncViewport(event.target)}
+        onLoad={(event) => {
+          syncViewport(event.target);
+          setIsMapLoaded(true);
+        }}
         onMoveEnd={(event) => syncViewport(event.target)}
         onClick={handleMapClick}
-        onMouseEnter={(event) => setIsHoveringFeature(Boolean(event.features?.length))}
-        onMouseLeave={() => setIsHoveringFeature(false)}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
       >
         {livingGridEnabled ? (
           <Source
@@ -482,6 +869,7 @@ export function TreesMap({
             <Layer {...gridFillLayer} />
             <Layer {...gridLineLayer} />
             <Layer {...gridSponsoredOutlineLayer} />
+            <Layer {...gridHoverOutlineLayer} />
             <Layer {...gridSelectedOutlineLayer} />
           </Source>
         ) : null}
@@ -514,7 +902,22 @@ export function TreesMap({
         onFitAll={handleFitAll}
         onMyLocation={handleMyLocation}
       />
-      {trees.length === 0 && visibleGridCells.length === 0 ? (
+      {showStatusStack ? (
+        <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-3 sm:top-3">
+          {showAdoptZoomHint ? (
+            <TreesMapAdoptZoomHint onZoomIn={handleZoomInForAdopt} />
+          ) : null}
+          {showTruncatedNote ? (
+            <TreesMapStatusNote>
+              Zoom in to see all areas
+            </TreesMapStatusNote>
+          ) : null}
+          {livingGridEnabled && gridError ? (
+            <TreesMapGridErrorChip onRetry={handleRetryGrid} />
+          ) : null}
+        </div>
+      ) : null}
+      {showEmptyOverlay ? (
         <TreesMapEmptyOverlay
           hasActiveFilters={hasActiveFilters}
           onResetFilters={handleResetFilters}
@@ -524,13 +927,11 @@ export function TreesMap({
       {livingGridEnabled ? (
         <LivingGridCellSheet
           open={isCellSheetOpen}
-          onOpenChange={(open) => {
-            setIsCellSheetOpen(open);
-            if (!open) setSelectedCell(null);
-          }}
+          onOpenChange={handleCellSheetOpenChange}
           cell={selectedCell}
-          timeRange={effectiveTimeRange}
+          timeRange={isAdoptHexMode ? "all" : effectiveTimeRange}
           treeDetailHrefBase={treeDetailHrefBase}
+          onZoomToAdopt={handleZoomToAdoptCell}
         />
       ) : null}
     </div>

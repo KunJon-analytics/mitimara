@@ -8,6 +8,7 @@ import { DynamicTreesMap } from "@/components/trees/dynamic-trees-map";
 import { TreeExplorerCard } from "@/components/trees/tree-explorer-card";
 import { TreesFilters, type TreesViewMode } from "@/components/trees/trees-filters";
 import { TreesMapLegend } from "@/components/trees/trees-map-legend";
+import { TreesMapModeToggle } from "@/components/trees/trees-map-mode-toggle";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -22,9 +23,13 @@ import type {
   LivingGridTimeRange,
 } from "@/lib/geo/living-grid";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
-import type { PublicTreeStatusFilter } from "@/lib/trees/map-search-params";
+import type {
+  PublicTreeStatusFilter,
+  TreeMapMode,
+} from "@/lib/trees/map-search-params";
 import { defaultRadius } from "@/lib/trees/map-search-params";
 import { canVerifyTree } from "@/lib/trees/map-utils";
+import { cn } from "@/lib/utils";
 import { PublicTreesCtaCourse } from "./public-trees-cta-course";
 import { PublicTreesLedger } from "./public-trees-ledger";
 import { PublicTreesNearbyBanner } from "./public-trees-nearby-banner";
@@ -98,6 +103,12 @@ export function PublicTreesView(props: PublicTreesViewProps) {
   } = props;
   const [viewMode, setViewMode] = useState<TreesViewMode>(initialViewMode);
   const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
+
+  const handleModeChange = useCallback((nextMode: TreeMapMode) => {
+    if (nextMode === "adopt-hex") {
+      setViewMode((current) => (current === "list" ? "map" : current));
+    }
+  }, []);
 
   const focusTreeOnMap = useCallback(
     (treeId: string) => {
@@ -203,6 +214,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
             activeBountiesOnly={activeBountiesOnly}
             timeRange={timeRange}
             initialZoom={initialZoom}
+            isVisible={viewMode !== "list"}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-card text-sm text-muted-foreground">
@@ -232,10 +244,16 @@ export function PublicTreesView(props: PublicTreesViewProps) {
       <section id="trees-explorer" className="border-b border-border bg-background">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           {interactive ? (
-            <TreesFilters
-              treeCount={trees.length} locationMode="opt-in" shallow={shallow}
-              variant="public" counts={counts} viewMode={viewMode} onViewModeChange={setViewMode}
-            />
+            <>
+              <TreesMapModeToggle
+                shallow={shallow}
+                onModeChange={handleModeChange}
+              />
+              <TreesFilters
+                treeCount={trees.length} locationMode="opt-in" shallow={shallow}
+                variant="public" counts={counts} viewMode={viewMode} onViewModeChange={setViewMode}
+              />
+            </>
           ) : (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-card-foreground">
               <p className="mr-auto font-sans text-sm font-semibold leading-none tracking-tight tabular-nums">
@@ -251,6 +269,30 @@ export function PublicTreesView(props: PublicTreesViewProps) {
             radius={radius} onShowAllTrees={onShowAllTrees}
           />
 
+          <div
+            className={cn(
+              viewMode === "list"
+                ? "hidden"
+                : viewMode === "map"
+                  ? "block"
+                  : "grid gap-4 lg:h-[620px] lg:grid-cols-12 lg:items-stretch",
+            )}
+          >
+            <div
+              className={cn(
+                viewMode === "map"
+                  ? "h-[500px] sm:h-[580px] lg:h-[640px]"
+                  : "col-span-full h-[500px] sm:h-[580px] lg:col-span-7 lg:h-full",
+              )}
+            >
+              {mapPane}
+            </div>
+            {viewMode === "split" ? (
+              <div className="hidden min-h-0 flex-col lg:col-span-5 lg:flex">
+                {renderCards("flex flex-1 flex-col gap-3 overflow-y-auto p-1")}
+              </div>
+            ) : null}
+          </div>
           {viewMode === "list" ? (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -265,18 +307,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
               </div>
               {loadMoreButton}
             </>
-          ) : viewMode === "map" ? (
-            <div className="h-[500px] sm:h-[580px] lg:h-[640px]">{mapPane}</div>
-          ) : (
-            <div className="grid gap-4 lg:h-[620px] lg:grid-cols-12 lg:items-stretch">
-              <div className="col-span-full h-[500px] sm:h-[580px] lg:col-span-7 lg:h-full">
-                {mapPane}
-              </div>
-              <div className="hidden min-h-0 flex-col lg:col-span-5 lg:flex">
-                {renderCards("flex flex-1 flex-col gap-3 overflow-y-auto p-1")}
-              </div>
-            </div>
-          )}
+          ) : null}
         </div>
       </section>
 
