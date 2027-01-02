@@ -34,6 +34,7 @@ import { closeRewardEpoch } from "@/inngest/functions/epochs/close-reward-epoch"
 import { expireUnclaimedPayouts } from "@/inngest/functions/epochs/expire-unclaimed-payouts";
 import { reconcileStrandedClaims } from "@/inngest/functions/epochs/reconcile-stranded-claims";
 import { reconcileStuckAdoptionBonuses } from "@/inngest/functions/payments/reconcile-stuck-adoption-bonuses";
+import { reconcileStaleU2APayments } from "@/inngest/functions/payments/reconcile-stale-u2a";
 import { sweepEmptyBountyTranches } from "@/inngest/functions/bounties/sweep-empty-tranches";
 import { detectCollusionRingsCron } from "@/inngest/functions/policing/detect-collusion-rings";
 import { refreshH3CellStats } from "@/inngest/functions/geo/refresh-h3-stats";
@@ -83,5 +84,6 @@ export const { GET, POST, PUT } = serve({
     detectCollusionRingsCron,
     refreshH3CellStats,
     reconcileH3CellStats,
+    reconcileStaleU2APayments,
   ],
 });

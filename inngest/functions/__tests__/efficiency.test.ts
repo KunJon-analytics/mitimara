@@ -140,6 +140,7 @@ describe("Inngest free-plan efficiency configuration", () => {
       "detectCollusionRingsCron",
       "refreshH3CellStats",
       "reconcileH3CellStats",
+      "reconcileStaleU2APayments",
     ];
 
     for (const name of expectedFunctions) {
@@ -187,6 +188,10 @@ describe("Inngest free-plan efficiency configuration", () => {
       {
         file: "inngest/functions/pots/reconcile-uncredited-pots.ts",
         cron: "50 */12 * * *",
+      },
+      {
+        file: "inngest/functions/payments/reconcile-stale-u2a.ts",
+        cron: "10 */12 * * *",
       },
       {
         file: "inngest/functions/policing/detect-collusion-rings.ts",
