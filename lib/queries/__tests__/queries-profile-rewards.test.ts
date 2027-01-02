@@ -213,6 +213,55 @@ describe("profile queries", () => {
     });
   });
 
+  it("queryUserProfile counts ACTIVE tree/hex adoptions and sponsored groves via optional delegates", async () => {
+    const db = createFakeDb();
+    db.user.findUnique.mockResolvedValue({
+      points: 12,
+      _count: { plantedTrees: 0, treeVerifications: 0 },
+      bountyRewards: [],
+      treeRecommendations: [],
+    });
+    const treeAdoption = { count: vi.fn().mockResolvedValue(2) };
+    const hexAdoption = { count: vi.fn().mockResolvedValue(3) };
+    const grove = { count: vi.fn().mockResolvedValue(1) };
+    const scopedDb = { ...db, treeAdoption, hexAdoption, grove };
+
+    const result = await queryUserProfile(scopedDb, "u1");
+
+    expect(result).toMatchObject({
+      activeTreeAdoptionsCount: 2,
+      activeHexAdoptionsCount: 3,
+      sponsoredGrovesCount: 1,
+    });
+    expect(treeAdoption.count).toHaveBeenCalledWith({
+      where: { adopterUserId: "u1", status: "ACTIVE" },
+    });
+    expect(hexAdoption.count).toHaveBeenCalledWith({
+      where: { adopterUserId: "u1", status: "ACTIVE" },
+    });
+    expect(grove.count).toHaveBeenCalledWith({
+      where: { sponsorUserId: "u1" },
+    });
+  });
+
+  it("queryUserProfile defaults adoption and grove counts to 0 when delegates are omitted", async () => {
+    const db = createFakeDb();
+    db.user.findUnique.mockResolvedValue({
+      points: 12,
+      _count: { plantedTrees: 0, treeVerifications: 0 },
+      bountyRewards: [],
+      treeRecommendations: [],
+    });
+
+    const result = await queryUserProfile(db, "u1");
+
+    expect(result).toMatchObject({
+      activeTreeAdoptionsCount: 0,
+      activeHexAdoptionsCount: 0,
+      sponsoredGrovesCount: 0,
+    });
+  });
+
   it("queryUserProfile returns null when missing and queryReferrer uses minimal projections", async () => {
     const db = createFakeDb();
     db.user.findUnique.mockResolvedValue(null);

@@ -1,10 +1,14 @@
 "use server";
 
+import * as z from "zod";
+
 import { requireCaller } from "@/lib/auth";
 import {
+  dismissRoleRouter,
   dismissStarterChecklist,
   markOnboardingExplored,
   markOnboardingProofShared,
+  reopenRoleRouter,
   setOnboardingRole,
 } from "@/lib/onboarding/store";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +18,16 @@ import {
 } from "@/lib/validations/onboarding";
 
 const INVALID_PARAMS = { success: false as const, error: "Invalid params" };
+
+const onboardingUpdateIntents = [
+  "dismiss_role_router",
+  "reopen_role_router",
+] as const;
+
+const updateOnboardingActionSchema = z.object({
+  intent: z.enum(onboardingUpdateIntents),
+  accessToken: z.string().min(1).optional(),
+});
 
 function normalizeOptionalInput(input: unknown): unknown {
   if (typeof input === "string") {
@@ -99,4 +113,32 @@ export async function dismissStarterChecklistAction(input?: unknown) {
     success: true as const,
     starterChecklistDismissedAt: result.starterChecklistDismissedAt,
   };
+}
+
+export async function updateOnboardingAction(input?: unknown) {
+  const validated = updateOnboardingActionSchema.safeParse(
+    normalizeOptionalInput(input),
+  );
+  if (!validated.success) {
+    return INVALID_PARAMS;
+  }
+
+  const auth = await requireCaller(validated.data.accessToken);
+  if (!auth.ok) {
+    return auth.result;
+  }
+
+  switch (validated.data.intent) {
+    case "dismiss_role_router": {
+      const onboardingState = await dismissRoleRouter(
+        prisma,
+        auth.caller.id,
+      );
+      return { success: true as const, onboardingState };
+    }
+    case "reopen_role_router": {
+      const onboardingState = await reopenRoleRouter(prisma, auth.caller.id);
+      return { success: true as const, onboardingState };
+    }
+  }
 }
