@@ -154,7 +154,9 @@ async function sweepLockedRewards(
       }
     ).pot;
     if (typeof potDelegate?.updateMany !== "function") {
-      return { sweptPi };
+      throw new Error(
+        `Pot delegate is missing while sweeping adoption rewards to "${TREE_REWARD_POT_NAME}"`,
+      );
     }
     const potUpdated = await potDelegate.updateMany({
       where: { name: TREE_REWARD_POT_NAME },

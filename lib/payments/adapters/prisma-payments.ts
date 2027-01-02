@@ -6,6 +6,7 @@ import { operationalPointsConfig } from "@/config/rules";
 import {
   computeTreeAdoptionSplit,
   determineRemainingSurvivalStages,
+  isTreeAdoptable,
 } from "@/lib/adoptions/rules";
 import {
   isP2002Error,
@@ -131,6 +132,59 @@ export function createPrismaPaymentPorts(
         return "conflict";
       };
 
+      if (input.type === "ADOPT_TREE" || input.type === "ADOPT_HEX") {
+        try {
+          return await withSerializableRetry(() =>
+            prisma.$transaction(
+              async (tx): Promise<ReserveU2AResult> => {
+                const existing = await tx.payment.findUnique({
+                  where: { paymentId: input.paymentId },
+                  select: PAYMENT_SELECT,
+                });
+                if (existing) {
+                  return classify(existing);
+                }
+
+                const activeForPurpose = await tx.payment.findFirst({
+                  where: {
+                    type: input.type,
+                    purposeId: input.purposeId,
+                    status: { not: "CANCELLED" },
+                    paymentId: { not: input.paymentId },
+                  },
+                  select: { paymentId: true },
+                });
+                if (activeForPurpose) {
+                  return "conflict";
+                }
+
+                await tx.payment.create({
+                  data: {
+                    paymentId: input.paymentId,
+                    amount: input.amount,
+                    type: input.type as PiTransactionType,
+                    purposeId: input.purposeId,
+                    status: "INITIALIZED",
+                  },
+                  select: { paymentId: true },
+                });
+                return "reserved";
+              },
+              { isolationLevel: "Serializable" },
+            ),
+          );
+        } catch (error) {
+          if (isP2002Error(error)) {
+            const raced = await prisma.payment.findUnique({
+              where: { paymentId: input.paymentId },
+              select: PAYMENT_SELECT,
+            });
+            return raced ? classify(raced) : "conflict";
+          }
+          throw error;
+        }
+      }
+
       if (input.type !== "LOCAL_BOUNTY") {
         const existing = await prisma.payment.findUnique({
           where: { paymentId: input.paymentId },
@@ -138,21 +192,6 @@ export function createPrismaPaymentPorts(
         });
         if (existing) {
           return classify(existing);
-        }
-
-        if (input.type === "ADOPT_TREE" || input.type === "ADOPT_HEX") {
-          const activeForPurpose = await prisma.payment.findFirst({
-            where: {
-              type: input.type,
-              purposeId: input.purposeId,
-              status: { not: "CANCELLED" },
-              paymentId: { not: input.paymentId },
-            },
-            select: { paymentId: true },
-          });
-          if (activeForPurpose) {
-            return "conflict";
-          }
         }
 
         try {
@@ -425,21 +464,26 @@ export function createPrismaPaymentPorts(
                   "Payment amount does not match the tree adoption",
                 );
               }
-              if (
-                adoption.tree.archivedAt !== null ||
-                adoption.tree.isAuthentic !== true
-              ) {
-                throw new PaymentPortError(
-                  "store",
-                  "conflict",
-                  "Tree is not eligible for adoption",
-                );
-              }
+              // Re-check full adoptable status at completion time: the Tree may
+              // have been flagged, archived, or de-authenticated between
+              // approval and on-chain completion. Route 100% of the already
+              // paid Pi to open Revenue Pots with zero survival rewards instead
+              // of stranding the payment or attaching rewards to a bad tree.
+              const adoptable = isTreeAdoptable({
+                id: adoption.tree.id,
+                planterId: adoption.tree.planterId,
+                status: adoption.tree.status,
+                isAuthentic: adoption.tree.isAuthentic,
+                archivedAt: adoption.tree.archivedAt,
+                milestones: adoption.tree.milestones,
+              });
 
-              const remainingStages = determineRemainingSurvivalStages(
-                adoption.tree.milestones,
-                adoption.tree.status,
-              );
+              const remainingStages = adoptable
+                ? determineRemainingSurvivalStages(
+                    adoption.tree.milestones,
+                    adoption.tree.status,
+                  )
+                : [];
               const split = computeTreeAdoptionSplit(
                 payment.amount,
                 remainingStages,

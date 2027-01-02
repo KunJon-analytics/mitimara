@@ -1,3 +1,5 @@
+import { cellToParent, getResolution } from "h3-js";
+
 import {
   buildBountyFundedNotice,
   buildHexAdoptionConfirmedNotification,
@@ -73,11 +75,27 @@ export function createPostCompletionWorkers(
           name: "notifications/user.notify",
           data: { notifications: [notification] },
         });
+        const parentCells: { h3Index: string; resolution: 6 | 7 }[] = [];
+        if (getResolution(hexAdoption.h3Res8) === 8) {
+          parentCells.push(
+            {
+              h3Index: cellToParent(hexAdoption.h3Res8, 7),
+              resolution: 7,
+            },
+            {
+              h3Index: cellToParent(hexAdoption.h3Res8, 6),
+              resolution: 6,
+            },
+          );
+        }
         await steps.emit(paymentStepId.afterCompletion.hexStats(paymentId), {
           id: buildEventId.h3CellStatsRefreshHex(hexAdoption.id),
           name: "h3/cell-stats.refresh",
           data: {
-            cells: [{ h3Index: hexAdoption.h3Res8, resolution: 8 }],
+            cells: [
+              { h3Index: hexAdoption.h3Res8, resolution: 8 as const },
+              ...parentCells,
+            ],
           },
         });
       }

@@ -1,3 +1,4 @@
+import { cellToParent } from "h3-js";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 
@@ -606,7 +607,11 @@ describe("post-completion worker for adoption payments", () => {
       (event) => event.name === "h3/cell-stats.refresh",
     ) as Extract<PaymentEvent, { name: "h3/cell-stats.refresh" }>;
     expect(h3.data).toEqual({
-      cells: [{ h3Index: VALID_RES8, resolution: 8 }],
+      cells: [
+        { h3Index: VALID_RES8, resolution: 8 },
+        { h3Index: cellToParent(VALID_RES8, 7), resolution: 7 },
+        { h3Index: cellToParent(VALID_RES8, 6), resolution: 6 },
+      ],
     });
   });
 });

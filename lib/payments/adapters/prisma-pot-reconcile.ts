@@ -90,14 +90,21 @@ async function loadTreeAdoptionPotSharePi(
       findUnique(args: unknown): Promise<{ potSharePi: number } | null>;
     };
   };
-  if (!client.treeAdoption) {
-    return 0;
+  if (typeof client.treeAdoption?.findUnique !== "function") {
+    throw new Error(
+      `Tree adoption store is unavailable while resolving ADOPT_TREE payment for ${purposeId}`,
+    );
   }
   const adoption = await client.treeAdoption.findUnique({
     where: { id: purposeId },
     select: { potSharePi: true },
   });
-  return adoption?.potSharePi ?? 0;
+  if (!adoption) {
+    throw new Error(
+      `Tree adoption ${purposeId} not found while crediting ADOPT_TREE payment`,
+    );
+  }
+  return adoption.potSharePi;
 }
 
 /**
