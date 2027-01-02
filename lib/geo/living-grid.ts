@@ -221,7 +221,7 @@ function buildRes8DiskAround(
   }
 }
 
-function createSynthesizedUncoveredCell(
+export function createSynthesizedUncoveredCell(
   h3Index: string,
 ): LivingGridCellItem {
   return {
@@ -359,21 +359,66 @@ export function synthesizeViewportRes8Cells(
     }
   }
 
-  const merged = new Map<string, LivingGridCellItem>();
-  for (const [h3Index, cell] of existingMap) {
-    if (merged.size >= cap) {
-      capped = true;
-      break;
+  const synthesizedSet = new Set(synthesizedIndexes);
+  if (!capped) {
+    let combinedCount = synthesizedSet.size;
+    for (const h3Index of existingMap.keys()) {
+      if (!synthesizedSet.has(h3Index)) combinedCount += 1;
     }
-    merged.set(h3Index, cell);
+    if (combinedCount > cap) {
+      capped = true;
+      try {
+        synthesizedIndexes = buildRes8DiskAround(
+          center.lat,
+          center.lng,
+          cap,
+        );
+      } catch {
+        synthesizedIndexes = Array.from(
+          new Set([...synthesizedIndexes, ...existingMap.keys()]),
+        ).slice(0, cap);
+      }
+    }
   }
-  for (const h3Index of synthesizedIndexes) {
-    if (merged.size >= cap) {
-      capped = true;
-      break;
+
+  const merged = new Map<string, LivingGridCellItem>();
+  if (capped) {
+    // Prioritize a clean, symmetric center disk and merge any existing DB
+    // stats onto the matching disk cells.
+    for (const h3Index of synthesizedIndexes) {
+      if (merged.size >= cap) break;
+      const existing = existingMap.get(h3Index);
+      merged.set(
+        h3Index,
+        existing ?? createSynthesizedUncoveredCell(h3Index),
+      );
     }
-    if (!merged.has(h3Index)) {
-      merged.set(h3Index, createSynthesizedUncoveredCell(h3Index));
+    // Only fill any remaining capacity with other existing cells.
+    for (const [h3Index, cell] of existingMap) {
+      if (merged.size >= cap) {
+        capped = true;
+        break;
+      }
+      if (!merged.has(h3Index)) {
+        merged.set(h3Index, cell);
+      }
+    }
+  } else {
+    for (const [h3Index, cell] of existingMap) {
+      if (merged.size >= cap) {
+        capped = true;
+        break;
+      }
+      merged.set(h3Index, cell);
+    }
+    for (const h3Index of synthesizedIndexes) {
+      if (merged.size >= cap) {
+        capped = true;
+        break;
+      }
+      if (!merged.has(h3Index)) {
+        merged.set(h3Index, createSynthesizedUncoveredCell(h3Index));
+      }
     }
   }
 

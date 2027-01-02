@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Hexagon, Loader2, ZoomIn } from "lucide-react";
 import { cellToLatLng } from "h3-js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AdoptHexPanel } from "@/components/adoptions/adopt-hex-sheet";
 import { StatusBadge } from "@/components/app/operate-primitives";
@@ -22,6 +22,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { TreeStatus } from "@/generated/prisma/enums";
 import { formatDate, formatPi } from "@/lib/app/format";
 import { getTreeStageMeta, type StatusTone } from "@/lib/app/status-mappers";
@@ -115,7 +116,20 @@ export function LivingGridCellSheet({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorCellH3, setErrorCellH3] = useState<string | null>(null);
-  const [adoptH3, setAdoptH3] = useState<string | null>(null);
+  const [sheetView, setSheetView] = useState<"details" | "adopt">("details");
+  const [isAdoptionSettling, setIsAdoptionSettling] = useState(false);
+  const isSettlingRef = useRef(false);
+  const [res8HexSummary, setRes8HexSummary] = useState<{
+    h3Index: string;
+    summary: HexPublicAdoptionSummary | null;
+  } | null>(null);
+  const [isLoadingRes8HexSummary, setIsLoadingRes8HexSummary] = useState(false);
+  const [parentSummaryReloadNonce, setParentSummaryReloadNonce] = useState(0);
+
+  const handleAdoptionSettlingChange = useCallback((value: boolean) => {
+    isSettlingRef.current = value;
+    setIsAdoptionSettling(value);
+  }, []);
 
   const fetchDetailForCell = useCallback(
     (
@@ -147,6 +161,9 @@ export function LivingGridCellSheet({
   const cellH3Index = cell?.h3Index ?? null;
   const cellResolution = cell?.resolution ?? null;
   const hasError = Boolean(cellH3Index) && errorCellH3 === cellH3Index;
+  const adoptableRes8 = cell
+    ? resolveAdoptableRes8Hex(cell.h3Index)
+    : null;
 
   useEffect(() => {
     if (!open || !cellH3Index || cellResolution === null) return;
@@ -183,25 +200,67 @@ export function LivingGridCellSheet({
 
   useEffect(() => {
     // Reset the inline adoption panel whenever the sheet closes or the
-    // selected cell changes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAdoptH3(null);
+    // selected cell changes, unless a Pi settlement is still in flight.
+    if (isSettlingRef.current) return;
+    setSheetView("details");
   }, [cellH3Index, open]);
+
+  useEffect(() => {
+    if (!open || cellResolution !== 9 || !adoptableRes8) return;
+    const controller = new AbortController();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsLoadingRes8HexSummary(true);
+    fetchDetailForCell(
+      { h3Index: adoptableRes8, resolution: 8 },
+      {
+        signal: controller.signal,
+        refresh: parentSummaryReloadNonce > 0,
+      },
+    )
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (data.h3Index !== adoptableRes8) return;
+        setRes8HexSummary({
+          h3Index: adoptableRes8,
+          summary: data.hexAdoptionSummary ?? null,
+        });
+        setIsLoadingRes8HexSummary(false);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        setIsLoadingRes8HexSummary(false);
+      });
+
+    return () => controller.abort();
+  }, [
+    adoptableRes8,
+    cellResolution,
+    fetchDetailForCell,
+    open,
+    parentSummaryReloadNonce,
+  ]);
 
   const refreshCellDetail = () => {
     if (!cell) return;
+    const currentCell = cell;
     fetchDetailForCell(
-      { h3Index: cell.h3Index, resolution: cell.resolution },
+      { h3Index: currentCell.h3Index, resolution: currentCell.resolution },
       { refresh: true },
     )
       .then((data) => {
-        if (data.h3Index === cell.h3Index) {
+        if (data.h3Index === currentCell.h3Index) {
           setDetail(data);
         }
       })
       .catch(() => {
         // Keep the current cell detail visible if the refresh fails.
       });
+    if (currentCell.resolution === 9) {
+      setParentSummaryReloadNonce((value) => value + 1);
+    }
   };
 
   const activeDetail =
@@ -216,19 +275,30 @@ export function LivingGridCellSheet({
   const zoneCode =
     activeDetail?.zoneCode ?? cell?.zoneCode ?? cell?.h3Index ?? "";
   const counts = activeDetail?.counts;
+  const isHeaderStateLoading =
+    isLoadingForCell && activeDetail === null && cell?.state === undefined;
+  const isHeaderZoneLoading =
+    isLoadingForCell && activeDetail === null && cell?.zoneCode === undefined;
 
-  const adoptableRes8 = cell
-    ? resolveAdoptableRes8Hex(cell.h3Index)
-    : null;
   const adoptZoneLabel = adoptableRes8
     ? formatH3ZoneCode(adoptableRes8)
     : zoneCode;
   const view: "details" | "adopt" =
-    cell && adoptableRes8 && adoptH3 === cell.h3Index
-      ? "adopt"
-      : "details";
+    cell && adoptableRes8 && sheetView === "adopt" ? "adopt" : "details";
 
-  const hexSummary = activeDetail?.hexAdoptionSummary ?? null;
+  const detailHexSummary =
+    activeDetail?.resolution === 8
+      ? activeDetail.hexAdoptionSummary ?? null
+      : null;
+  const parentHexSummary =
+    adoptableRes8 && res8HexSummary?.h3Index === adoptableRes8
+      ? res8HexSummary.summary
+      : null;
+  const hexSummary = adoptableRes8
+    ? detailHexSummary ?? parentHexSummary
+    : null;
+  const isHexSummaryLoading =
+    resolution === 9 && !parentHexSummary && isLoadingRes8HexSummary;
   const metrics = counts
     ? [
         { label: "Total Trees", value: counts.totalTrees },
@@ -241,14 +311,29 @@ export function LivingGridCellSheet({
         ...(counts.hexAdoptions > 0 && resolution <= 8
           ? [{ label: "Hex Adoptions", value: counts.hexAdoptions }]
           : []),
-        ...(resolution === 8 && hexSummary
-          ? [{ label: "Hex Guardians", value: hexSummary.activeCount }]
+        ...(adoptableRes8 && hexSummary
+          ? [
+              {
+                label: "Neighborhood Hex Guardians",
+                value: hexSummary.activeCount,
+              },
+            ]
           : []),
       ]
     : [];
 
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen && isSettlingRef.current) {
+        return;
+      }
+      onOpenChange(nextOpen);
+    },
+    [onOpenChange],
+  );
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
         className="flex w-full max-w-[calc(100vw-1rem)] flex-col gap-4 sm:max-w-md"
@@ -258,19 +343,41 @@ export function LivingGridCellSheet({
             <SheetTitle className="font-serif text-2xl font-semibold tracking-tight">
               {RESOLUTION_LABELS[resolution]}
             </SheetTitle>
-            <StatusBadge tone={stateMeta.tone}>
-              {stateMeta.label}
-            </StatusBadge>
+            {isHeaderStateLoading ? (
+              <>
+                <Skeleton
+                  className="h-6 w-20 rounded-full"
+                  aria-hidden="true"
+                />
+                <span className="sr-only">Loading cell status</span>
+              </>
+            ) : (
+              <StatusBadge tone={stateMeta.tone}>
+                {stateMeta.label}
+              </StatusBadge>
+            )}
           </div>
-          <SheetDescription className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <span>H3 zone code</span>
-            <span
-              className="font-mono text-xs tabular-nums text-foreground"
-              title={cell?.h3Index ?? zoneCode}
-            >
-              {zoneCode}
-            </span>
-            <span className="tabular-nums">· Resolution {resolution}</span>
+          <SheetDescription
+            asChild
+            className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            <div>
+              <span>H3 zone code</span>
+              {isHeaderZoneLoading ? (
+                <>
+                  <Skeleton className="h-4 w-24" aria-hidden="true" />
+                  <span className="sr-only">Loading H3 zone code</span>
+                </>
+              ) : (
+                <span
+                  className="font-mono text-xs tabular-nums text-foreground"
+                  title={cell?.h3Index ?? zoneCode}
+                >
+                  {zoneCode}
+                </span>
+              )}
+              <span className="tabular-nums">· Resolution {resolution}</span>
+            </div>
           </SheetDescription>
         </SheetHeader>
 
@@ -281,18 +388,40 @@ export function LivingGridCellSheet({
               variant="ghost"
               size="sm"
               className="min-h-11 self-start"
-              onClick={() => setAdoptH3(null)}
+              disabled={isAdoptionSettling}
+              onClick={() => {
+                if (isSettlingRef.current) return;
+                setSheetView("details");
+              }}
             >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              <span>Back to area details</span>
+              {isAdoptionSettling ? (
+                <Loader2
+                  className="size-4 motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ArrowLeft className="size-4" aria-hidden="true" />
+              )}
+              <span>
+                {isAdoptionSettling
+                  ? "Settlement in progress…"
+                  : "Back to area details"}
+              </span>
             </Button>
             <AdoptHexPanel
               h3Res8={adoptableRes8}
               zoneLabel={adoptZoneLabel}
               showIntro
               onAdopted={refreshCellDetail}
-              onCancel={() => setAdoptH3(null)}
-              onDone={() => setAdoptH3(null)}
+              onCancel={() => {
+                if (isSettlingRef.current) return;
+                setSheetView("details");
+              }}
+              onDone={() => {
+                if (isSettlingRef.current) return;
+                setSheetView("details");
+              }}
+              onSettlingChange={handleAdoptionSettlingChange}
             />
           </div>
         ) : (
@@ -313,7 +442,7 @@ export function LivingGridCellSheet({
                   type="button"
                   variant="pi"
                   className="min-h-11 w-full"
-                  onClick={() => setAdoptH3(cell.h3Index)}
+                  onClick={() => setSheetView("adopt")}
                 >
                   <Hexagon className="size-4" aria-hidden="true" />
                   <span>Adopt this neighborhood hex</span>
@@ -509,24 +638,49 @@ export function LivingGridCellSheet({
                   )}
                 </section>
 
-                {resolution === 8 ? (
+                {adoptableRes8 ? (
                   <section
-                    aria-label="Hex Guardians"
+                    aria-label="Neighborhood Hex Guardians"
                     className="flex flex-col gap-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-foreground">
-                        Hex Guardians
-                      </h3>
+                      <div className="flex flex-col gap-0.5">
+                        <h3 className="text-sm font-semibold text-foreground">
+                          Neighborhood Hex Guardians
+                        </h3>
+                        {resolution === 9 ? (
+                          <p className="text-xs text-muted-foreground">
+                            Parent neighborhood hex {adoptZoneLabel}
+                          </p>
+                        ) : null}
+                      </div>
                       {hexSummary ? (
                         <span className="text-xs font-medium text-muted-foreground tabular-nums">
                           {hexSummary.activeCount} Guardians ·{" "}
                           {formatPi(hexSummary.totalBackedPi)} Pi backed
                         </span>
+                      ) : isHexSummaryLoading ? (
+                        <Skeleton
+                          className="h-4 w-28"
+                          aria-hidden="true"
+                        />
                       ) : null}
                     </div>
 
-                    {hexSummary && hexSummary.guardians.length > 0 ? (
+                    {isHexSummaryLoading && !hexSummary ? (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        aria-busy="true"
+                        className="flex flex-col gap-2 border border-border bg-card p-3"
+                      >
+                        <Skeleton className="h-4 w-2/3" aria-hidden="true" />
+                        <Skeleton className="h-3 w-1/3" aria-hidden="true" />
+                        <span className="sr-only">
+                          Loading Hex Guardians…
+                        </span>
+                      </div>
+                    ) : hexSummary && hexSummary.guardians.length > 0 ? (
                       <ul className="flex flex-col divide-y divide-border border border-border bg-card">
                         {hexSummary.guardians.map((guardian) => (
                           <li

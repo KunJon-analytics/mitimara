@@ -20,10 +20,13 @@ import {
 import { getPointsBounds, getTreesInitialView } from "@/config/map";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
 import {
+  createSynthesizedUncoveredCell,
   getLivingGridResolutionForZoom,
+  isRes8H3Index,
   livingGridCellsToGeoJson,
   synthesizeViewportRes8Cells,
   type LivingGridCellItem,
+  type LivingGridCellState,
   type LivingGridStageFilter,
   type LivingGridTimeRange,
 } from "@/lib/geo/living-grid";
@@ -146,6 +149,13 @@ function isStatsResolution(value: unknown): value is H3StatsResolution {
   return value === 6 || value === 7 || value === 8 || value === 9;
 }
 
+type SelectedGridCell = {
+  h3Index: string;
+  resolution: H3StatsResolution;
+  zoneCode?: string;
+  state?: LivingGridCellState;
+};
+
 export function TreesMap({
   trees,
   treeDetailHrefBase = "/app/tree",
@@ -174,14 +184,14 @@ export function TreesMap({
     filterKey: string;
     treeId: string;
   } | null>(null);
-  const [selectedCell, setSelectedCell] = useState<{
-    h3Index: string;
-    resolution: H3StatsResolution;
-  } | null>(null);
+  const [selectedCell, setSelectedCell] = useState<SelectedGridCell | null>(
+    null,
+  );
   const [isCellSheetOpen, setIsCellSheetOpen] = useState(false);
   const [gridCells, setGridCells] = useState<LivingGridCellItem[]>(
     () => initialGridCells ?? [],
   );
+  const [isLoadingGrid, setIsLoadingGrid] = useState(false);
   const [gridTruncated, setGridTruncated] = useState(false);
   const [gridError, setGridError] = useState(false);
   const [gridReloadNonce, setGridReloadNonce] = useState(0);
@@ -276,10 +286,14 @@ export function TreesMap({
   }, []);
 
   useEffect(() => {
-    if (!livingGridEnabled) return;
-    if (!viewport.bbox) return;
+    if (!livingGridEnabled || !viewport.bbox) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsLoadingGrid(false);
+      return;
+    }
     const bbox = viewport.bbox;
     const controller = new AbortController();
+    setIsLoadingGrid(true);
     const timer = setTimeout(() => {
       setGridError(false);
       const params = new URLSearchParams({
@@ -311,6 +325,7 @@ export function TreesMap({
           }
           setGridTruncated(data.truncated === true);
           setGridError(false);
+          setIsLoadingGrid(false);
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
@@ -319,6 +334,7 @@ export function TreesMap({
           }
           setGridTruncated(false);
           setGridError(true);
+          setIsLoadingGrid(false);
         });
     }, VIEWPORT_DEBOUNCE_MS);
 
@@ -358,23 +374,77 @@ export function TreesMap({
   const visibleGridCells = useMemo(() => {
     if (!livingGridEnabled) return [];
     if (isAdoptHexMode) return synthesizedAdoptGrid?.cells ?? [];
+    // Keep the previous resolution's cells visible only while the new
+    // viewport fetch is in flight, then filter strictly to the active
+    // resolution once it settles (even if that yields an empty grid).
+    if (isLoadingGrid) return gridCells;
     return gridCells.filter(
-      (cell) => cell.resolution === viewport.resolution,
+      (cell) => cell.resolution === activeGridResolution,
     );
+  }, [
+    activeGridResolution,
+    gridCells,
+    isAdoptHexMode,
+    isLoadingGrid,
+    livingGridEnabled,
+    synthesizedAdoptGrid,
+  ]);
+
+  const renderedGridCells = useMemo(() => {
+    if (
+      !livingGridEnabled ||
+      !isAdoptHexMode ||
+      !selectedCell ||
+      selectedCell.resolution !== ADOPT_HEX_RESOLUTION ||
+      !isRes8H3Index(selectedCell.h3Index) ||
+      visibleGridCells.some(
+        (cell) => cell.h3Index === selectedCell.h3Index,
+      )
+    ) {
+      return visibleGridCells;
+    }
+    const matchingCell = gridCells.find(
+      (cell) =>
+        cell.h3Index === selectedCell.h3Index &&
+        cell.resolution === ADOPT_HEX_RESOLUTION,
+    );
+    if (matchingCell) {
+      return [...visibleGridCells, matchingCell];
+    }
+    const synthetic = createSynthesizedUncoveredCell(selectedCell.h3Index);
+    return [
+      ...visibleGridCells,
+      {
+        ...synthetic,
+        zoneCode: selectedCell.zoneCode ?? synthetic.zoneCode,
+        state: selectedCell.state ?? synthetic.state,
+      },
+    ];
   }, [
     gridCells,
     isAdoptHexMode,
     livingGridEnabled,
-    synthesizedAdoptGrid,
-    viewport.resolution,
+    selectedCell,
+    visibleGridCells,
   ]);
+
+  const getKnownCellMetadata = useCallback(
+    (h3Index: string): { zoneCode?: string; state?: LivingGridCellState } => {
+      const match =
+        visibleGridCells.find((cell) => cell.h3Index === h3Index) ??
+        gridCells.find((cell) => cell.h3Index === h3Index);
+      if (!match) return {};
+      return { zoneCode: match.zoneCode, state: match.state };
+    },
+    [gridCells, visibleGridCells],
+  );
 
   const gridGeojson = useMemo(
     () =>
       livingGridEnabled
-        ? livingGridCellsToGeoJson(visibleGridCells)
+        ? livingGridCellsToGeoJson(renderedGridCells)
         : { type: "FeatureCollection" as const, features: [] },
-    [livingGridEnabled, visibleGridCells],
+    [livingGridEnabled, renderedGridCells],
   );
   const gridFillLayer = useMemo(
     () => createLivingGridFillLayer(mapTheme),
@@ -489,6 +559,7 @@ export function TreesMap({
       setSelectedCell({
         h3Index: normalizedHex,
         resolution: ADOPT_HEX_RESOLUTION,
+        ...getKnownCellMetadata(normalizedHex),
       });
       setIsCellSheetOpen(true);
       if (center) {
@@ -511,7 +582,37 @@ export function TreesMap({
           : previous,
       );
     }
-  }, [isMapLoaded, livingGridEnabled, onSelectTreeId, urlHex]);
+  }, [
+    getKnownCellMetadata,
+    isMapLoaded,
+    livingGridEnabled,
+    onSelectTreeId,
+    urlHex,
+  ]);
+
+  useEffect(() => {
+    if (!selectedCell) return;
+    if (selectedCell.state !== undefined && selectedCell.zoneCode !== undefined) {
+      return;
+    }
+    const metadata = getKnownCellMetadata(selectedCell.h3Index);
+    const nextState = selectedCell.state ?? metadata.state;
+    const nextZoneCode = selectedCell.zoneCode ?? metadata.zoneCode;
+    if (nextState === selectedCell.state && nextZoneCode === selectedCell.zoneCode) {
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedCell((previous) => {
+      if (!previous || previous.h3Index !== selectedCell.h3Index) {
+        return previous;
+      }
+      return {
+        ...previous,
+        state: previous.state ?? metadata.state,
+        zoneCode: previous.zoneCode ?? metadata.zoneCode,
+      };
+    });
+  }, [getKnownCellMetadata, selectedCell]);
 
   const handleCellSheetOpenChange = useCallback(
     (open: boolean) => {
@@ -548,6 +649,7 @@ export function TreesMap({
             setSelectedCell({
               h3Index,
               resolution: ADOPT_HEX_RESOLUTION,
+              ...getKnownCellMetadata(h3Index),
             });
             setIsCellSheetOpen(true);
             updateHexParam(h3Index);
@@ -617,7 +719,11 @@ export function TreesMap({
             ? featureResolution
             : viewport.resolution;
           handleClosePopup();
-          setSelectedCell({ h3Index, resolution });
+          setSelectedCell({
+            h3Index,
+            resolution,
+            ...getKnownCellMetadata(h3Index),
+          });
           setIsCellSheetOpen(true);
           updateHexParam(
             resolution === ADOPT_HEX_RESOLUTION ? h3Index : null,
@@ -629,6 +735,7 @@ export function TreesMap({
     },
     [
       filterKey,
+      getKnownCellMetadata,
       handleClosePopup,
       isAdoptHexMode,
       livingGridEnabled,

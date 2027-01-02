@@ -122,6 +122,12 @@ export function AdoptHexPanel({
     onSettlingChange?.(payment.isSettling);
   }, [onSettlingChange, payment.isSettling]);
 
+  useEffect(() => {
+    return () => {
+      onSettlingChange?.(false);
+    };
+  }, [onSettlingChange]);
+
   const amountPi = Number(amountInput);
   const amountValid =
     amountInput.trim().length > 0 &&

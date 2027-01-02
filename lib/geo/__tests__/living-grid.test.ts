@@ -1,4 +1,4 @@
-import { cellToLatLng, cellToParent, latLngToCell } from "h3-js";
+import { cellToLatLng, cellToParent, gridDisk, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -314,6 +314,52 @@ describe("synthesizeViewportRes8Cells", () => {
     const result = synthesizeViewportRes8Cells(bbox, existing, 10);
     expect(result.capped).toBe(true);
     expect(result.cells.length).toBeLessThanOrEqual(10);
+  });
+
+  it("prioritizes a symmetric center disk and merges existing stats when capped", () => {
+    const centerLat = (bbox[1] + bbox[3]) / 2;
+    const centerLng = (bbox[0] + bbox[2]) / 2;
+    const centerCell = latLngToCell(centerLat, centerLng, 8);
+    const centerDisk = new Set(gridDisk(centerCell, 1));
+    const centerExisting = makeCell({
+      h3Index: centerCell,
+      resolution: 8,
+      zoneCode: "H3-CENTER",
+      state: "active",
+      totalTrees: 7,
+      activeParticipants: 2,
+    });
+    const outerExisting = gridDisk(centerCell, 2)
+      .filter((h3Index) => !centerDisk.has(h3Index))
+      .map((h3Index, index) =>
+        makeCell({
+          h3Index,
+          resolution: 8,
+          zoneCode: `H3-OUTER-${index}`,
+          state: "growing",
+          totalTrees: 3,
+        }),
+      );
+
+    const result = synthesizeViewportRes8Cells(
+      bbox,
+      [centerExisting, ...outerExisting],
+      10,
+    );
+
+    expect(result.capped).toBe(true);
+    expect(result.cells).toHaveLength(10);
+    const byIndex = new Map(
+      result.cells.map((cell) => [cell.h3Index, cell]),
+    );
+    for (const h3Index of centerDisk) {
+      expect(byIndex.has(h3Index)).toBe(true);
+    }
+    expect(byIndex.get(centerCell)).toBe(centerExisting);
+    const addedOuter = outerExisting.filter((cell) =>
+      byIndex.has(cell.h3Index),
+    );
+    expect(addedOuter).toHaveLength(10 - centerDisk.size);
   });
 
   it("handles antimeridian-crossing bounds cleanly", () => {
