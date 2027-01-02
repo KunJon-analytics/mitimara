@@ -576,6 +576,350 @@ describe("reconcileStaleInitializedU2A", () => {
     }
   });
 
+  it("breaks early after three consecutive unavailable cancel outcomes even when getPayment snapshots succeed", async () => {
+    const payments = Array.from({ length: 5 }, (_, index) =>
+      makeStoredPayment({
+        paymentId: `pay-${index + 1}`,
+        type: "DONATE",
+        purposeId: CALLER.id,
+        status: "INITIALIZED",
+        createdAt: daysAgo(10 - index),
+      }),
+    );
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: { payments },
+    });
+    for (const payment of payments) {
+      harness.piPlatform.setPayment(
+        makePiPayment({
+          paymentId: payment.paymentId,
+          type: "DONATE",
+          purposeId: CALLER.id,
+          transaction: null,
+        }),
+      );
+    }
+    for (let index = 0; index < 3; index += 1) {
+      harness.piPlatform.failNext(
+        "cancel",
+        new PaymentPortError("pi_platform", "unavailable"),
+      );
+    }
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await reconcileStaleInitializedU2A(
+      { ...harness.deps, settlement: harness.settlement },
+      { now: NOW },
+    );
+
+    warn.mockRestore();
+    error.mockRestore();
+    expect(result).toEqual(failedSummary(3, { failed: 3 }));
+    expect(
+      harness.piPlatform.calls.filter((call) => call.method === "cancel"),
+    ).toEqual([
+      { method: "cancel", paymentId: "pay-1" },
+      { method: "cancel", paymentId: "pay-2" },
+      { method: "cancel", paymentId: "pay-3" },
+    ]);
+    for (const payment of payments) {
+      expect(harness.stores.payments.get(payment.paymentId)?.status).toBe(
+        "INITIALIZED",
+      );
+    }
+  });
+
+  it.each([
+    {
+      label: "paid branch 503 outcome",
+      transaction: { txid: "abc123", verified: true, txUrl: HORIZON_URL },
+    },
+    {
+      label: "abandoned branch 503 outcome",
+      transaction: null,
+    },
+  ])(
+    "breaks early after three consecutive unavailable recoverIncomplete $label",
+    async ({ transaction }) => {
+      const payments = Array.from({ length: 5 }, (_, index) =>
+        makeStoredPayment({
+          paymentId: `pay-${index + 1}`,
+          type: "DONATE",
+          purposeId: CALLER.id,
+          status: "INITIALIZED",
+          createdAt: daysAgo(10 - index),
+        }),
+      );
+      const harness = createTestPaymentHarness({
+        now: NOW,
+        seed: { payments },
+      });
+      for (const payment of payments) {
+        harness.piPlatform.setPayment(
+          makePiPayment({
+            paymentId: payment.paymentId,
+            type: "DONATE",
+            purposeId: CALLER.id,
+            transaction,
+          }),
+        );
+      }
+      const settlement = {
+        recoverIncomplete: vi.fn(async () => ({
+          ok: false as const,
+          failure: "provider_unavailable" as const,
+          status: 503 as const,
+          message: "Pi unavailable",
+          retryable: true,
+        })),
+      };
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const result = await reconcileStaleInitializedU2A(
+        { ...harness.deps, settlement },
+        { now: NOW },
+      );
+
+      warn.mockRestore();
+      error.mockRestore();
+      expect(result).toEqual(failedSummary(3, { failed: 3 }));
+      expect(settlement.recoverIncomplete).toHaveBeenCalledTimes(3);
+      for (const payment of payments) {
+        expect(harness.stores.payments.get(payment.paymentId)?.status).toBe(
+          "INITIALIZED",
+        );
+      }
+    },
+  );
+
+  it("breaks early after three consecutive thrown unavailable recoverIncomplete errors", async () => {
+    const payments = Array.from({ length: 5 }, (_, index) =>
+      makeStoredPayment({
+        paymentId: `pay-${index + 1}`,
+        type: "DONATE",
+        purposeId: CALLER.id,
+        status: "INITIALIZED",
+        createdAt: daysAgo(10 - index),
+      }),
+    );
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: { payments },
+    });
+    for (const payment of payments) {
+      harness.piPlatform.setPayment(
+        makePiPayment({
+          paymentId: payment.paymentId,
+          type: "DONATE",
+          purposeId: CALLER.id,
+          transaction: null,
+        }),
+      );
+    }
+    const settlement = {
+      recoverIncomplete: vi.fn(async () => {
+        throw new PaymentPortError("pi_platform", "unavailable");
+      }),
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await reconcileStaleInitializedU2A(
+      { ...harness.deps, settlement },
+      { now: NOW },
+    );
+
+    warn.mockRestore();
+    error.mockRestore();
+    expect(result).toEqual(failedSummary(3, { failed: 3 }));
+    expect(settlement.recoverIncomplete).toHaveBeenCalledTimes(3);
+  });
+
+  it("breaks early after three consecutive unavailable race-recheck failures", async () => {
+    const payments = Array.from({ length: 5 }, (_, index) =>
+      makeStoredPayment({
+        paymentId: `pay-${index + 1}`,
+        type: "DONATE",
+        purposeId: CALLER.id,
+        status: "INITIALIZED",
+        createdAt: daysAgo(10 - index),
+      }),
+    );
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: { payments },
+    });
+    const snapshots = new Map(
+      payments.map((payment) => [
+        payment.paymentId,
+        makePiPayment({
+          paymentId: payment.paymentId,
+          type: "DONATE",
+          purposeId: CALLER.id,
+          transaction: null,
+        }),
+      ]),
+    );
+    const getPayment = vi.fn<PiPlatformPort["getPayment"]>(
+      async (paymentId) => {
+        const calls = getPayment.mock.calls.filter(
+          ([id]) => id === paymentId,
+        ).length;
+        if (calls > 1) {
+          throw new PaymentPortError("pi_platform", "unavailable");
+        }
+        return snapshots.get(paymentId)!;
+      },
+    );
+    harness.deps.piPlatform = scriptedPiPlatform({ getPayment });
+    const settlement = {
+      recoverIncomplete: vi.fn(async () => ({
+        ok: false as const,
+        failure: "payment_conflict" as const,
+        status: 409 as const,
+        message: "Payment is already cancelled",
+      })),
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await reconcileStaleInitializedU2A(
+      { ...harness.deps, settlement },
+      { now: NOW },
+    );
+
+    warn.mockRestore();
+    error.mockRestore();
+    expect(result).toEqual(failedSummary(3, { failed: 3 }));
+    expect(getPayment).toHaveBeenCalledTimes(6);
+    expect(getPayment).not.toHaveBeenCalledWith("pay-4");
+    expect(settlement.recoverIncomplete).toHaveBeenCalledTimes(3);
+  });
+
+  it("resets the unavailable counter only after a non-unavailable whole-row outcome", async () => {
+    const payments = Array.from({ length: 5 }, (_, index) =>
+      makeStoredPayment({
+        paymentId: `pay-${index + 1}`,
+        type: "DONATE",
+        purposeId: CALLER.id,
+        status: "INITIALIZED",
+        createdAt: daysAgo(10 - index),
+      }),
+    );
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: { payments },
+    });
+    for (const payment of payments) {
+      harness.piPlatform.setPayment(
+        makePiPayment({
+          paymentId: payment.paymentId,
+          type: "DONATE",
+          purposeId: CALLER.id,
+          transaction: null,
+        }),
+      );
+    }
+    const settlement = {
+      recoverIncomplete: vi.fn(async (paymentId: string) => {
+        if (paymentId === "pay-3") {
+          return {
+            ok: true as const,
+            paymentId,
+            outcome: "cancelled" as const,
+          };
+        }
+        return {
+          ok: false as const,
+          failure: "provider_unavailable" as const,
+          status: 503 as const,
+          message: "Pi unavailable",
+          retryable: true,
+        };
+      }),
+    };
+    const getPayment = vi.spyOn(harness.piPlatform, "getPayment");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await reconcileStaleInitializedU2A(
+      { ...harness.deps, settlement },
+      { now: NOW },
+    );
+
+    warn.mockRestore();
+    error.mockRestore();
+    expect(result).toEqual(failedSummary(5, { failed: 4, cancelled: 1 }));
+    expect(getPayment).toHaveBeenCalledTimes(5);
+    expect(settlement.recoverIncomplete).toHaveBeenCalledTimes(5);
+  });
+
+  it("cancels the linked PENDING TreeAdoption when a >=72h 404 ADOPT_TREE row is cancelled locally", async () => {
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: {
+        treeAdoptions: [makeTreeAdoption()],
+        payments: [
+          makeStoredPayment({
+            paymentId: "pay-404-tree",
+            type: "ADOPT_TREE",
+            amount: 2,
+            purposeId: "adoption-1",
+            status: "INITIALIZED",
+            createdAt: daysAgo(4),
+          }),
+        ],
+      },
+    });
+    const cancelLocal = vi.spyOn(harness.deps.stores.payments, "cancelU2A");
+
+    const result = await reconcileStaleInitializedU2A(
+      { ...harness.deps, settlement: harness.settlement },
+      { now: NOW },
+    );
+
+    expect(result).toEqual(failedSummary(1, { cancelledNotFound: 1 }));
+    expect(cancelLocal).toHaveBeenCalledWith("pay-404-tree");
+    expect(harness.stores.payments.get("pay-404-tree")?.status).toBe(
+      "CANCELLED",
+    );
+    expect(harness.stores.treeAdoptions.get("adoption-1")?.status).toBe(
+      "CANCELLED",
+    );
+  });
+
+  it("fails the >=72h 404 prune when cancelU2A does not confirm local cancellation", async () => {
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: {
+        payments: [
+          makeStoredPayment({
+            paymentId: "pay-404-store",
+            type: "DONATE",
+            purposeId: CALLER.id,
+            status: "INITIALIZED",
+            createdAt: daysAgo(4),
+          }),
+        ],
+      },
+    });
+    vi.spyOn(harness.deps.stores.payments, "cancelU2A").mockResolvedValue(
+      "completed",
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const result = await reconcileStaleInitializedU2A(
+      { ...harness.deps, settlement: harness.settlement },
+      { now: NOW },
+    );
+
+    warn.mockRestore();
+    expect(result).toEqual(failedSummary(1, { failed: 1 }));
+  });
+
   it("excludes A2U payment types from reconciliation", async () => {
     const a2uTypes = [
       "EPOCH_PAYOUT",
@@ -680,6 +1024,58 @@ describe("reconcileStaleInitializedU2A", () => {
       ).toBe("INITIALIZED");
     }
     expect(getPayment).not.toHaveBeenCalledWith("pay-29");
+  });
+
+  it("hard-clamps options.limit to STALE_U2A_BATCH_SIZE", async () => {
+    const payments = Array.from({ length: 30 }, (_, index) =>
+      makeStoredPayment({
+        paymentId: `pay-${String(index).padStart(2, "0")}`,
+        type: "DONATE",
+        purposeId: CALLER.id,
+        status: "INITIALIZED",
+        createdAt: new Date(NOW.getTime() - 48 * 60 * 60 * 1000 + index * 60_000),
+      }),
+    );
+    const harness = createTestPaymentHarness({
+      now: NOW,
+      seed: { payments },
+    });
+    for (const payment of payments) {
+      harness.piPlatform.setPayment(
+        makePiPayment({
+          paymentId: payment.paymentId,
+          type: "DONATE",
+          purposeId: CALLER.id,
+          transaction: null,
+        }),
+      );
+    }
+    const findStale = vi.spyOn(
+      harness.deps.stores.payments,
+      "findStaleInitializedU2A",
+    );
+    const getPayment = vi.spyOn(harness.piPlatform, "getPayment");
+
+    const result = await reconcileStaleInitializedU2A(
+      { ...harness.deps, settlement: harness.settlement },
+      { now: NOW, limit: 100 },
+    );
+
+    expect(findStale).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: STALE_U2A_BATCH_SIZE }),
+    );
+    expect(result).toEqual(
+      failedSummary(STALE_U2A_BATCH_SIZE, {
+        cancelled: STALE_U2A_BATCH_SIZE,
+      }),
+    );
+    expect(getPayment).not.toHaveBeenCalledWith("pay-29");
+    for (let index = 25; index < 30; index += 1) {
+      expect(
+        harness.stores.payments.get(`pay-${String(index).padStart(2, "0")}`)
+          ?.status,
+      ).toBe("INITIALIZED");
+    }
   });
 
   it("honors thresholdHours and limit options", async () => {

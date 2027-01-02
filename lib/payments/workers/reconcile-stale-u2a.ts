@@ -1,6 +1,7 @@
 import {
   PaymentPortError,
   U2A_PAYMENT_TYPES,
+  type PaymentFailure,
   type PaymentSettlement,
   type PaymentSettlementDeps,
   type PiPaymentSnapshot,
@@ -34,7 +35,16 @@ type RowFailureReason =
   | "race_recheck_failed"
   | "race_unconfirmed"
   | "race_cancel_store_error"
+  | "cancel_unconfirmed"
   | "cancel_store_error";
+
+type RecoverResult = Awaited<
+  ReturnType<PaymentSettlement["recoverIncomplete"]>
+>;
+
+type RecoverAttempt =
+  | { ok: true; recovered: RecoverResult }
+  | { ok: false; error: unknown };
 
 function isU2APaymentType(value: string): boolean {
   return (U2A_PAYMENT_TYPES as readonly string[]).includes(value);
@@ -46,6 +56,17 @@ function isPiNotFound(error: unknown): boolean {
     error.port === "pi_platform" &&
     error.reason === "not_found"
   );
+}
+
+function isPiUnavailableError(error: unknown): boolean {
+  if (error instanceof PaymentPortError) {
+    return error.reason === "unavailable";
+  }
+  return true;
+}
+
+function isUnavailableFailure(failure: PaymentFailure): boolean {
+  return failure.status === 503 || failure.failure === "provider_unavailable";
 }
 
 function normalizePositiveNumber(
@@ -67,9 +88,11 @@ function normalizeNonNegativeNumber(
 }
 
 function normalizeLimit(value: number | undefined, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 1
-    ? Math.floor(value)
-    : fallback;
+  const resolved =
+    typeof value === "number" && Number.isFinite(value) && value >= 1
+      ? Math.floor(value)
+      : fallback;
+  return Math.min(resolved, STALE_U2A_BATCH_SIZE);
 }
 
 function logRowFailure(
@@ -120,31 +143,37 @@ export async function reconcileStaleInitializedU2A(
   let consecutiveUnavailable = 0;
   let abortedEarly = false;
 
-  async function recover(paymentId: string) {
+  async function recover(paymentId: string): Promise<RecoverAttempt> {
     try {
-      return await deps.settlement.recoverIncomplete(paymentId);
-    } catch {
-      return null;
+      return {
+        ok: true,
+        recovered: await deps.settlement.recoverIncomplete(paymentId),
+      };
+    } catch (error) {
+      return { ok: false, error };
     }
   }
 
-  for (const row of rows) {
-    if (!isU2APaymentType(row.type)) {
-      continue;
-    }
-    summary.scanned += 1;
-
+  async function processRow(row: StaleInitializedU2APayment): Promise<boolean> {
     let snapshot: PiPaymentSnapshot;
     try {
       snapshot = await deps.piPlatform.getPayment(row.paymentId);
-      consecutiveUnavailable = 0;
     } catch (error) {
       if (isPiNotFound(error)) {
-        consecutiveUnavailable = 0;
         if (row.createdAt.getTime() <= purge404Cutoff) {
           try {
-            await deps.stores.payments.cancelU2A(row.paymentId);
-            summary.cancelledNotFound += 1;
+            const cancelResult = await deps.stores.payments.cancelU2A(
+              row.paymentId,
+            );
+            if (
+              cancelResult === "cancelled" ||
+              cancelResult === "already_cancelled"
+            ) {
+              summary.cancelledNotFound += 1;
+            } else {
+              summary.failed += 1;
+              logRowFailure(row, "cancel_unconfirmed");
+            }
           } catch {
             summary.failed += 1;
             logRowFailure(row, "cancel_store_error");
@@ -152,45 +181,46 @@ export async function reconcileStaleInitializedU2A(
         } else {
           summary.deferred += 1;
         }
-        continue;
+        return false;
       }
 
       summary.failed += 1;
-      consecutiveUnavailable += 1;
       logRowFailure(row, "pi_unavailable");
-      if (consecutiveUnavailable >= CONSECUTIVE_UNAVAILABLE_LIMIT) {
-        abortedEarly = true;
-        break;
-      }
-      continue;
+      return true;
     }
 
     if (snapshot.transaction !== null) {
-      const recovered = await recover(row.paymentId);
-      if (recovered === null) {
+      const attempt = await recover(row.paymentId);
+      if (!attempt.ok) {
         summary.failed += 1;
         logRowFailure(row, "recover_threw");
-      } else if (recovered.ok && recovered.outcome === "completed") {
-        summary.completed += 1;
-      } else if (recovered.ok && recovered.outcome === "already_completed") {
-        summary.alreadyCompleted += 1;
-      } else {
-        summary.failed += 1;
-        logRowFailure(
-          row,
-          "recover_paid_failed",
-          recovered.ok ? undefined : recovered.status,
-        );
+        return isPiUnavailableError(attempt.error);
       }
-      continue;
+      const recovered = attempt.recovered;
+      if (recovered.ok && recovered.outcome === "completed") {
+        summary.completed += 1;
+        return false;
+      }
+      if (recovered.ok && recovered.outcome === "already_completed") {
+        summary.alreadyCompleted += 1;
+        return false;
+      }
+      summary.failed += 1;
+      logRowFailure(
+        row,
+        "recover_paid_failed",
+        recovered.ok ? undefined : recovered.status,
+      );
+      return recovered.ok ? false : isUnavailableFailure(recovered);
     }
 
-    const recovered = await recover(row.paymentId);
-    if (recovered === null) {
+    const attempt = await recover(row.paymentId);
+    if (!attempt.ok) {
       summary.failed += 1;
       logRowFailure(row, "recover_threw");
-      continue;
+      return isPiUnavailableError(attempt.error);
     }
+    const recovered = attempt.recovered;
 
     if (recovered.ok) {
       switch (recovered.outcome) {
@@ -204,17 +234,17 @@ export async function reconcileStaleInitializedU2A(
           summary.alreadyCompleted += 1;
           break;
       }
-      continue;
+      return false;
     }
 
     if (recovered.status === 409 || recovered.status === 404) {
       let rechecked: PiPaymentSnapshot;
       try {
         rechecked = await deps.piPlatform.getPayment(row.paymentId);
-      } catch {
+      } catch (error) {
         summary.failed += 1;
         logRowFailure(row, "race_recheck_failed");
-        continue;
+        return isPiUnavailableError(error);
       }
 
       if (
@@ -242,11 +272,30 @@ export async function reconcileStaleInitializedU2A(
         summary.failed += 1;
         logRowFailure(row, "race_unconfirmed");
       }
-      continue;
+      return false;
     }
 
     summary.failed += 1;
     logRowFailure(row, "recover_abandoned_failed", recovered.status);
+    return isUnavailableFailure(recovered);
+  }
+
+  for (const row of rows) {
+    if (!isU2APaymentType(row.type)) {
+      continue;
+    }
+    summary.scanned += 1;
+
+    const unavailable = await processRow(row);
+    if (unavailable) {
+      consecutiveUnavailable += 1;
+      if (consecutiveUnavailable >= CONSECUTIVE_UNAVAILABLE_LIMIT) {
+        abortedEarly = true;
+        break;
+      }
+    } else {
+      consecutiveUnavailable = 0;
+    }
   }
 
   const summaryLog = {
