@@ -107,6 +107,18 @@ export function AdoptionDiscovery() {
             </Button>
           </Card>
         </div>
+
+        <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
+          Want to coordinate multiple Local Bounty rounds under one verifiable
+          ledger?{" "}
+          <Link
+            href="/groves"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Explore Sponsor Groves
+          </Link>
+          .
+        </p>
       </div>
     </section>
   );

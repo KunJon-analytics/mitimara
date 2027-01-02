@@ -1,9 +1,15 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+
 import {
   getStagingBannerLabel,
   isStagingRuntime,
 } from "@/lib/seo/environment";
 
 export function StagingBanner() {
+  const pathname = usePathname();
+  if (pathname === "/embed" || pathname.startsWith("/embed/")) return null;
   if (!isStagingRuntime()) return null;
 
   return (

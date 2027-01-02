@@ -33,12 +33,13 @@ describe("app navigation configuration", () => {
     ]);
   });
 
-  it("exposes the 6 desktop activity actions", () => {
+  it("exposes the 7 desktop activity actions", () => {
     expect(
       SIDEBAR_ACTIVITY_ITEMS.map(({ href, label }) => ({ href, label })),
     ).toEqual([
       { href: "/app/my-trees", label: "My Trees" },
       { href: "/app/rewards", label: "Rewards" },
+      { href: "/app/groves", label: "Groves" },
       { href: "/app/my-recommendations", label: "Tree Recommendations" },
       { href: "/app/referrals", label: "Referrals" },
       { href: "/app/notifications", label: "Notifications" },

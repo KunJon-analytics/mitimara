@@ -132,6 +132,7 @@ export function createLifecycleStore(
         input.localBountyId && input.localBountyId.length > 0
           ? input.localBountyId
           : undefined;
+      let groveId: string | null = null;
       if (bountyId !== undefined) {
         const bounty = await tx.localBounty.findUnique({
           where: { id: bountyId },
@@ -146,6 +147,7 @@ export function createLifecycleStore(
             boundaryGeoJson: true,
             h3Coverage: true,
             h3Resolution: true,
+            groveId: true,
           },
         });
         if (!bounty || bounty.paymentId === null) {
@@ -155,6 +157,7 @@ export function createLifecycleStore(
             "Local bounty has not been funded yet",
           );
         }
+        groveId = bounty.groveId ?? null;
         if (bounty.creatorId === input.callerId) {
           return failure(
             "bounty_not_eligible",
@@ -314,6 +317,7 @@ export function createLifecycleStore(
           speciesName: input.speciesName ?? null,
           status: "PLANTED",
           localBountyId: bountyId ?? null,
+          groveId,
           h3Res6: h3.h3Res6,
           h3Res7: h3.h3Res7,
           h3Res8: h3.h3Res8,

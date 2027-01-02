@@ -43,7 +43,7 @@ function formatSummaryDate(value?: Date): string {
   return format(date, "PPP");
 }
 
-export function FormC() {
+export function FormC({ groveId }: { groveId?: string }) {
   const { formState, setFormStep } = useBountyForm();
   const { session } = useCurrentSession();
   const {
@@ -161,6 +161,7 @@ export function FormC() {
           sweepEmptyTranchesToGlobal,
           boundaryGeoJson: isHexTerritory ? boundaryGeoJson : null,
           selectedH3Cells: isHexTerritory ? selectedH3Cells : undefined,
+          ...(groveId ? { groveId } : {}),
         });
         if (result.success) {
           toast.success("Local Bounty created");

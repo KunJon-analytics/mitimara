@@ -43,6 +43,7 @@ export function MarketingFooter({ className }: Props) {
               Platform
             </p>
             <FooterLink href="/trees" label="Trees Map" />
+            <FooterLink href="/groves" label="Sponsor Groves" />
             <FooterLink href="/revenue-pots" label="Open Pi Pools" />
             <FooterLink href="/donate" label="Fund Trees" />
           </div>

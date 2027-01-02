@@ -8,6 +8,7 @@ export type AppNavIcon =
   | "rewards"
   | "recommendations"
   | "referrals"
+  | "groves"
   | "appearance"
   | "bell";
 
@@ -36,6 +37,7 @@ export const SIDEBAR_FIELD_ITEMS: readonly AppNavItem[] = [
 export const SIDEBAR_ACTIVITY_ITEMS: readonly AppNavItem[] = [
   { href: "/app/my-trees", label: "My Trees", icon: "my-trees" },
   { href: "/app/rewards", label: "Rewards", icon: "rewards" },
+  { href: "/app/groves", label: "Groves", icon: "groves" },
   {
     href: "/app/my-recommendations",
     label: "Tree Recommendations",
