@@ -7,6 +7,7 @@ import {
   markOnboardingExploredAction,
   markOnboardingProofSharedAction,
   selectOnboardingRoleAction,
+  updateOnboardingAction,
 } from "@/actions/onboarding/update-onboarding";
 import useCurrentSession from "@/components/providers/session-provider";
 import type {
@@ -139,6 +140,55 @@ export function useMarkOnboardingProofShared() {
       patchProfileCache(queryClient, session.id, (profile) =>
         mergeOnboardingState(profile, result.onboardingState),
       );
+    },
+  });
+}
+
+export type OnboardingUpdateIntent =
+  | "dismiss_role_router"
+  | "reopen_role_router";
+
+export function useUpdateOnboardingIntent() {
+  const { accessToken, session } = useCurrentSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (intent: OnboardingUpdateIntent) => {
+      if (!accessToken) {
+        throw new Error("Not authenticated");
+      }
+      const result = await updateOnboardingAction({ intent, accessToken });
+      if (!result.success) {
+        throw new Error(result.error);
+      }
+      return result;
+    },
+    onMutate: (intent) => {
+      const previous = queryClient.getQueryData(["profile", session.id]);
+      patchProfileCache(queryClient, session.id, (profile) =>
+        mergeOnboardingState(profile, {
+          roleRouterDismissedAt:
+            intent === "dismiss_role_router"
+              ? new Date().toISOString()
+              : null,
+        }),
+      );
+      return { previous };
+    },
+    onError: (_error, _intent, context) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData(["profile", session.id], context.previous);
+      }
+    },
+    onSuccess: (result) => {
+      patchProfileCache(queryClient, session.id, (profile) =>
+        mergeOnboardingState(profile, result.onboardingState),
+      );
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["profile", session.id],
+      });
     },
   });
 }

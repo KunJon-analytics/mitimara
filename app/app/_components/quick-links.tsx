@@ -4,11 +4,10 @@ import {
   CheckSquare,
   Coins,
   HeartHandshake,
-  Map,
   Sparkles,
   Target,
-  TreePine,
   Trees,
+  UserPlus,
   Users,
 } from "lucide-react";
 
@@ -21,9 +20,9 @@ import {
 } from "@/config/rules";
 
 const WORKSPACE_LINKS = [
-  { href: "/app/trees", label: "Trees Map", icon: Map },
-  { href: "/app/my-trees", label: "My Trees", icon: TreePine },
+  { href: "/app/trees?view=map&mode=adopt-hex", label: "Adopt a Tree / Hex", icon: HeartHandshake },
   { href: "/app/local-bounty", label: "Local Bounties", icon: Target },
+  { href: "/app/groves", label: "Sponsor Groves", icon: Trees },
   { href: "/app/rewards", label: "Rewards", icon: Coins },
   {
     href: "/app/my-recommendations",
@@ -31,8 +30,7 @@ const WORKSPACE_LINKS = [
     icon: Sparkles,
   },
   { href: "/app/referrals", label: "Referrals", icon: Users },
-  { href: "/app/groves", label: "Sponsor Groves", icon: Trees },
-  { href: "/donate#adopt", label: "Adopt a Tree or Hex", icon: HeartHandshake },
+  { href: "/app/invite", label: "Invite", icon: UserPlus },
 ] as const;
 
 export default function QuickLinks() {

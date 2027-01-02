@@ -28,7 +28,7 @@ describe("Phase 5 discovery navigation", () => {
       "/app/trees",
       "/app/plant-tree",
       "/app/verify-tree",
-      "/app/local-bounty",
+      "/app/groves",
     ]);
   });
 
@@ -70,7 +70,7 @@ describe("Phase 5 discovery navigation", () => {
     const quickLinks = read("app/app/_components/quick-links.tsx");
     expect(quickLinks).toContain("HeartHandshake");
     expect(quickLinks).toContain(
-      '{ href: "/donate#adopt", label: "Adopt a Tree or Hex", icon: HeartHandshake }',
+      '{ href: "/app/trees?view=map&mode=adopt-hex", label: "Adopt a Tree / Hex", icon: HeartHandshake }',
     );
 
     const trees = read(

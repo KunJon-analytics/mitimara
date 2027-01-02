@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { TreePine } from "lucide-react";
+import {
+  HeartHandshake,
+  Hexagon,
+  MessageCircle,
+  TreePine,
+} from "lucide-react";
 
 import {
   AuthGateCard,
   EmptyState,
 } from "@/components/app/operate-primitives";
+import { OPEN_MARA_EVENT } from "@/components/chat/events";
 import useCurrentLocation from "@/components/providers/location-provider";
 import { Button } from "@/components/ui/button";
 import NearestTreesButton from "./nearest-trees-button";
@@ -40,7 +46,7 @@ const NoNearbyTree = ({ title, description, showAuth }: NoNearbyTreeProps) => {
       description={description}
       className="mx-auto w-full max-w-xl"
       action={
-        <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+        <div className="grid w-full gap-2 sm:flex sm:flex-wrap sm:justify-center">
           <NearestTreesButton
             buttontext="Find Trees Near You"
             searchParams={{
@@ -57,6 +63,37 @@ const NoNearbyTree = ({ title, description, showAuth }: NoNearbyTreeProps) => {
               <TreePine className="size-4" aria-hidden="true" />
               Plant a Tree
             </Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-11 w-full sm:w-auto"
+          >
+            <Link href="/donate#adopt">
+              <HeartHandshake className="size-4" aria-hidden="true" />
+              Adopt a Tree
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-11 w-full sm:w-auto"
+          >
+            <Link href="/app/trees?view=map&mode=adopt-hex">
+              <Hexagon className="size-4" aria-hidden="true" />
+              Claim a Grid Cell
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full sm:w-auto"
+            onClick={() =>
+              window.dispatchEvent(new Event(OPEN_MARA_EVENT))
+            }
+          >
+            <MessageCircle className="size-4" aria-hidden="true" />
+            Ask Mara
           </Button>
         </div>
       }

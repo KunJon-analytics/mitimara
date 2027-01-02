@@ -7,6 +7,7 @@ import { InfoPopover } from "@/components/app/info-surface";
 import {
   useDismissStarterChecklist,
   useMarkOnboardingExplored,
+  useUpdateOnboardingIntent,
 } from "@/hooks/queries/use-onboarding";
 import { isActiveSupporter } from "@/lib/app/status-mappers";
 import { buildStarterChecklist } from "@/lib/onboarding/state";
@@ -24,6 +25,7 @@ export default function StarterChecklist({
 }: StarterChecklistProps) {
   const markExplored = useMarkOnboardingExplored();
   const dismissChecklist = useDismissStarterChecklist();
+  const updateRoleRouter = useUpdateOnboardingIntent();
 
   const checklist = buildStarterChecklist({
     plantedTreesCount: profile._count.plantedTrees,
@@ -35,9 +37,15 @@ export default function StarterChecklist({
     isActiveSupporter: isActiveSupporter(profile.supporterUntil),
     onboardingState: profile.onboardingState,
     starterChecklistDismissedAt: profile.starterChecklistDismissedAt,
+    activeTreeAdoptionsCount: profile.activeTreeAdoptionsCount,
+    activeHexAdoptionsCount: profile.activeHexAdoptionsCount,
+    sponsoredGrovesCount: profile.sponsoredGrovesCount,
   });
 
   const completedLabel = `${checklist.completedCount} of ${checklist.totalCount} completed`;
+  const canReopenRoleRouter =
+    Boolean(profile.onboardingState.roleRouterDismissedAt) &&
+    !profile.onboardingState.role;
 
   return (
     <section
@@ -62,15 +70,27 @@ export default function StarterChecklist({
             {completedLabel}
           </p>
         </div>
-        <button
-          type="button"
-          aria-label="Dismiss starter checklist"
-          disabled={dismissChecklist.isPending}
-          onClick={() => dismissChecklist.mutate()}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          {canReopenRoleRouter ? (
+            <button
+              type="button"
+              disabled={updateRoleRouter.isPending}
+              onClick={() => updateRoleRouter.mutate("reopen_role_router")}
+              className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
+            >
+              Choose a path
+            </button>
+          ) : null}
+          <button
+            type="button"
+            aria-label="Dismiss starter checklist"
+            disabled={dismissChecklist.isPending}
+            onClick={() => dismissChecklist.mutate()}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div

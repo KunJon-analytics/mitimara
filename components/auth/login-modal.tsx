@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/credenza";
 import { cn } from "@/lib/utils";
 import { siteConfig } from "@/config/site";
-import { treeLogicConfig } from "@/config/rules";
 import { LoginParams } from "@/lib/validations/session";
 import useCurrentSession from "../providers/session-provider";
 import { Button, ButtonProps } from "../ui/button";
@@ -88,9 +87,8 @@ const LoginModal = ({
         <CredenzaBody className="flex flex-col gap-3 text-sm leading-relaxed">
           {isPiBrowser ? (
             <p>
-              Sign in with your Pi Browser wallet to plant geotagged Trees,
-              verify Trees within {treeLogicConfig.maxVerifierDistance} km, and
-              earn Ecosystem Points.
+              Sign in with your Pi wallet to plant trees, check trees nearby,
+              adopt trees or grid cells, and back groves.
             </p>
           ) : canUsePiSignIn ? (
             <>

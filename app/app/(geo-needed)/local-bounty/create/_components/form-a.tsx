@@ -308,9 +308,9 @@ export function FormA({
               </span>{" "}
               ({selectedGrove.h3Coverage.length}{" "}
               {selectedGrove.h3Coverage.length === 1
-                ? "coverage cell"
-                : "coverage cells"}
-              ). Bounty hexes must stay inside this Grove&apos;s territory.
+                ? "grid cell"
+                : "grid cells"}
+              ). Bounty grid cells must stay inside this Grove&apos;s territory.
             </FieldDescription>
           ) : (
             <FieldDescription>
@@ -339,7 +339,7 @@ export function FormA({
             </SegmentedControlItem>
             <SegmentedControlItem value="h3" className="min-h-11">
               <Hexagon className="size-4" aria-hidden="true" />
-              Hex territory (H3)
+              Grid-cell territory
             </SegmentedControlItem>
           </SegmentedControl>
         </div>
@@ -360,7 +360,7 @@ export function FormA({
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {isHexMode
-                    ? "Your selected hexes define this Local Bounty's territory around your current GPS location."
+                    ? "Your selected grid cells define this Local Bounty's territory around your current GPS location."
                     : "Your current GPS location is the center of this Local Bounty. It cannot be changed after creation."}
                 </p>
               </div>
@@ -408,12 +408,12 @@ export function FormA({
                 ) : null}
                 {selectedH3Cells.length < 1 ? (
                   <p role="alert" className="text-xs text-destructive">
-                    Select at least one hex to continue.
+                    Select at least one grid cell to continue.
                   </p>
                 ) : null}
                 {outsideGroveCells.length > 0 ? (
                   <p role="alert" className="text-xs text-destructive">
-                    All selected hexes must fall within{" "}
+                    All selected grid cells must fall within{" "}
                     {selectedGrove?.name ?? "your Grove"}&apos;s territory.
                   </p>
                 ) : null}

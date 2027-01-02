@@ -20,15 +20,15 @@ export type AppNavItem = {
 
 export const MOBILE_DOCK_ITEMS: readonly AppNavItem[] = [
   { href: "/app", label: "Home", icon: "home" },
-  { href: "/app/trees", label: "Trees", icon: "trees" },
+  { href: "/app/trees", label: "Grid", icon: "trees" },
   { href: "/app/plant-tree", label: "Plant", icon: "plant" },
   { href: "/app/verify-tree", label: "Verify", icon: "verify" },
-  { href: "/app/local-bounty", label: "Bounties", icon: "bounty" },
+  { href: "/app/groves", label: "Groves", icon: "groves" },
 ];
 
 export const SIDEBAR_FIELD_ITEMS: readonly AppNavItem[] = [
   { href: "/app", label: "Home", icon: "home" },
-  { href: "/app/trees", label: "Trees Map", icon: "trees" },
+  { href: "/app/trees", label: "Living Grid", icon: "trees" },
   { href: "/app/plant-tree", label: "Plant Tree", icon: "plant" },
   { href: "/app/verify-tree", label: "Verify Tree", icon: "verify" },
   { href: "/app/local-bounty", label: "Local Bounties", icon: "bounty" },
@@ -44,6 +44,7 @@ export const SIDEBAR_ACTIVITY_ITEMS: readonly AppNavItem[] = [
     icon: "recommendations",
   },
   { href: "/app/referrals", label: "Referrals", icon: "referrals" },
+  { href: "/app/invite", label: "Invite", icon: "referrals" },
   { href: "/app/notifications", label: "Notifications", icon: "bell" },
   {
     href: "/app/settings/appearance",

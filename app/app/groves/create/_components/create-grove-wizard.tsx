@@ -37,7 +37,7 @@ function WizardLoading() {
         title="Create Grove"
         backHref="/app/groves"
         backLabel="Sponsor Groves"
-        description="Set up a persistent sponsor Grove with an H3 territory, planting target, and privacy-safe public ledger."
+        description="Set up a persistent sponsor Grove with a mapped territory, planting target, and privacy-safe public ledger."
       />
       <div role="status" aria-label="Loading Grove form" className="flex flex-col gap-3">
         <Skeleton className="h-32 w-full rounded-xl" />
@@ -220,7 +220,7 @@ function CreateGroveForm({ accessToken }: { accessToken: string }) {
           title="Create Grove"
           backHref="/app/groves"
           backLabel="Sponsor Groves"
-          description="Set up a persistent sponsor Grove with an H3 territory, planting target, and privacy-safe public ledger."
+          description="Set up a persistent sponsor Grove with a mapped territory, planting target, and privacy-safe public ledger."
         />
         <Alert variant="warning">
           <AlertTitle>Grove creation needs Trust Score {groveConfig.minCreatorTrustScore}</AlertTitle>
@@ -248,7 +248,7 @@ function CreateGroveForm({ accessToken }: { accessToken: string }) {
         title="Create Grove"
         backHref="/app/groves"
         backLabel="Sponsor Groves"
-        description="Set up a persistent sponsor Grove with an H3 territory, planting target, and privacy-safe public ledger."
+        description="Set up a persistent sponsor Grove with a mapped territory, planting target, and privacy-safe public ledger."
       />
 
       <Card>
@@ -359,15 +359,15 @@ function CreateGroveForm({ accessToken }: { accessToken: string }) {
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-sm font-medium text-foreground">
-                      H3 territory
+                      Grove territory
                     </p>
                     <InfoPopover
-                      label="About Grove H3 territory"
-                      title="H3 territory"
+                      label="About Grove territory"
+                      title="Grove territory"
                       align="start"
                     >
                       <p>
-                        Zoom and select the Res-8 hexes that define this Grove.
+                        Zoom and select the grid cells that define this Grove.
                       </p>
                     </InfoPopover>
                   </div>
@@ -415,12 +415,12 @@ function CreateGroveForm({ accessToken }: { accessToken: string }) {
                       <Hexagon className="size-3.5" aria-hidden="true" />
                       {selection.selectedH3Cells.length}{" "}
                       {selection.selectedH3Cells.length === 1
-                        ? "hex selected"
-                        : "hexes selected"}
+                        ? "grid cell selected"
+                        : "grid cells selected"}
                     </p>
                   ) : (
                     <p className="text-xs text-muted-foreground" role="alert">
-                      Select at least one hex to continue.
+                      Select at least one grid cell to continue.
                     </p>
                   )}
                 </>
@@ -457,8 +457,8 @@ function CreateGroveForm({ accessToken }: { accessToken: string }) {
                   align="start"
                 >
                   <p>
-                    Planters&apos; private Trees always keep H3 Res-9 privacy,
-                    even when the Grove center is public.
+                    Planters&apos; private Trees always keep approximate
+                    neighborhood privacy, even when the Grove center is public.
                   </p>
                 </InfoPopover>
               </div>
