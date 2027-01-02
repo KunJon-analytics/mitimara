@@ -14,6 +14,8 @@ const RECONCILABLE_TYPES = [
   "DONATE",
   "SUBSCRIBE",
   "LOCAL_BOUNTY",
+  "ADOPT_TREE",
+  "ADOPT_HEX",
 ] as const;
 
 type ReconcilableType = (typeof RECONCILABLE_TYPES)[number];
@@ -58,7 +60,9 @@ function isReconcilableType(value: string): value is ReconcilableType {
   return (
     value === "DONATE" ||
     value === "SUBSCRIBE" ||
-    value === "LOCAL_BOUNTY"
+    value === "LOCAL_BOUNTY" ||
+    value === "ADOPT_TREE" ||
+    value === "ADOPT_HEX"
   );
 }
 
@@ -66,10 +70,41 @@ function resolveCreditAmount(
   type: string,
   amount: number,
   localBountyTax: number,
+  treeAdoptionPotSharePi?: number | null,
 ): number {
-  return type === "LOCAL_BOUNTY"
-    ? floorToStroops(amount * localBountyTax)
-    : amount;
+  if (type === "LOCAL_BOUNTY") {
+    return floorToStroops(amount * localBountyTax);
+  }
+  if (type === "ADOPT_TREE") {
+    return treeAdoptionPotSharePi ?? 0;
+  }
+  return amount;
+}
+
+async function loadTreeAdoptionPotSharePi(
+  tx: unknown,
+  purposeId: string,
+): Promise<number> {
+  const client = tx as {
+    treeAdoption?: {
+      findUnique(args: unknown): Promise<{ potSharePi: number } | null>;
+    };
+  };
+  if (typeof client.treeAdoption?.findUnique !== "function") {
+    throw new Error(
+      `Tree adoption store is unavailable while resolving ADOPT_TREE payment for ${purposeId}`,
+    );
+  }
+  const adoption = await client.treeAdoption.findUnique({
+    where: { id: purposeId },
+    select: { potSharePi: true },
+  });
+  if (!adoption) {
+    throw new Error(
+      `Tree adoption ${purposeId} not found while crediting ADOPT_TREE payment`,
+    );
+  }
+  return adoption.potSharePi;
 }
 
 /**
@@ -103,6 +138,7 @@ export async function creditOpenPots(
               potCreditedAt: true,
               type: true,
               amount: true,
+              purposeId: true,
             },
           });
 
@@ -119,11 +155,40 @@ export async function creditOpenPots(
             };
           }
 
+          const adoptionPotSharePi =
+            payment.type === "ADOPT_TREE"
+              ? await loadTreeAdoptionPotSharePi(tx, payment.purposeId)
+              : null;
           creditAmountPi = resolveCreditAmount(
             payment.type,
             payment.amount,
             localBountyTax,
+            adoptionPotSharePi,
           );
+
+          if (creditAmountPi <= 0) {
+            const marked = await tx.payment.updateMany({
+              where: {
+                paymentId,
+                status: "COMPLETED",
+                isRefunded: false,
+                potCreditedAt: null,
+              },
+              data: { potCreditedAt: now },
+            });
+            if (marked.count !== 1) {
+              return {
+                status: "skipped",
+                skipped: true,
+                reason: "already_credited_or_ineligible",
+              };
+            }
+            return {
+              status: "credited",
+              message: `Payment ${paymentId} has no open pot share to credit`,
+              creditedAmount: 0,
+            };
+          }
         }
 
         const openPots = await tx.pot.findMany({
@@ -266,17 +331,40 @@ export async function reconcileUncreditedPots(
               return null;
             }
 
+            const adoptionPotSharePi =
+              payment.type === "ADOPT_TREE"
+                ? await loadTreeAdoptionPotSharePi(tx, payment.purposeId)
+                : null;
             const creditAmountPi = resolveCreditAmount(
               payment.type,
               payment.amount,
               options.localBountyTax,
+              adoptionPotSharePi,
             );
+
+            if (creditAmountPi <= 0) {
+              const marked = await tx.payment.updateMany({
+                where: {
+                  paymentId: payment.paymentId,
+                  status: "COMPLETED",
+                  isRefunded: false,
+                  potCreditedAt: null,
+                },
+                data: { potCreditedAt: now },
+              });
+              return marked.count === 1 ? 0 : null;
+            }
 
             const openPots = await tx.pot.findMany({
               where: { isOpen: true },
               orderBy: { id: "asc" },
               select: { id: true, name: true, revenueFraction: true },
             });
+            if (openPots.length === 0) {
+              throw new Error(
+                `No open pots available to reconcile payment ${payment.paymentId}`,
+              );
+            }
             const allocations = splitAmountAcrossOpenPots(
               creditAmountPi,
               openPots,

@@ -51,6 +51,9 @@ enum PiTransactionType {
   CLAIM_REWARD
   POINTS_EXCHANGE
   EPOCH_PAYOUT
+  ADOPT_TREE
+  ADOPT_HEX
+  ADOPTION_BONUS
 }
 
 enum PiTransactionStatus {

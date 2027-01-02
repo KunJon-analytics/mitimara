@@ -17,6 +17,20 @@ import {
   queryEpochRewardsSummaryData,
 } from "./epochs";
 import {
+  queryHexPublicAdoptionSummary,
+  queryTreePublicAdoptionSummary,
+} from "./adoptions";
+import {
+  queryGroveAccessBySlug,
+  queryGroveAuditPackBySlug,
+  queryPublicGroveBySlug,
+  queryPublicGroves,
+  queryPublicGroveSitemapItems,
+  querySponsorGroveDashboard,
+  queryUserGroves,
+  type SponsorCaller,
+} from "./groves";
+import {
   queryLivingGridCellDetail,
   queryLivingGridCells,
   type LivingGridCellDetailParams,
@@ -59,6 +73,18 @@ import {
 } from "./trees";
 
 export type * from "./types";
+export type {
+  HexPublicAdoptionSummary,
+  PublicAdoptionGuardian,
+  TreePublicAdoptionSummary,
+} from "./adoptions";
+export type {
+  GroveAccess,
+  GroveAuditPackQueryResult,
+  GroveQueryDb,
+  SponsorCaller,
+} from "./groves";
+export { normalizeGroveSlug, validateGroveSlug } from "@/lib/groves/validation";
 export { isMissingTableError } from "./epochs";
 
 export const getTrees = (params?: TreeMapQueryParams) =>
@@ -117,6 +143,37 @@ export const getLivingGridCells = (
 export const getLivingGridCellDetail = (
   params: LivingGridCellDetailParams,
 ) => queryLivingGridCellDetail(prisma, params);
+
+export const getTreePublicAdoptionSummary = (treeId: string) =>
+  queryTreePublicAdoptionSummary(prisma, treeId);
+
+export const getHexPublicAdoptionSummary = (h3Res8: string) =>
+  queryHexPublicAdoptionSummary(prisma, h3Res8);
+
+export const getPublicGroves = (limit?: number) =>
+  queryPublicGroves(prisma, { limit });
+
+export const getPublicGroveBySlug = cache((slug: string) =>
+  queryPublicGroveBySlug(prisma, slug),
+);
+
+export const getUserGroves = (userId: string) =>
+  queryUserGroves(prisma, userId);
+
+export const getSponsorGroveDashboard = (
+  slug: string,
+  caller: SponsorCaller,
+) => querySponsorGroveDashboard(prisma, slug, caller);
+
+export const getPublicGroveSitemapItems = (limit = 200) =>
+  queryPublicGroveSitemapItems(prisma, limit);
+
+export const getGroveAccessBySlug = (slug: string) =>
+  queryGroveAccessBySlug(prisma, slug);
+
+export const getGroveAuditPackBySlug = cache((slug: string) =>
+  queryGroveAuditPackBySlug(prisma, slug),
+);
 
 export const getBountyHuntById = cache((id: string) =>
   queryBountyHuntById(prisma, id),

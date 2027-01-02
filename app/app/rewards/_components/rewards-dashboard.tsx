@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import useEpochRewards from "@/hooks/queries/use-epoch-rewards";
 import { AccountCard } from "./account-card";
+import { AdoptionBonusClaims } from "./adoption-bonus-claims";
 import { ClaimRequestError, postClaimRequest } from "./claim-request";
 import { EpochPanel } from "./epoch-panel";
 import { formatPiAmount } from "./rewards-format";
@@ -78,6 +79,9 @@ export default function RewardsDashboard() {
 
   const [claimingEpochId, setClaimingEpochId] = useState<string | null>(null);
   const [claimingTrancheId, setClaimingTrancheId] = useState<string | null>(
+    null,
+  );
+  const [claimingRewardId, setClaimingRewardId] = useState<string | null>(
     null,
   );
   const [claimingRefill, setClaimingRefill] = useState(false);
@@ -170,6 +174,44 @@ export default function RewardsDashboard() {
       setClaimFeedback({ tone: "error", message, needsAuth });
     } finally {
       setClaimingTrancheId(null);
+    }
+  }
+
+  async function handleClaimAdoptionBonus(rewardId: string) {
+    if (claimingRewardId !== null) return;
+    if (!accessToken) {
+      const message =
+        "Your session expired. Sign in with Pi to claim this bonus.";
+      toast.error(message);
+      setClaimFeedback({ tone: "error", message, needsAuth: true });
+      return;
+    }
+    setClaimingRewardId(rewardId);
+    setClaimFeedback(null);
+    try {
+      const result = await postClaimRequest(
+        `/api/payments/adoption-bonus/${rewardId}/claim`,
+        accessToken,
+      );
+      const amount = extractAmount(result, "amount");
+      const message =
+        amount !== null
+          ? `Adoption survival bonus claim submitted: π ${formatPiAmount(amount)}.`
+          : "Adoption survival bonus claim submitted.";
+      toast.success(message);
+      setClaimFeedback({ tone: "success", message });
+      await invalidateRewardQueries();
+    } catch (claimError) {
+      const message =
+        claimError instanceof Error
+          ? claimError.message
+          : "Could not claim this adoption bonus. Please try again.";
+      const needsAuth =
+        claimError instanceof ClaimRequestError && claimError.status === 401;
+      toast.error(message);
+      setClaimFeedback({ tone: "error", message, needsAuth });
+    } finally {
+      setClaimingRewardId(null);
     }
   }
 
@@ -286,6 +328,13 @@ export default function RewardsDashboard() {
         claimingTrancheId={claimingTrancheId}
         onClaimTranche={(trancheRewardId) => {
           void handleClaimTranche(trancheRewardId);
+        }}
+      />
+      <AdoptionBonusClaims
+        adoptionRewards={data.adoptionRewards ?? []}
+        claimingRewardId={claimingRewardId}
+        onClaimReward={(rewardId) => {
+          void handleClaimAdoptionBonus(rewardId);
         }}
       />
       <AccountCard

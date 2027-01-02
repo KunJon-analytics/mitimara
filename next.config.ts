@@ -32,6 +32,23 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/embed/groves/:slug",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors *",
+          },
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
+          },
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=300, stale-while-revalidate=600",
+          },
+        ],
+      },
     ];
 
     if (isStagingEnvironment()) {

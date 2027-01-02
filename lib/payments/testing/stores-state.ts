@@ -91,6 +91,57 @@ export type InMemoryPot = {
   balance: number;
 };
 
+export type InMemoryAdoptionTree = {
+  id: string;
+  planterId: string;
+  status: string;
+  isAuthentic: boolean;
+  archivedAt: Date | null;
+  milestones: readonly { stage: string; status: string }[];
+};
+
+export type InMemoryTreeAdoption = {
+  id: string;
+  paymentId: string | null;
+  status: "PENDING" | "ACTIVE" | "CANCELLED";
+  adopterUserId: string;
+  treeId: string;
+  amountPi: number;
+  potSharePi: number;
+  escrowSharePi: number;
+  dedication: string | null;
+  createdAt: Date;
+  activatedAt: Date | null;
+  tree: InMemoryAdoptionTree;
+};
+
+export type InMemoryHexAdoption = {
+  id: string;
+  paymentId: string | null;
+  status: "PENDING" | "ACTIVE" | "CANCELLED";
+  adopterUserId: string;
+  h3Res8: string;
+  amountPi: number;
+  dedication: string | null;
+  badgeActive: boolean;
+  createdAt: Date;
+  activatedAt: Date | null;
+};
+
+export type InMemoryAdoptionReward = {
+  id: string;
+  adoptionId: string;
+  treeId: string;
+  planterUserId: string;
+  stage: "SURVIVAL_90D" | "SURVIVAL_365D";
+  amountPi: number;
+  status: "LOCKED" | "CLAIMABLE" | "CLAIMED" | "SWEPT_TO_POTS";
+  unlockedAt: Date | null;
+  claimedAt: Date | null;
+  sweptAt: Date | null;
+  createdAt: Date;
+};
+
 export type InMemoryPaymentStoreSeed = {
   payments?: readonly StoredPayment[];
   bounties?: readonly InMemoryBounty[];
@@ -99,6 +150,9 @@ export type InMemoryPaymentStoreSeed = {
   exchanges?: readonly InMemoryExchange[];
   users?: readonly InMemoryUser[];
   pots?: readonly InMemoryPot[];
+  treeAdoptions?: readonly InMemoryTreeAdoption[];
+  hexAdoptions?: readonly InMemoryHexAdoption[];
+  adoptionRewards?: readonly InMemoryAdoptionReward[];
 };
 
 export type InMemoryPaymentStoresOptions = {
@@ -118,6 +172,9 @@ export type InMemoryPaymentStoresSnapshot = {
   exchanges: InMemoryExchange[];
   users: InMemoryUser[];
   pots: InMemoryPot[];
+  treeAdoptions: InMemoryTreeAdoption[];
+  hexAdoptions: InMemoryHexAdoption[];
+  adoptionRewards: InMemoryAdoptionReward[];
 };
 
 export type InMemoryPaymentStores = {
@@ -128,6 +185,9 @@ export type InMemoryPaymentStores = {
   exchanges: Map<string, InMemoryExchange>;
   users: Map<string, InMemoryUser>;
   pots: Map<string, InMemoryPot>;
+  treeAdoptions: Map<string, InMemoryTreeAdoption>;
+  hexAdoptions: Map<string, InMemoryHexAdoption>;
+  adoptionRewards: Map<string, InMemoryAdoptionReward>;
   ports: PaymentStores;
   stats: {
     p2034Injected: number;
@@ -152,6 +212,9 @@ export type InMemoryStoreState = {
   exchanges: Map<string, InMemoryExchange>;
   users: Map<string, InMemoryUser>;
   pots: Map<string, InMemoryPot>;
+  treeAdoptions: Map<string, InMemoryTreeAdoption>;
+  hexAdoptions: Map<string, InMemoryHexAdoption>;
+  adoptionRewards: Map<string, InMemoryAdoptionReward>;
   stats: { p2034Injected: number; p2034Retries: number };
   pendingP2034: number;
   exchangeSequence: number;
@@ -217,6 +280,53 @@ export function cloneExchange(exchange: InMemoryExchange): InMemoryExchange {
   };
 }
 
+export function cloneTreeAdoption(
+  adoption: InMemoryTreeAdoption,
+): InMemoryTreeAdoption {
+  return {
+    ...adoption,
+    createdAt: new Date(adoption.createdAt.getTime()),
+    activatedAt: adoption.activatedAt
+      ? new Date(adoption.activatedAt.getTime())
+      : null,
+    tree: {
+      ...adoption.tree,
+      archivedAt: adoption.tree.archivedAt
+        ? new Date(adoption.tree.archivedAt.getTime())
+        : null,
+      milestones: adoption.tree.milestones.map((milestone) => ({
+        ...milestone,
+      })),
+    },
+  };
+}
+
+export function cloneHexAdoption(
+  adoption: InMemoryHexAdoption,
+): InMemoryHexAdoption {
+  return {
+    ...adoption,
+    createdAt: new Date(adoption.createdAt.getTime()),
+    activatedAt: adoption.activatedAt
+      ? new Date(adoption.activatedAt.getTime())
+      : null,
+  };
+}
+
+export function cloneAdoptionReward(
+  reward: InMemoryAdoptionReward,
+): InMemoryAdoptionReward {
+  return {
+    ...reward,
+    createdAt: new Date(reward.createdAt.getTime()),
+    unlockedAt: reward.unlockedAt
+      ? new Date(reward.unlockedAt.getTime())
+      : null,
+    claimedAt: reward.claimedAt ? new Date(reward.claimedAt.getTime()) : null,
+    sweptAt: reward.sweptAt ? new Date(reward.sweptAt.getTime()) : null,
+  };
+}
+
 export function createInMemoryStoreState(
   seed: InMemoryPaymentStoreSeed = {},
   options: InMemoryPaymentStoresOptions = {},
@@ -239,6 +349,9 @@ export function createInMemoryStoreState(
   const exchanges = new Map<string, InMemoryExchange>();
   const users = new Map<string, InMemoryUser>();
   const pots = new Map<string, InMemoryPot>();
+  const treeAdoptions = new Map<string, InMemoryTreeAdoption>();
+  const hexAdoptions = new Map<string, InMemoryHexAdoption>();
+  const adoptionRewards = new Map<string, InMemoryAdoptionReward>();
 
   for (const payment of seed.payments ?? []) {
     payments.set(payment.paymentId, cloneStoredPayment(payment));
@@ -264,6 +377,15 @@ export function createInMemoryStoreState(
   if (!pots.has(treeRewardPotName)) {
     pots.set(treeRewardPotName, { name: treeRewardPotName, balance: 0 });
   }
+  for (const adoption of seed.treeAdoptions ?? []) {
+    treeAdoptions.set(adoption.id, cloneTreeAdoption(adoption));
+  }
+  for (const adoption of seed.hexAdoptions ?? []) {
+    hexAdoptions.set(adoption.id, cloneHexAdoption(adoption));
+  }
+  for (const reward of seed.adoptionRewards ?? []) {
+    adoptionRewards.set(reward.id, cloneAdoptionReward(reward));
+  }
 
   return {
     subscriptionPoints,
@@ -279,6 +401,9 @@ export function createInMemoryStoreState(
     exchanges,
     users,
     pots,
+    treeAdoptions,
+    hexAdoptions,
+    adoptionRewards,
     stats: { p2034Injected: 0, p2034Retries: 0 },
     pendingP2034: 0,
     exchangeSequence: 0,

@@ -48,6 +48,7 @@ export async function createBounty(params: CreateBountyInput) {
     mode: requestedMode,
     selectedH3Cells,
     boundaryGeoJson,
+    groveId,
     ...rest
   } = validatedFields.data;
 
@@ -109,6 +110,27 @@ export async function createBounty(params: CreateBountyInput) {
             return { success: false as const, error: "Insufficient points" };
           }
 
+          let resolvedGroveId: string | null = null;
+          if (groveId) {
+            const grove = await tx.grove.findUnique({
+              where: { id: groveId },
+              select: { id: true, sponsorUserId: true },
+            });
+            if (!grove) {
+              return { success: false as const, error: "Grove not found" };
+            }
+            if (
+              grove.sponsorUserId !== caller.id &&
+              caller.isAdmin !== true
+            ) {
+              return {
+                success: false as const,
+                error: "You can only link Local Bounties to Groves you sponsor.",
+              };
+            }
+            resolvedGroveId = grove.id;
+          }
+
           if (mode === "QUICK_PLANTING") {
             const cutoff = new Date(
               now.getTime() -
@@ -151,6 +173,7 @@ export async function createBounty(params: CreateBountyInput) {
               createdBounties: {
                 create: {
                   ...rest,
+                  groveId: resolvedGroveId,
                   mode,
                   centerLatitude: geometry.centerLatitude,
                   centerLongitude: geometry.centerLongitude,

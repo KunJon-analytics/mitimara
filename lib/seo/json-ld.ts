@@ -1,5 +1,8 @@
 import { siteConfig } from "@/config/site";
-import { tryGetPublicLocation } from "@/lib/geo/h3";
+import {
+  resolvePublicGroveCenter,
+  tryGetPublicLocation,
+} from "@/lib/geo/h3";
 
 export type BreadcrumbItem = {
   readonly name: string;
@@ -36,6 +39,30 @@ export type DocArticleJsonLdInput = {
   readonly updatedAt?: string;
   readonly image?: string;
   readonly category?: string;
+};
+
+export type GroveJsonLdMetrics = {
+  readonly submittedTrees: number;
+  readonly verifiedPlantings: number;
+  readonly survived90Days: number;
+  readonly survived365Days: number;
+  readonly activeParticipants: number;
+  readonly linkedBountiesCount: number;
+  readonly rolloverBountiesCount: number;
+  readonly h3CellCount: number;
+};
+
+export type GroveJsonLdInput = {
+  readonly slug: string;
+  readonly name: string;
+  readonly orgName?: string | null;
+  readonly description?: string | null;
+  readonly plantingTarget: number;
+  readonly centerLatitude?: number;
+  readonly centerLongitude?: number;
+  readonly h3Coverage?: readonly string[];
+  readonly isPublicExactPin?: boolean;
+  readonly metrics: GroveJsonLdMetrics;
 };
 
 function normalizeBaseUrl(baseUrl: string): string {
@@ -206,6 +233,120 @@ export function buildTreeDetailJsonLd(
         { name: "Home", path: "/" },
         { name: "Trees Map", path: "/trees" },
         { name: `Tree #${shortId}`, path: `/trees/${tree.id}` },
+      ]),
+    ],
+  };
+}
+
+export function buildGroveJsonLd(
+  grove: GroveJsonLdInput,
+  siteUrl: string,
+) {
+  const origin = normalizeBaseUrl(siteUrl);
+  const url = `${origin}/groves/${grove.slug}`;
+  const orgName = grove.orgName?.trim() || null;
+  const description = [
+    orgName ? `${orgName} — ` : "",
+    grove.description ? `${grove.description} ` : "",
+    `${grove.metrics.verifiedPlantings} verified plantings toward a ${grove.plantingTarget} tree target on ${siteConfig.name} (Pi Mainnet).`,
+    "Privacy-safe verified reforestation ledger — not certified carbon credits and not legal land or tree ownership.",
+  ]
+    .join("")
+    .trim();
+
+  const publicCenter = resolvePublicGroveCenter({
+    centerLatitude: grove.centerLatitude,
+    centerLongitude: grove.centerLongitude,
+    h3Coverage: grove.h3Coverage,
+    isPublicExactPin: grove.isPublicExactPin,
+  });
+  const hasExactPublicCenter =
+    publicCenter?.precision === "exact_public_pin";
+  const hasApproximateH3Territory =
+    publicCenter?.precision === "h3_res8_approximate";
+
+  // Privacy-safe structured data: only Grove-level public fields, metrics,
+  // and the Grove territory center are emitted. Unless the sponsor explicitly
+  // opted into a public exact pin, no coordinate point is emitted at all —
+  // only an approximate Res-8 H3 territory description. Tree coordinates,
+  // Tree ids, and sponsor/planter Pi identifiers are never accepted here.
+  const pageNode: Record<string, unknown> = {
+    "@type": "CollectionPage",
+    name: grove.name,
+    url,
+    description,
+    additionalProperty: [
+      {
+        "@type": "PropertyValue",
+        name: "Verified plantings",
+        value: grove.metrics.verifiedPlantings,
+      },
+      {
+        "@type": "PropertyValue",
+        name: "90-day survivors",
+        value: grove.metrics.survived90Days,
+      },
+      {
+        "@type": "PropertyValue",
+        name: "1-year matured Trees",
+        value: grove.metrics.survived365Days,
+      },
+      {
+        "@type": "PropertyValue",
+        name: "Planting target",
+        value: grove.plantingTarget,
+      },
+      {
+        "@type": "PropertyValue",
+        name: "Active participants",
+        value: grove.metrics.activeParticipants,
+      },
+      {
+        "@type": "PropertyValue",
+        name: "Linked Local Bounties",
+        value: grove.metrics.linkedBountiesCount,
+      },
+      {
+        "@type": "PropertyValue",
+        name: "H3 territory cells",
+        value: grove.metrics.h3CellCount,
+      },
+    ],
+  };
+
+  if (orgName) {
+    pageNode.publisher = {
+      "@type": "Organization",
+      name: orgName,
+    };
+  }
+
+  if (hasExactPublicCenter && publicCenter) {
+    pageNode.spatialCoverage = {
+      "@type": "Place",
+      name: `${grove.name} territory center`,
+      geo: {
+        "@type": "GeoCoordinates",
+        latitude: publicCenter.latitude,
+        longitude: publicCenter.longitude,
+      },
+    };
+  } else if (hasApproximateH3Territory) {
+    pageNode.spatialCoverage = {
+      "@type": "Place",
+      name: `${grove.name} approximate H3 Res-8 territory`,
+      description: `Approximate territory defined by ${grove.metrics.h3CellCount} H3 resolution-8 cell${grove.metrics.h3CellCount === 1 ? "" : "s"}; exact Grove coordinates are withheld.`,
+    };
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      pageNode,
+      buildBreadcrumbListNode(origin, [
+        { name: "Home", path: "/" },
+        { name: "Sponsor Groves", path: "/groves" },
+        { name: grove.name, path: `/groves/${grove.slug}` },
       ]),
     ],
   };

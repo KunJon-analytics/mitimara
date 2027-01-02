@@ -10,9 +10,11 @@ import { planMilestoneSettlement } from "../../rules";
 import type {
   MilestoneSettlementOutcome,
   MilestoneSettlementSnapshot,
-  ReferralActivationGrant,
 } from "../../types";
-import { applyMilestoneSettlementPlan } from "../milestone-settlement";
+import {
+  applyMilestoneSettlementPlan,
+  type MilestoneSettlementApplication,
+} from "../milestone-settlement";
 import {
   getOpenEpochContext,
   loadBountyRewards,
@@ -51,7 +53,7 @@ export async function settleMilestone(
     outcome: MilestoneSettlementOutcome;
     now: Date;
   }>,
-): Promise<ReferralActivationGrant | null> {
+): Promise<MilestoneSettlementApplication> {
   const { tree, milestone, outcome, now } = input;
   const allVerifications = await tx.milestoneVerification.findMany({
     where: { milestoneId: milestone.id },

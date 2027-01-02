@@ -1037,7 +1037,7 @@ export function createInMemoryMilestoneStore(
           verifiedAt: cloneDate(plan.milestonePatch.verifiedAt),
           updatedAt: cloneDate(now),
         });
-        const referralActivation = applyMilestoneSettlementPlan(
+        const applied = applyMilestoneSettlementPlan(
           state,
           plan,
           snapshot,
@@ -1052,7 +1052,8 @@ export function createInMemoryMilestoneStore(
           planterId: tree.planterId,
           settled: true,
           milestoneStatus: outcome,
-          referralActivation,
+          referralActivation: applied.referralActivation,
+          adoptionNotifications: applied.adoptionNotifications,
         };
       },
       (result) => result.ok,

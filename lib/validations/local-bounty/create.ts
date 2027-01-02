@@ -184,6 +184,16 @@ export const createBountySchema = z
     sweepEmptyTranchesToGlobal: z.boolean().optional().default(false),
     boundaryGeoJson: boundaryGeoJsonInputSchema,
     selectedH3Cells: selectedH3CellsSchema.optional(),
+    groveId: z
+      .preprocess(
+        (value) => {
+          if (typeof value === "string" && value.trim().length === 0) {
+            return undefined;
+          }
+          return value;
+        },
+        z.string().trim().min(1).max(64).optional(),
+      ),
   })
   .refine((data) => isValidBountyModeForAmount(data), {
     message: SURVIVAL_ESCROW_REQUIRED_MESSAGE,

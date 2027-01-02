@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 import { Bot, Loader2 } from "lucide-react";
 
@@ -46,8 +47,13 @@ const DynamicChatSupport = dynamic(() => import("./chat-support"), {
 });
 
 export default function ChatSupportLauncher() {
+  const pathname = usePathname();
   const [hasOpened, setHasOpened] = useState(false);
   const panelId = useId();
+
+  if (pathname === "/embed" || pathname.startsWith("/embed/")) {
+    return null;
+  }
 
   if (hasOpened) {
     return <DynamicChatSupport initialOpen={true} panelId={panelId} />;

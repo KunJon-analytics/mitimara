@@ -1,9 +1,22 @@
 import { CreateBountyForm } from "./_components/create-bounty-form";
 
-export default function CreateBountyPage() {
+type CreateBountyPageProps = {
+  searchParams: Promise<{ groveId?: string | string[] }>;
+};
+
+export default async function CreateBountyPage({
+  searchParams,
+}: CreateBountyPageProps) {
+  const params = await searchParams;
+  const rawGroveId = params.groveId;
+  const groveId =
+    typeof rawGroveId === "string" && rawGroveId.trim().length > 0
+      ? rawGroveId.trim()
+      : undefined;
+
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <CreateBountyForm />
+      <CreateBountyForm groveId={groveId} />
     </div>
   );
 }

@@ -95,6 +95,41 @@ export type OnIncompletePaymentFound = (
   payment: PaymentDTO<PaymentDTOMemo>
 ) => Promise<void>;
 
+export type PiAdType = "interstitial" | "rewarded";
+
+export type IsAdReadyResponse = {
+  type: PiAdType;
+  ready: boolean;
+};
+
+export type RequestAdResponse = {
+  type: PiAdType;
+  result:
+    | "AD_LOADED"
+    | "AD_FAILED_TO_LOAD"
+    | "AD_NOT_AVAILABLE"
+    | "ADS_NOT_SUPPORTED";
+};
+
+export type ShowAdResponse = {
+  type: PiAdType;
+  result:
+    | "AD_REWARDED"
+    | "AD_CLOSED"
+    | "AD_NOT_AVAILABLE"
+    | "AD_DISPLAY_ERROR"
+    | "AD_NETWORK_ERROR"
+    | "ADS_NOT_SUPPORTED"
+    | "USER_UNAUTHENTICATED";
+  adId?: string;
+};
+
+export interface PiAdsSDK {
+  isAdReady(adType: PiAdType): Promise<IsAdReadyResponse>;
+  requestAd(adType: PiAdType): Promise<RequestAdResponse>;
+  showAd(adType: PiAdType): Promise<ShowAdResponse>;
+}
+
 export type PiSDK = {
   init: (config: { version: string; sandbox?: boolean }) => void;
   authenticate: (
@@ -107,6 +142,8 @@ export type PiSDK = {
     callbacks: PiCallbacks<T>
   ) => Promise<string>;
   openShareDialog: (title: string, url?: string) => Promise<void>;
+  nativeFeaturesList?: () => Promise<string[]>;
+  Ads?: PiAdsSDK;
 };
 
 declare global {

@@ -191,6 +191,7 @@ function countsFromRow(row: LivingGridStatsRow): H3StatsCounts {
     survived365Days: toNumber(row.survived365Days),
     activeBounties: toNumber(row.activeBounties),
     activeParticipants: toNumber(row.activeParticipants),
+    hexAdoptions: toNumber(row.hexAdoptions),
   };
 }
 

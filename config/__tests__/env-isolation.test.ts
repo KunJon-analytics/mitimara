@@ -22,6 +22,9 @@ const DOMAIN_LIB_DIRS = [
   "queries",
   "seo",
   "geo",
+  "ads",
+  "adoptions",
+  "groves",
 ] as const;
 
 const COMPOSITION_ROOTS = new Set([
@@ -31,6 +34,9 @@ const COMPOSITION_ROOTS = new Set([
   "lib/media/index.ts",
   "lib/ai/index.ts",
   "lib/queries/index.ts",
+  "lib/ads/index.ts",
+  "lib/adoptions/index.ts",
+  "lib/groves/index.ts",
 ]);
 
 const FORBIDDEN_RUNTIME_IMPORT_PATTERNS: RegExp[] = [
@@ -223,7 +229,7 @@ function findConfigSiteImportedNames(source: string): string[] {
 }
 
 describe("domain runtime file discovery", () => {
-  it("scans all non-test .ts files under lib domains except the six composition roots", () => {
+  it("scans all non-test .ts files under lib domains except the composition roots", () => {
     expect(DOMAIN_RUNTIME_FILES.length).toBeGreaterThan(0);
     expect(DOMAIN_RUNTIME_FILES).toContain("lib/shared/prisma-errors.ts");
     expect(DOMAIN_RUNTIME_FILES).toContain("lib/shared/guards.ts");

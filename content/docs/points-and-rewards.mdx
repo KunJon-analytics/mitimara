@@ -1,8 +1,8 @@
 ---
 title: "Points and Rewards"
 publishedAt: "2026-12-28"
-updatedAt: "2027-01-01"
-summary: "Operational Ecosystem Points, the 70/5/5/20 Revenue Pots, 28-day Reward Epochs with per-Epoch rule snapshots and Epoch Share weights, the 1 Pi Supporter subscription, and the retired Points Exchange archive."
+updatedAt: "2027-01-02"
+summary: "Operational Ecosystem Points, the 70/5/5/20 Revenue Pots, 28-day Reward Epochs with per-Epoch rule snapshots and Epoch Share weights, the 1 Pi Supporter subscription, feature-flagged Rewarded Ad Credits, and the retired Points Exchange archive."
 order: "2"
 category: "Economy"
 ---
@@ -42,7 +42,7 @@ Inbound Pi splits **70 / 5 / 5 / 20** across four public pots:
 | 5% | Referral Rewards Pot |
 | 20% | Platform Development Pot |
 
-All four pots are public. Live balances are visible at [Revenue Pots](/revenue-pots), and every inbound Pi Payment from donations, subscriptions, or Local Bounty deposit taxes is tracked into the Revenue Pot accounting.
+All four pots are public. Live balances are visible at [Revenue Pots](/revenue-pots), and every inbound Pi Payment from donations, subscriptions, Local Bounty deposit taxes, or adoption payments (the pot share of Adopt-a-Tree and all of Adopt-a-Hex) is tracked into the Revenue Pot accounting.
 
 ## 28-Day Reward Epochs
 
@@ -90,6 +90,15 @@ The Supporter subscription is **non-dilutive**: it grants operational perks only
 - **Grants:** **+100 operational points**, **30 days** of Supporter status, and **3 free AI Tree Recommendations**.
 - **Epoch Shares:** 0. The subscription buys convenience and capacity, never reward weight.
 
+## Rewarded Ad Credits (Feature-Flagged)
+
+Pi.Ads Rewarded Credits are **implemented behind the `PI_ADS_ENABLED` / `NEXT_PUBLIC_PI_ADS_ENABLED` feature flag** (default off). They are **pending Pi Core Team approval in Portal -> Dev Ad Network** and are not active until that approval is granted.
+
+- **Reward choice:** either **+2 operational Ecosystem Points** (subject to the same 500-point soft cap — top-ups pause at 500 and resume below 500) or **+1 free AI Tree Recommendation**.
+- **Daily cap:** at most **3 per UTC day** per User.
+- **Non-dilutive:** rewarded ads grant **0 Epoch Shares** and **0 Policing Points**, never change Trust Score or Trust Tier, and never affect `RESTRICTED` daily planting caps.
+- **Server verification:** a completed ad is verified server-side through `GET /v2/ads_network/status/{adId}`, which must return `mediator_ack_status === "granted"` for the same ad. Flag-off, failed, revoked, pending, mismatched, or replayed results grant zero credits.
+
 ## Legacy Points Exchange Sunset
 
 The legacy Points Exchange — the old conversion of Ecosystem Points into Pi — is **sunset at 410**. It no longer accepts conversions. `/app/exchange/ecosystem` remains as a **read-only historical archive** so past records stay auditable.
@@ -100,4 +109,5 @@ Operational points are for operating. Epoch Shares settle into Pi through Reward
 
 - [Verification and Survival](/docs/verification-and-survival) — milestones, live camera rules, and Trust Score tiers.
 - [Local Bounties and Escrow](/docs/local-bounties-and-escrow) — Survival Escrow tranches and the 10% deposit tax.
+- [Groves and Adoption](/docs/groves-and-adoption) — Adopt-a-Tree and Adopt-a-Hex pot and survival bonus splits.
 - [Open Revenue Pots](/revenue-pots) — live public pot balances on Pi Mainnet.

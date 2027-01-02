@@ -7,6 +7,7 @@ import { Crosshair, Leaf, MapPin, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { recommendTree } from "@/actions/tree/recommend-tree";
+import { RewardedFreeAiRecBoost } from "@/components/ads/rewarded-ad-card";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import Subscribe from "@/components/payments/subscribe";
 import { useOptionalLocation } from "@/components/providers/location-provider";
@@ -472,13 +473,16 @@ export function RequestTreeRecommendation({
           </dl>
 
           {!usesFreeRec && !isProfileLoading && !canRequest ? (
-            <p
-              role="status"
-              className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
-            >
-              You need {shortfall} more Ecosystem Points to request a Tree
-              Recommendation.
-            </p>
+            <div className="flex flex-col gap-3">
+              <p
+                role="status"
+                className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+              >
+                You need {shortfall} more Ecosystem Points to request a Tree
+                Recommendation.
+              </p>
+              <RewardedFreeAiRecBoost />
+            </div>
           ) : null}
         </CredenzaBody>
 

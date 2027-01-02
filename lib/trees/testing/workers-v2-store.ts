@@ -1,5 +1,8 @@
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
-import { evaluateReminderBucket } from "@/lib/notifications/triggers";
+import {
+  evaluateReminderBucket,
+  type NotificationTriggerPayload,
+} from "@/lib/notifications/triggers";
 
 import {
   computeEffectiveStake,
@@ -25,6 +28,7 @@ import {
   applyMilestoneSettlementPlan,
   buildMilestoneSettlementSnapshot,
   milestoneVerificationsFor,
+  sweepAdoptionRewardsForTree,
   treeMilestones,
   userTrustTier,
 } from "./state-ops";
@@ -562,6 +566,7 @@ export function createInMemoryWorkersV2Store(
         verificationV2Config.unresolvedJuryExpiryDays * DAY_MS;
       let expiredFakeCount = 0;
       let expiredUnresolvedCount = 0;
+      const adoptionNotifications: NotificationTriggerPayload[] = [];
 
       const screeningCutoff = now.getTime() - HOUR_MS;
       for (const milestone of [...state.milestones.values()]) {
@@ -641,7 +646,13 @@ export function createInMemoryWorkersV2Store(
             verifiedAt: cloneDate(plan.milestonePatch.verifiedAt),
             updatedAt: cloneDate(now),
           });
-          applyMilestoneSettlementPlan(state, plan, snapshot, now);
+          const applied = applyMilestoneSettlementPlan(
+            state,
+            plan,
+            snapshot,
+            now,
+          );
+          adoptionNotifications.push(...applied.adoptionNotifications);
           expiredFakeCount += 1;
         }
       }
@@ -686,6 +697,7 @@ export function createInMemoryWorkersV2Store(
               updatedAt: cloneDate(now),
             });
           }
+          sweepAdoptionRewardsForTree(state, tree.id, now);
         }
         for (const verification of milestoneVerificationsFor(
           state,
@@ -724,7 +736,13 @@ export function createInMemoryWorkersV2Store(
         expiredUnresolvedCount += 1;
       }
 
-      return { expiredFakeCount, expiredUnresolvedCount };
+      return {
+        expiredFakeCount,
+        expiredUnresolvedCount,
+        ...(adoptionNotifications.length > 0
+          ? { adoptionNotifications }
+          : {}),
+      };
     });
   }
 

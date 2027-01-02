@@ -38,15 +38,24 @@ export function createU2APaymentMethods(
     try {
       const currentNow = (deps.now ?? (() => new Date()))();
       const piPayment = await piPlatform.getPayment(paymentId);
-      const bounty =
+      const [bounty, treeAdoption, hexAdoption] = await Promise.all([
         piPayment.type === "LOCAL_BOUNTY"
-          ? await stores.bounties.getDepositState(piPayment.purposeId)
-          : null;
+          ? stores.bounties.getDepositState(piPayment.purposeId)
+          : Promise.resolve(null),
+        piPayment.type === "ADOPT_TREE"
+          ? stores.adoptions.getTreeAdoption(piPayment.purposeId)
+          : Promise.resolve(null),
+        piPayment.type === "ADOPT_HEX"
+          ? stores.adoptions.getHexAdoption(piPayment.purposeId)
+          : Promise.resolve(null),
+      ]);
 
       const approval = verifyU2AApproval({
         piPayment,
         caller,
         bounty,
+        treeAdoption,
+        hexAdoption,
         now: currentNow,
       });
       if (!approval.ok) {

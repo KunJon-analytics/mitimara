@@ -8,6 +8,7 @@ model H3CellStats {
   survived365Days    Int      @default(0)
   activeBounties     Int      @default(0)
   activeParticipants Int      @default(0)
+  hexAdoptions       Int      @default(0)
   updatedAt          DateTime @updatedAt
 
   @@id([h3Index, resolution])

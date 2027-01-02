@@ -4,7 +4,11 @@ import * as z from "zod";
 import type {
   LivingGridBoundingBox,
 } from "@/lib/queries/geo/living-grid";
-import { getLivingGridCellDetail, getLivingGridCells } from "@/lib/queries";
+import {
+  getHexPublicAdoptionSummary,
+  getLivingGridCellDetail,
+  getLivingGridCells,
+} from "@/lib/queries";
 
 const CACHE_HEADERS = {
   "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
@@ -107,6 +111,18 @@ export async function GET(request: Request) {
         return Response.json(
           { error: "Invalid H3 cell or resolution" },
           { status: 400 },
+        );
+      }
+      if (typedResolution === 8) {
+        const hexAdoptionSummary = await getHexPublicAdoptionSummary(
+          cell,
+        ).catch((error: unknown) => {
+          console.error("HEX_ADOPTION_SUMMARY_ERROR", error);
+          return null;
+        });
+        return Response.json(
+          { ...detail, hexAdoptionSummary },
+          { headers: CACHE_HEADERS },
         );
       }
       return Response.json(detail, { headers: CACHE_HEADERS });

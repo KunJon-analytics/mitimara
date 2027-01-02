@@ -96,6 +96,22 @@ _Avoid_: settlement round, cycle, period
 A non-transferable credit earned within a single **Reward Epoch** for verified open-world contributions, upheld policing, or activated referrals; settled into a claimable Pi payout at epoch close. Claims below the `0.01 Pi` minimum roll forward as `ROLLOVER` shares into the next Epoch instead of minting a payout.
 _Avoid_: points, share token, epoch reward
 
+**Grove**:
+A persistent, sponsor-owned grouping of one or more **Local Bounty** campaigns and their **Tree**s under a single shareable public page, embed widget, and privacy-safe audit pack, preserving its history across bounty completion and replant rollovers.
+_Avoid_: Campaign group, project, collection
+
+**Tree Adoption**:
+A Pi payment from a **User** (other than the **Tree**'s planter) that co-sponsors an existing **Tree**, routing `10%` to open **Revenue Pot**s and `90%` to a planter survival bonus unlocked through the **Tree**'s remaining **Tree Milestone**s.
+_Avoid_: Tree sponsorship, tree gift, tree purchase
+
+**Hex Adoption**:
+A Pi payment from a **User** that sponsors guardianship of a Res-8 neighborhood hex, routing `100%` to open **Revenue Pot**s and displaying an active guardian badge for the adopted hex.
+_Avoid_: Hex purchase, zone ownership, tile claim
+
+**Rewarded Ad Credit**:
+A non-dilutive operational credit (`2` **Ecosystem Points** or `1` free **Tree Recommendation**) granted after a server-verified Pi.Ads rewarded ad, capped at `3` per UTC day and never earning **Epoch Share**s or **Policing Points**.
+_Avoid_: Ad payout, ad reward Pi, watch reward
+
 **Mara Assistant**:
 MitiMara's grounded support assistant that answers authenticated **User** questions using retrieved site documentation, declining to invent answers unsupported by retrieved context.
 _Avoid_: chatbot, Bamboo, RAG route

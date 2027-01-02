@@ -89,10 +89,24 @@ const trancheRewardSchema = z.object({
   reason: z.string().nullable(),
 });
 
+const adoptionRewardSchema = z.object({
+  id: z.string(),
+  adoptionId: z.string(),
+  treeId: z.string(),
+  treeName: z.string(),
+  stage: z.enum(["SURVIVAL_90D", "SURVIVAL_365D"]),
+  amountPi: z.number(),
+  status: z.enum(["LOCKED", "CLAIMABLE", "CLAIMED", "SWEPT_TO_POTS"]),
+  unlockedAt: z.coerce.date().nullable(),
+  claimedAt: z.coerce.date().nullable(),
+  sweptAt: z.coerce.date().nullable(),
+});
+
 export const epochRewardsSchema = z.object({
   epoch: epochSummarySchema,
   epochClaims: z.array(epochPayoutClaimSchema),
   trancheRewards: z.array(trancheRewardSchema),
+  adoptionRewards: z.array(adoptionRewardSchema).default([]),
   account: z.object({
     trustScore: z.number(),
     trustTier: z.nativeEnum($Enums.TrustTier),
@@ -111,3 +125,4 @@ export type EpochRewardsData = z.infer<typeof epochRewardsSchema>;
 export type EpochClaimData = z.infer<typeof epochClaimSchema>;
 export type EpochPayoutClaimData = z.infer<typeof epochPayoutClaimSchema>;
 export type TrancheRewardData = z.infer<typeof trancheRewardSchema>;
+export type AdoptionRewardData = z.infer<typeof adoptionRewardSchema>;

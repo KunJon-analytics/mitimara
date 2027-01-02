@@ -709,6 +709,9 @@ export function createTreeMilestoneOperations(
           }),
         );
       }
+      if (submitted.adoptionNotifications?.length) {
+        notifications.push(...submitted.adoptionNotifications);
+      }
       if (notifications.length > 0) {
         await emitSafely(deps, {
           id: buildUserNotifyEventId(
@@ -805,6 +808,9 @@ export function createTreeMilestoneOperations(
             shares: referral.shares,
           }),
         );
+      }
+      if (result.adoptionNotifications?.length) {
+        notifications.push(...result.adoptionNotifications);
       }
       if (notifications.length > 0) {
         await emitSafely(deps, {

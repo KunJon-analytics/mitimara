@@ -51,6 +51,8 @@ type PublicTreesViewProps = {
   totalMatching?: number | null;
   breadcrumbs: ReactNode; hero: ReactNode;
   interactive?: boolean; shallow?: boolean;
+  initialViewMode?: TreesViewMode;
+  initialZoom?: number;
 };
 
 function EmptyTreesState({
@@ -91,8 +93,10 @@ export function PublicTreesView(props: PublicTreesViewProps) {
     hasActiveFilters = false, totalMatching = null,
     breadcrumbs, hero,
     interactive = true, shallow = false,
+    initialViewMode = "split",
+    initialZoom,
   } = props;
-  const [viewMode, setViewMode] = useState<TreesViewMode>("split");
+  const [viewMode, setViewMode] = useState<TreesViewMode>(initialViewMode);
   const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
 
   const focusTreeOnMap = useCallback(
@@ -198,6 +202,7 @@ export function PublicTreesView(props: PublicTreesViewProps) {
             stageFilter={activeStage}
             activeBountiesOnly={activeBountiesOnly}
             timeRange={timeRange}
+            initialZoom={initialZoom}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-card text-sm text-muted-foreground">

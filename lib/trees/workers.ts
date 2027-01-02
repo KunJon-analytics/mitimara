@@ -101,6 +101,7 @@ export const treeStepId = {
   openSurvivalWindowsRefreshH3Stats: "open-survival-windows.refresh-h3-stats",
   expireStaleJuryAssignments: "expire-stale-jury-assignments.run",
   expireAiRejected: "expire-ai-rejected.run",
+  expireAiRejectedNotify: "expire-ai-rejected.notify-adoption-bonus",
   expireAiRejectedRefreshH3Stats: "expire-ai-rejected.refresh-h3-stats",
   escalateTimedOutDisputes: "escalate-timed-out-disputes.run",
   detectCollusionRings: "detect-collusion-rings.run",
@@ -726,6 +727,16 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     const result = await steps.run(treeStepId.expireAiRejected, () =>
       stores.workers.expireAiRejectedMilestones(now()),
     );
+    if (result.adoptionNotifications?.length) {
+      await steps.emit(treeStepId.expireAiRejectedNotify, {
+        id: buildUserNotifyEventId(
+          `expire-ai-rejected-adoptions:${now().toISOString()}`,
+          result.adoptionNotifications,
+        ),
+        name: "notifications/user.notify",
+        data: { notifications: result.adoptionNotifications },
+      });
+    }
     if (
       result.expiredFakeCount > 0 ||
       result.expiredUnresolvedCount > 0

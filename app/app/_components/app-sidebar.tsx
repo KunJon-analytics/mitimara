@@ -38,6 +38,7 @@ const NAV_ICONS: Record<AppNavIcon, LucideIcon> = {
   bounty: Target,
   "my-trees": TreePine,
   rewards: Coins,
+  groves: Trees,
   recommendations: Sparkles,
   referrals: Users,
   appearance: Palette,

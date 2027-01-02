@@ -87,6 +87,8 @@ export const USER_SCOPED_QUERY_KEYS = [
   ["my-bounty-drafts"],
   ["bounty-draft"],
   ["bounty-reward-detail"],
+  ["my-groves"],
+  ["sponsor-grove"],
   ["recommended-tree-detail"],
   ["notifications"],
   ["verification-missions"],

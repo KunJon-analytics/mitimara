@@ -121,6 +121,9 @@ export function createPayoutWorkers(
     await steps.run(paymentStepId.payout.cancel(paymentId), async () => {
       await piPayouts.cancelPayment(paymentId);
       await stores.payments.syncFromPi(payment, "CANCELLED");
+      if (payment.type === "ADOPTION_BONUS") {
+        await stores.adoptions.restoreAdoptionBonusClaim(payment.purposeId);
+      }
     });
   }
 
@@ -212,9 +215,12 @@ export function createPayoutWorkers(
     const { paymentId } = payment;
 
     if (payment.status.cancelled || payment.status.userCancelled) {
-      await steps.run(paymentStepId.payout.sync(paymentId), () =>
-        stores.payments.syncFromPi(payment, "CANCELLED"),
-      );
+      await steps.run(paymentStepId.payout.sync(paymentId), async () => {
+        await stores.payments.syncFromPi(payment, "CANCELLED");
+        if (payment.type === "ADOPTION_BONUS") {
+          await stores.adoptions.restoreAdoptionBonusClaim(payment.purposeId);
+        }
+      });
       return { status: "CANCELLED", txid: null };
     }
 
@@ -359,6 +365,9 @@ export function createPayoutWorkers(
       await steps.run(paymentStepId.payout.cancel(paymentId), async () => {
         await piPayouts.cancelPayment(paymentId);
         await stores.payments.cancelU2A(paymentId);
+        if (type === "ADOPTION_BONUS") {
+          await stores.adoptions.restoreAdoptionBonusClaim(purpose);
+        }
       });
       throw new Error(
         `Payout payment ${paymentId} failed to submit and was cancelled: ${submission.error}`,

@@ -3,6 +3,7 @@ import {
   decideBountyClaim,
   decideExchangeReserve,
   decideSurvivalTrancheClaim,
+  formatAdoptionBonusPayoutMemo,
   formatBountyRewardPayoutMemo,
   formatBountyTranchePayoutMemo,
   LEGACY_EXCHANGE_SUNSET_MESSAGE,
@@ -18,7 +19,10 @@ import type { PaymentSettlementHelpers } from "./index";
 
 export type PayoutSettlementMethods = Pick<
   PaymentSettlement,
-  "claimReward" | "claimBountyTranche" | "initiateExchange"
+  | "claimReward"
+  | "claimBountyTranche"
+  | "claimAdoptionBonus"
+  | "initiateExchange"
 >;
 
 export function createPayoutSettlementMethods(
@@ -179,6 +183,74 @@ export function createPayoutSettlementMethods(
     }
   }
 
+  async function claimAdoptionBonus(
+    caller: PaymentCaller,
+    rewardId: string,
+  ): Promise<Settled<{ rewardId: string; amount: number }>> {
+    try {
+      const currentNow = now();
+      const decision = await stores.adoptions.claimAdoptionBonus(
+        rewardId,
+        caller.id,
+        currentNow,
+      );
+
+      if (decision.action === "reject") {
+        return paymentFailure(
+          decision.code,
+          decision.status,
+          decision.message,
+        );
+      }
+
+      const event: PaymentEvent = {
+        id: buildEventId.appToUser("ADOPTION_BONUS", rewardId),
+        name: "payments/app-to-user",
+        data: {
+          amount: decision.amount,
+          memo: formatAdoptionBonusPayoutMemo({ siteName: config.siteName }),
+          purpose: rewardId,
+          type: "ADOPTION_BONUS",
+          uid: decision.uid,
+        },
+      };
+
+      try {
+        await deps.events.send(event);
+      } catch (error) {
+        reportEventError(error, event.name);
+
+        let rolledBack = false;
+        try {
+          const rollback = await stores.adoptions.rollbackAdoptionBonusClaim({
+            rewardId,
+            callerId: caller.id,
+            amount: decision.amount,
+          });
+          rolledBack = rollback.rolledBack;
+        } catch (rollbackError) {
+          reportEventError(rollbackError, event.name);
+          rolledBack = false;
+        }
+
+        return paymentFailure(
+          "provider_unavailable",
+          503,
+          rolledBack
+            ? "Failed to emit adoption bonus payout event; claim was restored and can be retried"
+            : "Failed to emit adoption bonus payout event after claim commit",
+          { retryable: true, committed: !rolledBack },
+        );
+      }
+
+      await revalidateAppSafely();
+
+      return { ok: true, rewardId, amount: decision.amount };
+    } catch (error) {
+      return mapPortError(error);
+    }
+  }
+
   async function initiateExchange(
     _caller: PaymentCaller,
   ): Promise<Settled<{ exchangeId: string }>> {
@@ -215,5 +287,10 @@ export function createPayoutSettlementMethods(
     }
   }
 
-  return { claimReward, claimBountyTranche, initiateExchange };
+  return {
+    claimReward,
+    claimBountyTranche,
+    claimAdoptionBonus,
+    initiateExchange,
+  };
 }

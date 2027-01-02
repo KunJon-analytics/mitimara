@@ -53,6 +53,7 @@ type TreesMapProps = {
   stageFilter?: LivingGridStageFilter;
   activeBountiesOnly?: boolean;
   timeRange?: LivingGridTimeRange;
+  initialZoom?: number;
 };
 
 const LIVING_GRID_FETCH_LIMIT = "200";
@@ -130,6 +131,7 @@ export function TreesMap({
   stageFilter,
   activeBountiesOnly,
   timeRange,
+  initialZoom,
 }: TreesMapProps) {
   const mapRef = useRef<MapRef>(null);
   const lastSyncedSelectionRef = useRef<string | null | undefined>(undefined);
@@ -154,7 +156,19 @@ export function TreesMap({
     () => (latitude !== null && longitude !== null ? { latitude, longitude } : undefined), [latitude, longitude]);
   const geojson = useMemo(() => treesToGeoJson(trees), [trees]);
   const treesById = useMemo(() => new Map(trees.map((tree) => [tree.id, tree])), [trees]);
-  const targetView = useMemo(() => getTreesInitialView({ trees, userLocation }), [trees, userLocation]);
+  const baseTargetView = useMemo(
+    () => getTreesInitialView({ trees, userLocation }),
+    [trees, userLocation],
+  );
+  const targetView = useMemo(() => {
+    if (typeof initialZoom !== "number" || !Number.isFinite(initialZoom)) {
+      return baseTargetView;
+    }
+    return {
+      ...baseTargetView,
+      zoom: Math.min(18, Math.max(1, initialZoom)),
+    };
+  }, [baseTargetView, initialZoom]);
 
   const { mapTheme } = useMapTheme();
   const effectiveStage = stageFilter ?? resolveStageFilter(stage, status);

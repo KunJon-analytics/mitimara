@@ -5,6 +5,7 @@ import { buildPendingBountyStageTreesWhere } from "@/lib/payments/rules";
 import { formatPiExplorerTxLink } from "./rewards";
 import type {
   EpochAccountQueryRow,
+  EpochAdoptionRewardQueryRow,
   EpochPayoutClaimQueryRow,
   EpochRewardsSummaryQueryData,
   EpochTrancheRewardQueryRow,
@@ -34,6 +35,22 @@ type EpochRewardsQueryDb = {
     count(args?: unknown): Promise<number>;
     groupBy?(args: unknown): Promise<unknown>;
   };
+  adoptionSurvivalReward?: {
+    findMany(args: unknown): Promise<unknown>;
+  };
+};
+
+type RawAdoptionRewardRow = {
+  id: string;
+  adoptionId: string;
+  treeId: string;
+  stage: string;
+  amountPi: number;
+  status: "LOCKED" | "CLAIMABLE" | "CLAIMED" | "SWEPT_TO_POTS";
+  unlockedAt: Date | null;
+  claimedAt: Date | null;
+  sweptAt: Date | null;
+  tree: { code: string; speciesName: string | null } | null;
 };
 
 type RawEpochClaimRow = Omit<EpochPayoutClaimQueryRow, "epochNumber"> & {
@@ -132,8 +149,13 @@ export async function queryEpochRewardsSummaryData(
   explorerBaseUrl = "",
   now: Date = new Date(),
 ): Promise<EpochRewardsSummaryQueryData> {
-  const [trancheRewards, rawEpochClaims, account, pendingTrees] =
-    await Promise.all([
+  const [
+    trancheRewards,
+    rawAdoptionRewards,
+    rawEpochClaims,
+    account,
+    pendingTrees,
+  ] = await Promise.all([
       safeFindMany<EpochTrancheRewardQueryRow>(() =>
         db.bountyTrancheReward.findMany({
           where: { userId },
@@ -175,6 +197,27 @@ export async function queryEpochRewardsSummaryData(
             },
           },
         }),
+      ),
+      safeFindMany<RawAdoptionRewardRow>(() =>
+        db.adoptionSurvivalReward
+          ? db.adoptionSurvivalReward.findMany({
+              where: { planterUserId: userId },
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              take: 200,
+              select: {
+                id: true,
+                adoptionId: true,
+                treeId: true,
+                stage: true,
+                amountPi: true,
+                status: true,
+                unlockedAt: true,
+                claimedAt: true,
+                sweptAt: true,
+                tree: { select: { code: true, speciesName: true } },
+              },
+            })
+          : Promise.resolve([]),
       ),
       safeFindMany<RawEpochClaimRow>(() =>
         db.epochPayoutClaim.findMany({
@@ -364,6 +407,26 @@ export async function queryEpochRewardsSummaryData(
     }
   }
 
+  const adoptionRewards: EpochAdoptionRewardQueryRow[] = [];
+  for (const row of rawAdoptionRewards) {
+    if (row.stage !== "SURVIVAL_90D" && row.stage !== "SURVIVAL_365D") {
+      continue;
+    }
+    adoptionRewards.push({
+      id: row.id,
+      adoptionId: row.adoptionId,
+      treeId: row.treeId,
+      treeName:
+        row.tree?.speciesName?.trim() || row.tree?.code || row.treeId,
+      stage: row.stage,
+      amountPi: row.amountPi,
+      status: row.status,
+      unlockedAt: row.unlockedAt,
+      claimedAt: row.claimedAt,
+      sweptAt: row.sweptAt,
+    });
+  }
+
   const enrichedTrancheRewards = trancheRewards.map((row) => {
     const key = `${row.localBountyId}:${row.stage}`;
     return {
@@ -377,6 +440,7 @@ export async function queryEpochRewardsSummaryData(
   return {
     trancheRewards: enrichedTrancheRewards,
     epochClaims,
+    adoptionRewards,
     account: account as EpochAccountQueryRow | null,
     pendingTrees,
   };

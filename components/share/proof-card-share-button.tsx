@@ -13,9 +13,11 @@ import {
 } from "@/components/ui/popover";
 import { useMarkOnboardingProofShared } from "@/hooks/queries/use-onboarding";
 import {
+  buildAdoptionProofCard,
   buildMilestoneProofCard,
   buildPayoutProofCard,
   shareViaPiOrFallback,
+  type ProofAdoptionScope,
   type ProofMilestoneStage,
   type ProofPayoutKind,
 } from "@/lib/share/proof-card";
@@ -50,9 +52,27 @@ export type PayoutProofShareButtonProps = CommonProofShareButtonProps & {
   txUrl?: string | null;
 };
 
+export type AdoptionProofShareButtonProps = CommonProofShareButtonProps & {
+  kind: "adoption";
+  adoptionScope?: ProofAdoptionScope;
+  treeId?: string;
+  h3Res8?: string;
+  label?: string | null;
+  guardianName?: string | null;
+  dedication?: string | null;
+  isFirstGuardian?: boolean;
+  activatedAt?: Date | string | null;
+  isPublicExactPin?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  zoneCode?: string | null;
+  countryCode?: string | null;
+};
+
 export type ProofCardShareButtonProps =
   | MilestoneProofShareButtonProps
-  | PayoutProofShareButtonProps;
+  | PayoutProofShareButtonProps
+  | AdoptionProofShareButtonProps;
 
 type ShareableCard = {
   title: string;
@@ -141,6 +161,51 @@ export function ProofCardShareButton(props: ProofCardShareButtonProps) {
         aria-label="Share botanical proof card"
         onClick={() => {
           void handleMilestoneShare();
+        }}
+      >
+        {justShared ? (
+          <Check className="size-4" aria-hidden="true" />
+        ) : (
+          <Share2 className="size-4" aria-hidden="true" />
+        )}
+        <span>{justShared ? "Shared" : "Share proof"}</span>
+      </Button>
+    );
+  }
+
+  if (props.kind === "adoption") {
+    const handleAdoptionShare = async () => {
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "";
+      const card = buildAdoptionProofCard({
+        origin,
+        scope: props.adoptionScope ?? (props.h3Res8 && !props.treeId ? "hex" : "tree"),
+        treeId: props.treeId,
+        h3Res8: props.h3Res8,
+        label: props.label,
+        guardianName: props.guardianName,
+        dedication: props.dedication,
+        isFirstGuardian: props.isFirstGuardian,
+        activatedAt: props.activatedAt,
+        isPublicExactPin: props.isPublicExactPin ?? false,
+        latitude: props.latitude,
+        longitude: props.longitude,
+        zoneCode: props.zoneCode,
+        countryCode: props.countryCode,
+        referrerUsername: resolvedReferrer,
+      });
+      await shareCard(card);
+    };
+
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        className={cn("min-h-11", props.className)}
+        disabled={isSharing}
+        aria-label="Share adoption proof card"
+        onClick={() => {
+          void handleAdoptionShare();
         }}
       >
         {justShared ? (

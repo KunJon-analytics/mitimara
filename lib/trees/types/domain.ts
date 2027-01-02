@@ -18,7 +18,10 @@ import type {
   CaptureWarningCode,
   MediaDeleteEvent,
 } from "@/lib/media/types";
-import type { UserNotifyEventData } from "@/lib/notifications/triggers";
+import type {
+  NotificationTriggerPayload,
+  UserNotifyEventData,
+} from "@/lib/notifications/triggers";
 import type { EpochShareWeights } from "@/types/config";
 
 export type {
@@ -356,6 +359,7 @@ export type LocalVerificationSubmissionResult = Readonly<{
   milestoneStatus: MilestoneStatus;
   planterId?: string;
   referralActivation?: ReferralActivationGrant | null;
+  adoptionNotifications?: NotificationTriggerPayload[];
 }>;
 
 export type JuryAssignmentDto = Readonly<{
@@ -386,6 +390,7 @@ export type JuryVoteResult = Readonly<{
   milestoneId?: string;
   planterId?: string;
   referralActivation?: ReferralActivationGrant | null;
+  adoptionNotifications?: NotificationTriggerPayload[];
 }>;
 
 export type DisputePanelAssignmentDto = Readonly<{
@@ -437,6 +442,7 @@ export type ExpireStaleJuryResult = Readonly<{ expiredCount: number }>;
 export type ExpireAiRejectedResult = Readonly<{
   expiredFakeCount: number;
   expiredUnresolvedCount: number;
+  adoptionNotifications?: NotificationTriggerPayload[];
 }>;
 
 export type DetectCollusionRingsResult = Readonly<{

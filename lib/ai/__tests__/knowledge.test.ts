@@ -30,7 +30,7 @@ describe("buildLiveRulesFactSheet", () => {
     expect(doc.content).toContain(
       "top-ups pause at 500 points and resume when the balance drops below 500",
     );
-    expect(doc.content).toContain("three live inbound Pi flows on Pi Mainnet");
+    expect(doc.content).toContain("five live inbound Pi flows on Pi Mainnet");
     expect(doc.content).toContain("Donations via /donate");
     expect(doc.content).toContain("1 Pi Supporter subscriptions");
     expect(doc.content).toContain("Local Bounty deposits");
@@ -95,14 +95,15 @@ describe("loadRepoKnowledgeDocuments", () => {
       app: docs.filter((doc) => doc.layer === "app").length,
     };
 
-    expect(byLayer).toEqual({ plain: 14, technical: 6, app: 3 });
-    expect(docs).toHaveLength(23);
+    expect(byLayer).toEqual({ plain: 14, technical: 7, app: 3 });
+    expect(docs).toHaveLength(24);
 
     const sources = docs.map((doc) => doc.source);
     expect(sources).toEqual(
       expect.arrayContaining([
         "/docs/verification-and-survival",
         "/docs/points-and-rewards",
+        "/docs/groves-and-adoption",
         "/docs/local-bounties-and-escrow",
         "/docs/policing-and-disputes",
         "/docs/pi-signin-and-payments",
@@ -128,6 +129,7 @@ describe("loadRepoKnowledgeDocuments", () => {
       .filter((doc) => doc.layer === "technical")
       .map((doc) => doc.source);
     expect(docsSources).toEqual([
+      "/docs/groves-and-adoption",
       "/docs/local-bounties-and-escrow",
       "/docs/pi-signin-and-payments",
       "/docs/points-and-rewards",
@@ -165,7 +167,9 @@ describe("loadRepoKnowledgeDocuments", () => {
 
     expect(combined).not.toContain("{siteName}");
     expect(combined).not.toContain("{CUTOFF_VERIFICATIONS}");
-    expect(combined).not.toMatch(/\{\{?[A-Za-z_][A-Za-z0-9_]*\}?\}/);
+    expect(combined.replace(/\{adId\}/g, "")).not.toMatch(
+      /\{\{?[A-Za-z_][A-Za-z0-9_]*\}?\}/,
+    );
     expect(combined).not.toContain("<ContactUs");
     expect(combined).not.toMatch(/\/trees\/[^/\s)]+/i);
     expect(combined).not.toMatch(/^title:\s/m);

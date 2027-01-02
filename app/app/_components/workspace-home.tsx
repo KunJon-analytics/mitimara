@@ -1,5 +1,6 @@
 "use client";
 
+import { RewardedAdCard } from "@/components/ads/rewarded-ad-card";
 import { AuthGate } from "@/components/app/auth-gate";
 import {
   ErrorStateCard,
@@ -101,6 +102,7 @@ export default function WorkspaceHome() {
                 isReturning
               />
               <NearbyMissionsCard />
+              <RewardedAdCard />
               <QuickLinks />
               {showChecklist ? (
                 <StarterChecklist profile={profile} compact />
@@ -119,6 +121,7 @@ export default function WorkspaceHome() {
               isReturning={false}
             />
             <NearbyMissionsCard />
+            <RewardedAdCard />
             <QuickLinks />
           </div>
         );

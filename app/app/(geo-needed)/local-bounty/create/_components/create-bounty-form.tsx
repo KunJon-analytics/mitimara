@@ -20,7 +20,7 @@ import { FormC } from "./form-c";
 import FormStates from "./form-states";
 import { Stepper } from "./stepper";
 
-function CreateBountyFormContent() {
+function CreateBountyFormContent({ groveId }: { groveId?: string }) {
   const {
     data: profile,
     isLoading: isProfileLoading,
@@ -86,12 +86,25 @@ function CreateBountyFormContent() {
         </div>
 
         <div className="flex flex-col gap-4">
+          {groveId ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-pi-soft px-3 py-2 text-sm text-pi">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                Linked Grove
+              </span>
+              <Link
+                href="/app/groves"
+                className="text-xs font-medium underline underline-offset-2"
+              >
+                Manage Groves
+              </Link>
+            </div>
+          ) : null}
           <Stepper currentStep={formStep} />
           <Card>
             <CardContent className="p-4 sm:p-6">
               {formStep === "location" && <FormA />}
               {formStep === "information" && <FormB />}
-              {formStep === "summary" && <FormC />}
+              {formStep === "summary" && <FormC groveId={groveId} />}
             </CardContent>
           </Card>
         </div>
@@ -102,7 +115,7 @@ function CreateBountyFormContent() {
   return <>{content}</>;
 }
 
-export function CreateBountyForm() {
+export function CreateBountyForm({ groveId }: { groveId?: string }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -128,7 +141,7 @@ export function CreateBountyForm() {
         className="w-full max-w-none"
         loadingFallback={<FormStates states="loading" />}
       >
-        <CreateBountyFormContent />
+        <CreateBountyFormContent groveId={groveId} />
       </AuthGate>
     </div>
   );

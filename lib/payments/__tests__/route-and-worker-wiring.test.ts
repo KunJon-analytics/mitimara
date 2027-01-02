@@ -94,6 +94,19 @@ describe("payment route and worker wiring", () => {
     expect(source).toContain("paymentWorkers.payout(");
   });
 
+  it("registers the stuck adoption bonus reconciliation cron and route entry", () => {
+    const source = readSource(
+      "inngest/functions/payments/reconcile-stuck-adoption-bonuses.ts",
+    );
+    const routeSource = readSource("app/api/inngest/route.ts");
+
+    expect(source).toContain("export const reconcileStuckAdoptionBonuses");
+    expect(source).toContain("payments/adoption-bonuses.reconcile");
+    expect(source).toContain("runAdoptionBonusReconcile(prisma");
+    expect(source).toContain("claimReconcileGraceMinutes");
+    expect(routeSource).toContain("reconcileStuckAdoptionBonuses");
+  });
+
   it("wires complete-payment with idempotency and paymentWorkers.afterCompletion", () => {
     const source = readSource("inngest/functions/payments/complete-payment.ts");
 

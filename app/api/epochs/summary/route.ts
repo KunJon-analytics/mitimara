@@ -26,6 +26,7 @@ export const GET = withCaller(async (_request, caller) => {
   const {
     trancheRewards: trancheRows,
     epochClaims,
+    adoptionRewards,
     account,
     pendingTrees,
   } = summaryData;
@@ -46,6 +47,7 @@ export const GET = withCaller(async (_request, caller) => {
     epoch,
     epochClaims,
     trancheRewards,
+    adoptionRewards,
     account: {
       trustScore: account.trustScore,
       trustTier: account.trustTier,

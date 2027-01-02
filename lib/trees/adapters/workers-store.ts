@@ -11,6 +11,7 @@ import type {
   VerificationCompletedStoreResult,
   VerificationMaturitySnapshot,
 } from "../types";
+import { sweepArchivedTreeAdoptionRewards } from "./adoption-settlement";
 import {
   applyBountyRewards,
   applyUserPoints,
@@ -141,33 +142,41 @@ export function createWorkersStore(
   async function archiveOutdated(now: Date): Promise<{ archivedCount: number }> {
     const cutoff = subMonths(now, MONTHS_BEFORE_TREES_ARCHIVE);
     return runSerializable<{ archivedCount: number }>(async (tx) => {
-      const result = await tx.tree.updateMany({
-        where: {
-          archivedAt: null,
-          updatedAt: { lt: cutoff },
-          AND: [
-            {
-              reports: { none: { status: "PENDING" } },
-            },
-            {
-              milestones: {
-                none: {
-                  status: {
-                    in: ["AI_SCREENING", "AI_PENDING_RETRY", "OPEN_JURY"],
-                  },
+      const where = {
+        archivedAt: null,
+        updatedAt: { lt: cutoff },
+        AND: [
+          {
+            reports: { none: { status: "PENDING" as const } },
+          },
+          {
+            milestones: {
+              none: {
+                status: {
+                  in: [
+                    "AI_SCREENING" as const,
+                    "AI_PENDING_RETRY" as const,
+                    "OPEN_JURY" as const,
+                  ],
                 },
               },
             },
-            {
-              OR: [
-                { status: { in: [...EDITABLE_TREE_STATUSES] } },
-                { status: "MATURED", isAuthentic: false },
-              ],
-            },
-          ],
-        },
+          },
+          {
+            OR: [
+              { status: { in: [...EDITABLE_TREE_STATUSES] } },
+              { status: "MATURED" as const, isAuthentic: false },
+            ],
+          },
+        ],
+      };
+      const result = await tx.tree.updateMany({
+        where,
         data: { archivedAt: now, updatedAt: now },
       });
+      if (result.count > 0) {
+        await sweepArchivedTreeAdoptionRewards(tx, { now });
+      }
       return { archivedCount: result.count };
     });
   }

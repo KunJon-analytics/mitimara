@@ -1,5 +1,8 @@
+import { cellToParent, getResolution } from "h3-js";
+
 import {
   buildBountyFundedNotice,
+  buildHexAdoptionConfirmedNotification,
   buildUserNotifyEventId,
 } from "@/lib/notifications/triggers";
 
@@ -40,12 +43,62 @@ export function createPostCompletionWorkers(
       return { handled: false };
     }
 
-    if (payment.type === "DONATE" || payment.type === "SUBSCRIBE") {
+    if (
+      payment.type === "DONATE" ||
+      payment.type === "SUBSCRIBE" ||
+      payment.type === "ADOPT_TREE" ||
+      payment.type === "ADOPT_HEX"
+    ) {
       await steps.emit(paymentStepId.afterCompletion.pots(paymentId), {
         id: buildEventId.potsUpdatedForPayment(paymentId),
         name: "pots/balance-updated",
         data: { amount: payment.amount, paymentId },
       });
+    }
+
+    if (payment.type === "ADOPT_HEX") {
+      const hexAdoption = await steps.run(
+        paymentStepId.afterCompletion.hexAdoption(paymentId),
+        () => stores.adoptions.getHexAdoption(payment.purposeId),
+      );
+      if (hexAdoption) {
+        const notification = buildHexAdoptionConfirmedNotification({
+          userId: hexAdoption.adopterUserId,
+          adoptionId: hexAdoption.id,
+          h3Res8: hexAdoption.h3Res8,
+          amountPi: hexAdoption.amountPi,
+        });
+        await steps.emit(paymentStepId.afterCompletion.notify(paymentId), {
+          id: buildUserNotifyEventId(`hex-adoption:${hexAdoption.id}`, [
+            notification,
+          ]),
+          name: "notifications/user.notify",
+          data: { notifications: [notification] },
+        });
+        const parentCells: { h3Index: string; resolution: 6 | 7 }[] = [];
+        if (getResolution(hexAdoption.h3Res8) === 8) {
+          parentCells.push(
+            {
+              h3Index: cellToParent(hexAdoption.h3Res8, 7),
+              resolution: 7,
+            },
+            {
+              h3Index: cellToParent(hexAdoption.h3Res8, 6),
+              resolution: 6,
+            },
+          );
+        }
+        await steps.emit(paymentStepId.afterCompletion.hexStats(paymentId), {
+          id: buildEventId.h3CellStatsRefreshHex(hexAdoption.id),
+          name: "h3/cell-stats.refresh",
+          data: {
+            cells: [
+              { h3Index: hexAdoption.h3Res8, resolution: 8 as const },
+              ...parentCells,
+            ],
+          },
+        });
+      }
     }
 
     if (payment.type === "LOCAL_BOUNTY") {

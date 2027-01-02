@@ -26,6 +26,7 @@ function counts(overrides: Partial<H3StatsCounts> = {}): H3StatsCounts {
     survived365Days: 0,
     activeBounties: 0,
     activeParticipants: 0,
+    hexAdoptions: 0,
     ...overrides,
   };
 }

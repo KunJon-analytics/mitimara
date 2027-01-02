@@ -454,6 +454,20 @@ export type FakePrisma = {
   tree: { count: ReturnType<typeof vi.fn> };
   treeVerification: { count: ReturnType<typeof vi.fn> };
   milestoneVerification: { count: ReturnType<typeof vi.fn> };
+  treeAdoption: {
+    findUnique: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+  };
+  hexAdoption: {
+    findUnique: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+  };
+  adoptionSurvivalReward: {
+    createMany: ReturnType<typeof vi.fn>;
+    findUnique: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+  };
+  $queryRaw: ReturnType<typeof vi.fn>;
   $transaction: ReturnType<typeof vi.fn>;
   transactionCalls: unknown[];
 };
@@ -513,6 +527,19 @@ export function createFakePrisma(): FakePrisma {
     tree: { count: vi.fn(async () => 0) },
     treeVerification: { count: mockAsync<number>(0) },
     milestoneVerification: { count: mockAsync<number>(0) },
+    treeAdoption: {
+      findUnique: mockAsync<unknown>(null),
+      updateMany: mockAsync<{ count: number }>({ count: 1 }),
+    },
+    hexAdoption: {
+      findUnique: mockAsync<unknown>(null),
+      updateMany: mockAsync<{ count: number }>({ count: 1 }),
+    },
+    adoptionSurvivalReward: {
+      createMany: mockAsync<{ count: number }>({ count: 0 }),
+      findUnique: mockAsync<unknown>(null),
+      updateMany: mockAsync<{ count: number }>({ count: 1 }),
+    },
   };
   const transactionCalls: unknown[] = [];
   const $transaction = vi.fn(async (fn: unknown, options?: unknown) => {
@@ -522,7 +549,8 @@ export function createFakePrisma(): FakePrisma {
     }
     return (fn as (tx: typeof delegates) => Promise<unknown>)(delegates);
   });
-  return { ...delegates, $transaction, transactionCalls };
+  const $queryRaw = mockAsync<unknown[]>([]);
+  return { ...delegates, $queryRaw, $transaction, transactionCalls };
 }
 
 export function setupStores(

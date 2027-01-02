@@ -3,15 +3,13 @@ import {
   isStagingRuntime,
 } from "@/lib/seo/environment";
 
-export function StagingBanner() {
-  if (!isStagingRuntime()) return null;
+import { StagingBannerFrame } from "./staging-banner-frame";
 
+export function StagingBanner() {
   return (
-    <div
-      role="status"
-      className="border-b border-warning/30 bg-warning/15 px-4 py-1.5 text-center text-xs font-medium text-foreground"
-    >
-      {getStagingBannerLabel()}
-    </div>
+    <StagingBannerFrame
+      isStaging={isStagingRuntime()}
+      label={getStagingBannerLabel()}
+    />
   );
 }

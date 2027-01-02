@@ -1,5 +1,7 @@
 import type {
   A2UPaymentType,
+  AdoptionBonusClaimDecision,
+  AdoptionBonusClaimRollbackInput,
   BountyClaimDecision,
   BountyClaimSnapshot,
   DepositBountyRecord,
@@ -7,6 +9,7 @@ import type {
   ExchangeReserveSnapshot,
   ExchangeSettleDecision,
   ExchangeSettleSnapshot,
+  HexAdoptionDepositState,
   HorizonTransaction,
   LocalBountyDepositState,
   PaymentCaller,
@@ -17,6 +20,7 @@ import type {
   StoredPayment,
   SurvivalTrancheClaimDecision,
   SurvivalTrancheClaimSnapshot,
+  TreeAdoptionDepositState,
   U2APaymentType,
 } from "./domain";
 
@@ -226,6 +230,22 @@ export type BountyClaimStorePort = {
   ): Promise<{ rolledBack: boolean }>;
 };
 
+export type AdoptionStorePort = {
+  getTreeAdoption(
+    adoptionId: string,
+  ): Promise<TreeAdoptionDepositState | null>;
+  getHexAdoption(adoptionId: string): Promise<HexAdoptionDepositState | null>;
+  claimAdoptionBonus(
+    rewardId: string,
+    callerId: string,
+    now: Date,
+  ): Promise<AdoptionBonusClaimDecision>;
+  rollbackAdoptionBonusClaim(
+    input: AdoptionBonusClaimRollbackInput,
+  ): Promise<{ rolledBack: boolean }>;
+  restoreAdoptionBonusClaim(rewardId: string): Promise<{ restored: boolean }>;
+};
+
 export type PointsExchangeStorePort = {
   reserve(
     callerId: string,
@@ -243,6 +263,7 @@ export type PaymentStores = {
   bounties: LocalBountyStorePort;
   claims: BountyClaimStorePort;
   exchanges: PointsExchangeStorePort;
+  adoptions: AdoptionStorePort;
 };
 
 export type PaymentEventPort = {
@@ -312,6 +333,10 @@ export type PaymentSettlement = {
     caller: PaymentCaller,
     trancheRewardId: string,
   ): Promise<Settled<{ trancheRewardId: string; amount: number }>>;
+  claimAdoptionBonus(
+    caller: PaymentCaller,
+    rewardId: string,
+  ): Promise<Settled<{ rewardId: string; amount: number }>>;
   initiateExchange(
     caller: PaymentCaller,
   ): Promise<Settled<{ exchangeId: string }>>;

@@ -7,7 +7,10 @@ import {
   POLICING_REWARDS,
   STARTER_POINTS,
   TREE_RECOMMENDATION_COST,
+  adRewardConfig,
+  adoptionConfig,
   epochEconomyConfig,
+  groveConfig,
   epochShareWeights,
   getVerificationQuorum,
   localBountyLogicConfig,
@@ -69,9 +72,13 @@ export function buildLiveRulesFactSheet(
     .map((key) => `- ${key}: ${epochShareWeights[key]} Epoch Shares.`)
     .join("\n");
 
+  const treePotPct = percent(adoptionConfig.treePotFraction);
+  const treeEscrowPct = percent(adoptionConfig.treeEscrowFraction);
+  const hexPotPct = percent(adoptionConfig.hexPotFraction);
+
   const content = `# MitiMara Live Rules Reference
 
-${siteConfig.name} is live on Pi Mainnet${countryPhrase}. Release 1 (Verification) and Release 2 (28-day Reward Epochs, Survival Escrow Local Bounties, operational-only Ecosystem Points, and the read-only legacy Points Exchange archive) are live.
+${siteConfig.name} is live on Pi Mainnet${countryPhrase}. Release 1 (Verification), Release 2 (28-day Reward Epochs, Survival Escrow Local Bounties, operational-only Ecosystem Points, and the read-only legacy Points Exchange archive), and Release 3 (Adopt-a-Tree, Adopt-a-Hex, and Persistent Sponsor Groves) are live. Feature-flagged Pi.Ads rewarded operational credits are implemented and remain pending Pi Core Team approval.
 
 ## Operational Ecosystem Points
 
@@ -90,11 +97,13 @@ ${siteConfig.name} is live on Pi Mainnet${countryPhrase}. Release 1 (Verificatio
 
 One-time donations and ${subscriptionConfig.fee} Pi Supporter subscriptions split 100% across the four public Revenue Pots: ${potSplit}.
 
-There are three live inbound Pi flows on Pi Mainnet:
+There are five live inbound Pi flows on Pi Mainnet:
 
 1. Donations via /donate. Donations do not grant operational points.
 2. ${subscriptionConfig.fee} Pi Supporter subscriptions. The ${subscriptionConfig.fee} Pi Supporter subscription grants +${subscriptionConfig.userPointsPerPi} operational points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI Tree Recommendations, with 0 Epoch Shares.
 3. Local Bounty deposits. A ${percent(localBountyLogicConfig.tax)} deposit tax routes into the Revenue Pots, and the remaining ${percent(1 - localBountyLogicConfig.tax)} net escrow funds bounty payouts.
+4. Adopt-a-Tree payments. ${treePotPct} routes to the Revenue Pots and ${treeEscrowPct} funds the planter survival bonus.
+5. Adopt-a-Hex payments. ${hexPotPct} routes to the Revenue Pots.
 
 Operational points are earned for operating and do not convert to Pi. The legacy Points Exchange is sunset at 410 and /app/exchange/ecosystem remains a read-only archive.
 
@@ -121,6 +130,19 @@ Per-epoch rule snapshots: each Reward Epoch stores a database snapshot of its ac
 - Bounties under ${survivalEscrowConfig.defaultMinPi} Pi may use QUICK_PLANTING, capped at ${localBountyLogicConfig.maxActiveQuickPlantingPer30d} active or recent QUICK_PLANTING bounty per creator per ${localBountyLogicConfig.quickPlantingWindowDays} days. Trees planted inside a Local Bounty mint 0 WORK or REFERRAL Epoch Shares.
 - Auto-Replant Rollover is the default for empty SURVIVAL_90D and SURVIVAL_365D tranches of at least ${survivalEscrowConfig.minRolloverPi} Pi: up to ${survivalEscrowConfig.maxRolloverCycles} tax-exempt (0% deposit tax) linked child SURVIVAL_ESCROW bounties in the same area, with a fresh ${survivalEscrowConfig.minRolloverWindowDays}-${survivalEscrowConfig.maxRolloverWindowDays} day window; parent unlock dates never shift, and final-cycle empty tranches sweep to the Planter / Verifier Rewards Pot.
 - Opt-in global sweep: creators can set sweepEmptyTranchesToGlobal at creation to skip rollover and sweep empty survival tranches directly to the Planter / Verifier Rewards Pot. PLANTING tranche empties, dust under ${survivalEscrowConfig.minRolloverPi} Pi, all-claimed dust, and QUICK_PLANTING remainders always sweep to the Planter / Verifier Rewards Pot.
+
+## Grove Sponsorship and Adoption
+
+- Adopt-a-Tree: ${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi (presets ${adoptionConfig.treePresetPi.join(" / ")} Pi) lets another User sponsor an existing authentic Tree; no self-adoption (you cannot adopt a Tree you planted). ${treePotPct} routes to open Revenue Pots and ${treeEscrowPct} funds a planter survival bonus across the Tree's remaining unverified SURVIVAL_90D / SURVIVAL_365D checks, split 50/50 when both remain, 100% to SURVIVAL_365D if SURVIVAL_90D is already verified, and 100% to open Revenue Pots when the Tree is MATURED. Multiple co-adopters may sponsor the same Tree; the earliest active adopter receives the First Guardian badge. If an adopted Tree fails or is archived, locked bonus amounts sweep to the Planter / Verifier Rewards Pot. Stewardship sponsorship only — it does not convey legal land or tree ownership.
+- Adopt-a-Hex: ${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi (presets ${adoptionConfig.hexPresetPi.join(" / ")} Pi) sponsors guardianship of a Res-8 neighborhood hex; ${hexPotPct} routes to open Revenue Pots, multiple co-adopters are allowed, and active guardians display the Hex Pi Guardian badge. Dedications are capped at ${adoptionConfig.maxDedicationLength} characters. Not legal land ownership.
+- Persistent Sponsor Groves: creation requires Trust Score >= ${groveConfig.minCreatorTrustScore} or Admin, a ${groveConfig.creationFeePi} Pi registration fee, planting target ${groveConfig.minPlantingTarget}–${groveConfig.maxPlantingTarget}, and up to ${groveConfig.maxH3Cells} Res-8 territory cells. A Grove preserves multiple linked Local Bounties and their Trees across Auto-Replant Rollovers, exports a privacy-safe GeoJSON audit pack that renders private Trees only as Res-9 approximate zones, and offers an embeddable Verified Impact Widget. Every Tree location routes through tryGetPublicLocation(); a Grove exact-pin setting never overrides a private Tree. A Grove is a verified reforestation ledger, not certified carbon credits and not legal land or tree ownership.
+
+## Feature-Flagged Pi.Ads Rewarded Credits
+
+- Pi.Ads Rewarded Credits are implemented behind the PI_ADS_ENABLED / NEXT_PUBLIC_PI_ADS_ENABLED feature flag and remain pending Pi Core Team approval in Portal -> Dev Ad Network; rewarded ads are not active until Pi Core Team approves the app.
+- A server-verified rewarded ad grants either +${adRewardConfig.pointsPerRewardedAd} operational Ecosystem Points (up to the ${operationalPointsConfig.activitySoftCap}-point soft cap) or +${adRewardConfig.freeAiRecsPerRewardedAd} free AI Tree Recommendation, capped at ${adRewardConfig.maxRewardedAdsPerUtcDay} per UTC day.
+- Rewarded ads grant ${adRewardConfig.epochSharesGranted} Epoch Shares and ${adRewardConfig.policingPointsGranted} Policing Points; they never dilute Reward Epochs, never increment Policing Points, and never change Trust Tier.
+- Verification is server-side only: GET /v2/ads_network/status/{adId} must return mediator_ack_status === "granted" for the same adId; flag-off, failed/revoked/pending status, mismatched id, replay, or the daily cap grants zero credits.
 
 ## Verification, Trust Tiers, and Policing
 

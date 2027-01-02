@@ -1,13 +1,20 @@
 import { subscriptionConfig } from "@/config/rules";
+import {
+  validateHexAdoptionDraft,
+  validateTreeAdoptionDraft,
+} from "@/lib/adoptions/rules";
+import type { AdoptionRuleFailure } from "@/lib/adoptions/types";
 
 import type {
   A2UPaymentType,
+  HexAdoptionDepositState,
   HorizonTransaction,
   LocalBountyDepositState,
   PaymentCaller,
   PaymentFailure,
   PiPaymentSnapshot,
   StoredPayment,
+  TreeAdoptionDepositState,
   U2APaymentType,
 } from "../types";
 
@@ -42,7 +49,11 @@ export function withinStroopTolerance(
 
 export function isU2APaymentType(value: string): value is U2APaymentType {
   return (
-    value === "DONATE" || value === "SUBSCRIBE" || value === "LOCAL_BOUNTY"
+    value === "DONATE" ||
+    value === "SUBSCRIBE" ||
+    value === "LOCAL_BOUNTY" ||
+    value === "ADOPT_TREE" ||
+    value === "ADOPT_HEX"
   );
 }
 
@@ -50,7 +61,8 @@ export function isA2UPaymentType(value: string): value is A2UPaymentType {
   return (
     value === "CLAIM_REWARD" ||
     value === "POINTS_EXCHANGE" ||
-    value === "EPOCH_PAYOUT"
+    value === "EPOCH_PAYOUT" ||
+    value === "ADOPTION_BONUS"
   );
 }
 
@@ -108,10 +120,39 @@ function failure(
   return { ok: false, failure: code, status, message };
 }
 
+function mapAdoptionRuleFailure(
+  failure: AdoptionRuleFailure,
+): PaymentFailure {
+  switch (failure.code) {
+    case "tree_not_found":
+      return failureResult("not_found", 404, failure.message);
+    case "self_adoption":
+      return failureResult("forbidden", 403, failure.message);
+    case "tree_not_adoptable":
+      return failureResult("payment_conflict", 409, failure.message);
+    case "invalid_amount":
+      return failureResult("invalid_amount", 400, failure.message);
+    case "invalid_h3_cell":
+    case "invalid_dedication":
+    default:
+      return failureResult("invalid_request", 400, failure.message);
+  }
+}
+
+function failureResult(
+  code: PaymentFailure["failure"],
+  status: PaymentFailure["status"],
+  message: string,
+): PaymentFailure {
+  return { ok: false, failure: code, status, message };
+}
+
 export function verifyU2AApproval(input: {
   piPayment: PiPaymentSnapshot;
   caller: PaymentCaller;
   bounty: LocalBountyDepositState | null;
+  treeAdoption?: TreeAdoptionDepositState | null;
+  hexAdoption?: HexAdoptionDepositState | null;
   now?: Date;
 }):
   | {
@@ -121,7 +162,14 @@ export function verifyU2AApproval(input: {
       purposeId: string;
     }
   | PaymentFailure {
-  const { piPayment, caller, bounty, now } = input;
+  const {
+    piPayment,
+    caller,
+    bounty,
+    treeAdoption = null,
+    hexAdoption = null,
+    now,
+  } = input;
 
   if (piPayment.direction !== "user_to_app") {
     return failure(
@@ -185,6 +233,127 @@ export function verifyU2AApproval(input: {
         400,
         "Subscription amount does not match the configured fee",
       );
+    }
+
+    return { ok: true, type, amount: piPayment.amount, purposeId };
+  }
+
+  if (type === "ADOPT_TREE") {
+    if (!Number.isFinite(piPayment.amount) || piPayment.amount <= 0) {
+      return failure(
+        "invalid_amount",
+        400,
+        "Tree adoption amount must be greater than zero",
+      );
+    }
+
+    if (!treeAdoption) {
+      return failure("not_found", 404, "Tree adoption not found");
+    }
+    if (treeAdoption.id !== purposeId) {
+      return failure(
+        "purpose_mismatch",
+        400,
+        "Payment purpose does not match the tree adoption",
+      );
+    }
+    if (treeAdoption.adopterUserId !== caller.id) {
+      return failure(
+        "forbidden",
+        403,
+        "Only the adopter can fund this tree adoption",
+      );
+    }
+    if (
+      treeAdoption.status !== "PENDING" ||
+      treeAdoption.paymentId !== null
+    ) {
+      return failure(
+        "payment_conflict",
+        409,
+        "Tree adoption is not pending payment",
+      );
+    }
+    if (!withinStroopTolerance(piPayment.amount, treeAdoption.amountPi)) {
+      return failure(
+        "amount_mismatch",
+        400,
+        "Payment amount does not match the tree adoption",
+      );
+    }
+    if (!treeAdoption.tree) {
+      return failure("not_found", 404, "Tree not found");
+    }
+    if (treeAdoption.tree.planterId === caller.id) {
+      return failure(
+        "forbidden",
+        403,
+        "You cannot adopt a tree you planted",
+      );
+    }
+    const validation = validateTreeAdoptionDraft({
+      adopterUserId: caller.id,
+      tree: treeAdoption.tree,
+      amountPi: treeAdoption.amountPi,
+      dedication: null,
+    });
+    if (!validation.ok) {
+      return mapAdoptionRuleFailure(validation);
+    }
+
+    return { ok: true, type, amount: piPayment.amount, purposeId };
+  }
+
+  if (type === "ADOPT_HEX") {
+    if (!Number.isFinite(piPayment.amount) || piPayment.amount <= 0) {
+      return failure(
+        "invalid_amount",
+        400,
+        "Hex adoption amount must be greater than zero",
+      );
+    }
+
+    if (!hexAdoption) {
+      return failure("not_found", 404, "Hex adoption not found");
+    }
+    if (hexAdoption.id !== purposeId) {
+      return failure(
+        "purpose_mismatch",
+        400,
+        "Payment purpose does not match the hex adoption",
+      );
+    }
+    if (hexAdoption.adopterUserId !== caller.id) {
+      return failure(
+        "forbidden",
+        403,
+        "Only the adopter can fund this hex adoption",
+      );
+    }
+    if (
+      hexAdoption.status !== "PENDING" ||
+      hexAdoption.paymentId !== null
+    ) {
+      return failure(
+        "payment_conflict",
+        409,
+        "Hex adoption is not pending payment",
+      );
+    }
+    if (!withinStroopTolerance(piPayment.amount, hexAdoption.amountPi)) {
+      return failure(
+        "amount_mismatch",
+        400,
+        "Payment amount does not match the hex adoption",
+      );
+    }
+    const validation = validateHexAdoptionDraft({
+      h3Res8: hexAdoption.h3Res8,
+      amountPi: hexAdoption.amountPi,
+      dedication: null,
+    });
+    if (!validation.ok) {
+      return mapAdoptionRuleFailure(validation);
     }
 
     return { ok: true, type, amount: piPayment.amount, purposeId };

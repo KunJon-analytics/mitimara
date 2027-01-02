@@ -3,7 +3,10 @@ import {
   type PrismaClient,
 } from "@/generated/prisma/client";
 import { trustTierConfig, verificationV2Config } from "@/config/rules";
-import { evaluateReminderBucket } from "@/lib/notifications/triggers";
+import {
+  evaluateReminderBucket,
+  type NotificationTriggerPayload,
+} from "@/lib/notifications/triggers";
 
 import {
   computeEffectiveStake,
@@ -27,6 +30,7 @@ import type {
   SurvivalWindowReminderMilestone,
   TreeWorkerStorePort,
 } from "../types";
+import { sweepTreeAdoptionRewards } from "./adoption-settlement";
 import { applyMilestoneSettlementPlan } from "./milestone-settlement";
 import {
   getOpenEpochContext,
@@ -568,6 +572,7 @@ export function createWorkersV2Store(
       );
       let expiredFakeCount = 0;
       let expiredUnresolvedCount = 0;
+      const adoptionNotifications: NotificationTriggerPayload[] = [];
 
       const screeningCutoff = new Date(now.getTime() - HOUR_MS);
       const stalledScreening = await tx.treeMilestone.findMany({
@@ -751,7 +756,13 @@ export function createWorkersV2Store(
         if (updated.count !== 1) {
           continue;
         }
-        await applyMilestoneSettlementPlan(tx, plan, snapshot, now);
+        const applied = await applyMilestoneSettlementPlan(
+          tx,
+          plan,
+          snapshot,
+          now,
+        );
+        adoptionNotifications.push(...applied.adoptionNotifications);
         expiredFakeCount += 1;
       }
 
@@ -814,6 +825,10 @@ export function createWorkersV2Store(
             where: { id: milestone.treeId, archivedAt: null },
             data: { archivedAt: now, updatedAt: now },
           });
+          await sweepTreeAdoptionRewards(tx, {
+            treeId: milestone.treeId,
+            now,
+          });
         }
         for (const verification of milestone.verifications ?? []) {
           const settled = await tx.milestoneVerification.updateMany({
@@ -837,7 +852,13 @@ export function createWorkersV2Store(
         expiredUnresolvedCount += 1;
       }
 
-      return { expiredFakeCount, expiredUnresolvedCount };
+      return {
+        expiredFakeCount,
+        expiredUnresolvedCount,
+        ...(adoptionNotifications.length > 0
+          ? { adoptionNotifications }
+          : {}),
+      };
     });
   }
 

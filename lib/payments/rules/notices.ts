@@ -17,6 +17,8 @@ export const buildEventId = {
     `pots/balance-updated:payment:${paymentId}`,
   potsUpdatedForBountyTax: (paymentId: string) =>
     `pots/balance-updated:bounty-tax:${paymentId}`,
+  h3CellStatsRefreshHex: (adoptionId: string) =>
+    `h3/cell-stats.refresh:hex:${adoptionId}`,
   exchangeAdded: (exchangeId: string) =>
     `points/exchange.added:${exchangeId}`,
   tgPaymentCompleted: (paymentId: string) =>
@@ -43,6 +45,12 @@ export function getPaymentDisplayLabel(type: string): string {
       return "Points Exchange";
     case "EPOCH_PAYOUT":
       return "Epoch Payout";
+    case "ADOPT_TREE":
+      return "Tree Adoption";
+    case "ADOPT_HEX":
+      return "Hex Adoption";
+    case "ADOPTION_BONUS":
+      return "Adoption Survival Bonus";
     default:
       return "Payment";
   }

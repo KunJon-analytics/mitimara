@@ -171,6 +171,7 @@ async function sweepSurvivalBounty(
             rolloverCycle: true,
             maxRolloverCycles: true,
             taxRateApplied: true,
+            groveId: true,
           },
         });
 
@@ -486,6 +487,7 @@ async function sweepSurvivalBounty(
                 rolledFromBountyId: bounty.id,
                 rolledFromStage: rolled.stage,
                 taxRateApplied: 0,
+                groveId: bounty.groveId ?? null,
                 creatorId: bounty.creatorId,
               },
               select: { id: true },

@@ -5,6 +5,7 @@ import {
   operationalPointsConfig,
   subscriptionConfig,
 } from "@/config/rules";
+import { reconcileStuckAdoptionBonuses } from "@/lib/payments/adapters/prisma-payments";
 import { floorToStroops } from "@/lib/payments/rules";
 import { NOW, makeSnapshot, setupStores } from "./fixtures";
 
@@ -405,6 +406,440 @@ describe("createPrismaPaymentStores — payments", () => {
     expect(prisma.localBounty.updateMany).not.toHaveBeenCalled();
     expect(prisma.epochShare.create).not.toHaveBeenCalled();
     expect(prisma.epochShare.createMany).not.toHaveBeenCalled();
+  });
+
+  it("reserves ADOPT_TREE and ADOPT_HEX inside a Serializable transaction after re-validating the adoption and blocks a second active payment for the same adoption", async () => {
+    const pendingTreeAdoption = {
+      id: "adoption-1",
+      status: "PENDING",
+      paymentId: null,
+      adopterUserId: "adopter-1",
+      amountPi: 2,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        archivedAt: null,
+        milestones: [{ stage: "PLANTING", status: "VERIFIED_AUTHENTIC" }],
+      },
+    };
+    const pendingHexAdoption = {
+      id: "adoption-1",
+      status: "PENDING",
+      paymentId: null,
+      adopterUserId: "adopter-1",
+      amountPi: 2,
+    };
+    const mockAdoptionLookup = (
+      target: ReturnType<typeof setupStores>["prisma"],
+      type: "ADOPT_TREE" | "ADOPT_HEX",
+      overrides: Record<string, unknown> = {},
+    ) => {
+      if (type === "ADOPT_TREE") {
+        target.treeAdoption.findUnique.mockResolvedValueOnce({
+          ...pendingTreeAdoption,
+          ...overrides,
+        });
+      } else {
+        target.hexAdoption.findUnique.mockResolvedValueOnce({
+          ...pendingHexAdoption,
+          ...overrides,
+        });
+      }
+    };
+
+    for (const type of ["ADOPT_TREE", "ADOPT_HEX"] as const) {
+      const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+      prisma.payment.findUnique.mockResolvedValueOnce(null);
+      mockAdoptionLookup(prisma, type);
+      prisma.payment.findFirst.mockResolvedValueOnce(null);
+      prisma.payment.create.mockResolvedValueOnce({ paymentId: "pay-adopt" });
+
+      const result = await stores.payments.reserveU2A({
+        paymentId: "pay-adopt",
+        type,
+        purposeId: "adoption-1",
+        amount: 2,
+        callerId: "adopter-1",
+      });
+
+      expect(result).toBe("reserved");
+      expect(prisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        { isolationLevel: "Serializable" },
+      );
+      expect(prisma.payment.findFirst).toHaveBeenCalledWith({
+        where: {
+          type,
+          purposeId: "adoption-1",
+          status: { not: "CANCELLED" },
+          paymentId: { not: "pay-adopt" },
+        },
+        select: { paymentId: true },
+      });
+      expect(prisma.payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            paymentId: "pay-adopt",
+            amount: 2,
+            type,
+            purposeId: "adoption-1",
+            status: "INITIALIZED",
+          },
+        }),
+      );
+
+      const raced = setupStores(undefined, { now: () => NOW });
+      raced.prisma.payment.findUnique.mockResolvedValueOnce(null);
+      mockAdoptionLookup(raced.prisma, type);
+      raced.prisma.payment.findFirst.mockResolvedValueOnce({
+        paymentId: "pay-other",
+      });
+      await expect(
+        raced.stores.payments.reserveU2A({
+          paymentId: "pay-adopt-2",
+          type,
+          purposeId: "adoption-1",
+          amount: 2,
+          callerId: "adopter-1",
+        }),
+      ).resolves.toBe("conflict");
+      expect(raced.prisma.payment.create).not.toHaveBeenCalled();
+    }
+  });
+
+  it("blocks reserveU2A for a CANCELLED adoption so an approve+cancel TOCTOU race cannot create an INITIALIZED payment", async () => {
+    for (const type of ["ADOPT_TREE", "ADOPT_HEX"] as const) {
+      const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+      prisma.payment.findUnique.mockResolvedValueOnce(null);
+      if (type === "ADOPT_TREE") {
+        prisma.treeAdoption.findUnique.mockResolvedValueOnce({
+          id: "adoption-1",
+          status: "CANCELLED",
+          paymentId: null,
+          adopterUserId: "adopter-1",
+          amountPi: 2,
+          tree: {
+            id: "tree-1",
+            planterId: "planter-1",
+            status: "ESTABLISHED",
+            isAuthentic: true,
+            archivedAt: null,
+            milestones: [],
+          },
+        });
+      } else {
+        prisma.hexAdoption.findUnique.mockResolvedValueOnce({
+          id: "adoption-1",
+          status: "CANCELLED",
+          paymentId: null,
+          adopterUserId: "adopter-1",
+          amountPi: 2,
+        });
+      }
+
+      await expect(
+        stores.payments.reserveU2A({
+          paymentId: "pay-adopt",
+          type,
+          purposeId: "adoption-1",
+          amount: 2,
+          callerId: "adopter-1",
+        }),
+      ).resolves.toBe("conflict");
+      expect(prisma.payment.create).not.toHaveBeenCalled();
+      expect(prisma.payment.findFirst).not.toHaveBeenCalled();
+    }
+  });
+
+  it("re-validates pending adoption ownership, amount, and adoptable tree invariants inside reserveU2A", async () => {
+    const baseTreeAdoption = {
+      id: "adoption-1",
+      status: "PENDING",
+      paymentId: null,
+      adopterUserId: "adopter-1",
+      amountPi: 2,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "ESTABLISHED",
+        isAuthentic: true,
+        archivedAt: null,
+        milestones: [{ stage: "PLANTING", status: "VERIFIED_AUTHENTIC" }],
+      },
+    };
+    const treeCases: Array<{
+      label: string;
+      adoption: Record<string, unknown> | null;
+      callerId?: string;
+      amount?: number;
+    }> = [
+      { label: "missing adoption", adoption: null },
+      {
+        label: "active adoption",
+        adoption: { ...baseTreeAdoption, status: "ACTIVE" },
+      },
+      {
+        label: "already paid adoption",
+        adoption: { ...baseTreeAdoption, paymentId: "pay-existing" },
+      },
+      { label: "wrong caller", adoption: baseTreeAdoption, callerId: "other" },
+      { label: "missing caller", adoption: baseTreeAdoption, callerId: undefined },
+      { label: "amount mismatch", adoption: baseTreeAdoption, amount: 3 },
+      {
+        label: "missing tree",
+        adoption: { ...baseTreeAdoption, tree: null },
+      },
+      {
+        label: "self-adoption",
+        adoption: {
+          ...baseTreeAdoption,
+          tree: { ...baseTreeAdoption.tree, planterId: "adopter-1" },
+        },
+      },
+      {
+        label: "unadoptable tree",
+        adoption: {
+          ...baseTreeAdoption,
+          tree: { ...baseTreeAdoption.tree, status: "FLAGGED" },
+        },
+      },
+      {
+        label: "archived tree",
+        adoption: {
+          ...baseTreeAdoption,
+          tree: { ...baseTreeAdoption.tree, archivedAt: NOW },
+        },
+      },
+    ];
+
+    for (const testCase of treeCases) {
+      const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+      prisma.payment.findUnique.mockResolvedValueOnce(null);
+      prisma.treeAdoption.findUnique.mockResolvedValueOnce(testCase.adoption);
+      await expect(
+        stores.payments.reserveU2A({
+          paymentId: "pay-adopt",
+          type: "ADOPT_TREE",
+          purposeId: "adoption-1",
+          amount: testCase.amount ?? 2,
+          ...(testCase.label === "missing caller"
+            ? {}
+            : { callerId: testCase.callerId ?? "adopter-1" }),
+        }),
+      ).resolves.toBe("conflict");
+      expect(prisma.payment.create, testCase.label).not.toHaveBeenCalled();
+    }
+
+    const hexCases: Array<{
+      adoption: Record<string, unknown> | null;
+      callerId?: string | null;
+      amount?: number;
+    }> = [
+      { adoption: null },
+      {
+        adoption: {
+          id: "adoption-1",
+          status: "ACTIVE",
+          paymentId: null,
+          adopterUserId: "adopter-1",
+          amountPi: 2,
+        },
+      },
+      {
+        adoption: {
+          id: "adoption-1",
+          status: "PENDING",
+          paymentId: null,
+          adopterUserId: "adopter-1",
+          amountPi: 2,
+        },
+        callerId: "other",
+      },
+      {
+        adoption: {
+          id: "adoption-1",
+          status: "PENDING",
+          paymentId: null,
+          adopterUserId: "adopter-1",
+          amountPi: 2,
+        },
+        amount: 3,
+      },
+    ];
+    for (const testCase of hexCases) {
+      const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+      prisma.payment.findUnique.mockResolvedValueOnce(null);
+      prisma.hexAdoption.findUnique.mockResolvedValueOnce(testCase.adoption);
+      await expect(
+        stores.payments.reserveU2A({
+          paymentId: "pay-hex",
+          type: "ADOPT_HEX",
+          purposeId: "adoption-1",
+          amount: testCase.amount ?? 2,
+          callerId: testCase.callerId === null ? undefined : (testCase.callerId ?? "adopter-1"),
+        }),
+      ).resolves.toBe("conflict");
+      expect(prisma.payment.create).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not cancel a pending adoption while another non-cancelled payment still exists", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "ADOPT_TREE",
+      purposeId: "adoption-1",
+    });
+    prisma.payment.findFirst.mockResolvedValueOnce({ paymentId: "pay-other" });
+
+    await expect(stores.payments.cancelU2A("pay-1")).resolves.toBe("cancelled");
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
+    expect(prisma.treeAdoption.updateMany).not.toHaveBeenCalled();
+
+    const solo = setupStores(undefined, { now: () => NOW });
+    solo.prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    solo.prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "ADOPT_TREE",
+      purposeId: "adoption-1",
+    });
+    solo.prisma.payment.findFirst.mockResolvedValueOnce(null);
+    await expect(solo.stores.payments.cancelU2A("pay-1")).resolves.toBe(
+      "cancelled",
+    );
+    expect(solo.prisma.treeAdoption.updateMany).toHaveBeenCalledWith({
+      where: { id: "adoption-1", status: "PENDING", paymentId: null },
+      data: { status: "CANCELLED" },
+    });
+  });
+
+  it("restores a CLAIMED adoption bonus through the adoption port only when no active payment remains", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.findFirst.mockResolvedValueOnce({ paymentId: "pay-active" });
+    await expect(
+      stores.adoptions.restoreAdoptionBonusClaim("reward-1"),
+    ).resolves.toEqual({ restored: false });
+    expect(prisma.adoptionSurvivalReward.updateMany).not.toHaveBeenCalled();
+
+    prisma.payment.findFirst.mockResolvedValueOnce(null);
+    prisma.adoptionSurvivalReward.findUnique.mockResolvedValueOnce({
+      id: "reward-1",
+      status: "CLAIMED",
+    });
+    prisma.adoptionSurvivalReward.updateMany.mockResolvedValueOnce({
+      count: 1,
+    });
+    await expect(
+      stores.adoptions.restoreAdoptionBonusClaim("reward-1"),
+    ).resolves.toEqual({ restored: true });
+    expect(prisma.adoptionSurvivalReward.updateMany).toHaveBeenCalledWith({
+      where: { id: "reward-1", status: "CLAIMED" },
+      data: { status: "CLAIMABLE", claimedAt: null },
+    });
+  });
+
+  it("reconciles stuck CLAIMED adoption bonuses after the grace period only when no active ADOPTION_BONUS payment remains", async () => {
+    const { prisma } = setupStores(undefined, { now: () => NOW });
+    const old = new Date(NOW.getTime() - 20 * 60_000);
+    const cutoff = new Date(NOW.getTime() - 15 * 60_000);
+    prisma.$queryRaw.mockResolvedValueOnce([
+      { id: "adoption-reward-stuck" },
+      { id: "adoption-reward-active" },
+    ]);
+    prisma.payment.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ paymentId: "pay-bonus-active" });
+    prisma.adoptionSurvivalReward.findUnique.mockResolvedValueOnce({
+      id: "adoption-reward-stuck",
+      status: "CLAIMED",
+      claimedAt: old,
+    });
+    prisma.adoptionSurvivalReward.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    const result = await reconcileStuckAdoptionBonuses(
+      prisma as unknown as Parameters<typeof reconcileStuckAdoptionBonuses>[0],
+      { graceMinutes: 15, limit: 50, now: () => NOW },
+    );
+
+    expect(result).toEqual({ restoredCount: 1, skippedCount: 1 });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    for (const options of prisma.transactionCalls) {
+      expect(options).toEqual({ isolationLevel: "Serializable" });
+    }
+    expect(prisma.payment.findFirst).toHaveBeenNthCalledWith(1, {
+      where: {
+        type: "ADOPTION_BONUS",
+        purposeId: "adoption-reward-stuck",
+        status: { not: "CANCELLED" },
+      },
+      select: { paymentId: true },
+    });
+    expect(prisma.adoptionSurvivalReward.findUnique).toHaveBeenCalledWith({
+      where: { id: "adoption-reward-stuck" },
+      select: { id: true, status: true, claimedAt: true },
+    });
+    expect(prisma.adoptionSurvivalReward.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "adoption-reward-stuck",
+        status: "CLAIMED",
+        claimedAt: { lte: cutoff },
+      },
+      data: { status: "CLAIMABLE", claimedAt: null },
+    });
+    expect(prisma.adoptionSurvivalReward.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-checks full adoptable status at ADOPT_TREE completion and routes 100% to open pots when the tree was flagged after approval", async () => {
+    const { stores, prisma } = setupStores(undefined, { now: () => NOW });
+    prisma.payment.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.payment.findUnique.mockResolvedValueOnce({
+      type: "ADOPT_TREE",
+      purposeId: "adoption-1",
+      amount: 2,
+    });
+    prisma.treeAdoption.findUnique.mockResolvedValueOnce({
+      id: "adoption-1",
+      status: "PENDING",
+      paymentId: null,
+      adopterUserId: "adopter-1",
+      treeId: "tree-1",
+      amountPi: 2,
+      tree: {
+        id: "tree-1",
+        planterId: "planter-1",
+        status: "FLAGGED",
+        isAuthentic: true,
+        archivedAt: null,
+        milestones: [{ stage: "PLANTING", status: "VERIFIED_AUTHENTIC" }],
+      },
+    });
+    prisma.treeAdoption.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(
+      stores.payments.completeU2A({ paymentId: "pay-adopt", txid: "tx-1" }),
+    ).resolves.toEqual({
+      transitioned: true,
+      type: "ADOPT_TREE",
+      purposeId: "adoption-1",
+      amount: 2,
+    });
+
+    expect(prisma.treeAdoption.updateMany).toHaveBeenCalledWith({
+      where: { id: "adoption-1", status: "PENDING", paymentId: null },
+      data: {
+        status: "ACTIVE",
+        paymentId: "pay-adopt",
+        potSharePi: 2,
+        escrowSharePi: 0,
+        activatedAt: NOW,
+      },
+    });
+    expect(prisma.adoptionSurvivalReward.createMany).not.toHaveBeenCalled();
   });
 
   it("retries completeU2A on a P2034 serialization conflict inside Serializable isolation", async () => {

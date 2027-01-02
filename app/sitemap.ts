@@ -7,7 +7,10 @@ import {
   getDocPosts,
   getLegalPosts,
 } from "@/lib/content/utils";
-import { getPublicTreeSitemapItems } from "@/lib/queries";
+import {
+  getPublicGroveSitemapItems,
+  getPublicTreeSitemapItems,
+} from "@/lib/queries";
 
 export const revalidate = 3600;
 
@@ -44,6 +47,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: tree.updatedAt,
   }));
 
+  const publicGroves = await getPublicGroveSitemapItems(200);
+  const groveEntries: MetadataRoute.Sitemap = publicGroves.map((grove) => ({
+    url: `${origin}/groves/${grove.slug}`,
+    lastModified: grove.updatedAt,
+  }));
+
   const latestBlogDate = blogPosts
     .map((post) => post.metadata.publishedAt)
     .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0];
@@ -57,6 +66,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(latestTreeDate ? { lastModified: latestTreeDate } : {}),
     },
     { url: addPath("/donate") },
+    { url: addPath("/groves") },
     { url: addPath("/revenue-pots") },
     {
       url: addPath("/blog"),
@@ -74,6 +84,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...docPosts,
     ...legalPosts,
     ...treeEntries,
+    ...groveEntries,
   ]) {
     if (!byUrl.has(entry.url)) {
       byUrl.set(entry.url, entry);
