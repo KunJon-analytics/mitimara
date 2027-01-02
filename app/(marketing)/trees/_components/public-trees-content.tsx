@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
 import { LoginButton } from "@/components/marketing/layout/login-button";
 import { Button } from "@/components/ui/button";
-import { treeLogicConfig } from "@/config/rules";
+import { adoptionConfig, treeLogicConfig } from "@/config/rules";
 import type { LivingGridCellItem } from "@/lib/geo/living-grid";
 import type { TreeMapItemWithDistance } from "@/lib/queries/types";
 import { PublicTreesExplorer } from "./public-trees-explorer";
@@ -67,11 +67,13 @@ export function PublicTreesContent({
       <h1 className="font-serif text-[clamp(2.75rem,8vw,4.5rem)] font-semibold leading-[1.04] tracking-[-0.025em] text-foreground [text-wrap:balance]">
         Live Trees Map
       </h1>
-      <p className="max-w-[56ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
+      <p className="max-w-[56ch] text-base leading-relaxed text-muted-foreground tabular-nums sm:text-lg">
         Real trees planted {countryLabel}, checked with fresh photos by
-        neighbors nearby. Open any tree to see its photos and pinned location,
-        or find one within {treeLogicConfig.maxVerifierDistance} km to check
-        yourself.
+        neighbors nearby. Open any verified tree to adopt it (
+        {adoptionConfig.treeMinPi}–{adoptionConfig.treeMaxPi} Pi), or zoom to
+        neighborhood hexes on the map to become a Hex Guardian (
+        {adoptionConfig.hexMinPi}–{adoptionConfig.hexMaxPi} Pi). Find one within{" "}
+        {treeLogicConfig.maxVerifierDistance} km to check yourself.
       </p>
       <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
         <Suspense
@@ -93,13 +95,22 @@ export function PublicTreesContent({
           <Link href="/donate">Fund Trees With Pi</Link>
         </Button>
       </div>
-      <Link
-        href="/docs/verification-and-survival"
-        className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
-        <span>How 2-of-3 verification works</span>
-        <ArrowRight className="size-4" aria-hidden="true" />
-      </Link>
+      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
+        <Link
+          href="/docs/verification-and-survival"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <span>How 2-of-3 verification works</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/groves"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <span>Explore Sponsor Groves</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
     </div>
   );
 

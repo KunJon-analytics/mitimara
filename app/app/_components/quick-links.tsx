@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckSquare,
   Coins,
+  HeartHandshake,
   Map,
   Sparkles,
   Target,
@@ -30,6 +31,8 @@ const WORKSPACE_LINKS = [
     icon: Sparkles,
   },
   { href: "/app/referrals", label: "Referrals", icon: Users },
+  { href: "/app/groves", label: "Sponsor Groves", icon: Trees },
+  { href: "/donate#adopt", label: "Adopt a Tree or Hex", icon: HeartHandshake },
 ] as const;
 
 export default function QuickLinks() {
