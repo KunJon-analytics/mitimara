@@ -30,6 +30,7 @@ import type {
   OpenSurvivalWindowsResult,
   ReportResolvedEventData,
   TreeDeps,
+  TreeEvent,
   TreeReportedEventData,
   TreeStepPort,
   TreeWorkers,
@@ -88,10 +89,15 @@ export const treeStepId = {
       `screen-milestone.apply:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
     refreshH3Stats: (milestoneId: string, mediaId?: string, attempt = 0) =>
       `screen-milestone.refresh-h3-stats:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
+    retrySleep: (milestoneId: string, mediaId?: string, attempt = 0) =>
+      `screen-milestone.retry-sleep:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
+    retryEmit: (milestoneId: string, mediaId?: string, attempt = 0) =>
+      `screen-milestone.retry-emit:${milestoneId}:${mediaId ?? "none"}:${attempt}`,
   },
   retryAiScreening: "retry-ai-screening.run",
   retryAiScreeningItem: (milestoneId: string, attempt: number) =>
     `retry-ai-screening.emit:${milestoneId}:${attempt}`,
+  retryAiScreeningBatch: "retry-ai-screening.emit-batch",
   escalateUnverified: "escalate-unverified-milestones.run",
   escalateUnverifiedRefreshH3Stats:
     "escalate-unverified-milestones.refresh-h3-stats",
@@ -609,6 +615,44 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
         },
       );
     }
+
+    const nextAttempt = applied.nextAttempt;
+    if (
+      applied.outcome === "ai_pending_retry" &&
+      typeof nextAttempt === "number" &&
+      applied.nextRetryAt !== undefined &&
+      mediaId !== undefined &&
+      steps.sleep
+    ) {
+      const retryAtMs = new Date(applied.nextRetryAt).getTime();
+      if (Number.isFinite(retryAtMs)) {
+        const delayMs = Math.max(
+          5_000,
+          Math.min(retryAtMs - now().getTime(), 60 * 60 * 1000),
+        );
+        const duration = `${Math.ceil(delayMs / 1000)}s`;
+        await steps.sleep(
+          treeStepId.screenMilestone.retrySleep(milestoneId, mediaId, attempt),
+          duration,
+        );
+        await steps.emit(
+          treeStepId.screenMilestone.retryEmit(milestoneId, mediaId, attempt),
+          {
+            id: buildTreeEventId.milestoneScreen(
+              milestoneId,
+              mediaId,
+              nextAttempt,
+            ),
+            name: "tree/milestone.screen",
+            data: {
+              milestoneId,
+              mediaId,
+              attempt: nextAttempt,
+            },
+          },
+        );
+      }
+    }
     return applied;
   }
 
@@ -618,23 +662,21 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     const due = await steps.run(treeStepId.retryAiScreening, () =>
       stores.workers.listDueAiScreenings(now()),
     );
-    for (const item of due) {
-      await steps.emit(
-        treeStepId.retryAiScreeningItem(item.milestoneId, item.attempt),
-        {
-          id: buildTreeEventId.milestoneScreen(
-            item.milestoneId,
-            item.mediaId,
-            item.attempt,
-          ),
-          name: "tree/milestone.screen",
-          data: {
-            milestoneId: item.milestoneId,
-            mediaId: item.mediaId,
-            attempt: item.attempt,
-          },
+    if (due.length > 0) {
+      const events: TreeEvent[] = due.map((item) => ({
+        id: buildTreeEventId.milestoneScreen(
+          item.milestoneId,
+          item.mediaId,
+          item.attempt,
+        ),
+        name: "tree/milestone.screen",
+        data: {
+          milestoneId: item.milestoneId,
+          mediaId: item.mediaId,
+          attempt: item.attempt,
         },
-      );
+      }));
+      await steps.emit(treeStepId.retryAiScreeningBatch, events);
     }
     return { requeuedCount: due.length };
   }

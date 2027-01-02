@@ -4,7 +4,7 @@ import { createInngestTreeStepPort, treeWorkers } from "@/lib/trees";
 export const detectCollusionRingsCron = inngest.createFunction(
   {
     id: "policing/collusion-rings.detect",
-    triggers: [{ cron: "0 2 * * *" }],
+    triggers: [{ cron: "30 2 * * *" }],
   },
   async ({ step }) => {
     return treeWorkers.detectCollusionRings(

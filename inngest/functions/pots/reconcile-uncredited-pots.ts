@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 export const reconcileUncreditedPots = inngest.createFunction(
   {
     id: "pots/uncredited-payments.reconcile",
-    triggers: [{ cron: "0 */4 * * *" }],
+    triggers: [{ cron: "50 */12 * * *" }],
   },
   async ({ step }) => {
     return step.run("reconcile-uncredited-pots", () =>

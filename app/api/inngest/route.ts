@@ -30,8 +30,6 @@ import { reportResolvedEvent } from "@/inngest/functions/trees/report-resolved";
 import { treeRecommendationRequested } from "@/inngest/functions/tree-recommendations/requested";
 import { expireStaleTreeRecommendations } from "@/inngest/functions/tree-recommendations/expire-stale";
 import { deleteMediaFile } from "@/inngest/functions/media/delete-file";
-import { deleteUploadThingFile } from "@/inngest/functions/uploadthing/delete-file";
-import { deleteCloudinaryFile } from "@/inngest/functions/cloudinary/delete-file";
 import { closeRewardEpoch } from "@/inngest/functions/epochs/close-reward-epoch";
 import { expireUnclaimedPayouts } from "@/inngest/functions/epochs/expire-unclaimed-payouts";
 import { reconcileStrandedClaims } from "@/inngest/functions/epochs/reconcile-stranded-claims";
@@ -56,7 +54,6 @@ export const { GET, POST, PUT } = serve({
     treeInfoUpdatedEvent,
     treeVerificationAddedEvent,
     deleteMediaFile,
-    deleteUploadThingFile,
     completePayment,
     updatePots,
     reconcileUncreditedPots,
@@ -77,7 +74,6 @@ export const { GET, POST, PUT } = serve({
     reportResolvedEvent,
     treeRecommendationRequested,
     expireStaleTreeRecommendations,
-    deleteCloudinaryFile,
     closeRewardEpoch,
     expireUnclaimedPayouts,
     notifyExpiringPayouts,

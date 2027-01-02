@@ -258,7 +258,11 @@ describe("TreeWorkers v2 screenMilestone", () => {
       "milestone-1",
       createSimulatedTreeStepPort(),
     );
-    expect(outcome).toEqual({ outcome: "ai_pending_retry" });
+    expect(outcome).toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 1,
+      nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+    });
     expect(failing.harness.stores.milestones.get("milestone-1")).toMatchObject({
       status: "AI_PENDING_RETRY",
       aiAttempts: 1,
@@ -1313,7 +1317,11 @@ describe("TreeWorkers v2 survival windows and crons", () => {
 
     expect(
       await harness.workers.screenMilestone("milestone-1", steps, undefined, 0),
-    ).toEqual({ outcome: "ai_pending_retry" });
+    ).toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 1,
+      nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+    });
     expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
       status: "AI_PENDING_RETRY",
       aiAttempts: 1,
@@ -1323,7 +1331,11 @@ describe("TreeWorkers v2 survival windows and crons", () => {
 
     expect(
       await harness.workers.screenMilestone("milestone-1", steps, undefined, 1),
-    ).toEqual({ outcome: "ai_pending_retry" });
+    ).toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 2,
+      nextRetryAt: new Date(NOW.getTime() + 5 * 60 * 1000),
+    });
     expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
       status: "AI_PENDING_RETRY",
       aiAttempts: 2,
@@ -1464,6 +1476,308 @@ describe("TreeWorkers v2 survival windows and crons", () => {
         data: { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
       },
     ]);
+    expect(steps.emitCalls).toHaveLength(1);
+    expect(steps.emitCalls[0]?.stepId).toBe(treeStepId.retryAiScreeningBatch);
+  });
+
+  it("schedules an AI retry with durable sleep and a deterministic idempotent event id", async () => {
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-1",
+            url: "https://cdn.example.com/photo.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_A,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            throw new Error("OpenRouter timeout");
+          },
+        },
+      },
+    );
+    const steps = createSimulatedTreeStepPort({ sleep: true });
+
+    const result = await harness.workers.screenMilestone(
+      "milestone-1",
+      steps,
+      "media-1",
+      0,
+    );
+
+    expect(result).toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 1,
+      nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+    });
+    expect(steps.sleepCalls).toEqual([
+      {
+        stepId: treeStepId.screenMilestone.retrySleep(
+          "milestone-1",
+          "media-1",
+          0,
+        ),
+        duration: "120s",
+      },
+    ]);
+    const retryEmitStepId = treeStepId.screenMilestone.retryEmit(
+      "milestone-1",
+      "media-1",
+      0,
+    );
+    expect(steps.emitCalls.filter((call) => call.stepId === retryEmitStepId)).toHaveLength(1);
+    expect(
+      steps.emitted.filter((event) => event.name === "tree/milestone.screen"),
+    ).toEqual([
+      {
+        id: buildTreeEventId.milestoneScreen("milestone-1", "media-1", 1),
+        name: "tree/milestone.screen",
+        data: { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
+      },
+    ]);
+  });
+
+  it("does not sleep or emit a retry event when steps.sleep is omitted", async () => {
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-1",
+            url: "https://cdn.example.com/photo.jpg",
+            type: "IMAGE",
+            handle: "handle-1",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_A,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            throw new Error("OpenRouter timeout");
+          },
+        },
+      },
+    );
+    const steps = createSimulatedTreeStepPort();
+
+    const result = await harness.workers.screenMilestone(
+      "milestone-1",
+      steps,
+      "media-1",
+      0,
+    );
+
+    expect(result).toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 1,
+      nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+    });
+    expect(steps.sleepCalls).toEqual([]);
+    expect(steps.emitted.filter((event) => event.name === "tree/milestone.screen")).toEqual([]);
+  });
+
+  it("does not sleep or emit a retry when screening resolves to local, jury, or rejected", async () => {
+    const routes = [
+      {
+        verdict: "PASS" as const,
+        routeTo: "OPEN_LOCAL" as const,
+        confidence: 0.95,
+        summary: "Looks healthy",
+        expected: "open_local" as const,
+      },
+      {
+        verdict: "NEEDS_REVIEW" as const,
+        routeTo: "OPEN_JURY" as const,
+        confidence: 0.8,
+        summary: "Needs human review",
+        expected: "open_jury" as const,
+      },
+      {
+        verdict: "REJECT" as const,
+        routeTo: "AI_REJECTED" as const,
+        confidence: 0.95,
+        summary: "Stock photo detected",
+        expected: "ai_rejected" as const,
+      },
+    ];
+
+    for (const route of routes) {
+      const { harness } = setup(
+        {
+          users: [makeUser({ points: 10 })],
+          trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+          milestones: [
+            makeMilestone({
+              id: "milestone-1",
+              treeId: "tree-1",
+              status: "AI_SCREENING",
+            }),
+          ],
+          media: [
+            {
+              id: "media-1",
+              url: "https://cdn.example.com/photo.jpg",
+              type: "IMAGE",
+              handle: "handle-1",
+              treeId: "tree-1",
+              treeVerificationId: null,
+              milestoneId: "milestone-1",
+              phash: PHASH_A,
+              exifStatus: "VERIFIED",
+            },
+          ],
+        },
+        {
+          visionScreener: {
+            async screenMilestone() {
+              return route;
+            },
+          },
+        },
+      );
+      const steps = createSimulatedTreeStepPort({ sleep: true });
+
+      await expect(
+        harness.workers.screenMilestone("milestone-1", steps, "media-1", 0),
+      ).resolves.toEqual({ outcome: route.expected });
+      expect(steps.sleepCalls).toEqual([]);
+      expect(
+        steps.emitted.filter((event) => event.name === "tree/milestone.screen"),
+      ).toEqual([]);
+    }
+  });
+
+  it("batches all due AI screening retries into one emit call", async () => {
+    const { harness } = setup({
+      users: [makeUser({ points: 10 })],
+      trees: [
+        makeTree({ id: "tree-1", status: "LISTED" }),
+        makeTree({ id: "tree-2", status: "LISTED" }),
+        makeTree({ id: "tree-3", status: "LISTED" }),
+      ],
+      milestones: [
+        makeMilestone({
+          id: "milestone-1",
+          treeId: "tree-1",
+          status: "AI_PENDING_RETRY",
+          aiAttempts: 1,
+          aiNextRetryAt: new Date(NOW.getTime() - 2000),
+        }),
+        makeMilestone({
+          id: "milestone-2",
+          treeId: "tree-2",
+          status: "AI_PENDING_RETRY",
+          aiAttempts: 2,
+          aiNextRetryAt: new Date(NOW.getTime() - 1000),
+        }),
+        makeMilestone({
+          id: "milestone-3",
+          treeId: "tree-3",
+          status: "AI_PENDING_RETRY",
+          aiAttempts: 1,
+          aiNextRetryAt: new Date(NOW.getTime() + 60_000),
+        }),
+      ],
+      media: [
+        {
+          id: "media-1",
+          url: "https://cdn.example.com/photo-1.jpg",
+          type: "IMAGE",
+          handle: "handle-1",
+          treeId: "tree-1",
+          treeVerificationId: null,
+          milestoneId: "milestone-1",
+          phash: PHASH_A,
+          exifStatus: "STRIPPED",
+        },
+        {
+          id: "media-2",
+          url: "https://cdn.example.com/photo-2.jpg",
+          type: "IMAGE",
+          handle: "handle-2",
+          treeId: "tree-2",
+          treeVerificationId: null,
+          milestoneId: "milestone-2",
+          phash: PHASH_B,
+          exifStatus: "STRIPPED",
+        },
+        {
+          id: "media-3",
+          url: "https://cdn.example.com/photo-3.jpg",
+          type: "IMAGE",
+          handle: "handle-3",
+          treeId: "tree-3",
+          treeVerificationId: null,
+          milestoneId: "milestone-3",
+          phash: PHASH_A,
+          exifStatus: "STRIPPED",
+        },
+      ],
+    });
+    const steps = createSimulatedTreeStepPort();
+
+    await expect(harness.workers.retryAiScreening(steps)).resolves.toEqual({
+      requeuedCount: 2,
+    });
+
+    expect(steps.emitCalls).toHaveLength(1);
+    expect(steps.emitCalls[0]).toEqual({
+      stepId: treeStepId.retryAiScreeningBatch,
+      events: [
+        {
+          id: buildTreeEventId.milestoneScreen("milestone-1", "media-1", 1),
+          name: "tree/milestone.screen",
+          data: { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
+        },
+        {
+          id: buildTreeEventId.milestoneScreen("milestone-2", "media-2", 2),
+          name: "tree/milestone.screen",
+          data: { milestoneId: "milestone-2", mediaId: "media-2", attempt: 2 },
+        },
+      ],
+    });
+  });
+
+  it("does not emit anything when no AI screening retries are due", async () => {
+    const { harness } = setup();
+    const steps = createSimulatedTreeStepPort();
+
+    await expect(harness.workers.retryAiScreening(steps)).resolves.toEqual({
+      requeuedCount: 0,
+    });
+    expect(steps.emitCalls).toEqual([]);
+    expect(steps.emitted).toEqual([]);
   });
 
   it("uses attempt-scoped screen milestone step ids", () => {
@@ -1677,7 +1991,11 @@ describe("TreeWorkers v2 collusion-flagged routing", () => {
         juryId,
         createSimulatedTreeStepPort(),
       ),
-    ).toEqual({ outcome: "ai_pending_retry" });
+    ).toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 1,
+      nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+    });
     expect(pendingRetry.harness.stores.milestones.get(juryId)).toMatchObject({
       status: "AI_PENDING_RETRY",
       aiAttempts: 1,

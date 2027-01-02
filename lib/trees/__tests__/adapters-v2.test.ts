@@ -1606,7 +1606,11 @@ describe("createPrismaTreeStores — Task 3 fail-closed AI retry and warnings", 
         },
         NOW,
       ),
-    ).resolves.toEqual({ outcome: "ai_pending_retry" });
+    ).resolves.toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 1,
+      nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+    });
     expect(argsAt(first, "treeMilestone.updateMany").data).toMatchObject({
       status: "AI_PENDING_RETRY",
       aiAttempts: 1,

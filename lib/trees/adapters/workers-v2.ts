@@ -209,6 +209,8 @@ export function createWorkersV2Store(
         updatedAt: now,
       };
       let outcome: MilestoneScreenApplyResult["outcome"];
+      let nextAttempt: number | undefined;
+      let nextRetryAt: Date | undefined;
       const planterFlaggedUntil =
         milestone.tree.planter?.collusionFlaggedUntil ?? null;
       const planterCollusionFlagged =
@@ -236,10 +238,12 @@ export function createWorkersV2Store(
           data.rejectedAt = null;
         } else {
           outcome = "ai_pending_retry";
+          nextAttempt = nextAttempts;
+          nextRetryAt = new Date(now.getTime() + retryDelayMs);
           data.status = "AI_PENDING_RETRY";
           data.aiAttempts = nextAttempts;
           data.aiVerdict = "ERROR";
-          data.aiNextRetryAt = new Date(now.getTime() + retryDelayMs);
+          data.aiNextRetryAt = nextRetryAt;
           data.rejectedAt = null;
         }
       } else if (route === "OPEN_JURY") {
@@ -296,7 +300,14 @@ export function createWorkersV2Store(
         where: { id: milestone.tree.id },
         data: { status: nextTreeStatus, updatedAt: now },
       });
-      return { outcome };
+      return {
+        outcome,
+        ...(outcome === "ai_pending_retry" &&
+        nextAttempt !== undefined &&
+        nextRetryAt !== undefined
+          ? { nextAttempt, nextRetryAt }
+          : {}),
+      };
     });
   }
 

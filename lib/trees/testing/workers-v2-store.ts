@@ -166,6 +166,8 @@ export function createInMemoryWorkersV2Store(
         }
 
         let outcome: MilestoneScreenApplyResult["outcome"];
+        let nextAttempt: number | undefined;
+        let nextRetryAt: Date | undefined;
         let nextMilestone: InMemoryTreeMilestone = {
           ...milestone,
           aiVerdict: result.verdict,
@@ -202,12 +204,16 @@ export function createInMemoryWorkersV2Store(
             };
           } else {
             outcome = "ai_pending_retry";
+            nextAttempt = nextAttempts;
+            nextRetryAt = cloneDate(
+              new Date(now.getTime() + retryDelayMs),
+            );
             nextMilestone = {
               ...nextMilestone,
               status: "AI_PENDING_RETRY",
               aiAttempts: nextAttempts,
               aiVerdict: "ERROR",
-              aiNextRetryAt: new Date(now.getTime() + retryDelayMs),
+              aiNextRetryAt: cloneDate(nextRetryAt),
               rejectedAt: null,
             };
           }
@@ -257,7 +263,14 @@ export function createInMemoryWorkersV2Store(
           status: nextTreeStatus,
           updatedAt: cloneDate(now),
         });
-        return { outcome };
+        return {
+          outcome,
+          ...(outcome === "ai_pending_retry" &&
+          nextAttempt !== undefined &&
+          nextRetryAt !== undefined
+            ? { nextAttempt, nextRetryAt: cloneDate(nextRetryAt) }
+            : {}),
+        };
       },
       () => true,
     );

@@ -7,64 +7,60 @@ export const userCreatedEvent = inngest.createFunction(
   async ({ event, step }) => {
     const { userId } = event.data;
 
-    // get user
-    const createdUser = await step.run("get-created-user", async () => {
-      return prisma.user.findUnique({
-        where: {
-          id: userId,
-        },
-        select: { referrer: true, id: true, username: true },
-      });
-    });
-
-    // return if no user
-    if (!createdUser) {
-      return { message: "Invalid User Id" };
-    }
-
-    // if referrer username
-    if (!!createdUser.referrer) {
-      // get referrer
-      const userReferrer = await step.run(
-        "get-user-referrer-by-username",
-        async () => {
-          return prisma.user.findFirst({
-            where: {
-              username: createdUser.referrer ?? "",
-            },
-            select: { id: true },
-          });
+    const createdUser = await step.run("sync-new-user-referral", () =>
+      prisma.$transaction(async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: { referrer: true, id: true, username: true },
+        });
+        if (!user) {
+          return null;
         }
-      );
 
-      // if not found update user referrer to null
-      if (!userReferrer) {
-        await step.run("update-referrer-username-to-null", async () => {
-          return prisma.user.update({
-            where: {
-              id: createdUser.id,
-            },
+        if (!user.referrer) {
+          return { id: user.id, username: user.username };
+        }
+
+        const referrer = await tx.user.findFirst({
+          where: { username: user.referrer },
+          select: { id: true, noOfReferrals: true },
+        });
+
+        if (!referrer) {
+          await tx.user.update({
+            where: { id: user.id },
             data: { referrer: null },
             select: { id: true },
           });
-        });
-      } else {
-        // increase user referrer count
-        await step.run("upsert-referral-for-referrer-and-user", async () => {
-          const data =
-            userReferrer.id === createdUser.id
-              ? { referrer: null }
-              : { noOfReferrals: { increment: 1 } };
+          return { id: user.id, username: user.username };
+        }
 
-          return prisma.user.update({
-            where: {
-              id: userReferrer.id,
-            },
-
-            data,
+        if (referrer.id === user.id) {
+          await tx.user.update({
+            where: { id: user.id },
+            data: { referrer: null },
+            select: { id: true },
           });
+          return { id: user.id, username: user.username };
+        }
+
+        // Derive the count from referred users so returning this step (or a
+        // replay after a post-commit crash) can never double-increment.
+        const referredCount = await tx.user.count({
+          where: { referrer: user.referrer },
         });
-      }
+        if (referrer.noOfReferrals < referredCount) {
+          await tx.user.update({
+            where: { id: referrer.id },
+            data: { noOfReferrals: referredCount },
+          });
+        }
+        return { id: user.id, username: user.username };
+      }),
+    );
+
+    if (!createdUser) {
+      return { message: "Invalid User Id" };
     }
 
     // send TG Admin message for new user
@@ -81,9 +77,6 @@ Happy tree planting and Pi earning! 🚀
       name: "notifications/telegram.post",
       data: { message, type: "BROADCAST" },
     });
-    // send welcome email to user
-
-    // return
 
     return { message: `New user: ${createdUser.username} created!!!` };
   }

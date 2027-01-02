@@ -4,7 +4,7 @@ import { createInngestEpochStepPort, epochWorkers } from "@/lib/epochs";
 export const reconcileStrandedClaims = inngest.createFunction(
   {
     id: "epochs/stranded-claims.reconcile",
-    triggers: [{ cron: "30 */2 * * *" }],
+    triggers: [{ cron: "20 */6 * * *" }],
   },
   async ({ step }) => {
     return epochWorkers.reconcileStrandedClaims(

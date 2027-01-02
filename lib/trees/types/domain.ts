@@ -420,6 +420,8 @@ export type MilestoneScreenApplyResult = Readonly<{
     | "open_jury"
     | "ai_pending_retry"
     | "ignored";
+  nextAttempt?: number;
+  nextRetryAt?: Date;
 }>;
 
 export type DueAiScreening = Readonly<{
