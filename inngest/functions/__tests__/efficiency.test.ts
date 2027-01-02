@@ -59,7 +59,7 @@ type CapturedFunction = {
   config: {
     id?: string;
     triggers?: unknown;
-    debounce?: { key?: string; period?: string };
+    debounce?: { key?: string; period?: string; timeout?: string };
     concurrency?: unknown;
     retries?: unknown;
   };
@@ -158,7 +158,7 @@ describe("Inngest free-plan efficiency configuration", () => {
     > = [
       {
         file: "inngest/functions/trees/retry-ai-screening.ts",
-        cron: "0 */4 * * *",
+        cron: "5 */4 * * *",
       },
       {
         file: "inngest/functions/trees/expire-stale-jury-assignments.ts",
@@ -221,18 +221,23 @@ describe("Inngest free-plan efficiency configuration", () => {
     ).not.toContain('cron: "0 2 * * *"');
   });
 
-  it("debounces H3 cell stats refresh by entity key for 30 seconds with bounded concurrency", () => {
+  it("debounces H3 cell stats refresh by entity key for 30s with a 2m cap and bounded concurrency", () => {
     const fn = capturedFunction(refreshH3CellStats);
 
     expect(fn.config.id).toBe("geo/h3-cell-stats.refresh");
     expect(fn.config.debounce?.period).toBe("30s");
+    expect(fn.config.debounce?.timeout).toBe("2m");
     expect(fn.config.debounce?.key).toContain("event.data.treeId");
     expect(fn.config.debounce?.key).toContain("event.data.localBountyId");
-    expect(fn.config.debounce?.key).toContain("event.data.bountyId");
-    expect(fn.config.debounce?.key).toContain("event.data.h3Index");
+    expect(fn.config.debounce?.key).toContain("event.data.cells");
+    expect(fn.config.debounce?.key).toContain("event.data.cells[0].h3Index");
     expect(fn.config.debounce?.key).toContain('"tree:"');
     expect(fn.config.debounce?.key).toContain('"bounty:"');
-    expect(fn.config.debounce?.key).toContain('"hex:"');
+    expect(fn.config.debounce?.key).toContain('"cells:"');
+    expect(fn.config.debounce?.key).toContain('"global"');
+    expect(fn.config.debounce?.key).not.toContain("bountyId");
+    expect(fn.config.debounce?.key).not.toContain("h3Index ==");
+    expect(fn.config.debounce?.key).not.toContain('"hex:"');
     expect(fn.config.concurrency).toEqual({ limit: 2 });
   });
 

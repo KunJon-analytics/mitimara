@@ -178,7 +178,7 @@ describe("AI vision retry queue wiring", () => {
     const retryFunction = readSource(
       "inngest/functions/trees/retry-ai-screening.ts",
     );
-    expect(retryFunction).toContain('cron: "0 */4 * * *"');
+    expect(retryFunction).toContain('cron: "5 */4 * * *"');
     expect(retryFunction).toContain("treeWorkers.retryAiScreening(");
 
     const routeSource = readSource("app/api/inngest/route.ts");

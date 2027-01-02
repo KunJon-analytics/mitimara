@@ -422,6 +422,8 @@ export type MilestoneScreenApplyResult = Readonly<{
     | "ignored";
   nextAttempt?: number;
   nextRetryAt?: Date;
+  /** Canonical first IMAGE media id for the milestone, matching listDueAiScreenings. */
+  retryMediaId?: string;
 }>;
 
 export type DueAiScreening = Readonly<{

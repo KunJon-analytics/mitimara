@@ -23,7 +23,7 @@ export const userCreatedEvent = inngest.createFunction(
 
         const referrer = await tx.user.findFirst({
           where: { username: user.referrer },
-          select: { id: true, noOfReferrals: true },
+          select: { id: true },
         });
 
         if (!referrer) {
@@ -44,17 +44,26 @@ export const userCreatedEvent = inngest.createFunction(
           return { id: user.id, username: user.username };
         }
 
-        // Derive the count from referred users so returning this step (or a
-        // replay after a post-commit crash) can never double-increment.
+        // Lock the referrer row for the rest of the transaction so concurrent
+        // new-user events for the same referrer serialize their count + write
+        // (a no-op increment still takes the Postgres row lock). Without this,
+        // two referrals can both derive the same stale count and lose one.
+        await tx.user.update({
+          where: { id: referrer.id },
+          data: { noOfReferrals: { increment: 0 } },
+          select: { id: true },
+        });
+
+        // Derive the count from persisted referred users after acquiring the
+        // lock. Replays/re-deliveries derive the same value and hit the `lt`
+        // guard, so they never double-increment or write again.
         const referredCount = await tx.user.count({
           where: { referrer: user.referrer },
         });
-        if (referrer.noOfReferrals < referredCount) {
-          await tx.user.update({
-            where: { id: referrer.id },
-            data: { noOfReferrals: referredCount },
-          });
-        }
+        await tx.user.updateMany({
+          where: { id: referrer.id, noOfReferrals: { lt: referredCount } },
+          data: { noOfReferrals: referredCount },
+        });
         return { id: user.id, username: user.username };
       }),
     );

@@ -174,6 +174,14 @@ export function createWorkersV2Store(
           status: true,
           openedLocalAt: true,
           aiAttempts: true,
+          // Same selection rule as listDueAiScreenings (first IMAGE by id asc)
+          // so sleep-retry and cron-retry share the same idempotency key.
+          media: {
+            where: { type: "IMAGE" },
+            orderBy: { id: "asc" },
+            take: 1,
+            select: { id: true },
+          },
           tree: {
             select: {
               id: true,
@@ -300,12 +308,17 @@ export function createWorkersV2Store(
         where: { id: milestone.tree.id },
         data: { status: nextTreeStatus, updatedAt: now },
       });
+      const retryMediaId = milestone.media?.[0]?.id ?? mediaId;
       return {
         outcome,
         ...(outcome === "ai_pending_retry" &&
         nextAttempt !== undefined &&
         nextRetryAt !== undefined
-          ? { nextAttempt, nextRetryAt }
+          ? {
+              nextAttempt,
+              nextRetryAt,
+              ...(retryMediaId !== undefined ? { retryMediaId } : {}),
+            }
           : {}),
       };
     });

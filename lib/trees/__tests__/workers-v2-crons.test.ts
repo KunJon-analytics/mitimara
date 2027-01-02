@@ -262,6 +262,7 @@ describe("TreeWorkers v2 screenMilestone", () => {
       outcome: "ai_pending_retry",
       nextAttempt: 1,
       nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      retryMediaId: "media-1",
     });
     expect(failing.harness.stores.milestones.get("milestone-1")).toMatchObject({
       status: "AI_PENDING_RETRY",
@@ -1321,6 +1322,7 @@ describe("TreeWorkers v2 survival windows and crons", () => {
       outcome: "ai_pending_retry",
       nextAttempt: 1,
       nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      retryMediaId: "media-1",
     });
     expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
       status: "AI_PENDING_RETRY",
@@ -1335,6 +1337,7 @@ describe("TreeWorkers v2 survival windows and crons", () => {
       outcome: "ai_pending_retry",
       nextAttempt: 2,
       nextRetryAt: new Date(NOW.getTime() + 5 * 60 * 1000),
+      retryMediaId: "media-1",
     });
     expect(harness.stores.milestones.get("milestone-1")).toMatchObject({
       status: "AI_PENDING_RETRY",
@@ -1527,6 +1530,7 @@ describe("TreeWorkers v2 survival windows and crons", () => {
       outcome: "ai_pending_retry",
       nextAttempt: 1,
       nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      retryMediaId: "media-1",
     });
     expect(steps.sleepCalls).toEqual([
       {
@@ -1553,6 +1557,98 @@ describe("TreeWorkers v2 survival windows and crons", () => {
         data: { milestoneId: "milestone-1", mediaId: "media-1", attempt: 1 },
       },
     ]);
+  });
+
+  it("aligns sleep-retry mediaId and event id with the cron selection for multi-image milestones", async () => {
+    const { harness } = setup(
+      {
+        users: [makeUser({ points: 10 })],
+        trees: [makeTree({ id: "tree-1", status: "LISTED" })],
+        milestones: [
+          makeMilestone({
+            id: "milestone-1",
+            treeId: "tree-1",
+            status: "AI_SCREENING",
+          }),
+        ],
+        media: [
+          {
+            id: "media-b",
+            url: "https://cdn.example.com/photo-b.jpg",
+            type: "IMAGE",
+            handle: "handle-b",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_B,
+            exifStatus: "STRIPPED",
+          },
+          {
+            id: "media-a",
+            url: "https://cdn.example.com/photo-a.jpg",
+            type: "IMAGE",
+            handle: "handle-a",
+            treeId: "tree-1",
+            treeVerificationId: null,
+            milestoneId: "milestone-1",
+            phash: PHASH_A,
+            exifStatus: "STRIPPED",
+          },
+        ],
+      },
+      {
+        visionScreener: {
+          async screenMilestone() {
+            throw new Error("OpenRouter timeout");
+          },
+        },
+      },
+    );
+    const steps = createSimulatedTreeStepPort({ sleep: true });
+
+    const result = await harness.workers.screenMilestone(
+      "milestone-1",
+      steps,
+      "media-b",
+      0,
+    );
+
+    const expectedEvent = {
+      id: buildTreeEventId.milestoneScreen("milestone-1", "media-a", 1),
+      name: "tree/milestone.screen",
+      data: { milestoneId: "milestone-1", mediaId: "media-a", attempt: 1 },
+    };
+    expect(result).toEqual({
+      outcome: "ai_pending_retry",
+      nextAttempt: 1,
+      nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      retryMediaId: "media-a",
+    });
+    expect(steps.sleepCalls).toEqual([
+      {
+        stepId: treeStepId.screenMilestone.retrySleep(
+          "milestone-1",
+          "media-a",
+          0,
+        ),
+        duration: "120s",
+      },
+    ]);
+    const sleepEvents = steps.emitted.filter(
+      (event) => event.name === "tree/milestone.screen",
+    );
+    expect(sleepEvents).toEqual([expectedEvent]);
+
+    harness.setNow(new Date(NOW.getTime() + 3 * 60 * 1000));
+    const cronSteps = createSimulatedTreeStepPort();
+    await expect(harness.workers.retryAiScreening(cronSteps)).resolves.toEqual({
+      requeuedCount: 1,
+    });
+    const cronEvents = cronSteps.emitted.filter(
+      (event) => event.name === "tree/milestone.screen",
+    );
+    expect(cronEvents).toEqual([expectedEvent]);
+    expect(cronEvents[0]?.id).toBe(sleepEvents[0]?.id);
   });
 
   it("does not sleep or emit a retry event when steps.sleep is omitted", async () => {
@@ -1602,6 +1698,7 @@ describe("TreeWorkers v2 survival windows and crons", () => {
       outcome: "ai_pending_retry",
       nextAttempt: 1,
       nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      retryMediaId: "media-1",
     });
     expect(steps.sleepCalls).toEqual([]);
     expect(steps.emitted.filter((event) => event.name === "tree/milestone.screen")).toEqual([]);
@@ -1995,6 +2092,7 @@ describe("TreeWorkers v2 collusion-flagged routing", () => {
       outcome: "ai_pending_retry",
       nextAttempt: 1,
       nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      retryMediaId: "media-1",
     });
     expect(pendingRetry.harness.stores.milestones.get(juryId)).toMatchObject({
       status: "AI_PENDING_RETRY",

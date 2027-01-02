@@ -13,6 +13,8 @@ const ctx = vi.hoisted(() => {
     config,
     handler,
   }));
+  let referralWrites = 0;
+  let referrerLocks = 0;
 
   const tx = {
     user: {
@@ -39,7 +41,10 @@ const ctx = vi.hoisted(() => {
       },
       async update(args: {
         where: { id: string };
-        data: { referrer?: string | null; noOfReferrals?: number };
+        data: {
+          referrer?: string | null;
+          noOfReferrals?: number | { increment: number };
+        };
       }) {
         const user = users.get(args.where.id);
         if (!user) {
@@ -48,10 +53,32 @@ const ctx = vi.hoisted(() => {
         if (args.data.referrer !== undefined) {
           user.referrer = args.data.referrer;
         }
-        if (args.data.noOfReferrals !== undefined) {
+        if (typeof args.data.noOfReferrals === "number") {
           user.noOfReferrals = args.data.noOfReferrals;
+        } else if (args.data.noOfReferrals !== undefined) {
+          referrerLocks += 1;
+          user.noOfReferrals += args.data.noOfReferrals.increment;
         }
         return { ...user };
+      },
+      async updateMany(args: {
+        where: { id: string; noOfReferrals?: { lt: number } };
+        data: { noOfReferrals?: number };
+      }) {
+        const user = users.get(args.where.id);
+        if (!user) {
+          return { count: 0 };
+        }
+        const lt = args.where.noOfReferrals?.lt;
+        if (typeof lt === "number" && !(user.noOfReferrals < lt)) {
+          return { count: 0 };
+        }
+        if (typeof args.data.noOfReferrals === "number") {
+          user.noOfReferrals = args.data.noOfReferrals;
+          referralWrites += 1;
+          return { count: 1 };
+        }
+        return { count: 0 };
       },
     },
   };
@@ -59,6 +86,16 @@ const ctx = vi.hoisted(() => {
   return {
     users,
     createFunction,
+    get referralWrites() {
+      return referralWrites;
+    },
+    resetStats() {
+      referralWrites = 0;
+      referrerLocks = 0;
+    },
+    get referrerLocks() {
+      return referrerLocks;
+    },
     prisma: {
       $transaction: async <T>(fn: (client: typeof tx) => Promise<T>): Promise<T> =>
         fn(tx),
@@ -105,6 +142,7 @@ function seedUser(user: Partial<FakeUser> & { id: string; username: string }) {
 describe("new-user-created Inngest function", () => {
   beforeEach(() => {
     ctx.users.clear();
+    ctx.resetStats();
   });
 
   it("syncs referral state in one idempotent step and sends one Telegram event", async () => {
@@ -132,14 +170,43 @@ describe("new-user-created Inngest function", () => {
     expect(runIds).toEqual(["sync-new-user-referral"]);
     expect(sendEventCalls).toBe(1);
     expect(ctx.users.get("alice")?.noOfReferrals).toBe(1);
+    expect(ctx.referralWrites).toBe(1);
+    expect(ctx.referrerLocks).toBe(1);
 
-    // Replaying the step logic after partial progress must not double count.
+    // Replaying the step logic after partial progress must not double count:
+    // the derived count is unchanged, so the guarded update writes 0 rows.
     const replay = await handler({
       event: { data: { userId: "new-user" } },
       step,
     });
     expect(replay.message).toContain("newbie");
     expect(ctx.users.get("alice")?.noOfReferrals).toBe(1);
+    expect(ctx.referralWrites).toBe(1);
+  });
+
+  it("advances the referrer count atomically for each new referred user and never lowers it", async () => {
+    seedUser({ id: "new-a", username: "new-a", referrer: "alice" });
+    seedUser({ id: "alice", username: "alice", noOfReferrals: 0 });
+    const step: HandlerStep = {
+      async run<T>(_id: string, fn: () => Promise<T>): Promise<T> {
+        return fn();
+      },
+      async sendEvent() {},
+    };
+
+    await handler({ event: { data: { userId: "new-a" } }, step });
+    expect(ctx.users.get("alice")?.noOfReferrals).toBe(1);
+
+    seedUser({ id: "new-b", username: "new-b", referrer: "alice" });
+    await handler({ event: { data: { userId: "new-b" } }, step });
+    expect(ctx.users.get("alice")?.noOfReferrals).toBe(2);
+    expect(ctx.referralWrites).toBe(2);
+
+    // A stored count ahead of the derived rows (e.g. legacy data) is preserved.
+    ctx.users.get("alice")!.noOfReferrals = 5;
+    await handler({ event: { data: { userId: "new-b" } }, step });
+    expect(ctx.users.get("alice")?.noOfReferrals).toBe(5);
+    expect(ctx.referralWrites).toBe(2);
   });
 
   it("clears a missing referrer and returns early for an unknown user", async () => {

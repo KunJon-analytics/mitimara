@@ -1588,6 +1588,7 @@ describe("createPrismaTreeStores — Task 3 fail-closed AI retry and warnings", 
       status: "AI_SCREENING",
       openedLocalAt: null,
       aiAttempts: 0,
+      media: [{ id: "media-1" }],
       tree: { id: "tree-1", status: "LISTED" },
     }));
     first.on("media.count", () => 1);
@@ -1610,6 +1611,15 @@ describe("createPrismaTreeStores — Task 3 fail-closed AI retry and warnings", 
       outcome: "ai_pending_retry",
       nextAttempt: 1,
       nextRetryAt: new Date(NOW.getTime() + 2 * 60 * 1000),
+      retryMediaId: "media-1",
+    });
+    expect(argsAt(first, "treeMilestone.findUnique").select).toMatchObject({
+      media: {
+        where: { type: "IMAGE" },
+        orderBy: { id: "asc" },
+        take: 1,
+        select: { id: true },
+      },
     });
     expect(argsAt(first, "treeMilestone.updateMany").data).toMatchObject({
       status: "AI_PENDING_RETRY",

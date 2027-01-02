@@ -14,8 +14,9 @@ export const refreshH3CellStats = inngest.createFunction(
     id: "geo/h3-cell-stats.refresh",
     triggers: [{ event: "h3/cell-stats.refresh" }],
     debounce: {
-      key: 'has(event.data.treeId) && event.data.treeId != null ? "tree:" + event.data.treeId : has(event.data.localBountyId) && event.data.localBountyId != null ? "bounty:" + event.data.localBountyId : has(event.data.bountyId) && event.data.bountyId != null ? "bounty:" + event.data.bountyId : has(event.data.h3Index) && event.data.h3Index != null ? "hex:" + event.data.h3Index : "global"',
+      key: 'has(event.data.treeId) && event.data.treeId != null ? "tree:" + event.data.treeId : has(event.data.localBountyId) && event.data.localBountyId != null ? "bounty:" + event.data.localBountyId : has(event.data.cells) && event.data.cells != null && size(event.data.cells) > 0 ? "cells:" + event.data.cells[0].h3Index : "global"',
       period: "30s",
+      timeout: "2m",
     },
     concurrency: { limit: 2 },
   },

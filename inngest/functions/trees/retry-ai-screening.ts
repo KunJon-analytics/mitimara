@@ -7,7 +7,7 @@ import {
 export const retryAiScreening = inngest.createFunction(
   {
     id: "trees/ai-screening.retry",
-    triggers: [{ cron: "0 */4 * * *" }],
+    triggers: [{ cron: "5 */4 * * *" }],
   },
   async ({ step }) => {
     return treeWorkers.retryAiScreening(

@@ -263,12 +263,26 @@ export function createInMemoryWorkersV2Store(
           status: nextTreeStatus,
           updatedAt: cloneDate(now),
         });
+        // Mirror listDueAiScreenings' canonical media selection (first IMAGE
+        // by id asc) so sleep-retry and cron-retry emit the same event key.
+        const retryMediaId = [...state.media.values()]
+          .filter(
+            (item) =>
+              item.milestoneId === milestone.id &&
+              item.type === "IMAGE" &&
+              item.url.length > 0,
+          )
+          .sort((a, b) => a.id.localeCompare(b.id))[0]?.id ?? mediaId;
         return {
           outcome,
           ...(outcome === "ai_pending_retry" &&
           nextAttempt !== undefined &&
           nextRetryAt !== undefined
-            ? { nextAttempt, nextRetryAt: cloneDate(nextRetryAt) }
+            ? {
+                nextAttempt,
+                nextRetryAt: cloneDate(nextRetryAt),
+                ...(retryMediaId !== undefined ? { retryMediaId } : {}),
+              }
             : {}),
         };
       },

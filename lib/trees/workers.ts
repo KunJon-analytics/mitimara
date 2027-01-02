@@ -617,11 +617,12 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
     }
 
     const nextAttempt = applied.nextAttempt;
+    const retryMediaId = applied.retryMediaId ?? mediaId;
     if (
       applied.outcome === "ai_pending_retry" &&
       typeof nextAttempt === "number" &&
       applied.nextRetryAt !== undefined &&
-      mediaId !== undefined &&
+      retryMediaId !== undefined &&
       steps.sleep
     ) {
       const retryAtMs = new Date(applied.nextRetryAt).getTime();
@@ -632,21 +633,29 @@ export function createTreeWorkers(deps: TreeDeps): TreeWorkers {
         );
         const duration = `${Math.ceil(delayMs / 1000)}s`;
         await steps.sleep(
-          treeStepId.screenMilestone.retrySleep(milestoneId, mediaId, attempt),
+          treeStepId.screenMilestone.retrySleep(
+            milestoneId,
+            retryMediaId,
+            attempt,
+          ),
           duration,
         );
         await steps.emit(
-          treeStepId.screenMilestone.retryEmit(milestoneId, mediaId, attempt),
+          treeStepId.screenMilestone.retryEmit(
+            milestoneId,
+            retryMediaId,
+            attempt,
+          ),
           {
             id: buildTreeEventId.milestoneScreen(
               milestoneId,
-              mediaId,
+              retryMediaId,
               nextAttempt,
             ),
             name: "tree/milestone.screen",
             data: {
               milestoneId,
-              mediaId,
+              mediaId: retryMediaId,
               attempt: nextAttempt,
             },
           },
