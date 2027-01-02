@@ -8,6 +8,7 @@ import {
 } from "@/lib/adoptions/rules";
 
 import { floorToStroops, withinStroopTolerance } from "../rules";
+import { U2A_PAYMENT_TYPES } from "../types";
 import {
   PaymentPortError,
   type AdoptionBonusClaimDecision,
@@ -18,6 +19,7 @@ import {
   type PaymentStores,
   type PiPaymentStorePort,
   type StoredPayment,
+  type U2APaymentType,
 } from "../types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -162,6 +164,29 @@ export function createInMemoryU2APorts(
         matches[0];
       return match ? cloneStoredPayment(match) : null;
     },
+    async findStaleInitializedU2A(input) {
+      return [...payments.values()]
+        .filter(
+          (payment) =>
+            payment.status === "INITIALIZED" &&
+            (U2A_PAYMENT_TYPES as readonly string[]).includes(payment.type),
+        )
+        .map((payment) => ({
+          payment,
+          createdAt: payment.createdAt ?? new Date(0),
+        }))
+        .filter(
+          ({ createdAt }) => createdAt.getTime() <= input.olderThan.getTime(),
+        )
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .slice(0, Math.max(0, input.limit))
+        .map(({ payment, createdAt }) => ({
+          paymentId: payment.paymentId,
+          type: payment.type as U2APaymentType,
+          purposeId: payment.purposeId,
+          createdAt: new Date(createdAt.getTime()),
+        }));
+    },
     async reserveU2A(input) {
       const existing = payments.get(input.paymentId);
       if (existing) {
@@ -236,6 +261,7 @@ export function createInMemoryU2APorts(
         status: "INITIALIZED",
         txId: null,
         isRefunded: false,
+        createdAt: clock(),
       });
       return "reserved";
     },
@@ -457,6 +483,7 @@ export function createInMemoryU2APorts(
         status: "INITIALIZED",
         txId: null,
         isRefunded: false,
+        createdAt: clock(),
       });
     },
     async syncFromPi(payment, status, txid) {
@@ -472,6 +499,7 @@ export function createInMemoryU2APorts(
         status,
         txId: txid ?? existing?.txId ?? payment.transaction?.txid ?? null,
         isRefunded: existing?.isRefunded ?? false,
+        createdAt: existing?.createdAt ?? clock(),
       });
     },
     async markSubmitted(paymentId, txid) {

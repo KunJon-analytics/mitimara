@@ -221,7 +221,12 @@ export type InMemoryStoreState = {
 };
 
 export function cloneStoredPayment(payment: StoredPayment): StoredPayment {
-  return { ...payment };
+  return {
+    ...payment,
+    ...(payment.createdAt
+      ? { createdAt: new Date(payment.createdAt.getTime()) }
+      : {}),
+  };
 }
 
 export function cloneUser(user: InMemoryUser): InMemoryUser {

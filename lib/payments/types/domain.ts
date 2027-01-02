@@ -13,6 +13,14 @@ export type U2APaymentType =
   | "ADOPT_TREE"
   | "ADOPT_HEX";
 
+export const U2A_PAYMENT_TYPES = [
+  "DONATE",
+  "SUBSCRIBE",
+  "LOCAL_BOUNTY",
+  "ADOPT_TREE",
+  "ADOPT_HEX",
+] as const satisfies readonly U2APaymentType[];
+
 export type A2UPaymentType =
   | "CLAIM_REWARD"
   | "POINTS_EXCHANGE"
@@ -76,6 +84,7 @@ export type StoredPayment = Readonly<{
   status: PaymentStatus;
   txId: string | null;
   isRefunded: boolean;
+  createdAt?: Date;
 }>;
 
 export type LocalBountyDepositState = Readonly<{
