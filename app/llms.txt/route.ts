@@ -22,7 +22,13 @@ export async function GET() {
     summary: doc.metadata.summary,
   }));
 
-  const { activeCountries } = await getSiteStats();
+  let activeCountries = 0;
+  try {
+    const stats = await getSiteStats();
+    activeCountries = stats.activeCountries;
+  } catch (error) {
+    console.error("LLMS_TXT_STATS_ERROR", error);
+  }
 
   const body = buildLlmsTxt({
     baseUrl: env.NEXT_PUBLIC_APP_URL,

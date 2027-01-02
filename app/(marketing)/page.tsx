@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { defaultMetadata } from "@/app/shared-metadata";
+import { defaultMetadata, ogMetadata } from "@/app/shared-metadata";
 import { JsonLd } from "@/components/seo/json-ld";
 import { env } from "@/env.mjs";
 import { buildHomeJsonLd } from "@/lib/seo/json-ld";
@@ -22,6 +22,10 @@ export const metadata: Metadata = {
   ...defaultMetadata,
   alternates: {
     canonical: "/",
+  },
+  openGraph: {
+    ...ogMetadata,
+    url: new URL("/", env.NEXT_PUBLIC_APP_URL).toString(),
   },
 };
 

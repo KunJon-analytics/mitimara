@@ -21,11 +21,20 @@ export const defaultMetadata: Metadata = {
     : { index: true, follow: true },
 };
 
+const OG_IMAGE = {
+  url: "/api/og",
+  width: 1200,
+  height: 630,
+  alt: DEFAULT_HOME_TITLE,
+} as const;
+
 export const twitterMetadata: Metadata["twitter"] = {
   title: DEFAULT_HOME_TITLE,
   description: DESCRIPTION,
   card: "summary_large_image",
-  images: ["/api/og"],
+  site: "@MitimaraPi",
+  creator: "@MitimaraPi",
+  images: [OG_IMAGE],
 };
 
 export const ogMetadata: Metadata["openGraph"] = {
@@ -33,5 +42,5 @@ export const ogMetadata: Metadata["openGraph"] = {
   description: DESCRIPTION,
   siteName: TITLE,
   type: "website",
-  images: ["/api/og"],
+  images: [OG_IMAGE],
 };

@@ -23,7 +23,12 @@ export const revalidate = 18000;
 const donateTitle = "Fund Real Trees With Pi";
 const donateDescription =
   "Support real tree planting on Pi Mainnet. Every one-time Pi donation splits 100% across four open pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development.";
-const donateOgImage = `/api/og?title=${encodeURIComponent(donateTitle)}&description=${encodeURIComponent(donateDescription)}`;
+const donateOgImage = {
+  url: `/api/og?title=${encodeURIComponent(donateTitle)}&description=${encodeURIComponent(donateDescription)}`,
+  width: 1200,
+  height: 630,
+  alt: donateTitle,
+};
 
 export const metadata: Metadata = {
   ...defaultMetadata,
@@ -42,6 +47,7 @@ export const metadata: Metadata = {
     ...ogMetadata,
     title: donateTitle,
     description: donateDescription,
+    url: new URL("/donate", env.NEXT_PUBLIC_APP_URL).toString(),
     images: [donateOgImage],
   },
 };

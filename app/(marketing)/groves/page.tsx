@@ -8,6 +8,7 @@ import {
   twitterMetadata,
 } from "@/app/shared-metadata";
 import { Breadcrumbs } from "@/components/content/breadcrumbs";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,15 +22,22 @@ import {
 } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import { groveConfig } from "@/config/rules";
+import { env } from "@/env.mjs";
 import { getPublicGroves } from "@/lib/queries";
 import type { GroveSummary } from "@/lib/groves/types";
+import { buildGrovesDirectoryJsonLd } from "@/lib/seo/json-ld";
 
 export const revalidate = 300;
 
 const title = "Sponsor Groves";
 const description =
   "Explore persistent sponsor Groves on Pi Mainnet: verified plantings, 90-day and 1-year survival counts, linked Local Bounties, and privacy-safe audit packs with standard map data (GeoJSON).";
-const ogImage = `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`;
+const ogImage = {
+  url: `/api/og?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`,
+  width: 1200,
+  height: 630,
+  alt: title,
+};
 
 export const metadata: Metadata = {
   ...defaultMetadata,
@@ -42,6 +50,7 @@ export const metadata: Metadata = {
     ...ogMetadata,
     title,
     description,
+    url: new URL("/groves", env.NEXT_PUBLIC_APP_URL).toString(),
     images: [ogImage],
   },
   twitter: {
@@ -70,6 +79,12 @@ export default async function PublicGrovesPage() {
 
   return (
     <div className="flex w-full flex-col">
+      <JsonLd
+        data={buildGrovesDirectoryJsonLd(
+          env.NEXT_PUBLIC_APP_URL,
+          groves.length,
+        )}
+      />
       <section className="border-b border-border bg-background">
         <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
           <Breadcrumbs

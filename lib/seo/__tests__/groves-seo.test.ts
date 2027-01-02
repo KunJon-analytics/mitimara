@@ -6,7 +6,10 @@ import {
   groveConfig,
   operationalPointsConfig,
 } from "@/config/rules";
-import { buildGroveJsonLd } from "@/lib/seo/json-ld";
+import {
+  buildGrovesDirectoryJsonLd,
+  buildGroveJsonLd,
+} from "@/lib/seo/json-ld";
 import { buildLlmsTxt } from "@/lib/seo/llms-txt";
 
 const BASE = "https://mitimara.com";
@@ -170,6 +173,37 @@ describe("buildGroveJsonLd", () => {
     const page = doc["@graph"][0] as Record<string, unknown>;
     expect(page).not.toHaveProperty("spatialCoverage");
     expect(page).not.toHaveProperty("publisher");
+  });
+});
+
+describe("buildGrovesDirectoryJsonLd", () => {
+  it("emits a CollectionPage plus BreadcrumbList for /groves", () => {
+    const doc = buildGrovesDirectoryJsonLd(BASE);
+    expect(doc["@context"]).toBe("https://schema.org");
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "CollectionPage",
+      url: `${BASE}/groves`,
+    });
+    expect(doc["@graph"][1]).toMatchObject({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        expect.objectContaining({ position: 1, name: "Home", item: BASE }),
+        expect.objectContaining({
+          position: 2,
+          name: "Sponsor Groves",
+          item: `${BASE}/groves`,
+        }),
+      ],
+    });
+  });
+
+  it("records the Grove count when supplied", () => {
+    const doc = buildGrovesDirectoryJsonLd(`${BASE}/`, 4);
+    expect(doc["@graph"][0]).toMatchObject({
+      "@type": "CollectionPage",
+      url: `${BASE}/groves`,
+      numberOfItems: 4,
+    });
   });
 });
 

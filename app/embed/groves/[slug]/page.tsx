@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
   ExternalLink,
   ShieldCheck,
@@ -56,16 +57,7 @@ export default async function EmbedGrovePage({
   }
 
   if (!grove) {
-    return (
-      <main
-        className={cn(
-          "flex min-h-screen items-center justify-center bg-background p-4 text-foreground",
-          theme === "dark" ? "dark" : "light",
-        )}
-      >
-        <p className="text-sm text-muted-foreground">Grove not found.</p>
-      </main>
-    );
+    notFound();
   }
 
   const targetPercent =

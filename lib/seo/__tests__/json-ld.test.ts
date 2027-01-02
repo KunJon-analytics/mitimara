@@ -42,6 +42,7 @@ describe("buildHomeJsonLd", () => {
     ]);
 
     const org = doc["@graph"][0] as Record<string, unknown>;
+    expect(org["@id"]).toBe(`${BASE}/#organization`);
     expect(org.url).toBe(BASE);
     expect(org.logo).toBe(`${BASE}/logo-green.png`);
     expect(Array.isArray(org.sameAs)).toBe(true);
@@ -219,6 +220,26 @@ describe("buildBlogPostingJsonLd", () => {
       url: `${BASE}/blog/how-to-plant-a-tree`,
       image: `${BASE}/assets/og/blog/default.png`,
     });
+    expect(doc["@graph"][0]).toMatchObject({
+      author: {
+        "@type": "Organization",
+        "@id": `${BASE}/#organization`,
+        name: "MitiMara",
+        url: BASE,
+      },
+      publisher: {
+        "@type": "Organization",
+        "@id": `${BASE}/#organization`,
+        name: "MitiMara",
+        url: BASE,
+        logo: {
+          "@type": "ImageObject",
+          url: `${BASE}/logo-green.png`,
+          width: 640,
+          height: 640,
+        },
+      },
+    });
     expect(doc["@graph"][1]).toMatchObject({
       "@type": "BreadcrumbList",
     });
@@ -295,6 +316,26 @@ describe("buildDocArticleJsonLd", () => {
       url: `${BASE}/docs/verification-and-survival`,
       image: `${BASE}/assets/og/blog/default.png`,
       articleSection: "Verification",
+    });
+    expect(doc["@graph"][0]).toMatchObject({
+      author: {
+        "@type": "Organization",
+        "@id": `${BASE}/#organization`,
+        name: "MitiMara",
+        url: BASE,
+      },
+      publisher: {
+        "@type": "Organization",
+        "@id": `${BASE}/#organization`,
+        name: "MitiMara",
+        url: BASE,
+        logo: {
+          "@type": "ImageObject",
+          url: `${BASE}/logo-green.png`,
+          width: 640,
+          height: 640,
+        },
+      },
     });
     expect(doc["@graph"][1]).toMatchObject({
       "@type": "BreadcrumbList",
