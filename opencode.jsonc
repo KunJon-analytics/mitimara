@@ -15,7 +15,7 @@
 
     // Built-in Plan Agent: preserves v2.6.6 read-only plan hooks
     "plan": {
-      "model": "opencode-go/glm-5.3#high",
+      "model": "opencode-go/glm-5.3-flash#high",
     },
 
     // Built-in Explore Agent: preserves v2.6.6 read-only search rules

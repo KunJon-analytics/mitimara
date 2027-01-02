@@ -30,17 +30,17 @@ Operational guide for running **Antigravity (planning + high-stakes merges)** wi
 
 | Role | Provider & Model | Option | Fallback | Rule |
 | --- | --- | --- | --- | --- |
-| **Plan / Architecture** | `antigravity`: `gemini-pro-orchestrator-neon` / `gemini-helium` | `thought_level: "medium"` (`gemini-4-neon` `"medium"`/`"high"` if complex) | `opencode`: `opencode-go/glm-5.3` (`variant: "high"`) | Antigravity plans by default; `glm-5.3` is the optional OpenCode planner. |
+| **Plan / Architecture** | `antigravity`: `gemini-pro-orchestrator-neon` / `gemini-helium` | `thought_level: "medium"` (`gemini-4-neon` `"medium"`/`"high"` if complex) | `opencode`: `opencode-go/glm-5.3-flash` (`variant: "high"`) | Antigravity plans by default; `glm-5.3-flash` is the optional OpenCode planner (only GLM model used). |
 | **Build, Small Edits, Frontend & Debug** | `opencode`: `opencode-go/deepseek-v4.1-flash` | `variant: "high"` (`"max"` for subtle bugs) | — | Never `"low"` (`<bos>` glitches). Pair UI work with `impeccable`. |
 | **Explore / Research** *(read-only)* | `opencode`: `opencode-go/muse-ember-1.1` | `variant: "medium"` | — | Require exact `file:line` citations. |
 | **Fast / Per-Task Cross-Review** | `opencode`: `opencode-go/muse-ember-1.1` | `variant: "medium"` | — | Cross-family from DeepSeek builder. |
 | **Heavy Code Review** *(whole-branch)* | `opencode`: `opencode-go/subq-savant-1.5` | `variant: "high"` | `opencode`: `opencode-go/glm-5.3-flash` (`variant: "high"`) | Standard/complex merges. |
-| **UI / Visual / Screenshot Review** | `opencode`: `opencode-go/muse-ember-1.1` | `variant: "high"` | `opencode`: `opencode-go/glm-5.3-flash` (`variant: "high"`) | Inspect rendered screenshots directly. Never text-only `glm-5.3`. |
-| **High-Stakes Merge Review** | `antigravity`: `gemini-helium` | `thought_level: "high"` | `opencode`: `opencode-go/glm-5.3` (`variant: "high"`, code-only — only if Antigravity is unavailable) | Pi money/settlement (`lib/payments/`), Pi UIDs, auth/session, access control, Inngest idempotency, Prisma schema/migrations. |
+| **UI / Visual / Screenshot Review** | `opencode`: `opencode-go/muse-ember-1.1` | `variant: "high"` | `opencode`: `opencode-go/glm-5.3-flash` (`variant: "high"`) | Inspect rendered screenshots directly (vision-capable models only). |
+| **High-Stakes Merge Review** | `antigravity`: `gemini-helium` | `thought_level: "high"` | `opencode`: `opencode-go/glm-5.3-flash` (`variant: "high"`, code-only — only if Antigravity is unavailable) | Pi money/settlement (`lib/payments/`), Pi UIDs, auth/session, access control, Inngest idempotency, Prisma schema/migrations. |
 
 - **Design-It-Twice** *(genuine interface ambiguity only)*: 3 OpenCode Go families — `deepseek-v4.1-flash` (`high`) + `glm-5.3-flash` (`high`) + `muse-ember-1.1` (`high`). Never spend Antigravity quota here.
-- **Blocked:** `opencode-go/glm-5.4` (too expensive), plus all `*-free` / `*-contributor*` models (`opencode/muse-ember-1.1-free`, `opencode-go/beam-contributor`, etc.).
-- **Option bounds:** `deepseek-v4.1-flash` / `glm-5.3` / `glm-5.3-flash` / `subq-savant-1.5` → `variant`: `low` | `high` | `max`; `muse-ember-1.1` → `variant`: `minimal` | `low` | `medium` | `high` | `xhigh` | `max`; `claude-opus-5-5` → `thought_level`: `low` | `medium` | `high`; `gemini-4-neon` / `gemini-helium` → `thought_level`: `low` | `medium` | `high` | `xhigh`.
+- **Blocked:** `opencode-go/glm-5.3` and `opencode-go/glm-5.4` (use `opencode-go/glm-5.3-flash` if a GLM model is needed), plus all `*-free` / `*-contributor*` models (`opencode/muse-ember-1.1-free`, `opencode-go/beam-contributor`, etc.).
+- **Option bounds:** `deepseek-v4.1-flash` / `glm-5.3-flash` / `subq-savant-1.5` → `variant`: `low` | `high` | `max`; `muse-ember-1.1` → `variant`: `minimal` | `low` | `medium` | `high` | `xhigh` | `max`; `claude-opus-5-5` → `thought_level`: `low` | `medium` | `high`; `gemini-4-neon` / `gemini-helium` → `thought_level`: `low` | `medium` | `high` | `xhigh`.
 
 ### Step 3 — Dispatch via `delegate_task` (vs `invoke_subagent`)
 - Call `orchestrator_capabilities` once per thread before the first `delegate_task`.
@@ -60,7 +60,7 @@ Operational guide for running **Antigravity (planning + high-stakes merges)** wi
 - **Review handoff:** Pass the diff/commit, spec & plan paths, Review Focus items, and ledger `Ruling:` lines. Never let the implementing family perform the final merge review.
 
 ### Standalone OpenCode Config (`opencode.jsonc` & `.opencode/agents/`)
-- `opencode.jsonc`: default/build → `opencode-go/deepseek-v4.1-flash#high`; `plan` → `opencode-go/glm-5.3#high`; `explore` → `opencode-go/muse-ember-1.1#medium`; loads `AGENTS.md` + MCPs (`vercel`, `neon`, `inngest-dev`, `pi-developers`).
+- `opencode.jsonc`: default/build → `opencode-go/deepseek-v4.1-flash#high`; `plan` → `opencode-go/glm-5.3-flash#high`; `explore` → `opencode-go/muse-ember-1.1#medium`; loads `AGENTS.md` + MCPs (`vercel`, `neon`, `inngest-dev`, `pi-developers`).
 - `.opencode/agents/`: `explorer.md` (`muse-ember-1.1#medium`, read-only + `file:line`), `reviewer.md` (`muse-ember-1.1#medium`, read-only), `frontend.md` (`deepseek-v4.1-flash#high`). Validate via `opencode debug config` and `opencode debug agents`.
 
 ---
