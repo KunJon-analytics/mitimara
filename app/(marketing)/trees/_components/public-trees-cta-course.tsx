@@ -116,7 +116,13 @@ export function PublicTreesCtaCourse() {
           <p className="text-sm font-medium text-foreground">
             Not sure where to start?
           </p>
-          <Button type="button" variant="ghost" size="sm" onClick={openMara}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="min-h-11"
+            onClick={openMara}
+          >
             Ask Mara
           </Button>
         </div>

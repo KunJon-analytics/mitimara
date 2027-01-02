@@ -564,7 +564,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
             timelapse={timelapse}
             zoneCode={tree.zoneCode}
             countryCode={tree.countryCode ?? null}
-            canVerifyStage={canVerifyStage || tree.status === "PLANTED"}
+            canVerifyStage={canVerifyStage}
           />
         </div>
       </section>

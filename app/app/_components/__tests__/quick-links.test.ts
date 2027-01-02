@@ -61,10 +61,9 @@ describe("Field actions quick links", () => {
     expect(popoverEnd).toBeGreaterThan(popoverStart);
 
     const popoverBody = source.slice(popoverStart, popoverEnd);
-    for (const token of tokens.slice(0, 7)) {
+    for (const token of tokens) {
       expect(popoverBody).toContain(token);
     }
-    expect(popoverBody).toContain("epochEconomyConfig.epochDurationDays");
   });
 
   it("uses Botanical Monograph tokens only without hexes, dark overrides, or emoji", () => {

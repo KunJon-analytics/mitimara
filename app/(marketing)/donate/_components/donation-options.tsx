@@ -61,7 +61,10 @@ export function DonationOptions() {
       : Number(selection);
 
   return (
-    <section id="one-time-impact" className="border-b border-border bg-background">
+    <section
+      id="one-time-impact"
+      className="scroll-mt-20 border-b border-border bg-background"
+    >
       <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="flex flex-col gap-6 p-6 sm:p-8 lg:col-span-7">

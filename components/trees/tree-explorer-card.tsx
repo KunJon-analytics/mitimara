@@ -6,6 +6,7 @@ import { CheckCircle2, LocateFixed, MapPin, Target, TreePine } from "lucide-reac
 import { StatusBadge } from "@/components/app/operate-primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { isTreeAdoptable } from "@/lib/adoptions/rules";
 import { formatDate } from "@/lib/app/format";
 import { formatDistanceKm, getTreeStageMeta } from "@/lib/app/status-mappers";
 import { toCloudinaryThumbnailUrl } from "@/lib/media/thumbnail";
@@ -54,6 +55,15 @@ export function TreeExplorerCard({
   const distanceLabel = formatDistanceKm(tree.distance);
   const checkCount = tree.verificationCount ?? 0;
   const canVerify = canVerifyTree(tree);
+  const canAdopt =
+    isPublic &&
+    isTreeAdoptable({
+      id: tree.id,
+      planterId: "",
+      status: tree.status,
+      isAuthentic: tree.isAuthentic ?? null,
+      archivedAt: null,
+    });
 
   return (
     <article
@@ -145,10 +155,15 @@ export function TreeExplorerCard({
             <MapPin aria-hidden="true" />
             <span>On Map</span>
           </Button>
-          <Button asChild variant="outline" size="sm" className="min-h-10">
+          <Button
+            asChild
+            variant={isPublic ? "outline" : "default"}
+            size="sm"
+            className="min-h-10"
+          >
             <Link href={`${detailHrefBase}/${tree.id}`}>
               {isPublic
-                ? publicBadge?.kind === "verified"
+                ? canAdopt
                   ? "Inspect & Adopt"
                   : "Inspect Proof"
                 : "Details"}
