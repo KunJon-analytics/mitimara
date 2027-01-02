@@ -105,6 +105,13 @@ function DraftDetailView({
         description={statusMeta.description}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {bountyHunt.grove ? (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link href={`/app/groves/${bountyHunt.grove.slug}`}>
+                  Back to {bountyHunt.grove.name}
+                </Link>
+              </Button>
+            ) : null}
             <StatusBadge tone={statusMeta.tone}>
               {statusMeta.label}
             </StatusBadge>

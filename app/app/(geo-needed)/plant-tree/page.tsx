@@ -4,6 +4,8 @@ import { CheckCircle2, Image as ImageIcon, MapPin } from "lucide-react";
 import { PageHeader } from "@/components/app/operate-primitives";
 import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
 import { parsePlantTreeRecommendationParams } from "@/lib/app/recommendation-handoff";
+import { getActiveContest } from "@/lib/queries";
+import { BountyContextCard } from "../local-bounty/_components/bounty-context-card";
 import PlantTreeForm from "./_components/plant-tree-form";
 import PlantTreeInfo from "./_components/plant-tree-info";
 import TreeLocationContainer from "./_components/tree-location-container";
@@ -24,6 +26,7 @@ type PlantTreePageProps = {
     species?: string | string[];
     lat?: string | string[];
     lng?: string | string[];
+    bountyId?: string | string[];
   }>;
 };
 
@@ -31,6 +34,18 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
   const resolvedSearchParams = await searchParams;
   const { initialSpecies, recommendedCoordinates } =
     parsePlantTreeRecommendationParams(resolvedSearchParams);
+  const rawBountyId = resolvedSearchParams.bountyId;
+  const bountyId =
+    typeof rawBountyId === "string" && rawBountyId.trim().length > 0
+      ? rawBountyId.trim()
+      : undefined;
+  const activeBounty = bountyId ? await getActiveContest(bountyId) : null;
+  const activeBountyWithBoundary = activeBounty
+    ? {
+        ...activeBounty,
+        boundaryGeoJson: activeBounty.boundaryGeoJson ?? null,
+      }
+    : undefined;
 
   return (
     <div className="flex flex-col gap-6">
@@ -85,8 +100,13 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
       </p>
 
       <div className="flex flex-col gap-4">
-        <TreeLocationContainer />
+        {activeBountyWithBoundary ? (
+          <BountyContextCard bounty={activeBountyWithBoundary} />
+        ) : null}
+        <TreeLocationContainer localBounty={activeBountyWithBoundary} />
         <PlantTreeForm
+          localhunt={activeBountyWithBoundary}
+          initialBountyId={bountyId}
           initialSpecies={initialSpecies}
           recommendedCoordinates={recommendedCoordinates}
         />

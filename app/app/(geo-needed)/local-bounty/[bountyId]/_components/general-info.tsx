@@ -89,6 +89,21 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
                 {localHunt.location}
               </dd>
             ) : null}
+            {localHunt.grove ? (
+              <dd className="mt-0.5 break-words text-xs text-muted-foreground">
+                Grove:{" "}
+                <Link
+                  href={
+                    localHunt.grove.isPublic
+                      ? `/groves/${localHunt.grove.slug}`
+                      : `/app/groves/${localHunt.grove.slug}`
+                  }
+                  className="font-medium text-foreground underline underline-offset-2"
+                >
+                  {localHunt.grove.name}
+                </Link>
+              </dd>
+            ) : null}
           </div>
         </div>
 

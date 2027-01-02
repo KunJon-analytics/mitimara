@@ -171,8 +171,9 @@ export const getPublicGroveSitemapItems = (limit = 200) =>
 export const getGroveAccessBySlug = (slug: string) =>
   queryGroveAccessBySlug(prisma, slug);
 
-export const getGroveAuditPackBySlug = cache((slug: string) =>
-  queryGroveAuditPackBySlug(prisma, slug),
+export const getGroveAuditPackBySlug = cache(
+  (slug: string, isTestnet = false) =>
+    queryGroveAuditPackBySlug(prisma, slug, new Date(), { isTestnet }),
 );
 
 export const getBountyHuntById = cache((id: string) =>

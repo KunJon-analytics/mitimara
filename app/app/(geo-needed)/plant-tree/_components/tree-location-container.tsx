@@ -11,8 +11,7 @@ import {
 import useCurrentLocation from "@/components/providers/location-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDistanceKm } from "@/lib/app/status-mappers";
-import { isPointWithinBountyBoundary } from "@/lib/geo/boundary";
+import { evaluateBountyLocationEligibility } from "@/lib/local-bounty/location-eligibility";
 import type { BountyHuntModalParam } from "@/lib/validations/local-bounty/service";
 import LocationErrorCard from "../../_components/location-error-card";
 
@@ -105,7 +104,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
         }
 
         if (localBounty) {
-          const withinBounty = isPointWithinBountyBoundary({
+          const eligibility = evaluateBountyLocationEligibility({
             lat: latitude,
             lng: longitude,
             centerLatitude: localBounty.centerLatitude,
@@ -113,9 +112,6 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
             radius: localBounty.radius,
             boundaryGeoJson: localBounty.boundaryGeoJson,
           });
-          const distanceLabel = formatDistanceKm(
-            withinBounty.distanceFromCenterKm,
-          );
 
           return (
             <div className="flex flex-col w-full gap-3">
@@ -160,9 +156,7 @@ const TreeLocationContainer = ({ localBounty }: TreeLocationContainerProps) => {
 
               <div className="flex flex-col rounded-xl border border-border bg-card p-3 text-sm text-card-foreground gap-2">
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  {withinBounty.withinBoundary
-                    ? "You are inside this Local Bounty. Trees planted here count toward this Local Bounty."
-                    : `You are ${distanceLabel ?? "—"} from the Local Bounty center. Move inside this Local Bounty's boundary to count toward this Local Bounty.`}
+                  {eligibility.summary}
                 </p>
                 <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                   <div className="rounded-lg border border-border bg-muted/40 p-2">

@@ -31,7 +31,7 @@ export function LocationTab({
     retry,
     refresh,
     isRefining,
-  } = useCurrentLocation({ demand: "balanced" });
+  } = useCurrentLocation({ demand: "precise" });
   const userFound = latitude !== null && longitude !== null;
   const user = userFound ? { lat: latitude, lng: longitude } : undefined;
   const locationStatus = getGeolocationStatus({
@@ -86,7 +86,7 @@ export function LocationTab({
               variant="outline"
               size="sm"
               className="min-h-11 shrink-0"
-              onClick={() => refresh("balanced")}
+              onClick={() => refresh("precise")}
               disabled={isRefining}
             >
               <LocateFixed className="size-4" aria-hidden="true" />

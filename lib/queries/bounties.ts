@@ -52,6 +52,7 @@ export const BOUNTY_CARD_SELECT = {
   centerLatitude: true,
   centerLongitude: true,
   radius: true,
+  location: true,
   startDate: true,
   endDate: true,
   totalBounty: true,
@@ -65,6 +66,8 @@ export const LOCAL_BOUNTY_SUMMARY_SELECT = {
   centerLatitude: true,
   centerLongitude: true,
   totalBounty: true,
+  bountyClaimed: true,
+  taxRateApplied: true,
   radius: true,
   title: true,
   id: true,
@@ -75,6 +78,9 @@ export const LOCAL_BOUNTY_SUMMARY_SELECT = {
   mode: true,
   boundaryGeoJson: true,
   h3Resolution: true,
+  grove: {
+    select: { id: true, name: true, slug: true, isPublic: true },
+  },
 } as const satisfies Prisma.LocalBountySelect;
 
 const TRANCHE_STAGES: readonly SurvivalTrancheStage[] = [
@@ -118,6 +124,9 @@ export async function queryBountyHuntById(
         totalBounty: true,
         mode: true,
         bountyClaimed: true,
+        grove: {
+          select: { id: true, name: true, slug: true, isPublic: true },
+        },
         survival90SweptAt: true,
         survival365SweptAt: true,
         taxRateApplied: true,

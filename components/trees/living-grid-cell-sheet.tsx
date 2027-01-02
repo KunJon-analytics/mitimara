@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Loader2 } from "lucide-react";
+import { cellToLatLng } from "h3-js";
 import { useCallback, useEffect, useState } from "react";
 
 import { AdoptHexSheet } from "@/components/adoptions/adopt-hex-sheet";
@@ -55,6 +56,32 @@ const STATE_META: Record<LivingGridCellState, StateMeta> = {
   mature: { label: "Mature", tone: "success" },
   sponsored: { label: "Sponsored", tone: "warning" },
 };
+
+function getPlantHereHref(
+  detail: LivingGridCellDetail,
+  fallbackIndex?: string,
+): string {
+  if (detail.activeBounties.length === 1) {
+    return `/app/local-bounty/${detail.activeBounties[0]!.id}/hunt`;
+  }
+
+  const params = new URLSearchParams();
+  const index = detail.h3Index || fallbackIndex;
+  if (index) {
+    try {
+      const [lat, lng] = cellToLatLng(index);
+      params.set("lat", lat.toFixed(6));
+      params.set("lng", lng.toFixed(6));
+    } catch {
+      // Omit coordinates when the cell index cannot be converted.
+    }
+  }
+  if (detail.activeBounties.length > 0) {
+    params.set("bountyId", detail.activeBounties[0]!.id);
+  }
+  const query = params.toString();
+  return query ? `/app/plant-tree?${query}` : "/app/plant-tree";
+}
 
 type LivingGridCellSheetProps = {
   cell: (Pick<LivingGridCellItem, "h3Index" | "resolution"> & {
@@ -423,7 +450,9 @@ export function LivingGridCellSheet({
                 size="sm"
                 className="min-h-11 flex-1"
               >
-                <Link href="/app/plant-tree">Plant here</Link>
+                <Link href={getPlantHereHref(detail, cell?.h3Index)}>
+                  Plant here
+                </Link>
               </Button>
             </div>
           </div>

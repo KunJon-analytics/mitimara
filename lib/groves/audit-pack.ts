@@ -7,6 +7,7 @@ import type {
   GroveAuditPackBounty,
   GroveAuditPackFeature,
   GroveAuditPackGrove,
+  GroveAuditPackNetwork,
   GroveAuditPackTree,
   GroveCoordinatePrecision,
   GroveMetrics,
@@ -17,6 +18,36 @@ export const GROVE_AUDIT_PACK_SCHEMA_VERSION = "1.0" as const;
 
 export const GROVE_AUDIT_PACK_DISCLAIMER =
   "MitiMara verified reforestation ledger. Does not represent certified carbon credits or legal land ownership.";
+
+export const GROVE_AUDIT_PACK_TESTNET_NOTICE =
+  "TESTNET PREVIEW: Generated from MitiMara Testnet staging data. Not verified Pi Mainnet reforestation impact.";
+
+export const GROVE_AUDIT_PACK_MAINNET_NOTICE =
+  "Verified MitiMara Pi Mainnet reforestation ledger export (not certified carbon credits or legal land ownership).";
+
+export const GROVE_AUDIT_PACK_NETWORK_HEADER = "X-MitiMara-Network";
+
+export function getGroveAuditPackNetwork(
+  isTestnet: boolean,
+): GroveAuditPackNetwork {
+  return isTestnet ? "testnet" : "mainnet";
+}
+
+export function getGroveAuditPackNetworkNotice(isTestnet: boolean): string {
+  return isTestnet
+    ? GROVE_AUDIT_PACK_TESTNET_NOTICE
+    : GROVE_AUDIT_PACK_MAINNET_NOTICE;
+}
+
+export function getGroveAuditPackFilename(
+  slug: string,
+  isTestnet: boolean,
+): string {
+  const safeSlug = slug.replace(/[^a-z0-9-]/gi, "") || "grove";
+  return isTestnet
+    ? `${safeSlug}-testnet-audit-pack.geojson`
+    : `${safeSlug}-audit-pack.geojson`;
+}
 
 function toIsoString(value: Date | string | null | undefined): string | null {
   if (value instanceof Date) {
@@ -116,9 +147,11 @@ export function buildGroveAuditPack(input: {
   readonly trees: readonly GroveAuditPackTree[];
   readonly bounties: readonly GroveAuditPackBounty[];
   readonly generatedAt?: Date;
+  readonly isTestnet?: boolean;
 }): GroveAuditPack {
   const { grove, bounties } = input;
   const generatedAt = input.generatedAt ?? new Date();
+  const isTestnet = input.isTestnet === true;
   const h3Coverage = Array.from(new Set(grove.h3Coverage));
   // Defense-in-depth: never let a draft/archived Tree leak into public
   // features, photos, or metrics even if a caller bypasses Grove queries.
@@ -211,6 +244,9 @@ export function buildGroveAuditPack(input: {
     schemaVersion: GROVE_AUDIT_PACK_SCHEMA_VERSION,
     generatedAt: generatedAt.toISOString(),
     disclaimer: GROVE_AUDIT_PACK_DISCLAIMER,
+    network: getGroveAuditPackNetwork(isTestnet),
+    isTestnet,
+    networkNotice: getGroveAuditPackNetworkNotice(isTestnet),
     grove: {
       id: grove.id,
       slug: grove.slug,

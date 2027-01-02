@@ -1,7 +1,15 @@
 import { cellToLatLng, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 
-import { buildGroveAuditPack } from "@/lib/groves/audit-pack";
+import {
+  GROVE_AUDIT_PACK_MAINNET_NOTICE,
+  GROVE_AUDIT_PACK_NETWORK_HEADER,
+  GROVE_AUDIT_PACK_TESTNET_NOTICE,
+  buildGroveAuditPack,
+  getGroveAuditPackFilename,
+  getGroveAuditPackNetwork,
+  getGroveAuditPackNetworkNotice,
+} from "@/lib/groves/audit-pack";
 import { tryGetPublicLocation } from "@/lib/geo/h3";
 
 const GENERATED_AT = new Date("2027-01-02T12:00:00.000Z");
@@ -345,6 +353,62 @@ describe("buildGroveAuditPack", () => {
     const photoUrls = pack.photoManifest.map((entry) => entry.url);
     expect(photoUrls).not.toContain("https://cdn.example.com/draft.jpg");
     expect(photoUrls).not.toContain("https://cdn.example.com/archived.jpg");
+  });
+
+  it("defaults audit pack network metadata to mainnet with the mainnet notice", () => {
+    const pack = buildGroveAuditPack({
+      grove: GROVE,
+      trees: TREES,
+      bounties: BOUNTIES,
+      generatedAt: GENERATED_AT,
+    });
+
+    expect(pack.network).toBe("mainnet");
+    expect(pack.isTestnet).toBe(false);
+    expect(pack.networkNotice).toBe(GROVE_AUDIT_PACK_MAINNET_NOTICE);
+    expect(pack.networkNotice).toBe(
+      "Verified MitiMara Pi Mainnet reforestation ledger export (not certified carbon credits or legal land ownership).",
+    );
+  });
+
+  it("stamps testnet network metadata and an unmissable notice when isTestnet is true", () => {
+    const pack = buildGroveAuditPack({
+      grove: GROVE,
+      trees: TREES,
+      bounties: BOUNTIES,
+      generatedAt: GENERATED_AT,
+      isTestnet: true,
+    });
+
+    expect(pack.network).toBe("testnet");
+    expect(pack.isTestnet).toBe(true);
+    expect(pack.networkNotice).toBe(GROVE_AUDIT_PACK_TESTNET_NOTICE);
+    expect(pack.networkNotice).toBe(
+      "TESTNET PREVIEW: Generated from MitiMara Testnet staging data. Not verified Pi Mainnet reforestation impact.",
+    );
+    expect(pack.metrics.verifiedPlantings).toBe(2);
+  });
+
+  it("builds network-aware audit pack filenames and response header values", () => {
+    expect(getGroveAuditPackFilename("lagos-canopy", true)).toBe(
+      "lagos-canopy-testnet-audit-pack.geojson",
+    );
+    expect(getGroveAuditPackFilename("lagos-canopy", false)).toBe(
+      "lagos-canopy-audit-pack.geojson",
+    );
+    expect(getGroveAuditPackFilename("Lagos Canopy!!", true)).toBe(
+      "LagosCanopy-testnet-audit-pack.geojson",
+    );
+
+    expect(getGroveAuditPackNetwork(true)).toBe("testnet");
+    expect(getGroveAuditPackNetwork(false)).toBe("mainnet");
+    expect(getGroveAuditPackNetworkNotice(true)).toBe(
+      GROVE_AUDIT_PACK_TESTNET_NOTICE,
+    );
+    expect(getGroveAuditPackNetworkNotice(false)).toBe(
+      GROVE_AUDIT_PACK_MAINNET_NOTICE,
+    );
+    expect(GROVE_AUDIT_PACK_NETWORK_HEADER).toBe("X-MitiMara-Network");
   });
 
   it("derives the public Grove center from the Res-8 coverage centroid unless isPublicExactPin is true", () => {

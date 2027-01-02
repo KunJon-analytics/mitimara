@@ -5,6 +5,8 @@ export type { GroveCenterPrecision };
 
 export type GroveCoordinatePrecision = "exact" | "h3_res9_approximate";
 
+export type GroveAuditPackNetwork = "testnet" | "mainnet";
+
 export type GroveValidationFailureCode =
   | "invalid_slug"
   | "slug_reserved"
@@ -279,6 +281,9 @@ export type GroveAuditPack = Readonly<{
   schemaVersion: "1.0";
   generatedAt: string;
   disclaimer: string;
+  network: GroveAuditPackNetwork;
+  isTestnet: boolean;
+  networkNotice: string;
   grove: Readonly<{
     id: string;
     slug: string;

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Plus, Trees } from "lucide-react";
+import { ArrowRight, Plus, Sprout, Trees } from "lucide-react";
 
 import { AuthGate } from "@/components/app/auth-gate";
 import { InfoPopover } from "@/components/app/info-surface";
@@ -235,6 +235,12 @@ function GrovesListContent({ accessToken }: { accessToken: string }) {
                   <Link href={`/app/groves/${grove.slug}`}>
                     Open dashboard
                     <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link href={`/app/local-bounty/create?groveId=${grove.id}`}>
+                    <Sprout className="size-4" aria-hidden="true" />
+                    Launch Local Bounty
                   </Link>
                 </Button>
                 {grove.isPublic ? (

@@ -22,18 +22,21 @@ import {
   operationalPointsConfig,
   treeLogicConfig,
 } from "@/config/rules";
+import type { LocalBountyMode } from "@/lib/local-bounty/utils";
 import { cn } from "@/lib/utils";
 
 type ConfirmTreeModalProps = ButtonProps & {
   handleConfirm(): Promise<void>;
   isPending: boolean;
   stake: number;
+  bountyMode?: LocalBountyMode | null;
 };
 
 const ConfirmTreeModal = ({
   handleConfirm,
   isPending,
   stake,
+  bountyMode,
   className,
   ...props
 }: ConfirmTreeModalProps) => {
@@ -42,11 +45,17 @@ const ConfirmTreeModal = ({
   } = useCurrentLocation();
 
   const hasCoordinates = latitude !== null && longitude !== null;
+  const bountyPayoutCopy =
+    bountyMode === "SURVIVAL_ESCROW"
+      ? "Inside a Survival Escrow Local Bounty, rewards unlock in 30% / 35% / 35% survival stages."
+      : bountyMode === "QUICK_PLANTING"
+        ? "Inside a Quick Planting Local Bounty, rewards unlock once planting verification completes."
+        : null;
   const notifications = [
     "We will save this spot as the tree's location.",
     `${stake} operational points are set aside when you add this tree.`,
     `When your photo is confirmed, you get those points back, +${operationalPointsConfig.plantingRefill} points, and ${epochShareWeights.planting} planting shares. More shares follow at the 90-day check (+${epochShareWeights.survival90d}) and 1-year check (+${epochShareWeights.survival365d}).`,
-    "Inside a Local Bounty, this tree earns staged Pi payouts instead of reward shares.",
+    ...(bountyPayoutCopy ? [bountyPayoutCopy] : []),
     `Neighbors have 7 days to check the tree. If ${CUTOFF_VERIFICATIONS} of ${treeLogicConfig.maxNoOfTreeVerifications} agree, the check is done. If not, 3 of 5 trusted community reviewers decide on their own.`,
     "You cannot move a tree's location after you confirm it.",
   ];
@@ -103,8 +112,8 @@ const ConfirmTreeModal = ({
               {epochShareWeights.planting} planting shares
             </span>{" "}
             (+{epochShareWeights.survival90d} at 90 days, +
-            {epochShareWeights.survival365d} at 1 year). Inside a Local Bounty,
-            you earn staged Pi payouts instead.
+            {epochShareWeights.survival365d} at 1 year).
+            {bountyPayoutCopy ? ` ${bountyPayoutCopy}` : null}
           </p>
 
           <ul className="flex flex-col gap-2">

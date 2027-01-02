@@ -9,6 +9,7 @@ import {
 } from "@/config/rules";
 import { Prisma } from "@/generated/prisma/client";
 import { requireCaller } from "@/lib/auth";
+import { validateBountyTerritoryAgainstGrove } from "@/lib/groves/bounty-territory";
 import prisma from "@/lib/prisma";
 import { withSerializableRetry } from "@/lib/shared/prisma-errors";
 import {
@@ -114,7 +115,7 @@ export async function createBounty(params: CreateBountyInput) {
           if (groveId) {
             const grove = await tx.grove.findUnique({
               where: { id: groveId },
-              select: { id: true, sponsorUserId: true },
+              select: { id: true, sponsorUserId: true, h3Coverage: true },
             });
             if (!grove) {
               return { success: false as const, error: "Grove not found" };
@@ -128,6 +129,38 @@ export async function createBounty(params: CreateBountyInput) {
                 error: "You can only link Local Bounties to Groves you sponsor.",
               };
             }
+
+            const hasSelectedHexes =
+              Array.isArray(selectedH3Cells) && selectedH3Cells.length > 0;
+            const hasPolygonBoundary =
+              boundaryGeoJson !== undefined && boundaryGeoJson !== null;
+            const territoryValidation = validateBountyTerritoryAgainstGrove({
+              groveH3Coverage: Array.isArray(grove.h3Coverage)
+                ? grove.h3Coverage
+                : [],
+              territory:
+                hasSelectedHexes || hasPolygonBoundary
+                  ? {
+                      type: "h3",
+                      selectedH3Cells: hasSelectedHexes
+                        ? selectedH3Cells
+                        : geometry.h3Coverage,
+                    }
+                  : {
+                      type: "circle",
+                      centerLatitude: geometry.centerLatitude,
+                      centerLongitude: geometry.centerLongitude,
+                      radius: geometry.radius,
+                      coverageCells: geometry.h3Coverage,
+                    },
+            });
+            if (!territoryValidation.ok) {
+              return {
+                success: false as const,
+                error: territoryValidation.error,
+              };
+            }
+
             resolvedGroveId = grove.id;
           }
 

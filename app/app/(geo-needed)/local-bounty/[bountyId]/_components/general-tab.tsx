@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,8 +24,10 @@ import {
 } from "@/components/ui/card";
 import { env } from "@/env.mjs";
 import { getLocalBountyStatus } from "@/lib/app/status-mappers";
+import { evaluateBountyLocationEligibility } from "@/lib/local-bounty/location-eligibility";
 import { fromUtcCalendarDate } from "@/lib/validations/local-bounty/create";
 import { GetBountyHuntDetail } from "@/lib/validations/local-bounty/service";
+import { cn } from "@/lib/utils";
 import DeleteBountyModal from "./delete-bounty-modal";
 import DepositBountyModal from "./deposit-bounty-modal";
 import { EditGeneralInfo } from "./edit-general-info";
@@ -42,6 +45,14 @@ function isTimestampPast(value: Date | string): boolean {
 export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
   const { session, isPending: isSessionPending, accessToken } =
     useCurrentSession();
+  const {
+    state: {
+      latitude,
+      longitude,
+      loading: isLocationLoading,
+      error: locationError,
+    },
+  } = useCurrentLocation({ demand: "precise" });
   const [isEditing, setIsEditing] = useState(false);
 
   if (!bountyHunt) {
@@ -128,6 +139,27 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
   const totalBountyLabel = Number.isFinite(bountyHunt.totalBounty)
     ? bountyHunt.totalBounty
     : 0;
+  const hasLiveLocation = latitude !== null && longitude !== null;
+  const liveEligibility =
+    isActive && !isCreator && hasLiveLocation
+      ? evaluateBountyLocationEligibility({
+          lat: latitude,
+          lng: longitude,
+          centerLatitude: bountyHunt.centerLatitude,
+          centerLongitude: bountyHunt.centerLongitude,
+          radius: bountyHunt.radius,
+          boundaryGeoJson: bountyHunt.boundaryGeoJson ?? null,
+        })
+      : null;
+  const liveEligibilityLabel = liveEligibility
+    ? liveEligibility.withinBoundary
+      ? `Inside this Local Bounty · ${liveEligibility.distanceLabel} from center`
+      : `${liveEligibility.outsideDistanceLabel} outside this Local Bounty`
+    : isLocationLoading
+      ? "Checking your live location..."
+      : locationError
+        ? "Turn on location to check eligibility."
+        : "Waiting for your live location...";
 
   return (
     <div className="flex flex-col gap-4">
@@ -145,12 +177,27 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
             {hasActions ? (
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 {isActive && !isCreator ? (
-                  <Button asChild className="min-h-11 w-full sm:w-auto">
-                    <Link href={`/app/local-bounty/${bountyHunt.id}/hunt`}>
-                      <Sprout className="size-4" aria-hidden="true" />
-                      Plant Tree in Bounty
-                    </Link>
-                  </Button>
+                  <div className="flex flex-col gap-1.5 sm:items-end">
+                    <Button asChild className="min-h-11 w-full sm:w-auto">
+                      <Link href={`/app/local-bounty/${bountyHunt.id}/hunt`}>
+                        <Sprout className="size-4" aria-hidden="true" />
+                        Plant Tree in Bounty
+                      </Link>
+                    </Button>
+                    <p
+                      role="status"
+                      className={cn(
+                        "text-xs leading-relaxed tabular-nums",
+                        liveEligibility
+                          ? liveEligibility.withinBoundary
+                            ? "text-success"
+                            : "text-warning"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {liveEligibilityLabel}
+                    </p>
+                  </div>
                 ) : null}
                 {isActive || isUpcoming ? (
                   <Button
@@ -227,8 +274,8 @@ export function GeneralTab({ bountyHunt, onDraftUpdated }: GeneralTabProps) {
                 aria-hidden="true"
               />
               <p className="leading-relaxed text-foreground">
-                You created this Local Bounty, so you can track progress here
-                while other participants plant and check trees.
+                Sponsors cannot plant in their own Local Bounty. Track progress
+                here while other participants plant and check Trees.
               </p>
             </div>
           ) : null}
