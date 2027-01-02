@@ -26,6 +26,7 @@ const navSections = [
     links: [
       { href: "/", label: "Home" },
       { href: "/trees", label: "Trees Map" },
+      { href: "/groves", label: "Sponsor Groves" },
       { href: "/revenue-pots", label: "Pi Pools" },
       { href: "/donate", label: "Donate" },
     ],

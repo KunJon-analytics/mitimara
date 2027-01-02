@@ -8,6 +8,7 @@ import {
   Sprout,
 } from "lucide-react";
 
+import { adoptionConfig } from "@/config/rules";
 import {
   useDismissStarterChecklist,
   useSelectOnboardingRole,
@@ -45,8 +46,7 @@ const ROLE_OPTIONS: readonly RoleOption[] = [
     role: "SPONSOR",
     href: "/donate",
     title: "Fund Local Growth",
-    description:
-      "Apartment-friendly; back open 70/5/5/20 Pi pools or sponsor a local tree drive.",
+    description: `Apartment-friendly; adopt a verified tree (${adoptionConfig.treeMinPi}–${adoptionConfig.treeMaxPi} Pi) or neighborhood hex (${adoptionConfig.hexMinPi}–${adoptionConfig.hexMaxPi} Pi), back open 70/5/5/20 Pi pools, or run a Sponsor Grove.`,
     icon: HeartHandshake,
     secondaryHref: "/app/local-bounty",
     secondaryLabel: "Browse local tree drives",

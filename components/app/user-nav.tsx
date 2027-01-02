@@ -90,6 +90,9 @@ export function UserNav() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
+              <Link href="/app/groves">Sponsor Groves</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
               <Link href="/app/my-recommendations">Tree Recommendations</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>

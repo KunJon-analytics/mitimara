@@ -29,6 +29,7 @@ export function BountyNavTabs({ className }: { className?: string }) {
           },
         ]
       : []),
+    { href: "/app/groves", label: "Groves" },
   ];
 
   return (
