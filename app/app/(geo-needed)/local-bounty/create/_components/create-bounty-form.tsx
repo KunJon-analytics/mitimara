@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { Coins, Percent, Trees } from "lucide-react";
+import { toast } from "sonner";
 
 import { AuthGate } from "@/components/app/auth-gate";
 import {
@@ -40,16 +41,42 @@ function CreateBountyFormContent({ groveId }: { groveId?: string }) {
     error: grovesError,
   } = useMyGroves();
   const appliedInitialGroveRef = useRef<string | null>(null);
+  const missingGroveNotifiedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!groveId || isGrovesLoading) return;
+    if (!groveId) return;
+    setFormState((previous) =>
+      previous.selectedGroveId === groveId
+        ? previous
+        : { ...previous, selectedGroveId: groveId },
+    );
+  }, [groveId, setFormState]);
+
+  useEffect(() => {
+    if (!groveId || isGrovesLoading || grovesError) return;
     if (appliedInitialGroveRef.current === groveId) return;
-    appliedInitialGroveRef.current = groveId;
+
     const grove = groves.find((item) => item.id === groveId) ?? null;
+    if (!grove) {
+      appliedInitialGroveRef.current = groveId;
+      setFormState((previous) =>
+        applyGroveSelectionToFormState(previous, null),
+      );
+      if (missingGroveNotifiedRef.current !== groveId) {
+        missingGroveNotifiedRef.current = groveId;
+        toast.warning("Linked Grove unavailable", {
+          description:
+            "We could not find that Grove. Choose another Grove or leave this Local Bounty unlinked.",
+        });
+      }
+      return;
+    }
+
+    appliedInitialGroveRef.current = groveId;
     setFormState((previous) =>
       applyGroveSelectionToFormState(previous, grove),
     );
-  }, [groveId, groves, isGrovesLoading, setFormState]);
+  }, [groveId, groves, isGrovesLoading, grovesError, setFormState]);
 
   const hasLocation = latitude !== null && longitude !== null;
   const selectedGrove =

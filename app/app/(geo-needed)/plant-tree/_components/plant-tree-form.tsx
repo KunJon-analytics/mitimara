@@ -81,6 +81,7 @@ type RecommendedSite = {
 type PlantTreeFormProps = {
   localhunt?: LocalHunt;
   initialBountyId?: string;
+  initialBountyUnavailable?: boolean;
   initialSpecies?: string;
   recommendedCoordinates?: RecommendedSite;
 };
@@ -107,12 +108,15 @@ function FormSkeleton() {
 const PlantTreeForm = ({
   localhunt,
   initialBountyId,
+  initialBountyUnavailable = false,
   initialSpecies,
   recommendedCoordinates,
 }: PlantTreeFormProps) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isSubmitting, startTransition] = useTransition();
+  const [showBountyUnavailableNotice, setShowBountyUnavailableNotice] =
+    useState(initialBountyUnavailable);
   const [recommendedSpecies, setRecommendedSpecies] = useState<
     string | undefined
   >(() => {
@@ -412,6 +416,35 @@ const PlantTreeForm = ({
           </div>
         ) : null}
       </div>
+
+      {showBountyUnavailableNotice ? (
+        <Alert
+          variant="warning"
+          className="flex items-start justify-between gap-3 p-3"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              className="mt-0.5 size-4 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="flex min-w-0 flex-col gap-1">
+              <AlertTitle>Local Bounty unavailable</AlertTitle>
+              <AlertDescription className="text-xs leading-relaxed text-muted-foreground">
+                That Local Bounty is no longer active or eligible. You can
+                still plant in the open world or pick an active bounty below.
+              </AlertDescription>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowBountyUnavailableNotice(false)}
+            aria-label="Dismiss Local Bounty notice"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </Alert>
+      ) : null}
 
       {siteMismatch?.isMismatch ? (
         <div

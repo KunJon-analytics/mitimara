@@ -1,17 +1,19 @@
 import {
+  cellToChildren,
+  cellToChildrenSize,
   cellToParent,
   getResolution,
   isValidCell,
   latLngToCell,
 } from "h3-js";
 
-import { RES_ZONE } from "@/lib/geo/h3";
+import { RES_ZONE, circleToCoverageCells } from "@/lib/geo/h3";
 
 export const GROVE_HEX_OUTSIDE_ERROR =
   "All selected hexes must fall within your Grove's territory.";
 
 export const GROVE_LOCATION_OUTSIDE_ERROR =
-  "This Local Bounty's location is outside your Grove's territory.";
+  "This Local Bounty extends outside your Grove's territory. Reduce the radius or switch to hex territory mode to stay within your Grove.";
 
 export type BountyTerritoryKind =
   | Readonly<{
@@ -49,6 +51,18 @@ function toUniqueCellSet(cells: readonly string[] | null | undefined): Set<strin
   return result;
 }
 
+function toValidGroveCellSet(
+  cells: readonly string[] | null | undefined,
+): Set<string> {
+  const result = new Set<string>();
+  if (!Array.isArray(cells)) return result;
+  for (const cell of cells) {
+    if (typeof cell !== "string" || !isValidCell(cell)) continue;
+    result.add(cell);
+  }
+  return result;
+}
+
 function toValidCoverageCells(
   cells: readonly string[] | null | undefined,
 ): string[] {
@@ -69,45 +83,72 @@ function toValidCoverageCells(
   return result;
 }
 
-function coverageIntersectsGrove(
-  coverageCells: readonly string[],
+function isCellContainedInGrove(
+  cell: string,
   groveCells: ReadonlySet<string>,
 ): boolean {
-  if (coverageCells.length === 0 || groveCells.size === 0) return false;
+  if (groveCells.has(cell)) return true;
+  if (!isValidCell(cell)) return false;
 
-  const coverageSet = new Set(coverageCells);
-  const coverageResolutions = new Set<number>();
-  for (const cell of coverageCells) {
-    coverageResolutions.add(getResolution(cell));
-  }
-
+  const cellResolution = getResolution(cell);
   for (const groveCell of groveCells) {
-    if (!isValidCell(groveCell)) continue;
-    if (coverageSet.has(groveCell)) return true;
-
     const groveResolution = getResolution(groveCell);
-    for (const resolution of coverageResolutions) {
-      if (resolution >= groveResolution) continue;
-      const parent = cellToParent(groveCell, resolution);
-      if (coverageSet.has(parent)) return true;
+
+    if (cellResolution > groveResolution) {
+      if (cellToParent(cell, groveResolution) === groveCell) return true;
+      continue;
+    }
+
+    if (cellResolution < groveResolution) {
+      // "Every child at the Grove cell's resolution" cannot be present when
+      // the Grove set is smaller than the child count. Guard before expanding.
+      if (cellToChildrenSize(cell, groveResolution) > groveCells.size) {
+        continue;
+      }
+      const children = cellToChildren(cell, groveResolution);
+      if (children.every((child) => groveCells.has(child))) return true;
     }
   }
 
   return false;
 }
 
+function resolveCircleCoverageCells(
+  territory: Extract<BountyTerritoryKind, { type: "circle" }>,
+): string[] {
+  if (territory.coverageCells !== undefined) {
+    return toValidCoverageCells(territory.coverageCells);
+  }
+
+  try {
+    const result = circleToCoverageCells(
+      territory.centerLatitude,
+      territory.centerLongitude,
+      territory.radius,
+    );
+    return toValidCoverageCells(result.cells);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Validates that a Local Bounty's territory sits within a Grove's coverage.
  *
+ * - Invalid H3 strings in the Grove's stored coverage are ignored.
  * - Hex (H3) territories must be fully contained in the Grove's coverage.
- * - Radius territories must intersect the Grove's coverage via their center
- *   Res-8 cell or their radius coverage cells.
- * - A Grove with no coverage cells imposes no geographic restriction.
+ * - Radius territories must be fully contained in the Grove's coverage: the
+ *   center Res-8 cell and every coverage cell must fall inside the Grove.
+ * - Containment matches across H3 resolutions in both directions: a finer
+ *   bounty cell may sit inside a coarser Grove cell, while a coarser bounty
+ *   cell is accepted only when every child at the Grove cell's resolution is
+ *   present in the Grove.
+ * - A Grove with no valid coverage cells imposes no geographic restriction.
  */
 export function validateBountyTerritoryAgainstGrove(
   input: ValidateBountyTerritoryAgainstGroveInput,
 ): BountyTerritoryValidationResult {
-  const groveCells = toUniqueCellSet(input.groveH3Coverage);
+  const groveCells = toValidGroveCellSet(input.groveH3Coverage);
   if (groveCells.size === 0) {
     return { ok: true };
   }
@@ -115,7 +156,7 @@ export function validateBountyTerritoryAgainstGrove(
   if (input.territory.type === "h3") {
     const selectedCells = toUniqueCellSet(input.territory.selectedH3Cells);
     for (const cell of selectedCells) {
-      if (!groveCells.has(cell)) {
+      if (!isCellContainedInGrove(cell, groveCells)) {
         return {
           ok: false,
           error: GROVE_HEX_OUTSIDE_ERROR,
@@ -137,18 +178,32 @@ export function validateBountyTerritoryAgainstGrove(
     centerCell = null;
   }
 
-  if (centerCell && groveCells.has(centerCell)) {
-    return { ok: true };
+  if (!centerCell || !isCellContainedInGrove(centerCell, groveCells)) {
+    return {
+      ok: false,
+      error: GROVE_LOCATION_OUTSIDE_ERROR,
+      code: "location_outside_grove",
+    };
   }
 
-  const coverageCells = toValidCoverageCells(input.territory.coverageCells);
-  if (coverageIntersectsGrove(coverageCells, groveCells)) {
-    return { ok: true };
+  const coverageCells = resolveCircleCoverageCells(input.territory);
+  if (coverageCells.length === 0) {
+    return {
+      ok: false,
+      error: GROVE_LOCATION_OUTSIDE_ERROR,
+      code: "location_outside_grove",
+    };
   }
 
-  return {
-    ok: false,
-    error: GROVE_LOCATION_OUTSIDE_ERROR,
-    code: "location_outside_grove",
-  };
+  for (const cell of coverageCells) {
+    if (!isCellContainedInGrove(cell, groveCells)) {
+      return {
+        ok: false,
+        error: GROVE_LOCATION_OUTSIDE_ERROR,
+        code: "location_outside_grove",
+      };
+    }
+  }
+
+  return { ok: true };
 }

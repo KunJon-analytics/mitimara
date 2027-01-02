@@ -75,13 +75,17 @@ type BountyFormContextType = {
 
 type BountyFormProviderProps = {
   children: ReactNode;
+  initialGroveId?: string | null;
 };
 
 export const BountyFormContext = createContext<BountyFormContextType | null>(
   null,
 );
 
-export function BountyFormProvider({ children }: BountyFormProviderProps) {
+export function BountyFormProvider({
+  children,
+  initialGroveId = null,
+}: BountyFormProviderProps) {
   const {
     state: { latitude, longitude },
     isRefining,
@@ -100,7 +104,7 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
     territoryMode: "circle",
     selectedH3Cells: [],
     boundaryGeoJson: null,
-    selectedGroveId: null,
+    selectedGroveId: initialGroveId ?? null,
   }));
 
   const hasLatchedRef = useRef(false);

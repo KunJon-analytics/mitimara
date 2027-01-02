@@ -46,6 +46,7 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
         boundaryGeoJson: activeBounty.boundaryGeoJson ?? null,
       }
     : undefined;
+  const bountyUnavailable = Boolean(bountyId && !activeBounty);
 
   return (
     <div className="flex flex-col gap-6">
@@ -107,6 +108,7 @@ export default async function PlantTree({ searchParams }: PlantTreePageProps) {
         <PlantTreeForm
           localhunt={activeBountyWithBoundary}
           initialBountyId={bountyId}
+          initialBountyUnavailable={bountyUnavailable}
           initialSpecies={initialSpecies}
           recommendedCoordinates={recommendedCoordinates}
         />

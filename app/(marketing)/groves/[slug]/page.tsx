@@ -63,7 +63,16 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const grove = await getPublicGroveBySlug(slug);
+  let grove: Awaited<ReturnType<typeof getPublicGroveBySlug>>;
+  try {
+    grove = await getPublicGroveBySlug(slug);
+  } catch {
+    return {
+      ...defaultMetadata,
+      title: "Sponsor Grove | MitiMara",
+      robots: { index: false, follow: false },
+    };
+  }
 
   if (!grove || !grove.isPublic) {
     return {

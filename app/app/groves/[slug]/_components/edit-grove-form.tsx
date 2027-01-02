@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useState, useTransition, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import { Hexagon, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -127,6 +134,26 @@ function normalizeValues(values: GroveEditValues): GroveEditValues {
   };
 }
 
+function territorySignature(cells: readonly string[]) {
+  return cells.slice().sort().join(",");
+}
+
+function groveSyncKey(grove: GroveDetail) {
+  return [
+    grove.id,
+    grove.name,
+    grove.orgName ?? "",
+    grove.description ?? "",
+    grove.plantingTarget,
+    grove.isPublicExactPin ? "1" : "0",
+    grove.isPublic ? "1" : "0",
+    grove.centerLatitude,
+    grove.centerLongitude,
+    territorySignature(grove.h3Coverage),
+    grove.boundaryGeoJson ? JSON.stringify(grove.boundaryGeoJson) : "",
+  ].join("|");
+}
+
 function valuesEqual(current: GroveEditValues, baseline: GroveEditValues) {
   return (
     current.name === baseline.name &&
@@ -135,8 +162,8 @@ function valuesEqual(current: GroveEditValues, baseline: GroveEditValues) {
     current.plantingTarget === baseline.plantingTarget &&
     current.isPublicExactPin === baseline.isPublicExactPin &&
     current.isPublic === baseline.isPublic &&
-    current.territory.selectedH3Cells.slice().sort().join(",") ===
-      baseline.territory.selectedH3Cells.slice().sort().join(",")
+    territorySignature(current.territory.selectedH3Cells) ===
+      territorySignature(baseline.territory.selectedH3Cells)
   );
 }
 
@@ -158,10 +185,28 @@ export function EditGroveForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [isPending, startTransition] = useTransition();
 
-  const isDirty = !valuesEqual(
-    normalizeValues(values),
-    normalizeValues(baseline),
-  );
+  const normalizedValues = normalizeValues(values);
+  const normalizedBaseline = normalizeValues(baseline);
+  const isDirty = !valuesEqual(normalizedValues, normalizedBaseline);
+  const isTerritoryDirty =
+    territorySignature(values.territory.selectedH3Cells) !==
+    territorySignature(baseline.territory.selectedH3Cells);
+
+  const currentGroveKey = groveSyncKey(grove);
+  const syncedGroveKeyRef = useRef(currentGroveKey);
+
+  useEffect(() => {
+    if (currentGroveKey === syncedGroveKeyRef.current) return;
+    if (isDirty) return;
+    const nextValues = toFormValues(grove);
+    syncedGroveKeyRef.current = currentGroveKey;
+    queueMicrotask(() => {
+      setValues(nextValues);
+      setBaseline(nextValues);
+      setErrors({});
+    });
+  }, [currentGroveKey, grove, isDirty]);
+
   const territoryCellCount = values.territory.selectedH3Cells.length;
   const territoryAreaKm2 = getCellsTotalAreaKm2(
     values.territory.selectedH3Cells,
@@ -237,17 +282,24 @@ export function EditGroveForm({
             normalized.description.length > 0
               ? normalized.description
               : null,
-          h3Coverage: normalized.territory.selectedH3Cells,
-          boundaryGeoJson: normalized.territory.boundaryGeoJson,
-          centerLatitude: normalized.territory.centerLatitude,
-          centerLongitude: normalized.territory.centerLongitude,
           plantingTarget: target,
           isPublicExactPin: normalized.isPublicExactPin,
           isPublic: normalized.isPublic,
+          ...(isTerritoryDirty
+            ? {
+                h3Coverage: normalized.territory.selectedH3Cells,
+                boundaryGeoJson: normalized.territory.boundaryGeoJson,
+                centerLatitude: normalized.territory.centerLatitude,
+                centerLongitude: normalized.territory.centerLongitude,
+              }
+            : {}),
         });
         if (result.success) {
-          setValues(normalized);
-          setBaseline(normalized);
+          const savedValues = isTerritoryDirty
+            ? normalized
+            : { ...normalized, territory: values.territory };
+          setValues(savedValues);
+          setBaseline(savedValues);
           setErrors({});
           toast.success("Grove details saved");
           onSaved();
