@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Circle, Hexagon, LocateFixed, MapPin } from "lucide-react";
+import { Circle, Hexagon, LocateFixed, MapPin, RotateCcw } from "lucide-react";
 
 import {
   DynamicBountyTerritorySelector,
@@ -12,6 +13,11 @@ import {
 import type { BountyTerritorySelection } from "@/components/map/bounty-territory-selector";
 import useCurrentLocation from "@/components/providers/location-provider";
 import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/components/ui/field";
 import {
   Form,
   FormControl,
@@ -26,11 +32,37 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@/components/ui/segmented-control";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { GroveSummary } from "@/lib/groves/types";
+import {
+  buildGroveTerritoryPrefill,
+  normalizeGroveCoverageCells,
+} from "@/lib/groves/territory-prefill";
 import { formASchema } from "@/lib/validations/local-bounty/create";
 import { zodFormResolver } from "@/lib/zod-form-resolver";
-import useBountyForm, { type BountyTerritoryMode } from "./bounty-form-context";
+import useBountyForm, {
+  applyGroveSelectionToFormState,
+  type BountyTerritoryMode,
+} from "./bounty-form-context";
 
-export function FormA() {
+type FormAProps = {
+  groves?: GroveSummary[];
+  isGrovesLoading?: boolean;
+  grovesError?: boolean;
+};
+
+export function FormA({
+  groves = [],
+  isGrovesLoading = false,
+  grovesError = false,
+}: FormAProps) {
   const {
     formState,
     setFormState,
@@ -46,15 +78,51 @@ export function FormA() {
     radius,
     territoryMode,
     selectedH3Cells,
+    selectedGroveId,
   } = formState;
   const {
     state: { latitude: gpsLatitude, longitude: gpsLongitude },
   } = useCurrentLocation();
   const isHexMode = territoryMode === "h3";
-  const selectorCenter = {
-    lat: gpsLatitude ?? centerLatitude,
-    lng: gpsLongitude ?? centerLongitude,
-  };
+  const selectedGrove = useMemo(
+    () => groves.find((grove) => grove.id === selectedGroveId) ?? null,
+    [groves, selectedGroveId],
+  );
+  const selectedGrovePrefill = useMemo(
+    () => (selectedGrove ? buildGroveTerritoryPrefill(selectedGrove) : null),
+    [selectedGrove],
+  );
+  const groveCells = useMemo(
+    () =>
+      selectedGrove ? normalizeGroveCoverageCells(selectedGrove.h3Coverage) : [],
+    [selectedGrove],
+  );
+  const groveCellSet = useMemo(() => new Set(groveCells), [groveCells]);
+  const selectedCellSet = useMemo(
+    () => new Set(selectedH3Cells),
+    [selectedH3Cells],
+  );
+  const hasGroveCoverage = groveCells.length > 0;
+  const hasAllGroveCells =
+    hasGroveCoverage && groveCells.every((cell) => selectedCellSet.has(cell));
+  const selectedGroveCellCount = hasGroveCoverage
+    ? groveCells.filter((cell) => selectedCellSet.has(cell)).length
+    : 0;
+  const outsideGroveCells =
+    hasGroveCoverage && isHexMode
+      ? selectedH3Cells.filter((cell) => !groveCellSet.has(cell))
+      : [];
+  const showUseAllGroveCells = hasGroveCoverage && isHexMode && !hasAllGroveCells;
+  const selectorCenter =
+    selectedGrovePrefill && isHexMode
+      ? {
+          lat: selectedGrovePrefill.centerLatitude,
+          lng: selectedGrovePrefill.centerLongitude,
+        }
+      : {
+          lat: gpsLatitude ?? centerLatitude,
+          lng: gpsLongitude ?? centerLongitude,
+        };
 
   const form = useForm<z.infer<typeof formASchema>>({
     resolver: zodFormResolver(formASchema),
@@ -78,6 +146,10 @@ export function FormA() {
     form.setValue("centerLongitude", centerLongitude);
   }, [hasLocation, centerLatitude, centerLongitude, form]);
 
+  useEffect(() => {
+    form.setValue("radius", radius);
+  }, [radius, form]);
+
   const handleTerritoryModeChange = useCallback(
     (value: string) => {
       if (value !== "circle" && value !== "h3") return;
@@ -97,6 +169,39 @@ export function FormA() {
     },
     [gpsLatitude, gpsLongitude, setFormState],
   );
+
+  const handleGroveChange = useCallback(
+    (value: string) => {
+      const nextGrove =
+        value === "none"
+          ? null
+          : (groves.find((grove) => grove.id === value) ?? null);
+      const prefill = nextGrove
+        ? buildGroveTerritoryPrefill(nextGrove)
+        : null;
+      setFormState((prevState) =>
+        applyGroveSelectionToFormState(prevState, nextGrove),
+      );
+      if (prefill) {
+        form.setValue("centerLatitude", prefill.centerLatitude);
+        form.setValue("centerLongitude", prefill.centerLongitude);
+        form.setValue("radius", prefill.radius);
+      }
+    },
+    [form, groves, setFormState],
+  );
+
+  const handleUseAllGroveCells = useCallback(() => {
+    if (!selectedGrove) return;
+    const prefill = buildGroveTerritoryPrefill(selectedGrove);
+    if (!prefill) return;
+    setFormState((prevState) =>
+      applyGroveSelectionToFormState(prevState, selectedGrove),
+    );
+    form.setValue("centerLatitude", prefill.centerLatitude);
+    form.setValue("centerLongitude", prefill.centerLongitude);
+    form.setValue("radius", prefill.radius);
+  }, [form, selectedGrove, setFormState]);
 
   const handleTerritorySelection = useCallback(
     (selection: BountyTerritorySelection) => {
@@ -122,6 +227,12 @@ export function FormA() {
       });
       return;
     }
+    if (isHexMode && outsideGroveCells.length > 0) {
+      form.setError("radius", {
+        message: "All selected hexes must fall within your Grove's territory.",
+      });
+      return;
+    }
     setFormState((prevState) => ({
       ...prevState,
       ...values,
@@ -142,6 +253,73 @@ export function FormA() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+        <Field>
+          <FieldLabel htmlFor="bounty-grove-select">
+            Link to a Grove (optional)
+          </FieldLabel>
+          <Select
+            value={selectedGroveId ?? "none"}
+            onValueChange={handleGroveChange}
+            disabled={isGrovesLoading}
+          >
+            <SelectTrigger id="bounty-grove-select" className="min-h-11">
+              <SelectValue
+                placeholder={
+                  isGrovesLoading ? "Loading your Groves..." : "No linked Grove"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="none">No linked Grove</SelectItem>
+                {groves.map((grove) => {
+                  const cellCount = grove.h3Coverage.length;
+                  return (
+                    <SelectItem key={grove.id} value={grove.id}>
+                      {grove.name} · {cellCount}{" "}
+                      {cellCount === 1 ? "coverage cell" : "coverage cells"}
+                    </SelectItem>
+                  );
+                })}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          {grovesError ? (
+            <p role="alert" className="text-xs text-destructive">
+              Could not load your Groves. You can still create a Local Bounty
+              without linking one.
+            </p>
+          ) : !isGrovesLoading && groves.length === 0 ? (
+            <FieldDescription>
+              You do not own any Groves yet.{" "}
+              <Link
+                href="/app/groves/create"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                Create a Grove
+              </Link>{" "}
+              or leave this Local Bounty unlinked.
+            </FieldDescription>
+          ) : selectedGrove ? (
+            <FieldDescription>
+              Linked to{" "}
+              <span className="font-medium text-foreground">
+                {selectedGrove.name}
+              </span>{" "}
+              ({selectedGrove.h3Coverage.length}{" "}
+              {selectedGrove.h3Coverage.length === 1
+                ? "coverage cell"
+                : "coverage cells"}
+              ). Bounty hexes must stay inside this Grove&apos;s territory.
+            </FieldDescription>
+          ) : (
+            <FieldDescription>
+              Link this Local Bounty to one of your Groves to keep it in the
+              Grove&apos;s ledger and prefill its territory.
+            </FieldDescription>
+          )}
+        </Field>
+
         <div className="flex flex-col gap-2">
           <p
             id="territory-mode-label"
@@ -205,9 +383,38 @@ export function FormA() {
                   selectedCells={selectedH3Cells}
                   onSelectionChange={handleTerritorySelection}
                 />
+                {hasGroveCoverage ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    <span className="tabular-nums">
+                      {selectedGroveCellCount} of {groveCells.length} Grove{" "}
+                      {groveCells.length === 1 ? "cell" : "cells"} selected
+                      {selectedH3Cells.length > selectedGroveCellCount
+                        ? ` · ${selectedH3Cells.length - selectedGroveCellCount} outside Grove`
+                        : ""}
+                    </span>
+                    {showUseAllGroveCells ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 shrink-0 gap-1.5"
+                        onClick={handleUseAllGroveCells}
+                      >
+                        <RotateCcw className="size-4" aria-hidden="true" />
+                        Use all Grove cells
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
                 {selectedH3Cells.length < 1 ? (
                   <p role="alert" className="text-xs text-destructive">
                     Select at least one hex to continue.
+                  </p>
+                ) : null}
+                {outsideGroveCells.length > 0 ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    All selected hexes must fall within{" "}
+                    {selectedGrove?.name ?? "your Grove"}&apos;s territory.
                   </p>
                 ) : null}
               </>
@@ -268,7 +475,9 @@ export function FormA() {
             type="submit"
             className="min-h-11 w-full sm:w-auto"
             disabled={
-              !hasLocation || (isHexMode && selectedH3Cells.length < 1)
+              !hasLocation ||
+              (isHexMode && selectedH3Cells.length < 1) ||
+              (isHexMode && outsideGroveCells.length > 0)
             }
           >
             Next

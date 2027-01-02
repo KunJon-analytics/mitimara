@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -12,10 +13,12 @@ import { toast } from "sonner";
 
 import { claimOperationalRefill } from "@/actions/rewards/claim-operational-refill";
 import { AuthGate } from "@/components/app/auth-gate";
+import { InfoDrawer } from "@/components/app/info-surface";
 import { ErrorStateCard } from "@/components/app/operate-primitives";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { epochEconomyConfig } from "@/config/rules";
 import useEpochRewards from "@/hooks/queries/use-epoch-rewards";
 import { AccountCard } from "./account-card";
 import { AdoptionBonusClaims } from "./adoption-bonus-claims";
@@ -266,6 +269,65 @@ export default function RewardsDashboard() {
 
         return (
     <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Reward cycle #{data.epoch?.epochNumber ?? "next"} pays out after{" "}
+          {epochEconomyConfig.epochDurationDays} days.
+        </p>
+        <InfoDrawer
+          title="How reward cycles work"
+          description="The 28-day cycle rules, payout caps, claim window, and stranded payout recovery."
+          triggerLabel="How reward cycles work"
+          triggerAriaLabel="How reward cycles work"
+          triggerVariant="outline"
+          triggerSize="sm"
+        >
+          <h2>28-day cycles</h2>
+          <p>
+            Each reward cycle lasts {epochEconomyConfig.epochDurationDays}{" "}
+            days. When it closes, up to{" "}
+            {Math.round(epochEconomyConfig.potReleaseFraction * 100)}% of each
+            active pool (minimum {epochEconomyConfig.minActivePotPi} Pi) is
+            shared across planters, verifiers, reporters, and referrers.
+          </p>
+          <h2>Payout caps</h2>
+          <ul>
+            <li>
+              Per-share ceilings: π{" "}
+              {epochEconomyConfig.maxPiPerShare.WORK} per Work share, π{" "}
+              {epochEconomyConfig.maxPiPerShare.POLICING} per Reports share,
+              and π {epochEconomyConfig.maxPiPerShare.REFERRAL} per Referral
+              share.
+            </li>
+            <li>
+              Concentration cap: one person can earn at most{" "}
+              {Math.round(epochEconomyConfig.workConcentrationCap * 100)}% of
+              the Work pool once there are{" "}
+              {epochEconomyConfig.workConcentrationMinEarners} or more earners.
+            </li>
+          </ul>
+          <h2>Claim window</h2>
+          <p>
+            Payouts below the π {epochEconomyConfig.minClaimPi} minimum roll
+            over as shares into the next cycle. Claimable Pi can be collected
+            for {epochEconomyConfig.claimExpiryDays} days; unclaimed payouts
+            return to their open pool.
+          </p>
+          <h2>Stranded payouts</h2>
+          <p>
+            If a claim does not start a Pi payment within{" "}
+            {epochEconomyConfig.claimReconcileGraceMinutes} minutes, it
+            recovers automatically: it retries while still inside the{" "}
+            {epochEconomyConfig.claimExpiryDays}-day window, or returns to the
+            pool once expired.
+          </p>
+          <p>
+            <Link href="/docs/points-and-rewards">
+              Read the Points and rewards rules
+            </Link>
+          </p>
+        </InfoDrawer>
+      </div>
       {claimFeedback ? (
         <div
           role={claimFeedback.tone === "success" ? "status" : "alert"}

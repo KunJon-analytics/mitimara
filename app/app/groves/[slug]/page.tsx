@@ -1,4 +1,5 @@
 import { env } from "@/env.mjs";
+import { isStagingRuntime } from "@/lib/seo/environment";
 import { SponsorGroveDashboard } from "./_components/sponsor-grove-dashboard";
 
 type GroveDashboardPageProps = {
@@ -10,5 +11,12 @@ export default async function GroveDashboardPage({
 }: GroveDashboardPageProps) {
   const { slug } = await params;
   const baseUrl = env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
-  return <SponsorGroveDashboard slug={slug} baseUrl={baseUrl} />;
+  const isStaging = isStagingRuntime();
+  return (
+    <SponsorGroveDashboard
+      slug={slug}
+      baseUrl={baseUrl}
+      isStaging={isStaging}
+    />
+  );
 }

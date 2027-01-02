@@ -140,6 +140,7 @@ export function createInMemoryWorkersV2Store(
     },
     now: Date,
     mediaId?: string,
+    expectedAttempt?: number,
   ): Promise<MilestoneScreenApplyResult> {
     return state.runSerializable<MilestoneScreenApplyResult>(
       () => {
@@ -164,8 +165,16 @@ export function createInMemoryWorkersV2Store(
         if (!matchingImage) {
           return { outcome: "ignored" };
         }
+        if (
+          expectedAttempt !== undefined &&
+          (milestone.aiAttempts ?? 0) !== expectedAttempt
+        ) {
+          return { outcome: "ignored" };
+        }
 
         let outcome: MilestoneScreenApplyResult["outcome"];
+        let nextAttempt: number | undefined;
+        let nextRetryAt: Date | undefined;
         let nextMilestone: InMemoryTreeMilestone = {
           ...milestone,
           aiVerdict: result.verdict,
@@ -202,12 +211,16 @@ export function createInMemoryWorkersV2Store(
             };
           } else {
             outcome = "ai_pending_retry";
+            nextAttempt = nextAttempts;
+            nextRetryAt = cloneDate(
+              new Date(now.getTime() + retryDelayMs),
+            );
             nextMilestone = {
               ...nextMilestone,
               status: "AI_PENDING_RETRY",
               aiAttempts: nextAttempts,
               aiVerdict: "ERROR",
-              aiNextRetryAt: new Date(now.getTime() + retryDelayMs),
+              aiNextRetryAt: cloneDate(nextRetryAt),
               rejectedAt: null,
             };
           }
@@ -257,7 +270,28 @@ export function createInMemoryWorkersV2Store(
           status: nextTreeStatus,
           updatedAt: cloneDate(now),
         });
-        return { outcome };
+        // Mirror listDueAiScreenings' canonical media selection (first IMAGE
+        // by id asc) so sleep-retry and cron-retry emit the same event key.
+        const retryMediaId = [...state.media.values()]
+          .filter(
+            (item) =>
+              item.milestoneId === milestone.id &&
+              item.type === "IMAGE" &&
+              item.url.length > 0,
+          )
+          .sort((a, b) => a.id.localeCompare(b.id))[0]?.id ?? mediaId;
+        return {
+          outcome,
+          ...(outcome === "ai_pending_retry" &&
+          nextAttempt !== undefined &&
+          nextRetryAt !== undefined
+            ? {
+                nextAttempt,
+                nextRetryAt: cloneDate(nextRetryAt),
+                ...(retryMediaId !== undefined ? { retryMediaId } : {}),
+              }
+            : {}),
+        };
       },
       () => true,
     );

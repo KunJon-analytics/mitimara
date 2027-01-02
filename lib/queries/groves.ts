@@ -468,9 +468,13 @@ function normalizeGroveRow(
     trees.push(mapped);
   }
   const bounties: GroveAuditPackBounty[] = [];
+  const seenBountyIds = new Set<string>();
   for (const rawBounty of normalizeBounties(row.bounties)) {
     const mapped = mapAuditBounty(rawBounty);
-    if (mapped) bounties.push(mapped);
+    if (mapped && !seenBountyIds.has(mapped.id)) {
+      seenBountyIds.add(mapped.id);
+      bounties.push(mapped);
+    }
   }
   const metrics = computeGroveMetrics({ h3Coverage, trees, bounties });
   const rawCenterLatitude = toFiniteNumber(row.centerLatitude);
@@ -535,11 +539,18 @@ function toSummary(grove: NormalizedGrove): GroveSummary {
 
 function toDetail(grove: NormalizedGrove): GroveDetail {
   const linkedBounties = mapLinkedBounties(grove.bounties);
+  const seenRolloverIds = new Set<string>();
+  const rolloverBounties: GroveLinkedBounty[] = [];
+  for (const bounty of linkedBounties) {
+    if (!bounty.isRollover || seenRolloverIds.has(bounty.id)) continue;
+    seenRolloverIds.add(bounty.id);
+    rolloverBounties.push(bounty);
+  }
   return {
     ...toSummary(grove),
     trees: mapPublicTreeItems(grove.trees, grove.createdAt),
     linkedBounties,
-    rolloverBounties: linkedBounties.filter((bounty) => bounty.isRollover),
+    rolloverBounties,
   };
 }
 
@@ -674,6 +685,7 @@ export async function queryGroveAuditPackBySlug(
   db: GroveQueryDb,
   slug: string,
   generatedAt: Date = new Date(),
+  options: { readonly isTestnet?: boolean } = {},
 ): Promise<GroveAuditPackQueryResult | null> {
   const trimmed = slug.trim();
   if (!trimmed) return null;
@@ -703,6 +715,7 @@ export async function queryGroveAuditPackBySlug(
     trees: grove.trees,
     bounties: grove.bounties,
     generatedAt,
+    isTestnet: options.isTestnet === true,
   });
   return {
     isPublic: grove.isPublic,

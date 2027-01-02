@@ -100,7 +100,7 @@ export function AdoptionDiscovery() {
               size="lg"
               className="min-h-11 w-full sm:w-auto sm:self-start"
             >
-              <Link href="/trees?view=map&zoom=10">
+              <Link href="/trees?view=map&mode=adopt-hex">
                 <span className="tabular-nums">
                   Adopt a Neighborhood Hex ({hexRange})
                 </span>

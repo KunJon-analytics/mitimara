@@ -17,6 +17,10 @@ import useCurrentLocation from "@/components/providers/location-provider";
 import useCurrentSession from "@/components/providers/session-provider";
 import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
 import {
+  buildGroveTerritoryPrefill,
+  type GroveTerritorySource,
+} from "@/lib/groves/territory-prefill";
+import {
   CreateBountySchema,
   FormStep,
   getCreateDefaultValues,
@@ -28,7 +32,36 @@ export type BountyFormState = CreateBountySchema & {
   territoryMode: BountyTerritoryMode;
   selectedH3Cells: string[];
   boundaryGeoJson: BountyBoundaryGeoJson | null;
+  selectedGroveId: string | null;
 };
+
+export type GroveSelectionSource = GroveTerritorySource &
+  Readonly<{ id: string }>;
+
+export function applyGroveSelectionToFormState(
+  previous: BountyFormState,
+  grove: GroveSelectionSource | null,
+): BountyFormState {
+  if (!grove) {
+    return { ...previous, selectedGroveId: null };
+  }
+
+  const prefill = buildGroveTerritoryPrefill(grove);
+  if (!prefill) {
+    return { ...previous, selectedGroveId: grove.id };
+  }
+
+  return {
+    ...previous,
+    selectedGroveId: grove.id,
+    territoryMode: "h3",
+    selectedH3Cells: prefill.selectedH3Cells,
+    boundaryGeoJson: prefill.boundaryGeoJson,
+    centerLatitude: prefill.centerLatitude,
+    centerLongitude: prefill.centerLongitude,
+    radius: prefill.radius,
+  };
+}
 
 type BountyFormContextType = {
   formState: BountyFormState;
@@ -42,13 +75,17 @@ type BountyFormContextType = {
 
 type BountyFormProviderProps = {
   children: ReactNode;
+  initialGroveId?: string | null;
 };
 
 export const BountyFormContext = createContext<BountyFormContextType | null>(
   null,
 );
 
-export function BountyFormProvider({ children }: BountyFormProviderProps) {
+export function BountyFormProvider({
+  children,
+  initialGroveId = null,
+}: BountyFormProviderProps) {
   const {
     state: { latitude, longitude },
     isRefining,
@@ -67,6 +104,7 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
     territoryMode: "circle",
     selectedH3Cells: [],
     boundaryGeoJson: null,
+    selectedGroveId: initialGroveId ?? null,
   }));
 
   const hasLatchedRef = useRef(false);
@@ -88,11 +126,20 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
     const initialLongitude = longitude;
     queueMicrotask(() => {
       if (!mountedRef.current) return;
-      setFormState((previous) => ({
-        ...previous,
-        centerLatitude: initialLatitude,
-        centerLongitude: initialLongitude,
-      }));
+      setFormState((previous) => {
+        if (
+          previous.territoryMode === "h3" &&
+          (previous.selectedGroveId !== null ||
+            previous.selectedH3Cells.length > 0)
+        ) {
+          return previous;
+        }
+        return {
+          ...previous,
+          centerLatitude: initialLatitude,
+          centerLongitude: initialLongitude,
+        };
+      });
     });
   }, [latitude, longitude]);
 
@@ -105,9 +152,6 @@ export function BountyFormProvider({ children }: BountyFormProviderProps) {
           ...previous,
           centerLatitude: coords.latitude,
           centerLongitude: coords.longitude,
-          ...(previous.territoryMode === "h3"
-            ? { selectedH3Cells: [], boundaryGeoJson: null }
-            : {}),
         }));
       })
       .catch(() => {

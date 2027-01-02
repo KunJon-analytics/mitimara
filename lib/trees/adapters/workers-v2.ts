@@ -164,6 +164,7 @@ export function createWorkersV2Store(
     },
     now: Date,
     mediaId?: string,
+    expectedAttempt?: number,
   ): Promise<MilestoneScreenApplyResult> {
     return runSerializable<MilestoneScreenApplyResult>(async (tx) => {
       const milestone = await tx.treeMilestone.findUnique({
@@ -174,6 +175,14 @@ export function createWorkersV2Store(
           status: true,
           openedLocalAt: true,
           aiAttempts: true,
+          // Same selection rule as listDueAiScreenings (first IMAGE by id asc)
+          // so sleep-retry and cron-retry share the same idempotency key.
+          media: {
+            where: { type: "IMAGE" },
+            orderBy: { id: "asc" },
+            take: 1,
+            select: { id: true },
+          },
           tree: {
             select: {
               id: true,
@@ -201,6 +210,12 @@ export function createWorkersV2Store(
       if (matchingImages === 0) {
         return { outcome: "ignored" };
       }
+      if (
+        expectedAttempt !== undefined &&
+        (milestone.aiAttempts ?? 0) !== expectedAttempt
+      ) {
+        return { outcome: "ignored" };
+      }
 
       const data: Prisma.TreeMilestoneUpdateManyMutationInput = {
         aiVerdict: result.verdict,
@@ -209,6 +224,8 @@ export function createWorkersV2Store(
         updatedAt: now,
       };
       let outcome: MilestoneScreenApplyResult["outcome"];
+      let nextAttempt: number | undefined;
+      let nextRetryAt: Date | undefined;
       const planterFlaggedUntil =
         milestone.tree.planter?.collusionFlaggedUntil ?? null;
       const planterCollusionFlagged =
@@ -236,10 +253,12 @@ export function createWorkersV2Store(
           data.rejectedAt = null;
         } else {
           outcome = "ai_pending_retry";
+          nextAttempt = nextAttempts;
+          nextRetryAt = new Date(now.getTime() + retryDelayMs);
           data.status = "AI_PENDING_RETRY";
           data.aiAttempts = nextAttempts;
           data.aiVerdict = "ERROR";
-          data.aiNextRetryAt = new Date(now.getTime() + retryDelayMs);
+          data.aiNextRetryAt = nextRetryAt;
           data.rejectedAt = null;
         }
       } else if (route === "OPEN_JURY") {
@@ -275,6 +294,7 @@ export function createWorkersV2Store(
         where: {
           id: milestone.id,
           status: { in: ["AI_SCREENING", "AI_PENDING_RETRY"] },
+          aiAttempts: milestone.aiAttempts,
         },
         data,
       });
@@ -296,7 +316,19 @@ export function createWorkersV2Store(
         where: { id: milestone.tree.id },
         data: { status: nextTreeStatus, updatedAt: now },
       });
-      return { outcome };
+      const retryMediaId = milestone.media?.[0]?.id ?? mediaId;
+      return {
+        outcome,
+        ...(outcome === "ai_pending_retry" &&
+        nextAttempt !== undefined &&
+        nextRetryAt !== undefined
+          ? {
+              nextAttempt,
+              nextRetryAt,
+              ...(retryMediaId !== undefined ? { retryMediaId } : {}),
+            }
+          : {}),
+      };
     });
   }
 

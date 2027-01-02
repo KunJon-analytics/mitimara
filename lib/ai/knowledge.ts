@@ -95,12 +95,12 @@ ${siteConfig.name} is live on Pi Mainnet${countryPhrase}. Release 1 (Verificatio
 
 ## Revenue Pots and Live Inbound Pi
 
-One-time donations and ${subscriptionConfig.fee} Pi Supporter subscriptions split 100% across the four public Revenue Pots: ${potSplit}.
+One-time donations and one-time ${subscriptionConfig.fee} Pi Supporter payments split 100% across the four public Revenue Pots: ${potSplit}.
 
 There are five live inbound Pi flows on Pi Mainnet:
 
 1. Donations via /donate. Donations do not grant operational points.
-2. ${subscriptionConfig.fee} Pi Supporter subscriptions. The ${subscriptionConfig.fee} Pi Supporter subscription grants +${subscriptionConfig.userPointsPerPi} operational points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI Tree Recommendations, with 0 Epoch Shares.
+2. ${subscriptionConfig.fee} Pi Supporter payments. A one-time ${subscriptionConfig.fee} Pi Supporter payment grants +${subscriptionConfig.userPointsPerPi} operational points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status (no auto-renewal), and ${operationalPointsConfig.supporterFreeAiRecs} free AI Tree Recommendations, with 0 Epoch Shares.
 3. Local Bounty deposits. A ${percent(localBountyLogicConfig.tax)} deposit tax routes into the Revenue Pots, and the remaining ${percent(1 - localBountyLogicConfig.tax)} net escrow funds bounty payouts.
 4. Adopt-a-Tree payments. ${treePotPct} routes to the Revenue Pots and ${treeEscrowPct} funds the planter survival bonus.
 5. Adopt-a-Hex payments. ${hexPotPct} routes to the Revenue Pots.
@@ -209,7 +209,7 @@ function interpolatePlaceholders(content: string): string {
 
 function cleanMarkdownDocument(body: string): string {
   return interpolatePlaceholders(body)
-    .replace(/<[A-Z][A-Za-z0-9]*(?:\s[^<>]*)?\/>/g, "")
+    .replace(/<\/?[A-Z][A-Za-z0-9]*(?:\s[^<>]*)?\/?>/g, "")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

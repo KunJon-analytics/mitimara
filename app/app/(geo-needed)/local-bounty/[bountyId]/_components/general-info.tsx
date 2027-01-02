@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   Calendar,
@@ -9,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { StatusBadge } from "@/components/app/operate-primitives";
+import { useGroveHref } from "@/components/groves/use-grove-href";
 import { formatDate, formatPi } from "@/lib/app/format";
 import {
   localBountyLogicConfig,
@@ -36,6 +39,8 @@ const TRANCHE_STAGES: ReadonlyArray<{
 ];
 
 export function GeneralInfo({ localHunt }: GeneralInfoProps) {
+  const groveHref = useGroveHref(localHunt?.grove);
+
   if (!localHunt) {
     return null;
   }
@@ -87,6 +92,23 @@ export function GeneralInfo({ localHunt }: GeneralInfoProps) {
             {localHunt.location ? (
               <dd className="mt-0.5 break-words text-xs text-muted-foreground">
                 {localHunt.location}
+              </dd>
+            ) : null}
+            {localHunt.grove ? (
+              <dd className="mt-0.5 break-words text-xs text-muted-foreground">
+                Grove:{" "}
+                {groveHref ? (
+                  <Link
+                    href={groveHref}
+                    className="font-medium text-foreground underline underline-offset-2"
+                  >
+                    {localHunt.grove.name}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-foreground">
+                    {localHunt.grove.name}
+                  </span>
+                )}
               </dd>
             ) : null}
           </div>

@@ -53,6 +53,10 @@ import { createBounty } from "@/actions/local-bounty/create-bounty";
 import { updateBountyHunt } from "@/actions/local-bounty/update-bounty";
 import { localBountyLogicConfig } from "@/config/rules";
 import {
+  GROVE_HEX_OUTSIDE_ERROR,
+  GROVE_LOCATION_OUTSIDE_ERROR,
+} from "@/lib/groves/bounty-territory";
+import {
   cellsToGeoJsonBoundary,
   circleToCoverageCells,
   computeGeoJsonBoundsSummary,
@@ -486,5 +490,66 @@ describe("updateBountyHunt H3 territory preservation", () => {
     expect(data?.boundaryGeoJson).toBe(Prisma.DbNull);
     expect(data?.h3Coverage).toEqual(expectedCircle.cells);
     expect(data?.h3Resolution).toBe(RES_ZONE);
+  });
+
+  it("rejects geometry edits that leave the linked Grove territory", async () => {
+    const groveCells = getZoneGridCells(CENTER.latitude, CENTER.longitude, 1);
+    const outsideCell = getZoneGridCells(
+      CENTER.latitude + 0.5,
+      CENTER.longitude + 0.5,
+      0,
+    )[0]!;
+
+    mocks.localBountyFindUnique.mockResolvedValue({
+      id: "bounty-1",
+      creatorId: CALLER.id,
+      paymentId: null,
+      mode: "QUICK_PLANTING",
+      centerLatitude: CENTER.latitude,
+      centerLongitude: CENTER.longitude,
+      radius: 1,
+      boundaryGeoJson: null,
+      groveId: "grove-1",
+      grove: { h3Coverage: groveCells },
+    });
+    mocks.paymentFindFirst.mockResolvedValue(null);
+    mocks.treeCount.mockResolvedValue(0);
+    mocks.localBountyUpdateMany.mockResolvedValue({ count: 1 });
+
+    const movedCircle = await updateBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 5,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+      radius: 1,
+      centerLatitude: CENTER.latitude + 0.5,
+      centerLongitude: CENTER.longitude + 0.5,
+    });
+    expect(movedCircle).toEqual({
+      success: false,
+      error: GROVE_LOCATION_OUTSIDE_ERROR,
+    });
+
+    const outsideHexEdit = await updateBountyHunt({
+      accessToken: "tok-1",
+      id: "bounty-1",
+      title: "Park cleanup",
+      description: "Plant trees together",
+      totalBounty: 5,
+      startDate: new Date(Date.now() + 60_000),
+      endDate: new Date(Date.now() + 86_400_000),
+      radius: 1,
+      centerLatitude: CENTER.latitude,
+      centerLongitude: CENTER.longitude,
+      selectedH3Cells: [outsideCell],
+    });
+    expect(outsideHexEdit).toEqual({
+      success: false,
+      error: GROVE_HEX_OUTSIDE_ERROR,
+    });
+    expect(mocks.localBountyUpdateMany).not.toHaveBeenCalled();
   });
 });

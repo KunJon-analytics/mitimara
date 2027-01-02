@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { CheckCircle2, Circle, X } from "lucide-react";
 
+import { InfoPopover } from "@/components/app/info-surface";
 import {
   useDismissStarterChecklist,
   useMarkOnboardingExplored,
@@ -108,21 +109,27 @@ export default function StarterChecklist({
                 />
               )}
               <div className="flex min-w-0 flex-col gap-1">
-                <span
-                  className={cn(
-                    "text-sm leading-relaxed",
-                    step.completed
-                      ? "text-muted-foreground"
-                      : "font-medium text-foreground",
-                  )}
-                >
-                  {step.label}
-                </span>
-                {step.hint && !step.completed ? (
-                  <span className="text-xs leading-relaxed text-muted-foreground">
-                    {step.hint}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "text-sm leading-relaxed",
+                      step.completed
+                        ? "text-muted-foreground"
+                        : "font-medium text-foreground",
+                    )}
+                  >
+                    {step.label}
                   </span>
-                ) : null}
+                  {step.hint ? (
+                    <InfoPopover
+                      label={`More about: ${step.label}`}
+                      title={step.label}
+                      align="start"
+                    >
+                      <p>{step.hint}</p>
+                    </InfoPopover>
+                  ) : null}
+                </div>
               </div>
             </div>
             {step.href ? (

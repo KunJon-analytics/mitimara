@@ -1,6 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
+import { InfoPopover } from "@/components/app/info-surface";
 import { StatusBadge } from "@/components/app/operate-primitives";
 import type { TrustTier } from "@/generated/prisma/enums";
 import { trustTierConfig } from "@/config/rules";
@@ -14,6 +16,7 @@ type TrustGateProps = {
   description: string;
   trustTier: TrustTier;
   trustScore: number;
+  info?: ReactNode;
 };
 
 const TrustGate = ({
@@ -21,6 +24,7 @@ const TrustGate = ({
   description,
   trustTier,
   trustScore,
+  info,
 }: TrustGateProps) => {
   const required = trustTierConfig.tiers.STEWARD.minScore;
   const progress = Math.min(100, Math.max(0, Math.round((trustScore / required) * 100)));
@@ -35,9 +39,29 @@ const TrustGate = ({
           <Lock className="size-5" />
         </span>
         <div className="flex flex-col min-w-0 gap-1.5">
-          <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
-            {title}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
+              {title}
+            </h2>
+            <InfoPopover
+              label={`${title} quorum and trust tier rules`}
+              title={`${title} rules`}
+              align="start"
+            >
+              {info}
+              <p>
+                Opens at Steward ({required} Trust Score plus a record of
+                accurate checks). Guardian is the highest level. Read the{" "}
+                <Link
+                  href="/docs/verification-and-survival"
+                  className="font-medium text-foreground underline underline-offset-2"
+                >
+                  trust level rules
+                </Link>
+                .
+              </p>
+            </InfoPopover>
+          </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
@@ -68,17 +92,6 @@ const TrustGate = ({
         >
           <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Opens at Steward ({required} Trust Score plus a record of accurate
-          checks). Guardian is the highest level. Read the{" "}
-          <Link
-            href="/docs/verification-and-survival"
-            className="font-medium text-foreground underline underline-offset-2"
-          >
-            trust level rules
-          </Link>
-          .
-        </p>
       </div>
     </section>
   );

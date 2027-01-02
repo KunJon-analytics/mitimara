@@ -49,71 +49,56 @@ describe("sign-cloudinary-params route wiring", () => {
   });
 });
 
-type DeleteWorkerCase = Readonly<{
-  file: string;
-  exportName: string;
-  id: string;
-  trigger: string;
-}>;
-
-const deleteWorkerCases: readonly DeleteWorkerCase[] = [
-  {
-    file: "inngest/functions/media/delete-file.ts",
-    exportName: "deleteMediaFile",
-    id: "delete-media-file",
-    trigger: "media/file.delete",
-  },
-  {
-    file: "inngest/functions/cloudinary/delete-file.ts",
-    exportName: "deleteCloudinaryFile",
-    id: "delete-cloudinary-file",
-    trigger: "cloudinary/file.delete",
-  },
-  {
-    file: "inngest/functions/uploadthing/delete-file.ts",
-    exportName: "deleteUploadThingFile",
-    id: "delete-uploadthing-file",
-    trigger: "uploadthing/file.delete",
-  },
-];
-
 describe("media inngest delete workers wiring", () => {
-  it.each(deleteWorkerCases)(
-    "$file exports $exportName on $trigger and delegates to mediaWorkers.deleteFile",
-    (worker) => {
-      const source = readSource(worker.file);
+  it("consolidates all media delete events in one media worker function", () => {
+    const source = readSource("inngest/functions/media/delete-file.ts");
 
-      expect(source).toContain(`export const ${worker.exportName}`);
-      expect(source).toContain(`id: "${worker.id}"`);
-      expect(source).toContain(`event: "${worker.trigger}"`);
-      expect(source).toContain("mediaWorkers.deleteFile(");
-      expect(source).toMatch(/from\s+["']@\/lib\/media["']/);
+    expect(source).toContain("export const deleteMediaFile");
+    expect(source).toContain('id: "delete-media-file"');
+    expect(source).toContain('{ event: "media/file.delete" }');
+    expect(source).toContain('{ event: "uploadthing/file.delete" }');
+    expect(source).toContain('{ event: "cloudinary/file.delete" }');
+    expect(source).toContain("mediaWorkers.deleteFile(");
+    expect(source).toMatch(/from\s+["']@\/lib\/media["']/);
 
-      const imports = importSources(source);
-      expect(
-        imports.filter((item) =>
-          /^cloudinary(?:\/|$)|^uploadthing(?:\/|$)|^@\/env\.mjs$|^@\/lib\/prisma$/.test(
-            item,
-          ),
+    const imports = importSources(source);
+    expect(
+      imports.filter((item) =>
+        /^cloudinary(?:\/|$)|^uploadthing(?:\/|$)|^@\/env\.mjs$|^@\/lib\/prisma$/.test(
+          item,
         ),
-      ).toEqual([]);
-      expect(source).not.toMatch(/@\/lib\/uploadthing\/server/);
-      expect(source).not.toMatch(/cloudinary\.config|api_sign_request/);
-      expect(source).not.toMatch(/\bprisma\./);
-    },
-  );
+      ),
+    ).toEqual([]);
+    expect(source).not.toMatch(/@\/lib\/uploadthing\/server/);
+    expect(source).not.toMatch(/cloudinary\.config|api_sign_request/);
+    expect(source).not.toMatch(/\bprisma\./);
+  });
 
-  it("registers all three media delete workers in app/api/inngest/route.ts", () => {
+  it("removes the duplicate provider-specific media delete functions", () => {
+    expect(
+      existsSync(
+        join(projectRoot, "inngest/functions/cloudinary/delete-file.ts"),
+      ),
+    ).toBe(false);
+    expect(
+      existsSync(
+        join(projectRoot, "inngest/functions/uploadthing/delete-file.ts"),
+      ),
+    ).toBe(false);
+  });
+
+  it("registers the consolidated media delete worker once in app/api/inngest/route.ts", () => {
     const route = readSource("app/api/inngest/route.ts");
 
     expect(route).toContain("deleteMediaFile");
-    expect(route).toContain("deleteCloudinaryFile");
-    expect(route).toContain("deleteUploadThingFile");
+    expect(route).not.toContain("deleteCloudinaryFile");
+    expect(route).not.toContain("deleteUploadThingFile");
 
     const functionsBlock = route.slice(route.indexOf("functions:"));
     expect(functionsBlock).toContain("deleteMediaFile");
-    expect(functionsBlock).toContain("deleteCloudinaryFile");
-    expect(functionsBlock).toContain("deleteUploadThingFile");
+    expect(functionsBlock.match(/deleteMediaFile/g)).toHaveLength(1);
+    expect(functionsBlock).not.toContain("deleteCloudinaryFile");
+    expect(functionsBlock).not.toContain("deleteUploadThingFile");
   });
 });
 

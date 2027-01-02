@@ -31,8 +31,7 @@ export const aiStepId = {
   image: "ai.recommend:image",
   complete: "ai.recommend:complete",
   failRefund: "ai.recommend:fail-refund",
-  expireStaleList: "ai.recommend:expire-stale-list",
-  expireStaleFail: "ai.recommend:expire-stale-fail",
+  expireStaleBatch: "ai.recommend:expire-stale-batch",
 } as const;
 
 const DEFAULT_STALE_LIMIT = 50;
@@ -90,46 +89,44 @@ export function createTreeRecommendationRecovery(
         now.getTime() - staleAfterMinutes * 60_000,
       );
 
-      const listed = await steps.run(aiStepId.expireStaleList, () =>
-        deps.store.listStalePendingRequestIds(cutoff, limit),
-      );
-      const requestIds = Array.isArray(listed) ? listed : [];
+      return steps.run(aiStepId.expireStaleBatch, async () => {
+        const listed = await deps.store.listStalePendingRequestIds(
+          cutoff,
+          limit,
+        );
+        const requestIds = Array.isArray(listed) ? listed : [];
+        const result = {
+          scanned: requestIds.length,
+          expired: 0,
+          skipped: 0,
+          failed: 0,
+          refundedPoints: 0,
+        };
 
-      const result = {
-        scanned: requestIds.length,
-        expired: 0,
-        skipped: 0,
-        failed: 0,
-        refundedPoints: 0,
-      };
-
-      for (const requestId of requestIds) {
-        try {
-          const failResult = await steps.run(
-            `${aiStepId.expireStaleFail}:${requestId}`,
-            () =>
-              deps.store.failAndRefund({
-                requestId,
-                error: SAFE_RECOMMENDATION_FAILURE_MESSAGE,
-                refund: deps.cost,
-              }),
-          );
-          if (failResult.outcome === "failed") {
-            result.expired += 1;
-            result.refundedPoints += failResult.refunded;
-          } else {
-            result.skipped += 1;
+        for (const requestId of requestIds) {
+          try {
+            const failResult = await deps.store.failAndRefund({
+              requestId,
+              error: SAFE_RECOMMENDATION_FAILURE_MESSAGE,
+              refund: deps.cost,
+            });
+            if (failResult.outcome === "failed") {
+              result.expired += 1;
+              result.refundedPoints += failResult.refunded;
+            } else {
+              result.skipped += 1;
+            }
+          } catch (error) {
+            result.failed += 1;
+            console.error(
+              `Failed to expire stale tree recommendation ${requestId}`,
+              error,
+            );
           }
-        } catch (error) {
-          result.failed += 1;
-          console.error(
-            `Failed to expire stale tree recommendation ${requestId}`,
-            error,
-          );
         }
-      }
 
-      return result;
+        return result;
+      });
     },
   };
 }

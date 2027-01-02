@@ -57,7 +57,8 @@ export class TreePortError extends Error {
 
 export type TreeStepPort = Readonly<{
   run<T>(id: string, fn: () => Promise<T>): Promise<T>;
-  emit(stepId: string, event: TreeEvent): Promise<void>;
+  emit(stepId: string, eventOrEvents: TreeEvent | readonly TreeEvent[]): Promise<void>;
+  sleep?(stepId: string, duration: string | number): Promise<void>;
 }>;
 
 export type TreeEventPort = Readonly<{
@@ -404,6 +405,7 @@ export type TreeWorkerStorePort = Readonly<{
     }>,
     now: Date,
     mediaId?: string,
+    expectedAttempt?: number,
   ): Promise<MilestoneScreenApplyResult>;
   listDueAiScreenings(
     now: Date,

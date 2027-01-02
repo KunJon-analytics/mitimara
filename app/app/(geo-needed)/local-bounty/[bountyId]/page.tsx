@@ -9,6 +9,7 @@ import {
 import { getBountyHuntById } from "@/lib/queries";
 import { BountyDraftShell } from "./_components/bounty-draft-shell";
 import { GeneralTab } from "./_components/general-tab";
+import { GroveBackButton } from "./_components/grove-back-button";
 import { LocationTab } from "./_components/location-tab";
 import { StatsTab } from "./_components/stats-tab";
 
@@ -44,6 +45,7 @@ export default async function BountyHuntDetailPage({
         description={statusMeta.description}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <GroveBackButton grove={bountyHunt.grove ?? null} />
             <StatusBadge tone={statusMeta.tone}>
               {statusMeta.label}
             </StatusBadge>

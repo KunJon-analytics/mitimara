@@ -6,11 +6,11 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
-  Coins,
   ExternalLink,
   Loader2,
 } from "lucide-react";
 
+import { InfoPopover } from "@/components/app/info-surface";
 import { StatusBadge } from "@/components/app/operate-primitives";
 import { ProofCardShareButton } from "@/components/share/proof-card-share-button";
 import { Button } from "@/components/ui/button";
@@ -184,18 +184,24 @@ function EpochOverview({
               Reward Cycle #{epoch.epochNumber}
             </h2>
             <EpochStatusBadge endsAt={epoch.endsAt} />
+            <InfoPopover
+              label="How reward cycles work"
+              title="Reward cycles"
+              align="start"
+            >
+              <p>
+                Each {epochEconomyConfig.epochDurationDays}-day cycle pays out
+                up to {releasePct}% of each active pool. Your shares turn into
+                claimable Pi when the cycle closes.
+              </p>
+            </InfoPopover>
           </div>
-          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            Each {epochEconomyConfig.epochDurationDays}-day cycle pays out up to{" "}
-            {releasePct}% of each active pool. Your shares turn into claimable
-            Pi when the cycle closes.
-          </p>
         </div>
 
         <EpochTimerBadge endsAt={epoch.endsAt} />
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         {EPOCH_POOLS.map((pool) => {
           const meta = EPOCH_POOL_META[pool];
           const userShares = epoch.user?.shares[pool] ?? 0;
@@ -207,78 +213,113 @@ function EpochOverview({
               key={pool}
               className="flex flex-col rounded-xl border border-border bg-background p-4 gap-3"
             >
-              <div className="flex flex-col gap-0.5">
-                <dt className="font-sans text-sm font-bold leading-none tracking-[-0.015em] text-foreground">
-                  {meta.label}
-                </dt>
-                <dd className="text-xs text-muted-foreground">
-                  {meta.code} pool
-                </dd>
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    Cycle budget
-                  </span>
-                  <span className="font-sans text-lg font-extrabold text-foreground tabular-nums">
-                    π {formatPiAmount(budgets[pool])}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    Total shares
-                  </span>
-                  <span className="text-sm font-semibold text-foreground tabular-nums">
-                    {epoch.totalShares[pool].toLocaleString("en-US")}
-                  </span>
-                </div>
-                <div className="border-t border-border pt-2">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      Your shares
-                    </span>
-                    <span className="text-sm font-semibold text-foreground tabular-nums">
-                      {userShares.toLocaleString("en-US")}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      Estimated payout
-                    </span>
-                    <span className="text-sm font-semibold text-foreground tabular-nums">
-                      π {formatPiAmount(estimatedPayout)}
-                    </span>
-                  </div>
-                </div>
-                {rolloverShares > 0 ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                    Includes {rolloverShares.toLocaleString("en-US")}{" "}
-                    carried-over shares
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col gap-0.5">
+                  <p className="font-sans text-sm font-bold leading-none tracking-[-0.015em] text-foreground">
+                    {meta.label}
                   </p>
-                ) : null}
-                {willRollOver ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                    Under {formatPiAmount(epochEconomyConfig.minClaimPi)} π
-                    minimum — shares carry over to the next cycle
+                  <p className="text-xs text-muted-foreground">
+                    {meta.code} pool
                   </p>
-                ) : null}
+                </div>
+                <InfoPopover
+                  label={`${meta.label} pool breakdown and caps`}
+                  title={`${meta.label} pool`}
+                  align="end"
+                >
+                  <dl className="flex flex-col gap-1.5 tabular-nums">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <dt>Cycle budget</dt>
+                      <dd className="font-medium text-foreground">
+                        π {formatPiAmount(budgets[pool])}
+                      </dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <dt>Total shares</dt>
+                      <dd className="font-medium text-foreground">
+                        {epoch.totalShares[pool].toLocaleString("en-US")}
+                      </dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <dt>Your shares</dt>
+                      <dd className="font-medium text-foreground">
+                        {userShares.toLocaleString("en-US")}
+                      </dd>
+                    </div>
+                    {rolloverShares > 0 ? (
+                      <div className="flex items-baseline justify-between gap-2">
+                        <dt>Carried-over shares</dt>
+                        <dd className="font-medium text-foreground">
+                          {rolloverShares.toLocaleString("en-US")}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  <p>
+                    Per-share ceiling: π{" "}
+                    {epochEconomyConfig.maxPiPerShare[pool]} per{" "}
+                    {meta.code} share.
+                  </p>
+                  {pool === "WORK" ? (
+                    <p>
+                      Concentration cap:{" "}
+                      {Math.round(
+                        epochEconomyConfig.workConcentrationCap * 100,
+                      )}
+                      % of this pool per person once{" "}
+                      {epochEconomyConfig.workConcentrationMinEarners} or more
+                      earners share it.
+                    </p>
+                  ) : null}
+                  {willRollOver ? (
+                    <p>
+                      Under the π{" "}
+                      {formatPiAmount(epochEconomyConfig.minClaimPi)} minimum —
+                      shares carry over to the next cycle.
+                    </p>
+                  ) : null}
+                </InfoPopover>
               </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">
+                  Estimated payout
+                </span>
+                <span className="font-sans text-xl font-extrabold leading-none text-foreground tabular-nums">
+                  π {formatPiAmount(estimatedPayout)}
+                </span>
+              </div>
+              {willRollOver ? (
+                <StatusBadge tone="warning">Rolls over</StatusBadge>
+              ) : null}
             </div>
           );
         })}
-      </dl>
+      </div>
 
-      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-        <Coins className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        <span>
-          Total available across the three pools:{" "}
-          <span className="font-semibold text-foreground tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <p className="text-xs text-muted-foreground">
+          Total available across the three pools
+        </p>
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm font-semibold text-foreground tabular-nums">
             π {formatPiAmount(totalBudget)}
           </span>
-          . Claims below the {formatPiAmount(epochEconomyConfig.minClaimPi)} Pi
-          minimum carry over to the next cycle.
-        </span>
-      </p>
+          <InfoPopover
+            label="About the total available budget"
+            title="Total available budget"
+            align="end"
+          >
+            <p>
+              Total available across the three pools: π{" "}
+              {formatPiAmount(totalBudget)}.
+            </p>
+            <p>
+              Claims below the {formatPiAmount(epochEconomyConfig.minClaimPi)}{" "}
+              Pi minimum carry over to the next cycle.
+            </p>
+          </InfoPopover>
+        </div>
+      </div>
     </section>
   );
 }
@@ -348,18 +389,24 @@ function EpochClaimsSection({
       aria-labelledby="epoch-claims-heading"
       className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-4"
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
         <h2
           id="epoch-claims-heading"
           className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
         >
           Your Reward Payouts
         </h2>
-        <p className="text-sm text-muted-foreground">
-          After a cycle closes, you have {epochEconomyConfig.claimExpiryDays}{" "}
-          days to claim your Pi. Unclaimed rewards go back to their open pool
-          after that.
-        </p>
+        <InfoPopover
+          label="About the claims window"
+          title="Claims window"
+          align="start"
+        >
+          <p>
+            After a cycle closes, you have{" "}
+            {epochEconomyConfig.claimExpiryDays} days to claim your Pi.
+            Unclaimed rewards go back to their open pool after that.
+          </p>
+        </InfoPopover>
       </div>
 
       {claims.length === 0 ? (
@@ -397,12 +444,21 @@ function EpochClaimsSection({
                       : ""}
                   </p>
                   {isRetryPending ? (
-                    <p className="max-w-md text-xs leading-relaxed text-muted-foreground tabular-nums">
-                      Pi has not been sent yet. Stranded claims recover
-                      automatically after a{" "}
-                      {epochEconomyConfig.claimReconcileGraceMinutes}-minute
-                      grace window.
-                    </p>
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>Retry pending</span>
+                      <InfoPopover
+                        label="Why is this payout retry pending?"
+                        title="Stranded claim recovery"
+                        align="start"
+                      >
+                        <p>
+                          Pi has not been sent yet. Stranded claims recover
+                          automatically after a{" "}
+                          {epochEconomyConfig.claimReconcileGraceMinutes}
+                          -minute grace window.
+                        </p>
+                      </InfoPopover>
+                    </div>
                   ) : null}
                 </div>
 

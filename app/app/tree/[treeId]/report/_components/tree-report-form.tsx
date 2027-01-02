@@ -3,12 +3,12 @@
 import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { createTreeReport } from "@/actions/tree/create-tree-report";
+import { InfoPopover } from "@/components/app/info-surface";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,13 +108,11 @@ export function TreeReportForm({
           router.push(`/app/tree/${treeId}`);
         } else {
           toast.error("Report not sent", {
-            icon: <AlertCircle className="size-4" aria-hidden="true" />,
             description: result.error || "Something went wrong",
           });
         }
       } catch {
         toast.error("Report not sent", {
-          icon: <AlertCircle className="size-4" aria-hidden="true" />,
           description: "Something went wrong. Please try again.",
         });
       }
@@ -127,37 +125,40 @@ export function TreeReportForm({
         aria-labelledby="tree-report-guidelines"
         className="flex flex-col rounded-xl border border-border bg-background p-4 text-sm gap-2"
       >
-        <h3
-          id="tree-report-guidelines"
-          className="font-sans text-base font-bold leading-none tracking-[-0.01em] text-foreground"
-        >
-          Before You Report
-        </h3>
-        <ul className="flex flex-col list-disc pl-5 leading-relaxed text-muted-foreground gap-1.5">
-          <li>Sending a report uses 1 Policing Point.</li>
-          <li className="tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3
+              id="tree-report-guidelines"
+              className="font-sans text-base font-bold leading-none tracking-[-0.01em] text-foreground"
+            >
+              Before You Report
+            </h3>
+            <InfoPopover
+              label="Tree Report rules"
+              title="Before you report"
+              align="start"
+              docsHref="/docs/policing-and-disputes"
+              docsLabel="Policing and disputes rules"
+            >
+              <p>
+                Sending a report uses 1 Policing Point. An Admin reviews each
+                report. False reports can lead to penalties.
+              </p>
+              <p>
+                {isAuthentic
+                  ? "You are reporting a tree marked real that you think is fake."
+                  : "You are standing up for a tree marked fake that you think is real."}
+              </p>
+            </InfoPopover>
+          </div>
+          <p className="text-xs text-muted-foreground tabular-nums">
             You have {userPolicingPoints} Policing Point
             {userPolicingPoints === 1 ? "" : "s"} now.
-          </li>
-          <li>
-            An Admin reviews each report. False reports can lead to penalties.
-          </li>
-          <li>
-            {isAuthentic
-              ? "You are reporting a tree marked real that you think is fake."
-              : "You are standing up for a tree marked fake that you think is real."}
-          </li>
-          <li>
-            Read the{" "}
-            <Link
-              href="/docs/policing-and-disputes"
-              className="font-medium text-foreground underline underline-offset-2"
-            >
-              policing and disputes rules
-            </Link>{" "}
-            for how reports are handled.
-          </li>
-        </ul>
+          </p>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Filing costs 1 Policing Point; false reports carry penalties.
+        </p>
       </section>
 
       <Form {...form}>

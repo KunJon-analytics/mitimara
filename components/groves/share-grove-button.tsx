@@ -9,10 +9,12 @@ export function ShareGroveButton({
   slug,
   name,
   className,
+  label = "Share Grove",
 }: {
   slug: string;
   name: string;
   className?: string;
+  label?: string;
 }) {
   async function handleCopy() {
     try {
@@ -33,7 +35,7 @@ export function ShareGroveButton({
       aria-label={`Copy share link for ${name}`}
     >
       <Link2 className="size-4" aria-hidden="true" />
-      Share Grove
+      {label}
     </Button>
   );
 }

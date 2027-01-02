@@ -23,6 +23,7 @@ export type BountyHunt = {
   centerLatitude: number;
   centerLongitude: number;
   radius: number;
+  location?: string | null;
   startDate: Date;
   endDate: Date;
   totalBounty: number;
@@ -71,18 +72,15 @@ export function BountyHuntCard({ bounty }: { bounty: BountyHunt }) {
             />
             <div className="flex flex-col min-w-0 gap-0.5">
               <p className="font-medium text-foreground">
-                {bounty.boundaryGeoJson ? (
-                  "Hex territory"
-                ) : (
-                  <>
-                    Radius{" "}
-                    <span className="tabular-nums">{bounty.radius} km</span>
-                  </>
-                )}
+                {bounty.location?.trim() ||
+                  (bounty.boundaryGeoJson
+                    ? "Hex territory"
+                    : "Local planting area")}
               </p>
-              <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                {bounty.centerLatitude.toFixed(6)},{" "}
-                {bounty.centerLongitude.toFixed(6)}
+              <p className="text-xs tabular-nums text-muted-foreground">
+                {bounty.boundaryGeoJson
+                  ? "Custom hex boundary"
+                  : `Radius ${bounty.radius} km`}
               </p>
             </div>
           </div>

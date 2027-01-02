@@ -430,7 +430,7 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
                       ) : (
                         <>
                           <Badge variant="neutral">
-                            Approximate zone (H3 Res-9)
+                            Approximate privacy zone (~200 m)
                           </Badge>
                           <span className="font-mono text-xs tabular-nums text-foreground sm:text-sm">
                             {tree.zoneCode}
@@ -477,12 +477,12 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
                 <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
                   {tree.isPublicExactPin
                     ? "Locked GPS site"
-                    : "Approximate GPS zone"}
+                    : "Approximate GPS area"}
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {tree.isPublicExactPin
-                    ? `Coordinates lock at submission so nearby Users verify the exact planting site within ${treeLogicConfig.maxVerifierDistance} km.`
-                    : "Private planting locations are shielded to an approximate ~200 m zone on public pages. Authorized nearby verifiers still confirm the exact planting spot."}
+                    ? `Coordinates lock at planting so nearby Users verify the exact planting site within ${treeLogicConfig.maxVerifierDistance} km.`
+                    : "Private planting locations are shown only as an approximate area of about 200 m on public pages. Authorized nearby verifiers still confirm the exact planting spot."}
                 </p>
               </div>
               <div className="h-72 w-full overflow-hidden rounded-lg border border-border sm:h-80">
@@ -573,12 +573,12 @@ export default async function PublicTreeDetailPage({ params }: PageProps) {
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
           <div>
             <h2 className="font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Verification quorum ledger
+              Neighbor check record
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Each nearby User assessment counts toward the active{" "}
-              {activeQuorum.quorumCount}-of-{activeQuorum.maxCount}{" "}
-              Verification Quorum.
+              Each nearby check counts toward the{" "}
+              {activeQuorum.quorumCount}-of-{activeQuorum.maxCount} checks
+              needed for a clear decision on this Tree.
             </p>
           </div>
 

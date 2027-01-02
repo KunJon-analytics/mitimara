@@ -4,7 +4,7 @@ import { createInngestTreeStepPort, treeWorkers } from "@/lib/trees";
 export const escalateTimedOutDisputes = inngest.createFunction(
   {
     id: "trees/dispute-panel.escalate-timed-out",
-    triggers: [{ cron: "45 * * * *" }],
+    triggers: [{ cron: "15 */6 * * *" }],
   },
   async ({ step }) => {
     return treeWorkers.escalateTimedOutDisputes(

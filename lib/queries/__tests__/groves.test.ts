@@ -131,6 +131,55 @@ describe("Grove queries", () => {
     expect(groves[0]?.createdAt).toBe(CREATED.toISOString());
   });
 
+  it("deduplicates repeated rollover bounty rows so rollover metrics and lists are not double-counted", async () => {
+    const raw = rawGrove();
+    const duplicateRollover = { ...raw.bounties[1], id: "bounty-2" };
+    const db = createDb(
+      rawGrove({
+        bounties: [
+          ...raw.bounties,
+          duplicateRollover,
+          { ...duplicateRollover },
+        ],
+      }),
+    );
+
+    const grove = await queryPublicGroveBySlug(db, "lagos-canopy");
+    expect(grove).not.toBeNull();
+    expect(grove!.linkedBounties.map((bounty) => bounty.id)).toEqual([
+      "bounty-1",
+      "bounty-2",
+    ]);
+    expect(grove!.rolloverBounties.map((bounty) => bounty.id)).toEqual([
+      "bounty-2",
+    ]);
+    expect(grove!.metrics.linkedBountiesCount).toBe(2);
+    expect(grove!.metrics.rolloverBountiesCount).toBe(1);
+  });
+
+  it("stamps testnet audit pack metadata when requested by the route", async () => {
+    const db = createDb(rawGrove());
+    const testnet = await queryGroveAuditPackBySlug(
+      db,
+      "lagos-canopy",
+      CREATED,
+      { isTestnet: true },
+    );
+    expect(testnet).not.toBeNull();
+    expect(testnet!.pack.network).toBe("testnet");
+    expect(testnet!.pack.isTestnet).toBe(true);
+
+    const mainnet = await queryGroveAuditPackBySlug(
+      db,
+      "lagos-canopy",
+      CREATED,
+      { isTestnet: false },
+    );
+    expect(mainnet).not.toBeNull();
+    expect(mainnet!.pack.network).toBe("mainnet");
+    expect(mainnet!.pack.isTestnet).toBe(false);
+  });
+
   it("returns privacy-safe Tree items for public Grove detail even when Grove.isPublicExactPin is true", async () => {
     const db = createDb(rawGrove());
     const grove = await queryPublicGroveBySlug(db, "lagos-canopy");

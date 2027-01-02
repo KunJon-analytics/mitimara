@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 
 import { PageHeader, StatusBadge } from "@/components/app/operate-primitives";
+import { useGroveHref } from "@/components/groves/use-grove-href";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
@@ -95,6 +96,7 @@ function DraftDetailView({
   };
   const statusMeta = getLocalBountyStatusMeta(statusInput);
   const countdown = getLocalBountyCountdown(statusInput);
+  const groveHref = useGroveHref(bountyHunt.grove);
 
   return (
     <div className="flex flex-col gap-6">
@@ -105,6 +107,11 @@ function DraftDetailView({
         description={statusMeta.description}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {bountyHunt.grove && groveHref ? (
+              <Button asChild variant="outline" className="min-h-11">
+                <Link href={groveHref}>Back to {bountyHunt.grove.name}</Link>
+              </Button>
+            ) : null}
             <StatusBadge tone={statusMeta.tone}>
               {statusMeta.label}
             </StatusBadge>

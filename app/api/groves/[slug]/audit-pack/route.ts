@@ -1,8 +1,14 @@
 import { extractBearerToken, requireCaller } from "@/lib/auth";
 import {
+  GROVE_AUDIT_PACK_NETWORK_HEADER,
+  getGroveAuditPackFilename,
+  getGroveAuditPackNetwork,
+} from "@/lib/groves/audit-pack";
+import {
   getGroveAccessBySlug,
   getGroveAuditPackBySlug,
 } from "@/lib/queries";
+import { isStagingRuntime } from "@/lib/seo/environment";
 
 export const dynamic = "force-dynamic";
 
@@ -35,18 +41,19 @@ export async function GET(request: Request, context: AuditPackRouteContext) {
       }
     }
 
-    const result = await getGroveAuditPackBySlug(slug);
+    const isTestnet = isStagingRuntime();
+    const result = await getGroveAuditPackBySlug(slug, isTestnet);
     if (!result) {
       return groveNotFoundResponse();
     }
 
-    const safeSlug = slug.replace(/[^a-z0-9-]/gi, "") || "grove";
-    const filename = `mitimara-grove-${safeSlug}-audit-pack.json`;
+    const filename = getGroveAuditPackFilename(slug, isTestnet);
     return new Response(JSON.stringify(result.pack, null, 2), {
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        [GROVE_AUDIT_PACK_NETWORK_HEADER]: getGroveAuditPackNetwork(isTestnet),
         // Audit packs carry live survival counts and a Grove may flip from
         // public to private at any time; never let a CDN serve a stale pack.
         "Cache-Control": "no-store",

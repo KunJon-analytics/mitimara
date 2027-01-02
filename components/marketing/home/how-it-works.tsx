@@ -21,8 +21,10 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import {
+  adoptionConfig,
   CUTOFF_VERIFICATIONS,
   epochEconomyConfig,
+  groveConfig,
   operationalPointsConfig,
   treeLogicConfig,
   verificationV2Config,
@@ -39,6 +41,8 @@ type Stage = {
 };
 
 const releasePct = Math.round(epochEconomyConfig.potReleaseFraction * 100);
+const treePotPct = Math.round(adoptionConfig.treePotFraction * 100);
+const treeEscrowPct = Math.round(adoptionConfig.treeEscrowFraction * 100);
 
 const stages: Stage[] = [
   {
@@ -171,6 +175,65 @@ export default function HowItWorks() {
             );
           })}
         </Tabs>
+
+        <div className="mt-8">
+          <h3 className="font-serif text-xl font-semibold tracking-tight text-foreground">
+            Fund a tree, a neighborhood, or a Grove
+          </h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Card className="flex flex-col gap-2 p-4">
+              <h4 className="text-sm font-semibold text-foreground">
+                Adopt a tree
+              </h4>
+              <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                Back an existing tree with {adoptionConfig.treeMinPi}–
+                {adoptionConfig.treeMaxPi} Pi. {treePotPct}% goes to open pools
+                and {treeEscrowPct}% backs the planter&apos;s survival checks.
+              </p>
+              <Link
+                href="/trees"
+                className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Adopt a tree
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </Card>
+            <Card className="flex flex-col gap-2 p-4">
+              <h4 className="text-sm font-semibold text-foreground">
+                Adopt a neighborhood area
+              </h4>
+              <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                {adoptionConfig.hexMinPi}–{adoptionConfig.hexMaxPi} Pi supports
+                one neighborhood area. 100% goes to open pools and active
+                guardians get a badge.
+              </p>
+              <Link
+                href="/trees?view=map&mode=adopt-hex"
+                className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Adopt a neighborhood area
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </Card>
+            <Card className="flex flex-col gap-2 p-4">
+              <h4 className="text-sm font-semibold text-foreground">
+                Sponsor a Grove
+              </h4>
+              <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                Group local tree drives under one public page for{" "}
+                {groveConfig.creationFeePi} Pi, with an audit pack and embed
+                widget.
+              </p>
+              <Link
+                href="/groves"
+                className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Explore Sponsor Groves
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </Card>
+          </div>
+        </div>
 
         <div className="mt-6 border-t border-border pt-4">
           <Link

@@ -36,7 +36,7 @@ export function getPaymentDisplayLabel(type: string): string {
     case "DONATE":
       return "Donation";
     case "SUBSCRIBE":
-      return "Supporter Subscription";
+      return "Supporter Payment";
     case "LOCAL_BOUNTY":
       return "Local Bounty Deposit";
     case "CLAIM_REWARD":

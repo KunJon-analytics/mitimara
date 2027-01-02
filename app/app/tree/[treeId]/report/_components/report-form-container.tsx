@@ -40,7 +40,7 @@ const ReportFormContainer = ({ tree }: Props) => {
   return (
     <AuthGate
       title="Sign in to file a Tree Report"
-      description="Sign in with Pi Browser to file a Tree Report for Admin resolution. Filing a Tree Report uses 1 Policing Point."
+      description="Sign in with Pi Browser to file a Tree Report for Admin resolution."
       redirect={`/app/tree/${tree?.id ?? ""}/report`}
       loadingFallback={<FormSkeleton />}
     >

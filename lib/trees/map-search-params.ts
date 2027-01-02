@@ -1,4 +1,5 @@
 import {
+  createParser,
   createSearchParamsCache,
   parseAsBoolean,
   parseAsFloat,
@@ -8,9 +9,10 @@ import {
   type UrlKeys,
 } from "nuqs/server";
 
-import type {
-  LivingGridStageFilter,
-  LivingGridTimeRange,
+import {
+  isRes8H3Index,
+  type LivingGridStageFilter,
+  type LivingGridTimeRange,
 } from "@/lib/geo/living-grid";
 import { DEFAULT_TREES_RADIUS_KM } from "@/lib/queries/rules";
 
@@ -22,6 +24,21 @@ export type PublicTreeStatusFilter = (typeof publicTreeStatuses)[number];
 
 const treeViewModes = ["split", "map", "list"] as const;
 export type TreeViewMode = (typeof treeViewModes)[number];
+
+export const treeMapModes = ["explore", "adopt-hex"] as const;
+export type TreeMapMode = (typeof treeMapModes)[number];
+
+export const parseAsRes8H3 = createParser<string>({
+  parse: (value) => {
+    const trimmed = value.trim();
+    return isRes8H3Index(trimmed) ? trimmed : null;
+  },
+  serialize: (value) => value,
+});
+
+export const parseAsRes8H3Shallow = parseAsRes8H3.withOptions({
+  shallow: true,
+});
 
 export const livingGridStages = [
   "all",
@@ -54,6 +71,8 @@ export const searchParamsParsers = {
   query: parseAsString.withDefault(""),
   view: parseAsStringLiteral(treeViewModes),
   zoom: parseAsInteger,
+  mode: parseAsStringLiteral(treeMapModes).withDefault("explore"),
+  hex: parseAsRes8H3,
 };
 
 export const searchParamsUrlKeys: UrlKeys<typeof searchParamsParsers> = {
@@ -86,7 +105,9 @@ export function resolveTimeRange(
 export function resolveTreeViewMode(
   view: TreeViewMode | null | undefined,
   zoom: number | null | undefined,
+  mode?: TreeMapMode | null | undefined,
 ): TreeViewMode {
+  if (mode === "adopt-hex") return "map";
   if (view) return view;
   if (typeof zoom === "number" && Number.isFinite(zoom)) return "map";
   return "split";

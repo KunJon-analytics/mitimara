@@ -16,7 +16,7 @@ Release 1, Release 2, and Release 3 are live on Pi Mainnet. Here is what is work
 - **Three check-ins for every tree:** a live planting photo on day 0, a 90-day check-in, and a one-year check-in.
 - **Neighbor checks that happen on site:** trees are found within 2 km and checked from within 50 m (up to 100 m when GPS accuracy is worse than 25 m) with a fresh photo and a verdict kept hidden until all checks are in. Two matching checks confirm a planting.
 - **Rural fallback:** if no nearby check arrives within 7 days, trusted community reviewers step in and decide blindly.
-- **Photos people can trust:** live camera photos, duplicate checks, and a simple AI pre-screen that never blocks a genuine planting when the service is busy.
+- **Photos people can trust:** live camera photos, duplicate checks, and a simple AI pre-screen that retries up to 3 times and then sends the photo to trusted community reviewers instead of skipping checks.
 - **Fair limits:** every planter starts with 10 free starter points, and sensible limits keep spam and fake work out.
 
 Read the exact rules in [Verification and Survival](/docs/verification-and-survival).
@@ -25,10 +25,10 @@ Read the exact rules in [Verification and Survival](/docs/verification-and-survi
 
 **Status:** Live on Pi Mainnet.
 
-- **Open Pi pools:** donations and 1 Pi Supporter subscriptions split 100% across four public pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development.
+- **Open Pi pools:** donations and one-time 1 Pi Supporter payments split 100% across four public pools: 70% Planter and Verifier Rewards, 5% Community Policing, 5% Referrals, and 20% Platform Development.
 - **28-day payout cycle:** every cycle releases up to a quarter of each active pool to confirmed planting and checking work. Fair caps and expiry rules keep the pools healthy.
-- **Local tree drives:** sponsors can fund a town, school, or neighborhood planting drive with its own Pi pool. Drives of 10 Pi or more pay in three stages as trees are planted, survive 90 days, and survive one year. Smaller drives can use a simple quick payout.
-- **Starter and activity points:** points help keep spam out and never convert to Pi. New users get 10 free points, and a 1 Pi Supporter adds 100 activity points, a 30-day badge, and 3 free AI tree tips.
+- **Local tree drives:** sponsors can fund a town, school, or neighborhood planting drive with its own Pi pool. Drives of 10 Pi or more pay in three stages as trees are planted, survive 90 days, and survive one year. Empty later stages replant in the same area by default for up to 2 cycles, or go to the open rewards pool if the sponsor opts in. Smaller drives can use a simple quick payout.
+- **Starter and activity points:** points help keep spam out and never convert to Pi. New users get 10 free points, and a one-time 1 Pi Supporter payment adds 100 activity points, a 30-day badge, and 3 free AI tree tips.
 - **Clear oversight:** reports and small review panels handle mistakes, and the old Points Exchange stays as a read-only archive.
 
 Read the exact rules in [Points and Rewards](/docs/points-and-rewards) and [Local Bounties and Escrow](/docs/local-bounties-and-escrow).
@@ -39,7 +39,7 @@ Read the exact rules in [Points and Rewards](/docs/points-and-rewards) and [Loca
 
 - **Adopt-a-Tree:** sponsor one existing tree for 1–5 Pi. 10% goes to open Pi pools and 90% becomes a survival bonus for the planter across the remaining 90-day and 1-year checks. Multiple people can co-adopt the same tree, and the earliest active adopter earns the First Guardian badge.
 - **Adopt-a-Hex:** sponsor guardianship of a neighborhood hex for 5–20 Pi. 100% goes to open Pi pools, and active guardians earn the Hex Pi Guardian badge.
-- **Sponsor Groves:** clubs and organizations can group local tree drives and their trees under one persistent public page for 0 Pi, with a privacy-safe GeoJSON audit pack and an embeddable Verified Impact Widget. Grove pages keep their history across Auto-Replant Rollovers.
+- **Sponsor Groves:** clubs and organizations can group local tree drives and their trees under one persistent public page for 0 Pi, with a privacy-safe map data audit pack (GeoJSON) and an embeddable Verified Impact Widget. Grove pages keep their history across automatic replant rollovers.
 - **Rewarded ad credits (feature-flagged, pending Pi Core Team approval):** the Pi.Ads rewarded credit flow is implemented behind `PI_ADS_ENABLED` / `NEXT_PUBLIC_PI_ADS_ENABLED` and stays off pending approval in Portal -> Dev Ad Network. When approved, a server-verified rewarded ad grants either +2 operational Ecosystem Points or +1 free AI Tree Recommendation, capped at 3 per UTC day, with 0 Epoch Shares and 0 Policing Points. It is not live yet and does not fund the open pools.
 - **No legal ownership or carbon credits:** adoption and Grove sponsorship are stewardship support only. They do not convey legal land or tree ownership, and MitiMara is a verified reforestation ledger, not certified carbon credits.
 
@@ -51,7 +51,7 @@ Read the exact rules in [Groves and Adoption](/docs/groves-and-adoption), [Point
 - Planting, checking, and local tree drive flows on Pi Mainnet.
 - Open pool balances published live on the [Open Pi Pools](/revenue-pots) page.
 - Community reporting and a fair review process.
-- Pi donations, 1 Pi Supporter subscriptions, and referral rewards.
+- Pi donations, one-time 1 Pi Supporter payments, and referral rewards.
 
 ## Later Research
 

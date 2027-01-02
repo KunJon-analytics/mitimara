@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 export const reconcileStuckAdoptionBonuses = inngest.createFunction(
   {
     id: "payments/adoption-bonuses.reconcile",
-    triggers: [{ cron: "45 */2 * * *" }],
+    triggers: [{ cron: "40 */6 * * *" }],
   },
   async ({ step }) => {
     return step.run("reconcile-stuck-adoption-bonuses", () =>

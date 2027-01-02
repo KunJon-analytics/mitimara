@@ -1,7 +1,16 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { LocateFixed, Maximize2, RotateCcw, TreePine } from "lucide-react";
+import {
+  Hexagon,
+  LocateFixed,
+  Maximize2,
+  RotateCcw,
+  RotateCw,
+  TreePine,
+  ZoomIn,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -60,6 +69,77 @@ export function TreesMapControlStrip({
   );
 }
 
+type TreesMapAdoptZoomHintProps = {
+  onZoomIn: () => void;
+};
+
+export function TreesMapAdoptZoomHint({
+  onZoomIn,
+}: TreesMapAdoptZoomHintProps) {
+  return (
+    <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-popover px-3 py-1.5 text-popover-foreground">
+      <Hexagon className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="truncate text-xs font-medium">
+        Zoom in to pick a neighborhood hex
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="min-h-10 shrink-0 rounded-full px-2.5 text-xs"
+        onClick={onZoomIn}
+      >
+        <ZoomIn className="size-3.5" aria-hidden="true" />
+        <span>Zoom in</span>
+      </Button>
+    </div>
+  );
+}
+
+export function TreesMapStatusNote({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="status"
+      className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-border bg-popover px-3 py-1.5 text-xs font-medium text-popover-foreground"
+    >
+      {children}
+    </div>
+  );
+}
+
+type TreesMapGridErrorChipProps = {
+  onRetry: () => void;
+};
+
+export function TreesMapGridErrorChip({
+  onRetry,
+}: TreesMapGridErrorChipProps) {
+  return (
+    <div
+      role="alert"
+      className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full border border-destructive/40 bg-popover px-3 py-1.5 text-popover-foreground"
+    >
+      <span className="truncate text-xs font-medium text-destructive">
+        Could not load grid data
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="min-h-10 shrink-0 rounded-full px-2.5 text-xs"
+        onClick={onRetry}
+      >
+        <RotateCw className="size-3.5" aria-hidden="true" />
+        <span>Retry</span>
+      </Button>
+    </div>
+  );
+}
+
 type TreesMapEmptyOverlayProps = {
   hasActiveFilters?: boolean;
   onResetFilters: () => void;
@@ -75,9 +155,9 @@ export function TreesMapEmptyOverlay({
     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4 pt-14 sm:pt-4">
       <Empty
         aria-labelledby="trees-empty-heading"
-        className="pointer-events-auto w-full max-w-sm border-solid bg-card p-5"
+        className="pointer-events-none w-full max-w-xs border-solid bg-card p-4"
       >
-        <EmptyHeader>
+        <EmptyHeader className="pointer-events-none">
           <EmptyMedia variant="icon" aria-hidden="true">
             <TreePine />
           </EmptyMedia>
@@ -90,7 +170,7 @@ export function TreesMapEmptyOverlay({
               : "No planted Trees are listed here yet. Be the first to plant a Tree."}
           </EmptyDescription>
         </EmptyHeader>
-        <EmptyContent className="flex-col gap-2 sm:flex-row sm:justify-center">
+        <EmptyContent className="pointer-events-auto flex-col gap-2 sm:flex-row sm:justify-center">
           {hasActiveFilters ? (
             <Button
               type="button"

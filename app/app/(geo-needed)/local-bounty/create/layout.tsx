@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
 
-import { BountyFormProvider } from "./_components/bounty-form-context";
+type CreateBountyLayoutProps = { children: ReactNode };
 
-type BountyFormLayoutProps = { children: ReactNode };
-
-const BountyFormLayout = ({ children }: BountyFormLayoutProps) => {
-  return <BountyFormProvider>{children}</BountyFormProvider>;
+const CreateBountyLayout = ({ children }: CreateBountyLayoutProps) => {
+  return <>{children}</>;
 };
 
-export default BountyFormLayout;
+export default CreateBountyLayout;

@@ -166,6 +166,7 @@ export type TreeMilestoneScreenEventData = Readonly<{
   milestoneId: string;
   mediaId: string;
   attempt?: number;
+  recoveryKey?: string;
 }>;
 
 export type TreeTelegramEventData = Readonly<{
@@ -420,6 +421,10 @@ export type MilestoneScreenApplyResult = Readonly<{
     | "open_jury"
     | "ai_pending_retry"
     | "ignored";
+  nextAttempt?: number;
+  nextRetryAt?: Date;
+  /** Canonical first IMAGE media id for the milestone, matching listDueAiScreenings. */
+  retryMediaId?: string;
 }>;
 
 export type DueAiScreening = Readonly<{

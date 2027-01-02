@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { InfoPopover } from "@/components/app/info-surface";
 import {
   PageHeader,
   StalledQuorumStrip,
@@ -7,7 +8,6 @@ import {
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -137,17 +137,26 @@ export default async function TreeDetail({ params }: TreeDetailPageParams) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
-            Tree Verifications
-          </CardTitle>
-          <CardDescription>
-            Local physical checks within{" "}
-            {verificationV2Config.maxPhysicalVerifyMeters} m count toward the
-            active {activeQuorum.quorumCount}-of-{activeQuorum.maxCount}{" "}
-            Verification Quorum. If local quorum does not close within{" "}
-            {verificationV2Config.localVerificationWindowDays} days, the stage
-            escalates to a blind Steward Jury ({juryQuorumLabel}).
-          </CardDescription>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
+              Tree Verifications
+            </CardTitle>
+            <InfoPopover
+              label="How Tree Verification quorum and escalation work"
+              title="Verification quorum and escalation"
+              align="start"
+            >
+              <p>
+                Local physical checks within{" "}
+                {verificationV2Config.maxPhysicalVerifyMeters} m count toward
+                the active {activeQuorum.quorumCount}-of-
+                {activeQuorum.maxCount} Verification Quorum. If local quorum
+                does not close within{" "}
+                {verificationV2Config.localVerificationWindowDays} days, the
+                stage escalates to a blind Steward Jury ({juryQuorumLabel}).
+              </p>
+            </InfoPopover>
+          </div>
         </CardHeader>
         <CardContent>
           <VerificationTable

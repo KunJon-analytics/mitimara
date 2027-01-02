@@ -7,7 +7,7 @@ import {
 export const expireAiRejected = inngest.createFunction(
   {
     id: "trees/ai-rejected-milestones.expire",
-    triggers: [{ cron: "30 * * * *" }],
+    triggers: [{ cron: "30 */6 * * *" }],
   },
   async ({ step }) => {
     return treeWorkers.expireAiRejectedMilestones(

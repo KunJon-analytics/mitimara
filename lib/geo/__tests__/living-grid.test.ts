@@ -1,11 +1,14 @@
-import { cellToLatLng, latLngToCell } from "h3-js";
+import { cellToLatLng, cellToParent, gridDisk, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 
 import {
   deriveLivingGridCellState,
   doesCellMatchStageFilter,
   getLivingGridResolutionForZoom,
+  isRes8H3Index,
   livingGridCellsToGeoJson,
+  resolveAdoptableRes8Hex,
+  synthesizeViewportRes8Cells,
   type LivingGridCellItem,
   type LivingGridCellState,
 } from "@/lib/geo/living-grid";
@@ -213,5 +216,178 @@ describe("livingGridCellsToGeoJson", () => {
     ]);
     expect(collection.features).toHaveLength(1);
     expect(collection.features[0].properties.h3Index).toBe(index.h3Res8);
+  });
+});
+
+describe("resolveAdoptableRes8Hex", () => {
+  const indexes = indexTreeLocation(BASE.latitude, BASE.longitude);
+
+  it("returns the same index for a Res-8 cell", () => {
+    expect(resolveAdoptableRes8Hex(indexes.h3Res8)).toBe(indexes.h3Res8);
+  });
+
+  it("returns the Res-8 parent for a finer Res-9 cell", () => {
+    expect(resolveAdoptableRes8Hex(indexes.h3Res9)).toBe(indexes.h3Res8);
+    expect(resolveAdoptableRes8Hex(indexes.h3Res9)).toBe(
+      cellToParent(indexes.h3Res9, 8),
+    );
+  });
+
+  it("returns null for coarser cells and invalid inputs", () => {
+    expect(resolveAdoptableRes8Hex(indexes.h3Res7)).toBeNull();
+    expect(resolveAdoptableRes8Hex("not-a-cell")).toBeNull();
+    expect(resolveAdoptableRes8Hex("")).toBeNull();
+  });
+});
+
+describe("synthesizeViewportRes8Cells", () => {
+  const bbox: [number, number, number, number] = [3.35, 6.5, 3.41, 6.55];
+
+  it("merges live existing cells and fills uncovered cells", () => {
+    const existing = makeCell({
+      h3Index: indexTreeLocation(BASE.latitude, BASE.longitude).h3Res8,
+      resolution: 8,
+      zoneCode: "H3-LIVE",
+      state: "active",
+      totalTrees: 5,
+      activeParticipants: 3,
+    });
+
+    const result = synthesizeViewportRes8Cells(bbox, [existing]);
+
+    expect(result.capped).toBe(false);
+    expect(result.cells.length).toBeGreaterThan(1);
+    expect(result.cells.find((cell) => cell.h3Index === existing.h3Index)).toBe(
+      existing,
+    );
+    const uncovered = result.cells.filter(
+      (cell) => cell.state === "uncovered",
+    );
+    expect(uncovered.length).toBeGreaterThan(0);
+    for (const cell of result.cells) {
+      expect(cell.resolution).toBe(8);
+      expect(isRes8H3Index(cell.h3Index)).toBe(true);
+      expect(cell.zoneCode.startsWith("H3-")).toBe(true);
+    }
+    for (const cell of uncovered) {
+      expect(cell.totalTrees).toBe(0);
+      expect(cell.activeBounties).toBe(0);
+      expect(cell.activeParticipants).toBe(0);
+      expect(cell.hasActiveBounty).toBe(false);
+    }
+    expect(new Set(result.cells.map((cell) => cell.h3Index)).size).toBe(
+      result.cells.length,
+    );
+  });
+
+  it("synthesizes selectable uncovered neighborhood cells with no live cells", () => {
+    const result = synthesizeViewportRes8Cells(bbox, []);
+    expect(result.cells.length).toBeGreaterThan(0);
+    expect(result.capped).toBe(false);
+    for (const cell of result.cells) {
+      expect(cell.state).toBe("uncovered");
+      expect(cell.resolution).toBe(8);
+      expect(isRes8H3Index(cell.h3Index)).toBe(true);
+    }
+  });
+
+  it("caps dense or oversized viewports at maxCells without throwing", () => {
+    const result = synthesizeViewportRes8Cells(
+      [-170, -60, 170, 60],
+      [],
+      25,
+    );
+    expect(result.capped).toBe(true);
+    expect(result.cells.length).toBeLessThanOrEqual(25);
+    expect(result.cells.length).toBeGreaterThan(0);
+  });
+
+  it("caps merged results when existing cells plus uncovered cells exceed maxCells", () => {
+    const existing = Array.from({ length: 12 }, (_, index) =>
+      makeCell({
+        h3Index: latLngToCell(6.5 + index * 0.0001, 3.38, 8),
+        resolution: 8,
+        state: "active",
+        totalTrees: 1,
+      }),
+    );
+    const result = synthesizeViewportRes8Cells(bbox, existing, 10);
+    expect(result.capped).toBe(true);
+    expect(result.cells.length).toBeLessThanOrEqual(10);
+  });
+
+  it("prioritizes a symmetric center disk and merges existing stats when capped", () => {
+    const centerLat = (bbox[1] + bbox[3]) / 2;
+    const centerLng = (bbox[0] + bbox[2]) / 2;
+    const centerCell = latLngToCell(centerLat, centerLng, 8);
+    const centerDisk = new Set(gridDisk(centerCell, 1));
+    const centerExisting = makeCell({
+      h3Index: centerCell,
+      resolution: 8,
+      zoneCode: "H3-CENTER",
+      state: "active",
+      totalTrees: 7,
+      activeParticipants: 2,
+    });
+    const outerExisting = gridDisk(centerCell, 2)
+      .filter((h3Index) => !centerDisk.has(h3Index))
+      .map((h3Index, index) =>
+        makeCell({
+          h3Index,
+          resolution: 8,
+          zoneCode: `H3-OUTER-${index}`,
+          state: "growing",
+          totalTrees: 3,
+        }),
+      );
+
+    const result = synthesizeViewportRes8Cells(
+      bbox,
+      [centerExisting, ...outerExisting],
+      10,
+    );
+
+    expect(result.capped).toBe(true);
+    expect(result.cells).toHaveLength(10);
+    const byIndex = new Map(
+      result.cells.map((cell) => [cell.h3Index, cell]),
+    );
+    for (const h3Index of centerDisk) {
+      expect(byIndex.has(h3Index)).toBe(true);
+    }
+    expect(byIndex.get(centerCell)).toBe(centerExisting);
+    const addedOuter = outerExisting.filter((cell) =>
+      byIndex.has(cell.h3Index),
+    );
+    expect(addedOuter).toHaveLength(10 - centerDisk.size);
+  });
+
+  it("handles antimeridian-crossing bounds cleanly", () => {
+    const result = synthesizeViewportRes8Cells(
+      [179.975, -0.025, -179.975, 0.025],
+      [],
+    );
+    expect(result.capped).toBe(false);
+    expect(result.cells.length).toBeGreaterThan(0);
+    for (const cell of result.cells) {
+      expect(cell.resolution).toBe(8);
+      expect(isRes8H3Index(cell.h3Index)).toBe(true);
+      const [, lng] = cellToLatLng(cell.h3Index);
+      expect(Math.abs(lng)).toBeGreaterThan(179);
+    }
+  });
+
+  it("clamps polar latitude bounds and invalid bboxes without throwing", () => {
+    const clamped = synthesizeViewportRes8Cells([-10, -90, 10, 90], [], 10);
+    expect(clamped.capped).toBe(true);
+    expect(clamped.cells.length).toBeLessThanOrEqual(10);
+    expect(clamped.cells.length).toBeGreaterThan(0);
+
+    const existing = makeCell();
+    const invalid = synthesizeViewportRes8Cells(
+      [Number.NaN, 0, 1, 1],
+      [existing],
+    );
+    expect(invalid.cells).toEqual([existing]);
   });
 });

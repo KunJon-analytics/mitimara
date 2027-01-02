@@ -10,13 +10,13 @@ import { toast } from "sonner";
 
 import { createBounty } from "@/actions/local-bounty/create-bounty";
 import { formatPiAmount } from "@/app/app/rewards/_components/rewards-format";
+import { CollapsibleSection } from "@/components/app/info-surface";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Form,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -43,13 +43,14 @@ function formatSummaryDate(value?: Date): string {
   return format(date, "PPP");
 }
 
-export function FormC({ groveId }: { groveId?: string }) {
+export function FormC() {
   const { formState, setFormStep } = useBountyForm();
   const { session } = useCurrentSession();
   const {
     territoryMode,
     selectedH3Cells,
     boundaryGeoJson,
+    selectedGroveId,
   } = formState;
 
   const [isPending, startTransition] = useTransition();
@@ -161,7 +162,7 @@ export function FormC({ groveId }: { groveId?: string }) {
           sweepEmptyTranchesToGlobal,
           boundaryGeoJson: isHexTerritory ? boundaryGeoJson : null,
           selectedH3Cells: isHexTerritory ? selectedH3Cells : undefined,
-          ...(groveId ? { groveId } : {}),
+          ...(selectedGroveId ? { groveId: selectedGroveId } : {}),
         });
         if (result.success) {
           toast.success("Local Bounty created");
@@ -290,12 +291,9 @@ export function FormC({ groveId }: { groveId?: string }) {
                       >
                         Sweep unused survival funds to the global Planter / Verifier Rewards Pot
                       </FormLabel>
-                      <FormDescription className="text-xs leading-relaxed text-muted-foreground">
-                        Leave unchecked to automatically replant empty survival
-                        tranches into a tax-exempt Replant Local Bounty (up to
-                        2 replants) before any remaining Pi returns to the
-                        global pot.
-                      </FormDescription>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Unchecked: empty survival tranches auto-roll into a tax-exempt replant bounty. Checked: sweep to the global pool.
+                      </p>
                     </div>
                   </div>
                 </FormItem>
@@ -304,44 +302,61 @@ export function FormC({ groveId }: { groveId?: string }) {
           ) : null}
 
           {isSurvivalEscrow && trancheRows.length > 0 ? (
-            <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-2">
-              <p className="text-sm font-semibold text-foreground">
-                Payout schedule
-              </p>
-              <ul className="flex flex-col gap-2">
-                {trancheRows.map((row) => (
-                  <li
-                    key={row.stage}
-                    className="flex flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <span className="font-medium text-foreground">
-                      {row.label}
-                    </span>
-                    <span className="text-muted-foreground tabular-nums">
-                      π {formatPiAmount(row.budgetPi)} ·{" "}
-                      {row.unlockDate
-                        ? `opens ${format(row.unlockDate, "PPP")}`
-                        : "opens after the Local Bounty ends"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                After the {feePercent}% fee, the pool splits{" "}
-                {Math.round(survivalEscrowConfig.trancheFractions.PLANTING * 100)}
-                % for planting,{" "}
-                {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100)}
-                % for trees alive at 90 days, and{" "}
-                {Math.round(survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100)}
-                % for trees alive at 1 year. Stages open when the Local Bounty
-                ends,{" "}
-                {survivalEscrowConfig.day90UnlockOffsetDays} days later, and{" "}
-                {survivalEscrowConfig.day365UnlockOffsetDays} days later.{" "}
-                {sweepEmptyTranchesToGlobal
-                  ? "If a survival stage has no trees, that Pi sweeps to the Planter / Verifier Rewards Pot."
-                  : "If a survival stage has no trees, that Pi rolls into a tax-exempt Replant Local Bounty (up to 2 replants) before returning to the Planter / Verifier Rewards Pot."}
-              </p>
-            </div>
+            <CollapsibleSection
+              title="How payouts & replant rollovers work"
+              summary="Stages, fees, and empty-stage handling"
+              defaultOpen={false}
+            >
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-semibold text-foreground">
+                  Payout schedule
+                </p>
+                <ul className="flex flex-col gap-2">
+                  {trancheRows.map((row) => (
+                    <li
+                      key={row.stage}
+                      className="flex flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <span className="font-medium text-foreground">
+                        {row.label}
+                      </span>
+                      <span className="text-muted-foreground tabular-nums">
+                        π {formatPiAmount(row.budgetPi)} ·{" "}
+                        {row.unlockDate
+                          ? `opens ${format(row.unlockDate, "PPP")}`
+                          : "opens after the Local Bounty ends"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  After the {feePercent}% fee, the pool splits{" "}
+                  {Math.round(
+                    survivalEscrowConfig.trancheFractions.PLANTING * 100,
+                  )}
+                  % for planting,{" "}
+                  {Math.round(
+                    survivalEscrowConfig.trancheFractions.SURVIVAL_90D * 100,
+                  )}
+                  % for trees alive at 90 days, and{" "}
+                  {Math.round(
+                    survivalEscrowConfig.trancheFractions.SURVIVAL_365D * 100,
+                  )}
+                  % for trees alive at 1 year. Stages open when the Local Bounty
+                  ends, {survivalEscrowConfig.day90UnlockOffsetDays} days later,
+                  and {survivalEscrowConfig.day365UnlockOffsetDays} days later.{" "}
+                  {sweepEmptyTranchesToGlobal
+                    ? "If a survival stage has no trees, that Pi sweeps to the Planter / Verifier Rewards Pot."
+                    : "If a survival stage has no trees, that Pi rolls into a tax-exempt Replant Local Bounty (up to 2 replants) before returning to the Planter / Verifier Rewards Pot."}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Leave the sweep option unchecked to automatically replant
+                  empty survival tranches into a tax-exempt Replant Local
+                  Bounty (up to 2 replants) before any remaining Pi returns to
+                  the global Planter / Verifier Rewards Pot.
+                </p>
+              </div>
+            </CollapsibleSection>
           ) : null}
 
           <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">

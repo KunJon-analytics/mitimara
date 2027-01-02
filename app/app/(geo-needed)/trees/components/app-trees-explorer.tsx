@@ -8,6 +8,7 @@ import { DynamicTreesMap } from "@/components/trees/dynamic-trees-map";
 import { TreeExplorerCard } from "@/components/trees/tree-explorer-card";
 import { TreesFilters, type TreesViewMode } from "@/components/trees/trees-filters";
 import { TreesMapLegend } from "@/components/trees/trees-map-legend";
+import { TreesMapModeToggle } from "@/components/trees/trees-map-mode-toggle";
 import { Button } from "@/components/ui/button";
 import { treeLogicConfig } from "@/config/rules";
 import { useMapSearchParams } from "@/hooks/use-map-search-params";
@@ -17,8 +18,11 @@ import {
   defaultRadius,
   resolveStageFilter,
   resolveTimeRange,
+  resolveTreeViewMode,
+  type TreeMapMode,
 } from "@/lib/trees/map-search-params";
 import { canVerifyTree } from "@/lib/trees/map-utils";
+import { cn } from "@/lib/utils";
 
 type AppTreesExplorerProps = {
   trees: TreeMapItemWithDistance[];
@@ -30,12 +34,25 @@ type AppTreesExplorerProps = {
 };
 
 export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
-  const [viewMode, setViewMode] = useState<TreesViewMode>("split");
-  const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
-
   const {
-    searchParams: { latitude, longitude, radius, status, stage, bounties, range },
+    searchParams: {
+      latitude,
+      longitude,
+      radius,
+      status,
+      stage,
+      bounties,
+      range,
+      view,
+      zoom,
+      mode,
+      hex,
+    },
   } = useMapSearchParams();
+  const [viewMode, setViewMode] = useState<TreesViewMode>(() =>
+    hex ? "map" : resolveTreeViewMode(view, zoom, mode),
+  );
+  const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
 
   const hasLocation = latitude !== null && longitude !== null;
   const radiusLabel = (radius ?? defaultRadius).toLocaleString("en-US");
@@ -57,6 +74,12 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
     }, null);
     return formatDistanceKm(closest ?? undefined);
   }, [trees]);
+
+  const handleModeChange = useCallback((nextMode: TreeMapMode) => {
+    if (nextMode === "adopt-hex") {
+      setViewMode((current) => (current === "list" ? "map" : current));
+    }
+  }, []);
 
   const focusTreeOnMap = useCallback(
     (treeId: string) => {
@@ -115,6 +138,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
           stageFilter={activeStage}
           activeBountiesOnly={activeBountiesOnly}
           timeRange={activeTimeRange}
+          isVisible={viewMode !== "list"}
         />
       </div>
       <TreesMapLegend variant="operate" showUserLegend />
@@ -123,6 +147,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
 
   return (
     <div className="flex flex-col gap-4">
+      <TreesMapModeToggle onModeChange={handleModeChange} />
       <TreesFilters
         treeCount={trees.length}
         locationMode="provider"
@@ -175,6 +200,30 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
         )
       ) : null}
 
+      <div
+        className={cn(
+          viewMode === "list"
+            ? "hidden"
+            : viewMode === "map"
+              ? "block"
+              : "grid gap-4 lg:h-[calc(100dvh-15rem)] lg:min-h-[560px] lg:grid-cols-12 lg:items-stretch",
+        )}
+      >
+        <div
+          className={cn(
+            viewMode === "map"
+              ? "h-[440px] sm:h-[540px] lg:h-[600px]"
+              : "col-span-full h-[440px] sm:h-[540px] lg:col-span-7 lg:h-full",
+          )}
+        >
+          {mapPane}
+        </div>
+        {viewMode === "split" ? (
+          <div className="hidden min-h-0 flex-col lg:col-span-5 lg:flex">
+            {renderCards("flex flex-col flex-1 overflow-y-auto p-1 gap-3")}
+          </div>
+        ) : null}
+      </div>
       {viewMode === "list" ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {trees.length > 0 ? (
@@ -194,18 +243,7 @@ export function AppTreesExplorer({ trees, counts }: AppTreesExplorerProps) {
             </div>
           )}
         </div>
-      ) : viewMode === "map" ? (
-        <div className="h-[440px] sm:h-[540px] lg:h-[600px]">{mapPane}</div>
-      ) : (
-        <div className="grid gap-4 lg:h-[calc(100dvh-15rem)] lg:min-h-[560px] lg:grid-cols-12 lg:items-stretch">
-          <div className="col-span-full h-[440px] sm:h-[540px] lg:col-span-7 lg:h-full">
-            {mapPane}
-          </div>
-          <div className="hidden min-h-0 flex-col lg:col-span-5 lg:flex">
-            {renderCards("flex flex-col flex-1 overflow-y-auto p-1 gap-3")}
-          </div>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

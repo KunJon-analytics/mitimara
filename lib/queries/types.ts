@@ -89,11 +89,20 @@ export type TreeMapPageResult = {
   totalMatching: number;
 };
 
+export type LocalBountyGroveSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  isPublic: boolean;
+};
+
 export type LocalBountySummary = {
   id: string;
   title: string;
   description: string | null;
   totalBounty: number;
+  bountyClaimed?: number;
+  taxRateApplied?: number;
   radius: number;
   centerLatitude: number;
   centerLongitude: number;
@@ -105,6 +114,7 @@ export type LocalBountySummary = {
   boundaryGeoJson?: BountyBoundaryGeoJson | null;
   h3Resolution?: number | null;
   h3CoverageCount?: number;
+  grove?: LocalBountyGroveSummary | null;
 };
 
 export type BountyCardItem = {
@@ -113,6 +123,7 @@ export type BountyCardItem = {
   centerLatitude: number;
   centerLongitude: number;
   radius: number;
+  location?: string | null;
   startDate: Date;
   endDate: Date;
   totalBounty: number;

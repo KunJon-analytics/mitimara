@@ -27,10 +27,15 @@ export function AuditPackDownloadButton({
         throw new Error("Failed to download audit pack");
       }
       const blob = await response.blob();
+      const contentDisposition =
+        response.headers.get("Content-Disposition") ?? "";
+      const filenameMatch = /filename="([^"]+)"/.exec(contentDisposition);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `mitimara-grove-${slug}-audit-pack.json`;
+      anchor.download =
+        filenameMatch?.[1] ??
+        `${slug.replace(/[^a-z0-9-]/gi, "") || "grove"}-audit-pack.geojson`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -52,7 +57,7 @@ export function AuditPackDownloadButton({
       disabled={isDownloading}
     >
       <Download className="size-4" aria-hidden="true" />
-      {isDownloading ? "Preparing audit pack..." : "Download Audit Pack (JSON)"}
+      {isDownloading ? "Preparing audit pack..." : "Download Audit Pack"}
     </Button>
   );
 }

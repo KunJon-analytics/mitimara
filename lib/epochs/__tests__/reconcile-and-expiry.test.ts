@@ -1127,7 +1127,7 @@ describe("stranded-claim reconciliation cron wiring", () => {
       "inngest/functions/epochs/reconcile-stranded-claims.ts",
     );
     expect(reconcileSource).toContain('id: "epochs/stranded-claims.reconcile"');
-    expect(reconcileSource).toContain('cron: "30 */2 * * *"');
+    expect(reconcileSource).toContain('cron: "20 */6 * * *"');
     expect(reconcileSource).toMatch(
       /epochWorkers\.reconcileStrandedClaims\s*\(/,
     );

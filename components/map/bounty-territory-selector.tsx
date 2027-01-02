@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getResolution, isValidCell } from "h3-js";
 import { Check, ChevronDown, RotateCcw } from "lucide-react";
 import {
   Layer,
@@ -46,6 +47,7 @@ type BountyTerritorySelectorProps = {
   selectedCells: string[];
   onSelectionChange: (selection: BountyTerritorySelection) => void;
   className?: string;
+  autoSeed?: boolean;
 };
 
 export function BountyTerritorySelector({
@@ -53,14 +55,49 @@ export function BountyTerritorySelector({
   selectedCells,
   onSelectionChange,
   className,
+  autoSeed = true,
 }: BountyTerritorySelectorProps) {
   const mapRef = useRef<MapRef>(null);
   const seededCenterRef = useRef<string | null>(null);
   const [capAnnouncement, setCapAnnouncement] = useState("");
+  const [isMapReady, setIsMapReady] = useState(false);
   const { overlayColors } = useMapTheme();
 
   const centerLat = center.lat;
   const centerLng = center.lng;
+  const lastCenteredRef = useRef({ lat: centerLat, lng: centerLng });
+
+  useEffect(() => {
+    if (!isMapReady) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+
+    const container = map.getContainer();
+    if (typeof ResizeObserver !== "undefined" && container) {
+      const observer = new ResizeObserver(() => {
+        map.resize();
+      });
+      observer.observe(container);
+      return () => observer.disconnect();
+    }
+  }, [isMapReady]);
+
+  useEffect(() => {
+    if (!isMapReady) return;
+    if (
+      lastCenteredRef.current.lat === centerLat &&
+      lastCenteredRef.current.lng === centerLng
+    ) {
+      return;
+    }
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    lastCenteredRef.current = { lat: centerLat, lng: centerLng };
+    map.jumpTo({
+      center: [centerLng, centerLat],
+      zoom: Math.max(map.getZoom(), DEFAULT_MAP_ZOOM - 1),
+    });
+  }, [centerLat, centerLng, isMapReady]);
 
   const centerCell = useMemo(
     () => getZoneGridCells(centerLat, centerLng, 0)[0],
@@ -72,23 +109,55 @@ export function BountyTerritorySelector({
     [centerLat, centerLng],
   );
 
-  const maxCells = Math.min(MAX_BOUNTY_H3_CELLS, gridCells.length);
+  const maxCells = MAX_BOUNTY_H3_CELLS;
 
-  const selectedSet = useMemo(() => new Set(selectedCells), [selectedCells]);
-
-  const featureCollection = useMemo(
-    () => cellsToSelectableFeatureCollection(gridCells, selectedSet),
-    [gridCells, selectedSet],
+  const validSelectedCells = useMemo(
+    () =>
+      selectedCells.filter((cell) => {
+        if (typeof cell !== "string" || !isValidCell(cell)) return false;
+        return getResolution(cell) === 8;
+      }),
+    [selectedCells],
   );
 
+  const selectedSet = useMemo(
+    () => new Set(validSelectedCells),
+    [validSelectedCells],
+  );
+
+  const featureCells = useMemo(() => {
+    const cells = new Set(gridCells);
+    for (const cell of validSelectedCells) {
+      if (cell.length > 0) {
+        cells.add(cell);
+      }
+    }
+    return Array.from(cells);
+  }, [gridCells, validSelectedCells]);
+
+  const featureCollection = useMemo(() => {
+    const validCells = featureCells.filter((cell) => {
+      try {
+        return getResolution(cell) === 8;
+      } catch {
+        return false;
+      }
+    });
+    return cellsToSelectableFeatureCollection(validCells, selectedSet);
+  }, [featureCells, selectedSet]);
+
   const totalAreaKm2 = useMemo(
-    () => getCellsTotalAreaKm2(selectedCells),
-    [selectedCells],
+    () => getCellsTotalAreaKm2(validSelectedCells),
+    [validSelectedCells],
   );
 
   const commitCells = useCallback(
     (cells: readonly string[]) => {
-      const uniqueCells = Array.from(new Set(cells)).sort();
+      const validCells = cells.filter((cell) => {
+        if (typeof cell !== "string" || !isValidCell(cell)) return false;
+        return getResolution(cell) === 8;
+      });
+      const uniqueCells = Array.from(new Set(validCells)).sort();
       if (uniqueCells.length === 0) {
         onSelectionChange({
           selectedH3Cells: [],
@@ -116,7 +185,8 @@ export function BountyTerritorySelector({
   useEffect(() => {
     const centerKey = `${centerLat},${centerLng}`;
     if (
-      selectedCells.length === 0 &&
+      autoSeed &&
+      validSelectedCells.length === 0 &&
       centerCell &&
       seededCenterRef.current !== centerKey
     ) {
@@ -124,16 +194,20 @@ export function BountyTerritorySelector({
       commitCells([centerCell]);
     }
   }, [
+    autoSeed,
     centerCell,
     centerLat,
     centerLng,
     commitCells,
-    selectedCells.length,
+    validSelectedCells.length,
   ]);
 
   const toggleCell = useCallback(
     (h3Index: string) => {
-      const next = new Set(selectedCells);
+      if (!isValidCell(h3Index) || getResolution(h3Index) !== 8) {
+        return;
+      }
+      const next = new Set(validSelectedCells);
       if (next.has(h3Index)) {
         next.delete(h3Index);
         setCapAnnouncement("");
@@ -147,7 +221,7 @@ export function BountyTerritorySelector({
       }
       commitCells(Array.from(next));
     },
-    [commitCells, maxCells, selectedCells],
+    [commitCells, maxCells, validSelectedCells],
   );
 
   const handleMapClick = useCallback(
@@ -216,7 +290,7 @@ export function BountyTerritorySelector({
     [overlayColors.hexSelectedLine, overlayColors.hexUnselectedLine],
   );
 
-  const selectedCount = selectedCells.length;
+  const selectedCount = validSelectedCells.length;
   const countLabel = `${selectedCount} ${selectedCount === 1 ? "hex" : "hexes"}`;
   const areaLabel = `${totalAreaKm2.toFixed(2)} km²`;
 
@@ -238,6 +312,7 @@ export function BountyTerritorySelector({
           interactiveLayerIds={[FILL_LAYER_ID]}
           onClick={handleMapClick}
           onMouseMove={handleMouseMove}
+          onLoad={() => setIsMapReady(true)}
         >
           <Source
             id="bounty-territory-grid"

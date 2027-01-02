@@ -251,7 +251,7 @@ describe("Grove persistence across Trees and Local Bounty rollover", () => {
     expect(result).toEqual({ success: true, localBountyId: "bounty-2" });
     expect(mocks.groveFindUnique).toHaveBeenCalledWith({
       where: { id: "grove-1" },
-      select: { id: true, sponsorUserId: true },
+      select: { id: true, sponsorUserId: true, h3Coverage: true },
     });
     const updateArgs = mocks.userUpdate.mock.calls[0]?.[0] as {
       data: { createdBounties: { create: Record<string, unknown> } };

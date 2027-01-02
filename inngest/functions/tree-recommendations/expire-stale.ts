@@ -7,7 +7,7 @@ import {
 export const expireStaleTreeRecommendations = inngest.createFunction(
   {
     id: "tree-recommendations/stale.expire",
-    triggers: [{ cron: "0 * * * *" }],
+    triggers: [{ cron: "45 */6 * * *" }],
   },
   async ({ step }) => {
     return treeRecommendationWorkers.expireStalePending(

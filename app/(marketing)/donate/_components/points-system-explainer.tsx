@@ -182,11 +182,12 @@ export function PointsSystemExplainer() {
                 1 Pi Supporter
               </h3>
               <p className="max-w-[60ch] text-sm text-muted-foreground">
-                A separate monthly perk. One-time gifts add no points.
+                A one-time 1 Pi payment for 30 days of Supporter status. It
+                does not renew automatically, and one-time gifts add no points.
               </p>
             </div>
             <Badge variant="pi" className="w-fit">
-              Optional monthly perk
+              One-time 30-day perk
             </Badge>
           </div>
 
@@ -236,9 +237,10 @@ export function PointsSystemExplainer() {
           </div>
 
           <p className="max-w-[70ch] text-xs leading-relaxed text-muted-foreground">
-            One-time donations do not add points. Only the 1 Pi Supporter
-            subscription adds the activity points above, and it adds no reward
-            shares. Activity points help keep spam out and never convert to Pi.
+            One-time donations do not add points. Only the one-time 1 Pi
+            Supporter payment adds the activity points above, and it adds no
+            reward shares. Activity points help keep spam out and never convert
+            to Pi.
           </p>
 
           <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-4 text-sm font-medium">

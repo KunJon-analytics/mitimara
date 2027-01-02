@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { createTree } from "@/actions/tree/create-tree";
 import { AuthGate } from "@/components/app/auth-gate";
+import { InfoPopover } from "@/components/app/info-surface";
 import { ErrorStateCard } from "@/components/app/operate-primitives";
 import Subscribe from "@/components/payments/subscribe";
 import useCurrentLocation from "@/components/providers/location-provider";
@@ -34,6 +35,7 @@ import {
   subscriptionConfig,
   trustTierConfig,
 } from "@/config/rules";
+import { BountyModeBadge } from "@/app/app/(geo-needed)/local-bounty/_components/bounty-mode-badge";
 import useEligibleBounties from "@/hooks/queries/use-eligible-bounties";
 import useProfile from "@/hooks/queries/use-profile";
 import { evaluateRecommendedSiteMismatch } from "@/lib/app/recommendation-handoff";
@@ -62,6 +64,13 @@ type LocalHunt = {
   boundaryGeoJson?: BountyBoundaryGeoJson | null;
   h3Resolution?: number | null;
   h3CoverageCount?: number;
+  taxRateApplied?: number;
+  grove?: {
+    id: string;
+    name: string;
+    slug: string;
+    isPublic: boolean;
+  } | null;
 };
 
 type RecommendedSite = {
@@ -71,6 +80,8 @@ type RecommendedSite = {
 
 type PlantTreeFormProps = {
   localhunt?: LocalHunt;
+  initialBountyId?: string;
+  initialBountyUnavailable?: boolean;
   initialSpecies?: string;
   recommendedCoordinates?: RecommendedSite;
 };
@@ -96,12 +107,16 @@ function FormSkeleton() {
 
 const PlantTreeForm = ({
   localhunt,
+  initialBountyId,
+  initialBountyUnavailable = false,
   initialSpecies,
   recommendedCoordinates,
 }: PlantTreeFormProps) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isSubmitting, startTransition] = useTransition();
+  const [showBountyUnavailableNotice, setShowBountyUnavailableNotice] =
+    useState(initialBountyUnavailable);
   const [recommendedSpecies, setRecommendedSpecies] = useState<
     string | undefined
   >(() => {
@@ -130,8 +145,9 @@ const PlantTreeForm = ({
     refetch: refetchEligibleBounties,
   } = useEligibleBounties({ lat: latitude, lng: longitude });
   const [bountyChoice, setBountyChoice] = useState<string>(
-    () => localhunt?.id ?? "unselected",
+    () => localhunt?.id ?? initialBountyId ?? "unselected",
   );
+  const [isBountyLocked, setIsBountyLocked] = useState(true);
 
   const noTreeLocation = latitude === null || longitude === null;
   const isCreator = Boolean(
@@ -176,12 +192,44 @@ const PlantTreeForm = ({
     return options;
   }, [eligibleBounties, localhunt, withinBounty?.withinBoundary]);
 
+  const targetBountyId = localhunt?.id ?? initialBountyId ?? null;
+  const targetBountyOption = targetBountyId
+    ? (pickerOptions.find((option) => option.id === targetBountyId) ?? null)
+    : null;
+  const hasTargetBounty = Boolean(
+    targetBountyId && (localhunt || targetBountyOption),
+  );
+  const isLockedTargetActive = Boolean(
+    isBountyLocked && targetBountyId && hasTargetBounty,
+  );
+  const targetBountyTitle =
+    localhunt && localhunt.id === targetBountyId
+      ? localhunt.title
+      : (targetBountyOption?.title ?? null);
+  const isChoiceInPickerOptions = pickerOptions.some(
+    (option) => option.id === bountyChoice,
+  );
+  const effectiveBountyChoice =
+    isLockedTargetActive && targetBountyId
+      ? targetBountyId
+      : bountyChoice === "open-world"
+        ? "open-world"
+        : isChoiceInPickerOptions
+          ? bountyChoice
+          : "unselected";
   const selectedBountyId =
-    bountyChoice !== "unselected" && bountyChoice !== "open-world"
-      ? bountyChoice
+    effectiveBountyChoice !== "unselected" &&
+    effectiveBountyChoice !== "open-world"
+      ? effectiveBountyChoice
       : undefined;
+  const selectedBountyMode =
+    selectedBountyId && localhunt && selectedBountyId === localhunt.id
+      ? (localhunt.mode ?? "QUICK_PLANTING")
+      : selectedBountyId
+        ? pickerOptions.find((option) => option.id === selectedBountyId)?.mode
+        : undefined;
   const requiresBountyChoice =
-    pickerOptions.length > 0 && bountyChoice === "unselected";
+    pickerOptions.length > 0 && effectiveBountyChoice === "unselected";
   const blockedByLocalHuntBoundary = Boolean(
     localhunt &&
       !canPlantTreeForBounty &&
@@ -192,6 +240,23 @@ const PlantTreeForm = ({
   );
   const isCheckingEligibleBounties =
     !localhunt && eligibleBountiesLoading && noTreeLocation === false;
+  const rewardBountyCopy =
+    selectedBountyMode === "SURVIVAL_ESCROW"
+      ? "Inside this Survival Escrow Local Bounty, rewards unlock in 30% / 35% / 35% survival stages."
+      : selectedBountyMode === "QUICK_PLANTING"
+        ? "Inside this Quick Planting Local Bounty, rewards unlock once planting verification completes."
+        : null;
+
+  function handlePlantOutsideBounty() {
+    setIsBountyLocked(false);
+    setBountyChoice("open-world");
+  }
+
+  function handleUseTargetBounty() {
+    if (!targetBountyId) return;
+    setIsBountyLocked(true);
+    setBountyChoice(targetBountyId);
+  }
 
   const siteMismatch =
     recommendedSite && latitude !== null && longitude !== null
@@ -328,8 +393,8 @@ const PlantTreeForm = ({
           for the {epochEconomyConfig.epochDurationDays}-day payout cycle.
           You can earn more at the 90-day check
           (+{epochShareWeights.survival90d}) and the 1-year check (+
-          {epochShareWeights.survival365d}). Inside a Local Bounty, this tree
-          earns staged Pi payouts instead.
+          {epochShareWeights.survival365d}).
+          {rewardBountyCopy ? ` ${rewardBountyCopy}` : null}
         </p>
         {recommendedSpecies ? (
           <div className="inline-flex max-w-full items-center gap-1.5 self-start rounded-lg border border-primary/40 bg-primary/10 py-1 pl-2.5 pr-1 text-xs font-semibold text-foreground">
@@ -351,6 +416,35 @@ const PlantTreeForm = ({
           </div>
         ) : null}
       </div>
+
+      {showBountyUnavailableNotice ? (
+        <Alert
+          variant="warning"
+          className="flex items-start justify-between gap-3 p-3"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              className="mt-0.5 size-4 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <div className="flex min-w-0 flex-col gap-1">
+              <AlertTitle>Local Bounty unavailable</AlertTitle>
+              <AlertDescription className="text-xs leading-relaxed text-muted-foreground">
+                That Local Bounty is no longer active or eligible. You can
+                still plant in the open world or pick an active bounty below.
+              </AlertDescription>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowBountyUnavailableNotice(false)}
+            aria-label="Dismiss Local Bounty notice"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </Alert>
+      ) : null}
 
       {siteMismatch?.isMismatch ? (
         <div
@@ -414,11 +508,12 @@ const PlantTreeForm = ({
             >
               Rewards
             </Link>{" "}
-            page. A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
+            page. A one-time {subscriptionConfig.fee} Pi Supporter payment adds{" "}
             {`+${subscriptionConfig.userPointsPerPi}`} points,{" "}
             {operationalPointsConfig.supporterDurationDays} days of Supporter
             status, and {operationalPointsConfig.supporterFreeAiRecs} free AI
-            tree tips. It does not change your reward shares.
+            tree tips. It does not renew automatically and does not change your
+            reward shares.
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
             See the{" "}
@@ -433,7 +528,7 @@ const PlantTreeForm = ({
           <Subscribe
             className="min-h-11 w-full sm:w-auto"
             buttonText="Get Points with Supporter"
-            modalDescription={`You need ${shortfall} more points to plant a tree. You have ${points} and need ${effectiveStake}. A ${subscriptionConfig.fee} Pi Supporter subscription adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not change your reward shares.`}
+            modalDescription={`You need ${shortfall} more points to plant a tree. You have ${points} and need ${effectiveStake}. A one-time ${subscriptionConfig.fee} Pi Supporter payment adds +${subscriptionConfig.userPointsPerPi} points, ${operationalPointsConfig.supporterDurationDays} days of Supporter status, and ${operationalPointsConfig.supporterFreeAiRecs} free AI tree tips. It does not renew automatically and does not change your reward shares.`}
           />
         </div>
       ) : locationLoading || locationError || noTreeLocation ? (
@@ -512,129 +607,187 @@ const PlantTreeForm = ({
             </p>
           ) : null}
 
-          {pickerOptions.length > 0 ? (
+          {pickerOptions.length > 0 || localhunt ? (
             <fieldset className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
-              <legend className="px-1 text-sm font-semibold text-foreground">
-                Local Bounty
-              </legend>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {pickerOptions.length > 1 ? (
-                  <>
-                    <span className="tabular-nums">
-                      {pickerOptions.length}
-                    </span>{" "}
-                    Local Bounties cover this spot. Choose which one this Tree
-                    counts toward.
-                  </>
-                ) : (
-                  "This spot is inside a Local Bounty. Choose whether this Tree counts toward it."
-                )}
-              </p>
-              <RadioGroup
-                aria-label="Choose a Local Bounty or open-world planting"
-                value={bountyChoice}
-                onValueChange={setBountyChoice}
-                className="gap-2"
-              >
-                {pickerOptions.map((option) => {
-                  const optionId = `plant-tree-bounty-${option.id}`;
-                  const isSurvival = option.mode === "SURVIVAL_ESCROW";
-                  const endDateLabel =
-                    option.endDate instanceof Date &&
-                    option.endDate.getTime() > 0
-                      ? format(option.endDate, "MMM d, yyyy")
-                      : "—";
-                  return (
+              <legend className="sr-only">Local Bounty</legend>
+              {isLockedTargetActive ? (
+                <div className="flex flex-col gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Target Local Bounty
+                    </span>
+                    <span className="font-semibold leading-snug text-foreground">
+                      {targetBountyTitle ?? "Selected Local Bounty"}
+                    </span>
+                    {selectedBountyMode ? (
+                      <BountyModeBadge
+                        mode={selectedBountyMode}
+                        className="w-fit"
+                      />
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 shrink-0"
+                    onClick={handlePlantOutsideBounty}
+                  >
+                    Plant outside this bounty instead
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1.5 px-1">
+                    <span
+                      aria-hidden="true"
+                      className="text-sm font-semibold text-foreground"
+                    >
+                      Local Bounty
+                    </span>
+                    <InfoPopover
+                      label="About Local Bounty planting choices"
+                      title="Local Bounty planting"
+                      align="start"
+                    >
+                      <p>
+                        {pickerOptions.length > 1 ? (
+                          <>
+                            <span className="tabular-nums">
+                              {pickerOptions.length}
+                            </span>{" "}
+                            Local Bounties cover this spot. Choose which one
+                            this Tree counts toward.
+                          </>
+                        ) : (
+                          "This spot is inside a Local Bounty. Choose whether this Tree counts toward it."
+                        )}
+                      </p>
+                      <p>
+                        Open-world planting counts toward global rewards
+                        instead of a Local Bounty.
+                      </p>
+                    </InfoPopover>
+                  </div>
+                  <RadioGroup
+                    aria-label="Choose a Local Bounty or open-world planting"
+                    value={effectiveBountyChoice}
+                    onValueChange={setBountyChoice}
+                    className="gap-2"
+                  >
+                    {pickerOptions.map((option) => {
+                      const optionId = `plant-tree-bounty-${option.id}`;
+                      const isSurvival = option.mode === "SURVIVAL_ESCROW";
+                      const endDateLabel =
+                        option.endDate instanceof Date &&
+                        option.endDate.getTime() > 0
+                          ? format(option.endDate, "MMM d, yyyy")
+                          : "—";
+                      return (
+                        <label
+                          key={option.id}
+                          htmlFor={optionId}
+                          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm transition-colors has-[[data-state=checked]]:border-primary"
+                        >
+                          <RadioGroupItem
+                            id={optionId}
+                            value={option.id}
+                            className="mt-0.5"
+                          />
+                          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="min-w-0 font-medium leading-snug text-foreground">
+                                {option.title}
+                              </span>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "gap-1.5 border-border bg-muted text-foreground",
+                                  isSurvival &&
+                                    "border-primary/30 bg-primary/10 text-primary",
+                                )}
+                              >
+                                {isSurvival ? (
+                                  <Timer
+                                    className="size-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Sprout
+                                    className="size-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {isSurvival
+                                  ? "Survival Escrow"
+                                  : "Quick Planting"}
+                              </Badge>
+                            </span>
+                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                              <span className="inline-flex items-center gap-1 tabular-nums">
+                                <Coins
+                                  className="size-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                π {option.remainingPoolPi.toFixed(2)} remaining
+                              </span>
+                              <span className="inline-flex items-center gap-1 tabular-nums">
+                                <Calendar
+                                  className="size-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                Ends {endDateLabel}
+                              </span>
+                            </span>
+                          </span>
+                        </label>
+                      );
+                    })}
                     <label
-                      key={option.id}
-                      htmlFor={optionId}
+                      htmlFor="plant-tree-bounty-open-world"
                       className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm transition-colors has-[[data-state=checked]]:border-primary"
                     >
                       <RadioGroupItem
-                        id={optionId}
-                        value={option.id}
+                        id="plant-tree-bounty-open-world"
+                        value="open-world"
                         className="mt-0.5"
                       />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="min-w-0 font-medium leading-snug text-foreground">
-                            {option.title}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "gap-1.5 border-border bg-muted text-foreground",
-                              isSurvival &&
-                                "border-primary/30 bg-primary/10 text-primary",
-                            )}
-                          >
-                            {isSurvival ? (
-                              <Timer
-                                className="size-3.5 shrink-0"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Sprout
-                                className="size-3.5 shrink-0"
-                                aria-hidden="true"
-                              />
-                            )}
-                            {isSurvival ? "Survival Escrow" : "Quick Planting"}
-                          </Badge>
-                        </span>
-                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Coins
-                              className="size-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            π {option.remainingPoolPi.toFixed(2)} remaining
-                          </span>
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Calendar
-                              className="size-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            Ends {endDateLabel}
-                          </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="font-medium leading-snug text-foreground">
+                          Open-world planting (no Local Bounty)
                         </span>
                       </span>
                     </label>
-                  );
-                })}
-                <label
-                  htmlFor="plant-tree-bounty-open-world"
-                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm transition-colors has-[[data-state=checked]]:border-primary"
-                >
-                  <RadioGroupItem
-                    id="plant-tree-bounty-open-world"
-                    value="open-world"
-                    className="mt-0.5"
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="font-medium leading-snug text-foreground">
-                      Open-world planting (no Local Bounty)
-                    </span>
-                    <span className="text-xs leading-relaxed text-muted-foreground">
-                      Counts toward global rewards instead of a Local Bounty.
-                    </span>
-                  </span>
-                </label>
-              </RadioGroup>
-              {requiresBountyChoice ? (
-                <p
-                  role="alert"
-                  className="flex items-start gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
-                >
-                  <AlertTriangle
-                    className="mt-0.5 size-3.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Choose a Local Bounty or open-world planting to continue.
-                  </span>
-                </p>
-              ) : null}
+                  </RadioGroup>
+                  {hasTargetBounty && targetBountyId ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-11 self-start"
+                      onClick={handleUseTargetBounty}
+                    >
+                      Plant for {targetBountyTitle ?? "this Local Bounty"}{" "}
+                      instead
+                    </Button>
+                  ) : null}
+                  {requiresBountyChoice ? (
+                    <p
+                      role="alert"
+                      className="flex items-start gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground"
+                    >
+                      <AlertTriangle
+                        className="mt-0.5 size-3.5 shrink-0 text-warning"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Choose a Local Bounty or open-world planting to
+                        continue.
+                      </span>
+                    </p>
+                  ) : null}
+                </>
+              )}
             </fieldset>
           ) : null}
 
@@ -667,6 +820,7 @@ const PlantTreeForm = ({
             handleConfirm={handleConfirm}
             isPending={isSubmitting}
             stake={effectiveStake}
+            bountyMode={selectedBountyMode}
             disabled={
               isCreator ||
               requiresBountyChoice ||

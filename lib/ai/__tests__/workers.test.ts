@@ -687,11 +687,8 @@ describe("createTreeRecommendationRecovery", () => {
         refund: 2,
       });
     }
-    expect(steps.stepIds).toEqual([
-      aiStepId.expireStaleList,
-      `${aiStepId.expireStaleFail}:stale-points`,
-      `${aiStepId.expireStaleFail}:stale-free`,
-    ]);
+    expect(steps.stepIds).toEqual([aiStepId.expireStaleBatch]);
+    expect(Object.keys(steps.runCounts)).toEqual([aiStepId.expireStaleBatch]);
   });
 
   it("counts rows that are no longer PENDING as skipped without overwriting them", async () => {
@@ -786,11 +783,8 @@ describe("createTreeRecommendationRecovery", () => {
       expect(logged).toContain("poison-row");
       expect(logged).toContain("poison db row");
       expect(logged).not.toContain("user-secret-1");
-      expect(steps.stepIds).toEqual([
-        aiStepId.expireStaleList,
-        `${aiStepId.expireStaleFail}:poison-row`,
-        `${aiStepId.expireStaleFail}:healthy-row`,
-      ]);
+      expect(steps.stepIds).toEqual([aiStepId.expireStaleBatch]);
+      expect(Object.keys(steps.runCounts)).toEqual([aiStepId.expireStaleBatch]);
     } finally {
       errorSpy.mockRestore();
     }

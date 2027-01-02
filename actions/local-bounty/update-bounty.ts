@@ -5,6 +5,7 @@ import { endOfDay, startOfDay } from "date-fns";
 
 import { Prisma } from "@/generated/prisma/client";
 import type { BountyBoundaryGeoJson } from "@/lib/geo/boundary";
+import { validateBountyTerritoryAgainstGrove } from "@/lib/groves/bounty-territory";
 import { prisma } from "@/lib/prisma";
 import {
   UpdateBountySchema,
@@ -59,6 +60,8 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
               centerLongitude: true,
               radius: true,
               boundaryGeoJson: true,
+              groveId: true,
+              grove: { select: { h3Coverage: true } },
             },
           });
 
@@ -144,6 +147,32 @@ export async function updateBountyHunt(params: UpdateBountySchema) {
               return { success: false as const, error: geometryResult.error };
             }
             const geometry = geometryResult.geometry;
+            if (existing.groveId) {
+              const territoryValidation = validateBountyTerritoryAgainstGrove({
+                groveH3Coverage: Array.isArray(existing.grove?.h3Coverage)
+                  ? existing.grove.h3Coverage
+                  : [],
+                territory:
+                  geometry.boundaryGeoJson !== null
+                    ? {
+                        type: "h3",
+                        selectedH3Cells: geometry.h3Coverage,
+                      }
+                    : {
+                        type: "circle",
+                        centerLatitude: geometry.centerLatitude,
+                        centerLongitude: geometry.centerLongitude,
+                        radius: geometry.radius,
+                        coverageCells: geometry.h3Coverage,
+                      },
+              });
+              if (!territoryValidation.ok) {
+                return {
+                  success: false as const,
+                  error: territoryValidation.error,
+                };
+              }
+            }
             geometryUpdate = {
               centerLatitude: geometry.centerLatitude,
               centerLongitude: geometry.centerLongitude,

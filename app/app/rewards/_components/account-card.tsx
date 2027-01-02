@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { InfoPopover } from "@/components/app/info-surface";
 import { StatusBadge } from "@/components/app/operate-primitives";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,18 +54,24 @@ export function AccountCard({
       aria-labelledby="account-rewards-heading"
       className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground gap-5"
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
         <h2
           id="account-rewards-heading"
           className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground"
         >
           Trust Level &amp; Points
         </h2>
-        <p className="max-w-2xl break-words text-sm leading-relaxed text-muted-foreground">
-          Your Trust Score and points show what you can do: plant, check trees,
-          create Local Bounties, and more. Pi rewards are paid separately
-          through 28-day cycles and Local Bounty stages.
-        </p>
+        <InfoPopover
+          label="How Trust Score and points work"
+          title="Trust Score and points"
+          align="start"
+        >
+          <p>
+            Your Trust Score and points show what you can do: plant, check
+            trees, create Local Bounties, and more. Pi rewards are paid
+            separately through 28-day cycles and Local Bounty stages.
+          </p>
+        </InfoPopover>
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-3">
@@ -100,10 +107,32 @@ export function AccountCard({
 
       <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
-            <HeartHandshake className="size-4 text-primary" aria-hidden="true" />
-            Supporter Perks
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="flex items-center gap-2 font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
+              <HeartHandshake
+                className="size-4 text-primary"
+                aria-hidden="true"
+              />
+              Supporter Perks
+            </p>
+            <InfoPopover
+              label="What the one-time Supporter payment includes"
+              title="1 Pi Supporter payment"
+              align="start"
+            >
+              <p>
+                A one-time {subscriptionConfig.fee} Pi Supporter payment adds{" "}
+                <span className="font-semibold text-foreground">
+                  +{subscriptionConfig.userPointsPerPi} operational points
+                </span>
+                , {operationalPointsConfig.supporterDurationDays} days of
+                Supporter status, and{" "}
+                {operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.
+                It does not renew automatically and does not add any reward
+                shares.
+              </p>
+            </InfoPopover>
+          </div>
           {supporterActive ? (
             <StatusBadge
               tone="success"
@@ -155,16 +184,6 @@ export function AccountCard({
                 </span>
               </p>
             ) : null}
-            <p>
-              A {subscriptionConfig.fee} Pi Supporter subscription adds{" "}
-              <span className="font-semibold text-foreground">
-                +{subscriptionConfig.userPointsPerPi} operational points
-              </span>
-              , {operationalPointsConfig.supporterDurationDays} days of
-              Supporter status, and{" "}
-              {operationalPointsConfig.supporterFreeAiRecs} free AI tree tips.
-              It does not add any reward shares.
-            </p>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <Link
                 href="/donate"
@@ -186,22 +205,29 @@ export function AccountCard({
 
       <div className="flex flex-col rounded-xl border border-border bg-background p-4 gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
-            Free +{refillAmount} Point Top-Up
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-sans text-base font-bold leading-none tracking-[-0.015em] text-foreground">
+              Free +{refillAmount} Point Top-Up
+            </p>
+            <InfoPopover
+              label="Who can claim the free point top-up"
+              title="Free point top-up"
+              align="start"
+            >
+              <p className="tabular-nums">
+                If you have fewer than {refillAmount} points, no trees waiting
+                for a check, and your trust level is not Restricted, you can
+                claim +{refillAmount} points once every{" "}
+                {operationalPointsConfig.rescueRefillCooldownDays} days.
+              </p>
+            </InfoPopover>
+          </div>
           {refill.eligible ? (
             <StatusBadge tone="success">Eligible</StatusBadge>
           ) : (
             <StatusBadge tone="neutral">Not eligible</StatusBadge>
           )}
         </div>
-
-        <p className="text-sm leading-relaxed text-muted-foreground tabular-nums">
-          If you have fewer than {refillAmount} points, no trees waiting for a
-          check, and your trust level is not Restricted, you can claim +
-          {refillAmount} points once every{" "}
-          {operationalPointsConfig.rescueRefillCooldownDays} days.
-        </p>
 
         {refill.eligible ? (
           <Button

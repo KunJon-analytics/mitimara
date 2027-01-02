@@ -2,14 +2,14 @@
 title: "Groves and Adoption"
 publishedAt: "2027-01-02"
 updatedAt: "2027-01-02"
-summary: "Adopt-a-Tree and Adopt-a-Hex sponsorship payments, multi-adopter guardianship, Persistent Sponsor Groves linked across Local Bounties and Auto-Replant Rollovers, privacy-safe Res-9 GeoJSON audit packs, and embeddable Verified Impact Widgets."
+summary: "Adopt-a-Tree and Adopt-a-Hex sponsorship payments, multi-adopter guardianship, Persistent Sponsor Groves linked across Local Bounties and replant rollovers, privacy-safe audit packs built from standard map data (GeoJSON), and embeddable Verified Impact Widgets."
 order: "6"
 category: "Sponsorship"
 ---
 
 # Groves and Adoption
 
-Release 3 is live on Pi Mainnet. {siteName} adds three ways to support verified reforestation without planting or checking a Tree yourself: **Adopt-a-Tree**, **Adopt-a-Hex**, and **Persistent Sponsor Groves**. Every number below matches `config/rules.ts`, and every public location still passes through Res-9 privacy.
+Release 1, Release 2, and Release 3 are live on Pi Mainnet. Release 3 added three ways to support verified reforestation without planting or checking a Tree yourself: **Adopt-a-Tree**, **Adopt-a-Hex**, and **Persistent Sponsor Groves**. Every number below matches `config/rules.ts`, and every public location still passes through approximate privacy zones (~200 m).
 
 ## Adopt-a-Tree
 
@@ -19,62 +19,72 @@ Adopt-a-Tree lets a User sponsor an existing authentic Tree planted by someone e
 - **Amount:** `1–5 Pi` (presets `1`, `2`, or `5 Pi`, or a custom amount up to 7 decimal places).
 - **Split:** `10%` of the adoption payment routes to the open Revenue Pots (`70 / 5 / 5 / 20`), and `90%` funds a planter survival bonus.
 - **Survival bonus schedule:** the `90%` bonus is held for the Tree's remaining unverified survival checks:
-  - When both `SURVIVAL_90D` and `SURVIVAL_365D` are pending, the bonus splits `50 / 50`.
-  - When `SURVIVAL_90D` is already verified, `100%` of the bonus unlocks at `SURVIVAL_365D`.
-  - When the Tree is already `MATURED` (no remaining survival checks), `100%` of the payment routes to the open Revenue Pots instead.
+  - When both the 90-day and one-year checks are pending, the bonus splits `50 / 50`.
+  - When the 90-day check is already verified, `100%` of the bonus becomes available at the one-year check.
+  - When the Tree is already fully matured with no remaining survival checks, `100%` of the payment routes to the open Revenue Pots instead.
 - **Failed or archived Trees:** if an adopted Tree fails or is archived, locked bonus amounts sweep to the Planter / Verifier Rewards Pot rather than staying locked.
 - **Multi-adopter support:** multiple Users may co-adopt the same Tree. The earliest active adopter receives the **First Guardian** badge.
 - **Dedication:** an optional dedication message is capped at `160` characters.
-- **Payout claims:** unlocked planter bonuses become claimable in Pi Browser as `ADOPTION_BONUS` outbound Pi Payments. Adoption bonus claims do not expire. If an `ADOPTION_BONUS` payment is cancelled or fails permanently, or a `CLAIMED` reward still has no non-cancelled `ADOPTION_BONUS` payment after the 15-minute reconciliation grace period, the reward returns to `CLAIMABLE` so the planter can safely claim again.
+- **Payout claims:** planter bonuses that become available are claimable in Pi Browser as an outbound Adoption Bonus payment. Adoption bonus claims do not expire. If an Adoption Bonus payment is cancelled or fails permanently, or a claimed reward still has no non-cancelled Adoption Bonus payment after the 15-minute reconciliation grace period, the reward returns to claimable so the planter can safely claim again.
 
 ## Adopt-a-Hex
 
-Adopt-a-Hex lets a User sponsor guardianship of a Res-8 neighborhood hex on the Living Grid.
+Adopt-a-Hex lets a User sponsor guardianship of a neighborhood map hex (~0.7 km²) on the Living Grid.
 
 - **Amount:** `5–20 Pi` in preset steps of `5`, `10`, or `20 Pi` (up to 7 decimal places).
 - **Split:** `100%` of the adoption payment routes to the open Revenue Pots (`70 / 5 / 5 / 20`).
-- **Multi-adopter support:** multiple Users may co-adopt the same Res-8 hex; active guardians are shown on the hex and receive the **Hex Pi Guardian** badge.
+- **Multi-adopter support:** multiple Users may co-adopt the same neighborhood hex; active guardians are shown on the hex and receive the **Hex Pi Guardian** badge.
 - **Dedication:** optional, capped at `160` characters.
 - **No zone rights:** Adopt-a-Hex is public recognition of neighborhood stewardship. It does not grant legal land ownership, land rights, or control over the hex.
 
 ## Persistent Sponsor Groves
 
-A **Grove** is a persistent, sponsor-owned grouping of one or more Local Bounty campaigns and their Trees under a single shareable public page, embed widget, and privacy-safe audit pack.
+A **Grove** is a persistent, sponsor-owned grouping of one or more Local Bounties and their Trees under a single shareable public page, embed widget, and privacy-safe audit pack.
 
-- **Who can create:** a User with Trust Score of `40` or higher, or an Admin.
+- **Who can create:** a User with a Trust Score of `40` or higher, or an Admin.
 - **Registration fee:** `0 Pi`. Creating a Grove does not charge Pi.
 - **Planting target:** whole number from `1` to `100000` verified Trees.
-- **Territory:** defined by up to `500` Res-8 H3 cells and an optional polygon boundary.
+- **Territory:** defined by up to `500` neighborhood map hexes (~0.7 km² each) and an optional polygon boundary.
 - **Slug:** `3–64` lowercase letters, numbers, and single hyphens. Reserved slugs (`create`, `new`, `edit`, `admin`, `api`, `embed`, `app`) are blocked.
-- **Persistent history:** a Grove links multiple Local Bounty campaigns and preserves its page, historical Trees, and campaign list when a campaign closes or its empty survival tranches roll into an **Auto-Replant Rollover** child bounty. New Trees planted inside a Grove's Local Bounty inherit the Grove link.
-- **Public page:** `/groves/[slug]` shows verified plantings, 90-day survivors, 1-year matured Trees, active participants, planting-target progress, linked campaigns, and rollover history.
+- **Persistent history:** a Grove links multiple Local Bounties and preserves its page, historical Trees, and linked Local Bounty list when a Local Bounty closes or its empty survival stages roll into an Auto-Replant Rollover child bounty. New Trees planted inside a Grove's Local Bounty inherit the Grove link.
+- **Public page:** `/groves/[slug]` shows verified plantings, 90-day survivors, 1-year matured Trees, active participants, planting-target progress, linked Local Bounties, and rollover history.
 
 ## Privacy-Safe Audit Pack
 
 Every public Grove exposes a downloadable JSON audit pack at `/api/groves/[slug]/audit-pack`.
 
-- **Contents:** schema version, generated timestamp, disclaimer, Grove metadata and metrics, an RFC 7946 GeoJSON `FeatureCollection`, and a verified milestone photo manifest.
-- **Coordinate privacy:** every Tree passes through `tryGetPublicLocation()`. Trees with `isPublicExactPin: false` are exported only as approximate H3 Res-9 zone polygons and metadata. A Grove-level exact-pin setting never overrides a private Tree pin.
+- **Contents:** schema version, generated timestamp, disclaimer, Grove metadata and metrics, a standard map data file (GeoJSON `FeatureCollection`), and a verified milestone photo manifest.
+- **Coordinate privacy:** every Tree passes through the public location privacy filter. Trees without a public exact pin are exported only as approximate privacy zone polygons (~200 m) and metadata. A Grove-level exact-pin setting never overrides a private Tree pin.
 - **No private identifiers:** the audit pack carries no Pi UIDs, no private Tree coordinates, and no private planter or sponsor identities.
 
 ## Embeddable Verified Impact Widget
 
 Each public Grove offers an embed route at `/embed/groves/[slug]` for clubs, schools, and sponsors to place on their own sites.
 
-- **What it shows:** Grove name, organization, verified planting count, 90-day and 1-year survival counts, planting-target progress, and linked campaign count.
-- **Privacy:** the widget follows the same Res-9 privacy rules as the public Grove page and never shows private Tree coordinates.
+- **What it shows:** Grove name, organization, verified planting count, 90-day and 1-year survival counts, planting-target progress, and linked Local Bounty count.
+- **Privacy:** the widget follows the same approximate privacy zone rules as the public Grove page and never shows private Tree coordinates.
 - **Disclosure:** the widget labels the Grove as a verified reforestation ledger, not certified carbon credits.
 
 ## Non-Ownership and Non-Carbon-Credit Disclosures
 
-- **No legal ownership:** Adopt-a-Tree, Adopt-a-Hex, and Grove sponsorship are stewardship support only — not legal land or tree ownership. They do not convey land tenure or any property right.
+- **No legal ownership:** Adopt-a-Tree, Adopt-a-Hex, and Grove sponsorship are stewardship support only and are not legal land or tree ownership. They do not convey land tenure or any property right.
 - **No carbon credits:** {siteName} issues a verified reforestation ledger, not certified carbon credits, carbon offsets, or carbon removal certificates. Third-party carbon credit certification remains future and unclaimed.
 - **No investment or security:** adoptions and sponsorships are not financial instruments, securities, or claims on future Pi payouts beyond the published rules.
 - **Rewarded ads:** feature-flagged Pi.Ads Rewarded Credits, when enabled after Pi Core Team approval, grant operational Ecosystem Points or a free AI Tree Recommendation only, with `0` Epoch Shares and `0` Policing Points. See [Pi Sign-In and Payments](/docs/pi-signin-and-payments) and [Points and Rewards](/docs/points-and-rewards).
 
+<TechnicalDetails title="Technical details">
+
+- Adopt-a-Tree remaining checks use `SURVIVAL_90D`, `SURVIVAL_365D`, and `MATURED`; planter bonus claims use the `ADOPTION_BONUS` Pi Payment purpose.
+- Adopt-a-Hex guardianship targets Res-8 H3 cells. Each neighborhood hex covers roughly 0.7 km².
+- Grove territory is defined by up to `groveConfig.maxH3Cells` (500) Res-8 H3 cells. Planting target bounds are `1–100000`; registration fee is `0 Pi`.
+- Audit pack polygons are RFC 7946 GeoJSON built from Res-9 privacy cells through `tryGetPublicLocation()` and `isPublicExactPin`. No Pi UID or private coordinate is exported.
+- Adoption config from `config/rules.ts`: `treeMinPi: 1`, `treeMaxPi: 5`, `treePotFraction: 0.1`, `treeEscrowFraction: 0.9`, `hexMinPi: 5`, `hexMaxPi: 20`, `hexPotFraction: 1`, `maxDedicationLength: 160`.
+
+</TechnicalDetails>
+
 ## Related Reference
 
-- [Points and Rewards](/docs/points-and-rewards) — Revenue Pots, operational points, and feature-flagged rewarded ad credits.
-- [Local Bounties and Escrow](/docs/local-bounties-and-escrow) — linked campaigns, Survival Escrow, and Auto-Replant Rollover.
-- [Pi Sign-In and Payments](/docs/pi-signin-and-payments) — adoption Pi Payment types and feature-flagged Pi.Ads verification.
-- [Sponsor Groves](/groves) — live public Grove pages on Pi Mainnet.
+- [Points and Rewards](/docs/points-and-rewards): Revenue Pots, operational points, and feature-flagged rewarded ad credits.
+- [Local Bounties and Escrow](/docs/local-bounties-and-escrow): linked Local Bounties, Survival Escrow, and Auto-Replant Rollover.
+- [Pi Sign-In and Payments](/docs/pi-signin-and-payments): adoption Pi Payment types and feature-flagged Pi.Ads verification.
+- [Sponsor Groves](/groves): live public Grove pages on Pi Mainnet.

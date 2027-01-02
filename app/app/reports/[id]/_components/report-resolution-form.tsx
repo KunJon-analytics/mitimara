@@ -4,7 +4,6 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import { AlertCircle, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -53,7 +52,6 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
 
         if (result.success) {
           toast.success("Tree Report Resolved", {
-            icon: <CheckCircle className="size-4" />,
             description: `The Tree Report has been marked as ${
               values.resolution === "AGREED" ? "Agreed" : "Declined"
             }.`,
@@ -62,13 +60,11 @@ export function ReportResolutionForm({ reportId }: { reportId: string }) {
           router.refresh();
         } else {
           toast.error("Error", {
-            icon: <AlertCircle className="size-4" />,
             description: result.error || "Something went wrong",
           });
         }
       } catch {
         toast.error("Error", {
-          icon: <AlertCircle className="size-4" />,
           description: "An unexpected error occurred",
         });
       }

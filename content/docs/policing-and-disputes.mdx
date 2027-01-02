@@ -1,7 +1,7 @@
 ---
 title: "Policing and Disputes"
 publishedAt: "2026-12-28"
-updatedAt: "2027-01-01"
+updatedAt: "2027-01-02"
 summary: "Policing Points, Tree Reports, the 3-member Dispute Panel, 10% Honeypot Audits (20% for collusion-flagged Stewards), and nightly collusion-ring detection with out-of-cluster Steward Jury routing."
 order: "4"
 category: "Integrity"
@@ -9,7 +9,7 @@ category: "Integrity"
 
 # Policing and Disputes
 
-Policing keeps the verified ledger honest. Any User who is not part of a Tree's planting or verification can challenge it, and a planter who disagrees with a fake verdict can contest it. {siteName} handles both through staked Tree Reports, a 3-member Dispute Panel, and Honeypot Audits on the Steward Jury. This page is the exact reference.
+Release 1, Release 2, and Release 3 are live on Pi Mainnet. Policing keeps the verified ledger honest. Any User who is not part of a Tree's planting or verification can challenge it, and a planter who disagrees with a fake verdict can contest it. {siteName} handles both through staked Tree Reports, a 3-member Dispute Panel, and Honeypot Audits on the Steward Jury. This page is the exact reference.
 
 ## Policing Points
 
@@ -24,11 +24,11 @@ Staking a point on every report is what stops spam reporting: filing costs somet
 
 ## The 3-Member Dispute Panel
 
-A Tree Report opens a **3-member Dispute Panel** drawn from eligible `STEWARD`- or `GUARDIAN`-tier reviewers.
+A Tree Report opens a **3-member Dispute Panel** drawn from eligible Steward-tier or Guardian-tier reviewers.
 
 - **Unanimous vote:** auto-resolves the case immediately. No Admin time is spent.
 - **Aligned panelist reward:** a panelist whose vote matches the final outcome earns **3 `POLICING` Epoch Shares**.
-- **Claim leases:** a panel seat is held by a **20-minute assignment lease**. Expired or released seats return to the panel queue for another eligible reviewer.
+- **Assignment leases:** a panel seat is held by a **20-minute assignment lease**. Expired or released seats return to the panel queue for another eligible reviewer.
 - **Escalation to Admin:** any of the following sends the case to Admin review instead of auto-resolving:
   - A **split vote** on the panel.
   - A **72-hour timeout** from when the report was created with no panel decision.
@@ -38,11 +38,11 @@ An Admin decision is final for that milestone. The Trust Score and Policing Poin
 
 ## Milestone-Targeted Reports
 
-Each Tree Report targets one settled Tree Milestone — `PLANTING`, `SURVIVAL_90D`, or `SURVIVAL_365D` — rather than the Tree as a whole.
+Each Tree Report targets one settled Tree Milestone (planting, 90-day survival, or one-year survival) rather than the Tree as a whole.
 
-- Only settled milestones (`VERIFIED_AUTHENTIC` or `VERIFIED_FAKE`) can be reported.
+- Only settled milestones can be reported: a milestone resolved as authentic or marked fake.
 - A successful report overturns only the targeted milestone. Overturning a survival milestone leaves the Tree's planting authenticity intact.
-- A planter can contest a `VERIFIED_FAKE` survival milestone even while the Tree remains authentic, and outsiders can report an authentic settled milestone they did not plant or verify.
+- A planter can contest a fake survival milestone even while the Tree remains authentic, and outsiders can report an authentic settled milestone they did not plant or verify.
 
 ## Honeypot Audits
 
@@ -53,28 +53,37 @@ Honeypot Audits are anonymized, known-outcome calibration cases injected into th
 - **Fail:** **−15 Trust Score**.
 - **Suspension:** **2 failed audits within 30 days** suspends the juror from Steward Jury duty for **30 days**.
 
-Honeypot cases look exactly like ordinary rural milestones. A juror cannot tell which cases are audits, which is what makes them a fair test of careful inspection rather than test-taking.
+Honeypot cases look exactly like ordinary rural milestones. A juror cannot tell which cases are audits, which is what makes them a fair test of careful inspection.
 
 ## Anti-Collusion Limits
 
 Two standing limits protect local verification and jury votes from quiet collusion:
 
-- **Pairwise cap:** any single verifier–planter pair is limited to **3 pairwise verifications per 30 days**.
+- **Pairwise cap:** any single verifier and planter pair is limited to **3 pairwise verifications per 30 days**.
 - **Referral exclusion:** a User cannot verify a Tree planted by someone they referred, and panelists and jurors are excluded from cases involving their own referrals and plantings.
 
 ### Nightly Collusion-Ring Detection
 
 Every night, the verification graph from the last **30 days** is scanned for closed rings:
 
-- **Ring threshold:** a cluster of **3–10 users** whose internal verification edges make up more than **70%** of all edges touching that cluster is flagged as a collusion ring.
+- **Ring threshold:** a cluster of **3–10** users whose internal verification edges make up more than **70%** of all edges touching that cluster is flagged as a collusion ring.
 - **Flag duration:** flags last **30 days** and clear automatically on expiry. A flag never changes Trust Score, tier, or suspension state by itself.
 - **Out-of-cluster Steward Jury:** **50%** of milestones from a flagged planter that would otherwise open for local verification are routed to the blind Steward Jury instead. Jury assignment excludes Stewards in the same flagged cluster, keeping the panel out-of-cluster.
 - **Doubled Honeypot Audits:** flagged jurors receive **20%** Honeypot Audits (double the standard **10%** rate) while their flag is active.
 
-These rules apply everywhere — open-world Trees, Local Bounty Trees, and jury cases alike.
+These rules apply everywhere: open-world Trees, Local Bounty Trees, and jury cases alike.
+
+<TechnicalDetails title="Technical details">
+
+- Settled milestone states are `VERIFIED_AUTHENTIC` and `VERIFIED_FAKE`; reports target one milestone `PLANTING`, `SURVIVAL_90D`, or `SURVIVAL_365D`.
+- Dispute Panel: `disputePanelSize: 3`, `disputePanelTimeoutHours: 72`, `juryAssignmentTtlMinutes: 20`, `highValueBountyAdminThresholdPi: 5`.
+- Collusion detection from `config/rules.ts`: `collusionClusterMinSize: 3`, `collusionClusterMaxSize: 10`, `collusionClusterInternalRatio: 0.7`, `collusionClusterFlagDays: 30`, `collusionFlaggedJuryRouteRate: 0.5`, `collusionFlaggedHoneypotRate: 0.2`.
+- Honeypot settings: `honeypotRate: 0.1`, `honeypotSuspensionThreshold: 2`, `honeypotSuspensionDays: 30`.
+
+</TechnicalDetails>
 
 ## Related Reference
 
-- [Verification and Survival](/docs/verification-and-survival) — local verification, the Steward Jury, and Trust Score deltas.
-- [Points and Rewards](/docs/points-and-rewards) — how `POLICING` Epoch Shares settle into Pi.
-- [Local Bounties and Escrow](/docs/local-bounties-and-escrow) — why bounties of 5 Pi or more escalate to Admin.
+- [Verification and Survival](/docs/verification-and-survival): local verification, the Steward Jury, and Trust Score deltas.
+- [Points and Rewards](/docs/points-and-rewards): how `POLICING` Epoch Shares settle into Pi.
+- [Local Bounties and Escrow](/docs/local-bounties-and-escrow): why bounties of 5 Pi or more escalate to Admin.

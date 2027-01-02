@@ -4,11 +4,16 @@ import Link from "next/link";
 import Image from "next/image";
 import { MDXRemote, MDXRemoteProps } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
+import { ChevronDown } from "lucide-react";
 import { resolveCodeHighlight } from "./code-highlight";
 import React from "react";
 
 import { siteConfig } from "@/config/site";
 import { CUTOFF_VERIFICATIONS, treeLogicConfig } from "@/config/rules";
+import {
+  createUniqueHeadingId,
+  slugifyHeading,
+} from "@/lib/content/utils";
 import ContactUs from "@/content/blog/snippets/contact-us.mdx";
 
 const data = {
@@ -17,25 +22,38 @@ const data = {
   ...treeLogicConfig,
 };
 
-function Table({ data }: any) {
-  const headers = data.headers.map((header: any, index: any) => (
-    <th key={index}>{header}</th>
-  ));
-  const rows = data.rows.map((row: any, index: any) => (
-    <tr key={index}>
-      {row.map((cell: any, cellIndex: any) => (
-        <td key={cellIndex}>{cell}</td>
-      ))}
-    </tr>
-  ));
+function Table({
+  data: tableData,
+  children,
+  ...props
+}: any) {
+  if (tableData) {
+    const headers = tableData.headers.map((header: any, index: any) => (
+      <th key={index}>{header}</th>
+    ));
+    const rows = tableData.rows.map((row: any, index: any) => (
+      <tr key={index}>
+        {row.map((cell: any, cellIndex: any) => (
+          <td key={cellIndex}>{cell}</td>
+        ))}
+      </tr>
+    ));
+    return (
+      <div className="my-6 w-full overflow-x-auto">
+        <table {...props}>
+          <thead>
+            <tr>{headers}</tr>
+          </thead>
+          <tbody>{rows}</tbody>
+        </table>
+      </div>
+    );
+  }
 
   return (
-    <table>
-      <thead>
-        <tr>{headers}</tr>
-      </thead>
-      <tbody>{rows}</tbody>
-    </table>
+    <div className="my-6 w-full overflow-x-auto">
+      <table {...props}>{children}</table>
+    </div>
   );
 }
 
@@ -90,31 +108,63 @@ function Code({ children, className, ...props }: any) {
   );
 }
 
-function slugify(str: any) {
-  return str
-    .toString()
-    .toLowerCase()
-    .trim() // Remove whitespace from both ends of a string
-    .replace(/\s+/g, "-") // Replace spaces with -
-    .replace(/&/g, "-and-") // Replace & with 'and'
-    .replace(/[^\w\-]+/g, "") // Remove all non-word characters except for -
-    .replace(/\-\-+/g, "-"); // Replace multiple - with single -
+function extractTextFromNode(node: React.ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") {
+    return "";
+  }
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractTextFromNode).join("");
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return extractTextFromNode(node.props.children);
+  }
+  return "";
 }
 
-function createHeading(level: any) {
-  const Heading = ({ children }: any) => {
-    const slug = slugify(children);
+function TechnicalDetails({
+  title = "Technical details",
+  children,
+}: {
+  title?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <details className="group my-6 rounded-lg border border-border bg-card px-4 py-3 text-foreground sm:px-5">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
+        <span>{title}</span>
+        <ChevronDown
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="mt-3 border-t border-border pt-4 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function createHeading(level: number, seen: Map<string, number>) {
+  const Heading = ({ children, ...props }: any) => {
+    const plainText = extractTextFromNode(children);
+    const slug = createUniqueHeadingId(
+      slugifyHeading(plainText) || "section",
+      seen,
+    );
     return React.createElement(
       `h${level}`,
-      { id: slug },
-      [
-        React.createElement("a", {
-          href: `#${slug}`,
-          key: `link-${slug}`,
-          className: "anchor",
-        }),
-      ],
-      children
+      { id: slug, ...props },
+      React.createElement("a", {
+        href: `#${slug}`,
+        key: `link-${slug}`,
+        className: "anchor",
+        "aria-hidden": true,
+        tabIndex: -1,
+      }),
+      children,
     );
   };
 
@@ -123,21 +173,27 @@ function createHeading(level: any) {
   return Heading;
 }
 
-const components = {
-  h1: createHeading(1),
-  h2: createHeading(2),
-  h3: createHeading(3),
-  h4: createHeading(4),
-  h5: createHeading(5),
-  h6: createHeading(6),
+const baseComponents = {
   Image: RoundedImage,
   a: CustomLink,
   code: Code,
+  table: Table,
   Table,
   ContactUs,
+  TechnicalDetails,
 };
 
 export function CustomMDX(props: MDXRemoteProps) {
+  const seenHeadingSlugs = new Map<string, number>();
+  const headingComponents = {
+    h1: createHeading(1, seenHeadingSlugs),
+    h2: createHeading(2, seenHeadingSlugs),
+    h3: createHeading(3, seenHeadingSlugs),
+    h4: createHeading(4, seenHeadingSlugs),
+    h5: createHeading(5, seenHeadingSlugs),
+    h6: createHeading(6, seenHeadingSlugs),
+  };
+
   return (
     <MDXRemote
       {...props}
@@ -149,7 +205,11 @@ export function CustomMDX(props: MDXRemoteProps) {
         blockDangerousJS: true,
         mdxOptions: { remarkPlugins: [remarkGfm] },
       }}
-      components={{ ...components, ...(props.components || {}) }}
+      components={{
+        ...baseComponents,
+        ...headingComponents,
+        ...(props.components || {}),
+      }}
     />
   );
 }

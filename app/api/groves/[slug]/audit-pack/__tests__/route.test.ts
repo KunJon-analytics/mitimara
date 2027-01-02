@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireCaller: vi.fn(),
+  isStagingRuntime: vi.fn(() => false),
   extractBearerToken: vi.fn((request: Request) => {
     const header = request.headers.get("authorization");
     if (!header) return null;
@@ -21,6 +22,10 @@ vi.mock("@/lib/auth", () => ({
   requireCaller: mocks.requireCaller,
 }));
 
+vi.mock("@/lib/seo/environment", () => ({
+  isStagingRuntime: mocks.isStagingRuntime,
+}));
+
 vi.mock("@/lib/queries", async () => {
   const { queryGroveAccessBySlug, queryGroveAuditPackBySlug } = await import(
     "@/lib/queries/groves"
@@ -28,11 +33,12 @@ vi.mock("@/lib/queries", async () => {
   return {
     getGroveAccessBySlug: (slug: string) =>
       queryGroveAccessBySlug(mocks.db, slug),
-    getGroveAuditPackBySlug: (slug: string) =>
+    getGroveAuditPackBySlug: (slug: string, isTestnet = false) =>
       queryGroveAuditPackBySlug(
         mocks.db,
         slug,
         new Date("2027-01-02T12:00:00.000Z"),
+        { isTestnet },
       ),
   };
 });
@@ -115,20 +121,25 @@ function callGet(slug = "lagos-canopy", token?: string) {
 describe("GET /api/groves/[slug]/audit-pack", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.isStagingRuntime.mockReturnValue(false);
   });
 
-  it("returns a public Grove audit pack with no-store, excludes draft PLANTED Trees, and enforces Grove and Tree pin privacy", async () => {
+  it("returns a mainnet public Grove audit pack with network metadata, no-store, draft PLANTED exclusion, and pin privacy", async () => {
     mocks.db.grove.findUnique.mockResolvedValue(makeGroveRow());
 
     const response = await callGet();
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("X-MitiMara-Network")).toBe("mainnet");
     expect(response.headers.get("Content-Disposition")).toContain(
-      "mitimara-grove-lagos-canopy-audit-pack.json",
+      "lagos-canopy-audit-pack.geojson",
     );
     const body = await response.text();
     const pack = JSON.parse(body) as {
+      network: string;
+      isTestnet: boolean;
+      networkNotice: string;
       grove: {
         centerPrecision: string;
         centerLatitude: number;
@@ -147,6 +158,11 @@ describe("GET /api/groves/[slug]/audit-pack", () => {
       };
     };
 
+    expect(pack.network).toBe("mainnet");
+    expect(pack.isTestnet).toBe(false);
+    expect(pack.networkNotice).toBe(
+      "Verified MitiMara Pi Mainnet reforestation ledger export (not certified carbon credits or legal land ownership).",
+    );
     expect(pack.metrics.submittedTrees).toBe(1);
     expect(pack.geojson.features).toHaveLength(1);
     expect(pack.geojson.features[0]!.properties.treeId).toBe(
@@ -166,6 +182,29 @@ describe("GET /api/groves/[slug]/audit-pack", () => {
     expect(body).not.toContain(String(RAW_GROVE_LNG));
     expect(mocks.db.grove.findUnique).toHaveBeenCalledTimes(2);
     expect(mocks.requireCaller).not.toHaveBeenCalled();
+  });
+
+  it("stamps testnet metadata, filename, and network header when the staging runtime is active", async () => {
+    mocks.isStagingRuntime.mockReturnValue(true);
+    mocks.db.grove.findUnique.mockResolvedValue(makeGroveRow());
+
+    const response = await callGet();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-MitiMara-Network")).toBe("testnet");
+    expect(response.headers.get("Content-Disposition")).toContain(
+      "lagos-canopy-testnet-audit-pack.geojson",
+    );
+    const pack = (await response.json()) as {
+      network: string;
+      isTestnet: boolean;
+      networkNotice: string;
+    };
+    expect(pack.network).toBe("testnet");
+    expect(pack.isTestnet).toBe(true);
+    expect(pack.networkNotice).toBe(
+      "TESTNET PREVIEW: Generated from MitiMara Testnet staging data. Not verified Pi Mainnet reforestation impact.",
+    );
   });
 
   it("returns 404 and never builds the audit pack for an unauthorized private Grove (no slug oracle)", async () => {

@@ -61,13 +61,21 @@ export type SimulatedTreeStepPortOptions = {
   failAt?: string | readonly string[] | null;
   failError?: unknown;
   events?: TreeEventPort;
+  sleep?: boolean;
 };
+
+export type SimulatedTreeSleepCall = Readonly<{
+  stepId: string;
+  duration: string | number;
+}>;
 
 export type SimulatedTreeStepPort = TreeStepPort & {
   runCounts: Record<string, number>;
   runAttempts: Record<string, number>;
   emitCounts: Record<string, number>;
+  emitCalls: Array<Readonly<{ stepId: string; events: readonly TreeEvent[] }>>;
   emitted: TreeEvent[];
+  sleepCalls: SimulatedTreeSleepCall[];
   lastCrashStep: string | null;
   setFailAt(failAt: string | readonly string[] | null): void;
   resetFailures(): void;
@@ -81,7 +89,11 @@ export function createSimulatedTreeStepPort(
   const runCounts: Record<string, number> = {};
   const runAttempts: Record<string, number> = {};
   const emitCounts: Record<string, number> = {};
+  const emitCalls: Array<
+    Readonly<{ stepId: string; events: readonly TreeEvent[] }>
+  > = [];
   const emitted: TreeEvent[] = [];
+  const sleepCalls: SimulatedTreeSleepCall[] = [];
   let pendingFailAt = new Set<string>(
     options.failAt == null
       ? []
@@ -98,11 +110,20 @@ export function createSimulatedTreeStepPort(
     throw options.failError ?? new SimulatedTreeStepCrash(stepId, kind);
   }
 
+  const sleep = options.sleep
+    ? async (stepId: string, duration: string | number) => {
+        sleepCalls.push({ stepId, duration });
+      }
+    : undefined;
+
   return {
     runCounts,
     runAttempts,
     emitCounts,
+    emitCalls,
     emitted,
+    sleepCalls,
+    ...(sleep ? { sleep } : {}),
     get lastCrashStep() {
       return lastCrashStep;
     },
@@ -129,14 +150,20 @@ export function createSimulatedTreeStepPort(
       maybeCrash(id, "run");
       return result;
     },
-    async emit(stepId, event) {
+    async emit(stepId, eventOrEvents) {
+      const events: readonly TreeEvent[] = Array.isArray(eventOrEvents)
+        ? eventOrEvents
+        : [eventOrEvents as TreeEvent];
+      emitCalls.push({ stepId, events: [...events] });
       if (emitMemo.has(stepId)) {
         return;
       }
       if (options.events) {
-        await options.events.send(event);
+        for (const event of events) {
+          await options.events.send(event);
+        }
       }
-      emitted.push(event);
+      emitted.push(...events);
       emitMemo.set(stepId, true);
       emitCounts[stepId] = (emitCounts[stepId] ?? 0) + 1;
       maybeCrash(stepId, "emit");
