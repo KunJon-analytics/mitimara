@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Plus, Trees } from "lucide-react";
 
 import { AuthGate } from "@/components/app/auth-gate";
+import { InfoPopover } from "@/components/app/info-surface";
 import {
   ErrorStateCard,
   PageHeader,
@@ -100,26 +101,40 @@ function GrovesListContent({ accessToken }: { accessToken: string }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Sponsor Groves"
-        description="Group Local Bounty rounds under a persistent reforestation ledger with verified metrics, Auto-Replant Rollover history, a privacy-safe audit pack, and an embeddable impact widget."
+        description="Group Local Bounty rounds under a persistent reforestation ledger."
         actions={
-          canCreate ? (
-            <Button asChild className="min-h-11">
-              <Link href="/app/groves/create">
+          <>
+            <InfoPopover
+              label="What Sponsor Groves include"
+              title="Sponsor Groves"
+              triggerLabel="What Groves include"
+              align="end"
+            >
+              <p>
+                Each Grove tracks verified metrics, Auto-Replant Rollover
+                history, a privacy-safe audit pack, and an embeddable impact
+                widget under one persistent public ledger.
+              </p>
+            </InfoPopover>
+            {canCreate ? (
+              <Button asChild className="min-h-11">
+                <Link href="/app/groves/create">
+                  <Plus className="size-4" aria-hidden="true" />
+                  Create Grove
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                className="min-h-11"
+                disabled
+                aria-describedby={TRUST_SCORE_ALERT_ID}
+              >
                 <Plus className="size-4" aria-hidden="true" />
                 Create Grove
-              </Link>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled
-              aria-describedby={TRUST_SCORE_ALERT_ID}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Create Grove
-            </Button>
-          )
+              </Button>
+            )}
+          </>
         }
       />
 

@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { InfoPopover } from "@/components/app/info-surface";
 import {
   MetricTile,
   PageHeader,
@@ -70,29 +71,54 @@ const ProfileStats = ({
             : "Start with a tree, a nearby check, or a local tree drive."
         }
         actions={
-          supporterActive ? (
-            <>
-              <SupporterBadge />
-              <Link
-                href={
-                  freeRecs > 0 ? "/app/my-recommendations" : "/app/rewards"
-                }
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
-                <span className="tabular-nums">
-                  {freeRecs} free AI tree tip{freeRecs === 1 ? "" : "s"}
-                </span>
-              </Link>
-            </>
-          ) : undefined
+          <>
+            <InfoPopover
+              label="How points and rewards work"
+              title="Points and rewards"
+              triggerLabel="How points work"
+              docsHref="/docs/points-and-rewards"
+              docsLabel="Points and rewards"
+              align="end"
+            >
+              <p>
+                Operational Points are spent to plant and check trees. Pi
+                rewards settle separately through 28-day cycles and Local
+                Bounty stages.
+              </p>
+              <ul className="flex list-disc flex-col gap-1 pl-4">
+                <li>Operational Points: for planting and checking.</li>
+                <li>Policing Points: for filing Tree Reports.</li>
+                <li>Trees Planted: trees you have recorded.</li>
+                <li>Trees Verified: trees you have checked.</li>
+                <li>Referrals: friends who joined with your link.</li>
+              </ul>
+            </InfoPopover>
+            {supporterActive ? (
+              <>
+                <SupporterBadge />
+                <Link
+                  href={
+                    freeRecs > 0 ? "/app/my-recommendations" : "/app/rewards"
+                  }
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:border-primary/60 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <Sparkles
+                    className="size-3.5 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span className="tabular-nums">
+                    {freeRecs} free AI tree tip{freeRecs === 1 ? "" : "s"}
+                  </span>
+                </Link>
+              </>
+            ) : null}
+          </>
         }
       />
       <div className={STATS_GRID_CLASS}>
         <MetricTile
           label="Operational Points"
           value={stats.points}
-          sublabel="For planting and checking"
           href="/app/rewards"
           icon={<Coins />}
           accent="primary"
@@ -100,7 +126,6 @@ const ProfileStats = ({
         <MetricTile
           label="Policing Points"
           value={stats.policingPoints}
-          sublabel="For filing Tree Reports"
           href="/app/my-trees"
           icon={<ShieldCheck />}
           accent="info"
@@ -108,7 +133,6 @@ const ProfileStats = ({
         <MetricTile
           label="Trees Planted"
           value={stats._count.plantedTrees}
-          sublabel="Trees you have recorded"
           href="/app/my-trees"
           icon={<Trees />}
           accent="success"
@@ -118,7 +142,6 @@ const ProfileStats = ({
           value={
             stats._count.treeVerifications + stats.milestoneVerificationsCount
           }
-          sublabel="Trees you have checked"
           href="/app/verify-tree"
           icon={<CheckSquare />}
           accent="success"
@@ -126,22 +149,11 @@ const ProfileStats = ({
         <MetricTile
           label="Referrals"
           value={stats.noOfReferrals}
-          sublabel="Friends who joined with your link"
           href="/app/referrals"
           icon={<Users />}
           accent="default"
         />
       </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Want to know how points and rewards work? Read{" "}
-        <Link
-          href="/docs/points-and-rewards"
-          className="font-medium text-foreground underline underline-offset-2"
-        >
-          Points and rewards
-        </Link>
-        .
-      </p>
     </div>
   );
 };

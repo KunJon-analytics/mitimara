@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { createTree } from "@/actions/tree/create-tree";
 import { AuthGate } from "@/components/app/auth-gate";
+import { InfoPopover } from "@/components/app/info-surface";
 import { ErrorStateCard } from "@/components/app/operate-primitives";
 import Subscribe from "@/components/payments/subscribe";
 import useCurrentLocation from "@/components/providers/location-provider";
@@ -514,22 +515,32 @@ const PlantTreeForm = ({
 
           {pickerOptions.length > 0 ? (
             <fieldset className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
-              <legend className="px-1 text-sm font-semibold text-foreground">
+              <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold text-foreground">
                 Local Bounty
+                <InfoPopover
+                  label="About Local Bounty planting choices"
+                  title="Local Bounty planting"
+                  align="start"
+                >
+                  <p>
+                    {pickerOptions.length > 1 ? (
+                      <>
+                        <span className="tabular-nums">
+                          {pickerOptions.length}
+                        </span>{" "}
+                        Local Bounties cover this spot. Choose which one this
+                        Tree counts toward.
+                      </>
+                    ) : (
+                      "This spot is inside a Local Bounty. Choose whether this Tree counts toward it."
+                    )}
+                  </p>
+                  <p>
+                    Open-world planting counts toward global rewards instead of
+                    a Local Bounty.
+                  </p>
+                </InfoPopover>
               </legend>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {pickerOptions.length > 1 ? (
-                  <>
-                    <span className="tabular-nums">
-                      {pickerOptions.length}
-                    </span>{" "}
-                    Local Bounties cover this spot. Choose which one this Tree
-                    counts toward.
-                  </>
-                ) : (
-                  "This spot is inside a Local Bounty. Choose whether this Tree counts toward it."
-                )}
-              </p>
               <RadioGroup
                 aria-label="Choose a Local Bounty or open-world planting"
                 value={bountyChoice}
@@ -614,9 +625,6 @@ const PlantTreeForm = ({
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="font-medium leading-snug text-foreground">
                       Open-world planting (no Local Bounty)
-                    </span>
-                    <span className="text-xs leading-relaxed text-muted-foreground">
-                      Counts toward global rewards instead of a Local Bounty.
                     </span>
                   </span>
                 </label>

@@ -9,7 +9,6 @@ import {
   Scale,
   XCircle,
 } from "lucide-react";
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +17,7 @@ import {
   releaseDisputeCase,
   submitDisputeVote,
 } from "@/actions/tree/dispute-panel";
+import { InfoPopover } from "@/components/app/info-surface";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
 import {
@@ -173,9 +173,16 @@ const DisputePanelTab = ({
     return (
       <TrustGate
         title="Dispute Panel"
-        description="Help settle escalated tree reports with two other reviewers. If all 3 agree, the report is closed right away. If you split, an Admin makes the final call."
+        description="Settle escalated tree reports with two other reviewers."
         trustTier={profile.trustTier}
         trustScore={profile.trustScore}
+        info={
+          <p>
+            If all {verificationV2Config.disputePanelSize} reviewers agree, the
+            report is closed right away. If the panel splits, an Admin makes
+            the final call.
+          </p>
+        }
       />
     );
   }
@@ -306,20 +313,27 @@ const DisputePanelTab = ({
   return (
     <section className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4">
       <div className="flex flex-col gap-1.5">
-        <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
-          Dispute Panel
-        </h2>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Work with two other reviewers to settle escalated tree reports. Each
-          panel has {verificationV2Config.disputePanelTimeoutHours} hours to
-          decide before it moves to an Admin. Read the{" "}
-          <Link
-            href="/docs/policing-and-disputes"
-            className="font-medium text-foreground underline underline-offset-2"
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
+            Dispute Panel
+          </h2>
+          <InfoPopover
+            label="How Dispute Panel cases work"
+            title="Dispute Panel rules"
+            align="start"
+            docsHref="/docs/policing-and-disputes"
+            docsLabel="Policing and disputes rules"
           >
-            policing and disputes rules
-          </Link>{" "}
-          for how reports are handled.
+            <p>
+              Work with two other reviewers to settle escalated tree reports.
+              Each panel has{" "}
+              {verificationV2Config.disputePanelTimeoutHours} hours to decide
+              before it moves to an Admin.
+            </p>
+          </InfoPopover>
+        </div>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Read the tree report and vote Upheld or Dismissed.
         </p>
       </div>
 

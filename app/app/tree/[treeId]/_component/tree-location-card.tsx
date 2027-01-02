@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateTreeLocationPrivacy } from "@/actions/tree/update-tree-location-privacy";
+import { InfoPopover } from "@/components/app/info-surface";
 import { DynamicTreeMap } from "@/components/map/dynamic-maps";
 import useCurrentSession from "@/components/providers/session-provider";
 import { Badge } from "@/components/ui/badge";
@@ -153,9 +154,26 @@ export function TreeLocationCard({
   return (
     <Card className="flex h-full flex-col">
       <CardHeader>
-        <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
-          Location
-        </CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-card-foreground">
+            Location
+          </CardTitle>
+          <InfoPopover
+            label="How Tree location privacy works"
+            title="Location privacy"
+            align="start"
+          >
+            <p>
+              Private planting locations stay shielded to an approximate ~200 m
+              zone on public pages. Nearby verifiers still confirm the exact
+              planting spot.
+            </p>
+            <p>
+              If you publish the exact pin, your exact planting spot is visible
+              on public maps, pages, and previews.
+            </p>
+          </InfoPopover>
+        </div>
         <CardDescription>Where this Tree was planted.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
@@ -234,11 +252,6 @@ export function TreeLocationCard({
                 ? "Shield exact pin to ~200 m zone"
                 : "Publish exact pin publicly"}
             </Button>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {isPublicExactPin
-                ? "Your exact planting spot is visible on public maps, pages, and previews."
-                : "Private planting locations stay shielded to an approximate ~200 m zone on public pages. Nearby verifiers still confirm the exact planting spot."}
-            </p>
             {!isPublicExactPin && isExactLoading ? (
               <p role="status" className="text-xs text-muted-foreground">
                 Loading exact planting spot...

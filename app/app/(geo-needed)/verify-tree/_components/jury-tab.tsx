@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -24,6 +23,10 @@ import {
   releaseJuryAssignment,
   submitJuryVote,
 } from "@/actions/tree/jury";
+import {
+  CollapsibleSection,
+  InfoPopover,
+} from "@/components/app/info-surface";
 import { LoadingAnimation } from "@/components/common/loading-animation";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +38,10 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { verificationV2Config } from "@/config/rules";
+import {
+  getVerificationQuorum,
+  verificationV2Config,
+} from "@/config/rules";
 import {
   HIGH_RISK_JURY_WARNINGS,
   type CaptureWarningCode,
@@ -233,9 +239,20 @@ const JuryTab = ({
     return (
       <TrustGate
         title="Steward Jury"
-        description="Help decide rural or stalled tree checks. You look at the photos on your own, then answer Real tree or Fake. When 3 of 5 reviewers agree, the case is settled. This role opens at the Steward and Guardian trust levels."
+        description="Review photos and vote on stalled tree checks."
         trustTier={profile.trustTier}
         trustScore={profile.trustScore}
+        info={
+          <p>
+            Reviewers look at the photos on their own, then answer Real tree or
+            Fake. When{" "}
+            {getVerificationQuorum(
+              verificationV2Config.juryQuorumMaxVerifications,
+            )}{" "}
+            of {verificationV2Config.juryQuorumMaxVerifications} reviewers
+            agree, the case is settled.
+          </p>
+        }
       />
     );
   }
@@ -360,20 +377,30 @@ const JuryTab = ({
   return (
     <section className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5 gap-4">
       <div className="flex flex-col gap-1.5">
-        <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
-          Steward Jury
-        </h2>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Pick up a case to check a tree on your own and help reach 3 of 5
-          answers. Each case expires after{" "}
-          {verificationV2Config.juryAssignmentTtlMinutes} minutes. Read the{" "}
-          <Link
-            href="/docs/policing-and-disputes"
-            className="font-medium text-foreground underline underline-offset-2"
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-sans text-xl font-bold leading-none tracking-[-0.015em] text-foreground">
+            Steward Jury
+          </h2>
+          <InfoPopover
+            label="How Steward Jury cases work"
+            title="Steward Jury rules"
+            align="start"
+            docsHref="/docs/policing-and-disputes"
+            docsLabel="Policing and disputes rules"
           >
-            policing and disputes rules
-          </Link>{" "}
-          for how jury cases work.
+            <p>
+              Pick up a case to check a tree on your own and help reach{" "}
+              {getVerificationQuorum(
+                verificationV2Config.juryQuorumMaxVerifications,
+              )}{" "}
+              of {verificationV2Config.juryQuorumMaxVerifications} answers.
+              Each case expires after{" "}
+              {verificationV2Config.juryAssignmentTtlMinutes} minutes.
+            </p>
+          </InfoPopover>
+        </div>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Pick up a case and vote Real tree or Fake from the photos.
         </p>
       </div>
 
@@ -468,22 +495,21 @@ const JuryTab = ({
           ) : null}
 
           {hasForensicSignals ? (
-            <section
-              aria-labelledby="jury-forensic-heading"
-              className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3"
+            <CollapsibleSection
+              title="Inspection details"
+              summary="Neutral capture metadata"
+              defaultOpen={false}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3
-                  id="jury-forensic-heading"
-                  className="font-sans text-sm font-bold text-foreground"
-                >
-                  Forensic Signals
-                </h3>
-                <span className="text-xs text-muted-foreground">
-                  Neutral capture metadata
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3
+                    id="jury-forensic-heading"
+                    className="font-sans text-sm font-bold text-foreground"
+                  >
+                    Forensic signals
+                  </h3>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
                 {assignment.aiUnverifiedFlag ? (
                   <ForensicBadge
                     tone="warning"
@@ -552,8 +578,9 @@ const JuryTab = ({
                     {formatCaptureWarningLabel(warning)}
                   </ForensicBadge>
                 ))}
+                </div>
               </div>
-            </section>
+            </CollapsibleSection>
           ) : null}
 
           <div className="flex flex-col gap-2">

@@ -74,7 +74,7 @@ export default function RootLayout({
               </NuqsAdapter>
             </SessionProvider>
           </ReactQueryProvider>
-          <Toaster richColors closeButton />
+          <Toaster closeButton />
         </ThemeProvider>
         <PiProvider />
       </body>
